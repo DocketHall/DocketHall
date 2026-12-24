@@ -22,8 +22,10 @@
 const LINE_LIFETIME = 7000;  // long enough to be spoken; then it is out of the reading order
 
 // VoiceOver drops a message that comes after the focus moves, as when a confirmation closes, but before it
-// has said where the focus is now. That took it up to 372 ms, in 125 recorded tries.
-const FOCUS_REST = 1000;  // ms
+// has said where the focus is now. That took it 100 ms as a rule and
+// 939 ms at most, in 142 recorded tries. A slower computer can still take longer, so what people must not miss
+// should not depend on this alone.
+const FOCUS_REST = 1200;  // ms
 
 const waiting = new Map();
 let focusMovedAt = -FOCUS_REST;

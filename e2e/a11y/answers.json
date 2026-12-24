@@ -39,9 +39,19 @@
   "evidence": "On \"Apply for a Permit\", group \"Property\", search field labeled \"Parcel Lookup (optional — search saved parcels)\"",
   "pass": true
  },
+ "0118d08d3cfc69ea": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Performance Dashboard Anonymized municipal response times, permitting turnaround, and FOIA fulfillment co",
+  "pass": true
+ },
  "018dbeb4c19cc906": {
   "criterion": "2.4.2",
   "evidence": "Title: Dog licenses — City of Example / Main heading: Dog licenses",
+  "pass": true
+ },
+ "01a3965cf7e51e95": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"General & Branding\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City C",
   "pass": true
  },
  "02000fab7f4ede9d": {
@@ -64,6 +74,11 @@
   "evidence": "Link \"? Help for this screen (opens in new tab)\" in: ? Help for this screen (opens in new tab)",
   "pass": true
  },
+ "029a27dd4ba7aab6": {
+  "criterion": "2.4.6",
+  "evidence": "On \"FOIA / Public Records\", heading \"Public Records / FOIA Requests (0)\", followed by: ",
+  "pass": true
+ },
  "02b6dae472e8f31c": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", file field labeled \"Public Portal Hero Banner Image (full-bleed welcome banner)\"",
@@ -77,6 +92,16 @@
  "03126a3899caaca1": {
   "criterion": "2.4.6",
   "evidence": "On \"Submission Backlog\", heading \"Submission Backlog\", followed by: Boards & Templates Clerk & Council Quick Guide",
+  "pass": true
+ },
+ "032506d7e3430ace": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Submission Backlog\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog Agenda Prefer",
+  "pass": true
+ },
+ "0332bd3a294ef67d": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rental & Fire Compliance\", select-one field labeled \"Status Filter All Statuses Active Non-Compliant Suspended Inactive\"",
   "pass": true
  },
  "034a9600ed53e01d": {
@@ -169,6 +194,11 @@
   "evidence": "On \"Municipal Code of Ordinances\": \"Municipal Code of Ordinances\" (weight 700, 16px), followed by: 1 Chapters · 1 Sections",
   "pass": true
  },
+ "05ee4c28c7154d47": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Permitting\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog City Permitting ",
+  "pass": true
+ },
  "05f65a2a891a9464": {
   "criterion": "2.4.4",
   "evidence": "Link \"Full Packet PDF (opens in new tab)\" in: Packet & Publishing Review the packet order, verify PDF accessibility, and switch the agenda category to Finalized",
@@ -182,6 +212,16 @@
  "062198c1530161d6": {
   "criterion": "2.4.2",
   "evidence": "Title: Live Clerk Console: Sample meeting — Manage Agendas #1 — DocketHall / Main heading: Sample meeting",
+  "pass": true
+ },
+ "0682f94f850dfc91": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contractors",
+  "pass": true
+ },
+ "069b45b129aec1c5": {
+  "criterion": "2.4.6",
+  "evidence": "On \"SLA & Escalations\", group \"Daily escalation digest\", checkbox field labeled \"Email notification\"",
   "pass": true
  },
  "069d5de87fe9b30f": {
@@ -207,6 +247,16 @@
  "078efab6be6d4e79": {
   "criterion": "2.4.6",
   "evidence": "On \"Property & Parcel Profile\", search field labeled \"Filter navigation menu\"",
+  "pass": true
+ },
+ "07b09587e6d2d4aa": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Blog & Articles\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code",
+  "pass": true
+ },
+ "07bda2776fa7fbfe": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ci",
   "pass": true
  },
  "07d85aaa2e0f7676": {
@@ -249,6 +299,11 @@
   "evidence": "On \"Forms & Opinion Polls\", date field labeled \"Closes After Date\"",
   "pass": true
  },
+ "088af378269dc8e4": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
+  "pass": true
+ },
  "088dc542d96aacc5": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", select-one field labeled \"Category\"",
@@ -257,6 +312,11 @@
  "08900e7828062af3": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", url field labeled \"External Payment Portal URL (CPTeller / Hosted Checkout, optional)\"",
+  "pass": true
+ },
+ "08a6684d7c1199cb": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Pay Bills Look up water/sewer utility statements, municipal or parking citations, license renewals, or ot",
   "pass": true
  },
  "08be68fe7c557c75": {
@@ -309,14 +369,29 @@
   "evidence": "On \"Blog & Community Updates\", search field labeled \"Search blog posts\"",
   "pass": true
  },
+ "0994da08e8993a2c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Permit Review Queue\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Field In",
+  "pass": true
+ },
  "099e949aab97940f": {
   "criterion": "2.4.6",
   "evidence": "On \"City Code Editor\", search field labeled \"Filter navigation menu\"",
   "pass": true
  },
+ "09a45d302828c22e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Pu",
+  "pass": true
+ },
  "09b438ef28cdac96": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", password field labeled \"Gemini API Key\"",
+  "pass": true
+ },
+ "09c3302d8c514d84": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Rental & Fire Compliance\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ ",
   "pass": true
  },
  "0a0b7642f722da06": {
@@ -334,14 +409,29 @@
   "evidence": "On \"Email & Integrations\", text field labeled \"State (required)\"",
   "pass": true
  },
+ "0a34dae1dd0761a5": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", group \"New Custom Form or Poll Submission\", text field labeled \"Additional Email Addresses (comma-separated, optional)\"",
+  "pass": true
+ },
  "0a45b273967b3db1": {
   "criterion": "1.3.1",
   "evidence": "On \"PRM-2026-0002 — Fence Permit: New fence at 18 Test Street\": \"Location:\" (weight 700, 14.4px), followed by: Parcel / Owner: — / Sam Sample",
   "pass": true
  },
+ "0a5e0a0cc66003b8": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Contractors & Licenses\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Co",
+  "pass": true
+ },
  "0a9befb47ac26151": {
   "criterion": "2.4.6",
   "evidence": "On \"Performance Dashboard\", heading \"IMPORTANT NUMBERS\", followed by: 911 Police / Fire / Emergency",
+  "pass": true
+ },
+ "0ab042cca9a8f821": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Co",
   "pass": true
  },
  "0adf4f552d60eb56": {
@@ -434,6 +524,11 @@
   "evidence": "On \"Sample meeting\", select-one field labeled \"Revision status: Approve the minutes\"",
   "pass": true
  },
+ "0d7b3961683f21b9": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"CSV Import & Late Fees\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ Ci",
+  "pass": true
+ },
  "0d883c1dc3f08607": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", text field labeled \"Add walk-in speaker\"",
@@ -469,6 +564,11 @@
   "evidence": "On \"Blog & Articles\", number field labeled \"Entries to Show (1–20)\"",
   "pass": true
  },
+ "0ea76ffb7ecfa59c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Manage Agendas\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog Agenda Preference",
+  "pass": true
+ },
  "0eae2606b366ff1b": {
   "criterion": "2.4.6",
   "evidence": "On \"Accounts & Transfers\", select-one field labeled \"Location Filter\"",
@@ -487,6 +587,11 @@
  "0f0904718ff77dd7": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", text field labeled \"Parcel ID\"",
+  "pass": true
+ },
+ "0f359262aabf0cd2": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Property & Par",
   "pass": true
  },
  "0f3ce1105e953db9": {
@@ -524,6 +629,21 @@
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", time field labeled \"Hearing Time\"",
   "pass": true
  },
+ "0ff46dd37a4612f8": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Pay / Contest Citation Look up water/sewer utility statements, municipal or parking citations, license re",
+  "pass": true
+ },
+ "102b5bf90097a782": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Page not found\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
+  "pass": true
+ },
+ "1041adc2aa5d5d2c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now We",
+  "pass": true
+ },
  "10775de4c68c7cd3": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", select-one field labeled \"Preferred Window\"",
@@ -543,6 +663,11 @@
  "10f3bf26f3444be7": {
   "criterion": "2.4.6",
   "evidence": "On \"Forms & Opinion Polls\", select-one field labeled \"Type\"",
+  "pass": true
+ },
+ "110354142b51dbc1": {
+  "criterion": "2.4.6",
+  "evidence": "On \"GL Reconciliation\", select-one field labeled \"Payment status All Statuses Unpaid Partially paid Paid Waived Refunded & cancelled Rolled over to next stateme",
   "pass": true
  },
  "117135db2c5890ba": {
@@ -615,6 +740,11 @@
   "evidence": "On \"Directory & Locations\", heading \"Directory Entries (0)\", followed by: No directory entries yet.",
   "pass": true
  },
+ "12ecdea3eb1c974b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Permit Preferences\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Permit Pr",
+  "pass": true
+ },
  "12f9f563f040df00": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", heading \"Public Portal Footer\", followed by: Shown at the bottom of the Public Portal, Permits Portal, and City Code pages. Footer Cont",
@@ -625,6 +755,11 @@
   "evidence": "On \"File a Code Complaint\", group \"What happened\", textarea field labeled \"Specific Conduct Complained About (required)\", explained by \"Say what you saw, where,",
   "pass": true
  },
+ "137159c6c5920015": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"311 & Code Preferences\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ Ci",
+  "pass": true
+ },
  "1390b4cc0ba8f013": {
   "criterion": "2.4.6",
   "evidence": "On \"Reports & Revenue\", date field labeled \"To (Optional)\"",
@@ -633,6 +768,11 @@
  "13e766a3430acaea": {
   "criterion": "1.3.3",
   "evidence": "Recommended: wide landscape image (1600×500px or larger, WebP/JPEG/PNG, up to 10 MB).",
+  "pass": true
+ },
+ "14063b0498d85583": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Albums & Photos\", heading \"Albums (1)\", followed by: Summer concerts 0 photos Music in the park Public · Thumbs-up enabled Manage Photos ⋯ More actions for ",
   "pass": true
  },
  "1411bda8504d4e6e": {
@@ -690,6 +830,11 @@
   "evidence": "On \"Complaint Queue & Investigations\", text field labeled \"Assigned Staff\"",
   "pass": true
  },
+ "16103ff2f765d15e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"My Reports\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▸ Contractor Registration Report an Issue ▾ File a Code Co",
+  "pass": true
+ },
  "161e188d76aa34b9": {
   "criterion": "2.4.6",
   "evidence": "On \"My Account\", heading \"Form Submissions & Alert Subscriptions\", followed by: Submitted Forms (0) Add an email address above to see form submissions matched t",
@@ -730,6 +875,11 @@
   "evidence": "On \"Permits & Fees\", text field labeled \"Search Permit Type or Use\"",
   "pass": true
  },
+ "16f9a62650db8b22": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Help & Docs\", heading \"CALENDAR & RESERVATIONS\", followed by: Add city events and closures Run recreation programs Set up reservable facilities Review reser",
+  "pass": true
+ },
  "171424cafb74c92d": {
   "criterion": "2.4.6",
   "evidence": "On \"Complaint Queue & Investigations\", heading \"Log Oral, Anonymous, or Written Complaint\", followed by: Intake Channel Oral (Phone / In-Person) Written Anonymo",
@@ -763,6 +913,11 @@
  "184aec63096bd822": {
   "criterion": "3.3.3",
   "evidence": "For the field \"Account # or Reference / Citation #\", the message: Printed on your bill or citation.",
+  "pass": true
+ },
+ "185246e0660ea35f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Field Inspector Mode\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Field I",
   "pass": true
  },
  "1896678352ac50d7": {
@@ -845,9 +1000,19 @@
   "evidence": "On \"SLA & Escalations\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
   "pass": true
  },
+ "1997d0ed303a61bd": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rental & Fire Compliance\", select-one field labeled \"Type Filter All Program Types Rental Housing Short-Term Rental (STR) Commercial Fire Safety Backflow / ",
+  "pass": true
+ },
  "19a75731a00282a6": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", select-one field labeled \"Revision Status\"",
+  "pass": true
+ },
+ "19ca4195c80edc33": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code &",
   "pass": true
  },
  "19cde8dd827dc050": {
@@ -863,6 +1028,11 @@
  "1a7465acfeddb1b4": {
   "criterion": "2.4.6",
   "evidence": "On \"Permit Review Queue\", select-one field labeled \"Status\"",
+  "pass": true
+ },
+ "1aa1540d7b36553c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Help Search help Getting started with DocketHall Permits and licensing Apply for a permit Reporting probl",
   "pass": true
  },
  "1abf9d00d889b823": {
@@ -900,9 +1070,24 @@
   "evidence": "On \"Assets & Preventive Maintenance\", heading \"Asset Inventory (0)\", followed by: All Categories Streets & Sidewalks Water & Hydrants Stormwater & Culverts Stre",
   "pass": true
  },
+ "1b3cbd69025c9883": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contrac",
+  "pass": true
+ },
  "1b559fb6a50d51e4": {
   "criterion": "2.4.6",
   "evidence": "On \"Backup & Restore\", search field labeled \"Filter by key, module, or reference\"",
+  "pass": true
+ },
+ "1b7584415b544871": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Property & Par",
+  "pass": true
+ },
+ "1b83306038896b01": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Albums & Photos\", heading \"Albums (1)\", followed by: Summer concerts 0 photos Music in the park Public · Thumbs-up enabled Managing Photos ⋯ More actions fo",
   "pass": true
  },
  "1b8ab2296508606a": {
@@ -923,6 +1108,11 @@
  "1c3b1904afd24399": {
   "criterion": "2.4.2",
   "evidence": "Title: CMP-2026-0001-5E5E63B2 — Complaint Queue & Investigations #1 — DocketHall / Main heading: Complaint Queue & Investigations",
+  "pass": true
+ },
+ "1c48069a26f38709": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Rates & City Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City C",
   "pass": true
  },
  "1c4f952459a93f2d": {
@@ -950,6 +1140,11 @@
   "evidence": "Title: City Events — DocketHall / Main heading: City Events",
   "pass": true
  },
+ "1cf2bb3fc3ca6051": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code & Rules Pu",
+  "pass": true
+ },
  "1d019aa7351f6e72": {
   "criterion": "2.4.6",
   "evidence": "On \"Rates & City Rules\", heading \"Rates Outside the City\", followed by: No separate rates are entered. Until they are, accounts marked Outside the city cannot b",
@@ -958,6 +1153,11 @@
  "1d23435b421286ac": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", date field labeled \"Meeting Date (required)\"",
+  "pass": true
+ },
+ "1d45864c705080f7": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Li",
   "pass": true
  },
  "1d68f89aa851b464": {
@@ -1005,6 +1205,16 @@
   "evidence": "On \"Blog & Articles\", heading \"All Blog Posts (1)\", followed by: All Categories City Updates All Statuses Published Draft Scheduled Expired",
   "pass": true
  },
+ "1e48cf8e78e4f649": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"My Account\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▸ Contractor Registration Report an Issue ▾ File a Code Co",
+  "pass": true
+ },
+ "1e7fd72724c5499e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Re",
+  "pass": true
+ },
  "1e8c91e13bbc2644": {
   "criterion": "2.4.6",
   "evidence": "On \"Reports & Revenue\", date field labeled \"From (Optional)\"",
@@ -1030,6 +1240,11 @@
   "evidence": "On \"Sample meeting\", group \"2. Road repair budget\", textarea field labeled \"Minutes / Discussion Notes\"",
   "pass": true
  },
+ "1f12fb7caba9cd29": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Apply for a Permit\", group \"Supporting Documents\", select-one field labeled \"Document category\"",
+  "pass": true
+ },
  "1f1ae82ed1d418cb": {
   "criterion": "2.4.4",
   "evidence": "Link \"Look Up by Account / Citation # →\" in: My Utility Bills, Citations & Fees (0) Look Up by Account / Citation # → No utility bills or citations matched to c",
@@ -1048,6 +1263,16 @@
  "1f8995f7a6539fd8": {
   "criterion": "2.4.4",
   "evidence": "Link \"Pick and buy a spot from a diagram\" in: Pick and buy a spot from a diagram",
+  "pass": true
+ },
+ "1fbadbedaa7e45c9": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Co",
+  "pass": true
+ },
+ "1fc0c3bfcbc9b3b0": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Permit Review Queue\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Reports ",
   "pass": true
  },
  "1ff43681492ee187": {
@@ -1083,6 +1308,11 @@
  "210d16e6b82b5a1a": {
   "criterion": "2.4.2",
   "evidence": "Title: PRM-2026-0002: Inspections — My Permits #2 — DocketHall / Main heading: PRM-2026-0002 — Fence Permit: New fence at 18 Test Street",
+  "pass": true
+ },
+ "2132fa1d600c7d2e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Field Inspecto",
   "pass": true
  },
  "215adae86f107b65": {
@@ -1151,6 +1381,11 @@
   "evidence": "On \"Photo Gallery\", heading \"NEWS & COMMUNITY\", followed by: News & Blog Notices & Bids Photo Gallery City Calendar",
   "pass": true
  },
+ "229636d88ddbff41": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Pe",
+  "pass": true
+ },
  "22bd436a8b1615fe": {
   "criterion": "2.4.4",
   "evidence": "Link \"Apply for a Permit\" in: Apply for a Permit",
@@ -1174,6 +1409,11 @@
  "23266c708a5e7f23": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", checkbox field labeled \"Internal staff-only note (hidden from applicant)\"",
+  "pass": true
+ },
+ "23349132861b676c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog Agenda Prefere",
   "pass": true
  },
  "2342661870664f4f": {
@@ -1231,6 +1471,11 @@
   "evidence": "On \"Forms & Opinion Polls\", heading \"Forms & Opinion Polls\", followed by: View Public Forms & Polls (opens in new tab)",
   "pass": true
  },
+ "24e651a887ece986": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Agenda Preferences\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog Agenda Prefer",
+  "pass": true
+ },
  "2502bbd353853c42": {
   "criterion": "2.4.6",
   "evidence": "On \"Performance Dashboard\", heading \"CITY SERVICES\", followed by: Permits & Fees Track Permit Status Reservations & Rentals Forms & Polls Report an Issue",
@@ -1259,6 +1504,11 @@
  "259cf27d2fbd1ea6": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Users\", select-one field labeled \"User type for sample-council\"",
+  "pass": true
+ },
+ "25af0cdaea1b45e2": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Forms & Opinion Polls\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ Cit",
   "pass": true
  },
  "25e25b7944997561": {
@@ -1294,6 +1544,16 @@
  "2753108c148ba2cb": {
   "criterion": "2.4.2",
   "evidence": "Title: Public Records — DocketHall — Public Portal / Main heading: Public Records",
+  "pass": true
+ },
+ "275b7d69fcee1d7b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Permit Prefere",
+  "pass": true
+ },
+ "275c575145cc67e6": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now 31",
   "pass": true
  },
  "2766c98baecc7b0c": {
@@ -1336,6 +1596,11 @@
   "evidence": "For the field \"Restore from Archive\", the message: Please select a file.",
   "pass": true
  },
+ "284f6ef20056a422": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"My Account\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▾ Finalized Agendas Propose Agenda Item Permits ▸ Contractor Registr",
+  "pass": true
+ },
  "2856fc90a6fbe5eb": {
   "criterion": "1.3.3",
   "evidence": "Not sure? Describe your project to find the right permit",
@@ -1344,6 +1609,11 @@
  "2891a1f78fdddee7": {
   "criterion": "2.4.6",
   "evidence": "On \"Apply for a Permit\", group \"Permit\", select-one field labeled \"Permit Application / Use (required)\"",
+  "pass": true
+ },
+ "28c4e3f3e1fc1ccb": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"My Account\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▾ Apply for a Permit My Permits Contractor Registration Re",
   "pass": true
  },
  "29201d98cc40f7fb": {
@@ -1406,6 +1676,11 @@
   "evidence": "On \"Help & Docs\", heading \"Help & Docs\", followed by: Instructions for using DocketHall across roles and modules.",
   "pass": true
  },
+ "2ab05176bcad5583": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services City Info Pages & Quick Links Browse city guides, resident information, and community resources. The city",
+  "pass": true
+ },
  "2aba002f6298e48c": {
   "criterion": "2.4.6",
   "evidence": "On \"City Services & Community Hub\", heading \"City Transparency Snapshot\", followed by: Live public counts (YTD & upcoming)",
@@ -1451,6 +1726,11 @@
   "evidence": "On \"Sample meeting\", heading \"Meeting Attendance & Summary\", followed by: Draft (PDF Watermarked)",
   "pass": true
  },
+ "2bcff6ca6aaafac2": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Prope",
+  "pass": true
+ },
  "2be366d2ea63f373": {
   "criterion": "1.3.1",
   "evidence": "On \"Contested & Hearings\": \"Notify DocketHall Users\" (weight 600, 14.4px), followed by: admin (no email — gavel only) sample-clerk (clerk@example.com) sample-co",
@@ -1471,6 +1751,11 @@
   "evidence": "On \"Contractors & Licenses\", date field labeled \"License Expiration\"",
   "pass": true
  },
+ "2c475c44807acacf": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ac",
+  "pass": true
+ },
  "2c858d7a1be55fbf": {
   "criterion": "2.4.6",
   "evidence": "On \"Assets & Preventive Maintenance\", select-one field labeled \"Filter assets by category\"",
@@ -1481,9 +1766,19 @@
   "evidence": "Title: Rates & City Rules — DocketHall / Main heading: Rates & City Rules",
   "pass": true
  },
+ "2cb12b064c4cd2a9": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Directory & Locations\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ Cit",
+  "pass": true
+ },
  "2cb2ec5f3bb7e94f": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", checkbox field labeled \"Auto-provision new accounts for verified domain logins\"",
+  "pass": true
+ },
+ "2cb392d60bac21df": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Contractors & Licenses\", select-one field labeled \"Status Filter All Statuses Active Pending Suspended Expired\"",
   "pass": true
  },
  "2cc27303b1675cdd": {
@@ -1524,6 +1819,11 @@
  "2d9daa3c6c97838c": {
   "criterion": "2.4.6",
   "evidence": "On \"City Services & Community Hub\", heading \"PAYMENTS\", followed by: Pay Utility Bill Pay / Contest Citation",
+  "pass": true
+ },
+ "2ddd01917c411bba": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Contested & Hearings\", checkbox field labeled \"In-app Gavel notification\"",
   "pass": true
  },
  "2ddf29033b64a6fd": {
@@ -1574,6 +1874,16 @@
  "2f284b801707b1ba": {
   "criterion": "2.4.6",
   "evidence": "On \"City Events\", date field labeled \"Date (required)\"",
+  "pass": true
+ },
+ "2f2e974e64e408c1": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Co",
+  "pass": true
+ },
+ "2f3b55b0a124ce74": {
+  "criterion": "1.3.1",
+  "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\": \"admin\" (weight 700, 13.12px), followed by: Dec 24, 2026, 4:50 PM",
   "pass": true
  },
  "2f5a2dd32237c460": {
@@ -1646,6 +1956,11 @@
   "evidence": "Link \"My Permits (opens in new tab)\" in: My Permits (opens in new tab) lists your permit applications.",
   "pass": true
  },
+ "3108f6f5f6f50be8": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Directory, Resources & FAQs Find City Council & staff contacts, local businesses, community resources, an",
+  "pass": true
+ },
  "310b75422ef6a72a": {
   "criterion": "2.4.6",
   "evidence": "On \"Recurring Renewals\", heading \"Renewal Generation Settings\", followed by: Lookahead Window Next 30 Days (incl. expired in last 90 days) Next 60 Days (incl. e",
@@ -1659,6 +1974,16 @@
  "3142da13fd3cc845": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", text field labeled \"Return Name (City / Utility)\"",
+  "pass": true
+ },
+ "31586a86f05dba8b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ag",
+  "pass": true
+ },
+ "31637c39fc0d1c29": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Submission Backlog\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog City Permitti",
   "pass": true
  },
  "316db6db2ecea448": {
@@ -1701,6 +2026,11 @@
   "evidence": "Link \"View Public Notices (opens in new tab)\" in: News, Notices, Bids & Jobs + Create Post View Public Notices (opens in new tab) All Posts (0) Email Notificati",
   "pass": true
  },
+ "32459f3c7332343d": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Manage Modules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code ",
+  "pass": true
+ },
  "3294e18ef0ca92a2": {
   "criterion": "2.4.6",
   "evidence": "On \"Contracts & Resolutions\", text field labeled \"Title (required)\"",
@@ -1709,6 +2039,11 @@
  "32ab4daecde00bb6": {
   "criterion": "2.4.6",
   "evidence": "On \"Backup & Restore\", checkbox field labeled \"Encrypt Offsite Backups\", explained by \"Not encrypted: anyone who can read the bucket can read the backups, inclu",
+  "pass": true
+ },
+ "32bef0be2161bbd5": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Work Orders\", heading \"Public Works & 311 Work Orders (2)\", followed by: Changing a work order’s status saves at once. WO # CATEGORY & ASSET LOCATION & DESC",
   "pass": true
  },
  "32ca344ec28e08dc": {
@@ -1781,6 +2116,11 @@
   "evidence": "On \"Performance Dashboard\": \"—\" (weight 700, 24px), followed by: ",
   "pass": true
  },
+ "33a7ea54c22486dc": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Permitting\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog Agenda Preferenc",
+  "pass": true
+ },
  "33d0e86364875962": {
   "criterion": "2.4.4",
   "evidence": "Link \"Browse Reservations & Rentals →\" in: My Facility Reservations (0) Browse Reservations & Rentals → Add an email address above to see facility reservations ",
@@ -1799,6 +2139,11 @@
  "343bdeacc0016f40": {
   "criterion": "1.3.3",
   "evidence": "No AI evaluations saved on this permit yet. Click a button above to run one.",
+  "pass": true
+ },
+ "343f2917ad52848f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Pay Utility Bill Look up water/sewer utility statements, municipal or parking citations, license renewals",
   "pass": true
  },
  "34a82dda3818159c": {
@@ -1821,6 +2166,11 @@
   "evidence": "Title: Finalized Agendas — DocketHall / Main heading: Finalized Agendas",
   "pass": true
  },
+ "355b1bab17ceecd6": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Accounts & Transfers\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City",
+  "pass": true
+ },
  "3597f0b9e57d9aed": {
   "criterion": "2.4.6",
   "evidence": "On \"Blog & Community Updates\", heading \"Welcome to Our Online City Portal\", followed by: Browse meeting agendas, apply for permits, pay utility bills, and submi",
@@ -1841,6 +2191,11 @@
   "evidence": "On \"Pick-a-Spot\", search field labeled \"Filter navigation menu\"",
   "pass": true
  },
+ "35f093e02abdb28f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Contested & Hearings\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City",
+  "pass": true
+ },
  "35fd0c163f589690": {
   "criterion": "2.4.4",
   "evidence": "Link \"Track Permit Status\" in: Track Permit Status",
@@ -1854,6 +2209,11 @@
  "363ff96487488d12": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", date field labeled \"Requested / Scheduled Date\"",
+  "pass": true
+ },
+ "364b6de3b66e8a34": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Albums & Photos\", heading \"Albums (0)\", followed by: No photo albums yet. Create one above to start uploading pictures.",
   "pass": true
  },
  "364f1931d8c80384": {
@@ -2012,6 +2372,11 @@
   "evidence": "On \"GL Reconciliation\", search field labeled \"Filter navigation menu\"",
   "pass": true
  },
+ "3963ac6a9acfba9e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Reports & ",
+  "pass": true
+ },
  "396997b0a32e5587": {
   "criterion": "2.4.6",
   "evidence": "On \"Contested & Hearings\", group \"Citation Contested / Hearing Requested\", checkbox field labeled \"In-app Gavel notification\"",
@@ -2032,6 +2397,11 @@
   "evidence": "On \"News, Notices, Bids & Jobs\", group \"Notify DocketHall Users: New Public Notice / News / Bid Published\", checkbox field labeled \"sample-clerk (clerk@example.",
   "pass": true
  },
+ "3a85e97b937a5a92": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Calendar & Rental Settings\", checkbox field labeled \"Email notification\"",
+  "pass": true
+ },
  "3aa7721ba9e1f9be": {
   "criterion": "2.4.2",
   "evidence": "Title: Bulk Import — City Code Editor — DocketHall / Main heading: City Code Editor",
@@ -2050,6 +2420,11 @@
  "3ae4669ad81c8df5": {
   "criterion": "2.4.6",
   "evidence": "On \"City Calendar\", heading \"NEWS & COMMUNITY\", followed by: News & Blog Notices & Bids Photo Gallery City Calendar",
+  "pass": true
+ },
+ "3aefcda0a495ef75": {
+  "criterion": "1.3.1",
+  "evidence": "On \"SLA & Escalations\": \"Notify DocketHall Users\" (weight 600, 14.4px), followed by: admin (no email — gavel only) sample-clerk (clerk@example.com) sample-counc",
   "pass": true
  },
  "3b2d3f064c6bb8b2": {
@@ -2107,6 +2482,11 @@
   "evidence": "On \"SLA & Escalations\": \"0\" (weight 700, 25.6px), followed by: ",
   "pass": true
  },
+ "3bf9a1e3b9c171d8": {
+  "criterion": "2.4.6",
+  "evidence": "On \"SLA & Escalations\", group \"Daily escalation digest\", checkbox field labeled \"In-app Gavel notification\"",
+  "pass": true
+ },
  "3bfb9749097edcc0": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", textarea field labeled \"Send Written Comments To\", explained by \"Leave blank to use the city's o",
@@ -2115,6 +2495,11 @@
  "3c309d36e2ac34be": {
   "criterion": "2.4.6",
   "evidence": "On \"News, Notices, Bids & Jobs\", search field labeled \"Filter navigation menu\"",
+  "pass": true
+ },
+ "3c3c363e753b73a4": {
+  "criterion": "2.4.6",
+  "evidence": "On \"SLA & Escalations\", group \"Notify DocketHall Users: Daily escalation digest\", checkbox field labeled \"sample-council (council@example.com)\"",
   "pass": true
  },
  "3c4c570abc209783": {
@@ -2183,6 +2568,11 @@
   "evidence": "On \"Permits & Fees\", heading \"Required Documents\", followed by: 1. Contractor Registration & COI: Contractors must be registered with the City with a current Ce",
   "pass": true
  },
+ "3d29cc2bdad6282f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Pages & Quick Links\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ ",
+  "pass": true
+ },
  "3d2e3f889c0cedb6": {
   "criterion": "1.3.1",
   "evidence": "On \"Permit Review Queue\": \"$0.00\" (weight 700, 14.4px), followed by: ",
@@ -2223,6 +2613,11 @@
   "evidence": "On \"Meter Reader & Billing\", heading \"Upload CSV to Generate Utility Bills\", followed by: Upload a CSV of customer meter readings. Charges are calculated from y",
   "pass": true
  },
+ "3e9a9bdb7e20b71e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now We",
+  "pass": true
+ },
  "3eadafe7a645a675": {
   "criterion": "2.4.6",
   "evidence": "On \"File a Code Complaint\", group \"About you\", tel field labeled \"Phone (Private)\"",
@@ -2261,6 +2656,11 @@
  "3fec112ee25dc779": {
   "criterion": "2.4.6",
   "evidence": "On \"PDF Accessibility\", checkbox field labeled \"Run OCR on scanned pages lacking selectable text\"",
+  "pass": true
+ },
+ "4016604938c3dc13": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Pay Utility Bill\", text field labeled \"Account # or Reference / Citation # (required)\"",
   "pass": true
  },
  "4052ffab3869cdf6": {
@@ -2353,6 +2753,11 @@
   "evidence": "On \"Help & Docs\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
   "pass": true
  },
+ "428225ef3a02889e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
+  "pass": true
+ },
  "42e2a9ce31923903": {
   "criterion": "2.4.4",
   "evidence": "Link \"Download Template CSV\" in: Import citations from a CSV file (required) Email notices Download Template CSV Import CSV Overdue Late Fee ($) (required) Emai",
@@ -2393,6 +2798,11 @@
   "evidence": "Link \"Reporting problems and code enforcement\" in: Reporting problems and code enforcement",
   "pass": true
  },
+ "43d78a2a76d35ccb": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services News, Notices, Bids & Jobs Read city news flashes, public hearing notices, open RFPs/bids, and job postin",
+  "pass": true
+ },
  "443f6880d5e9499b": {
   "criterion": "2.4.6",
   "evidence": "On \"Issue Citation\", text field labeled \"Total Amount Due *\"",
@@ -2401,6 +2811,16 @@
  "44506015ac3b91bc": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", checkbox field labeled \"Reservations & Rentals\"",
+  "pass": true
+ },
+ "449cbbaa2761fca5": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ci",
+  "pass": true
+ },
+ "44b0f26f91926dde": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
   "pass": true
  },
  "44b5cda927acac24": {
@@ -2443,9 +2863,19 @@
   "evidence": "On \"Forms & Opinion Polls\": \"Which park do you visit most?\" (weight 700, 13.6px), followed by: (Short Text, required)",
   "pass": true
  },
+ "4538d4ce3fb798d5": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Report an Issue\", text field labeled \"Search complaints\"",
+  "pass": true
+ },
  "454ea48c7a05a653": {
   "criterion": "2.4.2",
   "evidence": "Title: PRM-2026-0002: Overview — My Permits #2 — DocketHall / Main heading: PRM-2026-0002 — Fence Permit: New fence at 18 Test Street",
+  "pass": true
+ },
+ "456726ab89ca348f": {
+  "criterion": "2.4.6",
+  "evidence": "On \"PDF Accessibility\", heading \"PDF Accessibility Policy & Turnaround SLA\", followed by: Loading policy settings…",
   "pass": true
  },
  "4572d7a7733c129d": {
@@ -2558,6 +2988,16 @@
   "evidence": "On \"Propose Agenda Item\", heading \"My Submissions\", followed by: TITLE REQUESTED STATUS ATTACHMENTS & NOTES No submissions yet.",
   "pass": true
  },
+ "47da39abfd15661f": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Reservations & Rentals\", heading \"Reservations & Rentals\", followed by: There is nothing to reserve online right now.",
+  "pass": true
+ },
+ "47e0c06879bdd985": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Property & Parcel Profile\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Pr",
+  "pass": true
+ },
  "47e821b947baaf2a": {
   "criterion": "2.4.2",
   "evidence": "Title: Performance Dashboard — DocketHall — Public Portal / Main heading: Performance Dashboard",
@@ -2566,6 +3006,11 @@
  "487b2628c7c966c7": {
   "criterion": "2.4.4",
   "evidence": "Link \"SLA & Escalations\" in: SLA & Escalations",
+  "pass": true
+ },
+ "489374c19519f697": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Re",
   "pass": true
  },
  "48d5a0fbd12adc42": {
@@ -2618,6 +3063,11 @@
   "evidence": "Title: Action Items — DocketHall / Main heading: Action Items",
   "pass": true
  },
+ "4a41a2b832065ca6": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now 31",
+  "pass": true
+ },
  "4a6de91d17397fee": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", checkbox field labeled \"News, Notices, Bids & Jobs\"",
@@ -2653,6 +3103,11 @@
   "evidence": "Link \"Property & Parcel Profile →\" in: Property & Applicant Edit Details Applicant: Pat Doe (admin) Contact: pat@example.com · 555-0100 Location: 12 Test Street",
   "pass": true
  },
+ "4b3dd0fb5eb1eba3": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog Agenda Pr",
+  "pass": true
+ },
  "4b3df9e1ce2d2b75": {
   "criterion": "2.4.6",
   "evidence": "On \"Apply for a Permit\", group \"Property\", text field labeled \"Land Address (required)\", explained by \"For example: 101 Main St\"",
@@ -2678,6 +3133,11 @@
   "evidence": "On \"Pay / Contest Citation\", heading \"Pay / Contest Citation\", followed by: Look up water/sewer utility statements, municipal or parking citations, license rene",
   "pass": true
  },
+ "4c4243cbdc1c066b": {
+  "criterion": "1.3.3",
+  "evidence": "There is nothing to reserve online right now.",
+  "pass": true
+ },
  "4c4bf55f0ff27ab2": {
   "criterion": "2.4.6",
   "evidence": "On \"Forms & Opinion Polls\", text field labeled \"Description / Instructions\"",
@@ -2696,6 +3156,11 @@
  "4cc550ed2724f75f": {
   "criterion": "1.3.1",
   "evidence": "On \"Assets & Preventive Maintenance\": \"0\" (weight 700, 20.8px), followed by: ",
+  "pass": true
+ },
+ "4cdc1a9bc6b51462": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ci",
   "pass": true
  },
  "4ce9e289708f8545": {
@@ -2718,6 +3183,11 @@
   "evidence": "On \"Meeting Agendas & Minutes\", select-one field labeled \"Filter by Board\"",
   "pass": true
  },
+ "4e379ddadce94bd9": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Portal Home\" in: City Portal Home City Code Sign In Create Account",
+  "pass": true
+ },
  "4e4001f38e810f2f": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Agendas\", heading \"New Agenda\", followed by: Manage Boards & Templates →",
@@ -2738,9 +3208,19 @@
   "evidence": "Title: File a Code Complaint — DocketHall / Main heading: File a Code Complaint",
   "pass": true
  },
+ "4e92eb41dc053215": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rates & City Rules\", number field labeled \"Sewer Rate ($ per divisor)\"",
+  "pass": true
+ },
  "4ea734e4dc190a8c": {
   "criterion": "2.4.6",
   "evidence": "On \"Public Records\", heading \"CITY GOVERNMENT\", followed by: Agendas & Minutes City Code Public Records & FOIA Document Archive",
+  "pass": true
+ },
+ "4eae8a018fbe07f7": {
+  "criterion": "2.4.2",
+  "evidence": "Title: Page not found — DocketHall / Main heading: Page not found",
   "pass": true
  },
  "4ebf314c0568d87d": {
@@ -2751,6 +3231,11 @@
  "4ec97edbfd262ccb": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Modules\", heading \"Manage Modules\", followed by: Quick Complexity Presets Start simple and grow over time. Applying a preset configures modules and s",
+  "pass": true
+ },
+ "4eece5abe1e8e567": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Events\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code & R",
   "pass": true
  },
  "4ef7d965581563d8": {
@@ -2773,6 +3258,11 @@
   "evidence": "On \"Permits & Fees\", heading \"New fence\", followed by: Bring: Application form only",
   "pass": true
  },
+ "4f7c8d440ff4d501": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Public FAQs\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code & R",
+  "pass": true
+ },
  "4fd889a9fa22f2c1": {
   "criterion": "2.4.6",
   "evidence": "On \"City Services & Community Hub\", group \"Alert topics (required)\", checkbox field labeled \"Public Contracts & Records\"",
@@ -2783,14 +3273,34 @@
   "evidence": "On \"311 & Code Preferences\", group \"New 311 / Public Works Order Submitted\", checkbox field labeled \"In-app Gavel notification\"",
   "pass": true
  },
+ "5016731402ca3de5": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contractors",
+  "pass": true
+ },
  "50365e7493df8742": {
   "criterion": "2.4.6",
   "evidence": "On \"Action Items\", heading \"WO-2026-0001-FCCC3B0C · Potholes (20 Test Street)\", followed by: Deep pothole Open → ✓ Resolve",
   "pass": true
  },
+ "50378c6d300f421a": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contractors & Licens",
+  "pass": true
+ },
+ "5073026a7c9ebb5a": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Reports & Revenue\", heading \"Permits by Type\", followed by: No permits recorded yet.",
+  "pass": true
+ },
  "508880e1187820de": {
   "criterion": "2.4.6",
   "evidence": "On \"311 & Code Preferences\", textarea field labeled \"Ordinance / Category Presets (one per line)\"",
+  "pass": true
+ },
+ "5090c22e7a97255d": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Apply for a Permit\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▾ Apply for a Permit My Permits Contractor Registr",
   "pass": true
  },
  "50a0d201bdc9a0a3": {
@@ -2803,9 +3313,19 @@
   "evidence": "On \"Permit Preferences\", text field labeled \"New Permit Category\"",
   "pass": true
  },
+ "50bbf984d4d605d7": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"RSS (opens in new tab)\" in: Latest from the Blog RSS (opens in new tab) View All Blog Posts → City Updates Dec 24, 2026, 3:47 PM Welcome to Our Online Cit",
+  "pass": true
+ },
  "50cff1a7e59fa219": {
   "criterion": "2.4.6",
   "evidence": "On \"Action Items\", heading \"CMP-2026-0001-5E5E63B2 · 14 Test Street\", followed by: Filed by Kim Doe: Brush piled on the sidewalk Open → ✓ Resolve",
+  "pass": true
+ },
+ "510af45abfa2fecb": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Li",
   "pass": true
  },
  "511bc277ee5de6d1": {
@@ -2861,6 +3381,16 @@
  "51ae68fe9d3cdf41": {
   "criterion": "2.4.6",
   "evidence": "On \"Assets & Preventive Maintenance\", heading \"Assets & Preventive Maintenance\", followed by: Manage municipal infrastructure assets, inspection schedules, and ",
+  "pass": true
+ },
+ "51c7b56b8a43e4ae": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Permit Prefere",
+  "pass": true
+ },
+ "51fe387a0e884028": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Finalized Agendas\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▾ Finalized Agendas Propose Agenda Item Permits ▸ Contractor ",
   "pass": true
  },
  "5209fe989c324d71": {
@@ -2956,6 +3486,11 @@
  "543459e85c3ed37c": {
   "criterion": "2.4.2",
   "evidence": "Title: Registered Contractors — Contractors & Licenses — DocketHall / Main heading: Contractors & Licenses",
+  "pass": true
+ },
+ "544637cc824de218": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"GL Reconciliation\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Co",
   "pass": true
  },
  "548cf3baa695df80": {
@@ -3078,9 +3613,19 @@
   "evidence": "For the field \"Chapter Prefix\", the message: Please fill out this field.",
   "pass": true
  },
+ "5740c6ad892a917a": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Complaint Queue & Investigations\": \"admin\" (weight 700, 13px), followed by: Dec 24, 2026, 4:50 PM",
+  "pass": true
+ },
  "574789e5c26e933f": {
   "criterion": "2.4.4",
   "evidence": "Link \"Help\" in: Help",
+  "pass": true
+ },
+ "5776a86e29788e4f": {
+  "criterion": "1.3.3",
+  "evidence": "No photo albums yet. Create one above to start uploading pictures.",
   "pass": true
  },
  "5794c2f909ae8dbe": {
@@ -3158,6 +3703,11 @@
   "evidence": "On \"Contracts & Resolutions\", search field labeled \"Filter navigation menu\"",
   "pass": true
  },
+ "59c4d8e85b0d46dd": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Apply for a Permit\", group \"Applicant\", email field labeled \"Email\"",
+  "pass": true
+ },
  "59ca78a63265a4e2": {
   "criterion": "2.4.6",
   "evidence": "On \"City Services & Community Hub\", heading \"Welcome to Our Online City Portal\", followed by: Browse meeting agendas, apply for permits, pay utility bills, and ",
@@ -3223,6 +3773,16 @@
   "evidence": "On \"City Services & Community Hub\", text field labeled \"Email or Username *\"",
   "pass": true
  },
+ "5b18417bc163a254": {
+  "criterion": "2.4.6",
+  "evidence": "On \"FOIA / Public Records\", select-one field labeled \"Status for FOIA request PRR-2026-0005-5E07BD283923\"",
+  "pass": true
+ },
+ "5b3f5aaf28890605": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"News, Notices, Bids & Jobs\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ",
+  "pass": true
+ },
  "5b5d7506595c9160": {
   "criterion": "2.4.6",
   "evidence": "On \"SLA & Escalations\", number field labeled \"Target (Calendar Days)\"",
@@ -3246,6 +3806,16 @@
  "5bf2bbb12d7866ac": {
   "criterion": "2.4.6",
   "evidence": "On \"Rates & City Rules\", heading \"Utility Header & Emergency Contacts\", followed by: Utility / City Name Address Line 1 Address Line 2 Billing Questions Phone W",
+  "pass": true
+ },
+ "5bf913047c824964": {
+  "criterion": "2.4.6",
+  "evidence": "On \"FOIA / Public Records\", heading \"Public Records / FOIA Requests (0)\", followed by: No FOIA / public data requests submitted yet.",
+  "pass": true
+ },
+ "5bffc48ff75138e1": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Report an Issue\", select-one field labeled \"Filter complaints by status\"",
   "pass": true
  },
  "5c2979f5d0b37d43": {
@@ -3283,6 +3853,11 @@
   "evidence": "Title: Code Tree — City Code Editor — DocketHall / Main heading: City Code Editor",
   "pass": true
  },
+ "5c975658a3e70016": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Contracts & Resolutions\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ C",
+  "pass": true
+ },
  "5ce71a6fa2fafb64": {
   "criterion": "2.4.4",
   "evidence": "Link \"Calendar & Rental Settings\" in: Calendar & Rental Settings",
@@ -3298,9 +3873,29 @@
   "evidence": "On \"Forms & Opinion Polls\", checkbox field labeled \"Allow anonymous submissions\"",
   "pass": true
  },
+ "5da59a61a3cd640b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Calendar & Rental Settings\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ",
+  "pass": true
+ },
  "5db05c0e0d4ca8f8": {
   "criterion": "2.4.6",
   "evidence": "On \"Submission Backlog\", search field labeled \"Filter navigation menu\"",
+  "pass": true
+ },
+ "5db5ae16aa15cc52": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Blog & Community Updates Read city articles, community stories, RSS feeds, and share moderated comments. ",
+  "pass": true
+ },
+ "5db6fd9bc007c47d": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rates & City Rules\", select-one field labeled \"Late Fee Calculation Mode Percentage of unpaid balance Flat dollar fee Flat fee + percentage\"",
+  "pass": true
+ },
+ "5dc208ffe90da786": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Page not found\", search field labeled \"Filter navigation menu\"",
   "pass": true
  },
  "5dd45235bcc7bff9": {
@@ -3348,6 +3943,11 @@
   "evidence": "On \"License & Other Fees\", search field labeled \"Filter navigation menu\"",
   "pass": true
  },
+ "5f314dd484d520ab": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Calendar & Rental Settings\", checkbox field labeled \"admin (no email — gavel only)\"",
+  "pass": true
+ },
  "5f33b07d3a7394ef": {
   "criterion": "2.4.6",
   "evidence": "On \"SLA & Escalations\", checkbox field labeled \"Auto-escalate Permit Review Stalled Threshold\"",
@@ -3363,9 +3963,24 @@
   "evidence": "On \"Agenda Preferences\", heading \"Agenda Preferences\", followed by: Cover Sheet & Timing Bodies, Sections & Categories Meeting Templates (1) Email Notifications",
   "pass": true
  },
+ "5f8fa83e2e1dc282": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Backup & Restore\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Cod",
+  "pass": true
+ },
+ "5fabb6855e87c42d": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", group \"Notify DocketHall Users: New Custom Form or Poll Submission\", checkbox field labeled \"sample-clerk (clerk@example.com)\"",
+  "pass": true
+ },
  "5fba459284a09e38": {
   "criterion": "2.4.4",
   "evidence": "Link \"Submission Backlog\" in: Submission Backlog",
+  "pass": true
+ },
+ "5fe3bfdcdf2af7b4": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contrac",
   "pass": true
  },
  "5fe918b6edcc6722": {
@@ -3396,6 +4011,11 @@
  "605c41eaaa3248eb": {
   "criterion": "2.4.6",
   "evidence": "On \"Resident Addresses\", heading \"Resident Addresses\", followed by: To Check Verified Rules Loading…",
+  "pass": true
+ },
+ "607bf781240f8d45": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Recurring Renewals\", heading \"Upcoming & Expired Renewals\", followed by: No licenses, inspections, or contractor registrations expiring within 60 days.",
   "pass": true
  },
  "6082bd9c0f4f81a9": {
@@ -3508,6 +4128,11 @@
   "evidence": "Link \"Search the city code\" in: Search the city code",
   "pass": true
  },
+ "6234a69b96a48aba": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now We",
+  "pass": true
+ },
  "626cef19e4770f40": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", heading \"Abutting Property Owners (0)\", followed by: Owner Name Mailing Address Parcel ID + Add ",
@@ -3521,6 +4146,11 @@
  "6283c4f6453e5b7f": {
   "criterion": "2.4.4",
   "evidence": "Link \"View Public Directory (opens in new tab)\" in: Directory & Locations View Public Directory (opens in new tab) Staff & Council (0) Local Business & Resource",
+  "pass": true
+ },
+ "6288f7a0668a984c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Late Fees & Tax Roll\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City",
   "pass": true
  },
  "62bfbea181931081": {
@@ -3593,6 +4223,11 @@
   "evidence": "On \"Calendar & Rental Settings\": \"Notify DocketHall Users\" (weight 600, 14.4px), followed by: admin (no email — gavel only) sample-clerk (clerk@example.com) sam",
   "pass": true
  },
+ "641d2c0f212bd159": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Contractors & Licenses\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Co",
+  "pass": true
+ },
  "642a9924133f5444": {
   "criterion": "2.4.4",
   "evidence": "Link \"Reservations & Rentals\" in: Reservations & Rentals",
@@ -3603,9 +4238,19 @@
   "evidence": "On \"311 & Code Preferences\", text field labeled \"Public-Records Privacy Citation (optional)\"",
   "pass": true
  },
+ "64456fe4a33ff4d8": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Blog & Community Updates\", heading \"Blog & Community Updates\", followed by: Read city articles, community stories, RSS feeds, and share moderated comments. ",
+  "pass": true
+ },
  "6449f61f46116e47": {
   "criterion": "1.3.1",
   "evidence": "On \"CSV Import & Late Fees\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
+  "pass": true
+ },
+ "644af088b28aaca6": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rates & City Rules\", text field labeled \"Default GL Account\"",
   "pass": true
  },
  "645d1fe1f14f3cc4": {
@@ -3623,6 +4268,11 @@
   "evidence": "On \"Reports & Revenue\": \"2\" (weight 700, 14.4px), followed by: Overdue Deadlines: 0",
   "pass": true
  },
+ "6485205ee1331031": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", group \"New Custom Form or Poll Submission\", checkbox field labeled \"In-app Gavel notification\"",
+  "pass": true
+ },
  "650145bebc2beb84": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", textarea field labeled \"Conditions of Approval / Findings\"",
@@ -3636,6 +4286,11 @@
  "6525f239bb152a56": {
   "criterion": "2.4.6",
   "evidence": "On \"311 & Code Preferences\", group \"New Complaint Filed\", checkbox field labeled \"In-app Gavel notification\"",
+  "pass": true
+ },
+ "65310f17de5de7a1": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Work Orders\", heading \"Public Works & 311 Work Orders (0)\", followed by: Changing a work order’s status saves at once. No Public Works work orders yet.",
   "pass": true
  },
  "6552e76efd77b6a3": {
@@ -3713,6 +4368,11 @@
   "evidence": "On \"PDF Accessibility\", file field labeled \"PDF File (required)\"",
   "pass": true
  },
+ "67da0a03096489f0": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Manage Users\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code & ",
+  "pass": true
+ },
  "67e600d867975dd6": {
   "criterion": "2.4.6",
   "evidence": "On \"City Services & Community Hub\", heading \"Sign In to DocketHall\", followed by: ✕",
@@ -3728,6 +4388,11 @@
   "evidence": "On \"PDF Accessibility\": \"0\" (weight 700, 17.6px), followed by: Needs Attention 0",
   "pass": true
  },
+ "6854b66c1853c2c7": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Pay Bills\", text field labeled \"Account # or Reference / Citation # (required)\"",
+  "pass": true
+ },
  "6884fec58962507e": {
   "criterion": "2.4.6",
   "evidence": "On \"Pay / Contest Citation\", heading \"CITY GOVERNMENT\", followed by: Agendas & Minutes City Code Public Records & FOIA Document Archive",
@@ -3736,6 +4401,11 @@
  "6893f951652ca5ea": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", heading \"2. Road repair budget\", followed by: No supporting documents.",
+  "pass": true
+ },
+ "6897631e4189284b": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Report an Issue\", text field labeled \"Track complaint by number\"",
   "pass": true
  },
  "689a1af8fcf6620d": {
@@ -3756,6 +4426,11 @@
  "692e6d256e2cd06f": {
   "criterion": "2.4.4",
   "evidence": "Link \"Directory & Contacts\" in: Directory & Contacts",
+  "pass": true
+ },
+ "694dc324ef02ee56": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ut",
   "pass": true
  },
  "696955f6735c34b5": {
@@ -3813,6 +4488,11 @@
   "evidence": "Title: City Code — DocketHall / Main heading: Municipal Code of Ordinances",
   "pass": true
  },
+ "6aa61cc6e922c009": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", heading \"Forms & Opinion Polls\", followed by: Submit city applications, data requests, and vote in community polls. Online Form Park",
+  "pass": true
+ },
  "6ab1d07e88e1c7bd": {
   "criterion": "1.3.1",
   "evidence": "On \"City Services & Community Hub\": \"View Directory & Resources →\" (weight 600, 14.4px), followed by: City Info Pages & Quick Links Browse guides on utilities, ",
@@ -3826,6 +4506,11 @@
  "6ad66292ae733cd5": {
   "criterion": "2.4.6",
   "evidence": "On \"Permits & Fees\", heading \"NEWS & COMMUNITY\", followed by: News & Blog Notices & Bids Photo Gallery City Calendar",
+  "pass": true
+ },
+ "6b0fd1fe0964666b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Permits & Fees General Instructions Each permit requires the applicant to complete all required informati",
   "pass": true
  },
  "6b1d161b6b208a00": {
@@ -3856,6 +4541,11 @@
  "6b92ddeb6c643dc0": {
   "criterion": "2.4.2",
   "evidence": "Title: Two-Factor Sign-In — Manage Users — DocketHall / Main heading: Manage Users",
+  "pass": true
+ },
+ "6ba65e90a27c0a44": {
+  "criterion": "1.3.3",
+  "evidence": "No active notices, news, bids, or job postings right now.",
   "pass": true
  },
  "6bbf08e58444d955": {
@@ -3893,9 +4583,19 @@
   "evidence": "On \"FOIA / Public Records\", file field labeled \"Upload Packet for PRR-2026-0001-9A1124C395CF\"",
   "pass": true
  },
+ "6d6c0fc85b42ca82": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ci",
+  "pass": true
+ },
  "6d8dad3de0744e3b": {
   "criterion": "2.4.6",
   "evidence": "On \"Apply for a Permit\", group \"Applicant\", tel field labeled \"Phone\"",
+  "pass": true
+ },
+ "6d953f9d09a6e93e": {
+  "criterion": "2.4.6",
+  "evidence": "On \"SLA & Escalations\", group \"Notify DocketHall Users: Daily escalation digest\", checkbox field labeled \"admin (no email — gavel only)\"",
   "pass": true
  },
  "6d994dc30b21d381": {
@@ -3963,6 +4663,16 @@
   "evidence": "Link \"Look Up by Account / Citation # →\" in: My Utility Bills, Citations & Fees (0) Look Up by Account / Citation # → No utility bills or citations matched to c",
   "pass": true
  },
+ "6efe60a5022ecdb6": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Li",
+  "pass": true
+ },
+ "6f2019a76909e122": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Full Code PDF (opens in new tab)\" in: Hide Contents Municipal Code of Ordinances 1 Chapters · 1 Sections Full Code PDF (opens in new tab) Print Request an",
+  "pass": true
+ },
  "6f5d9794104bd7c5": {
   "criterion": "2.4.2",
   "evidence": "Title: Log Complaint — Complaint Queue & Investigations — DocketHall / Main heading: Complaint Queue & Investigations",
@@ -3996,6 +4706,11 @@
  "6fdbcdadc5775b91": {
   "criterion": "2.4.2",
   "evidence": "Title: Report an Issue — DocketHall — Public Portal / Main heading: Report an Issue",
+  "pass": true
+ },
+ "7012cb387d422c70": {
+  "criterion": "2.4.6",
+  "evidence": "On \"SLA & Escalations\", heading \"Configured SLA Rules\", followed by: 311 / Complaint Target Resolutioncomplaints Enabled Target (Calendar Days) Warning Window (",
   "pass": true
  },
  "701ee8ab5246406c": {
@@ -4048,6 +4763,11 @@
   "evidence": "Title: Reinspection and Deadlines — Complaint Queue & Investigations — DocketHall / Main heading: Complaint Queue & Investigations",
   "pass": true
  },
+ "7106ba4517e479db": {
+  "criterion": "2.4.6",
+  "evidence": "On \"File a Code Complaint\", group \"What happened\", text field labeled \"Property / Location Involved\"",
+  "pass": true
+ },
  "7116689e567db40f": {
   "criterion": "2.4.4",
   "evidence": "Link \"Export Report CSV\" in: Reports & Revenue Real-time metrics across Permitting, Fee & Escrow Revenue, Inspections, Contractor Licensing, Recurring Complianc",
@@ -4071,6 +4791,11 @@
  "71fff728d25c8b2c": {
   "criterion": "2.4.6",
   "evidence": "On \"My Account\", email field labeled \"Email address\"",
+  "pass": true
+ },
+ "7200557ffaa0a5c4": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Contested & Hearings\", text field labeled \"Additional Email Addresses (comma-separated, optional)\"",
   "pass": true
  },
  "7215d788f957fb42": {
@@ -4124,6 +4849,11 @@
   "evidence": "On \"Contractors & Licenses\", text field labeled \"License Number (required)\"",
   "pass": true
  },
+ "740a117afbf41b4b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Property & Parcel Profi",
+  "pass": true
+ },
  "740d96e1d48e4254": {
   "criterion": "2.4.6",
   "evidence": "On \"News, Notices, Bids & Jobs\", heading \"CITY GOVERNMENT\", followed by: Agendas & Minutes City Code Public Records & FOIA Document Archive",
@@ -4137,6 +4867,11 @@
  "7438236b75faedea": {
   "criterion": "2.4.6",
   "evidence": "On \"Help & Docs\", search field labeled \"Filter navigation menu\"",
+  "pass": true
+ },
+ "74658d1e88bc47f4": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contractors & Licens",
   "pass": true
  },
  "7474aca636c2ceef": {
@@ -4169,6 +4904,11 @@
   "evidence": "On \"Contractors & Licenses\", select-one field labeled \"Status\"",
   "pass": true
  },
+ "75024115cf65ad7d": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"License & Other Fees\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Cont",
+  "pass": true
+ },
  "7516e81fa0546908": {
   "criterion": "2.4.6",
   "evidence": "On \"Rates & City Rules\", group \"Water & Sewer Rates\", number field labeled \"Sewer Rate ($ per divisor)\"",
@@ -4194,6 +4934,11 @@
   "evidence": "On \"Email & Integrations\", password field labeled \"Delivery Webhook Secret (needed for delivery updates)\"",
   "pass": true
  },
+ "75c64c1872270673": {
+  "criterion": "2.4.6",
+  "evidence": "On \"My Account\", heading \"Action Required: Unpaid Fees (1)\", followed by: Permit PRM-2026-0001 · Fence Permit — 12 Test Street $50.00 Pay at City Hall View Perm",
+  "pass": true
+ },
  "75c97eacbd215c77": {
   "criterion": "2.4.6",
   "evidence": "On \"Rental & Fire Compliance\", search field labeled \"Search address, owner, agent, cert #\"",
@@ -4217,6 +4962,11 @@
  "764bd728f8d749b2": {
   "criterion": "1.3.1",
   "evidence": "On \"Sample meeting\": \"Road repair budget\" (weight 600, 16px), followed by: Add summary or notes…",
+  "pass": true
+ },
+ "7689a4954488e5d5": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Boards & Commissions\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City",
   "pass": true
  },
  "76adbf82ba6bf6c1": {
@@ -4319,6 +5069,11 @@
   "evidence": "On \"Reports & Revenue\", select-one field labeled \"Report Year\"",
   "pass": true
  },
+ "78af115e650d4825": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog Agenda Preferences",
+  "pass": true
+ },
  "78de99e46f6fb6c6": {
   "criterion": "1.3.1",
   "evidence": "On \"PRM-2026-0002 — Fence Permit: New fence at 18 Test Street\": \"Parcel / Owner:\" (weight 700, 14.4px), followed by: Contractor: — (Lic: —)",
@@ -4362,6 +5117,11 @@
  "798a5bfb059e483d": {
   "criterion": "2.4.4",
   "evidence": "Link \"Pay a permit fee\" in: Pay a permit fee",
+  "pass": true
+ },
+ "79c27289b1ec42eb": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"PDF Accessibility\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Co",
   "pass": true
  },
  "79dc8cc7ac9e28b4": {
@@ -4489,6 +5249,11 @@
   "evidence": "On \"Sample meeting\", select-one field labeled \"Move or copy item to another agenda: Road repair budget\"",
   "pass": true
  },
+ "7c260fa2b3d6ab4e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ci",
+  "pass": true
+ },
  "7c31535504531b62": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", url field labeled \"Target URL *\"",
@@ -4499,6 +5264,11 @@
   "evidence": "Link \"Submit New Request →\" in: My FOIA / Public Records Requests (0) Submit New Request → No FOIA / public records requests found for resident@example.com.",
   "pass": true
  },
+ "7c4d11aa541c87ab": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Field Insp",
+  "pass": true
+ },
  "7c8b3ca8969dcc9e": {
   "criterion": "2.4.2",
   "evidence": "Title: PRM-2026-0002: Workflow — My Permits #2 — DocketHall / Main heading: PRM-2026-0002 — Fence Permit: New fence at 18 Test Street",
@@ -4507,6 +5277,11 @@
  "7c9392bd08852f35": {
   "criterion": "1.3.1",
   "evidence": "On \"Permits & Fees\": \"Bring:\" (weight 700, 14.4px), followed by: ",
+  "pass": true
+ },
+ "7cb71d3c6aee245a": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Reports & Revenue\": \"—\" (weight 700, 25.6px), followed by: Est. Value: $0",
   "pass": true
  },
  "7cc2f0b2ceaf1d5a": {
@@ -4549,6 +5324,11 @@
   "evidence": "Title: Albums & Photos — DocketHall / Main heading: Albums & Photos",
   "pass": true
  },
+ "7d79aaaa702654f3": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Manage Agendas\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog City Permitting L",
+  "pass": true
+ },
  "7da6a919c854ad35": {
   "criterion": "2.4.6",
   "evidence": "On \"Assets & Preventive Maintenance\", checkbox field labeled \"PM Due Only\"",
@@ -4579,6 +5359,11 @@
   "evidence": "On \"Contracts & Resolutions\", heading \"New Repository Record\", followed by: Document # Category Contract Resolution Ordinance Agreement Easement Policy Other St",
   "pass": true
  },
+ "7ec195a9dc3e3638": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Permi",
+  "pass": true
+ },
  "7ecb6948e4389820": {
   "criterion": "2.4.6",
   "evidence": "On \"Rates & City Rules\", group \"Water & Sewer Rates\", text field labeled \"Default GL Account\"",
@@ -4589,14 +5374,29 @@
   "evidence": "On \"General & Branding\", url field labeled \"Alert Link URL (optional)\"",
   "pass": true
  },
+ "7f016fa31ee7ef59": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Apply for a Permit\", group \"Owner and Contractor\", text field labeled \"Contractor Name (if applicable)\"",
+  "pass": true
+ },
  "7f05a00d13233ad7": {
   "criterion": "2.4.6",
   "evidence": "On \"Contractors & Licenses\", text field labeled \"Business / Contractor Name (required)\"",
   "pass": true
  },
+ "7f1df53e7c41796d": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Reports & Reve",
+  "pass": true
+ },
  "7f2f3d4174aba38d": {
   "criterion": "2.4.6",
   "evidence": "On \"Issue Citation\", text field labeled \"Payer Name\"",
+  "pass": true
+ },
+ "7f5f8175d1cb6b97": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Field Inspecto",
   "pass": true
  },
  "7f7cab18b5795f0a": {
@@ -4632,6 +5432,16 @@
  "800605c4abe987ce": {
   "criterion": "2.4.6",
   "evidence": "On \"Ask City Hall\", heading \"Ask City Hall\", followed by: Ask City Hall is not currently enabled on this portal.",
+  "pass": true
+ },
+ "8008d6d095d28fa5": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog City Permitting Li",
+  "pass": true
+ },
+ "8016f63f9bad8069": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Work Orders\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code & R",
   "pass": true
  },
  "80285ac549208fe5": {
@@ -4689,6 +5499,11 @@
   "evidence": "Title: Email Notifications — Agenda Preferences — DocketHall / Main heading: Agenda Preferences",
   "pass": true
  },
+ "81dba3a3529a2905": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Photo Gallery Explore municipal event albums, parks, facilities, and community highlights. No public phot",
+  "pass": true
+ },
  "81e5a27dc232e02d": {
   "criterion": "2.4.4",
   "evidence": "Link \"Keep your contractor license and insurance current\" in: Keep your contractor license and insurance current",
@@ -4719,6 +5534,11 @@
   "evidence": "Picture /photos/budget-chart.png, described as \"chart\", near: How the 2026 budget is spent",
   "pass": false,
   "why": "\"chart\" does not say what the budget chart shows, and the text beside it gives no figures."
+ },
+ "82f9cda7c651c8e1": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Contested & Hearings\": \"Notify DocketHall Users\" (weight 600, 14.4px), followed by: admin (no email — gavel only)",
+  "pass": true
  },
  "8318544eee4952e0": {
   "criterion": "1.3.1",
@@ -4800,6 +5620,11 @@
   "evidence": "On \"Help\", heading \"CITY HALL\", followed by: Directory & Contacts City Info & Quick Links Performance Dashboard Help Ask City Hall",
   "pass": true
  },
+ "8535acb9232de53d": {
+  "criterion": "2.4.6",
+  "evidence": "On \"File a Code Complaint\", group \"What happened\", textarea field labeled \"Specific Conduct Complained About (required)\"",
+  "pass": true
+ },
  "855d9782a2c03766": {
   "criterion": "2.4.6",
   "evidence": "On \"Report an Issue\", group \"What needs attention\", textarea field labeled \"Maintenance Issue Description (required)\", explained by \"What is wrong, and anything",
@@ -4850,6 +5675,11 @@
   "evidence": "Link \"Agendas & Minutes\" in: Agendas & Minutes",
   "pass": true
  },
+ "868f7f4b88926961": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Portal Home\" in: City Portal Home Sign In Create Account",
+  "pass": true
+ },
  "86aefc26b968b99b": {
   "criterion": "2.4.6",
   "evidence": "On \"Propose Agenda Item\", text field labeled \"Fiscal Impact (optional)\"",
@@ -4865,9 +5695,19 @@
   "evidence": "On \"Agenda Preferences\", heading \"Agenda Preferences\", followed by: Cover Sheet & Timing Bodies, Sections & Categories Meeting Templates (1) Email Notifications",
   "pass": true
  },
+ "8713d2ac7e52b382": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Contractor Registration\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▾ Finalized Agendas Propose Agenda Item Permits ▸ Contr",
+  "pass": true
+ },
  "8715aafc7b887751": {
   "criterion": "2.4.2",
   "evidence": "Title: City Info Pages & Quick Links — DocketHall — Public Portal / Main heading: City Info Pages & Quick Links",
+  "pass": true
+ },
+ "8725a51f150abb8f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reports & Revenue\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Reports & ",
   "pass": true
  },
  "87406e10754eb815": {
@@ -4965,6 +5805,11 @@
   "evidence": "On \"Help & Docs\", heading \"The public website and the workspace\", followed by: The public website needs no account. Anyone can read published agendas and the ci",
   "pass": true
  },
+ "8acb510ae7e42bfc": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Pu",
+  "pass": true
+ },
  "8afe7d461cf1ace5": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", number field labeled \"OR Sq. Ft.\"",
@@ -5005,9 +5850,19 @@
   "evidence": "On \"Meeting Agendas & Minutes\", heading \"Meeting Agendas & Minutes\", followed by: Finalized meeting agendas, packets, and approved minutes. All Boards All Years",
   "pass": true
  },
+ "8be02655922cbe1f": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Apply for a Permit\", group \"Property\", text field labeled \"Land Address (required)\"",
+  "pass": true
+ },
  "8bf3a04ab192a8c3": {
   "criterion": "2.4.6",
   "evidence": "On \"City Services & Community Hub\", group \"Alert topics (required)\", checkbox field labeled \"Meeting Agendas & Minutes\"",
+  "pass": true
+ },
+ "8c2ffb71dbb54704": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contractors",
   "pass": true
  },
  "8c5637a80507c8e2": {
@@ -5023,6 +5878,11 @@
  "8c78b373ffc18964": {
   "criterion": "2.4.4",
   "evidence": "Link \"View Public Permits Page (opens in new tab)\" in: Apply for a Permit View Public Permits Page (opens in new tab) Entering an application for someone else. ",
+  "pass": true
+ },
+ "8caa9cbae03c5676": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog City Perm",
   "pass": true
  },
  "8cce0e7cdf08e17f": {
@@ -5065,6 +5925,16 @@
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", heading \"Permit Summary\", followed by: Status Submitted Applicant Pat Doe Permit # PRM-2026-0001",
   "pass": true
  },
+ "8de8551249d2cd7e": {
+  "criterion": "2.4.6",
+  "evidence": "On \"311 & Code Preferences\", checkbox field labeled \"admin (no email — gavel only)\"",
+  "pass": true
+ },
+ "8e2a42595b7328ff": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Repor",
+  "pass": true
+ },
  "8e3373c70fd7ec0d": {
   "criterion": "2.4.4",
   "evidence": "Link \"View Public Forms & Polls (opens in new tab)\" in: Forms & Opinion Polls + Create Form / Poll View Public Forms & Polls (opens in new tab) Forms & Polls (1",
@@ -5105,9 +5975,19 @@
   "evidence": "On \"Reports & Revenue\", text field labeled \"Assigned Inspector\"",
   "pass": true
  },
+ "8ee790ef3ffc6044": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Li",
+  "pass": true
+ },
  "8ef52195d12efee6": {
   "criterion": "2.4.4",
   "evidence": "Link \"Look Up by Account / Citation # →\" in: My Utility Bills, Citations & Fees (0) Look Up by Account / Citation # → No utility bills or citations matched to r",
+  "pass": true
+ },
+ "8efe717794356b4d": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Meter Reader & Billing\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ Ci",
   "pass": true
  },
  "8f119199728d41a5": {
@@ -5133,6 +6013,11 @@
  "8f51886d0f08427e": {
   "criterion": "3.3.3",
   "evidence": "For the field \"Permit Type\", the message: Please select an item in the list.",
+  "pass": true
+ },
+ "8f7fcf0f30bfb31f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"License & Other Fees\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Cont",
   "pass": true
  },
  "8fa60e280ad2d7cc": {
@@ -5195,6 +6080,11 @@
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", text field labeled \"Ref / Check #\"",
   "pass": true
  },
+ "90504b9027717070": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"FOIA / Public Records\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ Cit",
+  "pass": true
+ },
  "90562f76122d6a53": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", select-one field labeled \"AI Model\"",
@@ -5208,6 +6098,11 @@
  "907f8943285c6be7": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Agendas\", date field labeled \"From Date\"",
+  "pass": true
+ },
+ "90b86658276d180f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"RSS Feed (opens in new tab)\" in: Read city articles, community stories, RSS feeds, and share moderated comments. RSS Feed (opens in new tab) Subscribe by ",
   "pass": true
  },
  "90d86c5088ef50e9": {
@@ -5240,14 +6135,29 @@
   "evidence": "On \"Meter Reader & Billing\", heading \"Meter Reader & Billing\", followed by: Upload CSV to Generate Utility Bills Upload a CSV of customer meter readings. Charge",
   "pass": true
  },
+ "91bc6268d4202e39": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog City Permittin",
+  "pass": true
+ },
  "920fd7d69b94423f": {
   "criterion": "2.4.2",
   "evidence": "Title: Accessibility Requests — PDF Accessibility — DocketHall / Main heading: PDF Accessibility",
   "pass": true
  },
+ "921f978406831ae6": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Permitting\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contracto",
+  "pass": true
+ },
  "92300f4ef8ee1bc6": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0002 — Fence Permit: New fence at 18 Test Street\", select-one field labeled \"Document category\"",
+  "pass": true
+ },
+ "923fb675815eafba": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Reports & Reve",
   "pass": true
  },
  "924f3c43b14b8e5f": {
@@ -5285,6 +6195,11 @@
   "evidence": "Link \"RSS (opens in new tab)\" in: Latest from the Blog RSS (opens in new tab) View All Blog Posts → City Updates Dec 24, 2026, 5:25 PM Welcome to Our Online Cit",
   "pass": true
  },
+ "937ba8dc4c498539": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Field Inspector Mode Li",
+  "pass": true
+ },
  "93a2d8576b244dad": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", textarea field labeled \"Custom Portal Page Text (blank uses default intro)\"",
@@ -5305,9 +6220,19 @@
   "evidence": "On \"Submission Backlog\", heading \"Second thing\", followed by: Open One-time City Council Folder: From: Order of items (2026-12-15) Section: New Business",
   "pass": true
  },
+ "9467900b8b292b07": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Contractor Registration\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▸ Contractor Registration Report an Issue ▾ F",
+  "pass": true
+ },
  "9468efec4f53f0d3": {
   "criterion": "2.4.6",
   "evidence": "On \"Rental & Fire Compliance\", heading \"Rental & Fire Compliance\", followed by: Track recurring Rental Housing, Short-Term Rental (STR), Commercial Fire, and Ba",
+  "pass": true
+ },
+ "949084b9ca4faf8f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Mu",
   "pass": true
  },
  "949df08f599a4ac5": {
@@ -5320,9 +6245,19 @@
   "evidence": "On \"Albums & Photos\", datetime-local field labeled \"Start Display Date/Time\"",
   "pass": true
  },
+ "94c34a8b85586e2f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Re",
+  "pass": true
+ },
  "94d6b0fa3baef2bb": {
   "criterion": "2.4.6",
   "evidence": "On \"Calendar & Rental Settings\", heading \"Reservation Email Notifications\", followed by: Choose whether each event triggers an in-app Gavel notification, an Ema",
+  "pass": true
+ },
+ "94e005fc5a2be018": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"File a Code Complaint\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▸ Contractor Registration Report an Issue ▾ Fil",
   "pass": true
  },
  "94fb7f61e99f650a": {
@@ -5385,6 +6320,11 @@
   "evidence": "On \"Pay Utility Bill\", text field labeled \"Account # or Reference / Citation # (required)\", explained by \"Printed on your bill or citation.\"",
   "pass": true
  },
+ "9694e66cd9c79166": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", group \"New Custom Form or Poll Submission\", checkbox field labeled \"Email notification\"",
+  "pass": true
+ },
  "969605fa2158bdc6": {
   "criterion": "2.4.4",
   "evidence": "Link \"Export CSV\" in: Search Permits Status Needs City Action (0) All (0) Waiting on Me Has Outstanding Review Planning / Statutory Clocks Expiring Soon / Expir",
@@ -5418,6 +6358,16 @@
  "9734fb2cc8911b84": {
   "criterion": "2.4.6",
   "evidence": "On \"Rates & City Rules\", group \"Water & Sewer Rates\", number field labeled \"Water Rate ($ per divisor)\"",
+  "pass": true
+ },
+ "979eb9b884899c09": {
+  "criterion": "2.4.6",
+  "evidence": "On \"My Account\", tel field labeled \"Phone (optional)\"",
+  "pass": true
+ },
+ "97c4cfb7f907d525": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"SLA & Escalations\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Co",
   "pass": true
  },
  "97cb9af0ac32ca53": {
@@ -5455,6 +6405,11 @@
   "evidence": "Title: Water main work on Test Street — News, Notices, Bids & Jobs — DocketHall — Public Portal / Main heading: News, Notices, Bids & Jobs",
   "pass": true
  },
+ "9857407d5e85daac": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Forms & Opinion Polls\": \"Notify DocketHall Users\" (weight 600, 14.4px), followed by: admin (no email — gavel only) sample-clerk (clerk@example.com) sample-c",
+  "pass": true
+ },
  "9863fb50f2ccd88b": {
   "criterion": "2.4.6",
   "evidence": "On \"City Pages & Quick Links\", heading \"Quick Links (0)\", followed by: LABEL URL VISIBILITY ACTIONS",
@@ -5473,6 +6428,11 @@
  "98ad0415ee8edb07": {
   "criterion": "2.4.6",
   "evidence": "On \"Performance Dashboard\", heading \"CITY GOVERNMENT\", followed by: Agendas & Minutes City Code Public Records & FOIA Document Archive",
+  "pass": true
+ },
+ "98d4ab8a2f6d1454": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Calendar & Rental Settings\", text field labeled \"Additional Email Addresses (comma-separated, optional)\"",
   "pass": true
  },
  "98e50240733e8edb": {
@@ -5500,6 +6460,11 @@
   "evidence": "Link \"Export Open Data (JSON)\" in: Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance. Export Open Data (JSON) Export O",
   "pass": true
  },
+ "99a9d99ce4bcd204": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Mu",
+  "pass": true
+ },
  "99dacd6e6af29412": {
   "criterion": "2.4.6",
   "evidence": "On \"Rates & City Rules\", text field labeled \"Remit To Name\"",
@@ -5515,9 +6480,19 @@
   "evidence": "Title: Statements & Ledger — DocketHall / Main heading: Statements & Ledger",
   "pass": true
  },
+ "99f76082b2843c26": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Manage Agendas\", heading \"In-Progress Agendas (1)\", followed by: TITLE BODY DATE TIME ITEMS UPDATED ACTIONS Sample meeting City Council Jan 11, 2027 — 2 Dec",
+  "pass": true
+ },
  "99f96ba0bbdda33b": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", checkbox field labeled \"Report an Issue\"",
+  "pass": true
+ },
+ "9a16f6a1a05e7c76": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Contested & Hearings\", checkbox field labeled \"Email notification\"",
   "pass": true
  },
  "9a17adbd07e840bf": {
@@ -5533,6 +6508,11 @@
  "9a57d9af1c46e551": {
   "criterion": "2.4.6",
   "evidence": "On \"Resident Addresses\", search field labeled \"Filter navigation menu\"",
+  "pass": true
+ },
+ "9a62c158a109c517": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog Agenda Preferences City Per",
   "pass": true
  },
  "9a808f958e471f74": {
@@ -5553,6 +6533,11 @@
  "9a94ad33753a1555": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", select-one field labeled \"Status\"",
+  "pass": true
+ },
+ "9af004d06116965d": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Email & Integrations\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City",
   "pass": true
  },
  "9b31bd68737a8815": {
@@ -5645,6 +6630,11 @@
   "evidence": "On \"Manage Users\", email field labeled \"Email (required)\"",
   "pass": true
  },
+ "9d75f326d0d586d3": {
+  "criterion": "2.4.6",
+  "evidence": "On \"311 & Code Preferences\", text field labeled \"Additional Email Addresses (comma-separated, optional)\"",
+  "pass": true
+ },
  "9d89d0b8621a2f22": {
   "criterion": "1.3.1",
   "evidence": "On \"Complaint Queue & Investigations\": \"0\" (weight 700, 21.6px), followed by: Avg. Resolution —",
@@ -5685,6 +6675,11 @@
   "evidence": "Title: Album: Summer concerts — Albums & Photos #1 — DocketHall / Main heading: Albums & Photos",
   "pass": true
  },
+ "9e4b88a732acca65": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
+  "pass": true
+ },
  "9eb2319ca5717887": {
   "criterion": "2.4.4",
   "evidence": "Link \"Get or stop email alerts\" in: Get or stop email alerts",
@@ -5693,6 +6688,11 @@
  "9f37919a724d6d35": {
   "criterion": "2.4.6",
   "evidence": "On \"Contracts & Resolutions\", text field labeled \"Search records\"",
+  "pass": true
+ },
+ "9faf19dc35a52da4": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contractors & Licens",
   "pass": true
  },
  "9fb9ecb72b15052b": {
@@ -5720,6 +6720,11 @@
   "evidence": "On \"Email & Integrations\", email field labeled \"Test Email Recipient\"",
   "pass": true
  },
+ "a05de83564411b7b": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Apply for a Permit\", group \"Project\", text field labeled \"Estimated Project Value\"",
+  "pass": true
+ },
  "a062f36d077938c8": {
   "criterion": "1.3.3",
   "evidence": "Not started — set the Application Complete Date below to start the 60-day statutory review clock.",
@@ -5728,6 +6733,11 @@
  "a07bb5fd2cd632fd": {
   "criterion": "2.4.6",
   "evidence": "On \"Recurring Renewals\", text field labeled \"Default Contractor Fee ($)\"",
+  "pass": true
+ },
+ "a09de19705ea9e88": {
+  "criterion": "1.3.3",
+  "evidence": "No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.",
   "pass": true
  },
  "a09ea5eea11c72cb": {
@@ -5780,9 +6790,19 @@
   "evidence": "On \"Complaint Queue & Investigations\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
   "pass": true
  },
+ "a1bc3568d3108996": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ag",
+  "pass": true
+ },
  "a1cd78f2a87f6c05": {
   "criterion": "2.4.2",
   "evidence": "Title: PRM-2026-0001: Documents — Permit Review Queue #1 — DocketHall / Main heading: PRM-2026-0001 — Fence Permit: New fence at 12 Test Street",
+  "pass": true
+ },
+ "a23208d4aeebf82a": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Photo Gallery\", heading \"Photo Gallery\", followed by: Explore municipal event albums, parks, facilities, and community highlights. No public photo albums av",
   "pass": true
  },
  "a2351beb6e53f216": {
@@ -5803,6 +6823,11 @@
  "a316c6c12683985e": {
   "criterion": "2.4.6",
   "evidence": "On \"Reports & Revenue\", heading \"Monthly Permit Volume\", followed by: 2026-12 2",
+  "pass": true
+ },
+ "a31b10db4d6843cf": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Propose Agenda Item\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▾ Finalized Agendas Propose Agenda Item Permits ▸ Contracto",
   "pass": true
  },
  "a33de917e7ebcf70": {
@@ -5830,9 +6855,19 @@
   "evidence": "On \"Email & Integrations\", heading \"Configured Endpoints (0)\", followed by: Refresh",
   "pass": true
  },
+ "a396ede7f2c14640": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
+  "pass": true
+ },
  "a3a39808d36c499e": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", select-one field labeled \"Media Type\"",
+  "pass": true
+ },
+ "a3ce28f2c362cb27": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Pe",
   "pass": true
  },
  "a3d71ab867b7f1e9": {
@@ -5845,6 +6880,16 @@
   "evidence": "Link \"Meter Reader & Billing\" in: Meter Reader & Billing",
   "pass": true
  },
+ "a41db26875cb4ed8": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Portal Home\" in: City Portal Home Staff Assistant Action items, 11 pending AD admin (Account menu)",
+  "pass": true
+ },
+ "a47fda74db1c43bc": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Ask City Hall Ask City Hall Ask City Hall is not currently enabled on this portal.",
+  "pass": true
+ },
  "a4a78bd3a4fe736e": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", checkbox field labeled \"Enable “Sign in with Microsoft” on login screen\"",
@@ -5853,6 +6898,11 @@
  "a4bfc3478416ed92": {
   "criterion": "2.4.2",
   "evidence": "Title: Backlog & Proposals — Submission Backlog — DocketHall / Main heading: Submission Backlog",
+  "pass": true
+ },
+ "a550f4c3e5442858": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now 31",
   "pass": true
  },
  "a55b0782af50ffeb": {
@@ -5885,6 +6935,11 @@
   "evidence": "On \"Email & Integrations\", text field labeled \"SMTP Username (optional — leave blank if same as Sender Email; required for Amazon SES e.g. AKIA… or SendGrid “ap",
   "pass": true
  },
+ "a5c70823bc14301a": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Permit Pre",
+  "pass": true
+ },
  "a5d036a36813f58c": {
   "criterion": "2.4.6",
   "evidence": "On \"Issue Citation\", date field labeled \"Due Date\"",
@@ -5905,6 +6960,11 @@
   "evidence": "On \"311 & Code Preferences\", heading \"Complaint Email Notifications\", followed by: Choose whether each event triggers an in-app Gavel notification, an Email, bo",
   "pass": true
  },
+ "a63853f15864a9bc": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contractors",
+  "pass": true
+ },
  "a63eff122359dbbe": {
   "criterion": "2.4.4",
   "evidence": "Link \"View Public Directory (opens in new tab)\" in: Public FAQs View Public Directory (opens in new tab) Staff & Council (0) Local Business & Resources (0) Boar",
@@ -5913,6 +6973,11 @@
  "a64a24a39583956e": {
   "criterion": "3.3.3",
   "evidence": "For the field \"Email address\", the message: Please fill out this field.",
+  "pass": true
+ },
+ "a64e2876b0bb2a62": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Complaint Queue & Investigations\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compl",
   "pass": true
  },
  "a651f63376a92434": {
@@ -5930,6 +6995,11 @@
   "evidence": "On \"Manage Agendas\", search field labeled \"Search\"",
   "pass": true
  },
+ "a6dfa4970b7728f3": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Contractors & Licenses\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Co",
+  "pass": true
+ },
  "a724415a6c2963df": {
   "criterion": "2.4.2",
   "evidence": "Title: Print & Mail — Email & Integrations — DocketHall / Main heading: Email & Integrations",
@@ -5938,6 +7008,16 @@
  "a727d522cee05b03": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", textarea field labeled \"Office Address\"",
+  "pass": true
+ },
+ "a72956822f7d1836": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now 31",
+  "pass": true
+ },
+ "a7567345f157ef72": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Meeting Agendas & Minutes Finalized meeting agendas, packets, and approved minutes. All Boards All Years ",
   "pass": true
  },
  "a770e04aedcb3a56": {
@@ -6000,6 +7080,11 @@
   "evidence": "On \"Albums & Photos\", text field labeled \"Caption (optional)\"",
   "pass": true
  },
+ "a8785b9e54dc5f73": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Sample meeting\": \"1.\" (weight 600, 16px), followed by: Approve the minutes",
+  "pass": true
+ },
  "a8c72b6886fd9e79": {
   "criterion": "2.4.6",
   "evidence": "On \"Forms & Opinion Polls\", text field labeled \"Title (required)\"",
@@ -6008,6 +7093,11 @@
  "a8f6a01a9d2dc070": {
   "criterion": "2.4.6",
   "evidence": "On \"Dog licenses\", heading \"What it costs\", followed by: $12 a year, or $6 if your dog is neutered.",
+  "pass": true
+ },
+ "a9332b68aa841919": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now We",
   "pass": true
  },
  "a9a3eb0113a4af2f": {
@@ -6023,6 +7113,11 @@
  "a9efc8b97dccc682": {
   "criterion": "2.4.6",
   "evidence": "On \"Issue Citation\", textarea field labeled \"Line Items (optional)\", explained by \"One per line, as Label: $Amount\"",
+  "pass": true
+ },
+ "a9f1bd30d4fda72e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ag",
   "pass": true
  },
  "a9f4f9fe90a891b0": {
@@ -6055,9 +7150,19 @@
   "evidence": "On \"GL Reconciliation\", date field labeled \"To date\"",
   "pass": true
  },
+ "ab2b679f5afe9cd5": {
+  "criterion": "1.3.3",
+  "evidence": "No active forms or polls right now.",
+  "pass": true
+ },
  "ab6df15fdeea7afa": {
   "criterion": "2.4.6",
   "evidence": "On \"Public Records\", text field labeled \"Search public records\"",
+  "pass": true
+ },
+ "aba50b8053c20569": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Action Items\", heading \"WO-2026-0002-D97967A6 · Pothole / Street (12 Test Street)\", followed by: Deep pothole Open → ✓ Resolve",
   "pass": true
  },
  "abdf0ecc34e0aaab": {
@@ -6075,6 +7180,11 @@
   "evidence": "Title: Registered Properties — Rental & Fire Compliance — DocketHall / Main heading: Rental & Fire Compliance",
   "pass": true
  },
+ "ac47d63b6b20c235": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Re",
+  "pass": true
+ },
  "ac7340fcbcc55f97": {
   "criterion": "2.4.6",
   "evidence": "On \"Submission Backlog\", file field labeled \"Browse files for First thing\"",
@@ -6083,6 +7193,11 @@
  "ac9582489e36ecbf": {
   "criterion": "2.4.6",
   "evidence": "On \"Public FAQs\", heading \"Public FAQs\", followed by: View Public Directory (opens in new tab)",
+  "pass": true
+ },
+ "aca0524df7e00d81": {
+  "criterion": "2.4.6",
+  "evidence": "On \"SLA & Escalations\", group \"Daily escalation digest\", text field labeled \"Additional Email Addresses (comma-separated, optional)\"",
   "pass": true
  },
  "aca0a0f320ea383e": {
@@ -6110,9 +7225,24 @@
   "evidence": "On \"Action Items\": \"All caught up!\" (weight 700, 16px), followed by: There are no pending action items at this time.",
   "pass": true
  },
+ "acff1e48382a7ed8": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Page not found\", heading \"Page not found\", followed by: This page does not exist, the feature is turned off, or your account does not have access to it. If ",
+  "pass": true
+ },
+ "ad2b41ce10a54c10": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Re",
+  "pass": true
+ },
  "ad3ff3e83b5249de": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Agendas\", date field labeled \"To Date\"",
+  "pass": true
+ },
+ "ad5b7143323e5491": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Recurring Renewals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contra",
   "pass": true
  },
  "ad64720d307c4b23": {
@@ -6220,6 +7350,11 @@
   "evidence": "On \"Photo Gallery\", heading \"PAYMENTS\", followed by: Pay Utility Bill Pay / Contest Citation",
   "pass": true
  },
+ "afca5637dfe1d856": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▾ Apply for a Permit My Permits Contractor Registration Report a",
+  "pass": true
+ },
  "afcf330fb163efc6": {
   "criterion": "2.4.6",
   "evidence": "On \"Public Records\", heading \"IMPORTANT NUMBERS\", followed by: 911 Police / Fire / Emergency",
@@ -6233,6 +7368,11 @@
  "b077c3ed6bf9a30d": {
   "criterion": "2.4.4",
   "evidence": "Link \"Finalized Agendas\" in: Finalized Agendas",
+  "pass": true
+ },
+ "b0ce81aac4847ead": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Report an Issue Ask the city to fix something, or report a possible code violation. Both are free and nee",
   "pass": true
  },
  "b0e55db4da106218": {
@@ -6278,6 +7418,11 @@
  "b1d001a68544dbc9": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Users\", text field labeled \"Department / Title (optional)\"",
+  "pass": true
+ },
+ "b201ee46f05d43ad": {
+  "criterion": "1.3.3",
+  "evidence": "( 1 top-level)",
   "pass": true
  },
  "b21cc1e76b38428b": {
@@ -6435,6 +7580,11 @@
   "evidence": "On \"Propose Agenda Item\", text field labeled \"Suggested Section (optional)\"",
   "pass": true
  },
+ "b52c139d36833501": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ut",
+  "pass": true
+ },
  "b57c3cbde3e5459c": {
   "criterion": "2.4.6",
   "evidence": "On \"Help & Docs\", heading \"Getting started with DocketHall\", followed by: General All Users",
@@ -6450,6 +7600,11 @@
   "evidence": "On \"General & Branding\", heading \"General & Branding\", followed by: Identity & Footer Homepage Text & Alerts Color Theme System Updates Color Theme Customize si",
   "pass": true
  },
+ "b5fb24c40d4bd04b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Complaint Log Book\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▸ Contractor Registration Report an Issue ▾ File a",
+  "pass": true
+ },
  "b603f36c82cca7b3": {
   "criterion": "2.4.6",
   "evidence": "On \"Citations Ledger\", search field labeled \"Filter navigation menu\"",
@@ -6463,6 +7618,16 @@
  "b6414e4763604972": {
   "criterion": "2.4.6",
   "evidence": "On \"Audit Log\", select-one field labeled \"Category\"",
+  "pass": true
+ },
+ "b64b0b1a3ec21f36": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", heading \"Configured Forms & Polls (0)\", followed by: TITLE TYPE SUBMISSIONS STATUS ACTIONS",
+  "pass": true
+ },
+ "b66c7a6f8b87b49e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ag",
   "pass": true
  },
  "b66d7626df930f52": {
@@ -6495,6 +7660,11 @@
   "evidence": "Link \"Complaint Log Book\" in: Complaint Log Book",
   "pass": true
  },
+ "b774b167e6aacb59": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Citations Ledger\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Cod",
+  "pass": true
+ },
  "b794f229324d4144": {
   "criterion": "2.4.6",
   "evidence": "On \"Permits & Fees\", heading \"IMPORTANT NUMBERS\", followed by: 911 Police / Fire / Emergency",
@@ -6503,6 +7673,11 @@
  "b7e8f83ed382329c": {
   "criterion": "2.4.6",
   "evidence": "On \"Agenda Preferences\", heading \"Document Templates (Resolutions & Ordinances)\", followed by: Customize boilerplate templates for Resolutions, Ordinances, Proc",
+  "pass": true
+ },
+ "b7ec98b1544f8005": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rates & City Rules\", number field labeled \"Water Unit Divisor\"",
   "pass": true
  },
  "b7f0e1fe27a876d6": {
@@ -6588,6 +7763,11 @@
  "b97b6a2ada1ed4eb": {
   "criterion": "2.4.6",
   "evidence": "On \"Rates & City Rules\", select-one field labeled \"Late Fee Calculation Mode\"",
+  "pass": true
+ },
+ "b997835a920be4f1": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rates & City Rules\", number field labeled \"Water Minimum Charge ($)\"",
   "pass": true
  },
  "b9a152872af8bf9e": {
@@ -6720,6 +7900,11 @@
   "evidence": "On \"Audit Log\", heading \"Audit Log\", followed by: Read-only compliance trail of user, module, agenda, permit, and enforcement actions.",
   "pass": true
  },
+ "bc8ee8845135902f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
+  "pass": true
+ },
  "bcd4f1c99e8e44e9": {
   "criterion": "1.3.1",
   "evidence": "On \"Contracts & Resolutions\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
@@ -6728,6 +7913,11 @@
  "bce0e8559bd2ec62": {
   "criterion": "2.4.6",
   "evidence": "On \"Action Items\", heading \"Action Items\", followed by: 11 pending items (5 urgent).",
+  "pass": true
+ },
+ "bd4bfb48a1f585a5": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rates & City Rules\", number field labeled \"Sewer Min Charge ($)\"",
   "pass": true
  },
  "bd510d5eafae3c9e": {
@@ -6760,6 +7950,11 @@
   "evidence": "On \"File a Code Complaint\", group \"What happened\", date field labeled \"Date Observed\", explained by \"Today or earlier.\"",
   "pass": true
  },
+ "be8a5ee9de8c657c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog City Permitting Licensing &",
+  "pass": true
+ },
  "beb4e37b8107e86a": {
   "criterion": "2.4.6",
   "evidence": "On \"Contracts & Resolutions\", checkbox field labeled \"Publish to public repository endpoint\"",
@@ -6773,6 +7968,11 @@
  "bed1f39eeb19e650": {
   "criterion": "2.4.2",
   "evidence": "Title: My Permits — DocketHall / Main heading: My Permits",
+  "pass": true
+ },
+ "bee1b2a91188bd60": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Reports & Revenue Licen",
   "pass": true
  },
  "bee3eaef7d91bf8d": {
@@ -6810,6 +8010,11 @@
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", text field labeled \"Description (required)\"",
   "pass": true
  },
+ "c056adeac413c039": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now We",
+  "pass": true
+ },
  "c06b1b7052cd216d": {
   "criterion": "1.3.1",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\": \"Location:\" (weight 700, 14.4px), followed by: Parcel / Owner: — / Pat DoeProperty & Parcel Prof",
@@ -6818,6 +8023,11 @@
  "c0830cc316b2de28": {
   "criterion": "2.4.6",
   "evidence": "On \"Calendar & Rental Settings\", heading \"Calendar & Rental Settings\", followed by: Reservable Facilities Configure which municipal spaces or facilities residen",
+  "pass": true
+ },
+ "c08ef60cba13011f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ut",
   "pass": true
  },
  "c0f23db55ca6c9a7": {
@@ -6895,6 +8105,11 @@
   "evidence": "On \"PRM-2026-0002 — Fence Permit: New fence at 18 Test Street\", search field labeled \"Filter navigation menu\"",
   "pass": true
  },
+ "c2c571ed27eb1e4a": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Permit Review Queue\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Permit P",
+  "pass": true
+ },
  "c2f94527eaa34ab2": {
   "criterion": "2.4.6",
   "evidence": "On \"Rates & City Rules\", text field labeled \"County Auditor / Treasurer Name\"",
@@ -6935,6 +8150,11 @@
   "evidence": "On \"My Account\", heading \"Submitted Forms (0)\", followed by: Add an email address above to see form submissions matched to your email.",
   "pass": true
  },
+ "c428f0b9d0c39321": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Calendar & Rental Settings\", checkbox field labeled \"In-app Gavel notification\"",
+  "pass": true
+ },
  "c42ea76f290e4f29": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Users\", text field labeled \"Search users\"",
@@ -6943,6 +8163,11 @@
  "c462659d08d4bb86": {
   "criterion": "2.4.6",
   "evidence": "On \"Public Records\", heading \"NEWS & COMMUNITY\", followed by: News & Blog Notices & Bids Photo Gallery City Calendar",
+  "pass": true
+ },
+ "c49f0ee4c35fdbc9": {
+  "criterion": "2.4.6",
+  "evidence": "On \"SLA & Escalations\", group \"Notify DocketHall Users: Daily escalation digest\", checkbox field labeled \"sample-clerk (clerk@example.com)\"",
   "pass": true
  },
  "c4db5374f52483f8": {
@@ -6965,6 +8190,11 @@
   "evidence": "On \"Contractors & Licenses\", text field labeled \"Insurance Carrier\"",
   "pass": true
  },
+ "c55e384be9930c48": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ci",
+  "pass": true
+ },
  "c56bda959e9425d2": {
   "criterion": "2.4.6",
   "evidence": "On \"Reservations & Rentals\", heading \"NEWS & COMMUNITY\", followed by: News & Blog Notices & Bids Photo Gallery City Calendar",
@@ -6975,6 +8205,11 @@
   "evidence": "On \"Report an Issue\", heading \"NEWS & COMMUNITY\", followed by: News & Blog Notices & Bids Photo Gallery City Calendar",
   "pass": true
  },
+ "c5b475c5f24e60f7": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Wo",
+  "pass": true
+ },
  "c5ca090d5ba86c9d": {
   "criterion": "2.4.2",
   "evidence": "Title: PRM-2026-0002: Planning — My Permits #2 — DocketHall / Main heading: PRM-2026-0002 — Fence Permit: New fence at 18 Test Street",
@@ -6983,6 +8218,11 @@
  "c5d9ed941929c45d": {
   "criterion": "2.4.6",
   "evidence": "On \"Pay Bills\", heading \"NEWS & COMMUNITY\", followed by: News & Blog Notices & Bids Photo Gallery City Calendar",
+  "pass": true
+ },
+ "c66c6d6ff08369db": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Performance Dashboard\", heading \"Permit Turnaround Times by Type\", followed by: No permit applications recorded yet.",
   "pass": true
  },
  "c6803c3acf4af13f": {
@@ -7005,6 +8245,11 @@
   "evidence": "Link \"Sign in\" in: Sign in",
   "pass": true
  },
+ "c72f1cb78594ada5": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog Agenda Preferences",
+  "pass": true
+ },
  "c78172e836a1b412": {
   "criterion": "2.4.6",
   "evidence": "On \"Public Records\", heading \"CITY SERVICES\", followed by: Permits & Fees Track Permit Status Reservations & Rentals Forms & Polls Report an Issue",
@@ -7020,6 +8265,11 @@
   "evidence": "On \"Reports & Revenue\", select-one field labeled \"Permit Status\"",
   "pass": true
  },
+ "c7f2e06557192062": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", heading \"Forms & Opinion Polls\", followed by: Submit city applications, data requests, and vote in community polls. No active forms ",
+  "pass": true
+ },
  "c7f67ad07180ceef": {
   "criterion": "2.4.6",
   "evidence": "On \"Report an Issue\", heading \"IMPORTANT NUMBERS\", followed by: 911 Police / Fire / Emergency",
@@ -7033,6 +8283,11 @@
  "c86a0c33c0b5477f": {
   "criterion": "2.4.6",
   "evidence": "On \"Rental & Fire Compliance\", text field labeled \"Property Owner\"",
+  "pass": true
+ },
+ "c86b256b511b1e7f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ Ci",
   "pass": true
  },
  "c87cffa372968e4d": {
@@ -7055,9 +8310,19 @@
   "evidence": "On \"News, Notices, Bids & Jobs\", heading \"PAYMENTS\", followed by: Pay Utility Bill Pay / Contest Citation",
   "pass": true
  },
+ "c8a41134ce441346": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Permitting\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code",
+  "pass": true
+ },
  "c8eaf3a01cc44722": {
   "criterion": "2.4.6",
   "evidence": "On \"City Services & Community Hub\", group \"Alert topics (required)\", checkbox field labeled \"City Code Updates\"",
+  "pass": true
+ },
+ "c8ef3becaf3657a3": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Photo Gallery\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contractors",
   "pass": true
  },
  "c918e3836e2c5c41": {
@@ -7093,6 +8358,11 @@
  "c98d9ee25b28b58d": {
   "criterion": "2.4.6",
   "evidence": "On \"Calendar & Rental Settings\", text field labeled \"Facility Name (required)\"",
+  "pass": true
+ },
+ "c99074b12b75e6e0": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Contested & Hearings\", checkbox field labeled \"admin (no email — gavel only)\"",
   "pass": true
  },
  "c99a1f8288e54a11": {
@@ -7138,6 +8408,11 @@
  "caaeeeca889b5ae7": {
   "criterion": "2.4.6",
   "evidence": "On \"My Account\", heading \"My Facility Reservations (0)\", followed by: Browse Reservations & Rentals →",
+  "pass": true
+ },
+ "cac0d19d5eab46d1": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Resident Addresses\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City C",
   "pass": true
  },
  "cad5e86da68dca3d": {
@@ -7200,6 +8475,11 @@
   "evidence": "On \"Manage Agendas\", select-one field labeled \"Category for Sample meeting\"",
   "pass": true
  },
+ "cba1ca584876e321": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ci",
+  "pass": true
+ },
  "cbd5dff8deba1370": {
   "criterion": "2.4.6",
   "evidence": "On \"Accounts & Transfers\", heading \"Accounts & Transfers\", followed by: Manage customer accounts tied to water meters and parcels, approve new resident applicat",
@@ -7250,6 +8530,11 @@
   "evidence": "On \"Rates & City Rules\", group \"Water & Sewer Rates\", number field labeled \"Sewer Min Charge ($)\"",
   "pass": true
  },
+ "ccc417a57eb0c954": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Sample meeting\": \"2.\" (weight 600, 16px), followed by: Road repair budget",
+  "pass": true
+ },
  "ccda49632e3e66d8": {
   "criterion": "2.4.2",
   "evidence": "Title: PRM-2026-0002: Documents — My Permits #2 — DocketHall / Main heading: PRM-2026-0002 — Fence Permit: New fence at 18 Test Street",
@@ -7283,6 +8568,11 @@
  "cd837da444b0748f": {
   "criterion": "2.4.6",
   "evidence": "On \"Meeting Agendas & Minutes\", heading \"PAYMENTS\", followed by: Pay Utility Bill Pay / Contest Citation",
+  "pass": true
+ },
+ "cd957c972bc5092c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code &",
   "pass": true
  },
  "cda206ab96b13bb0": {
@@ -7370,6 +8660,11 @@
   "evidence": "On \"Report an Issue\", heading \"Report an Issue\", followed by: Ask the city to fix something, or report a possible code violation. Both are free and need no acco",
   "pass": true
  },
+ "cff03d20849109b3": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Action Items\", heading \"PRR-2026-0005-5E07BD283923 · 2025 road paving contracts\", followed by: Submitted by someone who gave no name — awaiting review. Open",
+  "pass": true
+ },
  "cff1b57382306c1e": {
   "criterion": "2.4.6",
   "evidence": "On \"Backup & Restore\", checkbox field labeled \"Enable Scheduled Offsite Backups\"",
@@ -7410,6 +8705,11 @@
   "evidence": "Title: Map — Field Inspector Mode — DocketHall / Main heading: Field Inspector Mode",
   "pass": true
  },
+ "d119927e35400191": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▾ Manage Agendas Submission Backlog City Permitting Li",
+  "pass": true
+ },
  "d16a8a54706d47a1": {
   "criterion": "1.1.1",
   "evidence": "Picture /dockethall-logo.svg, described as \"\", near: Powered by DocketHall → (opens in new tab)",
@@ -7423,6 +8723,11 @@
  "d1997b36d4bdef9a": {
   "criterion": "2.4.6",
   "evidence": "On \"Issue Citation\", heading \"Issue Citation\", followed by: Citation # (optional) Account # (optional) GL Account Code Total Amount Due * Due Date Description P",
+  "pass": true
+ },
+ "d19f39ecb0d453a6": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
   "pass": true
  },
  "d1c7a5764998052c": {
@@ -7440,6 +8745,11 @@
   "evidence": "Link \"View Public Directory (opens in new tab)\" in: Boards & Commissions View Public Directory (opens in new tab) Staff & Council (0) Local Business & Resources",
   "pass": true
  },
+ "d20e51dd70b8e37a": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", group \"Notify DocketHall Users: New Custom Form or Poll Submission\", checkbox field labeled \"sample-council (council@example.com)\"",
+  "pass": true
+ },
  "d22c8f6e069ae053": {
   "criterion": "2.4.2",
   "evidence": "Title: SLA Rules — SLA & Escalations — DocketHall / Main heading: SLA & Escalations",
@@ -7450,9 +8760,19 @@
   "evidence": "Title: Forms & Alerts — My Account — DocketHall / Main heading: My Account",
   "pass": true
  },
+ "d269ef92ac4fa3b6": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ci",
+  "pass": true
+ },
  "d29015e909389e3a": {
   "criterion": "2.4.6",
   "evidence": "On \"Agenda Preferences\", heading \"Agenda Preferences\", followed by: Cover Sheet & Timing Bodies, Sections & Categories Meeting Templates (1) Email Notifications",
+  "pass": true
+ },
+ "d2a1b0f31243b684": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ut",
   "pass": true
  },
  "d2bc117d9cfef26f": {
@@ -7520,6 +8840,11 @@
   "evidence": "Link \"My Reports\" in: My Reports",
   "pass": true
  },
+ "d3d825493d7d5e6b": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Permits & Fees\", heading \"Search Permits & Apply Online\", followed by: Search Permit Type or Use Permit Category All Categories Showing 0 matching permit ty",
+  "pass": true
+ },
  "d3f43fa1e68970ae": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Users\", heading \"Manage Users\", followed by: Users Directory (1) + Add User Two-Factor Sign-In Users (1 of 1) All User Types Staff & Council Only Adm",
@@ -7543,6 +8868,11 @@
  "d4d27715024422be": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", heading \"Office Address & Phone\", followed by: Printed under the city's name on permit papers and letters.",
+  "pass": true
+ },
+ "d4d6eb841466dcac": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Pay / Contest Citation\", text field labeled \"Account # or Reference / Citation # (required)\"",
   "pass": true
  },
  "d4e02bf8eec0882a": {
@@ -7573,6 +8903,11 @@
  "d566420d42482898": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", select-one field labeled \"Address Placement\"",
+  "pass": true
+ },
+ "d56e8a0ab8387104": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Performance Dashboard\", heading \"FOIA Fulfillment Compliance by Department\", followed by: No FOIA requests recorded yet.",
   "pass": true
  },
  "d58c88fe03e44d04": {
@@ -7606,9 +8941,29 @@
   "evidence": "On \"Issue Citation\", search field labeled \"Filter navigation menu\"",
   "pass": true
  },
+ "d6336a456e7ed495": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Mu",
+  "pass": true
+ },
  "d63e40c3482fe22e": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", text field labeled \"Page Background\"",
+  "pass": true
+ },
+ "d6407f54f0bcc32d": {
+  "criterion": "1.3.1",
+  "evidence": "On \"SLA & Escalations\": \"FOIA / Public Records Statutory Deadline\" (weight 700, 16px), followed by: records",
+  "pass": true
+ },
+ "d64a0d11a1bc7c00": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Calendar & Rental Settings\": \"Notify DocketHall Users\" (weight 600, 14.4px), followed by: admin (no email — gavel only)",
+  "pass": true
+ },
+ "d65f6862431be874": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Statements & Ledger\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City ",
   "pass": true
  },
  "d67260c8f76bc85c": {
@@ -7646,6 +9001,11 @@
   "evidence": "Title: Locations and Parks — Directory & Locations — DocketHall / Main heading: Directory & Locations",
   "pass": true
  },
+ "d7296ca951573bd5": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ag",
+  "pass": true
+ },
  "d75c2b3dc4ca8b80": {
   "criterion": "2.4.6",
   "evidence": "On \"Work Orders\", heading \"Work Orders\", followed by: Assign, schedule, and track 311 maintenance and field work orders.",
@@ -7654,6 +9014,11 @@
  "d786a11f6c1b75ba": {
   "criterion": "2.4.4",
   "evidence": "Link \"Submit New Request →\" in: My FOIA / Public Records Requests (0) Submit New Request → No FOIA / public records requests found for council@example.com.",
+  "pass": true
+ },
+ "d7a618643e9dcc69": {
+  "criterion": "2.4.6",
+  "evidence": "On \"File a Code Complaint\", group \"Photos or documents\", file field labeled \"Supporting Photos or Documents (optional)\"",
   "pass": true
  },
  "d7b3607bfa233690": {
@@ -7691,14 +9056,29 @@
   "evidence": "On \"Forms & Opinion Polls\", group \"Form Details\", text field labeled \"Which park do you visit most? (required)\"",
   "pass": true
  },
+ "d841aa114b92ca5a": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"License & Other Fees\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Cont",
+  "pass": true
+ },
  "d87b066e8fec3fbe": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", text field labeled \"Short Title (optional)\"",
   "pass": true
  },
+ "d8843cc46d7d71cf": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▸ Contractor Registration Report an Issue ▾ File a Code Complain",
+  "pass": true
+ },
  "d88d6868ed3b90d0": {
   "criterion": "2.4.6",
   "evidence": "On \"Late Fees & Tax Roll\", search field labeled \"Filter navigation menu\"",
+  "pass": true
+ },
+ "d896db190f3e46f1": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Mu",
   "pass": true
  },
  "d8ab402cce6e6474": {
@@ -7719,6 +9099,11 @@
  "d8ebb69064f8f2ee": {
   "criterion": "2.4.6",
   "evidence": "On \"City Services & Community Hub\", heading \"Blog & Community Updates\", followed by: Read city articles, community stories, RSS feeds, and share moderated comme",
+  "pass": true
+ },
+ "d8f4b0d17f85c363": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Assets & Preventive Maintenance\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compli",
   "pass": true
  },
  "d90efd4731d23d2d": {
@@ -7744,6 +9129,11 @@
  "d98d059bfe6fe058": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Agendas\", heading \"Finalized Agendas (0)\", followed by: No agendas in this category.",
+  "pass": true
+ },
+ "d9a91ede35db4f9a": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Reservations & Rentals There is nothing to reserve online right now.",
   "pass": true
  },
  "d9b6fd5bda31c338": {
@@ -7774,6 +9164,11 @@
  "da1de796901b4536": {
   "criterion": "1.3.1",
   "evidence": "On \"Field Inspector Mode\": \"Final Inspection — 12 Test Street\" (weight 600, 14.4px), followed by: Permit PRM-2026-0001 · Mar 1, 2027 · Inspector: Lee Test",
+  "pass": true
+ },
+ "da52444fcf1c2c6f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Field",
   "pass": true
  },
  "da7296f8680712bc": {
@@ -7814,6 +9209,11 @@
  "db14d3c13e0cf182": {
   "criterion": "2.4.4",
   "evidence": "Link \"Powered by DocketHall → (opens in new tab)\" in: Powered by DocketHall → (opens in new tab)",
+  "pass": true
+ },
+ "db2888a1468e7230": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services City Calendar Public meetings, community events, and facility availability. ← Previous December 2026 Next",
   "pass": true
  },
  "db34c1dc37d59e96": {
@@ -7861,6 +9261,11 @@
   "evidence": "On \"Reports & Revenue\": \"0\" (weight 700, 25.6px), followed by: 0 open · 0 issued/closed",
   "pass": true
  },
+ "dccedd8654a811fe": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Mu",
+  "pass": true
+ },
  "dd11a7edb10ad1aa": {
   "criterion": "1.3.1",
   "evidence": "On \"PRM-2026-0002 — Fence Permit: New fence at 18 Test Street\": \"Zoning District:\" (weight 700, 14.4px), followed by: Application Complete Date: —",
@@ -7884,6 +9289,11 @@
  "dd4d2c3d6cfdcc76": {
   "criterion": "1.3.1",
   "evidence": "On \"Performance Dashboard\": \"—\" (weight 700, 24px), followed by: Permit Avg Turnaround —",
+  "pass": true
+ },
+ "dd4fe7c360f45574": {
+  "criterion": "2.4.6",
+  "evidence": "On \"FOIA / Public Records\", file field labeled \"Upload Packet\"",
   "pass": true
  },
  "dd5be9ed09cabfac": {
@@ -7931,6 +9341,11 @@
   "evidence": "On \"Permits & Fees\", heading \"Check Permit Status\", followed by: Look up public permit status by Permit # (e.g. PRM-2026-0001) or street address. Permit # or Pr",
   "pass": true
  },
+ "de5b86733641bb85": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", group \"Notify DocketHall Users: New Custom Form or Poll Submission\", checkbox field labeled \"admin (no email — gavel only)\"",
+  "pass": true
+ },
  "de74d8e648925329": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", checkbox field labeled \"Enable outgoing email notifications\"",
@@ -7959,6 +9374,11 @@
  "df6e7ff081631ffe": {
   "criterion": "2.4.6",
   "evidence": "On \"Contracts & Resolutions\", text field labeled \"Document #\"",
+  "pass": true
+ },
+ "df797d7297b954dc": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ut",
   "pass": true
  },
  "df845843e1901e26": {
@@ -8006,6 +9426,11 @@
   "evidence": "On \"GL Reconciliation\", date field labeled \"From date\"",
   "pass": true
  },
+ "e0548425eb797db7": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", heading \"Configured Forms & Polls (1)\", followed by: TITLE TYPE SUBMISSIONS STATUS ACTIONS Park survey Form 0 Public Responses ⋯ Mor",
+  "pass": true
+ },
  "e054c6c7a2d08d47": {
   "criterion": "2.4.6",
   "evidence": "On \"Propose Agenda Item\", heading \"Propose Agenda Item\", followed by: View Finalized Agendas → Clerk & Council Quick Guide",
@@ -8024,6 +9449,11 @@
  "e0928756e1a9e974": {
   "criterion": "2.4.4",
   "evidence": "Link \"Directory & Locations\" in: Directory & Locations",
+  "pass": true
+ },
+ "e0b8c9ba1d817685": {
+  "criterion": "1.3.1",
+  "evidence": "On \"PRM-2026-0002 — Fence Permit: New fence at 18 Test Street\": \"Est. Value:\" (weight 700, 14.4px), followed by: Submitted: Dec 24, 2026, 4:50 PM",
   "pass": true
  },
  "e0b99f2c43fd0072": {
@@ -8056,9 +9486,19 @@
   "evidence": "On \"311 & Code Preferences\", group \"Notify DocketHall Users: New Complaint Filed\", checkbox field labeled \"sample-clerk (clerk@example.com)\"",
   "pass": true
  },
+ "e17914e183ce469a": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ph",
+  "pass": true
+ },
  "e1b282927ffd5b2e": {
   "criterion": "2.4.4",
   "evidence": "Link \"Resident Addresses\" in: Resident Addresses",
+  "pass": true
+ },
+ "e1b514cf39169c4b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Audit Log\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code & Rul",
   "pass": true
  },
  "e1d17292f802204e": {
@@ -8216,6 +9656,11 @@
   "evidence": "Title: Recurring Renewals — DocketHall / Main heading: Recurring Renewals",
   "pass": true
  },
+ "e6b4ec024ce1a8dd": {
+  "criterion": "2.4.6",
+  "evidence": "On \"File a Code Complaint\", group \"What happened\", date field labeled \"Date Observed\"",
+  "pass": true
+ },
  "e6bd143820f03f76": {
   "criterion": "2.4.6",
   "evidence": "On \"Agenda Preferences\", time field labeled \"Meeting Time\"",
@@ -8241,6 +9686,11 @@
   "evidence": "On \"Blog & Articles\", heading \"Blog Categories (1)\", followed by: NAME & DESCRIPTION COMMENTS RSS POLICY POSTS VISIBILITY ACTIONS City Updates Official news and",
   "pass": true
  },
+ "e70f4321e8b18ceb": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Apply for a Permit\", group \"Owner and Contractor\", text field labeled \"Contractor State License #\"",
+  "pass": true
+ },
  "e711cf7411b45efb": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", heading \"Add Agenda Item\", followed by: Import from Another Agenda…",
@@ -8264,6 +9714,11 @@
  "e7442008701c5e39": {
   "criterion": "2.4.6",
   "evidence": "On \"Rental & Fire Compliance\", select-one field labeled \"Status Filter\"",
+  "pass": true
+ },
+ "e74733c34342ac62": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Permit Preferences Lice",
   "pass": true
  },
  "e762ae1d88b64fed": {
@@ -8326,6 +9781,11 @@
   "evidence": "Title: Bodies, Sections & Categories — Agenda Preferences — DocketHall / Main heading: Agenda Preferences",
   "pass": true
  },
+ "e89d706053ed7c12": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Permit Review Queue\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Property",
+  "pass": true
+ },
  "e8c521569c91de51": {
   "criterion": "2.4.6",
   "evidence": "On \"Audit Log\", search field labeled \"Search Actor, Action, or Summary\"",
@@ -8341,9 +9801,19 @@
   "evidence": "On \"Performance Dashboard\", heading \"PAYMENTS\", followed by: Pay Utility Bill Pay / Contest Citation",
   "pass": true
  },
+ "e999b741ee240509": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Contractor Registration\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▾ Apply for a Permit My Permits Contractor Re",
+  "pass": true
+ },
  "e9c2d837b420a657": {
   "criterion": "2.4.6",
   "evidence": "On \"Calendar & Rental Settings\", text field labeled \"Capacity (optional)\"",
+  "pass": true
+ },
+ "ea0e50b76327be79": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Permitting\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contracto",
   "pass": true
  },
  "ea17906216673b90": {
@@ -8436,6 +9906,11 @@
   "evidence": "On \"Contractors & Licenses\", select-one field labeled \"Status Filter\"",
   "pass": true
  },
+ "ec11253469460dcb": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"My Permits\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▾ Apply for a Permit My Permits Contractor Registration Re",
+  "pass": true
+ },
  "ec3da69f3188a0a1": {
   "criterion": "2.4.6",
   "evidence": "On \"Permits & Fees\", select-one field labeled \"Permit Category\"",
@@ -8454,6 +9929,16 @@
  "ecc14aa275413986": {
   "criterion": "2.4.6",
   "evidence": "On \"Calendar & Rental Settings\", group \"New Facility Reservation Request\", checkbox field labeled \"Email notification\"",
+  "pass": true
+ },
+ "eccf7ad4b64a380c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Help\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▾ Finalized Agendas Propose Agenda Item Permits ▸ Contractor Registration ",
+  "pass": true
+ },
+ "ecd4e2ff4d3e32b1": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
   "pass": true
  },
  "ecf51bd89a5b615b": {
@@ -8476,6 +9961,11 @@
   "evidence": "On \"Rates & City Rules\", number field labeled \"Tax Cert Admin Fee ($)\"",
   "pass": true
  },
+ "ed84ca39981a5c59": {
+  "criterion": "2.4.6",
+  "evidence": "On \"My Account\", select-one field labeled \"Best way to reach you\"",
+  "pass": true
+ },
  "ed8ff8a127ae5ecd": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", url field labeled \"Meeting Media URL (optional)\", explained by \"A published video needs captions you have reviewed; audio needs a transcrip",
@@ -8484,6 +9974,11 @@
  "eda536f2cb38e27e": {
   "criterion": "2.4.6",
   "evidence": "On \"City Code Editor\", checkbox field labeled \"Select all sections in 100\"",
+  "pass": true
+ },
+ "edf706b81cfbd1a4": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Issue Citation\", textarea field labeled \"Line Items (optional)\"",
   "pass": true
  },
  "ee10d5d8e2def642": {
@@ -8536,9 +10031,24 @@
   "evidence": "On \"File a Code Complaint\", group \"About you\", text field labeled \"Your Address (Private)\"",
   "pass": true
  },
+ "ef259df58e17caac": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Calendar\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contractors",
+  "pass": true
+ },
  "ef2d4a6c679793cd": {
   "criterion": "2.4.4",
   "evidence": "Link \"Audit Log\" in: Audit Log",
+  "pass": true
+ },
+ "ef5cdf3cf64d6f58": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Reservations & Rentals\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Co",
+  "pass": true
+ },
+ "ef608ec40b3f0e10": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting ▾ Permit Review Queue Property &",
   "pass": true
  },
  "ef67bd507d6adfaf": {
@@ -8606,6 +10116,11 @@
   "evidence": "On \"General & Branding\", text field labeled \"Header Background\"",
   "pass": true
  },
+ "f1a1770d0997878a": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now We",
+  "pass": true
+ },
  "f1a8f86a6a58fa4c": {
   "criterion": "2.4.2",
   "evidence": "Title: Identity & Footer — General & Branding — DocketHall / Main heading: General & Branding",
@@ -8634,6 +10149,11 @@
  "f236b4aec570e3df": {
   "criterion": "2.4.4",
   "evidence": "Link \"911\" in: 911 Police / Fire / Emergency",
+  "pass": true
+ },
+ "f237f4e87ebb8a3d": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Code & Rules\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contrac",
   "pass": true
  },
  "f25fb2fd416cb01e": {
@@ -8709,6 +10229,11 @@
  "f45c00dd956717bb": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Agendas\", select-one field labeled \"Start From Template\"",
+  "pass": true
+ },
+ "f4610a864e39a75c": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Public Records Publicly published municipal contracts, resolutions, ordinances, and agreements. Document ",
   "pass": true
  },
  "f497d1faa4274989": {
@@ -8796,6 +10321,11 @@
   "evidence": "Link \"Subscribe to city alerts →\" in: No active email subscriptions for clerk@example.com. Subscribe to city alerts →",
   "pass": true
  },
+ "f687af0a19546000": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services City Info Pages & Quick Links Browse city guides, resident information, and community resources. No city ",
+  "pass": true
+ },
  "f6933bd112562ca1": {
   "criterion": "3.3.3",
   "evidence": "For the field \"Import citations from a CSV file\", the message: Please select a file.",
@@ -8816,9 +10346,19 @@
   "evidence": "On \"Email & Integrations\", heading \"Outgoing Email Server (SMTP)\", followed by: Configure the municipal or organization SMTP server used to send notifications (",
   "pass": true
  },
+ "f6e66041f86f6600": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Manage Agendas\", heading \"In-Progress Agendas (0)\", followed by: No agendas in this category.",
+  "pass": true
+ },
  "f6fd82720bd57f27": {
   "criterion": "2.4.6",
   "evidence": "On \"My Reports\", heading \"Messages (0)\", followed by: Reply to city staff Send",
+  "pass": true
+ },
+ "f70b87ecdc54b893": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now We",
   "pass": true
  },
  "f721d9b19d238885": {
@@ -8851,6 +10391,11 @@
   "evidence": "On \"News, Notices, Bids & Jobs\", heading \"News, Notices, Bids & Jobs\", followed by: View Public Notices (opens in new tab)",
   "pass": true
  },
+ "f81f1dd12d111ad3": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"← All Public Services\" in: ← All Public Services Forms & Opinion Polls Submit city applications, data requests, and vote in community polls. No active for",
+  "pass": true
+ },
  "f83752ae50ffbe9d": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Modules\", heading \"Modules & Sub-Features\", followed by: Enable or disable pluggable DocketHall modules, or expand a module to toggle finer-grained c",
@@ -8874,6 +10419,11 @@
  "f86201c2943fb40e": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", group \"1. Approve the minutes\", text field labeled \"Add councilmember for item 1\"",
+  "pass": true
+ },
+ "f8675b7db35e86dc": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Issue Citation\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code ",
   "pass": true
  },
  "f885d0c2e5fc9fd0": {
@@ -8916,6 +10466,11 @@
   "evidence": "On \"Permits & Fees\", heading \"Search Permits & Apply Online\", followed by: Search Permit Type or Use Permit Category All Categories Fence Permit Showing 1 match",
   "pass": true
  },
+ "f99f5364f27ec3af": {
+  "criterion": "1.3.3",
+  "evidence": "✓ Use the form below, then click so future meetings start pre-populated.",
+  "pass": true
+ },
  "f9d4fab78b886d09": {
   "criterion": "1.3.1",
   "evidence": "On \"Sample meeting\": \"Sample meeting\" (weight 600, 17.6px), followed by: Meeting Date: Jan 11, 2027",
@@ -8936,6 +10491,11 @@
   "evidence": "On \"Email & Integrations\", checkbox field labeled \"Enable Stripe online payments for Permits and Facility Rentals\"",
   "pass": true
  },
+ "fa601ed505403576": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Reports & Revenue\", heading \"Monthly Permit Volume\", followed by: No permit applications recorded yet.",
+  "pass": true
+ },
  "fab2625a2ef144c1": {
   "criterion": "1.4.5",
   "evidence": "Picture /images/office-hours.png, described as \"City Hall is open Monday to Friday, 8 to 4:30. Closed on holidays.\"",
@@ -8945,6 +10505,11 @@
  "faf2704fcb6f547a": {
   "criterion": "2.4.2",
   "evidence": "Title: Permit Review Queue — DocketHall / Main heading: Permit Review Queue",
+  "pass": true
+ },
+ "faf47166263d73e5": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rates & City Rules\", number field labeled \"Water Rate ($ per divisor)\"",
   "pass": true
  },
  "faff8d3d7622788c": {
@@ -8957,6 +10522,11 @@
   "evidence": "Title: Quick Links — City Pages & Quick Links — DocketHall / Main heading: City Pages & Quick Links",
   "pass": true
  },
+ "fb4bde0efbd0b3e4": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"City Permitting\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▾ Contracto",
+  "pass": true
+ },
  "fb6be27661b6eb89": {
   "criterion": "2.4.6",
   "evidence": "On \"Rental & Fire Compliance\", select-one field labeled \"Type Filter\"",
@@ -8965,6 +10535,11 @@
  "fbb63de52206928c": {
   "criterion": "2.4.6",
   "evidence": "On \"311 & Code Preferences\", group \"Notice of Violation Issued\", checkbox field labeled \"In-app Gavel notification\"",
+  "pass": true
+ },
+ "fbd47f35fa6d4207": {
+  "criterion": "1.3.1",
+  "evidence": "On \"311 & Code Preferences\": \"Notify DocketHall Users\" (weight 600, 14.4px), followed by: admin (no email — gavel only)",
   "pass": true
  },
  "fc0274249ce7543a": {
@@ -9032,6 +10607,11 @@
   "evidence": "Title: Reservations & Rentals — Reservations & Events — DocketHall / Main heading: Reservations & Rentals",
   "pass": true
  },
+ "fda848a88d5363b9": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Rates & City Rules\", number field labeled \"Sewer Unit Divisor\"",
+  "pass": true
+ },
  "fdc5627630ebe533": {
   "criterion": "2.4.2",
   "evidence": "Title: Page 2 — City of Example / Main heading: Dog licenses",
@@ -9058,6 +10638,11 @@
   "evidence": "On \"Forms & Opinion Polls\", heading \"Edit Form / Poll\", followed by: Title (required) Type Custom Form / Application Community Opinion Poll Closes After Date De",
   "pass": true
  },
+ "fe6309195ee05f9e": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Performance Dashboard\", heading \"311 & Code Response Time by Category\", followed by: No resolved 311/code cases recorded yet.",
+  "pass": true
+ },
  "fe96cefd03a89be5": {
   "criterion": "1.3.1",
   "evidence": "On \"City Services & Community Hub\": \"Read Article →\" (weight 600, 14.4px), followed by: ",
@@ -9073,6 +10658,11 @@
   "evidence": "On \"My Account\", heading \"My addresses\", followed by: These save you typing on forms. They do not give you access to bills, permits or other records. The city h",
   "pass": true
  },
+ "ff3f4cb32679b496": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
+  "pass": true
+ },
  "ff4845908a310688": {
   "criterion": "1.3.1",
   "evidence": "On \"Boards & Commissions\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
@@ -9081,6 +10671,11 @@
  "ff4ffcd1849c979c": {
   "criterion": "2.4.4",
   "evidence": "Link \"Add city meetings and events to your calendar\" in: Add city meetings and events to your calendar",
+  "pass": true
+ },
+ "ff9c8c0e86342a3a": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Forms & Opinion Polls\", heading \"Forms & Opinion Polls\", followed by: Submit city applications, data requests, and vote in community polls. Online Form Park",
   "pass": true
  },
  "ffad3a0b5eb481e2": {
