@@ -18,22 +18,12 @@
 import React, { useCallback, useState } from 'react';
 import { api, formatDate } from './api.js';
 import DataTable from './DataTable.jsx';
-import { postPayment } from './billPayments.js';
+import { paidItemLabel, postPayment } from './billPayments.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
 import { useLoad } from './useLoad.js';
-
-const ITEM_LABELS = {
-  bill: 'Bill',
-  permit: 'Permit',
-  reservation: 'Facility reservation',
-  program_registration: 'Program registration',
-};
-
-/** "Garden plot" from garden_plot, for what a module sells. */
-const itemLabel = (type) => type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
 
 /** Online payments that were received but could not be credited, with a way to settle each. */
 export default function UnappliedPaymentsCard({ onResolved }) {
@@ -103,7 +93,7 @@ export default function UnappliedPaymentsCard({ onResolved }) {
             {payments.map((p) => (
               <tr key={p.id}>
                 <td>{formatDate(p.created_at)}</td>
-                <td>{ITEM_LABELS[p.item_type] || itemLabel(p.item_type)} {p.reference_number || `#${p.item_id}`}</td>
+                <td>{paidItemLabel(p)}</td>
                 <td><strong>{p.amount}</strong>{p.currency && p.currency !== 'usd' ? ` ${p.currency.toUpperCase()}` : ''}</td>
                 <td>{p.reason}</td>
                 <td style={{ wordBreak: 'break-all' }}><code>{p.session_id}</code></td>

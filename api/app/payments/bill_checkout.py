@@ -21,7 +21,7 @@ import hmac
 from fastapi import HTTPException, Request
 
 from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
-from ..registry import is_module_enabled, is_public_card_enabled
+from ..registry import find_payable_kind, is_module_enabled, is_public_card_enabled
 from ..rows import Conn, Row
 from .account_balances import follow_bill, lock_utility_accounts
 from .bill_kinds import find_bill_kind
@@ -165,3 +165,8 @@ def _describe_bill(conn: Conn, bill_id: int) -> PayableItem | None:
 BILL_PAYMENTS = PayableKind(
     "bill", charge=_bill_charge, record_payment=_record_payment, describe=_describe_bill, check_payer=_check_bill_payer
 )
+
+
+def payable_kind(item_type: str | None) -> PayableKind | None:
+    """How payments for this type of item work, or None when no installed module sells it."""
+    return BILL_PAYMENTS if item_type == "bill" else find_payable_kind(item_type or "")

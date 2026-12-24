@@ -23,7 +23,7 @@ An administrator.
 
 1. Open [**Email & Integrations**](/app/integrations) and the **Payments (Stripe)** tab.
 2. Enter the **Stripe Secret Key (sk_test_... or sk_live_...)** and choose the **Currency**.
-3. In your Stripe account, add a webhook that points to the address shown in **Webhook Endpoint URL (for Stripe Dashboard)**. Choose the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+3. In your Stripe account, add a webhook that points to the address shown in **Webhook Endpoint URL (for Stripe Dashboard)**. Choose the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.dispute.created` and `charge.refunded`.
 4. Copy Stripe's signing secret into **Webhook Signing Secret (whsec_..., required for online payments)**.
 5. Check **Enable Stripe online payments for Permits and Facility Rentals**.
 6. Select **Save & Validate Stripe**.
@@ -39,9 +39,12 @@ Residents see **Pay Online** on what they owe. Stripe payments are recorded when
 
 Uncheck the enable box and save. Payments already made stay recorded. Refunds are made in your payment provider's system and recorded in DocketHall.
 
+When a payer disputes a charge, or someone refunds a payment in Stripe, it is listed on the ledger screens as **Disputed and Refunded Payments**. DocketHall changes nothing by itself.
+
 ## If something goes wrong
 
 - A paid bill still shows unpaid: check the webhook address, events and signing secret in Stripe.
+- Disputes and refunds made in Stripe are not listed: add `charge.dispute.created` and `charge.refunded` to the webhook in Stripe. A webhook made for an earlier version does not have them. Each city needs a webhook at its own address.
 - A payment cannot be matched to a bill: look for unapplied payments on the [**Statements & Ledger**](/app/utilities-manage/ledger), [**License & Other Fees**](/app/license-fees) or [**Citations Ledger**](/app/citations-manage) screen. DocketHall does not email you about these, so check after a problem is reported.
 
 ## Related

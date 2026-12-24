@@ -17,6 +17,7 @@
 
 import React, { useEffect, useMemo } from 'react';
 import { tabPanelAttrs } from './a11y.js';
+import PaymentReversalsCard from './PaymentReversalsCard.jsx';
 import UnappliedPaymentsCard from './UnappliedPaymentsCard.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import { usePagination } from './Pagination.jsx';
@@ -91,6 +92,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
       {tab === 'create' && <CreateBillTab fixedBillType={fixedBillType} ledger={ledger} draft={draft} />}
 
       {tab === 'ledger' && <UnappliedPaymentsCard onResolved={loadBills} />}
+      {tab === 'ledger' && <PaymentReversalsCard />}
       {tab === 'ledger' && (
         <LedgerTab
           ledger={ledger}

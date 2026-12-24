@@ -60,7 +60,10 @@ export default function StripeSecretFields({ stripe }) {
         </div>
         <div className="field" style={{ flex: 1, minWidth: 220 }}>
           <label htmlFor="stripe-webhook-url">Webhook Endpoint URL (for Stripe Dashboard)</label>
-          <input id="stripe-webhook-url" readOnly value={`${window.location.origin}/api/payments/webhook`} />
+          <input id="stripe-webhook-url" readOnly aria-describedby="stripe-webhook-events" value={`${window.location.origin}/api/payments/webhook`} />
+          <small id="stripe-webhook-events" className="muted">
+            Events to send: checkout.session.completed, checkout.session.async_payment_succeeded, charge.dispute.created, charge.refunded
+          </small>
         </div>
       </div>
     </>

@@ -79,6 +79,34 @@ MIGRATIONS: tuple[Migration, ...] = (
         """,
         repeat_on_restore=True,
     ),
+    Migration(
+        "0002",
+        "payment_reversals",
+        # Payments disputed with the card company, or refunded in Stripe, that staff have to follow up.
+        """
+        CREATE TABLE payment_reversals (
+            id               BIGSERIAL PRIMARY KEY,
+            stripe_id        TEXT NOT NULL UNIQUE,
+            kind             TEXT NOT NULL
+                CONSTRAINT payment_reversals_kind_allowed CHECK (kind IN ('dispute', 'refund')),
+            session_id       TEXT NOT NULL DEFAULT '',
+            item_type        TEXT NOT NULL DEFAULT '',
+            item_id          BIGINT NOT NULL DEFAULT 0,
+            bill_type        TEXT NOT NULL DEFAULT '',
+            reference_number TEXT NOT NULL DEFAULT '',
+            amount_cents     BIGINT NOT NULL DEFAULT 0
+                CONSTRAINT payment_reversals_amount_cents_not_negative CHECK (amount_cents >= 0),
+            currency         TEXT NOT NULL DEFAULT '',
+            reason           TEXT NOT NULL DEFAULT '',
+            status           TEXT NOT NULL DEFAULT 'open'
+                CONSTRAINT payment_reversals_status_allowed CHECK (status IN ('open', 'resolved')),
+            resolution_note  TEXT NOT NULL DEFAULT '',
+            resolved_by      TEXT NOT NULL DEFAULT '',
+            resolved_at      TIMESTAMPTZ,
+            created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        """,
+    ),
 )
 
 

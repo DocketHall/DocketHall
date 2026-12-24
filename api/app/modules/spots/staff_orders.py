@@ -160,7 +160,10 @@ def _stripe_refund(session_id: str, booking_id: int, amount_cents: int) -> str:
         raise HTTPException(status_code=409, detail="No card payment was found to refund")
     refund = stripe_api.stripe_request(
         "POST", "/v1/refunds", stripe[0],
-        form_data={"payment_intent": intent, "amount": str(amount_cents)},
+        form_data={
+            "payment_intent": intent, "amount": str(amount_cents),
+            f"metadata[{stripe_api.APP_REFUND_METADATA[0]}]": stripe_api.APP_REFUND_METADATA[1],
+        },
         # A retry after a lost response must not refund twice.
         idempotency_key=f"spot-refund-{tenancy.get_current_tenant_slug() or 'default'}-{booking_id}",
     )

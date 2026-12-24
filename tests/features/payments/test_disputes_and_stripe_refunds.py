@@ -1,0 +1,178 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What staff learn when Stripe reports a disputed payment, or a refund that was not made in DocketHall."""
+
+import urllib.parse
+
+import pytest
+from fastapi import HTTPException
+
+from app import stripe_api
+from tests.support.payments import clerk, deliver, event, make_bill, make_permit, ok, sql
+
+REVERSALS = "/api/payments/reversals"
+INTENT = "pi_test_1"
+
+
+class Stripe:
+    """What Stripe would answer about one payment."""
+
+    def __init__(self):
+        self.sessions, self.refunds, self.down = [], [], False
+
+    def request(self, method, path, _key, **_kwargs):
+        assert method == "GET"
+        if self.down:
+            raise HTTPException(status_code=502, detail="Could not reach Stripe")
+        url = urllib.parse.urlsplit(path)
+        assert urllib.parse.parse_qs(url.query)["payment_intent"] == [INTENT]
+        return {"data": {"/v1/checkout/sessions": self.sessions, "/v1/refunds": self.refunds}[url.path]}
+
+
+@pytest.fixture(autouse=True)
+def stripe(monkeypatch):
+    fake = Stripe()
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(stripe_api, "stripe_request", fake.request)
+    return fake
+
+
+@pytest.fixture
+def pay(anon_client, stripe):
+    def send(item_type, item_id, cents=10000):
+        paid = event(item_type, item_id, cents)
+        ok(deliver(anon_client, paid))
+        stripe.sessions = [paid["data"]["object"]]
+        return stripe.sessions[0]["id"]
+    return send
+
+
+def dispute(**over):
+    return {"type": "charge.dispute.created", "data": {"object": {
+        "id": "dp_1", "payment_intent": INTENT, "amount": 10000, "currency": "usd", "reason": "product_not_received", "metadata": {}, **over}}}
+
+
+REFUNDED = {"type": "charge.refunded", "data": {"object": {"id": "ch_1", "payment_intent": INTENT, "amount_refunded": 4000, "metadata": {}}}}
+
+
+def refund(refund_id="re_1", cents=4000, status="succeeded", **metadata):
+    return {"id": refund_id, "amount": cents, "currency": "usd", "status": status, "reason": None, "metadata": metadata}
+
+
+def bill_state(bill):
+    return sql("SELECT payment_status, amount_paid_cents FROM municipal_bills WHERE id = %s", bill["id"])
+
+
+def listed(client):
+    return [(r["kind"], r["reference_number"], r["amount"], r["reason"]) for r in ok(client.get(REVERSALS))]
+
+
+def test_a_disputed_payment_is_listed_once_and_changes_nothing(admin_client, anon_client, pay):
+    bill = make_bill(admin_client)
+    pay("bill", bill["id"])
+    for _ in range(2):
+        ok(deliver(anon_client, dispute()))
+    assert listed(admin_client) == [("dispute", bill["reference_number"], "$100.00", "product not received")]
+    assert bill_state(bill) == ("paid", 10000)
+    bell = [i["badge"] for i in ok(admin_client.get("/api/notifications/pending"))["items"]]
+    assert bell.count("Payment Disputed") == 1
+
+
+def test_a_permit_stays_issued_when_its_payment_is_disputed(admin_client, applicant_client, anon_client, pay):
+    permit = make_permit(admin_client, applicant_client)
+    pay("permit", permit["id"])
+    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "issued"}))
+    ok(deliver(anon_client, dispute()))
+    assert listed(admin_client)[0][1] == permit["permit_number"]
+    assert ok(admin_client.get(f"/api/permits/{permit['id']}"))["status"] == "issued"
+
+
+def test_only_refunds_made_in_stripe_are_listed_each_once(admin_client, anon_client, pay, stripe):
+    bill = make_bill(admin_client)
+    pay("bill", bill["id"])
+    key, value = stripe_api.APP_REFUND_METADATA
+    stripe.refunds = [refund("re_app", 1000, **{key: value}), refund("re_failed", 500, "failed"), refund()]
+    ok(deliver(anon_client, REFUNDED))
+    stripe.refunds.append(refund("re_2", 2500))
+    for _ in range(2):
+        ok(deliver(anon_client, REFUNDED))
+    assert [(kind, amount) for kind, _, amount, _ in listed(admin_client)] == [("refund", "$40.00"), ("refund", "$25.00")]
+    assert bill_state(bill) == ("paid", 10000)
+
+
+def test_a_refund_of_a_payment_that_was_never_credited_is_noted_on_it(admin_client, anon_client, pay, stripe):
+    bill = make_bill(admin_client)
+    sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", bill["id"])
+    pay("bill", bill["id"])
+    stripe.refunds = [refund(cents=10000)]
+    for _ in range(2):
+        ok(deliver(anon_client, REFUNDED))
+    assert listed(admin_client) == []
+    [held] = ok(admin_client.get("/api/payments/unapplied"))
+    assert held["reason"].count("$100.00 refunded in Stripe") == 1
+
+
+def test_a_held_payment_applied_to_a_bill_counts_for_that_bill(admin_client, anon_client, pay):
+    waived, owed = make_bill(admin_client), make_bill(admin_client)
+    sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", waived["id"])
+    pay("bill", waived["id"])
+    [held] = ok(admin_client.get("/api/payments/unapplied"))
+    ok(admin_client.post(f"/api/payments/unapplied/{held['id']}/resolve",
+                         json={"action": "apply_to_bill", "reference_number": owed["reference_number"]}))
+    ok(deliver(anon_client, dispute()))
+    assert listed(admin_client)[0][1] == owed["reference_number"]
+
+
+@pytest.mark.parametrize("metadata", [
+    None, {}, {"item_type": "bill", "item_id": "1", "tenant_slug": "another-city"}, {"item_type": "tshirt", "item_id": "1"},
+])
+def test_payments_made_elsewhere_with_the_same_stripe_account_are_ignored(admin_client, anon_client, stripe, metadata):
+    if metadata is not None:
+        stripe.sessions = [{"id": "cs_test_other", "metadata": metadata}]
+    stripe.refunds = [refund()]
+    ok(deliver(anon_client, dispute()))
+    ok(deliver(anon_client, REFUNDED))
+    ok(deliver(anon_client, dispute(payment_intent=None)))
+    assert listed(admin_client) == []
+
+
+def test_an_unsigned_report_is_refused(admin_client, anon_client, pay):
+    pay("bill", make_bill(admin_client)["id"])
+    assert deliver(anon_client, dispute(), secret="whsec_wrong").status_code == 400
+    assert listed(admin_client) == []
+
+
+def test_stripe_is_told_to_try_again_when_the_payment_cannot_be_looked_up(admin_client, anon_client, pay, stripe):
+    pay("bill", make_bill(admin_client)["id"])
+    stripe.down = True
+    assert deliver(anon_client, dispute()).status_code == 502
+    stripe.down = False
+    ok(deliver(anon_client, dispute()))
+    assert len(listed(admin_client)) == 1
+
+
+def test_only_the_department_sees_and_settles_a_dispute(admin_client, anon_client, pay):
+    pay("bill", make_bill(admin_client, bill_type="utility")["id"])
+    ok(deliver(anon_client, dispute()))
+    utilities, citations = clerk("utilities.manage"), clerk("citations.manage")
+    [row] = ok(utilities.get(REVERSALS))
+    url = f"{REVERSALS}/{row['id']}/resolve"
+    assert listed(citations) == []
+    assert citations.post(url, json={"note": "Done"}).status_code == 404
+    assert utilities.post(url, json={"note": " "}).status_code == 400
+    ok(utilities.post(url, json={"note": "Sent our evidence"}))
+    assert utilities.post(url, json={"note": "Again"}).status_code == 409
+    assert listed(utilities) == []

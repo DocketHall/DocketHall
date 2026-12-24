@@ -46,3 +46,26 @@ def unapplied_payment_items(cur: Cursor, user: dict) -> list[dict]:
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
+
+
+def payment_reversal_items(cur: Cursor, user: dict) -> list[dict]:
+    """Payments disputed with the card company, or refunded in Stripe."""
+    cur.execute(
+        "SELECT id, kind, reference_number, item_type, bill_type, amount_cents, reason, created_at "
+        "FROM payment_reversals WHERE status = 'open' "
+        "AND (%s OR (item_type = 'bill' AND bill_type = ANY(%s))) ORDER BY id LIMIT 20",
+        (auth_roles.has_permission(user, "billing.manage"), sorted(bill_types_allowed_for(user))),
+    )
+    return [
+        {
+            "key": f"payment-reversal-{r['id']}",
+            "category": "billing",
+            "badge": "Payment Disputed" if r["kind"] == "dispute" else "Refunded in Stripe",
+            "severity": "urgent",
+            "title": f"${r['amount_cents'] / 100:,.2f} · {r['reference_number'] or r['item_type'].replace('_', ' ')}",
+            "detail": snippet(r["reason"]) or "Decide what this changes in DocketHall.",
+            "route": f"#{bill_ledger_route(r['bill_type'])}",
+            "created_at": r["created_at"].isoformat(),
+        }
+        for r in cur.fetchall()
+    ]

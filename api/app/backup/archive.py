@@ -297,6 +297,15 @@ _CORE_TABLES: list[BackupTable] = [
         True,
     ),
     (
+        "payment_reversals",
+        [
+            "id", "stripe_id", "kind", "session_id", "item_type", "item_id", "bill_type", "reference_number",
+            "amount_cents", "currency", "reason", "status", "resolution_note", "resolved_by", "resolved_at", "created_at",
+        ],
+        set(),
+        True,
+    ),
+    (
         "schema_migrations",
         ["version", "name", "applied_at"],
         set(),
