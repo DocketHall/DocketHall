@@ -25,8 +25,10 @@ import { useServiceRequest } from './public/useServiceRequest.js';
 import { useComplaintFiling } from './public/useComplaintFiling.js';
 import { useComplaintLog } from './public/useComplaintLog.js';
 
-// /complaints/report and /complaints/request are the two forms; anything else names a complaint.
-const VIEW_OF_SLUG = { report: 'file', request: '311' };
+// /complaints/request and /complaints/report are the two forms and /complaints/log is the log book. Anything else names
+// a complaint in the log book. Nothing at all opens the first button.
+const VIEW_OF_SLUG = { report: 'file', request: '311', log: 'log' };
+const viewOfSlug = (slug) => VIEW_OF_SLUG[slug] || (slug ? 'log' : '');
 
 function ComplaintViews({ features, subView, showView }) {
   return (
@@ -43,7 +45,7 @@ function ComplaintViews({ features, subView, showView }) {
         <button type="button" aria-pressed={subView === 'file'} className={`category-chip${subView === 'file' ? ' active' : ''}`} onClick={() => showView('file', 'report')}>
           File a Code Complaint
         </button>
-        <button type="button" aria-pressed={subView === 'log'} className={`category-chip${subView === 'log' ? ' active' : ''}`} onClick={() => showView('log', '')}>
+        <button type="button" aria-pressed={subView === 'log'} className={`category-chip${subView === 'log' ? ' active' : ''}`} onClick={() => showView('log', 'log')}>
           Complaint Log Book
         </button>
       </div>
@@ -53,11 +55,16 @@ function ComplaintViews({ features, subView, showView }) {
 
 export default function ComplaintsPublicTab({ me, onRequireAuth, features = /** @type {Record<string, boolean>} */ ({}), initialItemId = '', onItemChange }) {
   const presets = useOrdinancePresets();
-  const [subView, setSubView] = useState(VIEW_OF_SLUG[initialItemId] || 'log'); // 'log' | 'file' | '311'
-  useEffect(() => { setSubView(VIEW_OF_SLUG[initialItemId] || 'log'); }, [initialItemId]);
+  const [picked, setPicked] = useState(() => viewOfSlug(initialItemId)); // '' | 'log' | 'file' | '311'
+  useEffect(() => { setPicked(viewOfSlug(initialItemId)); }, [initialItemId]);
+  const takesRequests = features.work_orders !== false;
+  const first = takesRequests ? '311' : 'file';
+  const subView = !picked || (picked === '311' && !takesRequests) ? first : picked;
   const recordSlug = VIEW_OF_SLUG[initialItemId] ? '' : initialItemId;
+  // Closing a complaint leaves the reader in the log book.
+  const showRecord = (slug) => onItemChange?.(slug || 'log');
   const showView = (view, slug) => {
-    setSubView(view);
+    setPicked(view);
     onItemChange?.(slug);
   };
   const service = useServiceRequest(me);
@@ -69,7 +76,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = /** 
     <div className="stack-lg">
       <ComplaintViews features={features} subView={subView} showView={showView} />
 
-      {features.work_orders !== false && subView === '311' ? (
+      {subView === '311' ? (
         <ServiceRequestForm service={service} me={me} />
       ) : subView === 'file' && pending ? (
         <AttachmentRetry
@@ -84,7 +91,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = /** 
       ) : subView === 'file' ? (
         <ComplaintForm me={me} onRequireAuth={onRequireAuth} filing={filing} presets={presets} />
       ) : (
-        <ComplaintLog state={state} onItemChange={onItemChange} />
+        <ComplaintLog state={state} onItemChange={showRecord} />
       )}
     </div>
   );

@@ -281,7 +281,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
     const { container } = render(
       <main>
         <h1>Report an Issue</h1>
-        <ComplaintsPublicTab me={null} onRequireAuth={() => {}} features={{}} />
+        <ComplaintsPublicTab me={null} onRequireAuth={() => {}} features={{}} initialItemId="log" />
       </main>,
     );
 
@@ -376,7 +376,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
     const comp = render(
       <main>
         <h1>Report an Issue</h1>
-        <ComplaintsPublicTab me={null} onRequireAuth={() => {}} features={{}} />
+        <ComplaintsPublicTab me={null} onRequireAuth={() => {}} features={{}} initialItemId="log" />
       </main>,
     );
     await screen.findByText(/No complaints in the public log/i);
