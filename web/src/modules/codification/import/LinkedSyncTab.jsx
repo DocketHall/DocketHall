@@ -23,13 +23,13 @@ export default function LinkedSyncTab({ sync, importBusy, chapters }) {
   const { bulkOnlyEmpty, setBulkOnlyEmpty, bulkReformat, setBulkReformat, runBulkLinkedImport } = sync;
   return (
     <div className="cod-option-bar">
-      <div className="cluster-tight cod-note">
+      <div className="cluster-tight small-text">
         <label className="icon-label">
-          <input type="checkbox" className="cod-check" checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
+          <input type="checkbox" className="fit-width" checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
           <span>Only import sections missing body text</span>
         </label>
         <label className="icon-label">
-          <input type="checkbox" className="cod-check" checked={bulkReformat} onChange={(e) => setBulkReformat(e.target.checked)} />
+          <input type="checkbox" className="fit-width" checked={bulkReformat} onChange={(e) => setBulkReformat(e.target.checked)} />
           <span>Split &amp; reformat existing sections</span>
         </label>
       </div>

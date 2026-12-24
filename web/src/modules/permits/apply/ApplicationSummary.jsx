@@ -22,26 +22,26 @@ export default function ApplicationSummary({ selectedType, selectedUse, queuedDo
   return (
     <aside className="card permit-summary-card" aria-label="Application Summary">
       <h2>Application Summary</h2>
-      <dl className="prm-summary">
+      <dl className="list-grid small-text flush-top flush-bottom">
         <div>
           <dt className="muted prm-term">Permit Category</dt>
-          <dd className="prm-value prm-value-strong">{selectedType?.name || 'Select a permit type'}</dd>
+          <dd className="gap-above-sm flush-bottom strong">{selectedType?.name || 'Select a permit type'}</dd>
         </div>
         <div>
           <dt className="muted prm-term">Application / Use</dt>
-          <dd className="prm-value prm-value-strong">{selectedUse?.name || 'Select a use'}</dd>
+          <dd className="gap-above-sm flush-bottom strong">{selectedUse?.name || 'Select a use'}</dd>
         </div>
         <div>
           <dt className="muted prm-term">Fee Schedule</dt>
-          <dd className="prm-value prm-value-strong prm-value-accent">
+          <dd className="gap-above-sm flush-bottom strong text-accent">
             {applicationFeeText(selectedType, selectedUse)}
           </dd>
         </div>
         <div>
           <dt className="muted prm-term">Attachments</dt>
-          <dd className="prm-value">
+          <dd className="gap-above-sm flush-bottom">
             {selectedUse && (selectedUse.requires_plans || selectedUse.requires_coi || selectedUse.requires_survey) ? (
-              <ul className="prm-bullets">
+              <ul className="list-grid sublist">
                 {selectedUse.requires_plans && <li>Design Plans</li>}
                 {selectedUse.requires_coi && <li>Certificate of Insurance</li>}
                 {selectedUse.requires_survey && <li>Land Survey / Photos</li>}

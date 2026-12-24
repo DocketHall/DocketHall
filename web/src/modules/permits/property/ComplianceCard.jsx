@@ -24,7 +24,7 @@ import { formatDateOnly } from '../../../core/api.js';
 export default function ComplianceCard({ profile }) {
   return (
     <div className="card">
-      <h2 className="prm-flush-top">Recurring Compliance Programs ({profile.compliance_programs.length})</h2>
+      <h2 className="flush-top">Recurring Compliance Programs ({profile.compliance_programs.length})</h2>
       {!profile.compliance_programs.length ? (
         <EmptyState>No Rental / STR / Fire recurring compliance programs on this property.</EmptyState>
       ) : (

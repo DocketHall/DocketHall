@@ -80,7 +80,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
     >
       <div>
         <span
-          className="drag-handle agd-drag"
+          className="drag-handle small-text gap-right"
           aria-hidden="true"
           title="Drag to reorder document"
           onMouseDown={() => { const el = document.getElementById(liId); if (el) el.draggable = true; }}
@@ -97,7 +97,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           value={d.title}
           required
           title={`Click to edit document title ${d.title}`}
-          className="agd-strong"
+          className="strong"
           onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
             method: 'PATCH', body: JSON.stringify({ title: next }),
           }))}

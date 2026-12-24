@@ -25,7 +25,7 @@ export function hasCategoryHeader(c, canEdit) {
 export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
   return (
     <div className="card com-category-head">
-      <div className="between com-meta-line">
+      <div className="between gap-below-sm">
         <h2 className="card-title">{activeCategoryObj.name}</h2>
         {canEdit && (
           <button
@@ -45,7 +45,7 @@ export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
         />
       )}
       {activeCategoryObj.description && (
-        <p className="muted com-summary">{activeCategoryObj.description}</p>
+        <p className="muted muted-small gap-below-sm flush-top">{activeCategoryObj.description}</p>
       )}
       {activeCategoryObj.header_text && <RichTextContent text={activeCategoryObj.header_text} />}
     </div>

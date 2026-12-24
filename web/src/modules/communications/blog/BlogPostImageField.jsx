@@ -34,7 +34,7 @@ export default function BlogPostImageField({
         onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
       />
       {editingPostObj?.has_image && (
-        <div className="cluster-center com-subline">
+        <div className="cluster-center gap-above-sm">
           <img
             src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
             alt={editingPostObj.image_alt || ''}
@@ -58,7 +58,7 @@ export default function BlogPostImageField({
       )}
       {(postImageFile || editingPostObj?.has_image) && (
         <fieldset className="com-fieldset">
-          <legend className="com-legend">Cover image for screen reader users (required)</legend>
+          <legend className="small-strong">Cover image for screen reader users (required)</legend>
           <label className="checkbox-row">
             <input type="radio" name="blog-img-mode" required className="keep-size" checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
             <span>Describe this image</span>
@@ -68,7 +68,7 @@ export default function BlogPostImageField({
             <span>Decorative (adds no information)</span>
           </label>
           {postForm.image_mode === 'describe' && (
-            <div className="field com-subline">
+            <div className="field gap-above-sm">
               <label htmlFor="blog-post-img-alt">Image description (required)</label>
               <input
                 id="blog-post-img-alt"

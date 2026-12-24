@@ -30,11 +30,11 @@ function HomeBlogSettings({ editor }) {
     homeBlogHeadingDraft, setHomeBlogHeadingDraft,
   } = editor;
   return (
-    <div className="cod-inset-sm surface cod-block">
+    <div className="box-pad surface cod-block">
       <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabledDraft ? '.65rem' : 0, cursor: 'pointer', fontWeight: 600 }}>
         <input
           type="checkbox"
-          className="cod-check"
+          className="fit-width"
           checked={homeBlogEnabledDraft}
           onChange={(e) => setHomeBlogEnabledDraft(e.target.checked)}
         />
@@ -42,7 +42,7 @@ function HomeBlogSettings({ editor }) {
       </label>
       {homeBlogEnabledDraft && (
         <div className="row">
-          <div className="field cod-icon-field">
+          <div className="field input-sm">
             <label htmlFor="home-edit-blog-count">Entries (1–20)</label>
             <input
               id="home-edit-blog-count"

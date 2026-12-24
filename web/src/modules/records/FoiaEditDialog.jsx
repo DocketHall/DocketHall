@@ -82,7 +82,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
             <p id="foia-edit-notes-hint" className="field-hint">The requester sees this when they check the request, and in the email about a status change. Save it before you change the status.</p>
           </div>
           <FormError error={error} fields={{ assigned_to: 'foia-edit-assigned', due_date: 'foia-edit-due', fee_estimate: 'foia-edit-fee', response_notes: 'foia-edit-notes' }} />
-          <div className="actions svc-end">
+          <div className="actions actions-end">
             <BusyButton type="button" className="btn" busy={savingFoia} onClick={close}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</BusyButton>
           </div>

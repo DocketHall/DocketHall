@@ -25,7 +25,7 @@ export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismi
   return (
     <div className="card box-warn agd-block">
       <div className="between agd-group">
-        <strong className="agd-warn-text">
+        <strong className="text-warn">
           {backlogMatches.length} scheduled / backlog item(s) ready for this agenda
         </strong>
         <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); setPopupDismissed(true); restore(); }}>Dismiss</button>

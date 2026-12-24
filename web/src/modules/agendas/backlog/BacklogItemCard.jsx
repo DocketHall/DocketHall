@@ -51,7 +51,7 @@ export default function BacklogItemCard({
         }
       }}
     >
-      <div className="between agd-top-align agd-group">
+      <div className="between align-top agd-group">
         <BacklogItemHeading it={it} isDone={isDone} isDue={isDue} loadAll={loadAll} onAgendasChanged={onAgendasChanged} />
         <BacklogItemActions
           it={it}
@@ -69,7 +69,7 @@ export default function BacklogItemCard({
         value={it.description || ''}
         placeholder="Add description or follow-up notes…"
         title={`Click to edit description of ${it.title}`}
-        className="muted agd-body agd-group"
+        className="muted small-text agd-group"
         onSave={async (next) => {
           await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ description: next }) });
           await loadAll();

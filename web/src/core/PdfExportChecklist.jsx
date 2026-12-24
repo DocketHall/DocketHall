@@ -19,11 +19,11 @@ import React from 'react';
 
 export default function PdfExportChecklist({ defaultOpen = false }) {
   return (
-    <details className="card cor-checklist" open={defaultOpen}>
-      <summary className="cor-checklist-summary">
+    <details className="card gap-below box-pad-sm" open={defaultOpen}>
+      <summary className="disclosure">
         Before You Export: Clerk Accessible PDF Checklist
       </summary>
-      <div className="cor-checklist-body">
+      <div className="subtitle">
         <ul className="cor-checklist-list">
           <li><strong>Word / Google Docs / InDesign:</strong> Use built-in Heading styles (Heading 1 → 2 → 3), real lists, and real tables with header rows (never layout tables or screenshots of tables).</li>
           <li><strong>Alt text:</strong> Add descriptive alt text to logos, seals, maps, charts, and photos.</li>

@@ -42,8 +42,8 @@ export default function GalleryGrid({ photos, query, onPick }) {
             alt={p.alt_text}
             className="cor-gallery-img"
           />
-          <div className="cor-gallery-title">{p.title}</div>
-          <div className="muted cor-fine">{p.album_title}</div>
+          <div className="small-strong gap-above-sm">{p.title}</div>
+          <div className="muted small-text">{p.album_title}</div>
         </button>
       ))}
   </div>

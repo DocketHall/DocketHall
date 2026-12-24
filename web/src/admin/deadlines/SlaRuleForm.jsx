@@ -32,7 +32,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
       <div className="between wraps-row">
         <div>
           <strong>{r.label}</strong>
-          <span className="badge adm-tag">{r.module_id}</span>
+          <span className="badge gap-left">{r.module_id}</span>
         </div>
         <label className="check-option">
           <input

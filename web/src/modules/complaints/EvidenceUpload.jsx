@@ -66,12 +66,12 @@ export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, o
       <h2 ref={headingRef} tabIndex={-1} className="card-title">Complaint {complaint.complaint_number} is filed</h2>
       <div className="error-msg" role="alert">
         City staff have your complaint, but these attachments were not added:
-        <ul className="cmp-file-list">
+        <ul className="sublist">
           {failed.map((f, i) => <li key={`${f.file.name}-${i}`}>{f.file.name}: {f.message}</li>)}
         </ul>
       </div>
       <label>
-        <div className="muted cmp-caption">Choose different files (optional)</div>
+        <div className="muted small-text">Choose different files (optional)</div>
         <input type="file" multiple accept={EVIDENCE_TYPES} aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
       </label>
       <div className="actions">

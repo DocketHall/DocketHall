@@ -22,7 +22,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
   return (
     <div className="cmp-field-grid">
       <label>
-        <div className="muted cmp-caption">Status</div>
+        <div className="muted small-text">Status</div>
         <select
           className="input"
           data-field="status"
@@ -35,7 +35,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         </select>
       </label>
       <label>
-        <div className="muted cmp-caption">Assisting Agency</div>
+        <div className="muted small-text">Assisting Agency</div>
         <select
           className="input"
           data-field="assisting_agency"
@@ -46,7 +46,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         </select>
       </label>
       <label>
-        <div className="muted cmp-caption">Assigned Staff</div>
+        <div className="muted small-text">Assigned Staff</div>
         <input
           className="input"
           data-field="assigned_to"
@@ -55,7 +55,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       <label>
-        <div className="muted cmp-caption">Council / Board Meeting Date</div>
+        <div className="muted small-text">Council / Board Meeting Date</div>
         <input
           type="date"
           className="input"
@@ -65,7 +65,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       <label>
-        <div className="muted cmp-caption">Enforcement Stage</div>
+        <div className="muted small-text">Enforcement Stage</div>
         <select
           className="input"
           data-field="enforcement_stage"
@@ -78,7 +78,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         </select>
       </label>
       <label>
-        <div className="muted cmp-caption">Next Reinspection Date</div>
+        <div className="muted small-text">Next Reinspection Date</div>
         <input
           type="date"
           className="input"
@@ -88,7 +88,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       <label>
-        <div className="muted cmp-caption">Citation / Fine Amount</div>
+        <div className="muted small-text">Citation / Fine Amount</div>
         <input
           className="input"
           placeholder="e.g. $150.00"
@@ -98,13 +98,13 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       {codeSectionsFailed && (
-        <div role="status" className="muted cmp-full-row">
+        <div role="status" className="muted row-full">
           City code sections could not be loaded, so none can be linked. Reload the page to try again.
         </div>
       )}
       {codeSections.length > 0 && (
-        <label className="cmp-full-row">
-          <div className="muted cmp-caption">Link City Code Section (§)</div>
+        <label className="row-full">
+          <div className="muted small-text">Link City Code Section (§)</div>
           <select
             className="input"
             data-field="code_section_id"

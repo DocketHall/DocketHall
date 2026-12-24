@@ -25,13 +25,13 @@ import FieldPhotos from './FieldPhotos.jsx';
 export default function InspectionDetail({ vm }) {
   const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, saveOfflineDraft, submitInspection } = vm;
   return (
-    <div className="card prm-inspection" data-no-unsaved>
+    <div className="card single-column" data-no-unsaved>
       <div className="between wraps">
         <div>
-          <button type="button" className="btn sm prm-back" onClick={() => setSelectedId(null)}>
+          <button type="button" className="btn sm gap-below-sm" onClick={() => setSelectedId(null)}>
             <span aria-hidden="true">←</span> Back to Queue
           </button>
-          <h2 ref={headingRef} tabIndex={-1} className="prm-flush">{activeIns.inspection_type}</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="flush">{activeIns.inspection_type}</h2>
           <div className="muted">
             {activeIns.property_address} · Permit {activeIns.permit_number} · {formatDateOnly(activeIns.scheduled_date, 'Unscheduled')}
           </div>
@@ -44,7 +44,7 @@ export default function InspectionDetail({ vm }) {
           <FieldPhotos busy={busy} handlePhotoCapture={handlePhotoCapture} activePhotos={activePhotos} removePhoto={removePhoto} />
 
       <div>
-        <label htmlFor="field-notes" className="prm-label">
+        <label htmlFor="field-notes" className="subheading">
           Field Notes &amp; Corrections
         </label>
         <textarea
@@ -75,7 +75,7 @@ export default function InspectionDetail({ vm }) {
       <FormError error={formError} />
       <div className="prm-result-row">
         <div>
-          <label htmlFor="field-result" className="prm-label">Inspection Result</label>
+          <label htmlFor="field-result" className="subheading">Inspection Result</label>
           <select
             id="field-result"
             name="result"

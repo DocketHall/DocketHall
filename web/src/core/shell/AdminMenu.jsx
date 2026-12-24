@@ -66,7 +66,7 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
     >
       <button
         type="button"
-        className="nav-parent cor-group-label"
+        className="nav-parent kicker"
         aria-expanded={grpOpen}
         aria-controls={grpOpen ? `submenu-${grp.id}` : undefined}
         onClick={() => setOpenSubmenus(prev => ({ ...prev, [grp.id]: !grpOpen }))}

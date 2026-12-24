@@ -61,7 +61,7 @@ export default function RichTextEditor({
 
   return (
     <div className="field">
-      <div className="between cor-label-line">
+      <div className="between label-line">
         {label ? <label htmlFor={fieldId}>{label}{required ? ' *' : ''}</label> : <span />}
         <div className="actions cor-tight-actions">
           <button

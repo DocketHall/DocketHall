@@ -23,7 +23,7 @@ import { formatDateOnly } from '../../../core/api.js';
 export default function InspectionsCard({ profile }) {
   return (
     <div className="card">
-      <h2 className="prm-flush-top">Field Inspections ({profile.inspections.length})</h2>
+      <h2 className="flush-top">Field Inspections ({profile.inspections.length})</h2>
       {!profile.inspections.length ? (
         <EmptyState>No permit inspections recorded for this property.</EmptyState>
       ) : (

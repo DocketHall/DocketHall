@@ -25,9 +25,9 @@ export default function O365Tab({ o365, reload }) {
   const { o365Cfg, o365Enabled, setO365Enabled, o365Busy, o365Msg, o365Error, removeO365, saveO365 } = o365;
   return (
     <div className="card">
-      <div className="between adm-block">
+      <div className="between gap-below">
         <div>
-          <h2 className="adm-flush">Microsoft 365 / Entra ID SSO (Optional)</h2>
+          <h2 className="flush">Microsoft 365 / Entra ID SSO (Optional)</h2>
           <p className="muted subtitle">
             Allow staff and council members to sign in with their municipal Microsoft 365 account via OpenID Connect.
           </p>
@@ -37,14 +37,14 @@ export default function O365Tab({ o365, reload }) {
         </span>
       </div>
       {o365Cfg?.redirect_uri && (
-        <div className="surface adm-box adm-block adm-small">
+        <div className="surface adm-box gap-below small-text">
           <strong>Azure Redirect URI:</strong> <code>{o365Cfg.redirect_uri}</code>
         </div>
       )}
       <form
         data-no-unsaved
         onSubmit={saveO365}
-        className="adm-form"
+        className="single-column column-narrow"
       >
         <FormError error={o365Error} fields={{ tenant_id: 'o365-tid', client_id: 'o365-cid', client_secret: 'o365-sec', allowed_domains: 'o365-dom', default_role: 'o365-role' }} />
         <label className="check-option">
@@ -64,7 +64,7 @@ export default function O365Tab({ o365, reload }) {
               Remove
             </BusyButton>
           )}
-          <LiveStatus className="ok-msg adm-flush">{o365Msg.text}</LiveStatus>
+          <LiveStatus className="ok-msg flush">{o365Msg.text}</LiveStatus>
         </div>
       </form>
     </div>

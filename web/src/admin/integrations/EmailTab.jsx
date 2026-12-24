@@ -24,7 +24,7 @@ import EmailServerFields from './EmailServerFields.jsx';
 function EmailSummary({ emailCfg }) {
   return (
     <div
-      className="surface adm-box adm-block adm-stack adm-small"
+      className="surface adm-box gap-below adm-stack small-text"
     >
       <div><strong>SMTP Server:</strong> <code>{emailCfg.smtp_host}:{emailCfg.smtp_port}</code></div>
       {emailCfg.smtp_username && <div><strong>SMTP Username:</strong> <code>{emailCfg.smtp_username}</code></div>}
@@ -40,9 +40,9 @@ export default function EmailTab({ email, isManagedLocked }) {
   const { emailCfg, testRecipient, setTestRecipient, emailMsg, emailSaveError, saveEmail } = email;
   return (
     <div className="card">
-      <div className="between adm-block">
+      <div className="between gap-below">
         <div>
-          <h2 className="adm-flush">Outgoing Email Server (SMTP)</h2>
+          <h2 className="flush">Outgoing Email Server (SMTP)</h2>
           <p className="muted subtitle">
             Configure the municipal or organization SMTP server used to send notifications (e.g., Amazon SES, Microsoft 365, Google Workspace, SendGrid, or Gmail with an{' '}
             <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">App Password<span className="sr-only"> (opens in new tab)</span></a>).
@@ -61,7 +61,7 @@ export default function EmailTab({ email, isManagedLocked }) {
       <form
         data-no-unsaved
         onSubmit={saveEmail}
-        className="adm-form"
+        className="single-column column-narrow"
       >
         <FormError error={emailSaveError} fields={{ smtp_host: 'em-host', smtp_port: 'em-port', sender_email: 'em-sender', smtp_username: 'em-user', username: 'em-user' }} />
         {!isManagedLocked && <EmailServerFields email={email} />}

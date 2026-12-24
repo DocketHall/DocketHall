@@ -32,15 +32,15 @@ function CommentList({ comments }) {
       ) : (
         <div className="stack-md agd-group">
           {(comments || []).map((c) => (
-            <div key={c.id} className="agd-box surface">
-              <div className="between agd-meta agd-line">
+            <div key={c.id} className="box-pad surface">
+              <div className="between small-text agd-line">
                 <strong>{c.author_name || 'Resident'}</strong>
                 <span className="muted">
                   {c.item_title ? `Re: ${c.item_title} · ` : ''}
                   {formatDate(c.created_at)}
                 </span>
               </div>
-              <div className="agd-prose agd-body">{c.body}</div>
+              <div className="keep-lines small-text">{c.body}</div>
             </div>
           ))}
         </div>
@@ -55,7 +55,7 @@ function CommentForm({ items, draft, onSubmit }) {
   return (
     <form onSubmit={onSubmit} className="stack-md">
       <div className="cluster-center">
-        <label htmlFor="public-comment-item" className="muted agd-meta">Agenda Item:</label>
+        <label htmlFor="public-comment-item" className="muted small-text">Agenda Item:</label>
         <select
           id="public-comment-item"
           value={commentItemId}
@@ -69,7 +69,7 @@ function CommentForm({ items, draft, onSubmit }) {
         </select>
       </div>
       <div>
-        <label htmlFor="public-comment-name" className="agd-meta">Name shown publicly</label>
+        <label htmlFor="public-comment-name" className="small-text">Name shown publicly</label>
         <input
           id="public-comment-name"
           type="text"
@@ -80,7 +80,7 @@ function CommentForm({ items, draft, onSubmit }) {
           aria-describedby="public-comment-name-help"
           required
         />
-        <div id="public-comment-name-help" className="muted agd-meta">
+        <div id="public-comment-name-help" className="muted small-text">
           Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it.
         </div>
       </div>
@@ -96,7 +96,7 @@ function CommentForm({ items, draft, onSubmit }) {
         />
       </label>
       <FormError error={commentErr} />
-      {commentMsg && <div className="agd-ok-text agd-meta">{commentMsg}</div>}
+      {commentMsg && <div className="text-success small-text">{commentMsg}</div>}
       <div>
         <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
           {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}
@@ -108,11 +108,11 @@ function CommentForm({ items, draft, onSubmit }) {
 
 export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAgendaId, agendaDetail, draft, onSubmit }) {
   return (
-    <div className="agd-divided">
+    <div className="divided">
       <CommentList comments={agendaDetail.public_comments} />
       {!me ? (
         <div className="cluster-tight">
-          <span className="muted agd-body">Sign in as a verified resident to submit an online public comment.</span>
+          <span className="muted small-text">Sign in as a verified resident to submit an online public comment.</span>
           <button
             type="button"
             className="btn sm primary"

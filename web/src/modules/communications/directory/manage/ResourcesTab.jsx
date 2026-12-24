@@ -35,7 +35,7 @@ export default function ResourcesTab({ vm }) {
           <h2 ref={resourceHeadingRef} tabIndex={-1}>{editResourceId ? 'Edit Local Business / Community Resource' : 'Add Local Business or Community Resource'}</h2>
           <form onSubmit={saveResource}>
             <FormError error={resourceError} fields={{ name: 'res-name', category: 'res-cat', sort_order: 'res-sort', description: 'res-desc', address: 'res-addr', phone: 'res-phone', email: 'res-email', website_url: 'res-url', hours: 'res-hours' }} />
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-main">
                 <label htmlFor="res-name">Business or Organization Name (required)</label>
                 <input id="res-name" required placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
@@ -48,16 +48,16 @@ export default function ResourcesTab({ vm }) {
                   ))}
                 </select>
               </div>
-              <div className="field com-field-narrow">
+              <div className="field input-xs">
                 <label htmlFor="res-sort">Order</label>
                 <input id="res-sort" type="number" value={resourceForm.sort_order} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
-            <div className="field com-form-line">
+            <div className="field gap-below">
               <label htmlFor="res-desc">Description</label>
               <textarea id="res-desc" rows={2} placeholder="Services offered, who they serve, or helpful notes..." value={resourceForm.description} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, description: value })); }} />
             </div>
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="res-addr">Street Address</label>
                 <input id="res-addr" placeholder="e.g. 214 Main Street" value={resourceForm.address} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, address: value })); }} />
@@ -71,7 +71,7 @@ export default function ResourcesTab({ vm }) {
                 <input id="res-email" type="email" autoComplete="email" value={resourceForm.email} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, email: value })); }} />
               </div>
             </div>
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="res-url">Website URL (https://...)</label>
                 <input id="res-url" placeholder="https://example.com" value={resourceForm.website_url} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, website_url: value })); }} />
@@ -113,19 +113,19 @@ export default function ResourcesTab({ vm }) {
           <div role="region" aria-label="Local Businesses & Community Resources" tabIndex={0} className="scroll-x">
           <DataTable aria-label="Local Businesses & Community Resources">
             <thead>
-              <tr><th scope="col">Name &amp; Details</th><th scope="col">Category</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" className="com-col-actions">Actions</th></tr>
+              <tr><th scope="col">Name &amp; Details</th><th scope="col">Category</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" className="input-sm">Actions</th></tr>
             </thead>
             <tbody>
               {resources.map((r) => (
                 <tr key={r.id}>
                   <td>
                     <strong>{r.name}</strong>
-                    {r.is_featured && <span className="badge neutral com-after">Featured</span>}
-                    {r.description && <div className="muted com-meta">{r.description}</div>}
-                    {r.address && <div className="muted com-meta">{r.address}</div>}
+                    {r.is_featured && <span className="badge neutral gap-left">Featured</span>}
+                    {r.description && <div className="muted small-text">{r.description}</div>}
+                    {r.address && <div className="muted small-text">{r.address}</div>}
                   </td>
                   <td><span className="badge neutral">{r.category}</span></td>
-                  <td className="com-detail">
+                  <td className="small-text">
                     {r.phone && <div>{r.phone}</div>}
                     {r.email && <div>{r.email}</div>}
                     {safeHttpUrl(r.website_url) && <div><a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Website<span className="sr-only"> (opens in new tab)</span></a></div>}

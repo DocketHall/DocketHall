@@ -83,7 +83,7 @@ export function PoweredByDocketHall() {
       <span>
         Powered by <strong className="cor-powered-name">DocketHall</strong>
       </span>
-      <span aria-hidden="true" className="cor-powered-arrow">&rarr;</span>
+      <span aria-hidden="true" className="text-accent strong">&rarr;</span>
       <span className="sr-only"> (opens in new tab)</span>
     </a>
   );
@@ -184,7 +184,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
         </div>
       </div>
       <div className="doormat-legal">
-        <div className="cor-footer-text">
+        <div className="keep-lines">
           <div>&copy; {new Date().getFullYear()} {cityTitle || 'DocketHall Public Portal'}</div>
           {footerText && <div>{footerText}</div>}
         </div>
@@ -293,7 +293,7 @@ export function PublicHeader({
         )}
       </div>
       {categoryNav}
-      <div className="user-bar cor-header-tools">
+      <div className="user-bar gap-sm">
         <DirectoryHeaderLink branding={branding} />
         {onSearchToggle && (
           <button
@@ -398,7 +398,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
             onChange={(e) => { setQ(e.target.value); if (hint) setHint(''); }}
             aria-invalid={Boolean(hint) || undefined}
             aria-describedby={hint ? 'header-omnibox-hint' : undefined}
-            className="cor-grow"
+            className="grow"
           />
           <BusyButton type="submit" className="btn sm primary" busy={busy}>{busy ? 'Searching…' : 'Search'}</BusyButton>
           <button type="button" className="btn sm" aria-label="Close search" onClick={onClose}>Close</button>
@@ -409,8 +409,8 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
             ? (results.length === 0 ? `No results found for “${searched}”.` : `${Math.min(results.length, 8)} result${results.length === 1 ? '' : 's'} shown`)
             : ''}
         </div>
-        {hint && <p id="header-omnibox-hint" role="alert" className="cor-search-note">{hint}</p>}
-        {searchError && <p role="alert" className="cor-search-note">{searchError}</p>}
+        {hint && <p id="header-omnibox-hint" role="alert" className="gap-above flush-bottom">{hint}</p>}
+        {searchError && <p role="alert" className="gap-above flush-bottom">{searchError}</p>}
         {Array.isArray(results) && (
           <div className="stack-sm cor-search-results">
             {results.length === 0 ? (

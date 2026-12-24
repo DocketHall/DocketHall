@@ -163,40 +163,40 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
   const components = useMemo(
     () => ({
       p: ({ children }) => (
-        <p className="cor-md-p">
+        <p className="gap-below-sm flush-top">
           {linkifyChildren(children, allowStaffLinks, 'p')}
         </p>
       ),
       h1: ({ children }) => (
-        <h3 className="cor-md-heading">
+        <h3 className="block-title gap-above-sm">
           {linkifyChildren(children, allowStaffLinks, 'h1')}
         </h3>
       ),
       h2: ({ children }) => (
-        <h4 className="cor-md-heading">
+        <h4 className="block-title gap-above-sm">
           {linkifyChildren(children, allowStaffLinks, 'h2')}
         </h4>
       ),
       h3: ({ children }) => (
-        <h5 className="cor-md-subheading">
+        <h5 className="item-title gap-around">
           {linkifyChildren(children, allowStaffLinks, 'h3')}
         </h5>
       ),
       h4: ({ children }) => (
-        <h6 className="cor-md-subheading">
+        <h6 className="item-title gap-around">
           {linkifyChildren(children, allowStaffLinks, 'h4')}
         </h6>
       ),
       ul: ({ children }) => (
-        <ul className="cor-md-list">{children}</ul>
+        <ul className="indented-list">{children}</ul>
       ),
       ol: ({ start, children }) => (
-        <ol start={start} className="cor-md-list">
+        <ol start={start} className="indented-list">
           {children}
         </ol>
       ),
       li: ({ children }) => (
-        <li className="cor-list-item">
+        <li className="gap-below-sm">
           {linkifyChildren(children, allowStaffLinks, 'li')}
         </li>
       ),
@@ -231,9 +231,9 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         </code>
       ),
       table: ({ children }) => (
-        <div role="region" aria-label="Message data table" tabIndex={0} className="scroll-x cor-md-table-wrap">
+        <div role="region" aria-label="Message data table" tabIndex={0} className="scroll-x gap-around">
           <table aria-label="Message data"
-            className="cor-md-table panel"
+            className="small-text panel"
           >
             {children}
           </table>

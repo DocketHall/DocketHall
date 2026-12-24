@@ -41,7 +41,7 @@ export default function LoadingSkeleton({ variant = 'cards', label = 'Loading…
       ) : (
         <div
           aria-hidden="true"
-          className="cor-skeleton-grid"
+          className="card-grid"
         >
           {Array.from({ length: count }).map((_, i) => (
             <div key={i} className="skeleton cor-skeleton-tile" />

@@ -30,11 +30,11 @@ export default function CoverSheetFields({ prefs }) {
     <p className="muted agd-intro">
       These settings apply to all agendas when generating a PDF packet.
     </p>
-    <label className="icon-row agd-group agd-clickable">
+    <label className="icon-row agd-group clickable">
       <input type="checkbox" className="agd-fit" checked={coverSheets} onChange={(e) => setCoverSheets(e.target.checked)} />
       <span>Include a cover sheet before each agenda item (with the item title and TOC page number pointing to the cover sheet)</span>
     </label>
-    <label className="icon-row agd-block agd-clickable">
+    <label className="icon-row agd-block clickable">
       <input type="checkbox" className="agd-fit" checked={pageNumbers} onChange={(e) => setPageNumbers(e.target.checked)} />
       <span>Add agenda page numbers to each page (e.g. Page 1 of 18)</span>
     </label>
@@ -52,7 +52,7 @@ export default function CoverSheetFields({ prefs }) {
       <div className="field field-sm">
         <label htmlFor="pref-meeting-time">Meeting Time</label>
         <input id="pref-meeting-time" type="time" aria-describedby={unreadableTime ? 'pref-meeting-time-hint' : undefined} value={meetingTime} onChange={(e) => setMeetingTime(e.target.value)} />
-        {unreadableTime && <span id="pref-meeting-time-hint" className="muted agd-meta">Currently &ldquo;{storedTime}&rdquo;; kept unless you pick a time.</span>}
+        {unreadableTime && <span id="pref-meeting-time-hint" className="muted small-text">Currently &ldquo;{storedTime}&rdquo;; kept unless you pick a time.</span>}
       </div>
     </div>
     <div className="field agd-group">

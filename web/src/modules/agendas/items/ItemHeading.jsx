@@ -33,7 +33,7 @@ export default function ItemHeading({
   ].filter(Boolean);
 
   return (
-    <div className="agd-item-head">
+    <div className="align-top inline-group">
       <span
         className="drag-handle"
         aria-hidden="true"
@@ -107,12 +107,12 @@ export default function ItemHeading({
               />{' '}
             </>
           )}
-          <span className="agd-strong">{item.position}. </span>
+          <span className="strong">{item.position}. </span>
           <InlineEditable
             value={item.title}
             required
             title={`Click to edit item title ${item.position}`}
-            className="agd-strong"
+            className="strong"
             onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
               method: 'PATCH', body: JSON.stringify({ title: next }),
             }))}
@@ -121,7 +121,7 @@ export default function ItemHeading({
             <>{' '}<span className="badge draft">{item.revision_status}</span></>
           )}
           {collapsed && (
-            <span className="muted agd-inline-meta agd-meta">
+            <span className="muted gap-left small-text">
               ({docs.length} {docs.length === 1 ? 'doc' : 'docs'})
             </span>
           )}
@@ -145,7 +145,7 @@ export default function ItemHeading({
                 {itemMeta.join(' · ')}
               </div>
             )}
-            <div className="muted agd-meta agd-subline icon-row">
+            <div className="muted small-text agd-subline icon-row">
               <span>Video timestamp:</span>
               <InlineEditable
                 value={item.video_timestamp || ''}

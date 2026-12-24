@@ -67,8 +67,8 @@ export default function PermitLookupCard() {
 
   return (
     <div className="card" id="permit-status">
-      <h2 className="prm-flush-top">Check Permit Status</h2>
-      <p className="muted prm-flush-top">
+      <h2 className="flush-top">Check Permit Status</h2>
+      <p className="muted flush-top">
         Look up public permit status by Permit # (e.g. <code>PRM-2026-0001</code>) or street address.
       </p>
       <form onSubmit={searchPermits} className="row row-end">
@@ -89,7 +89,7 @@ export default function PermitLookupCard() {
         </BusyButton>
       </form>
       <div role="status">
-        {hint && <div id="permit-lookup-hint" className="error-msg prm-form-row">{hint}</div>}
+        {hint && <div id="permit-lookup-hint" className="error-msg gap-below">{hint}</div>}
       </div>
       <div role="status" aria-live="polite">
       {Array.isArray(rows) && (

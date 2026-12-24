@@ -54,8 +54,8 @@ export default function UnsentMessagesCard() {
 
   return (
     <div className="card">
-      <div className="between adm-block">
-        <h2 ref={heading} tabIndex={-1} className="adm-flush">Unsent Messages ({messages.length})</h2>
+      <div className="between gap-below">
+        <h2 ref={heading} tabIndex={-1} className="flush">Unsent Messages ({messages.length})</h2>
         {messages.length > 0 && (
           <BusyButton type="button" className="btn sm" aria-label="Refresh unsent messages" onClick={load} busy={loading}>Refresh</BusyButton>
         )}
@@ -85,10 +85,10 @@ export default function UnsentMessagesCard() {
             <tbody>
               {messages.map((m) => (
                 <tr key={m.id}>
-                  <td className="adm-nowrap adm-small">{formatDate(m.created_at)}</td>
-                  <td className="adm-small">{KINDS[m.kind] || m.kind}: {m.subject}</td>
-                  <td className="adm-small adm-break">{m.recipient}</td>
-                  <td className="adm-small">{m.last_error}</td>
+                  <td className="nowrap small-text">{formatDate(m.created_at)}</td>
+                  <td className="small-text">{KINDS[m.kind] || m.kind}: {m.subject}</td>
+                  <td className="small-text adm-break">{m.recipient}</td>
+                  <td className="small-text">{m.last_error}</td>
                   <td>
                     <span className={`badge ${m.status === 'failed' ? 'disabled' : 'active'}`}>
                       {m.status === 'failed' ? 'Failed' : `Retrying (attempt ${m.attempts})`}

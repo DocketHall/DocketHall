@@ -43,12 +43,12 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       {(selected.messages || []).length > 0 && (
         <div>
           <strong>Updates:</strong>
-          <div className="cmp-list cmp-gap-above">
+          <div className="list-grid gap-above-sm">
             {selected.messages.map((m) => (
-              <div key={m.id} className="cmp-note cmp-small">
+              <div key={m.id} className="cmp-note small-text">
                 <div className="cmp-message-head">
                   <strong>{m.sender_username || 'City Staff'}</strong>
-                  <span className="muted cmp-caption">{formatDate(m.created_at)}</span>
+                  <span className="muted small-text">{formatDate(m.created_at)}</span>
                 </div>
                 <div>{m.body}</div>
               </div>
@@ -59,7 +59,7 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       {(selected.documents || []).length > 0 && (
         <div>
           <strong>Public Documents:</strong>
-          <ul className="cmp-file-list">
+          <ul className="sublist">
             {selected.documents.map((d) => (
               <li key={d.id}>
                 <a href={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} target="_blank" rel="noreferrer">{d.filename}<span className="sr-only"> (opens in new tab)</span></a>

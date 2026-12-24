@@ -32,10 +32,10 @@ export default function ActivityTiles({ parts, data, onNavigate, setTab }) {
       className="cor-tiles"
     >
       {tiles.map(({ label, value, detail, to, tab }) => (
-        <button key={label} type="button" className="card cor-card-flush cor-tile" onClick={() => (to ? onNavigate(to) : setTab(tab))}>
-          <div className="muted cor-meta">{label}</div>
-          <div className="cor-tile-value">{value ?? 0}</div>
-          <div className="muted cor-meta">{detail}</div>
+        <button key={label} type="button" className="card flush-bottom cor-tile" onClick={() => (to ? onNavigate(to) : setTab(tab))}>
+          <div className="muted small-text">{label}</div>
+          <div className="stat-value-lg">{value ?? 0}</div>
+          <div className="muted small-text">{detail}</div>
         </button>
       ))}
     </div>

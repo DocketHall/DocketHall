@@ -21,7 +21,7 @@ import FormError from '../../core/FormError.jsx';
 export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
   const { editingPhoto, setEditingPhoto, photoHeadingRef, photoError } = editor;
   return (
-    <form onSubmit={savePhotoEdit} className="box-info svc-inset">
+    <form onSubmit={savePhotoEdit} className="box-info gap-below boxed-pad">
       <FormError error={photoError} fields={{ title: 'edit-photo-title', credit: 'edit-photo-credit', alt_text: 'edit-photo-alt', caption: 'edit-photo-caption', publish_at: 'edit-photo-start', expires_at: 'edit-photo-stop' }} />
       <h3 ref={photoHeadingRef} tabIndex={-1} className="panel-title">Edit Photo: {editingPhoto.title}</h3>
       <div className="row">
@@ -79,7 +79,7 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
           />
         </div>
       </div>
-      <label className="check-label svc-head">
+      <label className="check-label gap-below">
         <input
           type="checkbox"
           checked={editingPhoto.is_published}

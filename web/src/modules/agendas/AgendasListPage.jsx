@@ -174,7 +174,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
 
       {loaded && tab === 'agendas' && (
       <div className="card">
-        <p className="muted agd-intro agd-meta">Changing an agenda&rsquo;s category saves at once.</p>
+        <p className="muted agd-intro small-text">Changing an agenda&rsquo;s category saves at once.</p>
         <AgendaFilterBar filters={filters} agendas={agendas} categories={categories} />
 
         {filters.groupedSections.map(sec => (

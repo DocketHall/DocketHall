@@ -33,8 +33,8 @@ export default function QuickStartCard({
     <div className="card agd-quickstart">
       <div className="between agd-group">
         <div>
-          <strong className="agd-link">Getting Started with Agenda Management</strong>
-          <div className="muted agd-meta">
+          <strong className="text-link">Getting Started with Agenda Management</strong>
+          <div className="muted small-text">
             Four quick steps to set up your boards, build packets, and publish to the public.
           </div>
         </div>

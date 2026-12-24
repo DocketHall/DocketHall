@@ -34,13 +34,13 @@ export default function PostView({
   commentForm,
 }) {
   return (
-    <div className="card com-feed-card">
-      <div className="between com-form-line">
+    <div className="card flush-bottom">
+      <div className="between gap-below">
         <button type="button" className="btn sm" onClick={onBack}>
           <span aria-hidden="true">←</span> Back to All Posts
         </button>
         <div className="actions">
-          {copyMsg && <span className="muted com-detail">{copyMsg}</span>}
+          {copyMsg && <span className="muted small-text">{copyMsg}</span>}
           <button type="button" className="btn sm" onClick={copyPostLink}>
             Copy Link
           </button>
@@ -60,7 +60,7 @@ export default function PostView({
           <button type="button" className="btn sm" onClick={() => loadPostDetail()}>Try Again</button>
         </div>
       ) : !detail?.post ? (
-        <h2 ref={headingRef} tabIndex={-1} className="com-entry-title">This blog post could not be found.</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="panel-title">This blog post could not be found.</h2>
       ) : (
         <PostArticle
           detail={detail}

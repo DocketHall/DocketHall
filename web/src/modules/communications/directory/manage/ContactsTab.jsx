@@ -34,7 +34,7 @@ export default function ContactsTab({ vm }) {
           <h2 ref={contactHeadingRef} tabIndex={-1}>{editContactId ? 'Edit Directory Entry' : 'Add Staff Member or Council Official'}</h2>
           <form onSubmit={saveContact}>
             <FormError error={contactError} fields={{ name: 'dir-name', title_role: 'dir-role', department: 'dir-dept', email: 'dir-email', phone: 'dir-phone', office_hours: 'dir-hours', sort_order: 'dir-sort', notes: 'dir-notes' }} />
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="dir-name">Name (required)</label>
                 <input id="dir-name" required value={contactForm.name} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, name: value })); }} />
@@ -48,7 +48,7 @@ export default function ContactsTab({ vm }) {
                 <input id="dir-dept" placeholder="e.g. City Council, Administration" value={contactForm.department} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, department: value })); }} />
               </div>
             </div>
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="dir-email">Email</label>
                 <input id="dir-email" type="email" autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
@@ -61,12 +61,12 @@ export default function ContactsTab({ vm }) {
                 <label htmlFor="dir-hours">Office Hours (optional)</label>
                 <input id="dir-hours" placeholder="e.g. Mon–Thu 8am–4pm" value={contactForm.office_hours} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, office_hours: value })); }} />
               </div>
-              <div className="field com-field-narrow">
+              <div className="field input-xs">
                 <label htmlFor="dir-sort">Order</label>
                 <input id="dir-sort" type="number" value={contactForm.sort_order} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
-            <div className="field com-form-line">
+            <div className="field gap-below">
               <label htmlFor="dir-notes">Notes</label>
               <input id="dir-notes" maxLength={2000} value={contactForm.notes} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, notes: value })); }} />
             </div>
@@ -102,18 +102,18 @@ export default function ContactsTab({ vm }) {
           <div role="region" aria-label="Directory Entries" tabIndex={0} className="scroll-x">
           <DataTable aria-label="Directory Entries">
             <thead>
-              <tr><th scope="col">Name &amp; Role</th><th scope="col">Department</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" className="com-col-actions">Actions</th></tr>
+              <tr><th scope="col">Name &amp; Role</th><th scope="col">Department</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" className="input-sm">Actions</th></tr>
             </thead>
             <tbody>
               {contacts.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <strong>{c.name}</strong>
-                    {c.is_elected && <span className="badge neutral com-after">Council / Elected</span>}
-                    {c.title_role && <div className="muted com-meta">{c.title_role}</div>}
+                    {c.is_elected && <span className="badge neutral gap-left">Council / Elected</span>}
+                    {c.title_role && <div className="muted small-text">{c.title_role}</div>}
                   </td>
                   <td>{c.department || '—'}</td>
-                  <td className="com-detail">
+                  <td className="small-text">
                     {c.email && <div>{c.email}</div>}
                     {c.phone && <div>{c.phone}</div>}
                   </td>

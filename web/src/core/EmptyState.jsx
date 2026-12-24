@@ -34,7 +34,7 @@ export default function EmptyState({ icon, title, description, action, className
       )}
       {title && <p className="empty-state-title">{title}</p>}
       {description && <p className="empty-state-desc">{description}</p>}
-      {action && <div className="cor-empty-action">{action}</div>}
+      {action && <div className="gap-above-sm">{action}</div>}
     </div>
   );
 }

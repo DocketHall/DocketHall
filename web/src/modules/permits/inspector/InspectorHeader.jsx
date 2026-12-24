@@ -23,7 +23,7 @@ export default function InspectorHeader({ vm }) {
     <>
       <div className="between wraps-head">
         <div>
-          <h1 className="prm-flush">Field Inspector Mode</h1>
+          <h1 className="flush">Field Inspector Mode</h1>
           <p className="muted subtitle">
             Mobile-friendly queue with one-tap checklists, camera photos, signature capture, and offline draft sync.
           </p>
@@ -42,15 +42,15 @@ export default function InspectorHeader({ vm }) {
       </div>
 
       {loadError && (
-        <div className="error-msg prm-form-row" role="alert">
+        <div className="error-msg gap-below" role="alert">
           {loadError}{' '}
           <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Try Again</BusyButton>
         </div>
       )}
       {syncErrors.length > 0 && (
-        <div className="error-msg prm-form-row" role="alert">
+        <div className="error-msg gap-below" role="alert">
           <strong>Not synced yet (kept on this device):</strong>
-          <ul className="prm-bullets">
+          <ul className="list-grid sublist">
             {syncErrors.map((msg, i) => <li key={i}>{msg}</li>)}
           </ul>
         </div>

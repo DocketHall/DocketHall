@@ -81,7 +81,7 @@ export default function ParcelMapCard({ map, mapParcels, mapRegion, setMapRegion
       ) : (
         <GeoJsonMap geojsonFeatures={geojsonFeatures} mapParcels={mapParcels} proj={proj} openParcel={openParcel} />
       )}
-      <div className="muted prm-meta prm-gap-above">
+      <div className="muted small-text gap-above-sm">
         Showing: <strong>{mapQuery}</strong>. Click any parcel to focus the map and open its Property &amp; Parcel Profile. Pins: ✓ (green) = clear, P (blue) = active permits, ! (red) = open code enforcement.
         {mapView === 'map' && ' Addresses without saved coordinates are looked up with OpenStreetMap, an outside service, which receives the address.'}
       </div>

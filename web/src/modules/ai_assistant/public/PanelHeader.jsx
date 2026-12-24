@@ -6,14 +6,14 @@ export default function PanelHeader({ embedded, hasMessages, onClear, onClose })
     <div
       className="svc-ai-header"
     >
-      <div className="svc-ai-identity">
+      <div className="media-row">
         <SparkleIcon size={17} />
-        <div className="svc-shrinkable">
-          <strong className="svc-ai-title">Ask City Hall</strong>
-          <span className="svc-ai-subtitle">Public records &amp; municipal code</span>
+        <div className="shrinkable wrap-anywhere">
+          <strong className="hint-label">Ask City Hall</strong>
+          <span className="small-text">Public records &amp; municipal code</span>
         </div>
       </div>
-      <div className="svc-ai-header-actions">
+      <div className="row-fixed">
         {hasMessages && (
           <button
             type="button"

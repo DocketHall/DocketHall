@@ -26,7 +26,7 @@ export default function ModuleListCard({ list }) {
       <h2 className="cor-flush-top">{list.label} ({list.items.length})</h2>
       <ul className="note-list cor-flush">
         {list.items.map((item, i) => (
-          <li key={`${i}|${item.title}`} className="cor-list-item">
+          <li key={`${i}|${item.title}`} className="gap-below-sm">
             {safeHttpUrl(item.href) ? <a href={safeHttpUrl(item.href)}>{item.title}</a> : <strong>{item.title}</strong>}
             {item.detail && <span className="muted"> {item.detail}</span>}{' '}
             {item.status && statusBadge(item.status)}

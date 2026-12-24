@@ -17,7 +17,7 @@ export default function RatesForm({ vm }) {
   return (
     <form onSubmit={handleSaveSettings} className="page-narrow stack-lg">
       <FormError error={settingsSaveError} />
-      <h1 className="svc-page-title">Rates &amp; City Rules</h1>
+      <h1 className="flush">Rates &amp; City Rules</h1>
       <div className="card stack">
         <h2 className="card-title">Utility Header & Emergency Contacts</h2>
         <div className="svc-field-grid">

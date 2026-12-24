@@ -28,9 +28,9 @@ export default function ImageDialog({ image }) {
   if (!imgModalOpen) return null;
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
-      <div className="modal-card cod-image-dialog">
+      <div className="modal-card modal-medium">
         <div className="between cod-block">
-          <h2 className="cod-title">Insert Image / Diagram</h2>
+          <h2 className="flush">Insert Image / Diagram</h2>
           <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
         </div>
         <div className="field cod-block">
@@ -51,8 +51,8 @@ export default function ImageDialog({ image }) {
             onChange={(e) => setImgCaption(e.target.value)}
           />
         </div>
-        <div className="cod-inset-sm surface cod-block">
-          <strong className="cod-option-title">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
+        <div className="box-pad surface cod-block">
+          <strong className="option-title">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
           <div className="row cod-align-center">
             <input
               aria-label="Upload image file"
@@ -66,8 +66,8 @@ export default function ImageDialog({ image }) {
             </BusyButton>
           </div>
         </div>
-        <div className="cod-inset-sm surface">
-          <strong className="cod-option-title">Or Use an Image Already on This Site</strong>
+        <div className="box-pad surface">
+          <strong className="option-title">Or Use an Image Already on This Site</strong>
           <div className="row cod-align-center">
             <label className="labelled-field">
               <span>Image URL</span>
@@ -87,7 +87,7 @@ export default function ImageDialog({ image }) {
             </button>
           </div>
         </div>
-        {imgErr && <div className="error-msg cod-follow" role="alert">{imgErr}</div>}
+        {imgErr && <div className="error-msg gap-above-sm" role="alert">{imgErr}</div>}
       </div>
     </ModalDialog>
   );

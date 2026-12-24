@@ -29,7 +29,7 @@ export function PreviewTreeNode({
   const children = node.children || [];
   return (
     <div style={{ borderLeft: path.length > 2 ? '2px solid var(--cd-slate-300)' : 'none', paddingLeft: path.length > 2 ? '.65rem' : 0, marginTop: '.3rem' }}>
-      <div className="cluster-center cod-note">
+      <div className="cluster-center small-text">
         <input
           aria-label="Preview section number"
           className="cod-compact-control cod-level"
@@ -38,11 +38,11 @@ export function PreviewTreeNode({
         />
         <input
           aria-label="Preview section title"
-          className="cod-compact-control cod-heading-input"
+          className="cod-compact-control field-md"
           value={node.title}
           onChange={(e) => onUpdateNode(path, 'title', e.target.value)}
         />
-        <span className="muted cod-tag">
+        <span className="muted small-text">
           {children.length > 0 ? `${children.length} sub-sections` : `${node.subsection_count || 0} inline subs`}
           {node.ordinance_ref ? ` · ${node.ordinance_ref}` : ''}
         </span>
@@ -63,7 +63,7 @@ export function PreviewTreeNode({
         </pre>
       )}
       {children.length > 0 && (
-        <div className="cod-subline">
+        <div className="gap-above-sm flush-bottom">
           {children.map((child, idx) => (
             <PreviewTreeNode
               key={idx}

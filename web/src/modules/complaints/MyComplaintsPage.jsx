@@ -39,8 +39,8 @@ export default function MyComplaintsPage({ onNavigate }) {
     <div className="stack-lg">
       <div className="cluster-between">
         <div>
-          <h1 className="cmp-title">My Reports</h1>
-          <p className="muted cmp-lede">
+          <h1 className="flush">My Reports</h1>
+          <p className="muted gap-above-sm flush-bottom">
             Code complaints you filed with your name. Anonymous complaints can be followed in the public Complaint Log Book.
           </p>
         </div>
@@ -66,29 +66,29 @@ export default function MyComplaintsPage({ onNavigate }) {
                   <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
                   <ComplaintStatusBadge status={c.status} />
                 </div>
-                <div className="muted cmp-caption">
+                <div className="muted small-text">
                   Filed {formatDate(c.created_at)} · Ordinance: {c.ordinance_section || 'Unspecified'}
                 </div>
                 <div>{c.conduct_description}</div>
                 {c.investigation_report && (
-                  <div className="cmp-note cmp-small">
+                  <div className="cmp-note small-text">
                     <strong>Investigation Report:</strong> {c.investigation_report}
                   </div>
                 )}
                 {c.final_resolution && (
-                  <div className="cmp-note cmp-note-success cmp-small">
+                  <div className="cmp-note cmp-note-success small-text">
                     <strong>Final Resolution:</strong> {c.final_resolution}
                   </div>
                 )}
-                <div className="cmp-section cmp-list">
-                  <strong className="cmp-caption">Messages ({(c.messages || []).length})</strong>
+                <div className="cmp-section list-grid">
+                  <strong className="small-text">Messages ({(c.messages || []).length})</strong>
                   {(c.messages || []).map((m) => (
-                    <div key={m.id} className="cmp-note cmp-small">
+                    <div key={m.id} className="cmp-note small-text">
                       <div className="cmp-message-head">
                         <strong>{m.sender_username || 'City Staff'}</strong>
-                        <span className="muted cmp-caption">{formatDate(m.created_at)}</span>
+                        <span className="muted small-text">{formatDate(m.created_at)}</span>
                       </div>
-                      <div className="cmp-user-text">{m.body}</div>
+                      <div className="keep-lines">{m.body}</div>
                     </div>
                   ))}
                   <form
@@ -119,7 +119,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                       <input
                         aria-label={`Reply to city staff on ${c.complaint_number}`}
                         data-field="body"
-                        className="cmp-grow"
+                        className="grow"
                         placeholder="Reply to city staff..."
                         value={replyById[c.id] || ''}
                         onChange={(e) => { const { value } = e.target; setReplyById((prev) => ({ ...prev, [c.id]: value })); }}

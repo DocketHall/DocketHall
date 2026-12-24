@@ -34,7 +34,7 @@ export default function Message({ message: m }) {
             <span>{m.statusText || 'Searching public records…'}</span>
           </div>
         ) : (
-          <Suspense fallback={<span className="svc-prose">{m.text}</span>}>
+          <Suspense fallback={<span className="wrap-anywhere keep-lines">{m.text}</span>}>
             <MarkdownMessage text={m.text} />
           </Suspense>
         )}

@@ -107,7 +107,7 @@ export default function Pagination({
       <span className="muted">
         Showing {start}–{end} of {hasMore && more?.total ? more.total : `${totalItems}${plus}`}
       </span>
-      <div className="actions cor-pager-controls">
+      <div className="actions gap-sm">
         {onPageSizeChange && (
           <label className="icon-label cor-pager-size">
             <span className="muted">Rows:</span>

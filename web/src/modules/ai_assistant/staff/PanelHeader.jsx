@@ -35,10 +35,10 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     touchAction: 'none',
   }}
 >
-  <div className="svc-shrinkable">
-    <strong className="svc-ai-title">Staff Assistant</strong>
+  <div className="shrinkable wrap-anywhere">
+    <strong className="hint-label">Staff Assistant</strong>
   </div>
-  <div className="svc-ai-header-actions">
+  <div className="row-fixed">
     <button
       type="button"
       className="btn sm svc-ai-tool"

@@ -20,7 +20,7 @@ import DataTable from '../../../core/DataTable.jsx';
 
 export default function FacilityComparison({ facilities, facId, onSelect: setFacId }) {
   return (
-    <div className="table-scroll svc-block" role="region" tabIndex={0} aria-label="Facility rental comparison">
+    <div className="table-scroll gap-below" role="region" tabIndex={0} aria-label="Facility rental comparison">
       <DataTable aria-label="Facility rental comparison">
         <thead>
           <tr>
@@ -33,7 +33,7 @@ export default function FacilityComparison({ facilities, facId, onSelect: setFac
         <tbody>
           {facilities.map((f) => (
             <tr key={`cmp-${f.id}`}>
-              <td><strong>{f.name}</strong>{f.capacity ? <div className="muted svc-meta">Capacity: {f.capacity}</div> : null}</td>
+              <td><strong>{f.name}</strong>{f.capacity ? <div className="muted small-text">Capacity: {f.capacity}</div> : null}</td>
               <td>{f.daily_fee || 'Free'}</td>
               <td>{f.hourly_fee ? `${f.hourly_fee}/hr` : 'Full day only'}</td>
               <td>

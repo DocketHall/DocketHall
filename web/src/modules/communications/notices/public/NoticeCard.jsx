@@ -32,21 +32,21 @@ const CATEGORY_LABELS = {
 function NoticeSummary({ n }) {
   return (
     <>
-      <div className="between com-meta-line">
+      <div className="between gap-below-sm">
         <div className="cluster-center">
           <span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span>
           {n.is_pinned && <span className="badge tone-warn">Pinned</span>}
-          {n.department && <span className="muted com-meta">{n.department}</span>}
+          {n.department && <span className="muted small-text">{n.department}</span>}
         </div>
-        <span className="muted com-meta">
+        <span className="muted small-text">
           Posted {formatLocalDate(n.publish_at)}
           {n.deadline_at ? ` · Deadline: ${formatDateOnly(n.deadline_at)}` : ''}
         </span>
       </div>
-      <h2 className="com-entry-title">{n.title}</h2>
-      {n.summary && <p className="com-summary">{n.summary}</p>}
+      <h2 className="panel-title">{n.title}</h2>
+      {n.summary && <p className="muted-small gap-below-sm flush-top">{n.summary}</p>}
       {n.attachment_url && n.attachment_alt && (
-        <p className="muted com-summary">Attached picture: {n.attachment_alt}</p>
+        <p className="muted muted-small gap-below-sm flush-top">Attached picture: {n.attachment_alt}</p>
       )}
     </>
   );
@@ -60,27 +60,27 @@ function NoticeLinks({ n, hasCompanion, isUpdating, isArchived }) {
           href={safeHttpUrl(n.attachment_url) || '#'}
           target="_blank"
           rel="noreferrer"
-          className="btn sm com-after"
+          className="btn sm gap-left"
         >
           View Attachment {fileNote(n.attachment_filename || n.attachment_url, n.attachment_size_bytes)}
           <span aria-hidden="true"> ↗</span>
         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
       )}
       {isArchived && (
-        <span className="badge neutral com-after">Archived<span className="sr-only"> document: {n.title}</span></span>
+        <span className="badge neutral gap-left">Archived<span className="sr-only"> document: {n.title}</span></span>
       )}
       {hasCompanion && (
         <a
           href={`/api/pdf/public/companions/notice/${n.id}`}
           target="_blank"
           rel="noreferrer"
-          className="btn sm com-after"
+          className="btn sm gap-left"
         >
           Web page
         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
       )}
       {isUpdating && (
-        <span className="muted com-after com-meta">Accessible version being updated</span>
+        <span className="muted gap-left small-text">Accessible version being updated</span>
       )}
     </>
   );
@@ -114,7 +114,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
           {(n.category === 'job' || n.category === 'bid') && (
             <button
               type="button"
-              className="btn sm primary com-after"
+              className="btn sm primary gap-left"
               aria-expanded={respondId === n.id}
               aria-label={`${n.category === 'job' ? 'Apply Online' : 'Register as Plan-Holder'}: ${n.title}`}
               onClick={() => toggleResponse(n.id)}
@@ -124,7 +124,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
           )}
           {respondId === n.id && <NoticeResponseForm n={n} response={response} />}
           {(n.attachment_url || companionIds.has(n.id) || updatingIds.has(n.id)) && (
-            <span className="com-after">
+            <span className="gap-left">
               <RequestAccessibleVersionButton
                 documentTitle={n.title}
                 documentUrl={`/notices/${n.id}`}
@@ -135,7 +135,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
             </span>
           )}
           {isOpen && (
-            <div className="com-divider com-notice-body">
+            <div className="divided small-text">
               {n.body && <pre className="com-prose">{n.body}</pre>}
               {n.contact_info && <div><strong>Contact / How to Submit:</strong> {n.contact_info}</div>}
             </div>

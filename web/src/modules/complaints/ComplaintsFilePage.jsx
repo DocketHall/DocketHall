@@ -42,8 +42,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
   return (
     <div className="page-narrow stack-lg">
       <div>
-        <h1 className="cmp-title">File a Code Complaint</h1>
-        <p className="muted cmp-lede">
+        <h1 className="flush">File a Code Complaint</h1>
+        <p className="muted gap-above-sm flush-bottom">
           There is <strong>no cost or fee</strong> to file a complaint. Pursuant to applicable
           public-records law, your name and contact details are kept{' '}
           <strong>confidential</strong> and are never published in the Complaint Log Book.

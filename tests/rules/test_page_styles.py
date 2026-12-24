@@ -82,3 +82,17 @@ def test_named_classes_stay_on_the_size_and_spacing_scales():
             if off_font or off_space:
                 off.append(f"{path.name}: {prop}: {value}")
     assert off == []
+
+
+def test_no_two_named_classes_look_the_same():
+    """Two names for one look drift apart: use the one that is there, or share it through patterns.css.
+
+    A class with several rules (a variant of a base, say) is more than its one declaration, so it is left out.
+    """
+    css = "".join(_rules(path) for path in _NAMED)
+    same = {}
+    for name, body in re.findall(r"(?m)^\.([\w-]+) \{([^{}]*)\}", css):
+        if len(re.findall(rf"\.{name}(?![\w-])", css)) == 1:
+            declared = tuple(sorted(filter(None, (part.strip() for part in body.split(";")))))
+            same.setdefault(declared, []).append(name)
+    assert [names for names in same.values() if len(names) > 1] == []

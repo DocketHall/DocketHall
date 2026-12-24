@@ -29,7 +29,7 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
   <div className="card">
     <div className="between wraps-head">
       <div>
-        <h2 className="adm-flush">Record Retention &amp; Auto-Archival Policies</h2>
+        <h2 className="flush">Record Retention &amp; Auto-Archival Policies</h2>
         <p className="muted subtitle">
           Configure statutory retention windows (0 years = keep indefinitely). Applies only to closed/resolved records.
         </p>
@@ -40,7 +40,7 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
     </div>
     <form data-no-unsaved onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} className="stack">
       <FormError error={formErrors.retention} fields={{ retention_complaints_years: 'backuprestorepage-closed-311-complaints-years', retention_foia_years: 'backuprestorepage-fulfilled-foia-requests-year', retention_audit_years: 'backuprestorepage-audit-log-entries-years' }} />
-      <label className="check-option adm-strong">
+      <label className="check-option strong">
         <input
           type="checkbox"
           checked={!!policy.retention_enabled}
@@ -54,7 +54,7 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
           {savingPolicy ? 'Saving…' : 'Save Retention Policies'}
         </BusyButton>
         {policy.last_retention_run_at && (
-          <span className="muted adm-small">
+          <span className="muted small-text">
             Last retention run: {formatDate(policy.last_retention_run_at)}
           </span>
         )}

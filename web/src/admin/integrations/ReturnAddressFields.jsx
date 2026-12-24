@@ -37,11 +37,11 @@ export default function ReturnAddressFields({ mail }) {
         <label htmlFor="mail-from-city">City<RequiredMark /></label>
         <input aria-required="true" id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
       </div>
-      <div className="field adm-field-state">
+      <div className="field input-xs">
         <label htmlFor="mail-from-state">State<RequiredMark /></label>
         <input aria-required="true" id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
       </div>
-      <div className="field adm-field-zip">
+      <div className="field input-xs">
         <label htmlFor="mail-from-zip">ZIP<RequiredMark /></label>
         <input aria-required="true" id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
       </div>

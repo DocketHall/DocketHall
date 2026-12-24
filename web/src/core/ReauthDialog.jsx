@@ -121,13 +121,13 @@ export default function ReauthDialogHost() {
             </div>
           )}
           {error && <div className="error-msg" role="alert">{error}</div>}
-          <div className="actions cor-dialog-actions">
+          <div className="actions actions-end gap-above-sm">
             <button type="button" className="btn" onClick={() => finish(false)}>Cancel</button>
             <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Confirming…' : 'Confirm'}</BusyButton>
           </div>
         </form>
         {ssoEnabled && (
-          <p className="muted cor-flush-bottom">
+          <p className="muted flush-bottom">
             Sign in with Microsoft?{' '}
             <a href={`/api/auth/o365/reauth?next=${encodeURIComponent(next)}`}>Confirm with Microsoft 365</a>
             {' '}(this reloads the page, so save other work first).

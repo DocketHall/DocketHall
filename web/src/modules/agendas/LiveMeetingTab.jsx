@@ -294,20 +294,20 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               <>
                 <div className="between wraps-row">
                   <span className="badge neutral">{item.section || 'Agenda Item'}</span>
-                  <span className="muted agd-meta">Item {idx + 1} of {items.length}</span>
+                  <span className="muted small-text">Item {idx + 1} of {items.length}</span>
                 </div>
                 <h2 className="agd-lead">{item.position}. {item.title}</h2>
                 {item.presenter && <p className="agd-lead"><strong>Presenter:</strong> {item.presenter}</p>}
                 {item.recommended_motion && (
-                  <p className="agd-lead surface agd-box">
+                  <p className="agd-lead surface box-pad">
                     <strong>Recommended Motion:</strong> {item.recommended_motion}
                   </p>
                 )}
                 {item.fiscal_impact && <p className="agd-lead"><strong>Fiscal Impact:</strong> {item.fiscal_impact}</p>}
-                {item.description && <p className="muted agd-follow agd-prose">{item.description}</p>}
+                {item.description && <p className="muted agd-follow keep-lines">{item.description}</p>}
                 {(item.documents || []).length > 0 && (
-                  <div className="agd-divided">
-                    <strong className="agd-meta">Attachments ({item.documents.length}):</strong>
+                  <div className="divided">
+                    <strong className="small-text">Attachments ({item.documents.length}):</strong>
                     <ul className="agd-list">
                       {item.documents.map((d) => (
                         <li key={d.id}>{d.title} <span className="muted">[{d.doc_type}]</span></li>
@@ -323,7 +323,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
           <div className="card agd-live-card">
             <div className="between wraps-row">
               <h3 className="agd-flush">Public Comment Speaker Timer</h3>
-              <div className="agd-btn-group">
+              <div className="inline-group">
                 {[120, 180, 300].map((s) => (
                   <button
                     key={s}
@@ -442,12 +442,12 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             {rosterErr && <LoadError message={`Council roster: ${rosterErr}`} onRetry={loadRoster} />}
             {rollCall.length > 0 && (
               <div className="agd-group">
-                <div className="agd-strong agd-meta agd-line">Roll-Call Vote</div>
+                <div className="strong small-text agd-line">Roll-Call Vote</div>
                 <div className="stack-sm">
                   {rollCall.map((rc) => (
                     <div key={rc.member} className="between agd-line-item">
-                      <strong className="agd-body">{rc.member}</strong>
-                      <div className="agd-btn-group">
+                      <strong className="small-text">{rc.member}</strong>
+                      <div className="inline-group">
                         {['aye', 'nay', 'abstain', 'absent'].map((vk) => (
                           <button
                             key={vk}
@@ -482,7 +482,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   Save &amp; Next Item &rarr;
                 </BusyButton>
               )}
-              {Object.keys(changed).length > 0 && <span className="muted agd-meta">Unsaved changes</span>}
+              {Object.keys(changed).length > 0 && <span className="muted small-text">Unsaved changes</span>}
             </div>
           </div>
         )}

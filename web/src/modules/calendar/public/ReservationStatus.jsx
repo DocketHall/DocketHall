@@ -27,7 +27,7 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
   const { resLookupNum, setResLookupNum, resLookupRes, resLookupErr, resLookupBusy, lookUp, payFee } = lookup;
 
   return (
-    <div className="svc-divided svc-lookup">
+    <div className="divided column-narrow">
       <h3 className="panel-title">Check Existing Reservation Status</h3>
       <form className="form-stack" onSubmit={lookUp}>
         <Field label="Reservation number" required hint="For example: RES-2026-0001.">
@@ -52,7 +52,7 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
           {resLookupRes.staff_notes && <div className="muted help-text">Staff note: {resLookupRes.staff_notes}</div>}
           {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
             && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (
-            <div className="svc-gap-above">
+            <div className="gap-above-sm">
               <BusyButton
                 className="btn sm primary"
                 busy={busy}

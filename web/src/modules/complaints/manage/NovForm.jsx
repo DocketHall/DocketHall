@@ -23,12 +23,12 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
   return (
     <form
       onSubmit={onSubmit}
-      className="box-error cmp-callout cmp-list"
+      className="box-error box-pad list-grid"
     >
       <strong>Issue Notice of Violation</strong>
       <div className="cmp-field-grid">
         <label>
-          <div className="muted cmp-caption">Issuing Official (required)</div>
+          <div className="muted small-text">Issuing Official (required)</div>
           <input
             className="input"
             required
@@ -38,7 +38,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted cmp-caption">Date of Violation (required)</div>
+          <div className="muted small-text">Date of Violation (required)</div>
           <input
             type="date"
             className="input"
@@ -50,7 +50,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted cmp-caption">Time of Violation (if known)</div>
+          <div className="muted small-text">Time of Violation (if known)</div>
           <input
             type="time"
             className="input"
@@ -59,7 +59,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted cmp-caption">Compliance Deadline (≤ 60 days) (required)</div>
+          <div className="muted small-text">Compliance Deadline (≤ 60 days) (required)</div>
           <input
             type="date"
             className="input"
@@ -71,7 +71,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
         </label>
       </div>
       <label>
-        <div className="muted cmp-caption">Required Compliance Action (required)</div>
+        <div className="muted small-text">Required Compliance Action (required)</div>
         <textarea
           className="input"
           rows={2}

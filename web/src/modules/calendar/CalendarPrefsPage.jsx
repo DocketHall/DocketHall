@@ -143,19 +143,19 @@ export default function CalendarPrefsPage() {
               <label htmlFor="calendarprefspage-facility-name">Facility Name (required)</label>
               <input id="calendarprefspage-facility-name" required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, name: value })); }} />
             </div>
-            <div className="field svc-field-short">
+            <div className="field min-xs">
               <label htmlFor="calendarprefspage-daily-fee">Daily Fee</label>
               <input id="calendarprefspage-daily-fee" placeholder="$75.00" value={form.daily_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, daily_fee: value })); }} />
             </div>
-            <div className="field svc-field-short">
+            <div className="field min-xs">
               <label htmlFor="calendarprefspage-hourly-fee-opt">Hourly Fee (opt.)</label>
               <input id="calendarprefspage-hourly-fee-opt" placeholder="$25.00" value={form.hourly_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, hourly_fee: value })); }} />
             </div>
-            <div className="field svc-field-short">
+            <div className="field min-xs">
               <label htmlFor="calendarprefspage-deposit-opt">Deposit (opt.)</label>
               <input id="calendarprefspage-deposit-opt" placeholder="$100.00" value={form.deposit_amount} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, deposit_amount: value })); }} />
             </div>
-            <div className="field svc-field-short">
+            <div className="field min-xs">
               <label htmlFor="calendarprefspage-capacity-optional">Capacity (optional)</label>
               <input id="calendarprefspage-capacity-optional" placeholder="e.g. 60 people" value={form.capacity} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, capacity: value })); }} />
             </div>
@@ -192,7 +192,7 @@ export default function CalendarPrefsPage() {
               <tr key={fac.id}>
                 <td>
                   <strong>{fac.name}</strong>
-                  {fac.description && <div className="muted svc-meta">{fac.description}</div>}
+                  {fac.description && <div className="muted small-text">{fac.description}</div>}
                 </td>
                 <td>
                   <input

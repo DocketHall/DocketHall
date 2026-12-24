@@ -29,19 +29,19 @@ export default function SendForApprovalDialog({ approval }) {
   } = approval;
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)}>
-      <div className="modal-card agd-approval-modal">
+      <div className="modal-card modal-medium">
         <div className="between agd-group">
           <h2 className="card-title">Send Minutes to Agenda for Approval</h2>
           <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
         </div>
-        <p className="muted agd-intro agd-meta">
+        <p className="muted agd-intro small-text">
           Creates an agenda item on the selected meeting and attaches the current minutes PDF for council/board approval.
         </p>
         <form onSubmit={handleSendForApproval}>
           <div className="field agd-group">
             <label htmlFor="send-minutes-target">Target Agenda (required)</label>
             {targetAgendas.length === 0 ? (
-              <p className="muted agd-meta agd-lead">
+              <p className="muted small-text agd-lead">
                 No other agendas found. Create a subsequent agenda first.
               </p>
             ) : (

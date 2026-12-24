@@ -18,8 +18,8 @@
 export default function CaseSummary({ selected, canViewPrivate, headingRef, onClose }) {
   return (
     <>
-      <div className="cmp-head-top">
-        <h2 ref={headingRef} tabIndex={-1} className="cmp-title cmp-shrink cmp-anywhere">{selected.complaint_number}</h2>
+      <div className="head-row">
+        <h2 ref={headingRef} tabIndex={-1} className="flush shrinkable wrap-anywhere">{selected.complaint_number}</h2>
         <button
           type="button"
           className="btn sm"
@@ -30,7 +30,7 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
       </div>
 
       <div
-        className="box-warn cmp-callout cmp-small"
+        className="box-warn box-pad small-text"
       >
         <strong>Confidential Complainant Data (Never in Public Log):</strong>
         {!canViewPrivate ? (
@@ -48,7 +48,7 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
         )}
       </div>
 
-      <div className="cmp-small">
+      <div className="small-text">
         <strong>Conduct Reported:</strong> {selected.conduct_description}
       </div>
     </>

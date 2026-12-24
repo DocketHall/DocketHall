@@ -56,3 +56,81 @@
 .wraps-row { flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
 .help-text { font-size: .8rem; margin-top: .25rem; }
 .align-start { justify-content: flex-start; text-align: left; }
+
+/* Looks that several areas had written for themselves. */
+.actions-end { justify-content: flex-end; }
+.align-top { align-items: flex-start; }
+.anchor { position: relative; }
+.block-title, h2.block-title, h3.block-title { margin: 0 0 .25rem; font-size: 1rem; font-weight: 600; color: var(--ui-text); }
+.box-pad { padding: .75rem; border-radius: 6px; }
+.box-pad-sm { padding: .5rem .75rem; }
+.boxed-pad { padding: .75rem 1rem; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: .75rem; }
+.card-subject { margin-bottom: .25rem; font-size: .9rem; font-weight: 600; }
+.clickable { cursor: pointer; }
+.code-text { font-family: monospace; }
+.col-actions, input.col-actions, th.col-actions { width: 220px; }
+.column-narrow { max-width: 620px; }
+.disclosure { cursor: pointer; font-size: .9rem; font-weight: 600; }
+.divided { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--ui-line); }
+.excerpt { max-width: 320px; }
+.feature-title, h2.feature-title, h3.feature-title { margin: 0 0 .5rem; font-size: 1.25rem; }
+.fit-width, input.fit-width, select.fit-width { width: auto; }
+.field label.flush, .flush, h1.flush, h2.flush { margin: 0; }
+.flush-bottom, h1.flush-bottom, h2.flush-bottom, h3.flush-bottom { margin-bottom: 0; }
+.flush-top, h1.flush-top, h2.flush-top, h3.flush-top { margin-top: 0; }
+.full-basis { flex-basis: 100%; }
+.gap-above { margin-top: .75rem; }
+.gap-above-sm { margin-top: .5rem; }
+.gap-around { margin: .25rem 0 .5rem; }
+.gap-below { margin-bottom: .75rem; }
+.gap-below-sm, h2.gap-below-sm, h3.gap-below-sm { margin-bottom: .5rem; }
+.gap-between { margin: .5rem 0 .75rem; }
+.gap-left { margin-left: .5rem; }
+.gap-lg { gap: 1rem; }
+.gap-right { margin-right: .5rem; }
+.grow { flex: 1; min-width: 0; }
+.head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.indented-list { margin: .25rem 0 .5rem; padding-left: 1.25rem; }
+.inline-group { display: flex; gap: .25rem; }
+.inline-row { align-items: center; gap: .5rem; }
+.input-sm, select.input-sm { width: 160px; }
+.input-xs, input.input-xs { width: 120px; }
+.item-title { color: var(--ui-text); font-size: .9rem; font-weight: 600; }
+.keep-lines { white-space: pre-wrap; }
+.kicker { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ui-text-muted); }
+.label-line { gap: .5rem; margin-bottom: .5rem; }
+.large-text { margin-top: 0; font-size: 1.25rem; }
+.lead-text { margin: 0 0 1rem; font-size: 1rem; }
+.list-grid { display: grid; gap: .5rem; }
+.media-row { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.min-lg { min-width: 210px; }
+.min-sm { min-width: 170px; }
+.min-xs { min-width: 110px; }
+.modal-medium { width: 94vw; max-width: 520px; }
+.muted-small { color: var(--ui-text-muted); font-size: .9rem; line-height: 1.45; }
+.narrow { max-width: 260px; }
+.nowrap { white-space: nowrap; }
+.option-title { display: block; margin-bottom: .5rem; font-size: .9rem; }
+.pad-below { padding-bottom: .25rem; }
+.plain-list { padding: 0; margin: 0; display: grid; gap: .25rem; list-style: none; }
+.remove-button { padding: 0; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; border: 0; background: transparent; font-weight: 700; line-height: 1; cursor: pointer; }
+.row-fixed { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; }
+.row-full { grid-column: 1 / -1; }
+.ruled { padding-bottom: .75rem; border-bottom: 1px solid var(--ui-line); }
+.shrinkable { min-width: 0; }
+.single-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.small-strong { font-size: .9rem; font-weight: 600; }
+.small-text, h4.small-text { font-size: .9rem; }
+.stat-value { font-size: 1.25rem; font-weight: 700; }
+.stat-value-lg { font-size: 1.5rem; font-weight: 700; }
+.strong { font-weight: 600; }
+.subheading, h2.subheading, h3.subheading { display: block; margin-bottom: .5rem; font-size: .9rem; font-weight: 600; }
+.sublist { margin: .25rem 0 0; padding-left: 1.25rem; }
+.text-accent { color: var(--cd-primary); }
+.text-error { color: var(--ui-error-text); }
+.text-info { color: var(--ui-info-text); }
+.text-link { color: var(--ui-link); }
+.text-success { color: var(--ui-success-text); }
+.text-warn, h2.text-warn { color: var(--ui-warn-text); }
+.wrap-anywhere { overflow-wrap: anywhere; }

@@ -184,14 +184,14 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }) {
       />
       <div className="card">
         {showNew && (
-          <form onSubmit={handleCreate} className="surface svc-inset">
+          <form onSubmit={handleCreate} className="surface gap-below boxed-pad">
             <FormError error={createError} />
-            <div className="row svc-row-gap">
+            <div className="row gap-below-sm">
               <label className="field field-grow"><span>Account # *</span><input name="account_number" required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
               <label className="field field-grow"><span>Customer / Resident Name *</span><input name="customer_name" required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
               <label className="field field-grow"><span>Email</span><input name="customer_email" type="email" autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
             </div>
-            <div className="row svc-row-gap">
+            <div className="row gap-below-sm">
               <label className="field field-wide"><span>Service Address *</span><input name="service_address" required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>
               <label className="field field-grow"><span>Water Meter ID</span><input name="meter_id" value={form.meter_id} onChange={(e) => setForm({ ...form, meter_id: e.target.value })} /></label>
               <label className="field field-grow"><span>Parcel ID</span><input name="parcel_id" value={form.parcel_id} onChange={(e) => setForm({ ...form, parcel_id: e.target.value })} /></label>
@@ -207,7 +207,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }) {
           </form>
         )}
 
-        <div className="row svc-head">
+        <div className="row gap-below">
           <input aria-label="Search account #, customer, meter ID, parcel, or address"
             className="field-lg"
             placeholder="Search account #, customer, meter ID, parcel, or address…"
@@ -263,7 +263,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }) {
                     <td><code>{a.account_number}</code></td>
                     <td>
                       <div>{a.customer_name}</div>
-                      {a.customer_email && <div className="muted svc-meta">{a.customer_email}</div>}
+                      {a.customer_email && <div className="muted small-text">{a.customer_email}</div>}
                     </td>
                     <td>
                       {a.service_address || '—'}
@@ -323,15 +323,15 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }) {
           <h2>
             Transfer Service: {transferSource.service_address || transferSource.account_number} (Meter {transferSource.meter_id || '—'})
           </h2>
-          <p className="muted svc-meta">
+          <p className="muted small-text">
             Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance {formatMoney(Number(transferSource.previous_balance || 0))}) and opens a new active account for the incoming resident.
           </p>
-          <div className="row svc-row-gap">
+          <div className="row gap-below-sm">
             <label className="field field-grow"><span>New Resident Name *</span><input name="new_customer_name" required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
             <label className="field field-grow"><span>New Resident Email</span><input name="new_customer_email" type="email" autoComplete="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
             <label className="field field-grow"><span>New Account # (optional)</span><input name="new_account_number" value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>
           </div>
-          <div className="row svc-head">
+          <div className="row gap-below">
             <label className="field field-grow"><span>Final Meter Read</span><input name="final_read_value" type="number" step="0.01" value={transferForm.final_read_value} onChange={(e) => setTransferForm({ ...transferForm, final_read_value: e.target.value })} /></label>
             <label className="field field-grow"><span>Final Read Date</span><input name="final_read_date" type="date" value={transferForm.final_read_date} onChange={(e) => setTransferForm({ ...transferForm, final_read_date: e.target.value })} /></label>
             <label className="field field-wide"><span>Transfer Notes</span><input name="notes" value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} /></label>

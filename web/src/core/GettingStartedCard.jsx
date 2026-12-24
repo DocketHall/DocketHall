@@ -369,7 +369,7 @@ export default function GettingStartedCard({ section: page, onNavigate, userRole
       </div>
       {open && (
       <div id={bodyId} className="quick-start-body">
-      <p className="muted cor-note cor-intro">{guide.subtitle}</p>
+      <p className="muted small-text gap-below-sm flush-top">{guide.subtitle}</p>
       <ol className="cor-steps">
         {guide.steps.map((s, idx) => (
           <li key={idx}>
@@ -389,7 +389,7 @@ export default function GettingStartedCard({ section: page, onNavigate, userRole
           </li>
         ))}
       </ol>
-      <p className="cor-follow">
+      <p className="gap-above-sm flush-bottom">
         <a href={`/app/help?screen=${encodeURIComponent(section)}`} target="_blank" rel="noreferrer">
           Read the full guides for this screen<span className="sr-only"> (opens in new tab)</span>
         </a>

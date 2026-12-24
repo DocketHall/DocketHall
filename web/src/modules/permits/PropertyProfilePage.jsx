@@ -85,7 +85,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
     <section ref={keepRef} id="section-properties">
       <div className="between prm-page-head">
         <div>
-          <h1 className="prm-flush">Property &amp; Parcel Profile</h1>
+          <h1 className="flush">Property &amp; Parcel Profile</h1>
           <p className="muted subtitle">
             Unified property history linking Permits, Field Inspections, Recurring Compliance Programs, and Code Enforcement cases.
           </p>

@@ -26,7 +26,7 @@ export default function LedgerTab({ ledger, ledgerState, pg, rowActions }) {
   const { q, setQ, typeFilter, setTypeFilter, statusFilter, setStatusFilter } = ledgerState;
   return (
     <div className="card">
-      <div className="row cor-form-line">
+      <div className="row gap-below">
         <input
           aria-label="Search bills and citations"
           placeholder="Search reference #, account #, payer, address…"

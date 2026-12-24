@@ -149,16 +149,16 @@ export default function CitationsContestsTab() {
   }
 
   return (
-    <div ref={keepRef} className="cmp-page">
+    <div ref={keepRef} className="single-column">
       <div>
-        <h1 className="cmp-title">Contested &amp; Hearings</h1>
-        <p className="muted cmp-lede">
+        <h1 className="flush">Contested &amp; Hearings</h1>
+        <p className="muted gap-above-sm flush-bottom">
           Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
         </p>
       </div>
       <div className="card cmp-panel">
         <div className="cluster-between">
-          <h2 className="cmp-title">Hearing Queue</h2>
+          <h2 className="flush">Hearing Queue</h2>
           <div className="cluster">
             <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter contested citations">
               <option value="contested">Pending Hearing / Contested</option>
@@ -199,7 +199,7 @@ export default function CitationsContestsTab() {
                     <td><code>{c.reference_number}</code></td>
                     <td>
                       <div>{c.payer_name || '—'}</div>
-                      {c.payer_email && <div className="muted cmp-caption">{c.payer_email}</div>}
+                      {c.payer_email && <div className="muted small-text">{c.payer_email}</div>}
                     </td>
                     <td>{c.description || '—'}</td>
                     <td align="right">${centsToAmount(amountToCents(c.amount_due))}</td>
@@ -208,7 +208,7 @@ export default function CitationsContestsTab() {
                         {c.dispute_status}
                       </span>
                     </td>
-                    <td className="cmp-cell-excerpt cmp-user-text">
+                    <td className="excerpt keep-lines">
                       {c.dispute_notes || '—'}
                     </td>
                     <td align="right">
@@ -223,7 +223,7 @@ export default function CitationsContestsTab() {
           </div>
         )}
         {hasMore && !loading && !loadError && (
-          <p className="cmp-title">
+          <p className="flush">
             Showing the newest {citations.length}.{' '}
             <button type="button" className="btn sm" onClick={() => loadCitations(citations.length)}>Load older citations</button>
           </p>
@@ -233,7 +233,7 @@ export default function CitationsContestsTab() {
       {reviewing && (
         <div className="card cmp-panel cmp-panel-active">
           <div className="between">
-            <h2 ref={reviewHeadingRef} tabIndex={-1} className="cmp-review-title">
+            <h2 ref={reviewHeadingRef} tabIndex={-1} className="large-text flush-bottom">
               Hearing Review: {reviewing.reference_number} ({reviewing.payer_name})
             </h2>
             <button type="button" className="btn sm" onClick={() => setReviewing(null)}>
@@ -252,12 +252,12 @@ export default function CitationsContestsTab() {
             />
           </label>
           {reviewing.dispute_status === 'contested' && reviewing.dispute_notes && (
-            <p className="cmp-title cmp-user-text">
+            <p className="flush keep-lines">
               <strong>Resident&rsquo;s reason:</strong> {reviewing.dispute_notes}
             </p>
           )}
           {(reviewing.dispute_contact_email || reviewing.dispute_contact_phone) && (
-            <p className="cmp-title">
+            <p className="flush">
               <strong>Reply to:</strong>{' '}
               {reviewing.dispute_contact_email && <a href={`mailto:${reviewing.dispute_contact_email}`}>{reviewing.dispute_contact_email}</a>}
               {reviewing.dispute_contact_email && reviewing.dispute_contact_phone && ' or '}

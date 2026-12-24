@@ -21,8 +21,8 @@ import UnpaidItemRow from './UnpaidItemRow.jsx';
 export default function UnpaidFeesCard({ unpaidItems, data, user, displayName, payingKey, handlePayOnline, onNavigate, setTab }) {
   return (
     <div className="card cor-unpaid-card">
-      <div className="cluster-between cor-head-line">
-        <h2 className="cor-flush cor-unpaid-title">Action Required: Unpaid Fees ({unpaidItems.length})</h2>
+      <div className="cluster-between gap-below-sm">
+        <h2 className="cor-flush text-warn">Action Required: Unpaid Fees ({unpaidItems.length})</h2>
       </div>
       <div className="stack-md">
         {unpaidItems.map(item => (

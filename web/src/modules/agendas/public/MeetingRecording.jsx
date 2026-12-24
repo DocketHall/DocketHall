@@ -66,7 +66,7 @@ function VideoPlayer({ media: activeMedia, startSec: mediaStartSec }) {
 
 export default function MeetingRecording({ media: activeMedia, startSec: mediaStartSec, headingRef: mediaHeadingRef, onClose }) {
   return (
-    <div className="agd-section agd-box surface">
+    <div className="agd-section box-pad surface">
       <div className="between wraps-row">
         <h2 ref={mediaHeadingRef} tabIndex={-1} className="agd-subheading agd-flush">{activeMedia.title} — Meeting Recording</h2>
         <div className="actions">

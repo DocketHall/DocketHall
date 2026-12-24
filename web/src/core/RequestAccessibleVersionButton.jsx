@@ -146,7 +146,7 @@ export default function RequestAccessibleVersionButton({
   const cityEmail = String(contact?.contact_email || '').trim();
   const who = [contact?.contact_name, contact?.contact_title].filter(Boolean).join(', ');
   const askDirectly = (cityPhone || cityEmail) && (
-    <p className="cor-request-line">
+    <p className="small-text flush-top flush-bottom">
       You can also ask {who || 'City Hall'} directly:{' '}
       {cityPhone && <>phone <a href={`tel:${cityPhone.replace(/[^+\d]/g, '')}`}>{cityPhone}</a></>}
       {cityPhone && cityEmail && ' or '}

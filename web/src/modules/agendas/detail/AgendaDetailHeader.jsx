@@ -48,7 +48,7 @@ export default function AgendaDetailHeader({
         )}
       </div>
       <div className="actions">
-        <span id="agenda-category-hint" className="muted agd-meta">Category saves when changed</span>
+        <span id="agenda-category-hint" className="muted small-text">Category saves when changed</span>
         <select
           className="btn agd-fit"
           aria-describedby="agenda-category-hint"

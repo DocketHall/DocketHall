@@ -140,9 +140,9 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
 
   return (
     <section id="section-sla-rules">
-      <div className="between adm-block">
+      <div className="between gap-below">
         <div>
-          <h1 className="adm-flush">SLA &amp; Escalations</h1>
+          <h1 className="flush">SLA &amp; Escalations</h1>
           <p className="muted subtitle">
             Configure statutory &amp; target resolution clocks for FOIA requests, 311/complaints, and permit reviews. All targets count calendar days.
           </p>
@@ -156,24 +156,24 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       </div>
 
       {loadError && (
-        <div className="error-msg adm-block" role="alert">
+        <div className="error-msg gap-below" role="alert">
           {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try again</button>
         </div>
       )}
 
-      <div className="adm-grid adm-grid-compact adm-block">
-        <div className="card adm-flush">
-          <div className="muted adm-small">Total Flagged Items</div>
-          <div className="adm-stat-value">{summary.total}</div>
+      <div className="adm-grid adm-grid-compact gap-below">
+        <div className="card flush">
+          <div className="muted small-text">Total Flagged Items</div>
+          <div className="stat-value">{summary.total}</div>
         </div>
         <div className="card" style={{ margin: 0, borderColor: summary.overdue > 0 ? 'var(--cd-red-300)' : undefined }}>
-          <div className="muted adm-small">Overdue</div>
+          <div className="muted small-text">Overdue</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 700, color: summary.overdue > 0 ? 'var(--cd-red-600)' : undefined }}>
             {summary.overdue}
           </div>
         </div>
         <div className="card" style={{ margin: 0, borderColor: summary.warning > 0 ? 'var(--cd-amber-300)' : undefined }}>
-          <div className="muted adm-small">Approaching Deadline</div>
+          <div className="muted small-text">Approaching Deadline</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 700, color: summary.warning > 0 ? 'var(--cd-amber-700)' : undefined }}>
             {summary.warning}
           </div>
@@ -228,12 +228,12 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       {tab === 'alerts' && (
       <div className="card">
         <div className="between wraps-head">
-          <h2 className="adm-flush">Active Overdue &amp; Approaching Items ({filteredAlerts.length})</h2>
+          <h2 className="flush">Active Overdue &amp; Approaching Items ({filteredAlerts.length})</h2>
           <select
             aria-label="Filter SLA alerts"
             value={filterSeverity}
             onChange={(e) => setFilterSeverity(e.target.value)}
-            className="adm-filter"
+            className="fit-width"
           >
             <option value="all">All Flagged ({summary.total})</option>
             <option value="overdue">Overdue Only ({summary.overdue})</option>
@@ -241,7 +241,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
           </select>
         </div>
         {!filteredAlerts.length ? (
-          !loadError && <p className="muted adm-flush">All open items are currently within SLA thresholds.</p>
+          !loadError && <p className="muted flush">All open items are currently within SLA thresholds.</p>
         ) : (
           <div role="region" tabIndex={0} aria-label="Active Overdue & Approaching Items" className="scroll-x">
           <table className="responsive-cards" aria-label="Active Overdue & Approaching Items">
@@ -263,7 +263,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                   <td data-label="Module">{a.module_id}</td>
                   <td data-label="Subject / Property">
                     <div>{a.title}</div>
-                    <div className="muted adm-small">{a.detail}</div>
+                    <div className="muted small-text">{a.detail}</div>
                   </td>
                   <td data-label="Status"><StatusBadge status={a.status} /></td>
                   <td data-label="Due Date">{formatDateOnly(a.due_date)}</td>

@@ -88,7 +88,7 @@ export default function EditChapterDialog({ edit }) {
             <label htmlFor="chap-edit-title">Chapter Title (required)</label>
             <input id="chap-edit-title" required value={editingChapter.title} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f, title: value })); }} />
           </div>
-          <div className="actions cod-end">
+          <div className="actions actions-end">
             <BusyButton type="button" className="btn" busy={savingChapter} onClick={close}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingChapter}>{savingChapter ? 'Saving…' : 'Save Chapter'}</BusyButton>
           </div>

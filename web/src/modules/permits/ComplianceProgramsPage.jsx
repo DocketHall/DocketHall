@@ -164,7 +164,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
     <section ref={keepRef} id="section-compliance-programs">
       <div className="between prm-page-head">
         <div>
-          <h1 className="prm-flush">Rental &amp; Fire Compliance</h1>
+          <h1 className="flush">Rental &amp; Fire Compliance</h1>
           <p className="muted subtitle">
             Track recurring Rental Housing, Short-Term Rental (STR), Commercial Fire, and Backflow/FOG inspection cycles with automatic next-due dates and Compliance Certificates.
           </p>
@@ -204,7 +204,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Compliance Program' : 'Register Property for Recurring Inspection'}</h2>
         <form onSubmit={save}>
           <FormError error={saveError} fields={{ program_type: 'cp-type', property_address: 'cp-addr', parcel_id: 'cp-parcel', unit_count: 'cp-units', owner_name: 'cp-owner', local_agent_name: 'cp-agent', local_agent_phone: 'cp-phone', local_agent_email: 'cp-email', cycle_months: 'cp-cycle', last_inspected_date: 'cp-last', next_inspection_date: 'cp-next', status: 'cp-status', inspector: 'cp-insp', certificate_number: 'cp-cert', notes: 'cp-notes' }} />
-          <div className="row prm-form-row">
+          <div className="row gap-below">
             <div className="field field-md">
               <label htmlFor="cp-type">Program Type</label>
               <select id="cp-type" value={form.program_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, program_type: value })); }}>
@@ -225,7 +225,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             </div>
           </div>
 
-          <div className="row prm-form-row">
+          <div className="row gap-below">
             <div className="field field-sm">
               <label htmlFor="cp-owner">Property Owner</label>
               <input id="cp-owner" value={form.owner_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, owner_name: value })); }} />
@@ -244,7 +244,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             </div>
           </div>
 
-          <div className="row prm-form-row">
+          <div className="row gap-below">
             <div className="field field-short">
               <label htmlFor="cp-cycle">Cycle (Months)</label>
               <select id="cp-cycle" value={form.cycle_months} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, cycle_months: Number(value) })); }}>
@@ -273,7 +273,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             </div>
           </div>
 
-          <div className="row prm-form-row">
+          <div className="row gap-below">
             <div className="field field-sm">
               <label htmlFor="cp-insp">Assigned Inspector</label>
               <input id="cp-insp" value={form.inspector} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, inspector: value })); }} />
@@ -305,7 +305,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
       {tab === 'directory' && (
       <div className="card">
         <div className="between wraps-head">
-          <h2 className="prm-flush">Registered Compliance Properties ({items.length})</h2>
+          <h2 className="flush">Registered Compliance Properties ({items.length})</h2>
           <div className="cluster">
             <label className="labelled-field">
               <span>Search address, owner, agent, cert #</span>
@@ -347,7 +347,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                 <th scope="col">Owner / Local Agent</th>
                 <th scope="col">Schedule &amp; Due</th>
                 <th scope="col">Last Result / Cert</th>
-                <th scope="col" className="prm-actions-col">Actions</th>
+                <th scope="col" className="col-actions">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -356,13 +356,13 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                   <td>
                     <div><strong>{p.property_address}</strong> ({p.unit_count} unit{p.unit_count === 1 ? '' : 's'})</div>
                     <span className="badge neutral">{p.program_type}</span>
-                    {p.parcel_id && <span className="muted prm-meta prm-inline-note">Parcel {p.parcel_id}</span>}
+                    {p.parcel_id && <span className="muted small-text gap-left">Parcel {p.parcel_id}</span>}
                   </td>
-                  <td className="prm-meta">
+                  <td className="small-text">
                     <div>{p.owner_name || '—'}</div>
                     {p.local_agent_name && <div className="muted">Agent: {p.local_agent_name} {p.local_agent_phone}</div>}
                   </td>
-                  <td className="prm-meta">
+                  <td className="small-text">
                     <div>Next Due: <strong>{formatDateOnly(p.next_inspection_date, '—')}</strong> ({p.cycle_months}m)</div>
                     <div>
                       {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(p.days_until_due)}d)</span>}
@@ -373,7 +373,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       )}
                     </div>
                   </td>
-                  <td className="prm-meta">
+                  <td className="small-text">
                     <div>{p.last_result} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
                     {p.certificate_number && (
                       <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">

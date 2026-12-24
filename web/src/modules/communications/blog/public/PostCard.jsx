@@ -30,7 +30,7 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
             className="com-cover"
           />
         )}
-        <div className="cluster-center com-meta-line">
+        <div className="cluster-center gap-below-sm">
           <span className="badge neutral">{p.category_name}</span>
           {p.is_featured && (
             <span className="badge neutral">Featured</span>
@@ -38,23 +38,23 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
           {p.computed_status !== 'published' && (
             <span className="badge disabled">{p.computed_status}</span>
           )}
-          <span className="muted com-meta">{formatDate(p.publish_at)}</span>
+          <span className="muted small-text">{formatDate(p.publish_at)}</span>
         </div>
-        <h2 className="com-entry-title">{p.title}</h2>
+        <h2 className="panel-title">{p.title}</h2>
         {p.lead_in && (
-          <p className="muted com-summary">{p.lead_in}</p>
+          <p className="muted muted-small gap-below-sm flush-top">{p.lead_in}</p>
         )}
         {Array.isArray(p.tags) && p.tags.length > 0 && (
-          <div className="com-tags com-form-line">
+          <div className="cluster gap-below">
             {p.tags.map((t) => (
-              <span key={t} className="badge neutral com-tag">#{t}</span>
+              <span key={t} className="badge neutral small-text">#{t}</span>
             ))}
           </div>
         )}
       </div>
 
       <div className="between com-card-foot">
-        <span className="muted com-meta">
+        <span className="muted small-text">
           {p.effective_comment_policy === 'disabled'
             ? 'Comments disabled'
             : `${p.approved_comment_count} comment${p.approved_comment_count === 1 ? '' : 's'}`}

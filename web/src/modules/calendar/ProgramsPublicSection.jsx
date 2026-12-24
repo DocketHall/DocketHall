@@ -207,7 +207,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const canPay = (reg) => stripeEnabled && reg?.id && reg.status === 'confirmed' && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount);
 
   return (
-    <div className="card svc-section">
+    <div className="card gap-above">
       <h2>{single ? 'Registration' : <>Parks &amp; Recreation Programs</>}</h2>
       {!single && (
         <p className="muted">
@@ -216,8 +216,8 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       )}
 
       {toConfirm && (
-        <div className="svc-head">
-          <p className="svc-tight">Confirm your program registration to keep your spot.</p>
+        <div className="gap-below">
+          <p className="gap-below-sm flush-top">Confirm your program registration to keep your spot.</p>
           <BusyButton className="btn primary" busy={confirming} onClick={confirmSpot}>
             {confirming ? 'Confirming…' : 'Confirm My Spot'}
           </BusyButton>
@@ -243,7 +243,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           {!regMsg.isError && canPay(lastReg) && (
             <button
               type="button"
-              className="btn sm primary svc-gap-above"
+              className="btn sm primary gap-above-sm"
               aria-disabled={paying || undefined}
               onClick={() => { if (!paying) startPayment(lastReg); }}
             >
@@ -271,7 +271,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
               className="svc-tile"
             >
               <div>
-                <div className="svc-tile-head">
+                <div className="head-row">
                   <strong>{single ? 'Details' : p.title}</strong>
                   <span className="badge">{p.category}</span>
                 </div>
@@ -287,7 +287,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                 {!single && p.description && <p className="subtitle">{p.description}</p>}
               </div>
               <div className="svc-tile-foot">
-                <div className="svc-meta">
+                <div className="small-text">
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
                 {p.status === 'open' ? (!(single && selectedProg) && (
@@ -361,7 +361,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </form>
       )}
 
-      <div className="svc-divided svc-lookup">
+      <div className="divided column-narrow">
         <h3 className="panel-title">Check Program Registration Status</h3>
         <form
           className="form-stack"
@@ -399,7 +399,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
             {lookupRes.hold_expires_at && <div className="help-text">{holdText(lookupRes)}</div>}
             {canPay(lookupRes) && (
-              <div className="svc-gap-above">
+              <div className="gap-above-sm">
                 <button type="button" className="btn sm primary" aria-disabled={paying || undefined} onClick={() => { if (!paying) startPayment(lookupRes); }}>
                   {paying ? 'Redirecting…' : `Pay Registration Fee Online (${lookupRes.fee_amount})`}
                 </button>

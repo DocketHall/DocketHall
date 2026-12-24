@@ -22,7 +22,7 @@ export default function RecordsHeader({ tab, setTab, foiaOn, canManage, items, h
   return (
     <>
       <div>
-        <h1 className="svc-page-title">{tab === 'foia' ? 'FOIA / Public Records' : 'Contracts & Resolutions'}</h1>
+        <h1 className="flush">{tab === 'foia' ? 'FOIA / Public Records' : 'Contracts & Resolutions'}</h1>
         <p className="muted subtitle">
           {tab === 'foia'
             ? 'Track public records requests from intake to response.'

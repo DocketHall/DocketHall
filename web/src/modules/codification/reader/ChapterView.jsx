@@ -34,11 +34,11 @@ export default function ChapterView({
     <div>
       <div className="between cod-heading-row cod-rule cod-block-lg">
         <div>
-          <div className="muted cod-note cod-eyebrow">
+          <div className="muted small-text cod-eyebrow">
             Chapter {activeChapter.code_prefix}
           </div>
           <ReaderHeading ref={headingRef} tabIndex={-1} className="cod-reader-title">{activeChapter.title}</ReaderHeading>
-          {activeChapter.description && <p className="muted cod-subline">{activeChapter.description}</p>}
+          {activeChapter.description && <p className="muted gap-above-sm flush-bottom">{activeChapter.description}</p>}
         </div>
         <button type="button" className="btn sm" onClick={() => window.print()}>Print Chapter</button>
       </div>
@@ -51,7 +51,7 @@ export default function ChapterView({
               <button
                 key={s.id}
                 type="button"
-                className="link-btn cod-jump-link"
+                className="link-btn small-strong"
                 onClick={() => openSection(withChapter(s, activeChapter))}
               >
                 Sec. {s.section_number}. {s.title}

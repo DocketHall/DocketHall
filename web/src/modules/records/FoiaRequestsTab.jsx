@@ -50,7 +50,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
 
   return (
         <div className="card">
-          <div className="between svc-head">
+          <div className="between gap-below">
             <h2 className="card-title">Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
             {foiaItems.length > 0 && (
               <BusyButton
@@ -87,12 +87,12 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                 {pg.pageItems.map((fr) => (
                   <tr key={fr.id}>
                     <td><strong>{fr.request_number}</strong></td>
-                    <td>{fr.requester_name || 'No name given'}<div className="muted svc-meta">{[fr.requester_email, fr.requester_phone].filter(Boolean).join(' · ') || 'No contact details'}</div></td>
-                    <td>{fr.subject}{fr.description && <div className="muted svc-meta">{fr.description}</div>}</td>
+                    <td>{fr.requester_name || 'No name given'}<div className="muted small-text">{[fr.requester_email, fr.requester_phone].filter(Boolean).join(' · ') || 'No contact details'}</div></td>
+                    <td>{fr.subject}{fr.description && <div className="muted small-text">{fr.description}</div>}</td>
                     <td>{formatDateOnly(fr.due_date, '—')}</td>
                     <td>
                       {fr.fulfillment_filename && (
-                        <div className="svc-meta">
+                        <div className="small-text">
                           <a href={`/api/records/requests/${fr.id}/fulfillment-file`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a>
                         </div>
                       )}

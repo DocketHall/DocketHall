@@ -22,8 +22,8 @@ import DataTable from '../../core/DataTable.jsx';
 export default function SnapshotsTable({ snapshots, downloadingKey, downloadSnapshot }) {
   if (snapshots.length === 0) return null;
   return (
-  <div className="adm-gap-above">
-    <h3 className="adm-subheading">Recent Offsite Snapshots ({snapshots.length})</h3>
+  <div className="gap-above">
+    <h3 className="subheading flush-top">Recent Offsite Snapshots ({snapshots.length})</h3>
     <div role="region" tabIndex={0} aria-label="Recent Offsite Snapshots" className="scroll-x">
     <DataTable aria-label="Recent Offsite Snapshots">
       <thead>

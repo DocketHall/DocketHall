@@ -62,13 +62,13 @@ function ConfirmDialog({
       <div className="modal-card sm">
         <div className="modal-header"><h2 id={titleId}>{title}</h2></div>
         {message && (
-          <p id={descId} className="cor-dialog-message">
+          <p id={descId} className="gap-below flush-top">
             {message}
           </p>
         )}
         <form onSubmit={handleSubmit}>
           {isPrompt && (
-            <div className="field cor-section-gap">
+            <div className="field gap-below">
               <label htmlFor={inputId}>{promptLabel}</label>
               <input
                 id={inputId}

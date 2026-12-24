@@ -98,17 +98,17 @@ export default function AddSectionForm({ form, allChapters }) {
     >
       <FormError error={addSectionError} />
       {addWarnings.length > 0 && (
-        <div role="status" className="code-lib-notice cod-full-row">
+        <div role="status" className="code-lib-notice full-basis">
           <strong>Saved, but check these:</strong> {addWarnings.join(' ')}
         </div>
       )}
-      <div className="field cod-field-sm">
+      <div className="field min-sm">
         <label htmlFor="codificationadminpage-chapter">Chapter</label>
         <select id="codificationadminpage-chapter" name="chapter_id" value={newSecChapId} onChange={(e) => { setNewSecChapId(e.target.value); setNewSecParentId(''); }}>
           {allChapters.map(c => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
         </select>
       </div>
-      <div className="field cod-field-sm">
+      <div className="field min-sm">
         <label htmlFor="codificationadminpage-parent-section-optional">Parent Section (optional)</label>
         <select id="codificationadminpage-parent-section-optional" name="parent_id" value={newSecParentId} onChange={(e) => setNewSecParentId(e.target.value)}>
           <option value="">Top-level section</option>
@@ -119,11 +119,11 @@ export default function AddSectionForm({ form, allChapters }) {
           ))}
         </select>
       </div>
-      <div className="field cod-field-xs">
+      <div className="field min-xs">
         <label htmlFor="codificationadminpage-section">Section # (required)</label>
         <input id="codificationadminpage-section" required placeholder="e.g. 101.010" name="section_number" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
       </div>
-      <div className="field cod-field-wide cod-field-sm">
+      <div className="field cod-field-wide min-sm">
         <label htmlFor="codificationadminpage-new-section-title">New Section Title (required)</label>
         <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
       </div>

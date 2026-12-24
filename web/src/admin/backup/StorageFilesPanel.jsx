@@ -123,9 +123,9 @@ export default function StorageFilesPanel() {
   return (
     <div className="stack-lg">
       <div className="card">
-        <div className="between adm-block">
+        <div className="between gap-below">
           <div>
-            <h2 className="adm-flush">Storage &amp; Orphaned Files</h2>
+            <h2 className="flush">Storage &amp; Orphaned Files</h2>
             <p className="muted subtitle">
               Inspect all files in object storage, see where each file is referenced, and remove unreferenced orphans.
             </p>
@@ -147,41 +147,41 @@ export default function StorageFilesPanel() {
 
         {summary && (
           <div
-            className="adm-grid adm-grid-compact adm-block"
+            className="adm-grid adm-grid-compact gap-below"
           >
             <div className="adm-box">
-              <div className="muted adm-small">Total Stored</div>
-              <div className="adm-stat-value">
+              <div className="muted small-text">Total Stored</div>
+              <div className="stat-value">
                 {summary.total_count} files · {formatBytes(summary.total_bytes)}
               </div>
             </div>
             <div className="adm-box">
-              <div className="muted adm-small">Referenced</div>
-              <div className="adm-stat-value adm-success-text">
+              <div className="muted small-text">Referenced</div>
+              <div className="stat-value text-success">
                 {summary.referenced_count} files · {formatBytes(summary.referenced_bytes)}
               </div>
             </div>
             <div className="adm-box">
-              <div className="muted adm-small">Orphaned</div>
+              <div className="muted small-text">Orphaned</div>
               <div style={{ fontWeight: 700, fontSize: '1.05rem', color: summary.orphaned_count ? 'var(--cd-red-800)' : 'inherit' }}>
                 {summary.orphaned_count} files · {formatBytes(summary.orphaned_bytes)}
               </div>
             </div>
             <div className="adm-box">
-              <div className="muted adm-small">Recent Unreferenced</div>
-              <div className="adm-stat-value adm-info-text">
+              <div className="muted small-text">Recent Unreferenced</div>
+              <div className="stat-value text-info">
                 {summary.recent_count} files · {formatBytes(summary.recent_bytes)}
               </div>
             </div>
           </div>
         )}
 
-        <div className="cluster-center adm-block">
+        <div className="cluster-center gap-below">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             aria-label="Filter by reference status"
-            className="adm-filter"
+            className="fit-width"
           >
             <option value="all">All files</option>
             <option value="orphaned">Orphaned only</option>
@@ -192,7 +192,7 @@ export default function StorageFilesPanel() {
             value={graceHours}
             onChange={(e) => setGraceHours(Number(e.target.value))}
             aria-label="Orphan grace window"
-            className="adm-filter"
+            className="fit-width"
           >
             <option value={24}>Grace window: 24 hours</option>
             <option value={1}>Grace window: 1 hour</option>
@@ -208,7 +208,7 @@ export default function StorageFilesPanel() {
         </div>
 
         {error && (
-          <div role="alert" className="adm-error-text adm-block">
+          <div role="alert" className="text-error gap-below">
             {error}
           </div>
         )}
@@ -231,23 +231,23 @@ export default function StorageFilesPanel() {
               <tbody>
                 {items.map((it) => (
                   <tr key={it.key}>
-                    <td className="adm-mono adm-small adm-break adm-col-path">
+                    <td className="adm-mono small-text adm-break narrow">
                       {it.key}
                     </td>
-                    <td className="adm-nowrap adm-small">{it.module}</td>
-                    <td className="adm-nowrap adm-small">{formatBytes(it.size_bytes)}</td>
-                    <td className="adm-nowrap adm-small">
+                    <td className="nowrap small-text">{it.module}</td>
+                    <td className="nowrap small-text">{formatBytes(it.size_bytes)}</td>
+                    <td className="nowrap small-text">
                       {it.last_modified ? formatDate(it.last_modified) : '—'}
                     </td>
-                    <td className="adm-small adm-col-path">
+                    <td className="small-text narrow">
                       <div className="adm-stack adm-stack-start">
                         <FileStatus status={it.status} />
                         {it.references?.length > 0 ? (
-                          <span className="muted adm-small">
+                          <span className="muted small-text">
                             {it.references.join('; ')}
                           </span>
                         ) : (
-                          <span className="muted adm-small">
+                          <span className="muted small-text">
                             {it.status === 'recent'
                               ? 'Unreferenced (within grace window)'
                               : 'No database or markdown references'}
@@ -255,9 +255,9 @@ export default function StorageFilesPanel() {
                         )}
                       </div>
                     </td>
-                    <td className="adm-nowrap">
+                    <td className="nowrap">
                       {it.status === 'referenced' ? (
-                        <span className="muted adm-small" title="Delete from the source record instead">
+                        <span className="muted small-text" title="Delete from the source record instead">
                           In use
                         </span>
                       ) : (

@@ -34,7 +34,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
                 <>
                   <div>{fullName}</div>
                   {legacyUsername && (
-                    <div className="muted adm-small">{legacyUsername}</div>
+                    <div className="muted small-text">{legacyUsername}</div>
                   )}
                 </>
               );
@@ -105,7 +105,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
           <span className={`badge ${u.is_active ? 'active' : 'disabled'}`}>
             {u.is_active ? 'Active' : 'Disabled'}
           </span>
-          {u.totp_enabled && <span className="badge adm-tag" title="Two-factor sign-in is on">2FA</span>}
+          {u.totp_enabled && <span className="badge gap-left" title="Two-factor sign-in is on">2FA</span>}
           <div className="muted help-text">{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
         </td>
       <td data-label="Actions">

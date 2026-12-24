@@ -106,7 +106,7 @@ export default function PermitNextStep({ permit, onUpdated, onOpenFees }) {
         </div>
       </div>
       {next.kind === 'waiting' && permit.review_notes && (
-        <div className="prm-quote">Requested: {permit.review_notes}</div>
+        <div className="gap-around keep-lines">Requested: {permit.review_notes}</div>
       )}
       <FormError error={error} />
       {asking && ['review', 'approve'].includes(next.kind) && (

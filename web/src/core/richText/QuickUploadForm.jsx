@@ -23,10 +23,10 @@ export default function QuickUploadForm({ fieldId, picker }) {
     quickErr, handleQuickUpload,
   } = picker;
   return (
-    <form onSubmit={handleQuickUpload} className="surface cor-inset">
-      <strong className="cor-upload-title">Or Upload a New Photo to Gallery</strong>
+    <form onSubmit={handleQuickUpload} className="surface box-pad">
+      <strong className="option-title">Or Upload a New Photo to Gallery</strong>
       <div className="row">
-        <div className="field cor-grow">
+        <div className="field grow">
           <label htmlFor={`${fieldId}-gal-alb`}>Album</label>
           <select id={`${fieldId}-gal-alb`} value={quickAlbumId} onChange={(e) => setQuickAlbumId(e.target.value)}>
             {galleryAlbums.map((a) => (
@@ -34,7 +34,7 @@ export default function QuickUploadForm({ fieldId, picker }) {
             ))}
           </select>
         </div>
-        <div className="field cor-grow">
+        <div className="field grow">
           <label htmlFor={`${fieldId}-gal-file`}>Image File</label>
           <input
             id={`${fieldId}-gal-file`}

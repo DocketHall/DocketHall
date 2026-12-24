@@ -24,7 +24,7 @@ export default function ContractorDirectory({ vm }) {
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 className="prm-flush">Registered Contractors &amp; Businesses ({items.length})</h2>
+        <h2 className="flush">Registered Contractors &amp; Businesses ({items.length})</h2>
         <div className="cluster">
           <label className="labelled-field">
             <span>Search license #, business, contact</span>
@@ -61,7 +61,7 @@ export default function ContractorDirectory({ vm }) {
               <th scope="col">Type</th>
               <th scope="col">Credentials &amp; Expirations</th>
               <th scope="col">Compliance Gate</th>
-              <th scope="col" className="prm-actions-col">Actions</th>
+              <th scope="col" className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>

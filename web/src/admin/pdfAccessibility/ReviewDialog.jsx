@@ -28,7 +28,7 @@ export default function ReviewDialog({ reviewItem, setReviewItem, reviewBusy, re
     <ModalDialog className="modal-backdrop" ariaLabelledBy="pdf-review-title" onClose={() => setReviewItem(null)}>
       <div className="modal-card sm">
         <div className="modal-header"><h2 id="pdf-review-title">Mark Reviewed</h2></div>
-        <p className="adm-intro">{reviewItem.title}</p>
+        <p className="gap-below flush-top">{reviewItem.title}</p>
         <form noValidate onSubmit={(e) => { e.preventDefault(); markReviewed(reviewItem, note); }}>
           <FormError error={reviewError} />
           <Field label="What you checked and how" hint="For example: read it with a screen reader, and compared the headings and tables." required>

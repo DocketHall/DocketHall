@@ -52,8 +52,8 @@ export default function FeedFilters({
       </div>
 
       {tags.length > 0 && (
-        <div role="group" aria-label="Filter posts by tag" className="com-tags com-tag-filter">
-          <span className="muted com-meta">Tags:</span>
+        <div role="group" aria-label="Filter posts by tag" className="cluster com-tag-filter">
+          <span className="muted small-text">Tags:</span>
           {selectedTag && (
             <button
               type="button"

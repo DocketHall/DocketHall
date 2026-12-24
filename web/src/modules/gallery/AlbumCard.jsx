@@ -40,8 +40,8 @@ export default function AlbumCard({ alb, selectedAlbumId, setSelectedAlbumId, ed
         <strong>{alb.title}</strong>
         <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
       </div>
-      {alb.description && <div className="muted svc-meta">{alb.description}</div>}
-      <div className="muted svc-meta">
+      {alb.description && <div className="muted small-text">{alb.description}</div>}
+      <div className="muted small-text">
         {alb.is_public ? 'Public' : 'Hidden'} · {alb.allow_likes ? 'Thumbs-up enabled' : 'Likes off'}
       </div>
       <div className="card-actions">

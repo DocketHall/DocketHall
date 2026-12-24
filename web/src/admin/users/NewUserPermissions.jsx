@@ -20,19 +20,19 @@ import React from 'react';
 export default function NewUserPermissions({ groupedPerms, newPerms, toggleNewPerm }) {
   if (groupedPerms.length === 0) return null;
   return (
-      <div className="adm-gap-above">
-        <div className="adm-subheading muted">
+      <div className="gap-above">
+        <div className="subheading flush-top muted">
           Additional Module Permissions (optional{newPerms.length > 0 ? ` — ${newPerms.length} selected` : ''})
         </div>
         <div className="adm-grid adm-grid-wide">
           {groupedPerms.map(grp => (
-            <fieldset key={grp.id} className="adm-group surface adm-box">
+            <fieldset key={grp.id} className="shrinkable flush-top flush-bottom surface adm-box">
               <legend className="adm-group-title">
                 {grp.title}
               </legend>
               <div className="adm-stack adm-clear">
                 {grp.items.map(p => (
-                  <label key={p.key} className="adm-choice adm-small">
+                  <label key={p.key} className="adm-choice small-text">
                     <input
                       type="checkbox"
                       className="adm-choice-box"

@@ -179,10 +179,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         <button type="button" className="btn sm" data-dialog-close="" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
       {reason && mode === 'login' && (
-        <p className="muted cod-detail cod-first">{reason}</p>
+        <p className="muted small-text cod-first">{reason}</p>
       )}
       {demoMode && mode === 'login' && (
-        <div className="cod-auth-section cod-block-lg">
+        <div className="ruled cod-block-lg">
           <div className="cod-auth-label">
             One-Click Demo Sign In
           </div>
@@ -234,7 +234,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         </div>
       )}
       {o365Enabled && mode === 'login' && (
-        <div className="cod-auth-section cod-block">
+        <div className="ruled cod-block">
           <a
             href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
             className="cod-provider-btn"
@@ -406,7 +406,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </BusyButton>
         </div>
       </form>
-      <div className="cod-fine-print">
+      <div className="muted-small gap-above">
         Fields marked with * are required.
       </div>
       <div className="cod-auth-switch stack-sm">

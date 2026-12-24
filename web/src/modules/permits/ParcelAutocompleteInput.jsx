@@ -161,9 +161,9 @@ export default function ParcelAutocompleteInput({
               }}
             >
               <span>
-                <strong className="prm-suggestion-title">{pr.address || pr.parcel_id}</strong>
+                <strong className="hint-label">{pr.address || pr.parcel_id}</strong>
                 {pr.owner_name && (
-                  <span className="muted prm-meta">{pr.owner_name}</span>
+                  <span className="muted small-text">{pr.owner_name}</span>
                 )}
               </span>
               <code className="prm-suggestion-id">{pr.parcel_id}</code>

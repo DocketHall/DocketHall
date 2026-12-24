@@ -22,7 +22,7 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
   return (
     <>
     {(formDraft.fields || []).length > 0 && (
-      <div className="stack-sm com-question-list">
+      <div className="stack-sm gap-between">
         {formDraft.fields.map((f, idx) => (
           <div key={`${f.key}-${idx}`} className="panel com-question-row">
             <div>
@@ -30,10 +30,10 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
               <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}
               <span className="muted">({typeLabel(f.type)}{f.required ? ', required' : ''}{labelOf(f.not_before) ? `, not before ${labelOf(f.not_before)}` : ''})</span>
               {Array.isArray(f.options) && f.options.length > 0 && (
-                <div className="muted com-meta">Options: {f.options.join(' · ')}</div>
+                <div className="muted small-text">Options: {f.options.join(' · ')}</div>
               )}
             </div>
-            <div className="actions com-tight-actions">
+            <div className="actions gap-sm">
               <button aria-label={`Edit field: ${f.label}`} type="button" className="btn sm" aria-describedby={`frm-question-${idx}`} onClick={() => startEditField(f, idx)}>
                 Edit
               </button>

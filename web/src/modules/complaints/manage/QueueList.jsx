@@ -56,12 +56,12 @@ export default function QueueList({ queue, pg, selected, openCase }) {
                   background: selected?.id === c.id ? 'var(--cd-blue-50)' : 'transparent',
                 }}
               >
-                <td className="cmp-cell-key">
+                <td className="strong nowrap">
                   <button type="button" className="link-btn" data-focus-key={`complaint-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); openCase(c); }}>
                     {c.complaint_number}
                   </button>
                 </td>
-                {!selected && <td className="cmp-cell-nowrap">{formatLocalDate(c.created_at)}</td>}
+                {!selected && <td className="nowrap">{formatLocalDate(c.created_at)}</td>}
                 <td>{c.subject_property_address || '—'}</td>
                 {!selected && <td>{c.ordinance_section || '—'}</td>}
                 <td><ComplaintStatusBadge status={c.status} /></td>

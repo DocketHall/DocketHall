@@ -31,7 +31,7 @@ export default function RequestChangesForm({ permit, step = null, onUpdated, onC
 
   return (
     <form
-      className="prm-gap-above"
+      className="gap-above-sm"
       onSubmit={async (e) => {
         e.preventDefault();
         const text = message.trim();
@@ -68,11 +68,11 @@ export default function RequestChangesForm({ permit, step = null, onUpdated, onC
           onChange={(e) => setMessage(e.target.value)}
           aria-describedby={`${id}-hint`}
         />
-        <span id={`${id}-hint`} className="muted prm-meta">
+        <span id={`${id}-hint`} className="muted small-text">
           Emailed to the applicant and shown on their permit. It replaces the current review notes.
         </span>
       </div>
-      <div className="actions prm-gap-above">
+      <div className="actions gap-above-sm">
         <BusyButton type="submit" className="btn sm primary" busy={busy}>Send Request</BusyButton>
         <button type="button" className="btn sm" onClick={onClose}>Cancel</button>
       </div>

@@ -31,7 +31,7 @@ export default function LateFeeForm({ fixedBillType, ledger, tools }) {
   <form onSubmit={handleApplyLateFees} className="row" style={fixedBillType !== 'utility' ? { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap', borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.85rem' } : { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
     <FormError error={lateFeeError} fields={{ bill_type: 'late-fee-type', flat_fee: 'late-fee-flat' }} />
     {hasTypeChoice && (
-      <div className="field cor-short-field">
+      <div className="field narrow">
         <label htmlFor="late-fee-type">Bill Type *</label>
         <select id="late-fee-type" required value={lateFeeType} onChange={e => setLateFeeType(e.target.value)}>
           <option value="">Choose a type…</option>
@@ -39,11 +39,11 @@ export default function LateFeeForm({ fixedBillType, ledger, tools }) {
         </select>
       </div>
     )}
-    <div className="field cor-short-field">
+    <div className="field narrow">
       <label htmlFor="late-fee-flat">Overdue Late Fee ($)<RequiredMark /></label>
       <input id="late-fee-flat" required value={lateFeeFlat} onChange={e => setLateFeeFlat(e.target.value)} />
     </div>
-    <label className="icon-label cor-row-check">
+    <label className="icon-label pad-below">
       <input type="checkbox" checked={lateFeeEmails} onChange={e => setLateFeeEmails(e.target.checked)} />
       Email past-due notices
     </label>

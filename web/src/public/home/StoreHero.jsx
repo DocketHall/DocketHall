@@ -28,8 +28,8 @@ const BUTTONS = [
 export default function StoreHero({ branding, canEditHomeText, onEditText, selectTab, visibleTabs }) {
   return (
     <div className="store-hero">
-      <div className="between cod-hero-head">
-        <h1 className="cod-title">
+      <div className="between label-line">
+        <h1 className="flush">
           {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
         </h1>
         {canEditHomeText && (
@@ -47,11 +47,11 @@ export default function StoreHero({ branding, canEditHomeText, onEditText, selec
           <RichTextContent text={branding.home_intro_body} />
         </div>
       ) : (
-        <p className="muted cod-intro cod-intro-text">
+        <p className="muted cod-intro lead-text">
           Find city services, meeting agendas, City Code, permits, and online payments in one place — no account required for public information.
         </p>
       )}
-      <div className="cod-hero-search">
+      <div className="gap-below column-narrow">
         <GlobalSearchBar onSelectTab={selectTab} />
       </div>
       <div className="actions" role="group" aria-label="Popular resident actions">

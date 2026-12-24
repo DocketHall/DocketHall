@@ -33,7 +33,7 @@ export function ImageDescription({ doc, url, onSaved }) {
 
   return (
     <form
-      className="row agd-full-row"
+      className="row full-basis"
       onSubmit={async (e) => {
         e.preventDefault();
         setError(null);
@@ -52,7 +52,7 @@ export function ImageDescription({ doc, url, onSaved }) {
       <div className="field field-md">
         <label htmlFor={id}>Image description<span className="sr-only"> for {doc.title}</span></label>
         <input id={id} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} />
-        {!doc.alt_text && <span className="muted agd-meta">Needed before this agenda can be published.</span>}
+        {!doc.alt_text && <span className="muted small-text">Needed before this agenda can be published.</span>}
       </div>
       <BusyButton type="submit" className="btn sm" aria-label={`Save description: ${doc.title}`} busy={saving}>
         Save description

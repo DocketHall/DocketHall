@@ -26,7 +26,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
       <h2 className="card-title">New Repository Record</h2>
       <NewRecordFields newForm={newForm} setNewForm={setNewForm} />
       <label>
-        <div className="muted svc-meta">Notes</div>
+        <div className="muted small-text">Notes</div>
         <textarea
           className="input"
           rows={2}

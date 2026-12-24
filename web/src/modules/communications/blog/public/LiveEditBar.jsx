@@ -38,7 +38,7 @@ export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
           >
             {liveEdit ? 'Live Edit: ON' : 'Live Edit: OFF'}
           </button>
-          <span className="muted com-detail">
+          <span className="muted small-text">
             {liveEdit
               ? 'Live Edit active — create posts, edit custom category headers, and publish directly on this page.'
               : 'Turn on Live Edit to add posts or customize page text right from this view.'}

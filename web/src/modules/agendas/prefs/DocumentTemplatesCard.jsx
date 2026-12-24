@@ -53,7 +53,7 @@ export default function DocumentTemplatesCard() {
       ) : (
         <div className="stack agd-block">
           {docTemplates.map((t) => (
-            <div key={t.id} className="surface agd-box">
+            <div key={t.id} className="surface box-pad">
               {editing?.id === t.id ? (
                 <form
                   onSubmit={async (e) => {
@@ -106,10 +106,10 @@ export default function DocumentTemplatesCard() {
                   <FormError error={err} fields={{ name: 'agendaprefspage-name', doc_kind: 'agendaprefspage-kind', body_template: 'agendaprefspage-template-body' }} />
                 </form>
               ) : (
-                <div className="between agd-top-align">
+                <div className="between align-top">
                   <div>
                     <strong>{t.name}</strong> <span className="badge">{t.doc_kind}</span>
-                    {t.description && <div className="muted agd-meta agd-subline">{t.description}</div>}
+                    {t.description && <div className="muted small-text agd-subline">{t.description}</div>}
                   </div>
                   <div className="actions">
                     <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t })}>Edit</button>
@@ -140,7 +140,7 @@ export default function DocumentTemplatesCard() {
       )}
 
       <details>
-        <summary className="agd-strong">+ Create New Document Template</summary>
+        <summary className="strong">+ Create New Document Template</summary>
         <form
           className="agd-follow"
           onSubmit={async (e) => {

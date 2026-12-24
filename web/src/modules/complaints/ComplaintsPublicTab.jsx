@@ -31,7 +31,7 @@ const VIEW_OF_SLUG = { report: 'file', request: '311' };
 function ComplaintViews({ features, subView, showView }) {
   return (
     <div className="card cluster-between">
-      <p className="muted cmp-title">
+      <p className="muted flush">
         Ask the city to fix something, or report a possible code violation. Both are free and need no account.
       </p>
       <div className="actions">

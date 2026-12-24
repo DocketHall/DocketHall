@@ -37,11 +37,11 @@ function ServiceTile({ t, selectTab }) {
             </button>
           </h3>
         </div>
-        <p className="muted cod-tile-text">
+        <p className="muted small-text flush-top flush-bottom">
           {t.description}
         </p>
       </div>
-      <div className="cod-tile-cta" aria-hidden="true">
+      <div className="text-accent small-strong" aria-hidden="true">
         {t.actionLabel}
       </div>
     </div>
@@ -53,7 +53,7 @@ export default function ServiceDirectory({ visibleTabs, serviceCategory, setServ
     <>
       <div className="between section-band wraps">
         <h2 className="card-title">City Services</h2>
-        <div className="category-chip-bar cod-flush-bottom" role="group" aria-label="Filter city services by category">
+        <div className="category-chip-bar flush-bottom" role="group" aria-label="Filter city services by category">
           {SERVICE_CATEGORIES.map((cat) => (
             <button
               key={cat.id}

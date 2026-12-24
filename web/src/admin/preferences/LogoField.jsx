@@ -24,7 +24,7 @@ export default function LogoField({ images }) {
   return (
   <div className="settings-section-row">
     <div className="settings-section-meta">
-      <h2 className="adm-setting-title">City Logo</h2>
+      <h2 className="block-title">City Logo</h2>
       <p>Prints on the public portal header, Agenda packets, and Permit PDFs.</p>
     </div>
     <div className="field">
@@ -39,7 +39,7 @@ export default function LogoField({ images }) {
           className="adm-image-preview adm-logo-preview"
         />
       )}
-      <LiveStatus className="muted adm-small">
+      <LiveStatus className="muted small-text">
         {hasLogo && logoLoadErr && 'Logo image unavailable — upload a replacement or remove.'}
       </LiveStatus>
       <input
@@ -60,7 +60,7 @@ export default function LogoField({ images }) {
     </div>
     <div
       id="pref-logo-drop"
-      className={`drop-zone${dragOver ? ' drag-over' : ''} adm-gap-above`}
+      className={`drop-zone${dragOver ? ' drag-over' : ''} gap-above`}
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
       onDrop={async (e) => {

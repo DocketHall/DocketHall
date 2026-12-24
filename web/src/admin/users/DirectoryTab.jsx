@@ -35,8 +35,8 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
 
   return (
     <div className="card">
-      <div className="between adm-block">
-        <h2 className="adm-flush">Users ({filteredUsers.length} of {users.length})</h2>
+      <div className="between gap-below">
+        <h2 className="flush">Users ({filteredUsers.length} of {users.length})</h2>
         <div className="adm-search">
           <input
             placeholder="Search name, email, or username…"

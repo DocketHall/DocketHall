@@ -174,9 +174,9 @@ export default function ActionItemsPage({ me, onNavigate }) {
       <div className="card">
       {items.length > 0 && (
         <div
-          className="stack surface cor-inset cor-section-gap"
+          className="stack surface box-pad gap-below"
         >
-          <div className="between cor-filter-line">
+          <div className="between gap-lg">
             <input
               type="search"
               aria-label="Filter action items"
@@ -262,7 +262,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 background: 'var(--cd-white)',
               }}
             >
-              <div className="between cor-label-line">
+              <div className="between label-line">
                 <div className="actions wraps">
                   <span
                     className="badge"
@@ -281,7 +281,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                   )}
                 </div>
                 {it.created_at && (
-                  <span className="muted cor-meta" title={it.created_at}>
+                  <span className="muted small-text" title={it.created_at}>
                     {formatRelativeTime(it.created_at)}
                   </span>
                 )}
@@ -289,12 +289,12 @@ export default function ActionItemsPage({ me, onNavigate }) {
 
               <div className="cor-task-title">{readableDates(it.title)}</div>
               {it.detail && (
-                <div className="muted cor-task-detail">
+                <div className="muted gap-between">
                   {readableDates(it.detail)}
                 </div>
               )}
 
-              <div className="actions cor-task-actions">
+              <div className="actions gap-sm gap-above-sm">
                 <button
                   type="button"
                   className="btn sm primary"

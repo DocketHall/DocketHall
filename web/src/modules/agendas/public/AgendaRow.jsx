@@ -50,7 +50,7 @@ function AgendaDocumentLinks({ a, companionKeys, updatingKeys }) {
         <DocumentLink href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} meeting={a.title}>Minutes as Web Page</DocumentLink>
       )}
       {(updatingKeys.has(`agenda_packet:${a.id}`) || updatingKeys.has(`agenda_minutes:${a.id}`)) && (
-        <span className="muted agd-meta">Accessible version being updated</span>
+        <span className="muted small-text">Accessible version being updated</span>
       )}
     </>
   );
@@ -115,7 +115,7 @@ export default function AgendaRow({ a, view }) {
         )}
       </td>
       <td>{a.body || '—'}</td>
-      <td className="agd-nowrap">{formatDateOnly(a.meeting_date, '—')}</td>
+      <td className="nowrap">{formatDateOnly(a.meeting_date, '—')}</td>
       <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
       <td>{a.item_count}</td>
       <td>

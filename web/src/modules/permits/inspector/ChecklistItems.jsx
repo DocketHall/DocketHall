@@ -20,16 +20,16 @@ export default function ChecklistItems({ checklist, setChecklistStatus }) {
     <div>
       <h3 className="panel-title">Checklist Items</h3>
       {!checklist.length ? (
-        <p className="muted prm-flush">No checklist items configured for this inspection.</p>
+        <p className="muted flush">No checklist items configured for this inspection.</p>
       ) : (
         <div className="stack-md">
           {checklist.map((item, idx) => (
             <div
               key={idx}
-              className="surface cluster-between prm-check-row"
+              className="surface cluster-between box-pad"
             >
               <span className="prm-check-text">{item.item || item.label}</span>
-              <div className="prm-choices">
+              <div className="inline-group">
                 {[
                   ['pass', 'Pass', 'var(--cd-green-700)'],
                   ['fail', 'Fail', 'var(--cd-red-700)'],

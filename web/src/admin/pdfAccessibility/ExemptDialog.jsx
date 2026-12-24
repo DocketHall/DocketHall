@@ -26,7 +26,7 @@ import { EXEMPTION_CONDITIONS } from './constants.js';
 
 function Conditions({ exemption, setExemption }) {
   return (
-    <fieldset className="adm-block adm-small">
+    <fieldset className="gap-below small-text">
       <legend>Confirm each condition</legend>
       {EXEMPTION_CONDITIONS[exemption.exemption_type].map(([key, label]) => (
         <label key={key} className="adm-choice">
@@ -57,8 +57,8 @@ export default function ExemptDialog({
           <h2 id="pdf-exempt-title">Mark as Exempt (Not Accessible)</h2>
           <button type="button" className="btn sm" aria-label="Close dialog" onClick={close}><span aria-hidden="true">✕</span></button>
         </div>
-        <p className="adm-para">{exemptModal.title}</p>
-        <p className="muted adm-small">
+        <p className="gap-below-sm flush-top">{exemptModal.title}</p>
+        <p className="muted small-text">
           An exemption is a legal exception, not accessibility. The city must still provide the information when asked. If this PDF is replaced or edited, the exemption is removed.
         </p>
         <form noValidate onSubmit={saveExemption}>

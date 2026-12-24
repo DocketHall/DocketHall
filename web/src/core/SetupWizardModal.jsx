@@ -166,7 +166,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
       <div className="modal-card md">
         <ModalHeader id="setup-wizard-title" onClose={onClose}>Setup Wizard</ModalHeader>
 
-        <div className="actions cor-section-gap">
+        <div className="actions gap-below">
           {STEPS.map((s, idx) => (
             <button
               key={s.key}

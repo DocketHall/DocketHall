@@ -72,8 +72,8 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
   const { body, setBody } = form;
   return (
     <div className="field cod-block">
-      <div className="between cod-label-gap">
-        <label htmlFor="sectioneditor-codified-text" className="cod-title">Codified Text</label>
+      <div className="between gap-below-sm">
+        <label htmlFor="sectioneditor-codified-text" className="flush">Codified Text</label>
         <TextTools
           previewMode={previewMode}
           setPreviewMode={setPreviewMode}
@@ -94,7 +94,7 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
               onSelectSection={() => {}}
             />
           ) : (
-            <p className="muted cod-flush">No body text yet.</p>
+            <p className="muted flush">No body text yet.</p>
           )}
         </div>
       ) : (

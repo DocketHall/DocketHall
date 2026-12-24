@@ -23,11 +23,11 @@ export default function ParcelForm({ editingParcel, setEditingParcel, headingRef
   return (
     <form className="card" onSubmit={onSubmit}>
       <FormError error={parcelError} fields={{ parcel_id: 'propertyprofilepage-parcel-id', address: 'propertyprofilepage-street-address', owner_name: 'propertyprofilepage-owner-name', zoning_district: 'propertyprofilepage-zoning-district', lot: 'propertyprofilepage-lot', block: 'propertyprofilepage-block', section: 'propertyprofilepage-section', notes: 'propertyprofilepage-notes' }} />
-      <div className="between prm-card-head">
-        <h2 ref={headingRef} tabIndex={-1} className="prm-flush">{editingParcel.original ? 'Edit Property / Parcel' : 'Register Property / Parcel'}</h2>
+      <div className="between gap-below-sm">
+        <h2 ref={headingRef} tabIndex={-1} className="flush">{editingParcel.original ? 'Edit Property / Parcel' : 'Register Property / Parcel'}</h2>
         <button type="button" className="btn sm" onClick={onCancel}>Cancel</button>
       </div>
-      <div className="row prm-form-row">
+      <div className="row gap-below">
         <div className="field field-sm">
           <label htmlFor="propertyprofilepage-parcel-id">Parcel ID (required)</label>
           <input id="propertyprofilepage-parcel-id"
@@ -53,7 +53,7 @@ export default function ParcelForm({ editingParcel, setEditingParcel, headingRef
           />
         </div>
       </div>
-      <div className="row prm-form-row">
+      <div className="row gap-below">
         <div className="field field-sm">
           <label htmlFor="propertyprofilepage-zoning-district">Zoning District</label>
           <input id="propertyprofilepage-zoning-district"
@@ -75,7 +75,7 @@ export default function ParcelForm({ editingParcel, setEditingParcel, headingRef
           <input id="propertyprofilepage-section" value={editingParcel.section} onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, section: value })); }} />
         </div>
       </div>
-      <div className="field prm-form-row">
+      <div className="field gap-below">
         <label htmlFor="propertyprofilepage-notes">Notes</label>
         <input id="propertyprofilepage-notes"
           value={editingParcel.notes}

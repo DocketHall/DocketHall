@@ -19,33 +19,11 @@
 
 /* Spacing between blocks */
 .prm-page-head, .prm-title-row { margin-bottom: 1rem; }
-.prm-card-head { margin-bottom: .5rem; }
-.prm-form-row { margin-bottom: .75rem; }
-.prm-gap-above { margin-top: .5rem; }
-.prm-gap-above-tight { margin-top: .25rem; }
-.prm-card-last { margin-bottom: 0; }
-.prm-back { margin-bottom: .5rem; }
-.prm-inline-note { margin-left: .5rem; }
-.prm-box-pad { padding: .5rem .75rem; }
-.prm-actions-end { justify-content: flex-end; }
-.prm-inline-row { gap: .5rem; align-items: center; }
 .prm-title-row { display: flex; align-items: center; gap: .75rem; }
-.prm-tabs-flush { margin: 0; }
 
 /* Headings and text. The element selectors outrank `.card h2`. */
-.prm-section-title, h2.prm-section-title { margin: 0 0 .25rem; font-size: 1.1rem; }
-.prm-subheading { margin: 0 0 .5rem; font-size: .9rem; }
-.prm-use-name { margin: 0 0 .25rem; font-size: 1rem; }
-.prm-item-title { margin-bottom: .25rem; font-size: .9rem; font-weight: 700; }
-.prm-label { display: block; margin-bottom: .25rem; font-size: .85rem; font-weight: 600; }
-.prm-meta { font-size: .8rem; }
-.prm-intro { margin: 0 0 .75rem; font-size: .85rem; }
-.prm-footnote { margin: .75rem 0 0; font-size: .85rem; }
-.prm-quote { margin: .5rem 0; white-space: pre-wrap; }
 .prm-prose { margin: 0 0 1rem; font-family: inherit; line-height: 1.5; white-space: pre-wrap; }
-.prm-flush, h1.prm-flush, h2.prm-flush { margin: 0; }
-.prm-flush-top, h2.prm-flush-top { margin-top: 0; }
-.prm-bullets { display: grid; gap: .25rem; margin: .25rem 0 0; padding-left: 1.25rem; }
+.prm-prose.flush { margin: 0; }
 
 /* Status lines and notices */
 .prm-status-ok, .prm-status-warn, .prm-status-error { margin-top: .25rem; font-size: .8rem; }
@@ -57,8 +35,6 @@
 .prm-notice-error { background: var(--ui-error-bg); border-color: var(--ui-error-line); color: var(--ui-error-text); }
 
 /* Sections set off by a rule */
-.prm-divided { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--ui-line); }
-.prm-finder { margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--ui-line); }
 .prm-card-foot { padding-top: .5rem; border-top: 1px solid var(--ui-line); }
 .prm-result-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; padding-top: .75rem; border-top: 1px solid var(--ui-line); }
 
@@ -67,48 +43,28 @@
 .prm-stats { grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr)); margin-bottom: 1rem; }
 .prm-choice-grid { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); margin-bottom: .75rem; }
 .prm-settings-grid { grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); align-items: end; }
-.prm-stat { margin: 0; }
-.prm-stat-value { font-size: 1.5rem; font-weight: 700; }
-.prm-inspection { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .prm-use-card { display: flex; flex-direction: column; justify-content: space-between; gap: .75rem; padding: 1.25rem; background: var(--ui-bg); border: 1px solid var(--ui-line-strong); border-radius: 12px; }
-.prm-category { margin-bottom: .5rem; }
-.prm-bring { margin: 0; font-size: .9rem; }
-.prm-fee { color: var(--ui-text); font-size: .85rem; font-weight: 600; }
 .prm-stop { padding: .5rem .75rem; border: 1px solid var(--ui-line-strong); border-radius: 6px; cursor: pointer; }
-.prm-clickable { cursor: pointer; }
 .prm-subrow { padding: .5rem .75rem; background: var(--ui-bg-muted); }
-.prm-inline-form { margin-bottom: .75rem; padding: .75rem; border-radius: 6px; }
-.prm-check-row { padding: .75rem; border-radius: 6px; }
 .prm-check-text { flex: 1 1 220px; font-weight: 500; }
-.prm-choices { display: flex; gap: .25rem; }
-.prm-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
-.prm-check { padding-bottom: .25rem; }
-.prm-remove { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0; background: transparent; border: 0; font-weight: 700; line-height: 1; cursor: pointer; }
 
 /* Application summary */
-.prm-summary { display: grid; gap: .5rem; margin: 0; font-size: .9rem; }
 .prm-term { font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; }
-.prm-value { margin: .25rem 0 0; }
-.prm-value-strong { font-weight: 600; }
-.prm-value-accent { color: var(--cd-primary); }
 
 /* Controls. The element selectors outrank the `.card input` and `.card select` rules. */
 .prm-field-short { flex: 1; min-width: 90px; }
 .prm-search-field { max-width: min(320px, 100%); margin-bottom: .5rem; }
 .prm-route-filter { flex: 0 1 260px; }
 input.prm-compact-input, select.prm-compact-input { width: auto; min-height: 24px; padding: .25rem .5rem; font-size: .8rem; }
-input.prm-map-search { width: 240px; }
 input.prm-saved-filter { width: min(285px, 100%); min-width: min(285px, 100%); }
 input.prm-directory-search { min-width: min(220px, 100%); }
 input.prm-note-input { max-width: min(320px, 100%); }
 select.prm-result-select { width: auto; min-height: 40px; }
-th.prm-actions-col { width: 14rem; }
 
 /* Address and parcel lookup */
 .prm-lookup { position: relative; width: 100%; }
 input.prm-lookup-input { width: 100%; }
 .prm-suggestions { position: absolute; top: 100%; right: 0; left: 0; z-index: 30; max-height: 260px; margin-top: .25rem; overflow-y: auto; background: var(--ui-bg); border: 1px solid var(--ui-line); border-radius: 6px; box-shadow: 0 8px 24px color-mix(in srgb, var(--ui-text) 15%, transparent); }
-.prm-suggestion-title { display: block; font-size: .9rem; }
 .prm-suggestion-id { flex-shrink: 0; font-size: .8rem; }
 
 /* Maps and signature */
@@ -122,3 +78,6 @@ input.prm-lookup-input { width: 100%; }
 .prm-signature-pad { display: block; width: 100%; max-width: 480px; height: 130px; border-radius: 6px; touch-action: none; }
 .prm-signature-row { max-width: 480px; }
 input.prm-signature-input { flex: 1 1 12rem; min-width: 0; }
+
+/* The values sit under their terms, not indented from them. */
+.permit-summary-card dd { margin-left: 0; }

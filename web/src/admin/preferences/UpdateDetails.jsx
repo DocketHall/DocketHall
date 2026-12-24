@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function UpdateDetails({ info }) {
   return (
-    <div className="adm-stack adm-small">
+    <div className="adm-stack small-text">
       <div className="cluster-section">
         <div><strong>Running Commit:</strong> <code>{info.current_commit}</code></div>
         <div><strong>Latest on GitHub:</strong> <code>{info.latest_commit}</code></div>
@@ -33,11 +33,11 @@ export default function UpdateDetails({ info }) {
       </div>
 
       {info.github_error && (
-        <div className="muted adm-small">GitHub check note: {info.github_error}</div>
+        <div className="muted small-text">GitHub check note: {info.github_error}</div>
       )}
 
       {info.upgrade_status && info.upgrade_status.state && info.upgrade_status.state !== 'idle' && (
-        <div className="surface adm-box adm-small">
+        <div className="surface adm-box small-text">
           <strong>Upgrade Status:</strong> {info.upgrade_status.state}
           {info.upgrade_status.message ? ` — ${info.upgrade_status.message}` : ''}
         </div>
@@ -45,7 +45,7 @@ export default function UpdateDetails({ info }) {
 
       {info.upgrade_log && (
         <details>
-          <summary className="adm-disclosure">View Upgrade Log</summary>
+          <summary className="text-link small-text">View Upgrade Log</summary>
           <pre tabIndex={0} aria-label="Upgrade log" className="adm-log scroll-x">
             {info.upgrade_log}
           </pre>
@@ -54,10 +54,10 @@ export default function UpdateDetails({ info }) {
 
       {Array.isArray(info.recent_commits) && info.recent_commits.length > 0 && (
         <details>
-          <summary className="adm-disclosure">
+          <summary className="text-link small-text">
             Recent GitHub Commits ({info.repo})
           </summary>
-          <ul className="adm-list adm-small">
+          <ul className="indented-list small-text">
             {info.recent_commits.map((c) => (
               <li key={c.full_sha}>
                 <code>{c.sha}</code> — {c.message}

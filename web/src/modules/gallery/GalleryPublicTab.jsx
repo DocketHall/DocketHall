@@ -185,8 +185,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
 
   return (
     <div id="tab-gallery">
-      <div className="between svc-block">
-        <p className="muted svc-flush">
+      <div className="between gap-below">
+        <p className="muted flush">
           Explore municipal event albums, parks, facilities, and community highlights.
         </p>
         {me && (me.permissions || []).some((p) => p === '*' || p === 'gallery.manage') && (
@@ -195,7 +195,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       </div>
 
       {albumError && (
-        <div role="alert" className="error-msg svc-head">
+        <div role="alert" className="error-msg gap-below">
           {albumError.message}{' '}
           <button type="button" className="btn sm" onClick={() => openAlbum(albumError.ref, albumError.updateUrl)}>Try Again</button>
         </div>
@@ -244,9 +244,9 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                       className="svc-photo"
                     />
                   </button>
-                  <strong className="svc-detail">{p.title}</strong>
-                  {p.caption && <div className="muted svc-meta">{p.caption}</div>}
-                  {p.credit && <div className="muted svc-meta">Credit: {p.credit}</div>}
+                  <strong className="small-text">{p.title}</strong>
+                  {p.caption && <div className="muted small-text">{p.caption}</div>}
+                  {p.credit && <div className="muted small-text">Credit: {p.credit}</div>}
                   <div className="between card-actions">
                     <button type="button" className="btn sm" aria-label={`View photo ${p.title || idx + 1}`} onClick={() => setSlideIdx(idx)}>
                       View
@@ -267,14 +267,14 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
             </div>
           )}
           {photos.length > 0 && (selectedAlbum.photo_count || 0) > photos.length && (
-            <BusyButton className="btn sm svc-gap-above" busy={moreBusy} onClick={loadMorePhotos}>
+            <BusyButton className="btn sm gap-above-sm" busy={moreBusy} onClick={loadMorePhotos}>
               {moreBusy ? 'Loading…' : `Show More Photos (${photos.length} of ${selectedAlbum.photo_count} shown)`}
             </BusyButton>
           )}
         </div>
       ) : listError ? (
         <div className="card">
-          <div role="alert" className="error-msg svc-flush">
+          <div role="alert" className="error-msg flush">
             Photo albums could not be loaded: {listError}{' '}
             <button type="button" className="btn sm" onClick={loadAlbums}>Try Again</button>
           </div>
@@ -295,7 +295,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 />
               ) : (
                 <div
-                  className="tone-neutral svc-photo svc-photo-empty svc-detail"
+                  className="tone-neutral svc-photo svc-photo-empty small-text"
                 >
                   No Cover Photo
                 </div>
@@ -304,7 +304,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 <h2 className="card-title">{alb.title}</h2>
                 <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
               </div>
-              {alb.description && <p className="muted svc-meta svc-flush">{alb.description}</p>}
+              {alb.description && <p className="muted small-text flush">{alb.description}</p>}
               <button
                 type="button"
                 className="btn sm primary svc-tile-action"
@@ -327,7 +327,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           <div className="modal-card svc-lightbox">
             {/* Inside the dialog, and mounted before the first change. */}
             <div className="sr-only" role="status" data-testid="slide-status">{slideSpoken}</div>
-            <div className="between svc-row-gap">
+            <div className="between gap-below-sm">
               <strong>
                 {activePhoto.title} ({slideIdx + 1} / {photos.length})
               </strong>
@@ -342,8 +342,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 className="svc-stage-image"
               />
             </div>
-            {activePhoto.caption && <p className="svc-tight">{activePhoto.caption}</p>}
-            {activePhoto.credit && <p className="muted svc-meta svc-tight">Photo Credit: {activePhoto.credit}</p>}
+            {activePhoto.caption && <p className="gap-below-sm flush-top">{activePhoto.caption}</p>}
+            {activePhoto.credit && <p className="muted small-text gap-below-sm flush-top">Photo Credit: {activePhoto.credit}</p>}
             <div className="between wraps">
               <div className="actions">
                 <button

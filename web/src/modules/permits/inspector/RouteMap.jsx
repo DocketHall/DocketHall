@@ -48,7 +48,7 @@ export default function RouteMap({ parcels, queue, openInspection }) {
   return (
     <div className="stack">
       {pts.length === 0 ? (
-        <p className="muted prm-flush">
+        <p className="muted flush">
           No scheduled inspections currently match parcels with latitude/longitude coordinates. Add coordinates in Property Profiles to plot inspection routes.
         </p>
       ) : (
@@ -77,7 +77,7 @@ export default function RouteMap({ parcels, queue, openInspection }) {
               tabIndex={0}
               data-focus-key={`stop-${pt.ins.id}`}
               aria-label={`Open stop ${pt.idx}: ${pt.ins.inspection_type} at ${pt.ins.property_address || pt.ins.permit_number}`}
-              className="prm-clickable"
+              className="clickable"
               onClick={() => openInspection(pt.ins)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -106,7 +106,7 @@ export default function RouteMap({ parcels, queue, openInspection }) {
             >
               <div>
                 <strong>{m ? `#${m.idx} ` : ''}{ins.inspection_type}</strong> — {ins.property_address || ins.permit_number}
-                <div className="muted prm-meta">
+                <div className="muted small-text">
                   {formatDateOnly(ins.scheduled_date, 'Unscheduled')}{m ? ` · GPS: ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : ' · No parcel GPS coordinates'}
                 </div>
               </div>

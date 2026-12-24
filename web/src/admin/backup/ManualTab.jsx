@@ -28,15 +28,15 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
   return (
   <div className="card">
     {isManagedLocked ? (
-      <p className="muted adm-intro">
+      <p className="muted gap-below flush-top">
         Your hosting provider downloads and restores archives. You can set how often administrators are reminded.
       </p>
     ) : (
       <>
-        <p className="muted adm-intro">
+        <p className="muted gap-below flush-top">
           Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
         </p>
-        <div className="actions adm-block">
+        <div className="actions gap-below">
           <button
             type="button"
             id="backup-export-btn"
@@ -50,7 +50,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
     )}
     <form id="backup-reminder-form" data-no-unsaved className="row row-end" onSubmit={handleReminderSave}>
       <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
-      <div className="field adm-field-narrow">
+      <div className="field narrow">
         <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
         <input
           id="backup-days"
@@ -71,7 +71,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
           <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
           <input id="backup-import-file" ref={fileRef} type="file" accept=".zip,.enc" required />
         </div>
-        <div className="field adm-field-narrow">
+        <div className="field narrow">
           <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>
           <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="off" maxLength={256} />
         </div>

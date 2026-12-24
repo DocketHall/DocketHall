@@ -28,7 +28,7 @@ function RateCard({ title, intro = null, prefix = '', rates, onChange, headingRe
       </div>
 
       <div>
-        <div className="between svc-row-gap">
+        <div className="between gap-below-sm">
           <strong>Fixed Charges & Surcharges</strong>
           <button
             type="button"
@@ -39,7 +39,7 @@ function RateCard({ title, intro = null, prefix = '', rates, onChange, headingRe
           </button>
         </div>
         {(rates.fixed_charges || []).map((fc, idx) => (
-          <div key={idx} className="actions svc-row-gap">
+          <div key={idx} className="actions gap-below-sm">
             <label className="labelled-field svc-charge-name">
               <span>Charge Description</span>
               <input aria-label="Charge Description (e.g. STATE SURCHARGE)"

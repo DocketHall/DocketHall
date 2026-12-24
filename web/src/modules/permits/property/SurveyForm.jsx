@@ -26,11 +26,11 @@ export default function SurveyForm({ survey }) {
   } = survey;
   return (
     <form
-      className="surface prm-inline-form"
+      className="surface box-pad gap-below"
       onSubmit={uploadSurvey}
     >
       <FormError error={surveyError} />
-      <div className="row prm-form-row">
+      <div className="row gap-below">
         <div className="field field-sm">
           <label htmlFor="propertyprofilepage-survey-type">Survey Type</label>
           <select id="propertyprofilepage-survey-type" name="survey_type" value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>

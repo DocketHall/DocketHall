@@ -30,11 +30,11 @@ export default function TransparencySnapshotBar({ onSelectTab }) {
   if (failed) return <MissingPart>City statistics could not be loaded.</MissingPart>;
   if (!metrics.length) return null;
   return (
-    <div className="card cod-flush-bottom">
+    <div className="card flush-bottom">
       <div className="between card-band wraps">
         <div>
           <h2 className="cod-snapshot-heading">City Transparency Snapshot</h2>
-          <span className="muted cod-meta cod-page-name">Live public counts (YTD &amp; upcoming)</span>
+          <span className="muted small-text gap-left">Live public counts (YTD &amp; upcoming)</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onSelectTab('transparency')}>
           Full Performance Dashboard <span aria-hidden="true">→</span>
@@ -48,8 +48,8 @@ export default function TransparencySnapshotBar({ onSelectTab }) {
             onClick={() => onSelectTab(m.tab)}
             className="cod-pick"
           >
-            <div className="cod-stat-value">{m.value}</div>
-            <div className="muted cod-meta">{m.label}</div>
+            <div className="text-accent stat-value">{m.value}</div>
+            <div className="muted small-text">{m.label}</div>
           </button>
         ))}
       </div>

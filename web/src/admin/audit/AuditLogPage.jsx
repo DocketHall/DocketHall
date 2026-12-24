@@ -97,9 +97,9 @@ export default function AuditLogPage() {
 
   return (
     <section id="section-audit">
-      <div className="between adm-block">
+      <div className="between gap-below">
         <div>
-          <h1 className="adm-flush">Audit Log</h1>
+          <h1 className="flush">Audit Log</h1>
           <p className="muted subtitle">
             Read-only compliance trail of user, module, agenda, permit, and enforcement actions.
           </p>
@@ -156,10 +156,10 @@ export default function AuditLogPage() {
             <tbody>
               {pg.pageItems.map((ev) => (
                 <tr key={ev.id}>
-                  <td data-label="Time" className="muted adm-nowrap">{formatDate(ev.created_at)}</td>
+                  <td data-label="Time" className="muted nowrap">{formatDate(ev.created_at)}</td>
                   <td data-label="Actor"><strong>{ev.actor_username || 'system'}</strong></td>
                   <td data-label="Category"><span className="badge neutral">{categoryLabel(ev.target_type)}</span></td>
-                  <td data-label="Action" className="adm-nowrap">{formatStatusLabel(ev.action.replace(/\./g, ' '))}</td>
+                  <td data-label="Action" className="nowrap">{formatStatusLabel(ev.action.replace(/\./g, ' '))}</td>
                   <td data-label="Summary">{ev.summary || ev.target_id || '—'}</td>
                 </tr>
               ))}

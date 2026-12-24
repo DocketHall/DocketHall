@@ -34,7 +34,7 @@ export default function PromptForm({ configured, inputRef, prompt, setPrompt, bu
       disabled={!configured}
       readOnly={busy}
       onChange={(e) => setPrompt(e.target.value)}
-      className="svc-ai-input"
+      className="grow small-text flush-top flush-bottom"
     />
     <BusyButton type="submit" className="btn sm primary" busy={!configured || busy || !prompt.trim()}>
       Send

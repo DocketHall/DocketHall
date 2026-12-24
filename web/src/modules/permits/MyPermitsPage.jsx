@@ -111,7 +111,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
   return (
     <section ref={keepRef} id="section-my-permits">
       <div className="between prm-page-head">
-        <h1 className="prm-flush">My Permits</h1>
+        <h1 className="flush">My Permits</h1>
         <button type="button" className="btn primary" onClick={() => onNavigate('#permits-apply')}>
           + Apply for Permit
         </button>
@@ -179,7 +179,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                     {(() => {
                       const exp = permitExpiryInfo(p.expires_at);
                       return exp && exp.cls !== 'muted'
-                        ? <div className="prm-gap-above-tight"><span className={exp.cls}>{exp.label}</span></div>
+                        ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
                         : null;
                     })()}
                   </td>

@@ -23,7 +23,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
   const { sendingMsg, handleSendMessage } = actions;
   return (
     <details open={(selected.messages || []).length > 0} className="cmp-section">
-      <summary className="cmp-summary">
+      <summary className="disclosure gap-below-sm">
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>
       <div className="stack-md">
@@ -40,9 +40,9 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
         >
           <div className="cmp-message-head">
             <strong>{m.sender_username} {m.is_internal ? '(Internal Note)' : ''}</strong>
-            <span className="muted cmp-caption">{formatDate(m.created_at)}</span>
+            <span className="muted small-text">{formatDate(m.created_at)}</span>
           </div>
-          <div className="cmp-user-text">{m.body}</div>
+          <div className="keep-lines">{m.body}</div>
         </div>
       ))}
       <form
@@ -63,7 +63,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
           <label className="cmp-check">
             <input
               type="checkbox"
-              className="cmp-fit"
+              className="fit-width"
               checked={msgInternal}
               onChange={(e) => setMsgInternal(e.target.checked)}
             />

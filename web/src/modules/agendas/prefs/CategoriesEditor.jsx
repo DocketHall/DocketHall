@@ -29,7 +29,7 @@ export default function CategoriesEditor({ prefs }) {
       </p>
       <div className="stack-md agd-group">
         {categories.map((cat, idx) => (
-          <div key={cat.name} className="between agd-box surface">
+          <div key={cat.name} className="between box-pad surface">
             <div className="cluster-tight">
               <strong>{cat.name}</strong>
               <label className="check-option">

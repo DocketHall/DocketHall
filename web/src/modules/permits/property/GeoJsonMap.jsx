@@ -48,7 +48,7 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
               fill="var(--cd-blue-100)"
               stroke="var(--cd-blue-700)"
               strokeWidth="1.2"
-              className="prm-clickable"
+              className="clickable"
               onClick={selectFeature}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -74,7 +74,7 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
             role="button"
             tabIndex={0}
             aria-label={`Open parcel ${mp.parcel_id || ''} ${mp.address || ''} (${parcelStatus(mp).label})`}
-            className="prm-clickable"
+            className="clickable"
             onClick={selectParcel}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {

@@ -81,7 +81,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const page = parts.find((part) => part.page?.id === tab)?.page;
   if (page) {
     return (
-      <div className="cor-one-column cor-one-column-spaced">
+      <div className="cor-one-column gap-lg">
         <div>
           <h1 className="cor-flush">{page.title}</h1>
           <p className="muted subtitle">{page.text}</p>

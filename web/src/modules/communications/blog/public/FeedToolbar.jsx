@@ -25,9 +25,9 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }) {
     ? `/api/blog/rss.xml?category=${encodeURIComponent(filters.selectedCat)}`
     : '/api/blog/rss.xml';
   return (
-    <div className="card com-feed-card">
-      <div className="between com-form-line">
-        <p className="muted com-intro">
+    <div className="card flush-bottom">
+      <div className="between gap-below">
+        <p className="muted flush">
           Read city articles, community stories, RSS feeds, and share moderated comments.
         </p>
         <div className="actions">

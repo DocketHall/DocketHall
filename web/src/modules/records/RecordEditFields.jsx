@@ -23,7 +23,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
     <>
       <div className="svc-field-grid-narrow">
         <label>
-          <div className="muted svc-meta">Doc #</div>
+          <div className="muted small-text">Doc #</div>
           <input
             className="input"
             disabled={!canManage}
@@ -33,7 +33,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted svc-meta">Category</div>
+          <div className="muted small-text">Category</div>
           <select
             className="input"
             disabled={!canManage}
@@ -47,7 +47,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           </select>
         </label>
         <label>
-          <div className="muted svc-meta">Status</div>
+          <div className="muted small-text">Status</div>
           <select
             className="input"
             disabled={!canManage}
@@ -61,7 +61,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           </select>
         </label>
         <label>
-          <div className="muted svc-meta">Renewal Notice (days)</div>
+          <div className="muted small-text">Renewal Notice (days)</div>
           <input
             type="number"
             min="0"
@@ -75,7 +75,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted svc-meta">Effective Date</div>
+          <div className="muted small-text">Effective Date</div>
           <input
             type="date"
             className="input"
@@ -88,7 +88,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted svc-meta">Expiration Date</div>
+          <div className="muted small-text">Expiration Date</div>
           <input
             type="date"
             className="input"
@@ -102,7 +102,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         </label>
       </div>
       <label>
-        <div className="muted svc-meta">Title</div>
+        <div className="muted small-text">Title</div>
         <input
           className="input"
           disabled={!canManage}
@@ -112,7 +112,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted svc-meta">Counterparty</div>
+        <div className="muted small-text">Counterparty</div>
         <input
           className="input"
           disabled={!canManage}
@@ -122,7 +122,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted svc-meta">Tags</div>
+        <div className="muted small-text">Tags</div>
         <input
           className="input"
           disabled={!canManage}
@@ -132,7 +132,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted svc-meta">Notes</div>
+        <div className="muted small-text">Notes</div>
         <textarea
           className="input"
           rows={2}

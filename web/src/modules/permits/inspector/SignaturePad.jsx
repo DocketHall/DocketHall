@@ -116,8 +116,8 @@ export default function SignaturePad({ value, onChange }) {
 
   return (
     <div>
-      <div className="between prm-card-head">
-        <span className="muted prm-meta">Inspector / Site Signature (draw or type below)</span>
+      <div className="between gap-below-sm">
+        <span className="muted small-text">Inspector / Site Signature (draw or type below)</span>
         <button type="button" className="btn sm" onClick={clearPad}>Clear</button>
       </div>
       <canvas
@@ -132,7 +132,7 @@ export default function SignaturePad({ value, onChange }) {
         onPointerCancel={handleUp}
         className="panel prm-signature-pad"
       />
-      <label htmlFor="field-typed-signature" className="hint-label prm-gap-above">Type full name to sign</label>
+      <label htmlFor="field-typed-signature" className="hint-label gap-above-sm">Type full name to sign</label>
       <div className="cluster prm-signature-row">
         <input
           id="field-typed-signature"

@@ -20,23 +20,23 @@ import { COMPLAINT_STATUSES } from '../constants.jsx';
 export function QueueStats({ stats }) {
   return (
     <div className="cmp-stats">
-      <div className="card cmp-stat">
-        <div className="muted cmp-caption">Total Complaints</div>
-        <div className="cmp-stat-value">{stats.total}</div>
+      <div className="card boxed-pad flush-top flush-bottom">
+        <div className="muted small-text">Total Complaints</div>
+        <div className="stat-value">{stats.total}</div>
       </div>
-      <div className="card cmp-stat">
-        <div className="muted cmp-caption">Open Cases</div>
-        <div className="cmp-stat-value cmp-stat-info">{stats.open_count}</div>
+      <div className="card boxed-pad flush-top flush-bottom">
+        <div className="muted small-text">Open Cases</div>
+        <div className="stat-value text-info">{stats.open_count}</div>
       </div>
       <div className="card" style={{ margin: 0, padding: '.75rem 1rem', borderColor: stats.overdue_nov_count > 0 ? 'var(--cd-red-300)' : undefined }}>
-        <div className="muted cmp-caption">Overdue NOV Deadlines</div>
+        <div className="muted small-text">Overdue NOV Deadlines</div>
         <div style={{ fontSize: '1.35rem', fontWeight: 700, color: stats.overdue_nov_count > 0 ? 'var(--cd-red-600)' : undefined }}>
           {stats.overdue_nov_count}
         </div>
       </div>
-      <div className="card cmp-stat">
-        <div className="muted cmp-caption">Avg. Resolution</div>
-        <div className="cmp-stat-value">
+      <div className="card boxed-pad flush-top flush-bottom">
+        <div className="muted small-text">Avg. Resolution</div>
+        <div className="stat-value">
           {stats.avg_resolution_days != null ? `${stats.avg_resolution_days}d` : '—'}
         </div>
       </div>
@@ -54,7 +54,7 @@ export function QueueFilters({ q, setQ, statusFilter, setStatusFilter }) {
         onChange={(e) => setQ(e.target.value)}
       />
       <select aria-label="Status Filter"
-        className="input cmp-fit"
+        className="input fit-width"
         value={statusFilter}
         onChange={(e) => setStatusFilter(e.target.value)}
       >

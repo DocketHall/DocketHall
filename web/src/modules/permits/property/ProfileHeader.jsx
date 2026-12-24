@@ -30,8 +30,8 @@ export default function ProfileHeader({ profile, headingRef, onEdit }) {
     <div className="card">
       <div className="between wraps">
         <div>
-          <h2 ref={headingRef} tabIndex={-1} className="prm-flush">{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
-          <div className="muted prm-gap-above-tight">
+          <h2 ref={headingRef} tabIndex={-1} className="flush">{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
+          <div className="muted gap-above-sm">
             Parcel ID: <strong>{profile.parcel.parcel_id || '—'}</strong>
             {profile.parcel.owner_name && <> · Owner: <strong>{profile.parcel.owner_name}</strong></>}
             {profile.parcel.zoning_district && <> · Zoning: <strong>{profile.parcel.zoning_district}</strong></>}

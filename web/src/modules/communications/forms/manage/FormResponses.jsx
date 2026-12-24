@@ -27,7 +27,7 @@ export default function FormResponses({ vm, loadSubmissions }) {
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 ref={responsesHeadingRef} tabIndex={-1} className="com-heading">Responses: {selectedForm.title} ({submissions.length})</h2>
+        <h2 ref={responsesHeadingRef} tabIndex={-1} className="flush">Responses: {selectedForm.title} ({submissions.length})</h2>
         <div className="actions">
           <a className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`} target="_blank" rel="noreferrer">Export CSV<span className="sr-only"> (opens in new tab)</span></a>
           <button

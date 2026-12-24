@@ -26,23 +26,23 @@ export default function BackupAlerts({ policy, offsiteError, policyError, loadPo
       {activeOffsiteError && (
         <div
           role="alert"
-          className="adm-box adm-box-error adm-block"
+          className="adm-box adm-box-error gap-below"
         >
           <strong>Offsite Backup Failed:</strong> {activeOffsiteError}
           {policy.last_offsite_error_at && !offsiteError && (
-            <span className="adm-alert-detail adm-small">
+            <span className="adm-alert-detail small-text">
               Recorded at {formatDate(policy.last_offsite_error_at)}
             </span>
           )}
         </div>
       )}
       {policy.last_backup_warning && (
-        <div className="error-msg adm-block" role="alert">
+        <div className="error-msg gap-below" role="alert">
           <strong>The latest backup may not restore fully:</strong> {policy.last_backup_warning}
         </div>
       )}
       {policyError && (
-        <div className="error-msg adm-block" role="alert">
+        <div className="error-msg gap-below" role="alert">
           The backup and retention settings could not be loaded, so they cannot be changed yet. {policyError}{' '}
           <button type="button" className="btn sm" onClick={loadPolicy}>Try again</button>
         </div>

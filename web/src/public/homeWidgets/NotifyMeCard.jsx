@@ -93,11 +93,11 @@ export default function NotifyMeCard({ t = (k) => k, me = null }) {
     <div className="card">
       <div className="card-band icon-row">
         <ServiceIcon id="alerts" size={20} badge />
-        <h2 className="cod-band-title">{t('Public Email Alerts')}</h2>
+        <h2 className="card-title">{t('Public Email Alerts')}</h2>
       </div>
       <div className="cod-notify-body">
         <div className="cod-notify-copy">
-          <p className="muted cod-detail cod-para">
+          <p className="muted small-text gap-below flush-top">
             {t('Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.')}
           </p>
           <form onSubmit={handleSubscribe}>
@@ -135,7 +135,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }) {
           </div>
           <FormError error={error} fields={{ topics: 'notify-me-topics', email: 'notify-me-email' }} />
           </form>
-          <LiveStatus className="ok-msg cod-follow">{done}</LiveStatus>
+          <LiveStatus className="ok-msg gap-above-sm">{done}</LiveStatus>
         </div>
       </div>
     </div>

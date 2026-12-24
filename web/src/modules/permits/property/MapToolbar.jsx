@@ -24,8 +24,8 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
   return (
     <div className="between wraps-head">
       <div className="cluster-center">
-        <h2 className="prm-flush">Interactive Parcel &amp; GIS Map</h2>
-        <div className="tabs prm-tabs-flush" role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
+        <h2 className="flush">Interactive Parcel &amp; GIS Map</h2>
+        <div className="tabs flush" role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
           <button role="tab" aria-selected={mapView === 'map'} tabIndex={mapView === 'map' ? 0 : -1} type="button" className={`btn sm${mapView === 'map' ? ' active' : ''}`} onClick={() => setMapView('map')}>
             Interactive Map
           </button>
@@ -45,7 +45,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
                 placeholder="City, ST ZIP (e.g. Oakridge, MN 55110)"
                 value={mapRegion}
                 onChange={(e) => setMapRegion(e.target.value)}
-                className="prm-compact-input prm-map-search"
+                className="prm-compact-input col-actions"
               />
             </label>
             <a className="btn sm" href={googleOpenUrl} target="_blank" rel="noreferrer">

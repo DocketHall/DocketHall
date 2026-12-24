@@ -31,7 +31,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
           <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" name="change_summary" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
         </div>
         <label className="check-option">
-          <input type="checkbox" className="cod-check" checked={published} onChange={(e) => setPublished(e.target.checked)} />
+          <input type="checkbox" className="fit-width" checked={published} onChange={(e) => setPublished(e.target.checked)} />
           <span>Published in Public City Code</span>
         </label>
       </div>
@@ -39,7 +39,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
       {notices.length > 0 && (
         <div role="status" className="code-lib-notice cod-block">
           <strong>Check the text against the PDF:</strong>
-          <ul className="cod-sublist">
+          <ul className="sublist">
             {notices.map((n, i) => <li key={i}>{n}</li>)}
           </ul>
         </div>
@@ -47,7 +47,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
       {saveWarnings.length > 0 && (
         <div role="status" className="code-lib-notice cod-block">
           <strong>Saved, but check these:</strong>
-          <ul className="cod-sublist">
+          <ul className="sublist">
             {saveWarnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
         </div>
@@ -57,7 +57,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
         <div className="error-msg cod-block" role="alert">
           {saveErr.message}
           {saveErr.stale && onReload && (
-            <div className="cod-follow">
+            <div className="gap-above-sm">
               <button type="button" className="btn sm" onClick={reloadSection}>Reload Section</button>
             </div>
           )}

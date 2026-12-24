@@ -90,9 +90,9 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   }
 
   return (
-    <div className="agd-divided">
+    <div className="divided">
       <div className="between agd-group">
-        <strong className="agd-body">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
+        <strong className="small-text">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
         <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
       </div>
 
@@ -117,16 +117,16 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
               <div>
                 <strong>#{s.queue_order} {s.speaker_name}</strong>
                 {s.item_title ? <span className="muted"> · {s.item_title}</span> : null}
-                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} agd-inline-meta`}>
+                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} gap-left`}>
                   {s.status}
                 </span>
                 {(s.organization || s.topic_note) && (
-                  <div className="muted agd-wrap">
+                  <div className="muted wrap-anywhere">
                     {[s.organization, s.topic_note].filter(Boolean).join(' · ')}
                   </div>
                 )}
               </div>
-              <div className="agd-btn-group keep-size">
+              <div className="inline-group keep-size">
                 {s.status === 'waiting' && (
                   <button type="button" className="btn sm primary" aria-label={`Call Up: ${s.speaker_name}`} data-focus-key={`speaker-action-${s.id}`} data-focus-group="speaker-action" onClick={() => setSpeakerStatus(s, 'speaking')}>
                     Call Up

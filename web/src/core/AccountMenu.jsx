@@ -94,7 +94,7 @@ export default function AccountMenu({
 
   if (!me) {
     return (
-      <div className="cor-inline-row">
+      <div className="icon-label">
         {onSignIn ? (
           <button ref={signInRef} type="button" className="btn sm pill" onClick={onSignIn}>Sign In</button>
         ) : (
@@ -145,8 +145,8 @@ export default function AccountMenu({
       {open && (
         <div id={panelId} role="dialog" aria-label="Account menu" className="account-menu-popover">
           <div className="cor-account-head">
-            <div className="cor-account-name">{displayName}</div>
-            {roleLabel && <div className="muted cor-meta">{roleLabel}</div>}
+            <div className="item-title">{displayName}</div>
+            {roleLabel && <div className="muted small-text">{roleLabel}</div>}
           </div>
 
           <div className="stack-sm">

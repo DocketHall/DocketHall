@@ -18,77 +18,32 @@
 /* Styles for the complaints screens. */
 
 /* Headings and text */
-.cmp-title { margin: 0; }
-.cmp-heading-top { margin-top: 0; }
-.cmp-lede { margin: .25rem 0 0; }
-.cmp-review-title { margin: 0; font-size: 1.25rem; }
-.cmp-small { font-size: .8rem; }
-.cmp-caption { font-size: .75rem; }
-.cmp-caption-head { margin-bottom: .5rem; }
-.cmp-user-text { white-space: pre-wrap; }
-.cmp-anywhere { overflow-wrap: anywhere; }
-.cmp-asset-tag { font-family: monospace; }
-.cmp-file-list { margin: .25rem 0 0; padding-left: 1.25rem; }
 
 /* Count cards */
 .cmp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; }
-.cmp-stat { margin: 0; padding: .75rem 1rem; }
-.cmp-stat-value { font-size: 1.25rem; font-weight: 700; }
-.cmp-stat-ok { color: var(--ui-success-text); }
-.cmp-stat-info { color: var(--ui-info-text); }
 
 /* Page and card layout */
-.cmp-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .cmp-panel { display: grid; gap: .75rem; padding: 1rem; }
 .cmp-panel-active { border: 1px solid var(--ui-line-strong); }
-.cmp-head-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
-.cmp-shrink { min-width: 0; }
-.cmp-grow { flex: 1; min-width: 0; }
-.cmp-gap-above { margin-top: .25rem; }
-.cmp-gap-below { margin-bottom: .75rem; }
-.cmp-row-after { margin-top: .75rem; }
-.cmp-view-switch { margin-bottom: 1rem; }
-.cmp-after { margin-left: .5rem; }
-.cmp-actions-end { justify-content: flex-end; }
 .cmp-inline-actions { display: inline-flex; }
 
 /* Forms and filters. The element names outrank the shared input and select widths. */
 .cmp-field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: .5rem; }
-.cmp-full-row { grid-column: 1 / -1; }
-input.cmp-fit, select.cmp-fit { width: auto; }
 .input.cmp-search, input.cmp-search { flex: 1 1 240px; min-width: 0; max-width: 100%; }
 select.cmp-filter { max-width: 100%; }
 .cmp-filters { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
 .cmp-track-form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--ui-line); }
-.cmp-track-label { margin: 0; font-size: .9rem; font-weight: 700; }
 input.cmp-track-input { max-width: 200px; }
-input.cmp-tag-input { width: 7rem; }
-.cmp-narrow-field { width: 190px; }
-.cmp-crew-field { min-width: 140px; }
 .cmp-check { display: flex; align-items: center; gap: .5rem; font-size: .8rem; cursor: pointer; }
-.cmp-inline-check { display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; }
 
 /* Complaint records, notes and history */
 .cmp-record { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--ui-line); border-radius: 6px; }
-.cmp-list { display: grid; gap: .5rem; }
-.cmp-detail-body { font-size: .9rem; }
-.cmp-plain-list { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
 .cmp-note { padding: .5rem; border-radius: 6px; background: var(--ui-bg-muted); }
 .cmp-note-success { background: var(--ui-success-bg); }
-.cmp-callout { padding: .75rem; border-radius: 6px; }
 .cmp-history-row { display: flex; justify-content: space-between; gap: .5rem; padding: .25rem .5rem; border-radius: 6px; }
 .cmp-message-head { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .25rem; }
 .cmp-section { border-top: 1px solid var(--ui-line); padding-top: .75rem; }
-.cmp-summary { margin-bottom: .5rem; font-size: .8rem; font-weight: 700; cursor: pointer; }
-.cmp-card-head { margin-bottom: .25rem; }
-.cmp-case-link { padding: 0; font-size: .9rem; font-weight: 700; }
-.cmp-card-subject { margin-bottom: .25rem; font-size: .9rem; font-weight: 600; }
 .cmp-card-body { padding-top: .5rem; font-size: .85rem; }
-.cmp-order-item { margin-bottom: .5rem; }
 
 /* Table cells */
-.cmp-cell-key { white-space: nowrap; font-weight: 500; }
-.cmp-cell-nowrap { white-space: nowrap; }
 .cmp-cell-capital { text-transform: capitalize; }
-.cmp-cell-excerpt { max-width: 300px; }
-.cmp-cell-small { font-size: .8rem; }

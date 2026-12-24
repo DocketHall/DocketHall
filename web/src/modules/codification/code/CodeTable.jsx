@@ -23,7 +23,7 @@ import { LinkedCodeBody } from './LinkedCodeBody.jsx';
 export function CodeTable({ blk, name, sectionMap, currentSectionId, onSelectSection, query }) {
   return (
     <div
-      className="code-lib-table-wrap cod-table-wrap scroll-x"
+      className="code-lib-table-wrap gap-below gap-above scroll-x"
       tabIndex={0}
       role="region"
       aria-label={`${name} (scrollable)`}

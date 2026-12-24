@@ -40,7 +40,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
   const filtered = filteredParcels;
   const showTable = showSavedList || Boolean(parcelFilter.trim());
   return (
-    <div className="prm-divided">
+    <div className="divided">
       <div className="between wraps">
         <div className="cluster-center">
           <button
@@ -52,7 +52,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
             <span aria-hidden="true">{showTable ? '▾' : '▸'}</span>{' '}
             {showTable ? 'Hide Saved Parcels' : `Browse Saved Parcels (${allParcels.length})`}
           </button>
-          <label htmlFor="saved-parcel-filter" className="prm-meta">Filter saved parcels</label>
+          <label htmlFor="saved-parcel-filter" className="small-text">Filter saved parcels</label>
           <input
             id="saved-parcel-filter"
             type="search"
@@ -63,7 +63,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
           />
         </div>
         {showTable && (
-          <span className="muted prm-meta">
+          <span className="muted small-text">
             {filtered.length} matching
           </span>
         )}
@@ -72,7 +72,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
         <>
           <div className="prm-saved-list">
             {filtered.length === 0 ? (
-              <div className="muted prm-meta prm-box-pad">
+              <div className="muted small-text box-pad-sm">
                 No saved parcels match &ldquo;{q}&rdquo;.
               </div>
             ) : (

@@ -11,7 +11,7 @@ export default function LateFeeRules({ settings, setSettings }) {
   return (
     <div className="card stack">
       <h2 className="card-title">Late Fee &amp; Property Tax Certification Rules (City-Specific)</h2>
-      <p className="muted svc-flush">
+      <p className="muted flush">
         Configure how delinquent utility balances accrue late penalties and qualify for annual county property tax certification.
       </p>
       <div className="svc-field-grid">

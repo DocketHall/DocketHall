@@ -47,13 +47,13 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
       <td><strong>{r.reservation_number}</strong></td>
       <td>
         <div><strong>{r.facility_name}</strong></div>
-        {r.event_title && <div className="muted svc-meta">{r.event_title}</div>}
-        {r.notes && <div className="muted svc-meta">Note: {r.notes}</div>}
-        {r.staff_notes && <div className="svc-meta svc-staff-note">Staff: {r.staff_notes}</div>}
+        {r.event_title && <div className="muted small-text">{r.event_title}</div>}
+        {r.notes && <div className="muted small-text">Note: {r.notes}</div>}
+        {r.staff_notes && <div className="small-text text-link">Staff: {r.staff_notes}</div>}
       </td>
       <td>
         <div>{formatDateOnly(r.event_date)}</div>
-        <div className="muted svc-meta">
+        <div className="muted small-text">
           {r.rental_mode === 'hourly' && r.start_time && r.end_time
             ? `${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)} (Hourly)`
             : 'Full Day (24hrs)'}
@@ -61,11 +61,11 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
       </td>
       <td>
         <div>{r.requester_name}</div>
-        <div className="muted svc-meta">
+        <div className="muted small-text">
           {[r.requester_email, r.requester_phone].filter(Boolean).join(' · ') || '—'}
         </div>
         {r.contact_verified === false && (
-          <div className="svc-meta svc-strong">
+          <div className="small-text strong">
             Contact not verified. {r.status === 'pending' ? 'This request does not hold the date.' : ''}
           </div>
         )}

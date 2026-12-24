@@ -147,14 +147,14 @@ export default function WebhooksTab() {
         {createdSecret && (
           <div
             role="alert"
-            className="adm-box adm-box-success adm-block"
+            className="adm-box adm-box-success gap-below"
           >
             <strong>Signing Secret (copy now):</strong>{' '}
             <code className="adm-select-all">{createdSecret}</code>
           </div>
         )}
 
-        <form onSubmit={createWebhook} className="adm-form">
+        <form onSubmit={createWebhook} className="single-column column-narrow">
           <FormError error={createError} fields={{ name: 'webhook-name', target_url: 'webhook-url', secret: 'webhook-secret' }} />
           <div className="adm-grid">
             <div>
@@ -171,9 +171,9 @@ export default function WebhooksTab() {
             <input id="webhook-secret" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="whsec_…" />
           </div>
           <div>
-            <div className="muted adm-small adm-para">Subscribed Events</div>
+            <div className="muted small-text gap-below-sm flush-top">Subscribed Events</div>
             <div className="cluster-tight">
-              <label className="check-option adm-strong">
+              <label className="check-option strong">
                 <input type="checkbox" checked={selectedEvents.includes('*')} onChange={() => toggleEvent('*')} />
                 All Events (*)
               </label>
@@ -199,8 +199,8 @@ export default function WebhooksTab() {
       </div>
 
       <div className="card">
-        <div className="between adm-block">
-          <h2 className="adm-flush">Configured Endpoints ({webhooks.length})</h2>
+        <div className="between gap-below">
+          <h2 className="flush">Configured Endpoints ({webhooks.length})</h2>
           <BusyButton type="button" className="btn sm" onClick={loadWebhooks} busy={loading}>Refresh</BusyButton>
         </div>
         {loadError ? (
@@ -226,12 +226,12 @@ export default function WebhooksTab() {
                   <tr key={h.id}>
                     <td>
                       <strong>{h.name}</strong>
-                      <div className="muted adm-small adm-mono adm-break">
+                      <div className="muted small-text adm-mono adm-break">
                         {h.target_url}
                       </div>
                     </td>
-                    <td className="adm-small">{(h.events || []).join(', ')}</td>
-                    <td className="adm-mono adm-small">{h.secret_preview || '—'}</td>
+                    <td className="small-text">{(h.events || []).join(', ')}</td>
+                    <td className="adm-mono small-text">{h.secret_preview || '—'}</td>
                     <td>
                       <button
                         type="button"
@@ -243,7 +243,7 @@ export default function WebhooksTab() {
                         {h.enabled ? 'Enabled' : 'Disabled'}
                       </button>
                     </td>
-                    <td className="adm-nowrap">
+                    <td className="nowrap">
                       <RowActions label={`More actions for webhook ${h.name || h.target_url}`}>
                         <BusyButton
                           type="button"
@@ -283,10 +283,10 @@ export default function WebhooksTab() {
               <tbody>
                 {deliveries.map((d) => (
                   <tr key={d.id}>
-                    <td className="adm-nowrap adm-small">{formatDate(d.delivered_at)}</td>
-                    <td className="adm-small">{d.webhook_name}</td>
-                    <td className="adm-mono adm-small">{d.event_type}</td>
-                    <td className="adm-small">
+                    <td className="nowrap small-text">{formatDate(d.delivered_at)}</td>
+                    <td className="small-text">{d.webhook_name}</td>
+                    <td className="adm-mono small-text">{d.event_type}</td>
+                    <td className="small-text">
                       <span className={`badge ${d.success ? 'active' : 'disabled'}`}>
                         {d.success ? `OK (${d.status_code})` : (d.error_message || `HTTP ${d.status_code || '?'}`)}
                       </span>

@@ -39,7 +39,7 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
                 onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, title: value })); }}
               />
             </div>
-            <div className="field svc-field-order">
+            <div className="field input-xs">
               <label htmlFor="gal-album-sort">Sort Order</label>
               <input
                 id="gal-album-sort"

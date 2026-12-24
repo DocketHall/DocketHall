@@ -59,7 +59,7 @@ export default function WebVersionEditor({ value, onChange }) {
 
   return (
     <div className="adm-stack">
-      <label htmlFor={id} className="adm-strong adm-small">Web page content (HTML)</label>
+      <label htmlFor={id} className="strong small-text">Web page content (HTML)</label>
       <div className="cluster">
         {SNIPPETS.map(([label, snippet]) => (
           <button key={label} type="button" className="btn sm" onClick={() => insert(snippet)}>{label}</button>
@@ -72,9 +72,9 @@ export default function WebVersionEditor({ value, onChange }) {
         value={shown}
         onChange={(e) => emit(e.target.value)}
         aria-describedby={`${id}-hint`}
-        className="adm-fill adm-mono adm-small"
+        className="adm-fill adm-mono small-text"
       />
-      <p id={`${id}-hint`} className="muted adm-small adm-flush">
+      <p id={`${id}-hint`} className="muted small-text flush">
         Use headings in order, real lists, and header cells in tables. Every image needs a description in its alt text.
       </p>
     </div>

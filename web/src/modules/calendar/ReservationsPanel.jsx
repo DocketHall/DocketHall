@@ -27,7 +27,7 @@ export default function ReservationsPanel({
 }) {
   return (
     <div className="card">
-      <div className="between svc-head">
+      <div className="between gap-below">
         <h2 className="card-title">Reservation Requests</h2>
         <select aria-label="Status Filter" value={statusFilter} onChange={(e) => changeStatusFilter(e.target.value)} className="inline-select">
           <option value="all">All Statuses</option>
@@ -38,7 +38,7 @@ export default function ReservationsPanel({
           <option value="unconfirmed">Waiting for Email Confirmation</option>
         </select>
       </div>
-      <p className="muted svc-meta">Changing a payment status saves at once.</p>
+      <p className="muted small-text">Changing a payment status saves at once.</p>
       {!reservations.length && (loading || loadError) ? (
         loading && <LoadingSkeleton variant="table" label="Loading reservations…" />
       ) : !reservations.length ? (
