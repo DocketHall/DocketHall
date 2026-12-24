@@ -62,7 +62,7 @@ def test_a_new_bill_is_saved_with_a_clean_amount_and_a_number_nobody_can_guess(t
 @pytest.mark.parametrize("due", ["05/01/2027", "2027-02-30", "soon"])
 def test_due_dates_must_be_real_dates(bill, due):
     for tool, _ in BILLS:
-        assert "YYYY-MM-DD" in refused(tool, payer_name="Pat", amount_due="5", due_date=due)
+        assert "due_date: Enter a valid date, such as 2026-12-31" in refused(tool, payer_name="Pat", amount_due="5", due_date=due)
     assert "YYYY-MM-DD" in refused("update_bill", reference_number=bill, due_date=due)
     assert sql("SELECT count(*) FROM municipal_bills") == [(1,)]
 

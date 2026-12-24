@@ -34,6 +34,8 @@ import { useViewFocus } from '../core/useViewFocus.js';
 import ContestCitation from './payBills/ContestCitation.jsx';
 import { keepProofForReturn, takeProofForReturn } from './payBills/payReturn.js';
 
+const PROOF_HINT = 'With an Account #: a Reference # or the amount of a recent bill. With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email.';
+
 export default function PayBillsPublicTab({ billType = '', me = null, publicFeatures = /** @type {Record<string, Record<string, boolean>>} */ ({}) }) {
   const canContest = publicFeatures.citations?.online_contest !== false;
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
@@ -212,10 +214,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
           <Field label="Account # or Reference / Citation #" hint="Printed on your bill or citation." required>
             <input name="q" maxLength={64} value={query} onChange={(e) => setQuery(e.target.value)} />
           </Field>
-          <Field
-            label="Second detail from your bill"
-            hint="With an Account #: a Reference # or the amount of a recent bill. With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email."
-          >
+          <Field label="Second detail from your bill" hint={PROOF_HINT}>
             <input name="verify" maxLength={64} value={proof} onChange={(e) => setProof(e.target.value)} />
           </Field>
         </div>
