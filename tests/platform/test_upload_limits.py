@@ -20,7 +20,11 @@ from __future__ import annotations
 import re
 import unittest
 
+import pytest
+from security_guard import read_nginx_config
+
 from tests.support.paths import REPO
+from tests.support.platform import operations
 
 ROOT = REPO
 
@@ -49,3 +53,51 @@ class UploadLimitsTests(unittest.TestCase):
 
     def test_spot_attachments_up_to_the_app_limit(self) -> None:
         self._assert_accepts("/api/calendar/spots/public/orders/SPOT-12/details", 8, "spot_steps")
+
+
+MIB = 1024 * 1024
+# Bodies that are not files but can pass 1 MiB: a whole City Code, and a document rewritten as a web page.
+LARGE_JSON = ("/api/codification/import-tree", "/api/pdf/companions/records/1")
+# The largest file each of these takes; the other uploads take no more than 50 MB.
+LARGEST_FILE = {
+    "/api/backup/import": 512, "/api/branding/logo": 5, "/api/branding/hero": 10, "/api/payments/bills/import-csv": 5,
+    "/api/utilities/import-csv": 5, "/api/complaints/1/documents": 25, "/api/calendar/spots/public/orders/1/details": 8,
+}
+
+
+def _location(conf: str, path: str) -> str:
+    """What applies to `path`, as nginx chooses it: an exact location, else the first expression that matches."""
+    blocks = re.findall(r"^\s*location (=|~) (\S+) \{(.*?)^\s*\}", conf, re.S | re.M)
+    exact = [body for kind, where, body in blocks if kind == "=" and where == path]
+    matching = [body for kind, where, body in blocks if kind == "~" and re.search(where, path)]
+    return (exact + matching + [""])[0]
+
+
+def _size(text: str) -> int | None:
+    found = re.search(r"client_max_body_size (\d+)([km]);", text)
+    return int(found[1]) * (MIB if found[2] == "m" else 1024) if found else None
+
+
+def _file_uploads(app) -> list[str]:
+    return [re.sub(r"\{[^}]+\}", "1", op.path) for op in operations(app, "POST", "PUT", "PATCH")
+            if "multipart/form-data" in op.spec.get("requestBody", {}).get("content", {})]
+
+
+def test_every_upload_passes_the_web_server_and_is_not_held_there(api_app):
+    conf = read_nginx_config("web/nginx.conf")
+    uploads = _file_uploads(api_app)
+    assert set(LARGEST_FILE) <= set(uploads)
+    for path in (*uploads, *LARGE_JSON):
+        location = _location(conf, path)
+        assert (_size(location) or 0) > LARGEST_FILE.get(path, 50) * MIB, path
+        assert "proxy_request_buffering off;" in location, path
+
+
+@pytest.mark.parametrize("name", ("web/nginx.conf", "web/nginx.demo.conf"))
+def test_the_web_server_holds_only_small_bodies_and_a_limited_number(name):
+    conf = read_nginx_config(name)
+    server = re.sub(r"^    location .*?^    \}|^location .*?^\}", "", conf, flags=re.S | re.M)
+    assert _size(server) == MIB
+    assert "limit_conn body_conn " in server
+    for body in re.findall(r"^\s*location [^\n]*\{(.*?)^\s*\}", conf, re.S | re.M):
+        assert (_size(body) or 0) <= MIB or "proxy_request_buffering off;" in body, body

@@ -56,8 +56,8 @@ class DeploymentTests(unittest.TestCase):
         demo = read_nginx_config("web/nginx.demo.conf")
         headers = (ROOT / "web" / "security_headers.conf").read_text(encoding="utf-8")
 
-        # Global client_max_body_size is 10m, raised only on backup/upload routes
-        self.assertIn("client_max_body_size 10m;", prod)
+        # The general limit is 1m, raised only on backup/upload routes
+        self.assertIn("client_max_body_size 1m;", prod)
         self.assertIn("set_real_ip_from 127.0.0.1;", prod)
         self.assertNotIn("set_real_ip_from 10.0.0.0/8;", prod)
         self.assertNotIn("set_real_ip_from 172.16.0.0/12;", prod)

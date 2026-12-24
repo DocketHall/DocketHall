@@ -15,8 +15,11 @@
 
 """Rules for the nginx settings that no request to the API could show."""
 
+import re
 import unittest
 
+import pytest
+import yaml
 from security_guard import NGINX_CONFIGS, read_nginx_config
 
 from tests.support.paths import REPO as ROOT
@@ -82,3 +85,58 @@ class NginxTests(unittest.TestCase):
             self.assertIn(f"COPY {name} /etc/nginx/{name}", dockerfile)
             self.assertIn(f"./web/{name}:/etc/nginx/{name}:ro", demo_compose)
         self.assertIn("./web/demo_page_extras.conf:/etc/nginx/page_extras.conf:ro", demo_compose)
+
+
+def _map(conf: str, variable: str) -> list[tuple[str, str]]:
+    body = re.search(rf"^map \S+ \${variable} \{{\n(.*?)^\}}", conf, re.S | re.M)[1]
+    return re.findall(r'^\s*"?(.*?)"?\s+(\S+);$', body, re.M)
+
+
+def _look_up(conf: str, variable: str, value: str) -> str:
+    """The value nginx's `map` gives: the first expression that matches, else the default."""
+    rules = _map(conf, variable)
+    for pattern, result in rules:
+        if pattern.startswith("~"):
+            found = re.search(pattern[1:].replace("(?<", "(?P<"), value)
+            if found:
+                return found.groupdict().get(result.lstrip("$"), value)
+        elif pattern == value:
+            return result.strip('"')
+    return dict(rules)["default"]
+
+
+@pytest.mark.parametrize("host", ("localhost:8080", "permits.example.gov", "City.Example.gov:443", "10.0.0.5", "[::1]:8080"))
+def test_the_api_is_given_the_address_the_visitor_used(host):
+    assert _look_up(read_nginx_config("web/nginx.conf"), "api_host", host) == host
+
+
+@pytest.mark.parametrize("host", ("city.gov?x", "city.gov/x", "city.gov#x", "me@city.gov", "a,b", "city.gov:80:90", "city gov"))
+@pytest.mark.parametrize("name", NGINX_CONFIGS)
+def test_a_malformed_address_never_reaches_the_api(name, host):
+    conf = read_nginx_config(name)
+    assert _look_up(conf, "api_host", host) == "invalid"
+    assert re.search(r"if \(\$api_host = invalid\) \{\s*return 400;", conf)
+    assert set(re.findall(r"proxy_set_header Host\s+(\S+);", conf)) == {"$api_host"}
+
+
+@pytest.mark.parametrize("name", NGINX_CONFIGS)
+def test_the_access_log_leaves_out_codes_in_addresses(name):
+    conf = read_nginx_config(name)
+    assert re.findall(r"access_log ([^;]+);", conf) == ["/var/log/nginx/access.log without_query"]
+    fields = set(re.findall(r"\$\w+", re.search(r"log_format without_query (.*?);\n", conf, re.S)[1]))
+    assert not fields & {"$request", "$request_uri", "$args", "$query_string", "$http_referer"}
+    assert _look_up(conf, "logged_uri", "/api/subscriptions/confirm?token=abc") == "/api/subscriptions/confirm"
+    assert _look_up(conf, "logged_referer", "https://city.gov/?reset=abc") == "https://city.gov/"
+
+
+def test_temporary_files_fit_in_the_web_servers_memory():
+    mib = 1024 * 1024
+    stack = yaml.safe_load((ROOT / "docker-stack.yml").read_text(encoding="utf-8"))["services"]["web"]
+    sizes = [v["tmpfs"]["size"] for v in stack["volumes"] if v["type"] == "tmpfs"]
+    assert stack["deploy"]["resources"]["limits"]["memory"] == "256M"
+    assert sum(sizes) <= 128 * mib
+
+    demo = yaml.safe_load((ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8"))["services"]["web"]
+    sizes = [int(re.search(r":size=(\d+)m$", mount)[1]) for mount in demo["tmpfs"]]
+    assert demo["deploy"]["resources"]["limits"]["memory"] == "128M"
+    assert sum(sizes) <= 64
