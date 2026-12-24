@@ -22,13 +22,13 @@ import RequiredMark from '../RequiredMark.jsx';
 
 export default function ImportBillsForm({ ledger, csvRef, sendImportEmails, setSendImportEmails, importing, importError, handleImportCsv }) {
   return (
-    <form onSubmit={handleImportCsv} className="row" style={{ alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
+    <form onSubmit={handleImportCsv} className="row u-items-flex-end u-gap-65 u-wrap-wrap">
       <FormError error={importError} fields={{ file: 'bill-csv-file' }} />
-      <div className="field" style={{ flex: 1, minWidth: 240 }}>
+      <div className="field u-grow u-minw-240px">
         <label htmlFor="bill-csv-file">{`Import ${ledger.noun === 'citation' ? 'citation' : 'bill'}s from a CSV file`}<RequiredMark /></label>
         <input id="bill-csv-file" ref={csvRef} type="file" accept=".csv" required />
       </div>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', paddingBottom: '.45rem' }}>
+      <label className="u-display-inline-flex u-items-center u-gap-35 u-pb-45">
         <input type="checkbox" checked={sendImportEmails} onChange={e => setSendImportEmails(e.target.checked)} />
         Email notices
       </label>

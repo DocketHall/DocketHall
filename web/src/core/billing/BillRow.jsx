@@ -32,17 +32,17 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
     </td>
     <td>
       <div>{BILL_TYPE_LABELS[b.bill_type] || b.bill_type}</div>
-      {b.account_number && <div className="muted" style={{ fontSize: '.78rem' }}>Acct: {b.account_number}</div>}
-      {b.gl_account_code && <div className="muted" style={{ fontSize: '.78rem' }}>GL: <code>{b.gl_account_code}</code></div>}
+      {b.account_number && <div className="muted u-fs-78">Acct: {b.account_number}</div>}
+      {b.gl_account_code && <div className="muted u-fs-78">GL: <code>{b.gl_account_code}</code></div>}
     </td>
     <td>
       <div>{b.payer_name || '—'}</div>
-      <div className="muted" style={{ fontSize: '.78rem' }}>{b.service_address || b.payer_email || ''}</div>
+      <div className="muted u-fs-78">{b.service_address || b.payer_email || ''}</div>
     </td>
     <td>{b.description || '—'}</td>
     <td>
       <strong>{b.amount_due}</strong>
-      {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
+      {b.amount_paid && <div className="muted u-fs-78">Paid: {b.amount_paid}</div>}
     </td>
     <td>{formatDateOnly(b.due_date, '—')}</td>
     <td>

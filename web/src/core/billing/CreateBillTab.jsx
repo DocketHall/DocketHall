@@ -26,47 +26,47 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }) {
   const { form, setForm, lineItemsText, setLineItemsText, saving, createError, handleCreate } = draft;
   return (
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>{ledger.create}</h2>
+        <h2 className="u-mt-0">{ledger.create}</h2>
         <form onSubmit={handleCreate}>
           <FormError error={createError} fields={{ bill_type: 'bill-type', reference_number: 'bill-ref', account_number: 'bill-acct', gl_account_code: 'bill-gl', amount_due: 'bill-amt', due_date: 'bill-due', description: 'bill-desc', payer_name: 'bill-name', payer_email: 'bill-email', service_address: 'bill-addr', line_items: 'bill-lines' }} />
-          <div className="row" style={{ marginBottom: '.75rem' }}>
+          <div className="row u-mb-75">
             {hasTypeChoice && (
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="bill-type">Type *</label>
               <select aria-required="true" id="bill-type" value={form.bill_type} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, bill_type: value })); }}>
                 {ledger.types.map((k) => <option key={k} value={k}>{TYPE_CHOICES[k]}</option>)}
               </select>
             </div>
             )}
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="bill-ref">{fixedBillType === 'citation' ? 'Citation # (optional)' : 'Reference # (optional)'}</label>
               <input id="bill-ref" placeholder="Auto-generated if blank" value={form.reference_number} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, reference_number: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="bill-acct">Account # (optional)</label>
               <input id="bill-acct" placeholder="e.g. ACCT-1042" value={form.account_number} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, account_number: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 150 }}>
+            <div className="field u-grow u-minw-150px">
               <label htmlFor="bill-gl">GL Account Code</label>
               <input id="bill-gl" placeholder="e.g. 601-43200" value={form.gl_account_code} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, gl_account_code: value })); }} />
             </div>
           </div>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="row u-mb-75">
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="bill-amt">Total Amount Due *</label>
               <input id="bill-amt" required placeholder="e.g. $65.00" value={form.amount_due} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, amount_due: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 150 }}>
+            <div className="field u-grow u-minw-150px">
               <label htmlFor="bill-due">Due Date</label>
               <input id="bill-due" type="date" value={form.due_date} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, due_date: value })); }} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: 200 }}>
+            <div className="field u-flex-2 u-minw-200px">
               <label htmlFor="bill-desc">Description</label>
               <input id="bill-desc" placeholder={ledger.description} value={form.description} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, description: value })); }} />
             </div>
           </div>
         <BillPayerFields form={form} setForm={setForm} />
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-mb-75">
             <label htmlFor="bill-lines">Line Items (optional, one per line as <code>Label: $Amount</code>)</label>
             <textarea
               id="bill-lines"
