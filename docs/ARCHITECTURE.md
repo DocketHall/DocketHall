@@ -45,7 +45,23 @@ Each city has its own PostgreSQL schema. The default city uses `public`; others 
 
 ## Modules
 
-A module is a feature a city can turn off. Each is a `CivicModule` (`registry.py`), which lists what the feature adds to the shared parts of the app: its routers, table setup, permissions, feature switches, menu entries, backup tables, the kinds of PDF it stores (`StoredPdfKind`: who may see one and when it is locked, for the accessibility tools) and the kinds of thing residents pay for online (`PayableKind`: who may pay, what is owed and how a payment is credited).
+A module is a feature a city can turn off. Each is a `CivicModule` (`registry.py`), which lists what the feature adds to the shared parts of the app: its routers, tables, permissions, feature switches, menu entries and backup tables, and six groups for the rest: `public` (the city's website), `account` (My Account), `alerts` (who is told what), `billing`, `files` (what is in storage) and `jobs` (background work). The types are in `module_parts.py`, and for payments in `payable.py`. Leave out what the module does not have:
+
+```python
+MODULE = CivicModule(
+    id="gallery",
+    name="Photo Gallery",
+    description="Organize municipal photos into albums.",
+    routers=[routes.router],
+    tables=schema.TABLES,
+    backup_tables=BACKUP_TABLES,
+    permissions=[{"key": "gallery.manage", "label": "Manage Photo Albums"}],
+    public=PublicSite(cards=(PublicCard("gallery", "/gallery"),)),
+    files=Files(stored=(StoredFiles("photo_items", "object_key", "Photo gallery: {label}"),)),
+)
+```
+
+mypy finds a misspelt field or key. The server does not start when a module contradicts itself or another (`module_checks.py`): a menu item for a switch that does not exist, a stored file that no backup has, or two modules with the same permission.
 
 `modules/__init__.py` finds them by looking in `api/app/modules/`, so nothing else lists them:
 
@@ -64,41 +80,41 @@ The rest of `web/src/` is in three folders:
 
 Two more files in that folder load without being asked for by name:
 
-- `site.jsx` has what every page may show: icons, links in the footer and menus, a floating button on the public site, and the public pages of the older modules, loaded when they are opened. See `web/src/core/siteParts.js`. A module made for one city uses `public_page` for its page instead, because these pages are offered in every city's settings.
+- `site.jsx` has what every page may show: icons, links in the footer and menus, a floating button on the public site, and the public pages of the older modules, loaded when they are opened. See `web/src/core/siteParts.js`. A module made for one city uses `public.page` for its page instead, because these pages are offered in every city's settings.
 - `account.jsx` has what the module adds to My Account. See `web/src/core/myAccount/accountParts.js`.
 
-A module can also add to these shared screens and jobs, each through a field of `CivicModule` (types in `module_parts.py`):
+A module can also add to these shared screens and jobs, each through a field of `CivicModule`. `public.cards` is the field `cards` of its group `public`:
 
 | To add | Set |
 | --- | --- |
-| A page on the city's website, with a card on the home page | `public_page`, and `web/src/modules/<name>/PublicPage.jsx`. It is at `/services/<name>` |
-| Results in the public search | `search` |
+| A section of the home page that closes with the module, with its address for the assistant and previews of links to it | `public.cards` |
+| A page on the city's website, with a card on the home page | `public.page`, and `web/src/modules/<name>/PublicPage.jsx`. It is at `/services/<name>` |
+| Results in the public search | `public.search` |
 | Something to rent on the Reservations & Rentals page | `web/src/modules/<name>/reserve.jsx`; see `web/src/modules/reservations/moduleRentals.js` |
-| Figures on the public transparency page | `public_figures` |
-| Work that is late after some days, for the deadline alerts and their daily email | `deadlines`. A fault here fails the whole list, so that nobody is told nothing is late |
-| A topic people can sign up to be emailed about | `alert_topics` |
-| A list on a resident's My Account page | `account_items`. For a design of its own, `account_lists` and `account_counts`, drawn by `web/src/modules/<name>/account.jsx` |
-| Items under the staff bell | `action_items`, and `actionLabels` in `site.jsx` |
-| A choice of who is emailed about an event | `alert_groups`; name the events `<group>_<event>` |
-| Events for outbound webhooks | `webhook_events` |
-| Messages that are not sent once the module is off | `own_events` |
-| Work once a day or every minute, or that waits in a queue | `daily_jobs`, `minute_jobs`, `queue_jobs`; see [Background work](#background-work) |
-| PDFs the accessibility tools list, repair and publish as web pages | `stored_pdfs`; `accessibility_warnings` for what staff must still correct |
-| Files in storage | `stored_files`; `embedded_files` and `embedded_folders` for files named only in text; `saved_copies` for files made from a table's rows and named in no column; `storage_folders` |
+| Figures on the public transparency page, or a table on the performance page | `public.figures`, `public.performance` |
+| Names that nobody else may comment under | `public.official_names` |
+| A list on a resident's My Account page | `account.items`. For a design of its own, `account.lists`, each with its totals, drawn by `web/src/modules/<name>/account.jsx` |
+| Something to do when a person verifies their email address | `account.email_verified`, in the same transaction |
+| A topic people can sign up to be emailed about | `alerts.topics` |
+| A choice of who is emailed about an event | `alerts.groups`; name the events `<group>_<event>` |
+| Events for outbound webhooks | `alerts.webhooks` |
+| Messages that are not sent once the module is off | `alerts.own_events` |
+| Items under the staff bell | `alerts.bell`, and `actionLabels` in `site.jsx` |
+| Work that is late after some days, for the deadline alerts and their daily email | `alerts.deadlines`. A fault here fails the whole list, so that nobody is told nothing is late |
+| Things residents pay for online | `billing.payables` |
+| Types of bill it issues: who handles them, whether residents may look them up, late fees, and accounts whose balance follows them | `billing.bill_kinds`, read through `payments/bill_kinds.py` and `payments/account_balances.py`. `payments/` keeps the bills |
+| Fees charged without a bill, in the reconciliation report | `billing.fee_lines` |
+| A page elsewhere where people pay | `billing.payment_page`. The city's own, in the Stripe settings, comes first |
+| Permits that come with a purchase | `billing.sold_permits`, with the `PermitSales` offer |
+| Files in storage | `files.stored`, and `files.folders` for what the storage screen calls their folders; `files.embedded` for files named only in text; `files.saved_copies` for files made from a table's rows and named in no column |
+| PDFs the accessibility tools list, repair and publish as web pages | `files.pdfs`; `public.accessibility_warnings` for what staff must still correct |
+| Work once a day or every minute, or that waits in a queue | `jobs.daily`, `jobs.minute`, `jobs.queue`; see [Background work](#background-work) |
 | Copies for people to read in a backup | `readable_copy` |
 | Old records a city can have deleted | `retention`, with a setting in the backup policy |
-| Previews of links to its public pages, and their addresses for the assistant | `link_previews`, `public_paths` |
 | A place in the starting sets of modules | `presets` |
 | Examples for a new city, and what counts as its first content | `add_samples`, `content_tables` |
 | A limit on requests, or an upload without an account | `rate_limits` (`*` in an address is any one part, such as an id), `public_uploads` |
 | Something the AI assistant can do | `assistant_tools` |
-| Types of bill it issues: who handles them, whether residents may look them up, late fees | `bill_kinds`, read through `payments/bill_kinds.py`. `payments/` keeps the bills |
-| Accounts whose balance follows their bills | `billed_accounts`, called through `payments/account_balances.py` |
-| Fees charged without a bill, in the reconciliation report | `fee_lines` |
-| A page elsewhere where people pay | `payment_page`. The city's own, in the Stripe settings, comes first |
-| Something to do when a person verifies their email address | `email_verified`, in the same transaction |
-| Names that nobody else may comment under | `official_names` |
-| Permits that come with a purchase | `sold_permit_types`, `sold_permits`, with the `PermitSales` offer |
 | Something other modules may use | `offers`; see [When one module uses another](#when-one-module-uses-another) |
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
@@ -115,7 +131,7 @@ Some areas of that shared code are split by job; import each name from the modul
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
 - Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`modules/permits/sold_permits.py`).
-- PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `CivicModule.stored_pdfs`.
+- PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `Files.pdfs`.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
 
 ### When one module uses another
@@ -179,13 +195,13 @@ The API process does it, unless a worker is running (`python -m app.worker`, the
 
 | Work | How often | Where |
 | --- | --- | --- |
-| Modules' `minute_jobs`: publish scheduled notices, agendas and blog posts | Every minute | `background.py` |
-| Daily jobs, in this order: overdue digest, late fees, modules' `daily_jobs` (compliance digest, renewals), off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `background.py`, `job_runs.py` |
-| Modules' `queue_jobs`: make the PDFs of published agendas, one at a time, with retries | Checked every 10 seconds | `background.py`, `modules/agendas/packet_queue.py` |
+| Modules' `jobs.minute`: publish scheduled notices, agendas and blog posts | Every minute | `background.py` |
+| Daily jobs, in this order: overdue digest, late fees, modules' `jobs.daily` (compliance digest, renewals), off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `background.py`, `job_runs.py` |
+| Modules' `jobs.queue`: make the PDFs of published agendas, one at a time, with retries | Checked every 10 seconds | `background.py`, `modules/agendas/packet_queue.py` |
 | Send saved email, text and webhook messages | Continuously | `outbox.py` |
 | Log basic numbers | Every five minutes | `metrics.py` |
 
-`background.py` runs the shared jobs itself and asks each module for the rest, so it names none. A module's jobs run only in cities that have it on. A daily run is recorded in `core_job_runs` as `<module>.<job>`, or under its name in `daily_job_labels`, also while the module is off, so switching a module on can take up to a day to start its daily jobs.
+`background.py` runs the shared jobs itself and asks each module for the rest, so it names none. A module's jobs run only in cities that have it on. A daily run is recorded in `core_job_runs` as `<module>.<job>`, also while the module is off, so switching a module on can take up to a day to start its daily jobs.
 
 The first two take a database lock, so only one process runs them at a time. Queue jobs do not, so each piece of work must be claimed before it is started. A worker records a heartbeat in `core_job_runs`, and the API leaves its work alone while that is fresh; if the worker stops, the API takes the work back after about 90 seconds (scheduled jobs at their next check).
 
