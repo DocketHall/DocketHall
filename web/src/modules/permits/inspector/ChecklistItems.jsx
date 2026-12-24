@@ -22,14 +22,14 @@ export default function ChecklistItems({ checklist, setChecklistStatus }) {
       {!checklist.length ? (
         <p className="muted u-m-0">No checklist items configured for this inspection.</p>
       ) : (
-        <div className="u-display-grid u-gap-55">
+        <div className="u-display-grid u-gap-50">
           {checklist.map((item, idx) => (
             <div
               key={idx}
-              className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50 u-display-flex u-justify-space-between u-items-center u-gap-60 u-wrap-wrap"
+              className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50 u-display-flex u-justify-space-between u-items-center u-gap-50 u-wrap-wrap"
             >
               <span className="u-fw-500 u-flex-1-1-220px">{item.item || item.label}</span>
-              <div className="u-display-flex u-gap-35">
+              <div className="u-display-flex u-gap-25">
                 {[
                   ['pass', 'Pass', 'var(--cd-green-700)'],
                   ['fail', 'Fail', 'var(--cd-red-700)'],

@@ -36,11 +36,11 @@ export default function MyComplaintsPage({ onNavigate }) {
   const [replyErr, setReplyErr] = useState({});
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-16px">
-      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-10px">
+    <div className="u-display-flex u-dir-column u-gap-100">
+      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75">
         <div>
           <h1 className="u-m-0">My Reports</h1>
-          <p className="muted u-m-4px-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Code complaints you filed with your name. Anonymous complaints can be followed in the public Complaint Log Book.
           </p>
         </div>
@@ -56,13 +56,13 @@ export default function MyComplaintsPage({ onNavigate }) {
         ) : items.length === 0 ? !mine.error && (
           <EmptyState>You have not filed any code complaints yet.</EmptyState>
         ) : (
-          <div className="u-display-grid u-gap-12px">
+          <div className="u-display-grid u-gap-75">
             {items.map((c) => (
               <div
                 key={c.id}
-                className="u-border-1px-solid-gray-200 u-radius-8px u-p-12px u-display-grid u-gap-6px"
+                className="u-border-1px-solid-gray-200 u-radius-8px u-p-75 u-display-grid u-gap-50"
               >
-                <div className="u-display-flex u-justify-space-between u-items-center u-gap-8px">
+                <div className="u-display-flex u-justify-space-between u-items-center u-gap-50">
                   <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
                   <ComplaintStatusBadge status={c.status} />
                 </div>
@@ -71,19 +71,19 @@ export default function MyComplaintsPage({ onNavigate }) {
                 </div>
                 <div>{c.conduct_description}</div>
                 {c.investigation_report && (
-                  <div className="u-bg-slate-50 u-p-8px u-radius-6px u-fs-80">
+                  <div className="u-bg-slate-50 u-p-50 u-radius-6px u-fs-80">
                     <strong>Investigation Report:</strong> {c.investigation_report}
                   </div>
                 )}
                 {c.final_resolution && (
-                  <div className="u-bg-green-50 u-p-8px u-radius-6px u-fs-80">
+                  <div className="u-bg-green-50 u-p-50 u-radius-6px u-fs-80">
                     <strong>Final Resolution:</strong> {c.final_resolution}
                   </div>
                 )}
-                <div className="u-border-top-1px-solid-slate-100 u-pt-8px u-display-grid u-gap-6px">
+                <div className="u-border-top-1px-solid-slate-100 u-pt-50 u-display-grid u-gap-50">
                   <strong className="u-fs-75">Messages ({(c.messages || []).length})</strong>
                   {(c.messages || []).map((m) => (
-                    <div key={m.id} className="u-bg-slate-50 u-p-6px-8px u-radius-6px u-fs-80">
+                    <div key={m.id} className="u-bg-slate-50 u-p-p5rem-p5rem u-radius-6px u-fs-80">
                       <div className="u-display-flex u-justify-space-between u-mb-2px">
                         <strong>{m.sender_username || 'City Staff'}</strong>
                         <span className="muted u-fs-75">{formatDate(m.created_at)}</span>
@@ -112,7 +112,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                         setSendingId(null);
                       }
                     }}
-                    className="u-display-flex u-gap-6px u-wrap-wrap"
+                    className="u-display-flex u-gap-50 u-wrap-wrap"
                   >
                     <label className="labelled-field">
                       <span>Reply to city staff</span>

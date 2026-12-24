@@ -89,7 +89,7 @@ export default function PermitLookupCard() {
         </BusyButton>
       </form>
       <div role="status">
-        {hint && <div id="permit-lookup-hint" className="error-msg u-mb-65">{hint}</div>}
+        {hint && <div id="permit-lookup-hint" className="error-msg u-mb-75">{hint}</div>}
       </div>
       <div role="status" aria-live="polite">
       {Array.isArray(rows) && (

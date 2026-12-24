@@ -42,7 +42,7 @@ export default function GoogleTab({ google }) {
       <div className="between u-mb-75">
         <div>
           <h2 className="u-m-0">Google Cloud Account (Optional)</h2>
-          <p className="muted u-m-4px-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Optionally link a Google Cloud API key for future Google services. Keys are validated directly against the Google Cloud API before saving.
           </p>
         </div>
@@ -55,7 +55,7 @@ export default function GoogleTab({ google }) {
 
       <GoogleSummary cfg={cfg} />
 
-      <form data-no-unsaved onSubmit={handleSave} className="u-display-grid u-gap-90 u-maxw-560px">
+      <form data-no-unsaved onSubmit={handleSave} className="u-display-grid u-gap-100 u-maxw-560px">
         <FormError error={googleError} fields={{ api_key: 'gc-api-key', project_id: 'gc-project-id' }} />
         <div className="field">
           <label htmlFor="gc-api-key">

@@ -21,7 +21,7 @@ import FormError from '../../core/FormError.jsx';
 export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
   const { editingPhoto, setEditingPhoto, photoHeadingRef, photoError } = editor;
   return (
-    <form onSubmit={savePhotoEdit} className="u-p-85 u-bg-blue-50 u-border-1px-solid-primary u-mb-100">
+    <form onSubmit={savePhotoEdit} className="u-p-75 u-bg-blue-50 u-border-1px-solid-primary u-mb-100">
       <FormError error={photoError} fields={{ title: 'edit-photo-title', credit: 'edit-photo-credit', alt_text: 'edit-photo-alt', caption: 'edit-photo-caption', publish_at: 'edit-photo-start', expires_at: 'edit-photo-stop' }} />
       <h3 ref={photoHeadingRef} tabIndex={-1} className="u-m-0-0-p5rem u-fs-100">Edit Photo: {editingPhoto.title}</h3>
       <div className="row">
@@ -79,7 +79,7 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
           />
         </div>
       </div>
-      <label className="u-display-inline-flex u-items-center u-gap-35 u-mb-75">
+      <label className="u-display-inline-flex u-items-center u-gap-25 u-mb-75">
         <input
           type="checkbox"
           className="u-w-auto"

@@ -31,10 +31,10 @@ const CHECKS = [
 
 function Checklist({ checklist, setChecklist }) {
   return (
-    <fieldset className="u-display-grid u-gap-30 u-fs-85 u-mb-55">
+    <fieldset className="u-display-grid u-gap-25 u-fs-85 u-mb-50">
       <legend>What you checked (the first three are required)</legend>
       {CHECKS.map(([key, label]) => (
-        <label key={key} className="u-display-flex u-gap-45 u-items-center">
+        <label key={key} className="u-display-flex u-gap-50 u-items-center">
           <input type="checkbox" checked={checklist[key]} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, [key]: checked })); }} />
           {label}
         </label>
@@ -45,10 +45,10 @@ function Checklist({ checklist, setChecklist }) {
 
 function Gaps({ gaps, resolvedGaps, setResolvedGaps }) {
   return (
-    <fieldset className="u-mb-55 u-fs-85">
+    <fieldset className="u-mb-50 u-fs-85">
       <legend>Not converted: confirm you handled each item</legend>
       {gaps.map((g) => (
-        <label key={g.id} className="u-display-flex u-gap-45 u-items-start">
+        <label key={g.id} className="u-display-flex u-gap-50 u-items-start">
           <input
             type="checkbox"
             checked={resolvedGaps.includes(g.id)}
@@ -63,15 +63,15 @@ function Gaps({ gaps, resolvedGaps, setResolvedGaps }) {
 
 function Publication({ previewTarget, publication, setPublication, keepReason, setKeepReason }) {
   return (
-    <fieldset className="u-mb-55 u-fs-85">
+    <fieldset className="u-mb-50 u-fs-85">
       <legend>What residents get</legend>
       {WEB_ONLY_TYPES.includes(previewTarget.source_type) && (
-        <label className="u-display-flex u-gap-45 u-items-start">
+        <label className="u-display-flex u-gap-50 u-items-start">
           <input type="radio" name="publication" checked={publication === 'web_only'} onChange={() => setPublication('web_only')} />
           Publish as a web page and retire the PDF (recommended). Staff keep the PDF and give it on request.
         </label>
       )}
-      <label className="u-display-flex u-gap-45 u-items-start">
+      <label className="u-display-flex u-gap-50 u-items-start">
         <input type="radio" name="publication" checked={publication === 'alongside'} onChange={() => setPublication('alongside')} />
         Keep both public
       </label>
@@ -92,8 +92,8 @@ export default function SignOff(props) {
     || (companion.gaps || []).some((g) => !resolvedGaps.includes(g.id))
     || (publication === 'alongside' && keepReason.trim().length < 8);
   return (
-    <div className="u-mt-75 u-p-p7rem-p85rem u-radius-8px u-border-1px-solid-slate-200 u-bg-slate-50">
-      <strong className="u-block u-fs-90 u-mb-40">
+    <div className="u-mt-75 u-p-p75rem-p75rem u-radius-8px u-border-1px-solid-slate-200 u-bg-slate-50">
+      <strong className="u-block u-fs-90 u-mb-50">
         Check it yourself before publishing
       </strong>
       <Checklist checklist={checklist} setChecklist={setChecklist} />

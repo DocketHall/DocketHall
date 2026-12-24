@@ -90,7 +90,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, tags_text: value })); }}
           />
           {parsedTagsPreview.length > 0 && (
-            <div className="u-display-flex u-gap-30 u-wrap-wrap u-mt-25">
+            <div className="u-display-flex u-gap-25 u-wrap-wrap u-mt-25">
               {parsedTagsPreview.map((t, idx) => (
                 <span key={`${t}-${idx}`} className="badge neutral">{t}</span>
               ))}

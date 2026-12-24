@@ -30,7 +30,7 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
             className="u-w-full u-h-180px u-object-fit-cover u-radius-6px u-mb-75"
           />
         )}
-        <div className="u-display-flex u-gap-40 u-wrap-wrap u-items-center u-mb-40">
+        <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-50">
           <span className="badge neutral">{p.category_name}</span>
           {p.is_featured && (
             <span className="badge neutral">Featured</span>
@@ -40,12 +40,12 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
           )}
           <span className="muted u-fs-80">{formatDate(p.publish_at)}</span>
         </div>
-        <h2 className="u-m-0-0-p4rem u-fs-110">{p.title}</h2>
+        <h2 className="u-m-0-0-p5rem u-fs-110">{p.title}</h2>
         {p.lead_in && (
-          <p className="muted u-m-0-0-p65rem u-fs-90 u-leading-1p5">{p.lead_in}</p>
+          <p className="muted u-m-0-0-p75rem u-fs-90 u-leading-1p5">{p.lead_in}</p>
         )}
         {Array.isArray(p.tags) && p.tags.length > 0 && (
-          <div className="u-display-flex u-gap-30 u-wrap-wrap u-mb-65">
+          <div className="u-display-flex u-gap-25 u-wrap-wrap u-mb-75">
             {p.tags.map((t) => (
               <span key={t} className="badge neutral u-fs-75">#{t}</span>
             ))}
@@ -53,7 +53,7 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
         )}
       </div>
 
-      <div className="between u-pt-55 u-border-top-1px-solid-slate-200 u-gap-50">
+      <div className="between u-pt-50 u-border-top-1px-solid-slate-200 u-gap-50">
         <span className="muted u-fs-80">
           {p.effective_comment_policy === 'disabled'
             ? 'Comments disabled'

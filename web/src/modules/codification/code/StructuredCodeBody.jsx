@@ -71,14 +71,14 @@ function Subsection({ blk, sectionMap, currentSectionId, onSelectSection, query,
 
 function Figure({ blk }) {
   return (
-    <figure className="code-lib-figure u-m-0p85rem-0 u-text-align-center">
+    <figure className="code-lib-figure u-m-p75rem-0 u-text-align-center">
       <img
         src={blk.url}
         alt={blk.alt || ''}
         className="u-maxw-100pct u-maxh-520px u-border-1px-solid-slate-300"
       />
       {blk.caption && (
-        <figcaption className="u-fs-85 u-text-slate-600 u-font-style-italic u-mt-35">
+        <figcaption className="u-fs-85 u-text-slate-600 u-font-style-italic u-mt-25">
           {blk.caption}
         </figcaption>
       )}

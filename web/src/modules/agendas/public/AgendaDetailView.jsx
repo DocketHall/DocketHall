@@ -27,8 +27,8 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
   const { agendaDetail } = detail;
 
   return (
-    <div className="between u-mb-85 u-wrap-wrap u-gap-50 u-border-bottom-1px-solid-slate-200 u-pb-75">
-      <div className="u-display-flex u-items-center u-gap-65 u-wrap-wrap">
+    <div className="between u-mb-75 u-wrap-wrap u-gap-50 u-border-bottom-1px-solid-slate-200 u-pb-75">
+      <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
         <button
           type="button"
           className="btn sm"
@@ -39,7 +39,7 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
         <div>
           <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0 u-fs-110">{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
           {agendaDetail && (
-            <p className="muted u-m-p15rem-0-0 u-fs-85">
+            <p className="muted u-m-p25rem-0-0 u-fs-85">
               {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDateOnly(agendaDetail.meeting_date)}` : ''}
             </p>
           )}
@@ -68,12 +68,12 @@ function AgendaItemList({ agenda: agendaDetail, onJump: jumpToTimestamp }) {
       {!(agendaDetail.items || []).length ? (
         <EmptyState>No agenda items listed.</EmptyState>
       ) : (
-        <ul className="u-m-0 u-pl-125 u-display-grid u-gap-45">
+        <ul className="u-m-0 u-pl-125 u-display-grid u-gap-50">
           {(agendaDetail.items || []).map((it) => (
             <li key={it.id}>
               <div className="u-display-flex u-justify-space-between u-items-center u-gap-50 u-wrap-wrap">
                 <div>
-                  {it.section && <span className="badge u-mr-40">{it.section}</span>}
+                  {it.section && <span className="badge u-mr-50">{it.section}</span>}
                   <strong>{it.title}</strong>
                   {it.description && <div className="muted u-fs-85">{it.description}</div>}
                 </div>

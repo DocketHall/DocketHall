@@ -22,17 +22,17 @@ import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersi
 export default function RecordCard({ me = null, r, updatingIds }) {
   return (
     <article
-      className="u-border-1px-solid-border u-radius-12px u-p-1rem-1p1rem u-bg-white u-display-flex u-dir-column u-justify-space-between u-gap-65 u-minw-0"
+      className="u-border-1px-solid-border u-radius-12px u-p-1rem-1rem u-bg-white u-display-flex u-dir-column u-justify-space-between u-gap-75 u-minw-0"
     >
       <div>
-        <div className="u-display-flex u-wrap-wrap u-gap-35 u-items-center u-mb-40">
+        <div className="u-display-flex u-wrap-wrap u-gap-25 u-items-center u-mb-50">
           <span className="badge info">{r.category}</span>
           {r.doc_number && <span className="muted u-fs-80 u-fw-600">{r.doc_number}</span>}
           {r.effective_date && <span className="muted u-fs-80">· {formatDateOnly(r.effective_date)}</span>}
         </div>
-        <h2 className="u-m-0-0-p3rem u-fs-100 u-overflow-wrap-anywhere">{r.title}</h2>
+        <h2 className="u-m-0-0-p25rem u-fs-100 u-overflow-wrap-anywhere">{r.title}</h2>
         {r.counterparty && (
-          <p className="muted u-m-0-0-p3rem u-fs-85">
+          <p className="muted u-m-0-0-p25rem u-fs-85">
             <strong>Counterparty:</strong> {r.counterparty}
           </p>
         )}
@@ -43,7 +43,7 @@ export default function RecordCard({ me = null, r, updatingIds }) {
         )}
       </div>
       {(r.files || []).length > 0 && (
-        <div className="u-display-flex u-dir-column u-gap-35 u-pt-55 u-border-top-1px-solid-slate-100">
+        <div className="u-display-flex u-dir-column u-gap-25 u-pt-50 u-border-top-1px-solid-slate-100">
           {r.files.map((f) => (
             <div key={f.id} className="u-display-flex u-wrap-wrap u-items-center u-gap-50">
               {f.web_page_url && (

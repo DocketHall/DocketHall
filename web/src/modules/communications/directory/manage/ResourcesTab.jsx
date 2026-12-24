@@ -81,12 +81,12 @@ export default function ResourcesTab({ vm }) {
                 <input id="res-hours" placeholder="e.g. Mon–Sat 8am–6pm" value={resourceForm.hours} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, hours: value })); }} />
               </div>
             </div>
-            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
-              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
+              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={resourceForm.is_featured} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_featured: checked })); }} />
                 <span>Featured on Public Portal</span>
               </label>
-              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={resourceForm.is_public} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
@@ -120,7 +120,7 @@ export default function ResourcesTab({ vm }) {
                 <tr key={r.id}>
                   <td>
                     <strong>{r.name}</strong>
-                    {r.is_featured && <span className="badge neutral u-ml-40">Featured</span>}
+                    {r.is_featured && <span className="badge neutral u-ml-50">Featured</span>}
                     {r.description && <div className="muted u-fs-80">{r.description}</div>}
                     {r.address && <div className="muted u-fs-80">{r.address}</div>}
                   </td>

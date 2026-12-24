@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function RetentionFields({ policy, setPolicy }) {
   return (
-    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-200px-1fr u-gap-65">
+    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-200px-1fr u-gap-75">
       <div>
         <label htmlFor="backuprestorepage-closed-311-complaints-years" className="muted u-fs-80 u-block">Closed 311 / Complaints (Years)</label>
         <input id="backuprestorepage-closed-311-complaints-years"

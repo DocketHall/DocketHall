@@ -19,7 +19,7 @@ import { COMPLAINT_STATUSES } from '../constants.jsx';
 
 export function QueueStats({ stats }) {
   return (
-    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-10px">
+    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-75">
       <div className="card u-m-0 u-p-p75rem-1rem">
         <div className="muted u-fs-75">Total Complaints</div>
         <div className="u-fs-125 u-fw-700">{stats.total}</div>
@@ -46,7 +46,7 @@ export function QueueStats({ stats }) {
 
 export function QueueFilters({ q, setQ, statusFilter, setStatusFilter }) {
   return (
-    <div className="card u-display-flex u-wrap-wrap u-gap-10px">
+    <div className="card u-display-flex u-wrap-wrap u-gap-75">
       <input aria-label="Search #, property, complainant (staff only), ordinance"
         className="input u-flex-1-1-240px"
         placeholder="Search #, property, complainant (staff only), ordinance..."

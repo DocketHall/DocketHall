@@ -147,16 +147,16 @@ export default function WebhooksTab() {
         {createdSecret && (
           <div
             role="alert"
-            className="u-mb-85 u-p-p65rem-p85rem u-border-1px-solid-green-600 u-bg-green-50 u-text-green-800 u-fs-90"
+            className="u-mb-75 u-p-p75rem-p75rem u-border-1px-solid-green-600 u-bg-green-50 u-text-green-800 u-fs-90"
           >
             <strong>Signing Secret (copy now):</strong>{' '}
             <code className="u-user-select-all">{createdSecret}</code>
           </div>
         )}
 
-        <form onSubmit={createWebhook} className="u-display-grid u-gap-65 u-maxw-680px">
+        <form onSubmit={createWebhook} className="u-display-grid u-gap-75 u-maxw-680px">
           <FormError error={createError} fields={{ name: 'webhook-name', target_url: 'webhook-url', secret: 'webhook-secret' }} />
-          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-220px-1fr u-gap-60">
+          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-220px-1fr u-gap-50">
             <div>
               <label htmlFor="webhook-name" className="muted u-fs-80 u-block">Endpoint Name *</label>
               <input id="webhook-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Accounting / Zapier Sync" />
@@ -171,14 +171,14 @@ export default function WebhooksTab() {
             <input id="webhook-secret" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="whsec_…" />
           </div>
           <div>
-            <div className="muted u-fs-80 u-mb-35">Subscribed Events</div>
-            <div className="u-display-flex u-gap-65 u-wrap-wrap">
-              <label className="u-display-inline-flex u-items-center u-gap-30 u-fs-85 u-fw-600">
+            <div className="muted u-fs-80 u-mb-25">Subscribed Events</div>
+            <div className="u-display-flex u-gap-75 u-wrap-wrap">
+              <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-85 u-fw-600">
                 <input type="checkbox" checked={selectedEvents.includes('*')} onChange={() => toggleEvent('*')} />
                 All Events (*)
               </label>
               {eventsCatalog.map((ev) => (
-                <label key={ev.key} className="u-display-inline-flex u-items-center u-gap-30 u-fs-80">
+                <label key={ev.key} className="u-display-inline-flex u-items-center u-gap-25 u-fs-80">
                   <input
                     type="checkbox"
                     checked={selectedEvents.includes('*') || selectedEvents.includes(ev.key)}
@@ -199,7 +199,7 @@ export default function WebhooksTab() {
       </div>
 
       <div className="card">
-        <div className="between u-mb-65">
+        <div className="between u-mb-75">
           <h2 className="u-m-0">Configured Endpoints ({webhooks.length})</h2>
           <BusyButton type="button" className="btn sm" onClick={loadWebhooks} busy={loading}>Refresh</BusyButton>
         </div>

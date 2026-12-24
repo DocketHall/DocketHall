@@ -29,10 +29,10 @@ export function StripePaymentsCard({ showToast }) {
 
   return (
     <div className="card">
-      <div className="between u-mb-60 u-wrap-wrap u-gap-50">
+      <div className="between u-mb-50 u-wrap-wrap u-gap-50">
         <div>
           <h2 className="u-m-0">Online Payments (Stripe Checkout)</h2>
-          <p className="muted u-m-p2rem-0-0 u-fs-90">
+          <p className="muted u-m-p25rem-0-0 u-fs-90">
             Allow applicants and residents to pay permit fees and hall rental fees online via Stripe.
           </p>
         </div>
@@ -46,12 +46,12 @@ export function StripePaymentsCard({ showToast }) {
       <SettingsLoadError message={loadError} onRetry={load} />
 
       {cfg?.last_status && (
-        <div className="muted u-fs-80 u-mb-65">
+        <div className="muted u-fs-80 u-mb-75">
           Status: {cfg.last_status}{cfg.secret_key_masked ? ` · Key: ${cfg.secret_key_masked}` : ''}
         </div>
       )}
 
-      <form onSubmit={handleSave} className="u-display-grid u-gap-70">
+      <form onSubmit={handleSave} className="u-display-grid u-gap-75">
         <FormError error={error} fields={{ secret_key: 'stripe-sk', currency: 'stripe-cur', webhook_secret: 'stripe-wh', external_payment_url: 'stripe-ext-url' }} />
         <StripeSecretFields stripe={stripe} />
 

@@ -37,7 +37,7 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
   return (
     <>
     {/* Shared Parsing & Publishing Options */}
-    <div className="row u-items-flex-end u-mb-65">
+    <div className="row u-items-flex-end u-mb-75">
       {studioTab !== 'sync' && (
         <div className="field u-grow u-minw-210px">
           <label htmlFor="codification-import-target">Target Chapter</label>
@@ -49,22 +49,22 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
           </select>
         </div>
       )}
-      <div className="u-display-flex u-gap-95 u-wrap-wrap u-items-center u-fs-85 u-pb-30">
-        <label className="u-display-inline-flex u-items-center u-gap-35">
+      <div className="u-display-flex u-gap-100 u-wrap-wrap u-items-center u-fs-85 u-pb-25">
+        <label className="u-display-inline-flex u-items-center u-gap-25">
           <input type="checkbox" className="u-w-auto" checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
           <span>Auto-split sub-sections (101 → 101.010…)</span>
         </label>
-        <label className="u-display-inline-flex u-items-center u-gap-35">
+        <label className="u-display-inline-flex u-items-center u-gap-25">
           <input type="checkbox" className="u-w-auto" checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
           <span>OCR fallback (scanned/corrupt fonts)</span>
         </label>
         {studioTab !== 'sync' && (
           <>
-            <label className="u-display-inline-flex u-items-center u-gap-35">
+            <label className="u-display-inline-flex u-items-center u-gap-25">
               <input type="checkbox" className="u-w-auto" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
               <span>Overwrite existing</span>
             </label>
-            <label className="u-display-inline-flex u-items-center u-gap-35">
+            <label className="u-display-inline-flex u-items-center u-gap-25">
               <input type="checkbox" className="u-w-auto" checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
               <span>Publish immediately</span>
             </label>
@@ -73,7 +73,7 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
       </div>
     </div>
     {studioTab !== 'sync' && !importPublishImmediately && (
-      <p className="muted u-m-0-0-p65rem u-fs-85">
+      <p className="muted u-m-0-0-p75rem u-fs-85">
         New sections are saved as drafts. Sections that are already public are left unchanged and listed in the result.
       </p>
     )}

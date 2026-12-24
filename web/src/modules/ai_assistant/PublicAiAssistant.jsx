@@ -47,7 +47,7 @@ function Launcher({ buttonRef, onOpen }) {
       <button
         ref={buttonRef}
         type="button"
-        className="btn primary ai-launcher u-display-inline-flex u-items-center u-gap-45 u-radius-999px u-p-p6rem-1p05rem u-fw-600"
+        className="btn primary ai-launcher u-display-inline-flex u-items-center u-gap-50 u-radius-999px u-p-p5rem-1rem u-fw-600"
         onClick={onOpen}
         aria-haspopup="dialog"
         aria-expanded={false}
@@ -67,7 +67,7 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
         e.preventDefault();
         sendPrompt();
       }}
-      className="u-display-flex u-items-center u-gap-45 u-border-top-1px-solid-slate-200 u-bg-white u-p-p6rem-p75rem"
+      className="u-display-flex u-items-center u-gap-50 u-border-top-1px-solid-slate-200 u-bg-white u-p-p5rem-p75rem"
     >
       <input
         ref={inputRef}
@@ -78,11 +78,11 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
         placeholder="Ask about city rules, upcoming meetings, permits, or events..."
         maxLength={2000}
         readOnly={loading}
-        className="u-grow u-m-0 u-p-p45rem-p65rem u-fs-85 u-border-1px-solid-slate-500"
+        className="u-grow u-m-0 u-p-p5rem-p75rem u-fs-85 u-border-1px-solid-slate-500"
       />
       <BusyButton
         type="submit"
-        className="btn primary u-p-p45rem-p8rem u-radius-8px u-fs-85"
+        className="btn primary u-p-p5rem-p75rem u-radius-8px u-fs-85"
         busy={loading}
         unavailable={!input.trim()}
       >
@@ -160,7 +160,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       <PanelHeader embedded={embedded} hasMessages={messages.length > 0} onClear={clear} onClose={() => setOpen(false)} />
 
       <div
-        className="u-grow u-overflow-y-auto u-bg-slate-50 u-p-85 u-display-flex u-dir-column u-gap-60"
+        className="u-grow u-overflow-y-auto u-bg-slate-50 u-p-75 u-display-flex u-dir-column u-gap-50"
       >
         {messages.length === 0 ? (
           <Welcome onAsk={sendPrompt} />
@@ -181,7 +181,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
 
       <AskForm inputRef={inputRef} input={input} setInput={setInput} loading={loading} sendPrompt={sendPrompt} />
       <div
-        className="u-p-p35rem-p75rem-p5rem u-bg-slate-50 u-border-top-1px-solid-slate-100 u-fs-75 u-text-slate-600 u-leading-1p35"
+        className="u-p-p25rem-p75rem-p5rem u-bg-slate-50 u-border-top-1px-solid-slate-100 u-fs-75 u-text-slate-600 u-leading-1p35"
       >
         Responses are AI-generated from published city records for convenience only. Verify official rules, fees, and deadlines in the City Code or with City Hall.
       </div>

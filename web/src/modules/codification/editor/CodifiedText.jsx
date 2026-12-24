@@ -72,7 +72,7 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
   const { body, setBody } = form;
   return (
     <div className="field u-mb-75">
-      <div className="between u-mb-30">
+      <div className="between u-mb-25">
         <label htmlFor="sectioneditor-codified-text" className="u-m-0">Codified Text</label>
         <TextTools
           previewMode={previewMode}

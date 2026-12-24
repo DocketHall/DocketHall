@@ -21,7 +21,7 @@ function List({ title, lines }) {
   return (
     <>
       <strong>{title}</strong>
-      <ul className="u-m-p2rem-0-p5rem-1p2rem">{lines.map((line) => <li key={line}>{line}</li>)}</ul>
+      <ul className="u-m-p25rem-0-p5rem-1p25rem">{lines.map((line) => <li key={line}>{line}</li>)}</ul>
     </>
   );
 }
@@ -32,8 +32,8 @@ export default function RepairResult({ repairResult, setRepairResult }) {
   return (
     <div role="status">
       {repairResult && (
-        <div className="u-p-p7rem-p85rem u-mb-75 u-border-1px-solid-slate-200 u-radius-8px u-fs-85">
-          <h3 className="u-m-0-0-p4rem u-fs-90">
+        <div className="u-p-p75rem-p75rem u-mb-75 u-border-1px-solid-slate-200 u-radius-8px u-fs-85">
+          <h3 className="u-m-0-0-p5rem u-fs-90">
             {repairResult.changed ? 'Fixed what could be fixed' : 'Nothing was changed'}: {repairResult.title}
           </h3>
           {repairResult.changed

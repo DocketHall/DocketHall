@@ -242,8 +242,8 @@ export default function ProgramsManageTab({ onCountChange }) {
     <div className="u-display-grid u-gap-100">
       <div className="card">
         <h2 ref={formHeadingRef} tabIndex={-1} className="u-mt-0">{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
-        <form onSubmit={saveProgram} className="u-display-grid u-gap-65">
-          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-220px-100pct-1fr u-gap-65">
+        <form onSubmit={saveProgram} className="u-display-grid u-gap-75">
+          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-220px-100pct-1fr u-gap-75">
             <div>
               <label htmlFor="programsmanagetab-program-title" className="muted u-fs-80 u-block">Program Title (required)</label>
               <input id="programsmanagetab-program-title" className="u-w-full" required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />
@@ -285,7 +285,7 @@ export default function ProgramsManageTab({ onCountChange }) {
             <div>
               <label htmlFor="programsmanagetab-capacity" className="muted u-fs-80 u-block">Capacity (required unless no limit)</label>
               <input id="programsmanagetab-capacity" className="u-w-full" type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
-              <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-80 u-mt-25">
+              <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-80 u-mt-25">
                 <input type="checkbox" className="u-w-auto" checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
                 No limit
               </label>
@@ -307,7 +307,7 @@ export default function ProgramsManageTab({ onCountChange }) {
             <label htmlFor="programsmanagetab-description" className="muted u-fs-80 u-block">Description</label>
             <textarea id="programsmanagetab-description" className="u-w-full" rows={2} value={form.description} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, description: value })); }} placeholder="Details, equipment needed, etc." />
           </div>
-          <label className="u-display-inline-flex u-items-center u-gap-40 u-fs-90">
+          <label className="u-display-inline-flex u-items-center u-gap-50 u-fs-90">
             <input type="checkbox" checked={!!form.is_public} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_public: checked })); }} />
             Visible on public calendar &amp; recreation portal
           </label>

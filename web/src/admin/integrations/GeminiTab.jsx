@@ -48,7 +48,7 @@ export default function GeminiTab({ gemini }) {
       <div className="between u-mb-75">
         <div>
           <h2 className="u-m-0">AI Assistant (Gemini &amp; Meta Muse)</h2>
-          <p className="muted u-m-4px-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Configure the AI model and API keys (Google Gemini or Meta Muse Spark) used by the AI Assistant and Permit Review checks.
           </p>
         </div>
@@ -64,7 +64,7 @@ export default function GeminiTab({ gemini }) {
       <form
         data-no-unsaved
         onSubmit={saveGemini}
-        className="u-display-grid u-gap-90 u-maxw-560px"
+        className="u-display-grid u-gap-100 u-maxw-560px"
       >
         <FormError error={geminiError} fields={{ model: 'gemini-model', daily_spend_limit_usd: 'gemini-daily-cap', api_key: 'gemini-api-key', meta_api_key: 'meta-api-key' }} />
         <GeminiModelFields gemini={gemini} />

@@ -44,7 +44,7 @@ export default function BulkActionBar({ selection, allChapters, onAction }) {
         </BusyButton>
         <select
           aria-label="Move selected sections to chapter"
-          className="u-w-auto u-p-p25rem-p45rem u-fs-80"
+          className="u-w-auto u-p-p25rem-p5rem u-fs-80"
           value={bulkMoveChapId}
           onChange={(e) => setBulkMoveChapId(e.target.value)}
         >

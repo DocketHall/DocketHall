@@ -39,7 +39,7 @@ export default function CsvUploadForm({ vm }) {
           <div>
             <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
           </div>
-          <div className="actions u-gap-40">
+          <div className="actions u-gap-50">
             <a className="btn sm primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
               Download Combined Statements PDF ({batchResult.created_count} pages)
             <span className="sr-only"> (opens in new tab)</span></a>

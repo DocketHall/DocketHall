@@ -46,7 +46,7 @@ export default function BlogManageHeader({ tab, setTab, postCount, categoryCount
         </button>
         <button role="tab" aria-selected={tab === 'comments'} tabIndex={tab === 'comments' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'comments' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-40`}
+          className={`btn sm${tab === 'comments' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-50`}
           onClick={() => setTab('comments')}
         >
           <span>Comment Moderation</span>

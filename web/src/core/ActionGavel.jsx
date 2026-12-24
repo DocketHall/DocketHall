@@ -220,11 +220,11 @@ export default function ActionGavel({ me, onNavigate }) {
           role="dialog"
           aria-label="Pending action items"
         >
-          <div className="between u-p-p6rem-p75rem u-border-bottom-1px-solid-slate-200 u-gap-50">
+          <div className="between u-p-p5rem-p75rem u-border-bottom-1px-solid-slate-200 u-gap-50">
             <strong className="u-fs-90 u-text-slate-900">
               Action Items ({count})
             </strong>
-            <div className="actions u-gap-30">
+            <div className="actions u-gap-25">
               <button
                 type="button"
                 className="btn sm"
@@ -257,7 +257,7 @@ export default function ActionGavel({ me, onNavigate }) {
 
           {categories.length > 1 && (
             <div
-              className="actions u-p-p45rem-p75rem u-border-bottom-1px-solid-slate-100 u-gap-30 u-wrap-wrap"
+              className="actions u-p-p5rem-p75rem u-border-bottom-1px-solid-slate-100 u-gap-25 u-wrap-wrap"
             >
               <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                 All ({items.length})
@@ -277,7 +277,7 @@ export default function ActionGavel({ me, onNavigate }) {
 
           <div className="gavel-list">
             {visibleItems.length === 0 ? (
-              <div className="muted u-p-1rem-p85rem u-text-align-center u-fs-90">
+              <div className="muted u-p-1rem-p75rem u-text-align-center u-fs-90">
                 All caught up! No pending action items.
               </div>
             ) : (
@@ -286,7 +286,7 @@ export default function ActionGavel({ me, onNavigate }) {
                   key={it.key}
                   className="gavel-item u-position-relative"
                 >
-                  <div className="between u-gap-40 u-mb-20">
+                  <div className="between u-gap-50 u-mb-25">
                     <span
                       className="badge"
                       style={
@@ -312,8 +312,8 @@ export default function ActionGavel({ me, onNavigate }) {
                       {readableDates(it.title)}
                     </button>
                   </div>
-                  <div className="muted u-fs-80 u-m-p15rem-0-p45rem">{readableDates(it.detail)}</div>
-                  <div className="actions u-gap-35 u-position-relative u-z-index-1">
+                  <div className="muted u-fs-80 u-m-p25rem-0-p5rem">{readableDates(it.detail)}</div>
+                  <div className="actions u-gap-25 u-position-relative u-z-index-1">
                     <button
                       type="button"
                       className="btn sm primary"

@@ -21,9 +21,9 @@ import FormError from '../../core/FormError.jsx';
 export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto }) {
   const { setPhotoFile, photoInputKey, photoForm, setPhotoForm } = editor;
   return (
-    <form onSubmit={uploadPhoto} className="u-p-85 u-bg-slate-50 u-border-1px-solid-slate-200 u-mb-100">
+    <form onSubmit={uploadPhoto} className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-mb-100">
       <FormError error={uploadError} fields={{ title: 'gal-photo-title', alt_text: 'gal-photo-alt', caption: 'gal-photo-caption', credit: 'gal-photo-credit', publish_at: 'gal-photo-start', expires_at: 'gal-photo-stop', file: 'gal-photo-file' }} />
-      <h3 className="u-m-0-0-p55rem u-fs-100">Upload Picture</h3>
+      <h3 className="u-m-0-0-p5rem u-fs-100">Upload Picture</h3>
       <div className="row">
         <div className="field u-grow u-minw-220px">
           <label htmlFor="gal-photo-file">Image File (PNG, JPEG, GIF, WebP) *</label>
@@ -96,7 +96,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
         </div>
       </div>
       <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-        <label className="u-display-inline-flex u-items-center u-gap-35">
+        <label className="u-display-inline-flex u-items-center u-gap-25">
           <input
             type="checkbox"
             className="u-w-auto"
@@ -105,7 +105,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
           />
           Published
         </label>
-        <label className="u-display-inline-flex u-items-center u-gap-35">
+        <label className="u-display-inline-flex u-items-center u-gap-25">
           <input
             type="checkbox"
             className="u-w-auto"

@@ -63,7 +63,7 @@ export default function SectionHeader({
         }));
       }}
     >
-      <div className="u-display-flex u-items-center u-gap-45">
+      <div className="u-display-flex u-items-center u-gap-50">
         <span
           className="drag-handle"
           aria-hidden="true"
@@ -79,7 +79,7 @@ export default function SectionHeader({
         </span>
         <BusyButton
           type="button"
-          className="btn sm u-minw-24px u-minh-24px u-p-p2rem-p45rem u-leading-1p1"
+          className="btn sm u-minw-24px u-minh-24px u-p-p25rem-p5rem u-leading-1p1"
           title="Move section up"
           aria-label={`Move section "${group.section}" up`}
           data-focus-key={`section-up-${group.section}`}
@@ -101,7 +101,7 @@ export default function SectionHeader({
         </BusyButton>
         <BusyButton
           type="button"
-          className="btn sm u-minw-24px u-minh-24px u-p-p2rem-p45rem u-leading-1p1"
+          className="btn sm u-minw-24px u-minh-24px u-p-p25rem-p5rem u-leading-1p1"
           title="Move section down"
           aria-label={`Move section "${group.section}" down`}
           data-focus-key={`section-down-${group.section}`}
@@ -123,7 +123,7 @@ export default function SectionHeader({
         </BusyButton>
         <button
           type="button"
-          className="btn sm u-minw-24px u-minh-24px u-p-p2rem-p45rem u-leading-1p1"
+          className="btn sm u-minw-24px u-minh-24px u-p-p25rem-p5rem u-leading-1p1"
           title={isSecCollapsed ? 'Expand section' : 'Collapse section'}
           aria-label={isSecCollapsed ? `Expand section "${group.section}"` : `Collapse section "${group.section}"`}
           aria-expanded={!isSecCollapsed}

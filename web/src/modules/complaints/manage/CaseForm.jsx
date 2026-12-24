@@ -24,10 +24,10 @@ export default function CaseForm({
 }) {
   const { saving, creatingWo, handleSaveCase, handleCreateWorkOrder, handleDeleteCase } = actions;
   return (
-    <form onSubmit={handleSaveCase} className="u-display-grid u-gap-10px">
+    <form onSubmit={handleSaveCase} className="u-display-grid u-gap-75">
       <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeSectionsFailed={codeSectionsFailed} />
       {selected.linked_code_section && (
-        <div className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-8px u-fs-75">
+        <div className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-50 u-fs-75">
           <strong>Cited Code § {selected.linked_code_section.section_number} ({selected.linked_code_section.title}):</strong>{' '}
           <span className="muted">{selected.linked_code_section.summary || 'See Municipal Code.'}</span>
         </div>
@@ -73,8 +73,8 @@ export default function CaseForm({
       </label>
 
       <FormError error={error} />
-      <div className="u-display-flex u-gap-8px u-wrap-wrap u-justify-space-between">
-        <div className="u-display-flex u-gap-8px u-wrap-wrap">
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-justify-space-between">
+        <div className="u-display-flex u-gap-50 u-wrap-wrap">
           <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving...' : 'Save Case'}
           </BusyButton>

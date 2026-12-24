@@ -61,9 +61,9 @@ export default function RichTextEditor({
 
   return (
     <div className="field">
-      <div className="between u-gap-50 u-mb-20">
+      <div className="between u-gap-50 u-mb-25">
         {label ? <label htmlFor={fieldId}>{label}{required ? ' *' : ''}</label> : <span />}
-        <div className="actions u-gap-30">
+        <div className="actions u-gap-25">
           <button
             type="button"
             className={`btn sm${mode === 'write' ? ' primary' : ''}`}
@@ -118,7 +118,7 @@ export default function RichTextEditor({
       )}
 
       {helpText && (
-        <div className="muted u-fs-80 u-mt-20">{helpText}</div>
+        <div className="muted u-fs-80 u-mt-25">{helpText}</div>
       )}
       <AccessibilityIssues issues={issues} />
 

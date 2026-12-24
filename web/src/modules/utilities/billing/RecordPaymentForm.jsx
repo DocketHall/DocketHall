@@ -17,7 +17,7 @@ export default function RecordPaymentForm({ vm, headingRef }) {
     <form onSubmit={handleRecordPayment} className="card u-p-100 u-display-grid u-gap-75 u-border-2px-solid-primary">
       <FormError error={recordError} />
       <h2 ref={headingRef} tabIndex={-1} className="u-m-0">Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-65">
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75">
         <label className="field"><span>Amount ($)<RequiredMark /></span><input name="payment_amount" required maxLength={32} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
         <label className="field">
           <span>Method</span>

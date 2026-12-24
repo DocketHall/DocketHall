@@ -32,8 +32,8 @@ const CATEGORY_LABELS = {
 function NoticeSummary({ n }) {
   return (
     <>
-      <div className="between u-gap-50 u-wrap-wrap u-mb-35">
-        <div className="u-display-flex u-items-center u-gap-45 u-wrap-wrap">
+      <div className="between u-gap-50 u-wrap-wrap u-mb-25">
+        <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
           <span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span>
           {n.is_pinned && <span className="badge u-bg-amber-100 u-text-amber-800">Pinned</span>}
           {n.department && <span className="muted u-fs-80">{n.department}</span>}
@@ -43,10 +43,10 @@ function NoticeSummary({ n }) {
           {n.deadline_at ? ` · Deadline: ${formatDateOnly(n.deadline_at)}` : ''}
         </span>
       </div>
-      <h2 className="u-m-0-0-p3rem u-fs-110">{n.title}</h2>
-      {n.summary && <p className="u-m-0-0-p45rem u-text-steel u-fs-90">{n.summary}</p>}
+      <h2 className="u-m-0-0-p25rem u-fs-110">{n.title}</h2>
+      {n.summary && <p className="u-m-0-0-p5rem u-text-steel u-fs-90">{n.summary}</p>}
       {n.attachment_url && n.attachment_alt && (
-        <p className="muted u-m-0-0-p45rem u-fs-85">Attached picture: {n.attachment_alt}</p>
+        <p className="muted u-m-0-0-p5rem u-fs-85">Attached picture: {n.attachment_alt}</p>
       )}
     </>
   );
@@ -60,27 +60,27 @@ function NoticeLinks({ n, hasCompanion, isUpdating, isArchived }) {
           href={safeHttpUrl(n.attachment_url) || '#'}
           target="_blank"
           rel="noreferrer"
-          className="btn sm u-ml-40"
+          className="btn sm u-ml-50"
         >
           View Attachment {fileNote(n.attachment_filename || n.attachment_url, n.attachment_size_bytes)}
           <span aria-hidden="true"> ↗</span>
         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
       )}
       {isArchived && (
-        <span className="badge neutral u-ml-40">Archived<span className="sr-only"> document: {n.title}</span></span>
+        <span className="badge neutral u-ml-50">Archived<span className="sr-only"> document: {n.title}</span></span>
       )}
       {hasCompanion && (
         <a
           href={`/api/pdf/public/companions/notice/${n.id}`}
           target="_blank"
           rel="noreferrer"
-          className="btn sm u-ml-40"
+          className="btn sm u-ml-50"
         >
           Web page
         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
       )}
       {isUpdating && (
-        <span className="muted u-ml-40 u-fs-80">Accessible version being updated</span>
+        <span className="muted u-ml-50 u-fs-80">Accessible version being updated</span>
       )}
     </>
   );
@@ -114,7 +114,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
           {(n.category === 'job' || n.category === 'bid') && (
             <button
               type="button"
-              className="btn sm primary u-ml-40"
+              className="btn sm primary u-ml-50"
               aria-expanded={respondId === n.id}
               aria-label={`${n.category === 'job' ? 'Apply Online' : 'Register as Plan-Holder'}: ${n.title}`}
               onClick={() => toggleResponse(n.id)}
@@ -124,7 +124,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
           )}
           {respondId === n.id && <NoticeResponseForm n={n} response={response} />}
           {(n.attachment_url || companionIds.has(n.id) || updatingIds.has(n.id)) && (
-            <span className="u-ml-40">
+            <span className="u-ml-50">
               <RequestAccessibleVersionButton
                 documentTitle={n.title}
                 documentUrl={`/notices/${n.id}`}
@@ -135,7 +135,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
             </span>
           )}
           {isOpen && (
-            <div className="u-mt-65 u-pt-60 u-border-top-1px-solid-slate-200 u-fs-90 u-leading-1p55">
+            <div className="u-mt-75 u-pt-50 u-border-top-1px-solid-slate-200 u-fs-90 u-leading-1p55">
               {n.body && <pre className="u-m-0-0-p5rem u-white-space-pre-wrap u-font-family-inherit">{n.body}</pre>}
               {n.contact_info && <div><strong>Contact / How to Submit:</strong> {n.contact_info}</div>}
             </div>

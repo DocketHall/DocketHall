@@ -95,7 +95,7 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
           <label htmlFor="backlogpage-todo-title">Todo Title (required)</label>
           <input id="backlogpage-todo-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="row u-mb-65">
+        <div className="row u-mb-75">
           <div className="field u-grow u-minw-140px">
             <label htmlFor="backlogpage-assigned-to-optional">Assigned To (optional)</label>
             <input id="backlogpage-assigned-to-optional" placeholder="e.g. City Clerk" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
@@ -108,7 +108,7 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
             </select>
           </div>
         </div>
-        <div className="row u-mb-65">
+        <div className="row u-mb-75">
           <div className="field u-grow u-minw-140px">
             <label htmlFor="backlogpage-due-pop-up-date">Due / Pop-Up Date</label>
             <input id="backlogpage-due-pop-up-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />

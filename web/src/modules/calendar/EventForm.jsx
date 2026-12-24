@@ -24,7 +24,7 @@ export default function EventForm({ form, saveEvent, closeEvent }) {
   return (
     <form
       onSubmit={saveEvent}
-      className="u-mb-100 u-display-grid u-gap-65"
+      className="u-mb-100 u-display-grid u-gap-75"
     >
       <div className="row">
         <div className="field u-flex-2 u-minw-200px">
@@ -60,7 +60,7 @@ export default function EventForm({ form, saveEvent, closeEvent }) {
       </div>
       <FormError error={evErr} fields={{ title: 'calendarmanagepage-event-title', event_date: 'calendarmanagepage-date', category: 'calendarmanagepage-category', start_time: 'calendarmanagepage-start-time', end_time: 'calendarmanagepage-end-time', location: 'calendarmanagepage-location', description: 'calendarmanagepage-notes-description' }} />
       <div className="actions u-items-center">
-        <label className="u-display-inline-flex u-items-center u-gap-35 u-mr-50">
+        <label className="u-display-inline-flex u-items-center u-gap-25 u-mr-50">
           <input type="checkbox" checked={!!evForm.is_public} onChange={(e) => { const { checked } = e.target; setEvForm(f => ({ ...f, is_public: checked })); }} />
           Public Event
         </label>

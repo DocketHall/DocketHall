@@ -179,7 +179,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                     {(() => {
                       const exp = permitExpiryInfo(p.expires_at);
                       return exp && exp.cls !== 'muted'
-                        ? <div className="u-mt-4px"><span className={exp.cls}>{exp.label}</span></div>
+                        ? <div className="u-mt-25"><span className={exp.cls}>{exp.label}</span></div>
                         : null;
                     })()}
                   </td>

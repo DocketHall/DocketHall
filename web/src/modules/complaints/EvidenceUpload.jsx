@@ -27,7 +27,7 @@ export const EVIDENCE_TYPES = 'image/jpeg,image/png,image/webp,image/gif,.pdf,.d
 /** Explains who can see attachments and lets the filer ask for confidential handling. */
 export function EvidencePrivacy({ id, confidential, onChange }) {
   return (
-    <div className="u-display-grid u-gap-8px">
+    <div className="u-display-grid u-gap-50">
       <p id={id} className="field-hint">{EVIDENCE_NOTICE}</p>
       <label className="check">
         <input type="checkbox" checked={confidential} onChange={(e) => onChange(e.target.checked)} />
@@ -62,11 +62,11 @@ export async function uploadEvidence(complaint, files, confidential) {
 /** Shown instead of the form once the complaint exists, so retrying cannot file it twice. */
 export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, onFinish, headingRef }) {
   return (
-    <div className="card u-display-grid u-gap-12px">
+    <div className="card u-display-grid u-gap-75">
       <h2 ref={headingRef} tabIndex={-1} className="u-m-0 u-fs-110">Complaint {complaint.complaint_number} is filed</h2>
       <div className="error-msg" role="alert">
         City staff have your complaint, but these attachments were not added:
-        <ul className="u-m-p35rem-0-0 u-pl-120">
+        <ul className="u-m-p25rem-0-0 u-pl-125">
           {failed.map((f, i) => <li key={`${f.file.name}-${i}`}>{f.file.name}: {f.message}</li>)}
         </ul>
       </div>

@@ -22,9 +22,9 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
   return (
     <>
     {(formDraft.fields || []).length > 0 && (
-      <div className="u-display-flex u-dir-column u-gap-30 u-m-p5rem-0-p7rem">
+      <div className="u-display-flex u-dir-column u-gap-25 u-m-p5rem-0-p75rem">
         {formDraft.fields.map((f, idx) => (
-          <div key={`${f.key}-${idx}`} className="u-display-flex u-justify-space-between u-items-center u-bg-white u-border-1px-solid-slate-200 u-radius-4px u-p-4px-8px u-fs-85">
+          <div key={`${f.key}-${idx}`} className="u-display-flex u-justify-space-between u-items-center u-bg-white u-border-1px-solid-slate-200 u-radius-4px u-p-p25rem-p5rem u-fs-85">
             <div>
               {f.section && <span className="muted">[{f.section}] </span>}
               <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}
@@ -33,7 +33,7 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
                 <div className="muted u-fs-80">Options: {f.options.join(' · ')}</div>
               )}
             </div>
-            <div className="actions u-gap-35">
+            <div className="actions u-gap-25">
               <button aria-label={`Edit field: ${f.label}`} type="button" className="btn sm" aria-describedby={`frm-question-${idx}`} onClick={() => startEditField(f, idx)}>
                 Edit
               </button>

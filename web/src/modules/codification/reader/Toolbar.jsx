@@ -43,7 +43,7 @@ export default function Toolbar({
         >
           {sidebarOpen ? 'Hide Contents' : 'Contents'}
         </button>
-        <div className="u-display-flex u-items-center u-gap-55 u-minw-0">
+        <div className="u-display-flex u-items-center u-gap-50 u-minw-0">
           <ServiceIcon id="codification" size={18} badge />
           <div className="u-minw-0">
             <div className="u-m-0 u-fw-700 u-fs-100 u-white-space-nowrap u-overflow-hidden u-text-overflow-ellipsis">

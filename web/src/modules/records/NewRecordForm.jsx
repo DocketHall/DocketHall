@@ -21,7 +21,7 @@ import NewRecordFields from './NewRecordFields.jsx';
 
 export default function NewRecordForm({ newForm, setNewForm, onSubmit, createError, savingNew, onCancel }) {
   return (
-    <form className="card u-display-grid u-gap-12px" onSubmit={onSubmit}>
+    <form className="card u-display-grid u-gap-75" onSubmit={onSubmit}>
       <FormError error={createError} />
       <h2 className="u-m-0">New Repository Record</h2>
       <NewRecordFields newForm={newForm} setNewForm={setNewForm} />
@@ -35,7 +35,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
           onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })}
         />
       </label>
-      <label className="u-display-flex u-items-center u-gap-8px u-cursor-pointer">
+      <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
         <input
           type="checkbox"
           className="u-w-auto u-shrink-0"
@@ -45,7 +45,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
         />
         <span>Publish to public repository endpoint</span>
       </label>
-      <label className="u-display-flex u-items-center u-gap-8px u-cursor-pointer">
+      <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
         <input
           type="checkbox"
           className="u-w-auto u-shrink-0"
@@ -55,7 +55,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
         />
         <span>Auto-unpublish from Public Portal after Expiration Date</span>
       </label>
-      <div className="u-display-flex u-gap-8px">
+      <div className="u-display-flex u-gap-50">
         <BusyButton type="submit" className="btn primary" busy={savingNew}>
           {savingNew ? 'Saving...' : 'Save Record'}
         </BusyButton>

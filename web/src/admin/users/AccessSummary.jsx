@@ -24,7 +24,7 @@ export default function AccessSummary({ role, extra, typePermissions, catalog })
   return (
     <div className="u-fs-85 u-m-p5rem-0" aria-live="polite">
       <strong>This person will be able to:</strong>
-      <ul className="u-m-p25rem-0-0 u-pl-120">
+      <ul className="u-m-p25rem-0-0 u-pl-125">
         {can.map(p => <li key={p.key}>{p.label}</li>)}
       </ul>
     </div>

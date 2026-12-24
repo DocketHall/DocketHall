@@ -28,7 +28,7 @@ export default function ColorField({ colorKey: key, label, form, setForm }) {
   return (
     <div className="field">
       <label htmlFor={`pref-${key}`}>{label}</label>
-      <div className="u-display-flex u-items-center u-gap-45">
+      <div className="u-display-flex u-items-center u-gap-50">
         <input
           type="color"
           aria-label={label}

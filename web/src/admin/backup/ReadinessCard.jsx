@@ -33,8 +33,8 @@ export default function ReadinessCard({ readiness, readinessErr }) {
       ) : (
         <div className="u-display-grid u-gap-50">
           {(readiness.checks || []).map((chk) => (
-            <div key={chk.id} className="between u-p-p55rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-gap-50">
-              <div className="u-display-flex u-items-center u-gap-55">
+            <div key={chk.id} className="between u-p-p5rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-gap-50">
+              <div className="u-display-flex u-items-center u-gap-50">
                 <span className={`badge ${chk.done ? 'active' : 'draft'}`}>{chk.done ? 'Done' : 'Pending'}</span>
                 <strong>{chk.label}</strong>
               </div>

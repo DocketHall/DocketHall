@@ -89,7 +89,7 @@ export default function PdfAccessibilityPage({ canManageSettings = false }) {
   return (
     <section id="section-pdf-accessibility">
       <h1>PDF Accessibility</h1>
-      <p className="muted u-mt-np25rem u-mb-90">
+      <p className="muted u-mt-np25rem u-mb-100">
         Find files that people using screen readers may not be able to read, and publish web versions of them. Automatic checks find some problems. They cannot prove that a file is accessible.
       </p>
 
@@ -106,7 +106,7 @@ export default function PdfAccessibilityPage({ canManageSettings = false }) {
       {warnings.length > 0 && (
         <div className="card" role="status">
           <strong>Needs your attention</strong>
-          <ul className="u-m-p3rem-0-0-1p2rem">
+          <ul className="u-m-p25rem-0-0-1p25rem">
             {warnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
         </div>

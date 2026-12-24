@@ -25,12 +25,12 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
   const { changeSummary, setChangeSummary, notices, saveWarnings, fieldError, saveErr } = status;
   return (
     <>
-      <div className="row u-mb-85 u-items-center">
+      <div className="row u-mb-75 u-items-center">
         <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="sectioneditor-amendment-change-summary-for">Amendment / Change Summary (for revision log)</label>
           <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" name="change_summary" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
         </div>
-        <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer">
+        <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer">
           <input type="checkbox" className="u-w-auto" checked={published} onChange={(e) => setPublished(e.target.checked)} />
           <span>Published in Public City Code</span>
         </label>
@@ -39,7 +39,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
       {notices.length > 0 && (
         <div role="status" className="code-lib-notice u-mb-75">
           <strong>Check the text against the PDF:</strong>
-          <ul className="u-m-p25rem-0-0 u-pl-120">
+          <ul className="u-m-p25rem-0-0 u-pl-125">
             {notices.map((n, i) => <li key={i}>{n}</li>)}
           </ul>
         </div>
@@ -47,7 +47,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
       {saveWarnings.length > 0 && (
         <div role="status" className="code-lib-notice u-mb-75">
           <strong>Saved, but check these:</strong>
-          <ul className="u-m-p25rem-0-0 u-pl-120">
+          <ul className="u-m-p25rem-0-0 u-pl-125">
             {saveWarnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
         </div>
@@ -57,7 +57,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
         <div className="error-msg u-mb-75" role="alert">
           {saveErr.message}
           {saveErr.stale && onReload && (
-            <div className="u-mt-40">
+            <div className="u-mt-50">
               <button type="button" className="btn sm" onClick={reloadSection}>Reload Section</button>
             </div>
           )}

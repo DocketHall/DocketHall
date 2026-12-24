@@ -89,7 +89,7 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }) {
               alt="QR code for your authenticator app. The same key is shown as text below."
               width={180}
               height={180}
-              className="u-bg-white u-p-8px"
+              className="u-bg-white u-p-50"
             />
           )}
           <p>Key: <code className="u-word-break-break-all">{setup.secret}</code></p>

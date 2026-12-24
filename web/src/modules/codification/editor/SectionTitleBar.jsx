@@ -20,8 +20,8 @@ import React from 'react';
 
 export default function SectionTitleBar({ section, saved, headingRef, onBack }) {
   return (
-    <div className="between u-mb-85">
-      <div className="u-display-flex u-items-center u-gap-65 u-wrap-wrap">
+    <div className="between u-mb-75">
+      <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
         <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Code Chapters</button>
         <h1 ref={headingRef} tabIndex={-1} className="u-m-0">Section {saved.fields.section_number} — {saved.fields.title}</h1>
       </div>

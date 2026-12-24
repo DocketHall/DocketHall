@@ -23,12 +23,12 @@ import { kindLabel } from './labels.js';
 
 function CalendarLegend({ showReservations }) {
   return (
-    <div className="u-display-flex u-wrap-wrap u-gap-65 u-mb-65 u-fs-80 u-text-slate-700" aria-label="Calendar legend">
-      <span className="u-display-inline-flex u-items-center u-gap-30 u-p-2px-7px u-bg-blue-50 u-text-blue-700 u-border-1px-solid-blue-200 u-fw-600">Mtg: Meeting</span>
+    <div className="u-display-flex u-wrap-wrap u-gap-75 u-mb-75 u-fs-80 u-text-slate-700" aria-label="Calendar legend">
+      <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-blue-50 u-text-blue-700 u-border-1px-solid-blue-200 u-fw-600">Mtg: Meeting</span>
       {showReservations && (
-        <span className="u-display-inline-flex u-items-center u-gap-30 u-p-2px-7px u-bg-red-50 u-text-red-800 u-border-1px-solid-red-200 u-fw-600">Booked: Reservation</span>
+        <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-red-50 u-text-red-800 u-border-1px-solid-red-200 u-fw-600">Booked: Reservation</span>
       )}
-      <span className="u-display-inline-flex u-items-center u-gap-30 u-p-2px-7px u-bg-emerald-50 u-text-emerald-800 u-border-1px-solid-emerald-200 u-fw-600">Event: City Event</span>
+      <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-emerald-50 u-text-emerald-800 u-border-1px-solid-emerald-200 u-fw-600">Event: City Event</span>
     </div>
   );
 }
@@ -39,14 +39,14 @@ function DayDetails({ calendar }) {
   return (
     <>
       {evDate && evDate.startsWith(month) && (
-        <section aria-labelledby="cal-day-heading" className="u-mt-85">
-          <h2 id="cal-day-heading" className="u-m-0-0-p35rem u-fs-100">
+        <section aria-labelledby="cal-day-heading" className="u-mt-75">
+          <h2 id="cal-day-heading" className="u-m-0-0-p25rem u-fs-100">
             {new Date(`${evDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
           </h2>
           {(itemsByDay[evDate] || []).length === 0 ? (
             <p className="muted u-m-0">Nothing is scheduled on this day.</p>
           ) : (
-            <ul className="u-m-0 u-pl-120">
+            <ul className="u-m-0 u-pl-125">
               {itemsByDay[evDate].map((it) => (
                 <li key={it.uid}>
                   <strong>{kindLabel(it)}:</strong> {it.title}
@@ -66,17 +66,17 @@ function MonthEvents({ items }) {
   return (
     <>
       {(items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
-        <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
-          <h2 className="u-fs-100 u-m-0-0-p45rem">
+        <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200">
+          <h2 className="u-fs-100 u-m-0-0-p5rem">
             Meetings &amp; City Events This Month
           </h2>
-          <div className="u-display-flex u-dir-column u-gap-35">
+          <div className="u-display-flex u-dir-column u-gap-25">
             {(items || [])
               .filter((it) => it.kind === 'meeting' || it.kind === 'event')
               .map((it) => {
                 const rawId = String(it.uid || '').split('-')[1];
                 return (
-                  <div key={it.uid} className="between u-fs-85 u-p-p3rem-p5rem u-bg-slate-50 u-radius-6px u-gap-50">
+                  <div key={it.uid} className="between u-fs-85 u-p-p25rem-p5rem u-bg-slate-50 u-radius-6px u-gap-50">
                     <div>
                       <strong>{formatDateOnly(it.event_date)}</strong>
                       {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}

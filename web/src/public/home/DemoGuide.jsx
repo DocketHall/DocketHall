@@ -22,7 +22,7 @@ export default function DemoGuide({ me, openAuth }) {
     <div
       role="region"
       aria-label="Interactive Demo Guide"
-      className="u-bg-linear-gradient-135deg-blue-50-0pct-slate-50-100pct u-border-2px-solid-blue-600 u-radius-12px u-p-1rem-1p25rem u-mb-110 u-display-flex u-items-center u-justify-space-between u-gap-100 u-wrap-wrap u-box-shadow-0-4px-14px-shade-blue"
+      className="u-bg-linear-gradient-135deg-blue-50-0pct-slate-50-100pct u-border-2px-solid-blue-600 u-radius-12px u-p-1rem-1p25rem u-mb-100 u-display-flex u-items-center u-justify-space-between u-gap-100 u-wrap-wrap u-box-shadow-0-4px-14px-shade-blue"
     >
       <div className="u-flex-1-1-320px">
         <div className="u-fw-800 u-fs-100 u-text-navy u-mb-25">

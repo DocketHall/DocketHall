@@ -30,7 +30,7 @@ export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocumen
   return (
     <section className="card u-mb-75 u-bg-amber-50 u-border-1px-solid-amber-500" aria-label="Changes needed">
       <strong>The city needs changes before it can continue.</strong>
-      <div className="u-white-space-pre-wrap u-m-p4rem-0-p6rem">
+      <div className="u-white-space-pre-wrap u-m-p5rem-0-p5rem">
         {permit.review_notes || 'See the messages on this permit for details.'}
       </div>
       <FormError error={error} />

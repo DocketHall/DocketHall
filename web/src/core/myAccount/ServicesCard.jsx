@@ -25,7 +25,7 @@ export default function ServicesCard({ parts, data, onNavigate }) {
     <div className="card u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75">
       <div>
         <h2 className="u-m-0 u-fs-110">Applications &amp; Requests</h2>
-        <p className="muted u-m-p2rem-0-0 u-fs-90">
+        <p className="muted u-m-p25rem-0-0 u-fs-90">
           Manage {LISTED.format(parts.map((part) => part.manages))} on their own pages.
         </p>
       </div>

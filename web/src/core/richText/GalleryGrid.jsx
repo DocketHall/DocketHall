@@ -34,7 +34,7 @@ export default function GalleryGrid({ photos, query, onPick }) {
         <button
           key={p.id}
           type="button"
-          className="item-card u-text-align-left u-p-40 u-cursor-pointer"
+          className="item-card u-text-align-left u-p-50 u-cursor-pointer"
           onClick={() => onPick(p)}
         >
           <img

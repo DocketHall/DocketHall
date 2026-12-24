@@ -35,7 +35,7 @@ export default function PostView({
 }) {
   return (
     <div className="card u-mb-0">
-      <div className="between u-mb-85">
+      <div className="between u-mb-75">
         <button type="button" className="btn sm" onClick={onBack}>
           <span aria-hidden="true">←</span> Back to All Posts
         </button>

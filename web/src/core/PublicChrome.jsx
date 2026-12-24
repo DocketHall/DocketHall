@@ -77,7 +77,7 @@ export function PoweredByDocketHall() {
       href="https://www.dockethall.com"
       target="_blank"
       rel="noreferrer"
-      className="u-display-inline-flex u-items-center u-gap-45 u-text-slate-600 u-fs-90 u-fw-500 u-text-decoration-none u-p-p35rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-white-space-nowrap"
+      className="u-display-inline-flex u-items-center u-gap-50 u-text-slate-600 u-fs-90 u-fw-500 u-text-decoration-none u-p-p25rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-white-space-nowrap"
     >
       <DocketHallLogo size={20} />
       <span>
@@ -264,10 +264,10 @@ export function PublicHeader({
 }) {
   return (
     <header className="global-header">
-      <div className="brand u-display-flex u-items-center u-gap-55">
+      <div className="brand u-display-flex u-items-center u-gap-50">
         <a
           href={brandHref}
-          className="u-display-inline-flex u-items-center u-gap-55 u-text-decoration-none u-text-inherit"
+          className="u-display-inline-flex u-items-center u-gap-50 u-text-decoration-none u-text-inherit"
           title="Go to main page"
           onClick={onBrandClick}
         >
@@ -293,7 +293,7 @@ export function PublicHeader({
         )}
       </div>
       {categoryNav}
-      <div className="user-bar u-gap-40">
+      <div className="user-bar u-gap-50">
         <DirectoryHeaderLink branding={branding} />
         {onSearchToggle && (
           <button
@@ -409,10 +409,10 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
             ? (results.length === 0 ? `No results found for “${searched}”.` : `${Math.min(results.length, 8)} result${results.length === 1 ? '' : 's'} shown`)
             : ''}
         </div>
-        {hint && <p id="header-omnibox-hint" role="alert" className="u-m-p65rem-0-0">{hint}</p>}
-        {searchError && <p role="alert" className="u-m-p65rem-0-0">{searchError}</p>}
+        {hint && <p id="header-omnibox-hint" role="alert" className="u-m-p75rem-0-0">{hint}</p>}
+        {searchError && <p role="alert" className="u-m-p75rem-0-0">{searchError}</p>}
         {Array.isArray(results) && (
-          <div className="u-mt-65 u-maxh-280px u-overflow-y-auto u-display-flex u-dir-column u-gap-35">
+          <div className="u-mt-75 u-maxh-280px u-overflow-y-auto u-display-flex u-dir-column u-gap-25">
             {results.length === 0 ? (
               <p className="muted u-m-0 u-fs-90">No results found for “{searched}”.</p>
             ) : results.slice(0, 8).map((item, idx) => (
@@ -442,7 +442,7 @@ export function DemoBanner({ demoMode }) {
   return (
     <div
       role="status"
-      className="u-bg-navy u-text-slate-50 u-border-bottom-2px-solid-amber-500 u-p-p45rem-1p25rem u-fs-85 u-text-align-center"
+      className="u-bg-navy u-text-slate-50 u-border-bottom-2px-solid-amber-500 u-p-p5rem-1p25rem u-fs-85 u-text-align-center"
     >
       <strong>Public Demo</strong> — resets every 2 hours. Do not enter real personal information.{' '}
       <span className="u-opacity-0p9">·</span>{' '}

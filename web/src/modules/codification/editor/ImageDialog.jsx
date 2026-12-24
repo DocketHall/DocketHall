@@ -29,11 +29,11 @@ export default function ImageDialog({ image }) {
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
       <div className="modal-card u-maxw-520px u-w-94vw">
-        <div className="between u-mb-65">
+        <div className="between u-mb-75">
           <h2 className="u-m-0">Insert Image / Diagram</h2>
           <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
         </div>
-        <div className="field u-mb-65">
+        <div className="field u-mb-75">
           <label htmlFor="code-img-alt">Alternative (Alt) Text (required)</label>
           <input aria-required="true"
             id="code-img-alt"
@@ -52,7 +52,7 @@ export default function ImageDialog({ image }) {
           />
         </div>
         <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-mb-75">
-          <strong className="u-block u-mb-40 u-fs-90">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
+          <strong className="u-block u-mb-50 u-fs-90">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
           <div className="row u-items-center">
             <input
               aria-label="Upload image file"
@@ -67,7 +67,7 @@ export default function ImageDialog({ image }) {
           </div>
         </div>
         <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200">
-          <strong className="u-block u-mb-40 u-fs-90">Or Use an Image Already on This Site</strong>
+          <strong className="u-block u-mb-50 u-fs-90">Or Use an Image Already on This Site</strong>
           <div className="row u-items-center">
             <label className="labelled-field">
               <span>Image URL</span>

@@ -40,7 +40,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
   const filtered = filteredParcels;
   const showTable = showSavedList || Boolean(parcelFilter.trim());
   return (
-    <div className="u-mt-75 u-border-top-1px-solid-slate-200 u-pt-65">
+    <div className="u-mt-75 u-border-top-1px-solid-slate-200 u-pt-75">
       <div className="between u-gap-50 u-wrap-wrap">
         <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
           <button
@@ -59,7 +59,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
             placeholder="Address, PIN, or owner"
             value={parcelFilter}
             onChange={(e) => setParcelFilter(e.target.value)}
-            className="u-fs-80 u-p-p28rem-p55rem u-minw-min-285px-100pct u-w-min-285px-100pct"
+            className="u-fs-80 u-p-p25rem-p5rem u-minw-min-285px-100pct u-w-min-285px-100pct"
           />
         </div>
         {showTable && (
@@ -70,9 +70,9 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
       </div>
       {showTable && (
         <>
-          <div className="u-mt-55 u-maxh-280px u-overflow-auto u-border-1px-solid-slate-200 u-radius-6px">
+          <div className="u-mt-50 u-maxh-280px u-overflow-auto u-border-1px-solid-slate-200 u-radius-6px">
             {filtered.length === 0 ? (
-              <div className="muted u-p-p6rem-p75rem u-fs-85">
+              <div className="muted u-p-p5rem-p75rem u-fs-85">
                 No saved parcels match &ldquo;{q}&rdquo;.
               </div>
             ) : (

@@ -29,7 +29,7 @@ function DocumentCell({ it }) {
         {it.filename}
       </div>
       {it.companion_status && (
-        <div className="u-mt-20">
+        <div className="u-mt-25">
           <span className={`badge ${it.companion_status === 'approved' ? 'active' : (it.companion_status === 'stale' ? 'disabled' : 'draft')}`}>
             Web version: {WEB_VERSION_LABELS[it.companion_status] || it.companion_status}
           </span>
@@ -65,7 +65,7 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }) {
           aria-label={`Triage status for ${it.title} `}
           value={choice}
           onChange={(e) => setChoice(e.target.value)}
-          className="u-fs-75 u-p-p15rem-p25rem u-w-auto"
+          className="u-fs-75 u-p-p25rem-p25rem u-w-auto"
         >
           {Object.entries(TRIAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -150,7 +150,7 @@ function ActionsCell(props) {
   const failing = (it.checks || []).some((c) => c.status === 'fail');
   return (
     <td data-label="Actions" className="u-white-space-nowrap">
-      <div className="u-display-flex u-gap-40 u-wrap-wrap">
+      <div className="u-display-flex u-gap-50 u-wrap-wrap">
         <PdfFixButtons {...props} />
         {it.human_review ? (
           <button type="button" className="btn sm" aria-label={`Undo review: ${it.title}`} onClick={() => undoReview(it)}>Undo review</button>

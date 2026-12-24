@@ -201,7 +201,7 @@ export default function AssetsManageTab() {
   return (
     <div className="u-display-grid u-gap-100">
       {summary && (
-        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-150px-1fr u-gap-10px">
+        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-150px-1fr u-gap-75">
           <div className="card u-m-0 u-p-p75rem-1rem">
             <div className="muted u-fs-75">Total Assets</div>
             <div className="u-fs-125 u-fw-700">{summary.total}</div>
@@ -241,8 +241,8 @@ export default function AssetsManageTab() {
       <CreatePanel label="+ Add Asset" editing={Boolean(editingId)} savedCount={assets.length}>
         <div className="card">
           <h2 ref={formHeadingRef} tabIndex={-1} className="u-mt-0">{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
-          <form onSubmit={saveAsset} className="u-display-grid u-gap-65">
-            <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-240px-100pct-1fr u-gap-60">
+          <form onSubmit={saveAsset} className="u-display-grid u-gap-75">
+            <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-240px-100pct-1fr u-gap-50">
               <div>
                 <label htmlFor="assetsmanagetab-asset-tag-auto-if-blank" className="muted u-fs-80 u-block">Asset Tag (auto if blank)</label>
                 <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, asset_tag: value })); }} placeholder="e.g. HYD-014" />
@@ -328,7 +328,7 @@ export default function AssetsManageTab() {
               <option value="">All Categories</option>
               {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-85">
+            <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-85">
               <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
               PM Due Only
             </label>

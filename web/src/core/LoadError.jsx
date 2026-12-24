@@ -24,7 +24,7 @@ export default function LoadError({ message, onRetry }) {
     onRetry?.(e);
   };
   return (
-    <div className="error-msg u-display-flex u-items-center u-gap-60 u-wrap-wrap u-mb-75" role="alert">
+    <div className="error-msg u-display-flex u-items-center u-gap-50 u-wrap-wrap u-mb-75" role="alert">
       <span>{message}</span>
       <button type="button" className="btn sm" onClick={retry}>Try again</button>
     </div>

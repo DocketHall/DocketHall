@@ -57,7 +57,7 @@ export default function CategoryModal({ catModal, setCatModal, saveCatModal, mod
               onChange={(next) => setCatModal((m) => ({ ...m, header_text: next }))}
             />
           </div>
-          {modalErr && <div className="error-msg u-mb-65" role="alert">{modalErr}</div>}
+          {modalErr && <div className="error-msg u-mb-75" role="alert">{modalErr}</div>}
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={modalBusy}>
               {modalBusy ? 'Saving…' : 'Save Category Text'}

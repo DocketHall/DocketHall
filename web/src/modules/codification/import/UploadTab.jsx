@@ -48,7 +48,7 @@ function DropZone({ upload, importBusy }) {
       <div className="u-fw-600 u-mb-25">
         Drag &amp; drop a folder of PDFs, a <code>.zip</code> archive, or an entire Code Book PDF here
       </div>
-      <div className="muted u-fs-85 u-mb-65">
+      <div className="muted u-fs-85 u-mb-75">
         Processes in streamed batches with live progress — ideal for migrating an entire municipality at once.
       </div>
       <input

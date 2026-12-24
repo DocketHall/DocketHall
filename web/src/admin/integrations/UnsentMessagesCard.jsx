@@ -54,7 +54,7 @@ export default function UnsentMessagesCard() {
 
   return (
     <div className="card">
-      <div className="between u-mb-65">
+      <div className="between u-mb-75">
         <h2 ref={heading} tabIndex={-1} className="u-m-0">Unsent Messages ({messages.length})</h2>
         {messages.length > 0 && (
           <BusyButton type="button" className="btn sm" aria-label="Refresh unsent messages" onClick={load} busy={loading}>Refresh</BusyButton>

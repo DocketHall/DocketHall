@@ -48,11 +48,11 @@ export default function NoticeAttachmentFields({ vm }) {
           type="file"
           aria-label="Upload notice attachment"
           accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-          className="u-mt-4px u-fs-80"
+          className="u-mt-25 u-fs-80"
           onChange={handleFileChosen}
         />
         {pdfWarn && (
-          <div className="muted u-text-amber-800 u-fs-80 u-mt-4px" role="alert">
+          <div className="muted u-text-amber-800 u-fs-80 u-mt-25" role="alert">
             {pdfWarn}
           </div>
         )}

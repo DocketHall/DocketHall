@@ -140,7 +140,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
               {board?.live_board_active ? 'Live Electronic Voting Board' : 'Meeting Board Preview'}
             </span>
           </div>
-          <h2 id="live-voting-board-title" className="u-m-p15rem-0-0 u-text-white u-fs-125">
+          <h2 id="live-voting-board-title" className="u-m-p25rem-0-0 u-text-white u-fs-125">
             {board?.agenda_title || 'Council Meeting'}
           </h2>
           {(board?.meeting_date || board?.meeting_time) && (
@@ -164,13 +164,13 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       </div>
 
       {error && (
-        <div role="alert" className="u-p-p6rem-p8rem u-bg-red-950 u-text-red-200 u-radius-8px u-mb-85">
+        <div role="alert" className="u-p-p5rem-p75rem u-bg-red-950 u-text-red-200 u-radius-8px u-mb-75">
           {error}
         </div>
       )}
 
       {board && !board.live_board_active && !active?.minutes_vote && (
-        <p className="u-m-0-0-p85rem u-text-slate-300 u-fs-90">
+        <p className="u-m-0-0-p75rem u-text-slate-300 u-fs-90">
           Votes appear here while the clerk is broadcasting the meeting.
         </p>
       )}
@@ -180,26 +180,26 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           <div className="u-fs-80 u-text-slate-400 u-text-transform-uppercase u-tracking-p05em">
             Item {active.position}{active.section ? ` · ${active.section}` : ''}
           </div>
-          <h3 className="u-fs-125 u-fw-700 u-text-white u-m-p2rem-0-0">
+          <h3 className="u-fs-125 u-fw-700 u-text-white u-m-p25rem-0-0">
             {active.title}
           </h3>
           {active.recommended_motion && (
-            <div className="u-text-slate-300 u-fs-90 u-mt-35">
+            <div className="u-text-slate-300 u-fs-90 u-mt-25">
               <strong>Motion:</strong> {active.recommended_motion}
             </div>
           )}
 
           {/* Large Tally Counters */}
-          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-92px-1fr u-gap-75 u-mt-90">
-            <div className="u-bg-green-900 u-p-65 u-text-align-center u-border-1px-solid-green-500">
+          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-92px-1fr u-gap-75 u-mt-100">
+            <div className="u-bg-green-900 u-p-75 u-text-align-center u-border-1px-solid-green-500">
               <div className="u-fs-75 u-text-green-200 u-fw-600">AYE</div>
               <div className="u-fs-200 u-fw-800 u-text-white">{tally.aye}</div>
             </div>
-            <div className="u-bg-red-900 u-p-65 u-text-align-center u-border-1px-solid-red-500">
+            <div className="u-bg-red-900 u-p-75 u-text-align-center u-border-1px-solid-red-500">
               <div className="u-fs-75 u-text-red-200 u-fw-600">NAY</div>
               <div className="u-fs-200 u-fw-800 u-text-white">{tally.nay}</div>
             </div>
-            <div className="u-bg-amber-900 u-p-65 u-text-align-center u-border-1px-solid-amber-500">
+            <div className="u-bg-amber-900 u-p-75 u-text-align-center u-border-1px-solid-amber-500">
               <div className="u-fs-75 u-text-amber-200 u-fw-600">ABSTAIN</div>
               <div className="u-fs-200 u-fw-800 u-text-white">{tally.abstain}</div>
             </div>
@@ -215,7 +215,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           )}
 
           {rollCall.length > 0 && (
-            <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-170px-1fr u-gap-50 u-mt-85">
+            <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-170px-1fr u-gap-50 u-mt-75">
               {rollCall.map((rc, idx) => {
                 const st = voteStyle(rc.vote);
                 return (
@@ -245,24 +245,24 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       )}
 
       {/* Public Speaker Floor */}
-      <div className="u-bg-slate-800 u-p-p85rem-1rem u-border-1px-solid-slate-700">
-        <div className="u-fs-80 u-text-slate-400 u-text-transform-uppercase u-tracking-p05em u-mb-45">
+      <div className="u-bg-slate-800 u-p-p75rem-1rem u-border-1px-solid-slate-700">
+        <div className="u-fs-80 u-text-slate-400 u-text-transform-uppercase u-tracking-p05em u-mb-50">
           Public Comment Speaker Queue
         </div>
         {board?.active_speaker ? (
-          <div className="u-p-p55rem-p75rem u-bg-blue-700 u-radius-8px u-text-white u-mb-50">
+          <div className="u-p-p5rem-p75rem u-bg-blue-700 u-radius-8px u-text-white u-mb-50">
             <strong>Speaking Now:</strong> {board.active_speaker.speaker_name}
             {board.active_speaker.organization ? ` (${board.active_speaker.organization})` : ''}
             {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}
           </div>
         ) : (
-          <div className="u-text-slate-400 u-fs-85 u-mb-40">No speaker currently at the podium.</div>
+          <div className="u-text-slate-400 u-fs-85 u-mb-50">No speaker currently at the podium.</div>
         )}
         {(board?.waiting_speakers || []).length > 0 && (
-          <div className="u-display-flex u-gap-45 u-wrap-wrap u-fs-80 u-text-slate-300">
+          <div className="u-display-flex u-gap-50 u-wrap-wrap u-fs-80 u-text-slate-300">
             <span className="u-text-slate-400">Up next:</span>
             {board.waiting_speakers.slice(0, 6).map((s, i) => (
-              <span key={s.id} className="u-bg-slate-900 u-p-p2rem-p5rem u-border-1px-solid-slate-700">
+              <span key={s.id} className="u-bg-slate-900 u-p-p25rem-p5rem u-border-1px-solid-slate-700">
                 {i + 1}. {s.speaker_name}
               </span>
             ))}

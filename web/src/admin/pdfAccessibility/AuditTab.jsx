@@ -31,10 +31,10 @@ export default function AuditTab(props) {
       <div className="between u-gap-75 u-wrap-wrap u-mb-75">
         <div>
           <h2 className="u-m-0">Stored PDF Accessibility Audit</h2>
-          <p className="muted u-m-p2rem-0-0 u-fs-85">
+          <p className="muted u-m-p25rem-0-0 u-fs-85">
             The files most likely to affect residents come first.
           </p>
-          <p className="muted u-m-p2rem-0-0 u-fs-85">
+          <p className="muted u-m-p25rem-0-0 u-fs-85">
             Not listed: packets, minutes and code book PDFs that DocketHall makes itself, and notice files linked from other websites.
           </p>
         </div>

@@ -145,7 +145,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   return (
     <>
     <form
-      className="u-mt-50 u-p-60 u-bg-slate-50 u-border-1px-solid-slate-300"
+      className="u-mt-50 u-p-50 u-bg-slate-50 u-border-1px-solid-slate-300"
       onFocus={ensureTemplates}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -210,7 +210,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
         <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}) (required)</label>
         <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
-      <div className="actions u-wrap-wrap u-gap-40">
+      <div className="actions u-wrap-wrap u-gap-50">
         <BusyButton type="submit" className="btn sm primary" busy={busy}>
           {busy ? 'Generating PDF…' : 'Generate & Attach PDF'}
         </BusyButton>
@@ -223,7 +223,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
           Save as New Template
         </button>
       </div>
-      {tplMsg && <div role="status" className="ok-msg u-mt-40">{tplMsg}</div>}
+      {tplMsg && <div role="status" className="ok-msg u-mt-50">{tplMsg}</div>}
       <FormError error={err} fields={{ doc_kind: `tpl-sel-${item.id}`, doc_number: `tpl-num-${item.id}`, title: `tpl-title-${item.id}`, body: `tpl-body-${item.id}`, body_template: `tpl-body-${item.id}`, effective_date: `tpl-date-${item.id}` }} />
     </form>
     {confirmDialog}
@@ -261,7 +261,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
 
   return (
     <form
-      className="u-mt-50 u-p-60 u-bg-green-50 u-border-1px-solid-green-200"
+      className="u-mt-50 u-p-50 u-bg-green-50 u-border-1px-solid-green-200"
       onFocus={ensureChapters}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -325,7 +325,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
         <span id={`agendaitemforms-adopted-hint-${item.id}`} className="muted u-fs-80">Required for a new section. Leave blank to keep the text of an existing section.</span>
       </div>
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Adopt &amp; Tag City Code</BusyButton>
-      {statusMsg && <div role="status" className="ok-msg u-mt-40">{statusMsg}</div>}
+      {statusMsg && <div role="status" className="ok-msg u-mt-50">{statusMsg}</div>}
       <FormError error={err} fields={{ chapter_id: `agendaitemforms-code-chapter-${item.id}`, section_number: `agendaitemforms-section-number-${item.id}`, ordinance_number: `agendaitemforms-ordinance-number-${item.id}`, section_title: `agendaitemforms-code-section-title-${item.id}`, effective_date: `agendaitemforms-effective-date-${item.id}`, body: `agendaitemforms-adopted-code-text-${item.id}` }} />
     </form>
   );
@@ -347,7 +347,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
 
   return (
     <form
-      className="u-mt-50 u-p-60 u-bg-blue-50 u-border-1px-solid-blue-200"
+      className="u-mt-50 u-p-50 u-bg-blue-50 u-border-1px-solid-blue-200"
       onSubmit={async (e) => {
         e.preventDefault();
         setErr('');
@@ -413,7 +413,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
         </div>
       </div>
       <div className="row u-justify-space-between u-items-center u-gap-50">
-        <label className="u-display-inline-flex u-items-center u-gap-40 u-fs-85 u-cursor-pointer">
+        <label className="u-display-inline-flex u-items-center u-gap-50 u-fs-85 u-cursor-pointer">
           <input
             type="checkbox"
             checked={isPublic}
@@ -431,7 +431,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
           {busy ? 'Archiving…' : 'Archive to Public Records'}
         </BusyButton>
       </div>
-      {statusMsg && <div role="status" className="ok-msg u-mt-40">{statusMsg}</div>}
+      {statusMsg && <div role="status" className="ok-msg u-mt-50">{statusMsg}</div>}
       <FormError error={err} fields={{ category: `agendaitemforms-record-category-${item.id}`, doc_number: `agendaitemforms-document-number-${item.id}`, title: `agendaitemforms-record-title-${item.id}`, counterparty: `agendaitemforms-counterparty-vendor-optional-${item.id}`, effective_date: `agendaitemforms-effective-date-2-${item.id}`, expiration_date: `agendaitemforms-expiration-date-optional-${item.id}` }} />
     </form>
   );

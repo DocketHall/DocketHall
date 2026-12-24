@@ -70,12 +70,12 @@ export default function ContactsTab({ vm }) {
               <label htmlFor="dir-notes">Notes</label>
               <input id="dir-notes" maxLength={2000} value={contactForm.notes} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, notes: value })); }} />
             </div>
-            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
-              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
+              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={contactForm.is_elected} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_elected: checked })); }} />
                 <span>Elected Official (City Council / Mayor)</span>
               </label>
-              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={contactForm.is_public} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
@@ -109,7 +109,7 @@ export default function ContactsTab({ vm }) {
                 <tr key={c.id}>
                   <td>
                     <strong>{c.name}</strong>
-                    {c.is_elected && <span className="badge neutral u-ml-40">Council / Elected</span>}
+                    {c.is_elected && <span className="badge neutral u-ml-50">Council / Elected</span>}
                     {c.title_role && <div className="muted u-fs-80">{c.title_role}</div>}
                   </td>
                   <td>{c.department || '—'}</td>

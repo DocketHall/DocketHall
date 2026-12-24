@@ -27,7 +27,7 @@ export function ManageHeading({ tab, novOn, headingRef }) {
             ? 'Assets & Preventive Maintenance'
             : 'Complaint Queue & Investigations'}
       </h1>
-      <p className="muted u-m-4px-0-0">
+      <p className="muted u-m-p25rem-0-0">
         {tab === 'work_orders'
           ? 'Assign, schedule, and track 311 maintenance and field work orders.'
           : tab === 'assets'

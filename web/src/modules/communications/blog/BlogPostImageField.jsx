@@ -34,7 +34,7 @@ export default function BlogPostImageField({
         onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
       />
       {editingPostObj?.has_image && (
-        <div className="u-display-flex u-items-center u-gap-50 u-mt-35">
+        <div className="u-display-flex u-items-center u-gap-50 u-mt-25">
           <img
             src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
             alt={editingPostObj.image_alt || ''}

@@ -59,7 +59,7 @@ export default function WorkOrderDialog({
         <ModalHeader id="edit-wo-title" onClose={closeUnlessSaving}>Edit Work Order — {editingWo.work_order_number}</ModalHeader>
         <form
           onSubmit={handleSave}
-          className="u-display-grid u-gap-70"
+          className="u-display-grid u-gap-75"
         >
           <div className="row">
             <div className="field u-grow u-minw-160px">

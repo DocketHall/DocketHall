@@ -91,7 +91,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             className="u-w-full u-pl-215"
           />
         </div>
-        <BusyButton type="submit" className="btn primary u-display-inline-flex u-items-center u-gap-35" busy={busy}>
+        <BusyButton type="submit" className="btn primary u-display-inline-flex u-items-center u-gap-25" busy={busy}>
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -137,7 +137,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
           {results.length === 0 ? (
             <p className="muted u-m-0">No matching public items found for &ldquo;{searched}&rdquo;.</p>
           ) : (
-            <div className="u-display-flex u-dir-column u-gap-40 u-maxh-340px u-overflow-y-auto">
+            <div className="u-display-flex u-dir-column u-gap-50 u-maxh-340px u-overflow-y-auto">
               {results.map((item, idx) => (
                 <button
                   key={`${item.module_id}-${idx}`}
@@ -149,9 +149,9 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                       onSelectTab(item.tab, item.slug || '');
                     }
                   }}
-                  className="u-display-flex u-items-center u-justify-space-between u-gap-75 u-w-full u-text-align-left u-p-p5rem-p65rem u-border-1px-solid-border-interactive u-bg-slate-50 u-cursor-pointer"
+                  className="u-display-flex u-items-center u-justify-space-between u-gap-75 u-w-full u-text-align-left u-p-p5rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-cursor-pointer"
                 >
-                  <div className="u-display-flex u-items-center u-gap-60 u-minw-0">
+                  <div className="u-display-flex u-items-center u-gap-50 u-minw-0">
                     <ServiceIcon id={item.module_id} size={16} badge />
                     <div className="u-minw-0">
                       <div className="u-fw-600 u-fs-90 u-text-slate-900">{item.title}</div>

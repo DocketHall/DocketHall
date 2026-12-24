@@ -38,13 +38,13 @@ export default function RecordsList({ list, pg, selected, openDetail }) {
         <DataTable aria-label="Public records and contracts" className="u-w-full u-border-collapse-collapse">
           <thead>
             <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
-              <th scope="col" className="u-cell">Doc #</th>
-              <th scope="col" className="u-cell">Title</th>
-              {!selected && <th scope="col" className="u-cell">Category</th>}
-              {!selected && <th scope="col" className="u-cell">Counterparty</th>}
-              <th scope="col" className="u-cell">Expires</th>
-              <th scope="col" className="u-cell">Status</th>
-              {!selected && <th scope="col" className="u-cell">Files</th>}
+              <th scope="col" className="u-p-p5rem-p5rem">Doc #</th>
+              <th scope="col" className="u-p-p5rem-p5rem">Title</th>
+              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Category</th>}
+              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Counterparty</th>}
+              <th scope="col" className="u-p-p5rem-p5rem">Expires</th>
+              <th scope="col" className="u-p-p5rem-p5rem">Status</th>
+              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Files</th>}
             </tr>
           </thead>
           <tbody>

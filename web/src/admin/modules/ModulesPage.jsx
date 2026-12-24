@@ -161,12 +161,12 @@ export default function ModulesPage({ onModulesChanged }) {
             {presets.map(p => (
               <div
                 key={p.id}
-                className="u-border-1px-solid-slate-200 u-radius-8px u-p-85 u-display-flex u-dir-column u-justify-space-between u-gap-60"
+                className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-display-flex u-dir-column u-justify-space-between u-gap-50"
               >
                 <div>
                   <div className="u-fw-700 u-mb-25">{p.label}</div>
                   <div className="muted u-fs-85 u-leading-1p4">{p.description}</div>
-                  <div className="muted u-fs-80 u-mt-40">
+                  <div className="muted u-fs-80 u-mt-50">
                     {p.enabled_modules.length} modules active
                   </div>
                 </div>
@@ -209,7 +209,7 @@ export default function ModulesPage({ onModulesChanged }) {
                 <React.Fragment key={m.id}>
                   <tr>
                     <td data-label="Module">
-                      <div className="u-display-flex u-items-center u-gap-60">
+                      <div className="u-display-flex u-items-center u-gap-50">
                         <ServiceIcon id={m.id} size={18} badge />
                         <div>
                           <strong>{m.name}</strong>
@@ -253,14 +253,14 @@ export default function ModulesPage({ onModulesChanged }) {
                   {isOpen && feats.length > 0 && (
                     <tr>
                       <td colSpan={5} className="u-bg-slate-50 u-p-p75rem-1rem">
-                        <div className="u-fw-600 u-fs-85 u-mb-45">
+                        <div className="u-fw-600 u-fs-85 u-mb-50">
                           {m.name} Capabilities {!m.enabled && <span className="muted">(module currently disabled)</span>}
                         </div>
                         <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-250px-1fr u-gap-50">
                           {feats.map(f => (
                             <label
                               key={f.key}
-                              className="u-display-flex u-items-flex-start u-gap-50 u-bg-white u-border-1px-solid-slate-200 u-radius-6px u-p-p5rem-p65rem u-cursor-pointer"
+                              className="u-display-flex u-items-flex-start u-gap-50 u-bg-white u-border-1px-solid-slate-200 u-radius-6px u-p-p5rem-p75rem u-cursor-pointer"
                             >
                               <input
                                 type="checkbox"
@@ -268,7 +268,7 @@ export default function ModulesPage({ onModulesChanged }) {
                                 checked={!!f.enabled}
                                 disabled={busyIds.has(`${m.id}:${f.key}`)}
                                 onChange={() => handleFeatureToggle(m, f)}
-                                className="u-w-auto u-mt-20"
+                                className="u-w-auto u-mt-25"
                               />
                               <div>
                                 <div className="u-fw-600 u-fs-85">{f.label}</div>

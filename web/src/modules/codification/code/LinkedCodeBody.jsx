@@ -81,7 +81,7 @@ export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSec
               key={`img-${idx}`}
               src={m[2].trim()}
               alt={m[1].trim()}
-              className="u-maxw-100pct u-maxh-480px u-border-1px-solid-slate-300 u-block u-m-0p5rem-0"
+              className="u-maxw-100pct u-maxh-480px u-border-1px-solid-slate-300 u-block u-m-p5rem-0"
             />
           );
         }

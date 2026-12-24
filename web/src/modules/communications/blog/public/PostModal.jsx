@@ -97,8 +97,8 @@ export default function PostModal({
               onChange={(next) => setPostModal((m) => ({ ...m, body: next }))}
             />
           </div>
-          <div className="u-display-flex u-gap-110 u-wrap-wrap u-mb-85">
-            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+          <div className="u-display-flex u-gap-100 u-wrap-wrap u-mb-75">
+            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -107,7 +107,7 @@ export default function PostModal({
               />
               <span>{postModal.goLiveLabel || 'Publish Immediately'}</span>
             </label>
-            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -116,7 +116,7 @@ export default function PostModal({
               />
               <span>Featured</span>
             </label>
-            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -125,7 +125,7 @@ export default function PostModal({
               />
               <span>Include in RSS</span>
             </label>
-            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -136,7 +136,7 @@ export default function PostModal({
               <span>Notify Subscribers</span>
             </label>
           </div>
-          {modalErr && <div className="error-msg u-mb-65" role="alert">{modalErr}</div>}
+          {modalErr && <div className="error-msg u-mb-75" role="alert">{modalErr}</div>}
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={modalBusy}>
               {modalBusy ? 'Saving…' : 'Save Post'}

@@ -179,7 +179,7 @@ export default function CivicAppLauncher({
             <>
               <hr className="civic-launcher-divider" />
               <div className="civic-launcher-section-label">City Links</div>
-              <div className="u-display-flex u-dir-column u-gap-20">
+              <div className="u-display-flex u-dir-column u-gap-25">
                 {ecosystemLinks.map((lnk) => (
                   <a
                     key={lnk.href}

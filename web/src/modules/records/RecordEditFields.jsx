@@ -21,7 +21,7 @@ import { CATEGORIES, STATUSES } from './recordFields.js';
 export default function RecordEditFields({ editForm, setEditForm, canManage }) {
   return (
     <>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-8px">
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-50">
         <label>
           <div className="muted u-fs-75">Doc #</div>
           <input
@@ -142,7 +142,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
         />
       </label>
-      <label className="u-display-flex u-items-center u-gap-8px u-cursor-pointer">
+      <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
         <input
           type="checkbox"
           className="u-w-auto u-shrink-0"
@@ -153,7 +153,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
         <span>Publicly visible</span>
       </label>
-      <label className="u-display-flex u-items-center u-gap-8px u-cursor-pointer">
+      <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
         <input
           type="checkbox"
           className="u-w-auto u-shrink-0"

@@ -28,7 +28,7 @@ export default function O365Tab({ o365, reload }) {
       <div className="between u-mb-75">
         <div>
           <h2 className="u-m-0">Microsoft 365 / Entra ID SSO (Optional)</h2>
-          <p className="muted u-m-4px-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Allow staff and council members to sign in with their municipal Microsoft 365 account via OpenID Connect.
           </p>
         </div>
@@ -37,7 +37,7 @@ export default function O365Tab({ o365, reload }) {
         </span>
       </div>
       {o365Cfg?.redirect_uri && (
-        <div className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-65 u-mb-90 u-fs-85">
+        <div className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-mb-100 u-fs-85">
           <strong>Azure Redirect URI:</strong> <code>{o365Cfg.redirect_uri}</code>
         </div>
       )}

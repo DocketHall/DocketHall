@@ -21,11 +21,11 @@ import React from 'react';
 export default function ImportProblems({ failed = [], warnings = [] }) {
   if (!failed.length && !warnings.length) return null;
   return (
-    <div role="alert" className="error-msg u-mt-65 u-mb-65 u-maxh-260px u-overflow-y-auto">
+    <div role="alert" className="error-msg u-mt-75 u-mb-75 u-maxh-260px u-overflow-y-auto">
       {failed.length > 0 && (
         <>
           <strong>{failed.length} could not be processed:</strong>
-          <ul className="u-m-p25rem-0-p5rem u-pl-120">
+          <ul className="u-m-p25rem-0-p5rem u-pl-125">
             {failed.map((f, i) => (
               <li key={i}>{[f.section_number || f.filename || f.url, f.error].filter(Boolean).join(': ')}</li>
             ))}
@@ -35,7 +35,7 @@ export default function ImportProblems({ failed = [], warnings = [] }) {
       {warnings.length > 0 && (
         <>
           <strong>Please check:</strong>
-          <ul className="u-m-p25rem-0-0 u-pl-120">
+          <ul className="u-m-p25rem-0-0 u-pl-125">
             {warnings.map((w, i) => <li key={i}>{w}</li>)}
           </ul>
         </>

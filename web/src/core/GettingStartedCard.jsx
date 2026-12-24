@@ -370,7 +370,7 @@ export default function GettingStartedCard({ section: page, onNavigate, userRole
       {open && (
       <div id={bodyId} className="quick-start-body">
       <p className="muted u-m-0-0-p5rem u-fs-85">{guide.subtitle}</p>
-      <ol className="u-m-0 u-pl-125 u-display-grid u-gap-35 u-fs-90">
+      <ol className="u-m-0 u-pl-125 u-display-grid u-gap-25 u-fs-90">
         {guide.steps.map((s, idx) => (
           <li key={idx}>
             <strong>{s.bold}</strong> {s.text}

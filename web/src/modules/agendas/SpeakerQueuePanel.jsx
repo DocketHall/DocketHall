@@ -90,15 +90,15 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   }
 
   return (
-    <div className="u-mt-75 u-pt-65 u-border-top-1px-solid-slate-200">
-      <div className="between u-mb-45">
+    <div className="u-mt-75 u-pt-75 u-border-top-1px-solid-slate-200">
+      <div className="between u-mb-50">
         <strong className="u-fs-90">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
         <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
       </div>
 
       {loadErr && <LoadError message={`Speaker queue: ${loadErr}`} onRetry={loadSpeakers} />}
       {speakers.length > 0 && (
-        <div className="u-display-grid u-gap-35 u-maxh-200px u-overflow-y-auto u-mb-55">
+        <div className="u-display-grid u-gap-25 u-maxh-200px u-overflow-y-auto u-mb-50">
           {speakers.map((s) => (
             <div
               key={s.id}
@@ -117,7 +117,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
               <div>
                 <strong>#{s.queue_order} {s.speaker_name}</strong>
                 {s.item_title ? <span className="muted"> · {s.item_title}</span> : null}
-                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} u-ml-35`}>
+                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} u-ml-25`}>
                   {s.status}
                 </span>
                 {(s.organization || s.topic_note) && (
@@ -148,7 +148,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
         </div>
       )}
 
-      <form onSubmit={addWalkin} className="row u-gap-40 u-wrap-wrap">
+      <form onSubmit={addWalkin} className="row u-gap-50 u-wrap-wrap">
         <label className="labelled-field">
           <span>Add walk-in speaker</span>
           <input aria-label="Add walk-in speaker"

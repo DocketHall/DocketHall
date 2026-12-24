@@ -27,7 +27,7 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }) {
   } = form;
   return (
     <div className="card">
-      <div className="between u-mb-65">
+      <div className="between u-mb-75">
         <h2 className="u-m-0">New Agenda</h2>
         <button type="button" className="link-btn u-fs-85" onClick={() => onNavigate('#preferences-agenda')}>
           Manage Boards &amp; Templates <span aria-hidden="true">&rarr;</span>

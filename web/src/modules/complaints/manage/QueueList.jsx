@@ -38,11 +38,11 @@ export default function QueueList({ queue, pg, selected, openCase }) {
         <DataTable aria-label="Complaints and code enforcement cases" className="u-w-full u-border-collapse-collapse">
           <thead>
             <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
-              <th scope="col" className="u-cell">#</th>
-              {!selected && <th scope="col" className="u-cell">Received</th>}
-              <th scope="col" className="u-cell">Property</th>
-              {!selected && <th scope="col" className="u-cell">Ordinance</th>}
-              <th scope="col" className="u-cell">Status</th>
+              <th scope="col" className="u-p-p5rem-p5rem">#</th>
+              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Received</th>}
+              <th scope="col" className="u-p-p5rem-p5rem">Property</th>
+              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Ordinance</th>}
+              <th scope="col" className="u-p-p5rem-p5rem">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -56,15 +56,15 @@ export default function QueueList({ queue, pg, selected, openCase }) {
                   background: selected?.id === c.id ? 'var(--cd-blue-50)' : 'transparent',
                 }}
               >
-                <td className="u-cell u-white-space-nowrap u-fw-500">
+                <td className="u-p-p5rem-p5rem u-white-space-nowrap u-fw-500">
                   <button type="button" className="link-btn" data-focus-key={`complaint-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); openCase(c); }}>
                     {c.complaint_number}
                   </button>
                 </td>
-                {!selected && <td className="u-cell u-white-space-nowrap">{formatLocalDate(c.created_at)}</td>}
-                <td className="u-cell">{c.subject_property_address || '—'}</td>
-                {!selected && <td className="u-cell">{c.ordinance_section || '—'}</td>}
-                <td className="u-cell"><ComplaintStatusBadge status={c.status} /></td>
+                {!selected && <td className="u-p-p5rem-p5rem u-white-space-nowrap">{formatLocalDate(c.created_at)}</td>}
+                <td className="u-p-p5rem-p5rem">{c.subject_property_address || '—'}</td>
+                {!selected && <td className="u-p-p5rem-p5rem">{c.ordinance_section || '—'}</td>}
+                <td className="u-p-p5rem-p5rem"><ComplaintStatusBadge status={c.status} /></td>
               </tr>
             ))}
           </tbody>

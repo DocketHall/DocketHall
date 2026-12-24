@@ -36,9 +36,9 @@ export default function HomeServiceCards({ form, setForm, setField }) {
   const cards = [...SERVICE_CARDS, ...pages];
   return (
     <>
-    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-mb-35">
+    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-mb-25">
       <h2 className="u-m-0 u-fs-90">Public Home Page Service Cards</h2>
-      <div className="u-display-flex u-gap-40">
+      <div className="u-display-flex u-gap-50">
         <button
           type="button"
           className="btn sm"
@@ -58,11 +58,11 @@ export default function HomeServiceCards({ form, setForm, setField }) {
     <p className="muted u-mt-0 u-fs-85">
       Choose which service cards and tabs are visible on the public home page. Unchecking a card hides it from residents while keeping staff tools active.
     </p>
-    <div className="u-display-grid u-cols-repeat-auto-fill-minmax-220px-1fr u-gap-p45rem-p85rem u-mb-100">
+    <div className="u-display-grid u-cols-repeat-auto-fill-minmax-220px-1fr u-gap-p5rem-p75rem u-mb-100">
       {cards.map(([id, label]) => {
         const isVisible = !form.home_hidden_cards.includes(id);
         return (
-          <label key={id} className="u-display-inline-flex u-items-center u-gap-45 u-cursor-pointer u-fs-90">
+          <label key={id} className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
             <input
               type="checkbox"
               className="u-w-auto u-shrink-0"

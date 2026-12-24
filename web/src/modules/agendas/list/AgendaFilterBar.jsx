@@ -25,7 +25,7 @@ export default function AgendaFilterBar({ filters, agendas, categories }) {
   } = filters;
   return (
     <>
-      <div className="actions u-mb-85 u-wrap-wrap" role="group" aria-label="Agenda status filter">
+      <div className="actions u-mb-75 u-wrap-wrap" role="group" aria-label="Agenda status filter">
         <button type="button" aria-pressed={stageFilter === 'all'} className={`category-chip${stageFilter === 'all' ? ' active' : ''}`} onClick={() => setStageFilter('all')}>
           All ({agendas.length})
         </button>

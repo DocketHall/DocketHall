@@ -165,7 +165,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
       <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
           <h1 className="u-m-0">Rental &amp; Fire Compliance</h1>
-          <p className="muted u-m-p2rem-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Track recurring Rental Housing, Short-Term Rental (STR), Commercial Fire, and Backflow/FOG inspection cycles with automatic next-due dates and Compliance Certificates.
           </p>
         </div>
@@ -356,7 +356,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                   <td>
                     <div><strong>{p.property_address}</strong> ({p.unit_count} unit{p.unit_count === 1 ? '' : 's'})</div>
                     <span className="badge neutral">{p.program_type}</span>
-                    {p.parcel_id && <span className="muted u-fs-80 u-ml-40">Parcel {p.parcel_id}</span>}
+                    {p.parcel_id && <span className="muted u-fs-80 u-ml-50">Parcel {p.parcel_id}</span>}
                   </td>
                   <td className="u-fs-85">
                     <div>{p.owner_name || '—'}</div>

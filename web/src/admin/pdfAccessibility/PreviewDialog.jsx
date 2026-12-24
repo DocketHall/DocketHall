@@ -29,39 +29,39 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
   return (
     <>
       {previewTarget && (
-        <p className="u-m-0-0-p65rem u-fs-85">
+        <p className="u-m-0-0-p75rem u-fs-85">
           {htmlPreview.saved
             ? (companion?.status === 'approved' ? 'This is the published web version.' : 'This is the saved web version. Residents see it once it is approved.')
             : `This is a new conversion and is not saved.${companion ? ' The saved version has not changed.' : ''}`}
         </p>
       )}
       {htmlPreview.saved && companion?.status === 'stale' && (
-        <div className="error-msg u-mb-65" role="alert">
+        <div className="error-msg u-mb-75" role="alert">
           {companion.repaired_source_sha256
             ? 'The PDF was fixed after this version was saved, but its content is the same. Select Edit, check the text, save it for the new file, then approve it.'
             : 'The PDF changed after this version was saved, so it cannot be approved. Convert the PDF again and review the result.'}
         </div>
       )}
       {htmlPreview.saved && companion?.status === 'draft' && companion.is_unedited_conversion && (
-        <div className="error-msg u-mb-65" role="note">
+        <div className="error-msg u-mb-75" role="note">
           Nobody has edited this automatic conversion, so it cannot be approved. Select Edit, correct it against the PDF, and save it.
         </div>
       )}
       {htmlPreview.warnings?.length > 0 && (
-        <div className="error-msg u-mb-65" role="alert">
+        <div className="error-msg u-mb-75" role="alert">
           {htmlPreview.warnings.map((w, i) => <div key={i}>{w}</div>)}
         </div>
       )}
 
-      <p role="note" className="u-mb-65 u-fs-80">
+      <p role="note" className="u-mb-75 u-fs-80">
         <strong>Automated conversion:</strong> a tagged PDF keeps its headings, lists, tables and described images. An untagged or scanned PDF becomes plain text. Compare with the PDF and correct the result before publishing.
       </p>
 
       {riskTokens.length > 0 && (
-        <div className="u-mb-65 u-p-p45rem-p65rem u-bg-amber-50 u-border-1px-solid-amber-200 u-fs-80">
+        <div className="u-mb-75 u-p-p5rem-p75rem u-bg-amber-50 u-border-1px-solid-amber-200 u-fs-80">
           <strong>Verify risky values (amounts/dates):</strong>{' '}
           {riskTokens.map((tok, i) => (
-            <code key={i} className="u-mr-35 u-bg-amber-100 u-p-p05rem-p25rem u-radius-4px">{tok}</code>
+            <code key={i} className="u-mr-25 u-bg-amber-100 u-p-0-p25rem u-radius-4px">{tok}</code>
           ))}
         </div>
       )}
@@ -74,9 +74,9 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
 function Unconverted({ gaps }) {
   if (!gaps?.length) return null;
   return (
-    <div className="u-mb-65 u-fs-85">
+    <div className="u-mb-75 u-fs-85">
       <strong>Not converted. Add what matters to the text:</strong>
-      <ul className="u-m-p2rem-0-0-1p2rem">{gaps.map((g) => <li key={g.id}>{g.message}</li>)}</ul>
+      <ul className="u-m-p25rem-0-0-1p25rem">{gaps.map((g) => <li key={g.id}>{g.message}</li>)}</ul>
     </div>
   );
 }

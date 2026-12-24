@@ -160,14 +160,14 @@ export default function UtilityAccountsTab() {
       />
       <div className="card u-p-100">
         {showNew && (
-          <form onSubmit={handleCreate} className="u-p-85 u-bg-slate-50 u-border-1px-solid-border u-mb-100">
+          <form onSubmit={handleCreate} className="u-p-75 u-bg-slate-50 u-border-1px-solid-border u-mb-100">
             <FormError error={createError} />
-            <div className="row u-mb-55">
+            <div className="row u-mb-50">
               <label className="field u-grow"><span>Account # *</span><input name="account_number" required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
               <label className="field u-grow"><span>Customer / Resident Name *</span><input name="customer_name" required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
               <label className="field u-grow"><span>Email</span><input name="customer_email" type="email" autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
             </div>
-            <div className="row u-mb-55">
+            <div className="row u-mb-50">
               <label className="field u-flex-2"><span>Service Address *</span><input name="service_address" required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>
               <label className="field u-grow"><span>Water Meter ID</span><input name="meter_id" value={form.meter_id} onChange={(e) => setForm({ ...form, meter_id: e.target.value })} /></label>
               <label className="field u-grow"><span>Parcel ID</span><input name="parcel_id" value={form.parcel_id} onChange={(e) => setForm({ ...form, parcel_id: e.target.value })} /></label>
@@ -278,7 +278,7 @@ export default function UtilityAccountsTab() {
           <p className="muted u-fs-85">
             Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance {formatMoney(Number(transferSource.previous_balance || 0))}) and opens a new active account for the incoming resident.
           </p>
-          <div className="row u-mb-60">
+          <div className="row u-mb-50">
             <label className="field u-grow"><span>New Resident Name *</span><input name="new_customer_name" required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
             <label className="field u-grow"><span>New Resident Email</span><input name="new_customer_email" type="email" autoComplete="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
             <label className="field u-grow"><span>New Account # (optional)</span><input name="new_account_number" value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>

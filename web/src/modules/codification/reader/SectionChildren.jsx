@@ -33,7 +33,7 @@ function ChildItem({ node: chNode, parent: activeSection, openSection }) {
         })
       }
     >
-      <div className="u-display-flex u-justify-space-between u-items-baseline u-gap-8px">
+      <div className="u-display-flex u-justify-space-between u-items-baseline u-gap-50">
         <strong className="u-text-primary">
           {formatNodePrefix(chNode)} — {chNode.title}
         </strong>
@@ -44,7 +44,7 @@ function ChildItem({ node: chNode, parent: activeSection, openSection }) {
         )}
       </div>
       {(chNode.summary || chNode.body) && (
-        <div className="muted u-fs-85 u-mt-3px">
+        <div className="muted u-fs-85 u-mt-25">
           {(chNode.summary || chNode.body).replace(/\s+/g, ' ').slice(0, 150)}
           {(chNode.summary || chNode.body).length > 150 ? '…' : ''}
         </div>
@@ -67,7 +67,7 @@ export default function SectionChildren({
 }) {
   return (
     <div style={{ marginTop: activeSection.body ? '1.15rem' : 0 }}>
-      <div className="between u-mb-65">
+      <div className="between u-mb-75">
         <h2 className="u-m-0 u-fs-110">
           Subsections in {activeSection.section_number} ({activeSection.children.length})
         </h2>
@@ -88,7 +88,7 @@ export default function SectionChildren({
           ))}
         </div>
       ) : (
-        <div className="u-display-grid u-gap-135 u-mt-75">
+        <div className="u-display-grid u-gap-125 u-mt-75">
           {activeSection.children.map((chNode) =>
             renderContinuousSection(
               chNode,

@@ -24,7 +24,7 @@ export default function QuickUploadForm({ fieldId, picker }) {
   } = picker;
   return (
     <form onSubmit={handleQuickUpload} className="u-p-75 u-bg-xf8fafc u-border-1px-solid-xe2e8f0">
-      <strong className="u-block u-mb-40 u-fs-90">Or Upload a New Photo to Gallery</strong>
+      <strong className="u-block u-mb-50 u-fs-90">Or Upload a New Photo to Gallery</strong>
       <div className="row">
         <div className="field u-grow">
           <label htmlFor={`${fieldId}-gal-alb`}>Album</label>
@@ -53,7 +53,7 @@ export default function QuickUploadForm({ fieldId, picker }) {
           onChange={(e) => setQuickAlt(e.target.value)}
         />
       </div>
-      {quickErr && <div role="alert" className="u-text-xb91c1c u-fs-80 u-mb-40">{quickErr}</div>}
+      {quickErr && <div role="alert" className="u-text-xb91c1c u-fs-80 u-mb-50">{quickErr}</div>}
       <button type="submit" className="btn sm primary" disabled={quickBusy}>
         {quickBusy ? 'Uploading…' : 'Upload & Insert'}
       </button>

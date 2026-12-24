@@ -142,7 +142,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   usePageTitle(selected ? selected.title : { repository: 'Repository', foia: 'FOIA Requests', add: 'New Record', notifications: 'Notifications' }[tab]);
 
   return (
-    <div ref={keepRef} className="u-display-flex u-dir-column u-gap-16px">
+    <div ref={keepRef} className="u-display-flex u-dir-column u-gap-100">
       <RecordsHeader tab={tab} setTab={setTab} foiaOn={foiaOn} canManage={canManage} items={items} hasMore={list.hasMore} />
 
       {tab === 'foia' && (

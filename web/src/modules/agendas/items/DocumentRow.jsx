@@ -80,7 +80,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
     >
       <div>
         <span
-          className="drag-handle u-fs-90 u-mr-30"
+          className="drag-handle u-fs-90 u-mr-25"
           aria-hidden="true"
           title="Drag to reorder document"
           onMouseDown={() => { const el = document.getElementById(liId); if (el) el.draggable = true; }}

@@ -43,7 +43,7 @@ export default function LateFeeForm({ fixedBillType, ledger, tools }) {
       <label htmlFor="late-fee-flat">Overdue Late Fee ($)<RequiredMark /></label>
       <input id="late-fee-flat" required value={lateFeeFlat} onChange={e => setLateFeeFlat(e.target.value)} />
     </div>
-    <label className="u-display-inline-flex u-items-center u-gap-35 u-pb-45">
+    <label className="u-display-inline-flex u-items-center u-gap-25 u-pb-50">
       <input type="checkbox" checked={lateFeeEmails} onChange={e => setLateFeeEmails(e.target.checked)} />
       Email past-due notices
     </label>

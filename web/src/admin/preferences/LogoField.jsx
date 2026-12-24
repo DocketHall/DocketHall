@@ -36,7 +36,7 @@ export default function LogoField({ images }) {
           alt="City Logo"
           src={`/api/branding/logo?t=${logoVer}`}
           onError={() => setLogoLoadErr(true)}
-          className="u-maxh-72px u-maxw-220px u-border-1px-solid-steel-line-strong u-radius-4px u-p-4px u-bg-white"
+          className="u-maxh-72px u-maxw-220px u-border-1px-solid-steel-line-strong u-radius-4px u-p-25 u-bg-white"
         />
       )}
       <LiveStatus className="muted u-fs-85">

@@ -59,9 +59,9 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
         Drag &amp; drop supporting documents here (tagged as &ldquo;{docCategory}&rdquo;)
       </div>
       {queuedDocs.length > 0 && (
-        <div className="u-display-flex u-wrap-wrap u-gap-40">
+        <div className="u-display-flex u-wrap-wrap u-gap-50">
           {queuedDocs.map((q, idx) => (
-            <span key={`${q.file.name}-${idx}`} className="badge neutral u-display-inline-flex u-items-center u-gap-35">
+            <span key={`${q.file.name}-${idx}`} className="badge neutral u-display-inline-flex u-items-center u-gap-25">
               <span>[{q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
               <button
                 type="button"

@@ -103,7 +103,7 @@ export default function UtilityDelinquencyTab({ settings }) {
           <div className="between u-wrap-wrap u-gap-75">
             <div>
               <h2 className="u-m-0">Late-Fee Aging</h2>
-              <p className="muted u-m-p2rem-0-0 u-fs-85">
+              <p className="muted u-m-p25rem-0-0 u-fs-85">
                 City Rule: {settings ? lateFeeRule(settings) : '—'}
                 {Number(settings?.late_fee_grace_days || 0) > 0 ? ` (${settings.late_fee_grace_days}-day grace period)` : ''}.
               </p>
@@ -119,14 +119,14 @@ export default function UtilityDelinquencyTab({ settings }) {
         <div className="between u-mb-75 u-wrap-wrap u-gap-75">
           <div>
             <h2 className="u-m-0">Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
-            <p className="muted u-m-p2rem-0-0 u-fs-85">
+            <p className="muted u-m-p25rem-0-0 u-fs-85">
               Unpaid utility balances over {settings ? `${formatMoney(Number(settings.tax_cert_min_balance || 0))}` : 'the minimum set by the city'}
               {settings?.tax_cert_county_name ? ` for ${settings.tax_cert_county_name}` : ''}.
               {Number(settings?.tax_cert_admin_fee || 0) > 0 ? ` Includes ${formatMoney(Number(settings.tax_cert_admin_fee))} admin fee per account.` : ''}
             </p>
           </div>
           <div className="actions u-items-center">
-            <label className="u-display-flex u-items-center u-gap-35 u-fs-85">
+            <label className="u-display-flex u-items-center u-gap-25 u-fs-85">
               <span>Tax Year</span>
               <input type="number" className="u-w-90px" value={year} onChange={(e) => setYear(e.target.value)} />
             </label>

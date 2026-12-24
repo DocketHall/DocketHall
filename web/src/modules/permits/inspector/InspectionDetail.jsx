@@ -28,7 +28,7 @@ export default function InspectionDetail({ vm }) {
     <div className="card u-display-grid u-cols-minmax-0-1fr u-gap-100" data-no-unsaved>
       <div className="between u-wrap-wrap u-gap-50">
         <div>
-          <button type="button" className="btn sm u-mb-40" onClick={() => setSelectedId(null)}>
+          <button type="button" className="btn sm u-mb-50" onClick={() => setSelectedId(null)}>
             <span aria-hidden="true">←</span> Back to Queue
           </button>
           <h2 ref={headingRef} tabIndex={-1} className="u-m-0">{activeIns.inspection_type}</h2>
@@ -44,7 +44,7 @@ export default function InspectionDetail({ vm }) {
           <FieldPhotos busy={busy} handlePhotoCapture={handlePhotoCapture} activePhotos={activePhotos} removePhoto={removePhoto} />
 
       <div>
-        <label htmlFor="field-notes" className="u-fw-600 u-block u-mb-30">
+        <label htmlFor="field-notes" className="u-fw-600 u-block u-mb-25">
           Field Notes &amp; Corrections
         </label>
         <textarea
@@ -73,9 +73,9 @@ export default function InspectionDetail({ vm }) {
       </div>
 
       <FormError error={formError} />
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-flex-end u-border-top-1px-solid-slate-200 u-pt-85">
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-flex-end u-border-top-1px-solid-slate-200 u-pt-75">
         <div>
-          <label htmlFor="field-result" className="u-fw-600 u-block u-mb-30">Inspection Result</label>
+          <label htmlFor="field-result" className="u-fw-600 u-block u-mb-25">Inspection Result</label>
           <select
             id="field-result"
             name="result"

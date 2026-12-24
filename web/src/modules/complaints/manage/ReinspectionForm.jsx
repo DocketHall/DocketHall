@@ -21,7 +21,7 @@ import FormError from '../../../core/FormError.jsx';
 export default function ReinspectionForm({ selected, reinspForm, setReinspForm, onSubmit, busy, error }) {
   return (
     <form
-      className="u-display-flex u-gap-6px u-wrap-wrap u-items-center"
+      className="u-display-flex u-gap-50 u-wrap-wrap u-items-center"
       onSubmit={onSubmit}
     >
       <input
@@ -56,7 +56,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         />
       </label>
       {reinspForm.outcome === 'in_compliance' && (
-        <label className="u-display-inline-flex u-items-center u-gap-4px u-fs-75">
+        <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-75">
           <input
             type="checkbox"
             checked={reinspForm.resolve_if_compliant}

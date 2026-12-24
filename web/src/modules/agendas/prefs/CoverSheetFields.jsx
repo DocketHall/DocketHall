@@ -30,11 +30,11 @@ export default function CoverSheetFields({ prefs }) {
     <p className="muted u-mt-0">
       These settings apply to all agendas when generating a PDF packet.
     </p>
-    <label className="u-display-flex u-items-center u-gap-55 u-mb-75 u-cursor-pointer">
+    <label className="u-display-flex u-items-center u-gap-50 u-mb-75 u-cursor-pointer">
       <input type="checkbox" className="u-w-auto" checked={coverSheets} onChange={(e) => setCoverSheets(e.target.checked)} />
       <span>Include a cover sheet before each agenda item (with the item title and TOC page number pointing to the cover sheet)</span>
     </label>
-    <label className="u-display-flex u-items-center u-gap-55 u-mb-125 u-cursor-pointer">
+    <label className="u-display-flex u-items-center u-gap-50 u-mb-125 u-cursor-pointer">
       <input type="checkbox" className="u-w-auto" checked={pageNumbers} onChange={(e) => setPageNumbers(e.target.checked)} />
       <span>Add agenda page numbers to each page (e.g. Page 1 of 18)</span>
     </label>
@@ -59,7 +59,7 @@ export default function CoverSheetFields({ prefs }) {
       <label htmlFor="pref-other-notes">Other Notes / Standing Information</label>
       <textarea id="pref-other-notes" rows={2} placeholder="e.g. Televised live on Channel 12; public comment limited to 3 minutes" value={otherNotes} onChange={(e) => setOtherNotes(e.target.value)} />
     </div>
-    <div className="field u-mb-110">
+    <div className="field u-mb-100">
       <label htmlFor="pref-footer-disclosures">Page Footer / Accessibility &amp; Legal Disclosures</label>
       <textarea id="pref-footer-disclosures" rows={3} placeholder="e.g. Auxiliary aids and services are available upon request 48 hours prior to the meeting." value={footerDisclosures} onChange={(e) => setFooterDisclosures(e.target.value)} />
     </div>

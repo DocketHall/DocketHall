@@ -149,36 +149,14 @@
 .u-float-left { float: left !important; }
 .u-font-inherit { font: inherit !important; }
 .u-gap-100 { gap: 1rem !important; }
-.u-gap-10px { gap: 10px !important; }
-.u-gap-110 { gap: 1.1rem !important; }
 .u-gap-125 { gap: 1.25rem !important; }
-.u-gap-12px { gap: 12px !important; }
-.u-gap-135 { gap: 1.35rem !important; }
-.u-gap-14px { gap: 14px !important; }
-.u-gap-15 { gap: .15rem !important; }
-.u-gap-16px { gap: 16px !important; }
-.u-gap-175 { gap: 1.75rem !important; }
-.u-gap-20 { gap: .2rem !important; }
+.u-gap-200 { gap: 2rem !important; }
 .u-gap-25 { gap: .25rem !important; }
-.u-gap-30 { gap: .3rem !important; }
-.u-gap-35 { gap: .35rem !important; }
-.u-gap-40 { gap: .4rem !important; }
-.u-gap-45 { gap: .45rem !important; }
-.u-gap-4px { gap: 4px !important; }
 .u-gap-50 { gap: .5rem !important; }
-.u-gap-55 { gap: .55rem !important; }
-.u-gap-60 { gap: .6rem !important; }
-.u-gap-65 { gap: .65rem !important; }
-.u-gap-6px { gap: 6px !important; }
-.u-gap-70 { gap: .7rem !important; }
 .u-gap-75 { gap: .75rem !important; }
-.u-gap-85 { gap: .85rem !important; }
-.u-gap-8px { gap: 8px !important; }
-.u-gap-90 { gap: .9rem !important; }
-.u-gap-95 { gap: .95rem !important; }
-.u-gap-p45rem-p85rem { gap: .45rem .85rem !important; }
 .u-gap-p5rem-1p25rem { gap: .5rem 1.25rem !important; }
-.u-gap-p6rem-1p1rem { gap: .6rem 1.1rem !important; }
+.u-gap-p5rem-1rem { gap: .5rem 1rem !important; }
+.u-gap-p5rem-p75rem { gap: .5rem .75rem !important; }
 .u-h-0 { height: 0 !important; }
 .u-h-100pct { height: 100% !important; }
 .u-h-120px { height: 120px !important; }
@@ -206,177 +184,79 @@
 .u-left-70 { left: .7rem !important; }
 .u-left-n9999px { left: -9999px !important; }
 .u-m-0 { margin: 0 !important; }
-.u-m-0-0-0-1p2rem { margin: 0 0 0 1.2rem !important; }
-.u-m-0-0-0p35rem { margin: 0 0 0.35rem !important; }
-.u-m-0-0-1p1rem { margin: 0 0 1.1rem !important; }
+.u-m-0-0-0-1p25rem { margin: 0 0 0 1.25rem !important; }
 .u-m-0-0-1rem { margin: 0 0 1rem !important; }
-.u-m-0-0-8px { margin: 0 0 8px !important; }
 .u-m-0-0-p25rem { margin: 0 0 .25rem !important; }
-.u-m-0-0-p2rem { margin: 0 0 .2rem !important; }
-.u-m-0-0-p2rem-1p05rem { margin: 0 0 .2rem 1.05rem !important; }
-.u-m-0-0-p35rem { margin: 0 0 .35rem !important; }
-.u-m-0-0-p3rem { margin: 0 0 .3rem !important; }
-.u-m-0-0-p45rem { margin: 0 0 .45rem !important; }
-.u-m-0-0-p45rem-1p25rem { margin: 0 0 .45rem 1.25rem !important; }
-.u-m-0-0-p4rem { margin: 0 0 .4rem !important; }
-.u-m-0-0-p55rem { margin: 0 0 .55rem !important; }
+.u-m-0-0-p25rem-1rem { margin: 0 0 .25rem 1rem !important; }
 .u-m-0-0-p5rem { margin: 0 0 .5rem !important; }
-.u-m-0-0-p65rem { margin: 0 0 .65rem !important; }
-.u-m-0-0-p6rem { margin: 0 0 .6rem !important; }
+.u-m-0-0-p5rem-1p25rem { margin: 0 0 .5rem 1.25rem !important; }
 .u-m-0-0-p75rem { margin: 0 0 .75rem !important; }
-.u-m-0-0-p85rem { margin: 0 0 .85rem !important; }
 .u-m-0-auto { margin: 0 auto !important; }
-.u-m-0-p4rem-p25rem { margin: 0 .4rem .25rem !important; }
-.u-m-0p18rem-0-0 { margin: 0.18rem 0 0 !important; }
-.u-m-0p25rem-0 { margin: 0.25rem 0 !important; }
-.u-m-0p35rem-0 { margin: 0.35rem 0 !important; }
-.u-m-0p35rem-0-0p15rem { margin: 0.35rem 0 0.15rem !important; }
-.u-m-0p35rem-0-0p5rem { margin: 0.35rem 0 0.5rem !important; }
-.u-m-0p3rem-0-0p15rem { margin: 0.3rem 0 0.15rem !important; }
-.u-m-0p45rem-0 { margin: 0.45rem 0 !important; }
-.u-m-0p45rem-0-0p25rem { margin: 0.45rem 0 0.25rem !important; }
-.u-m-0p4rem-0-0p2rem { margin: 0.4rem 0 0.2rem !important; }
-.u-m-0p5rem-0 { margin: 0.5rem 0 !important; }
-.u-m-0p65rem-0-0p9rem { margin: 0.65rem 0 0.9rem !important; }
-.u-m-0p85rem-0 { margin: 0.85rem 0 !important; }
-.u-m-1p25rem-0-p4rem { margin: 1.25rem 0 .4rem !important; }
+.u-m-0-p5rem-p25rem { margin: 0 .5rem .25rem !important; }
+.u-m-1p25rem-0-p5rem { margin: 1.25rem 0 .5rem !important; }
 .u-m-1rem-0 { margin: 1rem 0 !important; }
-.u-m-1rem-0-p4rem { margin: 1rem 0 .4rem !important; }
+.u-m-1rem-0-p5rem { margin: 1rem 0 .5rem !important; }
 .u-m-1rem-0-p75rem { margin: 1rem 0 .75rem !important; }
 .u-m-1rem-auto-0 { margin: 1rem auto 0 !important; }
-.u-m-4px-0-0 { margin: 4px 0 0 !important; }
 .u-m-64px-auto { margin: 64px auto !important; }
-.u-m-p15rem-0-0 { margin: .15rem 0 0 !important; }
-.u-m-p15rem-0-p45rem { margin: .15rem 0 .45rem !important; }
 .u-m-p25rem-0 { margin: .25rem 0 !important; }
 .u-m-p25rem-0-0 { margin: .25rem 0 0 !important; }
-.u-m-p25rem-0-0-1p2rem { margin: .25rem 0 0 1.2rem !important; }
+.u-m-p25rem-0-0-1p25rem { margin: .25rem 0 0 1.25rem !important; }
+.u-m-p25rem-0-0-1rem { margin: .25rem 0 0 1rem !important; }
+.u-m-p25rem-0-p25rem { margin: .25rem 0 .25rem !important; }
 .u-m-p25rem-0-p5rem { margin: .25rem 0 .5rem !important; }
-.u-m-p25rem-0-p65rem { margin: .25rem 0 .65rem !important; }
-.u-m-p2rem-0 { margin: .2rem 0 !important; }
-.u-m-p2rem-0-0 { margin: .2rem 0 0 !important; }
-.u-m-p2rem-0-0-1p2rem { margin: .2rem 0 0 1.2rem !important; }
-.u-m-p2rem-0-p45rem { margin: .2rem 0 .45rem !important; }
-.u-m-p2rem-0-p5rem-1p2rem { margin: .2rem 0 .5rem 1.2rem !important; }
-.u-m-p35rem-0 { margin: .35rem 0 !important; }
-.u-m-p35rem-0-0 { margin: .35rem 0 0 !important; }
-.u-m-p35rem-0-0-1p1rem { margin: .35rem 0 0 1.1rem !important; }
-.u-m-p35rem-0-p4rem { margin: .35rem 0 .4rem !important; }
-.u-m-p3rem-0-0 { margin: .3rem 0 0 !important; }
-.u-m-p3rem-0-0-1p2rem { margin: .3rem 0 0 1.2rem !important; }
-.u-m-p3rem-0-p6rem { margin: .3rem 0 .6rem !important; }
-.u-m-p4rem-0-0 { margin: .4rem 0 0 !important; }
-.u-m-p4rem-0-0-1p1rem { margin: .4rem 0 0 1.1rem !important; }
-.u-m-p4rem-0-p2rem { margin: .4rem 0 .2rem !important; }
-.u-m-p4rem-0-p6rem { margin: .4rem 0 .6rem !important; }
+.u-m-p25rem-0-p5rem-1p25rem { margin: .25rem 0 .5rem 1.25rem !important; }
+.u-m-p25rem-0-p75rem { margin: .25rem 0 .75rem !important; }
 .u-m-p5rem-0 { margin: .5rem 0 !important; }
 .u-m-p5rem-0-0 { margin: .5rem 0 0 !important; }
-.u-m-p5rem-0-p7rem { margin: .5rem 0 .7rem !important; }
-.u-m-p65rem-0-0 { margin: .65rem 0 0 !important; }
+.u-m-p5rem-0-0-1rem { margin: .5rem 0 0 1rem !important; }
+.u-m-p5rem-0-p25rem { margin: .5rem 0 .25rem !important; }
+.u-m-p5rem-0-p5rem { margin: .5rem 0 .5rem !important; }
+.u-m-p5rem-0-p75rem { margin: .5rem 0 .75rem !important; }
+.u-m-p75rem-0 { margin: .75rem 0 !important; }
+.u-m-p75rem-0-0 { margin: .75rem 0 0 !important; }
+.u-m-p75rem-0-1rem { margin: .75rem 0 1rem !important; }
 .u-m-p75rem-1rem { margin: .75rem 1rem !important; }
 .u-opacity-0p85 { opacity: 0.85 !important; }
 .u-opacity-0p9 { opacity: 0.9 !important; }
 .u-overflow-auto { overflow: auto !important; }
 .u-overflow-hidden { overflow: hidden !important; }
 .u-overflow-visible { overflow: visible !important; }
-.u-cell { padding: 8px 6px !important; }
 .u-p-0 { padding: 0 !important; }
-.u-p-0-12px { padding: 0 12px !important; }
 .u-p-0-2px { padding: 0 2px !important; }
 .u-p-0-p25rem { padding: 0 .25rem !important; }
-.u-p-0-p35rem { padding: 0 .35rem !important; }
-.u-p-0p05rem-0p28rem { padding: 0.05rem 0.28rem !important; }
-.u-p-0p35rem-0p45rem { padding: 0.35rem 0.45rem !important; }
-.u-p-0p55rem-0p7rem { padding: 0.55rem 0.7rem !important; }
-.u-p-0p5rem-0p65rem { padding: 0.5rem 0.65rem !important; }
-.u-p-0p5rem-0p7rem { padding: 0.5rem 0.7rem !important; }
+.u-p-0-p75rem { padding: 0 .75rem !important; }
 .u-p-100 { padding: 1rem !important; }
-.u-p-10px { padding: 10px !important; }
-.u-p-12px { padding: 12px !important; }
-.u-p-1p15rem-1p25rem { padding: 1.15rem 1.25rem !important; }
+.u-p-150 { padding: 1.5rem !important; }
+.u-p-1p25rem-1p25rem { padding: 1.25rem 1.25rem !important; }
 .u-p-1p25rem-1p25rem-5rem { padding: 1.25rem 1.25rem 5rem !important; }
-.u-p-1px-6px { padding: 1px 6px !important; }
-.u-p-1rem-1p15rem { padding: 1rem 1.15rem !important; }
-.u-p-1rem-1p1rem { padding: 1rem 1.1rem !important; }
+.u-p-1px-p5rem { padding: 1px .5rem !important; }
 .u-p-1rem-1p25rem { padding: 1rem 1.25rem !important; }
-.u-p-1rem-p85rem { padding: 1rem .85rem !important; }
-.u-p-24px { padding: 24px !important; }
+.u-p-1rem-1rem { padding: 1rem 1rem !important; }
+.u-p-1rem-p75rem { padding: 1rem .75rem !important; }
 .u-p-25 { padding: .25rem !important; }
 .u-p-2px { padding: 2px !important; }
 .u-p-2px-0 { padding: 2px 0 !important; }
-.u-p-2px-5px { padding: 2px 5px !important; }
-.u-p-2px-6px { padding: 2px 6px !important; }
-.u-p-2px-7px { padding: 2px 7px !important; }
-.u-p-2px-8px { padding: 2px 8px !important; }
-.u-p-35 { padding: .35rem !important; }
-.u-p-3px-6px { padding: 3px 6px !important; }
-.u-p-40 { padding: .4rem !important; }
-.u-p-45 { padding: .45rem !important; }
-.u-p-4px { padding: 4px !important; }
-.u-p-4px-6px { padding: 4px 6px !important; }
-.u-p-4px-8px { padding: 4px 8px !important; }
+.u-p-2px-p25rem { padding: 2px .25rem !important; }
+.u-p-2px-p5rem { padding: 2px .5rem !important; }
 .u-p-50 { padding: .5rem !important; }
-.u-p-60 { padding: .6rem !important; }
-.u-p-65 { padding: .65rem !important; }
-.u-p-6px { padding: 6px !important; }
-.u-p-6px-8px { padding: 6px 8px !important; }
 .u-p-75 { padding: .75rem !important; }
-.u-p-80 { padding: .8rem !important; }
-.u-p-85 { padding: .85rem !important; }
-.u-p-8px { padding: 8px !important; }
-.u-p-90 { padding: .9rem !important; }
-.u-p-p05rem-p25rem { padding: .05rem .25rem !important; }
-.u-p-p15rem-0 { padding: .15rem 0 !important; }
-.u-p-p15rem-p25rem { padding: .15rem .25rem !important; }
-.u-p-p15rem-p35rem { padding: .15rem .35rem !important; }
-.u-p-p15rem-p45rem { padding: .15rem .45rem !important; }
-.u-p-p15rem-p45rem-p1rem { padding: .15rem .45rem .1rem !important; }
-.u-p-p22rem-p4rem { padding: .22rem .4rem !important; }
-.u-p-p25rem-p45rem { padding: .25rem .45rem !important; }
-.u-p-p25rem-p45rem-p1rem { padding: .25rem .45rem .1rem !important; }
-.u-p-p25rem-p4rem { padding: .25rem .4rem !important; }
-.u-p-p25rem-p55rem { padding: .25rem .55rem !important; }
+.u-p-p25rem-0 { padding: .25rem 0 !important; }
+.u-p-p25rem-p25rem { padding: .25rem .25rem !important; }
 .u-p-p25rem-p5rem { padding: .25rem .5rem !important; }
-.u-p-p28rem-p55rem { padding: .28rem .55rem !important; }
-.u-p-p28rem-p5rem { padding: .28rem .5rem !important; }
-.u-p-p2rem-p35rem { padding: .2rem .35rem !important; }
-.u-p-p2rem-p45rem { padding: .2rem .45rem !important; }
-.u-p-p2rem-p4rem { padding: .2rem .4rem !important; }
-.u-p-p2rem-p5rem { padding: .2rem .5rem !important; }
-.u-p-p35rem-p5rem { padding: .35rem .5rem !important; }
-.u-p-p35rem-p5rem-p65rem { padding: .35rem .5rem .65rem !important; }
-.u-p-p35rem-p6rem { padding: .35rem .6rem !important; }
-.u-p-p35rem-p75rem { padding: .35rem .75rem !important; }
-.u-p-p35rem-p75rem-p5rem { padding: .35rem .75rem .5rem !important; }
-.u-p-p3rem-p5rem { padding: .3rem .5rem !important; }
-.u-p-p45rem-1p25rem { padding: .45rem 1.25rem !important; }
-.u-p-p45rem-p55rem { padding: .45rem .55rem !important; }
-.u-p-p45rem-p65rem { padding: .45rem .65rem !important; }
-.u-p-p45rem-p75rem { padding: .45rem .75rem !important; }
-.u-p-p45rem-p7rem { padding: .45rem .7rem !important; }
-.u-p-p45rem-p8rem { padding: .45rem .8rem !important; }
-.u-p-p4rem-0 { padding: .4rem 0 !important; }
-.u-p-p4rem-p6rem { padding: .4rem .6rem !important; }
-.u-p-p55rem-p75rem { padding: .55rem .75rem !important; }
-.u-p-p55rem-p8rem { padding: .55rem .8rem !important; }
-.u-p-p5rem-p65rem { padding: .5rem .65rem !important; }
+.u-p-p25rem-p5rem-0 { padding: .25rem .5rem 0 !important; }
+.u-p-p25rem-p5rem-p75rem { padding: .25rem .5rem .75rem !important; }
+.u-p-p25rem-p75rem { padding: .25rem .75rem !important; }
+.u-p-p25rem-p75rem-p5rem { padding: .25rem .75rem .5rem !important; }
+.u-p-p5rem-0 { padding: .5rem 0 !important; }
+.u-p-p5rem-1p25rem { padding: .5rem 1.25rem !important; }
+.u-p-p5rem-1rem { padding: .5rem 1rem !important; }
+.u-p-p5rem-p5rem { padding: .5rem .5rem !important; }
 .u-p-p5rem-p75rem { padding: .5rem .75rem !important; }
-.u-p-p5rem-p7rem { padding: .5rem .7rem !important; }
-.u-p-p65rem-1rem { padding: .65rem 1rem !important; }
-.u-p-p65rem-p75rem { padding: .65rem .75rem !important; }
-.u-p-p65rem-p85rem { padding: .65rem .85rem !important; }
-.u-p-p65rem-p8rem { padding: .65rem .8rem !important; }
-.u-p-p6rem-1p05rem { padding: .6rem 1.05rem !important; }
-.u-p-p6rem-p75rem { padding: .6rem .75rem !important; }
-.u-p-p6rem-p85rem { padding: .6rem .85rem !important; }
-.u-p-p6rem-p8rem { padding: .6rem .8rem !important; }
+.u-p-p75rem-0 { padding: .75rem 0 !important; }
+.u-p-p75rem-1p25rem { padding: .75rem 1.25rem !important; }
 .u-p-p75rem-1rem { padding: .75rem 1rem !important; }
-.u-p-p75rem-p9rem { padding: .75rem .9rem !important; }
-.u-p-p7rem-p85rem { padding: .7rem .85rem !important; }
-.u-p-p85rem-0 { padding: .85rem 0 !important; }
-.u-p-p85rem-1p25rem { padding: .85rem 1.25rem !important; }
-.u-p-p85rem-1rem { padding: .85rem 1rem !important; }
-.u-p-p9rem-1rem { padding: .9rem 1rem !important; }
+.u-p-p75rem-p75rem { padding: .75rem .75rem !important; }
 .u-position-absolute { position: absolute !important; }
 .u-position-fixed { position: fixed !important; }
 .u-position-relative { position: relative !important; }
@@ -524,66 +404,24 @@
 .u-list-style-none { list-style: none !important; }
 .u-mb-0 { margin-bottom: 0 !important; }
 .u-mb-100 { margin-bottom: 1rem !important; }
-.u-mb-110 { margin-bottom: 1.1rem !important; }
 .u-mb-125 { margin-bottom: 1.25rem !important; }
-.u-mb-15 { margin-bottom: 0.15rem !important; }
-.u-mb-20 { margin-bottom: .2rem !important; }
 .u-mb-25 { margin-bottom: .25rem !important; }
 .u-mb-2px { margin-bottom: 2px !important; }
-.u-mb-30 { margin-bottom: .3rem !important; }
-.u-mb-35 { margin-bottom: .35rem !important; }
-.u-mb-3px { margin-bottom: 3px !important; }
-.u-mb-40 { margin-bottom: .4rem !important; }
-.u-mb-45 { margin-bottom: .45rem !important; }
-.u-mb-4px { margin-bottom: 4px !important; }
 .u-mb-50 { margin-bottom: .5rem !important; }
-.u-mb-55 { margin-bottom: .55rem !important; }
-.u-mb-60 { margin-bottom: .6rem !important; }
-.u-mb-65 { margin-bottom: .65rem !important; }
-.u-mb-6px { margin-bottom: 6px !important; }
-.u-mb-70 { margin-bottom: .7rem !important; }
 .u-mb-75 { margin-bottom: .75rem !important; }
-.u-mb-85 { margin-bottom: .85rem !important; }
-.u-mb-8px { margin-bottom: 8px !important; }
-.u-mb-90 { margin-bottom: .9rem !important; }
-.u-ml-35 { margin-left: .35rem !important; }
-.u-ml-40 { margin-left: .4rem !important; }
-.u-ml-45 { margin-left: .45rem !important; }
-.u-ml-4px { margin-left: 4px !important; }
+.u-ml-25 { margin-left: .25rem !important; }
 .u-ml-50 { margin-left: .5rem !important; }
-.u-ml-5px { margin-left: 5px !important; }
-.u-ml-6px { margin-left: 6px !important; }
-.u-ml-8px { margin-left: 8px !important; }
-.u-mr-30 { margin-right: .3rem !important; }
-.u-mr-35 { margin-right: .35rem !important; }
-.u-mr-40 { margin-right: .4rem !important; }
-.u-mr-45 { margin-right: .45rem !important; }
+.u-mr-25 { margin-right: .25rem !important; }
 .u-mr-50 { margin-right: .5rem !important; }
-.u-mr-6px { margin-right: 6px !important; }
 .u-mt-0 { margin-top: 0 !important; }
 .u-mt-100 { margin-top: 1rem !important; }
-.u-mt-110 { margin-top: 1.1rem !important; }
 .u-mt-125 { margin-top: 1.25rem !important; }
-.u-mt-15 { margin-top: .15rem !important; }
 .u-mt-150 { margin-top: 1.5rem !important; }
-.u-mt-20 { margin-top: .2rem !important; }
 .u-mt-200 { margin-top: 2rem !important; }
 .u-mt-25 { margin-top: .25rem !important; }
 .u-mt-2px { margin-top: 2px !important; }
-.u-mt-30 { margin-top: .3rem !important; }
-.u-mt-35 { margin-top: .35rem !important; }
-.u-mt-3px { margin-top: 3px !important; }
-.u-mt-40 { margin-top: .4rem !important; }
-.u-mt-45 { margin-top: .45rem !important; }
-.u-mt-4px { margin-top: 4px !important; }
 .u-mt-50 { margin-top: .5rem !important; }
-.u-mt-55 { margin-top: .55rem !important; }
-.u-mt-60 { margin-top: .6rem !important; }
-.u-mt-65 { margin-top: .65rem !important; }
 .u-mt-75 { margin-top: .75rem !important; }
-.u-mt-85 { margin-top: .85rem !important; }
-.u-mt-90 { margin-top: .9rem !important; }
-.u-mt-95 { margin-top: .95rem !important; }
 .u-mt-auto { margin-top: auto !important; }
 .u-mt-np25rem { margin-top: -.25rem !important; }
 .u-maxh-110px { max-height: 110px !important; }
@@ -682,33 +520,20 @@
 .u-overflow-wrap-anywhere { overflow-wrap: anywhere !important; }
 .u-scroll-x { overflow-x: auto !important; }
 .u-overflow-y-auto { overflow-y: auto !important; }
-.u-pb-30 { padding-bottom: .3rem !important; }
-.u-pb-35 { padding-bottom: .35rem !important; }
-.u-pb-45 { padding-bottom: .45rem !important; }
+.u-pb-100 { padding-bottom: 1rem !important; }
+.u-pb-25 { padding-bottom: .25rem !important; }
+.u-pb-50 { padding-bottom: .5rem !important; }
 .u-pb-56p25pct { padding-bottom: 56.25% !important; }
 .u-pb-75 { padding-bottom: .75rem !important; }
-.u-pb-85 { padding-bottom: .85rem !important; }
-.u-pb-90 { padding-bottom: .9rem !important; }
-.u-pl-110 { padding-left: 1.1rem !important; }
-.u-pl-115 { padding-left: 1.15rem !important; }
-.u-pl-120 { padding-left: 1.2rem !important; }
+.u-pl-100 { padding-left: 1rem !important; }
 .u-pl-125 { padding-left: 1.25rem !important; }
-.u-pl-18px { padding-left: 18px !important; }
 .u-pl-215 { padding-left: 2.15rem !important; }
 .u-pl-25 { padding-left: .25rem !important; }
-.u-pl-65 { padding-left: 0.65rem !important; }
+.u-pl-75 { padding-left: .75rem !important; }
 .u-pt-100 { padding-top: 1rem !important; }
-.u-pt-10px { padding-top: 10px !important; }
-.u-pt-12px { padding-top: 12px !important; }
 .u-pt-25 { padding-top: .25rem !important; }
-.u-pt-40 { padding-top: .4rem !important; }
-.u-pt-45 { padding-top: .45rem !important; }
-.u-pt-55 { padding-top: .55rem !important; }
-.u-pt-60 { padding-top: .6rem !important; }
-.u-pt-65 { padding-top: .65rem !important; }
+.u-pt-50 { padding-top: .5rem !important; }
 .u-pt-75 { padding-top: .75rem !important; }
-.u-pt-85 { padding-top: .85rem !important; }
-.u-pt-8px { padding-top: 8px !important; }
 .u-pointer-events-none { pointer-events: none !important; }
 .u-text-align-center { text-align: center !important; }
 .u-text-align-left { text-align: left !important; }

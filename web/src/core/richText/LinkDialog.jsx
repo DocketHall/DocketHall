@@ -51,12 +51,12 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose })
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Link" onClose={() => onClose()}>
       <div className="modal-card u-maxw-460px u-w-94vw">
-        <div className="between u-mb-65">
+        <div className="between u-mb-75">
           <h2 className="u-m-0 u-fs-110">Insert Link</h2>
           <button type="button" className="btn sm" onClick={() => onClose()}>Close</button>
         </div>
         <form onSubmit={handleInsertLinkSubmit}>
-          <div className="field u-mb-65">
+          <div className="field u-mb-75">
             <label htmlFor={`${fieldId}-link-url`}>Link URL (https://..., /#..., or mailto:...) *</label>
             <input aria-required="true"
               id={`${fieldId}-link-url`}
@@ -66,7 +66,7 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose })
               required
             />
           </div>
-          <div className="field u-mb-65">
+          <div className="field u-mb-75">
             <label htmlFor={`${fieldId}-link-text`}>Descriptive Link Text</label>
             <input
               id={`${fieldId}-link-text`}

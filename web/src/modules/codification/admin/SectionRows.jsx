@@ -29,7 +29,7 @@ function SectionNumberCell({ section: s, depth, isOpen, setExpandedAdminRows }) 
       {hasChildren ? (
         <button
           type="button"
-          className="link-btn u-mr-6px u-text-decoration-none"
+          className="link-btn u-mr-50 u-text-decoration-none"
           aria-expanded={isOpen}
           aria-label={isOpen ? `Collapse ${s.section_number}` : `Expand ${s.section_number}`}
           onClick={() => setExpandedAdminRows((prev) => ({ ...prev, [s.id]: !isOpen }))}
@@ -37,10 +37,10 @@ function SectionNumberCell({ section: s, depth, isOpen, setExpandedAdminRows }) 
           <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
         </button>
       ) : depth > 0 ? (
-        <span className="muted u-mr-6px" aria-hidden="true">↳</span>
+        <span className="muted u-mr-50" aria-hidden="true">↳</span>
       ) : null}
       <strong>{s.section_number}</strong>
-      {hasChildren && <span className="muted u-fs-80 u-ml-5px">({children.length})</span>}
+      {hasChildren && <span className="muted u-fs-80 u-ml-25">({children.length})</span>}
     </td>
   );
 }

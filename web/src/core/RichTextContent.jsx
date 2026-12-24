@@ -47,7 +47,7 @@ function renderInline(text, keyPrefix = 'in', quote = false) {
             key={key}
             src={imgUrl}
             alt={alt}
-            className="u-maxw-100pct u-radius-6px u-m-p35rem-0 u-block"
+            className="u-maxw-100pct u-radius-6px u-m-p25rem-0 u-block"
           />
         );
       } else {

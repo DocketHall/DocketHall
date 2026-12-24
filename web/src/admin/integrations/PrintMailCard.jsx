@@ -29,10 +29,10 @@ export function PrintMailCard({ showToast }) {
 
   return (
     <div className="card u-mt-100">
-      <div className="between u-mb-65 u-wrap-wrap u-gap-50">
+      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
         <div>
           <h2 className="u-m-0">Automated Print &amp; Mail (Utility Bills)</h2>
-          <p className="muted u-m-4px-0-0 u-fs-90">
+          <p className="muted u-m-p25rem-0-0 u-fs-90">
             Automatically send generated water &amp; utility statement PDFs to a print-and-mail vendor (Lob, PostGrid, or custom webhook).
           </p>
         </div>
@@ -53,11 +53,11 @@ export function PrintMailCard({ showToast }) {
         <ReturnAddressFields mail={mail} />
 
         <div className="u-display-flex u-wrap-wrap u-gap-125">
-          <label className="u-display-flex u-items-center u-gap-45 u-fs-90 u-cursor-pointer">
+          <label className="u-display-flex u-items-center u-gap-50 u-fs-90 u-cursor-pointer">
             <input type="checkbox" className="u-w-auto" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
             <span>Enable automated Print &amp; Mail dispatch for utility batches</span>
           </label>
-          <label className="u-display-flex u-items-center u-gap-45 u-fs-90 u-cursor-pointer">
+          <label className="u-display-flex u-items-center u-gap-50 u-fs-90 u-cursor-pointer">
             <input type="checkbox" className="u-w-auto" checked={color} onChange={(e) => setColor(e.target.checked)} />
             <span>Print in color</span>
           </label>

@@ -21,7 +21,7 @@ import { announce } from '../../../core/announce.js';
 export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, removePhoto }) {
   return (
     <div>
-      <h3 className="u-m-0-0-p45rem u-fs-100">Field Photos (Camera Capture)</h3>
+      <h3 className="u-m-0-0-p5rem u-fs-100">Field Photos (Camera Capture)</h3>
       <input aria-label="Upload field inspection photos"
         type="file"
         accept="image/*"
@@ -31,9 +31,9 @@ export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, re
         onChange={(e) => { if (!busy) handlePhotoCapture(e); }}
       />
       {activePhotos.length > 0 && (
-        <div className="muted u-fs-85 u-mt-35">
+        <div className="muted u-fs-85 u-mt-25">
           {activePhotos.length} photo(s) on this device waiting to upload:
-          <ul className="u-m-p25rem-0-0 u-pl-120">
+          <ul className="u-m-p25rem-0-0 u-pl-125">
             {activePhotos.map((p) => (
               <li key={p.id}>
                 {p.name || 'Photo'}{' '}

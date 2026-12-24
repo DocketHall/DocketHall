@@ -22,7 +22,7 @@ import LiveMeetingTab from '../LiveMeetingTab.jsx';
 export default function MeetingStage({ me = null, agenda, setAgenda, loadAll, onNavigate, activeTab, setTab }) {
   return (
     <>
-      <div className="card u-p-p65rem-1rem u-mb-100">
+      <div className="card u-p-p75rem-1rem u-mb-100">
         <div className="between u-gap-75 u-wrap-wrap">
           <div className="actions" role="group" aria-label="Meeting and minutes mode">
             <button

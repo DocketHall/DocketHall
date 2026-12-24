@@ -100,7 +100,7 @@ export default function AuditLogPage() {
       <div className="between u-mb-75">
         <div>
           <h1 className="u-m-0">Audit Log</h1>
-          <p className="muted u-m-4px-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Read-only compliance trail of user, module, agenda, permit, and enforcement actions.
           </p>
         </div>
@@ -110,7 +110,7 @@ export default function AuditLogPage() {
       </div>
 
       <div className="card">
-        <div className="row u-mb-85 u-items-flex-end">
+        <div className="row u-mb-75 u-items-flex-end">
           <div className="field u-flex-2 u-minw-220px">
             <label htmlFor="audit-search">Search Actor, Action, or Summary</label>
             <input

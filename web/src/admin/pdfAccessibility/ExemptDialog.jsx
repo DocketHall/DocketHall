@@ -26,10 +26,10 @@ import { EXEMPTION_CONDITIONS } from './constants.js';
 
 function Conditions({ exemption, setExemption }) {
   return (
-    <fieldset className="u-mb-60 u-fs-85">
+    <fieldset className="u-mb-50 u-fs-85">
       <legend>Confirm each condition</legend>
       {EXEMPTION_CONDITIONS[exemption.exemption_type].map(([key, label]) => (
-        <label key={key} className="u-display-flex u-gap-45 u-items-start">
+        <label key={key} className="u-display-flex u-gap-50 u-items-start">
           <input
             type="checkbox"
             name={key}

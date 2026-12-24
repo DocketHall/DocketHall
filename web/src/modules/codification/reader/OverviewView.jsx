@@ -22,10 +22,10 @@ import { redundantCodeHidden, withChapter } from './format.js';
 function ChapterCard({ chapter: ch, openChapter, openSection }) {
   return (
     <div className="code-lib-chapter-card">
-      <div className="u-display-flex u-justify-space-between u-items-baseline u-gap-8px">
+      <div className="u-display-flex u-justify-space-between u-items-baseline u-gap-50">
         <button type="button" className="link-btn u-fs-100" onClick={() => openChapter(ch)}>
           <span
-            className="badge active u-mr-6px u-white-space-nowrap u-shrink-0"
+            className="badge active u-mr-50 u-white-space-nowrap u-shrink-0"
             aria-hidden={redundantCodeHidden(ch)}
           >
             {ch.code_prefix}
@@ -36,7 +36,7 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
           {(ch.sections || []).length} series
         </span>
       </div>
-      {ch.description && <p className="muted u-fs-85 u-m-p35rem-0">{ch.description}</p>}
+      {ch.description && <p className="muted u-fs-85 u-m-p25rem-0">{ch.description}</p>}
       <div className="code-lib-chap-quick-secs">
         {(ch.sections || []).slice(0, 6).map((sec) => (
           <button
@@ -78,7 +78,7 @@ export default function OverviewView({
   return (
     <div>
       <div className="code-lib-cover">
-        <ReaderHeading ref={headingRef} tabIndex={-1} className="u-m-0-0-p35rem">
+        <ReaderHeading ref={headingRef} tabIndex={-1} className="u-m-0-0-p25rem">
           {cityTitle ? `Code of Ordinances — ${cityTitle}` : 'Municipal Code of Ordinances'}
         </ReaderHeading>
         <p className="muted u-m-0">

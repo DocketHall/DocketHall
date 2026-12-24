@@ -55,7 +55,7 @@ export default function QuickStartCard({
           </button>
         </div>
       </div>
-      <ol className="u-m-p25rem-0-0 u-pl-125 u-display-grid u-gap-35 u-fs-90">
+      <ol className="u-m-p25rem-0-0 u-pl-125 u-display-grid u-gap-25 u-fs-90">
         <li>
           <strong>Configure Boards, Sections &amp; Notice Window:</strong> Set your governing bodies, default time, and 72-hour posting notice under{' '}
           <button type="button" className="link-btn" onClick={() => onNavigate('#preferences-agenda')}>Agenda Preferences</button>.

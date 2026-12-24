@@ -46,7 +46,7 @@ export default function ChatMessage({ message: m, index: i, busy, handleConfirm,
         <PendingActions message={m} index={i} busy={busy} handleConfirm={handleConfirm} handleCancel={handleCancel} onNavigate={onNavigate} />
       )}
       {Array.isArray(m.actions) && m.actions.length > 0 && (
-        <div className="u-display-flex u-gap-35 u-wrap-wrap u-mt-40">
+        <div className="u-display-flex u-gap-25 u-wrap-wrap u-mt-50">
           {m.actions.map((act, j) => (
             act.route ? (
               <button

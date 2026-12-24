@@ -174,9 +174,9 @@ export default function ActionItemsPage({ me, onNavigate }) {
       <div className="card">
       {items.length > 0 && (
         <div
-          className="u-display-flex u-dir-column u-gap-65 u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-8px u-mb-100"
+          className="u-display-flex u-dir-column u-gap-75 u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-8px u-mb-100"
         >
-          <div className="between u-gap-65 u-wrap-wrap">
+          <div className="between u-gap-75 u-wrap-wrap">
             <input
               type="search"
               aria-label="Filter action items"
@@ -185,7 +185,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
               onChange={(e) => setSearch(e.target.value)}
               className="u-flex-1-1-240px u-maxw-380px"
             />
-            <div className="actions u-gap-35">
+            <div className="actions u-gap-25">
               {[
                 { id: 'all', label: 'All Severities' },
                 { id: 'urgent', label: `Urgent (${urgentCount})` },
@@ -204,7 +204,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           </div>
 
           {categories.length > 1 && (
-            <div className="actions u-gap-35 u-wrap-wrap">
+            <div className="actions u-gap-25 u-wrap-wrap">
               <button
                 type="button"
                 className={`category-chip${categoryFilter === 'all' ? ' active' : ''}`} aria-pressed={categoryFilter === 'all'}
@@ -250,7 +250,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           )}
         />
       ) : (
-        <div className="u-display-flex u-dir-column u-gap-65">
+        <div className="u-display-flex u-dir-column u-gap-75">
           {visibleItems.map((it) => (
             <div
               key={it.key}
@@ -262,8 +262,8 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 background: 'var(--cd-white)',
               }}
             >
-              <div className="between u-gap-50 u-wrap-wrap u-mb-35">
-                <div className="actions u-gap-40 u-wrap-wrap">
+              <div className="between u-gap-50 u-wrap-wrap u-mb-25">
+                <div className="actions u-gap-50 u-wrap-wrap">
                   <span
                     className="badge"
                     style={
@@ -289,7 +289,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
 
               <div className="u-fw-600 u-fs-100 u-text-slate-900">{readableDates(it.title)}</div>
               {it.detail && (
-                <div className="muted u-fs-90 u-m-p25rem-0-p65rem">
+                <div className="muted u-fs-90 u-m-p25rem-0-p75rem">
                   {readableDates(it.detail)}
                 </div>
               )}

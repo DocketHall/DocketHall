@@ -35,7 +35,7 @@ function SearchHit({ sec, q, openSection }) {
         Sec. <HighlightText text={sec.section_number} query={q} /> — <HighlightText text={sec.title} query={q} />
       </div>
       {snippet && (
-        <div className="muted u-fs-85 u-mt-3px">
+        <div className="muted u-fs-85 u-mt-25">
           <HighlightText text={snippet} query={q} />
         </div>
       )}
@@ -69,7 +69,7 @@ export default function SearchResultsView({
                   {ch.code_prefix} — {ch.title}
                 </button>
               </div>
-              <div className="u-display-grid u-gap-50 u-mt-45">
+              <div className="u-display-grid u-gap-50 u-mt-50">
                 {hits.map((sec) => (
                   <SearchHit key={sec.id} sec={sec} q={q} openSection={openSection} />
                 ))}
