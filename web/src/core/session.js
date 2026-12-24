@@ -15,6 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { forgetKnownContact } from './contactPrefill.js';
+import { publicRequest } from './publicRequest.js';
+
 // Unsynced inspection drafts are field work that exists nowhere else, and are stored
 // per user, so they survive session expiry. fieldWork.js asks about them at sign-out
 // and deletes old ones.
@@ -22,32 +25,34 @@ const INSPECTOR_KEY_PREFIX = 'dockethall_inspector_';
 export const INSPECTOR_DRAFTS_KEY_PREFIX = 'dockethall_inspector_drafts_v2_';
 
 export const PERMIT_PREFILL_STORAGE_KEY = 'dockethall_permit_prefill';
-export const KNOWN_CONTACT_STORAGE_KEY = 'dockethall_known_contact';
+// Whose drafts and prefilled answers this tab holds.
+const TAB_USER_KEY = 'dockethall_tab_user';
 
 const SESSION_STORAGE_KEYS = [
   'dockethall_permit_draft_id',
   PERMIT_PREFILL_STORAGE_KEY,
-  KNOWN_CONTACT_STORAGE_KEY,
+  TAB_USER_KEY,
 ];
 
 const SHELL_CACHE_NAME = 'dockethall-shell-v1';
 
-/**
- * Clear sensitive client-side session caches (offline inspection queue and parcel
- * copies, permit draft/prefill session storage, and the authenticated app shell
- * cache) on sign-out or session expiry. Unsynced inspection drafts are kept.
- */
-export function clearClientSessionCaches() {
+/** Remove the inspection queue and parcel copies kept for offline use, except those of `scope`. */
+function removeInspectorCopies(scope = '') {
   try {
     if (typeof localStorage !== 'undefined') {
       for (let i = localStorage.length - 1; i >= 0; i -= 1) {
         const k = localStorage.key(i);
-        if (k && k.startsWith(INSPECTOR_KEY_PREFIX) && !k.startsWith(INSPECTOR_DRAFTS_KEY_PREFIX)) {
+        if (k && k.startsWith(INSPECTOR_KEY_PREFIX) && !k.startsWith(INSPECTOR_DRAFTS_KEY_PREFIX)
+          && !(scope && k.endsWith(`_${scope}`))) {
           localStorage.removeItem(k);
         }
       }
     }
   } catch { /* ignore storage errors */ }
+}
+
+function clearTabData() {
+  forgetKnownContact();
   try {
     if (typeof sessionStorage !== 'undefined') {
       for (const key of SESSION_STORAGE_KEYS) {
@@ -55,6 +60,49 @@ export function clearClientSessionCaches() {
       }
     }
   } catch { /* ignore storage errors */ }
+}
+
+/** Separates staff members (and sites) that share a browser. */
+export function inspectorScope(me) {
+  const host = typeof location !== 'undefined' ? (location.host || 'default') : 'default';
+  return `${host}_${me?.id != null ? String(me.id) : 'anon'}`;
+}
+
+/**
+ * Remove what earlier users of this browser left behind. Call it when the server has said who is
+ * signed in (null for nobody), never when it could not be reached: an inspector may be offline.
+ * Unsynced inspection drafts are kept.
+ */
+export function forgetOtherUsers(me) {
+  const user = me?.id != null ? inspectorScope(me) : '';
+  removeInspectorCopies(user);
+  try {
+    if ((sessionStorage.getItem(TAB_USER_KEY) || '') === user) return;
+    clearTabData();
+    if (user) sessionStorage.setItem(TAB_USER_KEY, user);
+  } catch { /* ignore storage errors */ }
+}
+
+/**
+ * For pages anyone may open: the signed-in user, or null for nobody. Rejects when the server
+ * cannot say. Also removes what earlier users of this browser left behind.
+ */
+export async function loadSignedInUser() {
+  const r = await publicRequest('/api/me', { credentials: 'same-origin' });
+  if (!r.ok && r.status !== 401) throw new Error(`The server answered ${r.status}.`);
+  const user = r.ok ? await r.json() : null;
+  forgetOtherUsers(user);
+  return user;
+}
+
+/**
+ * Clear sensitive client-side session caches (offline inspection queue and parcel
+ * copies, permit draft/prefill session storage, and the authenticated app shell
+ * cache) on sign-out or session expiry. Unsynced inspection drafts are kept.
+ */
+export function clearClientSessionCaches() {
+  removeInspectorCopies();
+  clearTabData();
   try {
     if (typeof caches !== 'undefined' && typeof caches.delete === 'function') {
       Promise.resolve(caches.delete(SHELL_CACHE_NAME)).catch(() => {});

@@ -1,11 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { KNOWN_CONTACT_STORAGE_KEY, clearClientSessionCaches } from '../api.js';
-import { loadKnownContact, saveKnownContact } from '../contactPrefill.js';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
+import { clearClientSessionCaches } from '../api.js';
+import { forgetKnownContact, loadKnownContact, saveKnownContact } from '../contactPrefill.js';
 
 describe('contactPrefill (WCAG 3.3.7 Redundant Entry)', () => {
-  beforeEach(() => {
-    sessionStorage.clear();
-  });
+  beforeEach(forgetKnownContact);
+  afterEach(() => vi.useRealTimers());
 
   it('persists and merges non-empty contact fields across forms', () => {
     saveKnownContact({ name: 'Jane Resident', email: 'jane@example.com' });
@@ -20,7 +19,7 @@ describe('contactPrefill (WCAG 3.3.7 Redundant Entry)', () => {
     });
   });
 
-  it('prefers authenticated user email and first/last name over stale sessionStorage values', () => {
+  it('prefers authenticated user email and first/last name over older values', () => {
     saveKnownContact({ email: 'old@example.com', name: 'Old Name' });
     expect(loadKnownContact({ email: 'ryan@example.com', first_name: 'Ryan', last_name: 'Hankins' })).toEqual({
       name: 'Ryan Hankins',
@@ -33,8 +32,25 @@ describe('contactPrefill (WCAG 3.3.7 Redundant Entry)', () => {
 
   it('clears saved contact details on logout cache clear', () => {
     saveKnownContact({ name: 'Jane Resident', email: 'jane@example.com' });
-    expect(sessionStorage.getItem(KNOWN_CONTACT_STORAGE_KEY)).toBeTruthy();
     clearClientSessionCaches();
-    expect(sessionStorage.getItem(KNOWN_CONTACT_STORAGE_KEY)).toBeNull();
+    expect(loadKnownContact()).toMatchObject({ name: '', email: '' });
+  });
+
+  it('leaves nothing in the browser\'s storage', () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    saveKnownContact({ name: 'Jane Resident', phone: '651-555-0100' });
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it('forgets the details once nobody has used them for a while', () => {
+    vi.useFakeTimers();
+    saveKnownContact({ name: 'Jane Resident' });
+    vi.advanceTimersByTime(9 * 60 * 1000);
+    expect(loadKnownContact().name).toBe('Jane Resident');
+    vi.advanceTimersByTime(9 * 60 * 1000);
+    expect(loadKnownContact().name).toBe('Jane Resident');
+    vi.advanceTimersByTime(11 * 60 * 1000);
+    expect(loadKnownContact().name).toBe('');
   });
 });

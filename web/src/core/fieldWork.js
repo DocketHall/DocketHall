@@ -18,16 +18,13 @@
 import { INSPECTOR_DRAFTS_KEY_PREFIX, signOut } from './api.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { fieldPhotoStore } from './fieldPhotoStore.js';
+import { inspectorScope } from './session.js';
+
+export { inspectorScope };
 
 /** Inspection work left on a device by someone who has not come back for it is deleted after this long. */
 export const FIELD_WORK_MAX_AGE_DAYS = 30;
 const MAX_AGE_MS = FIELD_WORK_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
-
-/** Separates staff members (and sites) that share a browser. */
-export function inspectorScope(me) {
-  const host = typeof location !== 'undefined' ? (location.host || 'default') : 'default';
-  return `${host}_${me?.id != null ? String(me.id) : 'anon'}`;
-}
 
 function readDrafts(key) {
   try {

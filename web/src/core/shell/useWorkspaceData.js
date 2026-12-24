@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, hasPermission } from '../api.js';
 import { expireFieldWork } from '../fieldWork.js';
 import { saveKnownContact } from '../contactPrefill.js';
+import { forgetOtherUsers } from '../session.js';
 import { loadEnabledFrontendModules } from '../registry.js';
 import { applyTheme } from '../theme.js';
 import { featuresFromModules, isFeatureOn } from '../features.js';
@@ -99,6 +100,7 @@ export function useWorkspaceData() {
         api('/api/branding').catch(() => ({ city_title: '', has_city_logo: false })),
       ]);
       setMe(user);
+      forgetOtherUsers(user);
       expireFieldWork(user);
       contactOf(user);
       if (user?.session_expires_at) setSessionExpiresAt(user.session_expires_at);

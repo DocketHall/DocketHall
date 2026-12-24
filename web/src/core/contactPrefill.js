@@ -15,25 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export const KNOWN_CONTACT_STORAGE_KEY = 'dockethall_known_contact';
+// Kept only in this page's memory, and only for a while, so the next person at a shared
+// computer does not find them.
+const KEEP_MS = 10 * 60 * 1000;
+let known = {};
+let usedAt = 0;
+
+/** Forget the contact details typed so far. */
+export function forgetKnownContact() {
+  known = {};
+}
 
 /**
- * Load known contact details from sessionStorage and merge with authenticated
+ * Load the contact details typed into earlier forms on this page and merge with authenticated
  * user metadata (WCAG 2.2 SC 3.3.7 Redundant Entry).
  * @param {{ email?: string, first_name?: string, last_name?: string } | null} [me]
  * @returns {{ name: string, email: string, phone: string, address: string, organization: string }}
  */
 export function loadKnownContact(me = null) {
-  let stored = {};
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      const raw = sessionStorage.getItem(KNOWN_CONTACT_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') stored = parsed;
-      }
-    }
-  } catch { /* ignore storage errors */ }
+  if (Date.now() - usedAt > KEEP_MS) forgetKnownContact();
+  usedAt = Date.now();
+  const stored = known;
 
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
   const fullName = [str(me?.first_name), str(me?.last_name)].filter(Boolean).join(' ');
@@ -47,20 +49,15 @@ export function loadKnownContact(me = null) {
 }
 
 /**
- * Persist non-empty contact fields in sessionStorage so subsequent forms in
- * the same session auto-populate without re-asking the user.
+ * Remember non-empty contact fields so the next form on this page starts with them.
  * @param {{ name?: string, email?: string, phone?: string, address?: string, organization?: string }} partial
  */
 export function saveKnownContact(partial = {}) {
   if (!partial || typeof partial !== 'object') return;
-  try {
-    if (typeof sessionStorage === 'undefined') return;
-    const current = loadKnownContact();
-    const next = { ...current };
-    for (const key of ['name', 'email', 'phone', 'address', 'organization']) {
-      const val = typeof partial[key] === 'string' ? partial[key].trim() : '';
-      if (val) next[key] = val;
-    }
-    sessionStorage.setItem(KNOWN_CONTACT_STORAGE_KEY, JSON.stringify(next));
-  } catch { /* ignore storage errors */ }
+  const next = { ...loadKnownContact() };
+  for (const key of ['name', 'email', 'phone', 'address', 'organization']) {
+    const val = typeof partial[key] === 'string' ? partial[key].trim() : '';
+    if (val) next[key] = val;
+  }
+  known = next;
 }

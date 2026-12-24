@@ -19,14 +19,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js';
 import { expireFieldWork } from '../../core/fieldWork.js';
 import { saveKnownContact } from '../../core/contactPrefill.js';
+import { loadSignedInUser } from '../../core/session.js';
 import { safeAppRedirectPath } from '../../core/safeUrl.js';
 import { onLocationChange, replaceUrl } from '../../core/router.js';
-import { publicData, publicRequest } from '../../core/publicRequest.js';
+import { publicRequest } from '../../core/publicRequest.js';
 import { withModulesOff } from '../../core/siteParts.js';
 import { cardOf, findTab, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
 
 function loadMe(params, setMe) {
-  publicData('/api/me', null, { credentials: 'same-origin' })
+  loadSignedInUser()
     .then((user) => {
       setMe(user);
       expireFieldWork(user);
