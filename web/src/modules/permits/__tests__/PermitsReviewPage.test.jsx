@@ -7,7 +7,7 @@ import PermitsReviewPage from '../PermitsReviewPage.jsx';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
-vi.mock('../../../core/AiAssistantBar.jsx', () => ({
+vi.mock('../../ai_assistant/AiAssistantBar.jsx', () => ({
   MarkdownMessage: ({ text }) => <div>{text}</div>,
 }));
 

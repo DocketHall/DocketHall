@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { apiFetch, formatApiError } from '../api.js';
+import { apiFetch, formatApiError } from '../../../core/api.js';
 
 /** Post a command, naming the screen it was typed on, and return the open stream. */
 export async function sendCommand({ text, history: historyPayload, currentRoute, signal }) {

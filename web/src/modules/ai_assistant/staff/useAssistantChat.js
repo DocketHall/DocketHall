@@ -17,9 +17,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { aiHistoryPayload } from '../aiHistory.js';
-import { announce } from '../announce.js';
-import { api } from '../api.js';
-import { useToast } from '../toast.jsx';
+import { announce } from '../../../core/announce.js';
+import { api } from '../../../core/api.js';
+import { useToast } from '../../../core/toast.jsx';
 import { readCommandStream } from './readCommandStream.js';
 import { reportActions } from './reportActions.js';
 import { sendCommand } from './sendCommand.js';

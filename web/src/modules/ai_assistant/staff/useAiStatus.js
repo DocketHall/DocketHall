@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api } from '../../../core/api.js';
 
 const DEFAULT_MODELS = [
   'gemini-3.5-flash-lite',

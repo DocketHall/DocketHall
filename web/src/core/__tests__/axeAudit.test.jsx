@@ -9,7 +9,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AuthModal from '../../public/AuthModal.jsx';
 import ModalDialog from '../ModalDialog.jsx';
-import PublicAiAssistant from '../PublicAiAssistant.jsx';
+import PublicAiAssistant from '../../modules/ai_assistant/PublicAiAssistant.jsx';
 import { ToastProvider } from '../toast.jsx';
 import UsersPage from '../../admin/users/UsersPage.jsx';
 import PdfAccessibilityPage from '../../admin/pdfAccessibility/PdfAccessibilityPage.jsx';

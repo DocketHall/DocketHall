@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
 
 export default function PromptForm({ configured, inputRef, prompt, setPrompt, busy, onSubmit }) {
   return (

@@ -20,12 +20,12 @@ import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
-vi.mock('../toast.jsx', () => ({ useToast: () => vi.fn() }));
-vi.mock('../MyAccountPage.jsx', () => ({ default: () => <div>Start page</div> }));
-vi.mock('../ActionItemsPage.jsx', () => ({ default: () => <div>Start page</div> }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
+vi.mock('../../../core/MyAccountPage.jsx', () => ({ default: () => <div>Start page</div> }));
+vi.mock('../../../core/ActionItemsPage.jsx', () => ({ default: () => <div>Start page</div> }));
 
-import CoreShell from '../CoreShell.jsx';
+import CoreShell from '../../../core/CoreShell.jsx';
 
 it.each([['admin', true], ['non_admin_staff', true], ['read_only', false], ['applicant', false]])('the staff assistant for %s: %s', async (role, offered) => {
   window.history.replaceState(null, '', '/app');

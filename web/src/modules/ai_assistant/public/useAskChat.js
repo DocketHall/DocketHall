@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { aiHistoryPayload } from '../aiHistory.js';
-import { formatApiError } from '../api.js';
-import { readCommandStream } from '../assistant/readCommandStream.js';
-import { publicRequest } from '../publicRequest.js';
+import { formatApiError } from '../../../core/api.js';
+import { readCommandStream } from '../staff/readCommandStream.js';
+import { publicRequest } from '../../../core/publicRequest.js';
 
 /** The answer as it should be read aloud: no Markdown punctuation or link addresses. */
 function speakable(markdown) {

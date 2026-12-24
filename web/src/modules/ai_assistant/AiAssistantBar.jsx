@@ -17,19 +17,19 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { scrollBehavior } from './a11y.js';
-import { MarkdownMessage } from './MarkdownMessage.jsx';
-import AssistantLauncher from './assistant/AssistantLauncher.jsx';
-import ChatLog from './assistant/ChatLog.jsx';
-import PanelHeader from './assistant/PanelHeader.jsx';
-import PromptForm from './assistant/PromptForm.jsx';
-import SetupNotice from './assistant/SetupNotice.jsx';
-import { useAiStatus } from './assistant/useAiStatus.js';
-import { useAssistantChat } from './assistant/useAssistantChat.js';
-import { usePanelPosition } from './assistant/usePanelPosition.js';
+import { scrollBehavior } from '../../core/a11y.js';
+import { MarkdownMessage } from '../../core/MarkdownMessage.jsx';
+import AssistantLauncher from './staff/AssistantLauncher.jsx';
+import ChatLog from './staff/ChatLog.jsx';
+import PanelHeader from './staff/PanelHeader.jsx';
+import PromptForm from './staff/PromptForm.jsx';
+import SetupNotice from './staff/SetupNotice.jsx';
+import { useAiStatus } from './staff/useAiStatus.js';
+import { useAssistantChat } from './staff/useAssistantChat.js';
+import { usePanelPosition } from './staff/usePanelPosition.js';
 
 export { MarkdownMessage };
-export { ProposedAction } from './assistant/ProposedAction.jsx';
+export { ProposedAction } from './staff/ProposedAction.jsx';
 
 export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   const status = useAiStatus();
