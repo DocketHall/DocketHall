@@ -17,7 +17,6 @@
 """What the assistant's tools for this module do. ``agendas_tools.py`` says who may use each."""
 from __future__ import annotations
 
-import secrets
 from datetime import date
 
 from fastapi import HTTPException
@@ -42,12 +41,8 @@ from ..auth import config as auth_config
 from ..auth import roles as auth_roles
 from ..auth.roles import has_permission
 from ..auth.sessions import db_user_id
-from ..civic_time import city_today
 from ..db import pool
-from ..record_queries import insert_record, number_record
-from ..records import (
-    RecordCreateIn,
-)
+from ..offers import ArchivedRecord, RecordsArchive
 from ..rows import Conn
 from ..tool_call import ToolCall, ToolResult
 from ..tool_helpers import (
@@ -518,7 +513,8 @@ def archive_item_to_records_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
     if auth_config.is_demo_mode():
         return {"ok": False, "error": "Archiving agenda items is disabled in demo mode"}, None
-    if not registry.is_module_enabled("records"):
+    records = registry.find_offer(RecordsArchive)
+    if not records:
         return {"ok": False, "error": "The 'records' module is currently disabled."}, None
     if not auth_roles.has_permission(user, "records.manage"):
         return {"ok": False, "error": "Insufficient permissions: records.manage required"}, None
@@ -536,18 +532,17 @@ def archive_item_to_records_tool(call: ToolCall) -> ToolResult:
     is_finalized = bool(it["finalized_at"] is not None or str(it["status"] or "").lower().startswith("finalized"))
     if is_public and not is_finalized:
         return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
-    notes = it["description"] or ""
-    require_screen_limits(RecordCreateIn, title=it["title"], category=cat, notes=notes)
-    year = city_today(conn).year
-    doc_id = insert_record(conn, {
-        "doc_number": f"REC-{year}-TMP-{secrets.token_hex(4).upper()}",
-        "category": cat,
-        "title": it["title"],
-        "notes": notes,
-        "is_public": is_public,
-        "created_by": username,
-    })
-    dnum = number_record(conn, doc_id, year)
+    doc_id, dnum = records.archive_with_number(conn, ArchivedRecord(
+        doc_number="",
+        category=cat,
+        title=it["title"],
+        counterparty="",
+        effective_date="",
+        expiration_date="",
+        notes=it["description"] or "",
+        is_public=is_public,
+        files=[],
+    ), created_by=username)
     return (
         {"ok": True, "doc_id": doc_id, "doc_number": dnum, "title": it["title"], "is_public": is_public},
         {"tool": name, "summary": f"Archived '{it['title']}' to Records ({dnum})", "route": "/app/records-repo"},

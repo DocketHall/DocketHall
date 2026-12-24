@@ -142,12 +142,19 @@ class ArchiveRecord(Protocol):
     def __call__(self, conn: Conn, record: ArchivedRecord, *, created_by: str) -> int: ...
 
 
+class ArchiveWithNumber(Protocol):
+    def __call__(self, conn: Conn, record: ArchivedRecord, *, created_by: str) -> tuple[int, str]: ...
+
+
 @dataclass(frozen=True)
 class RecordsArchive(Offer):
     """Keeping a document from elsewhere in the city's records."""
 
     # Returns the new record's ID.
     archive: ArchiveRecord
+    # The same, but the record gets the next number of its own. Returns its ID and that number. Raises an
+    # HTTPException when a text is too long.
+    archive_with_number: ArchiveWithNumber
 
 
 class BacklogItem(NamedTuple):
