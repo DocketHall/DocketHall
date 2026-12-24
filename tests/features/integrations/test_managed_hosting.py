@@ -32,7 +32,7 @@ def hosted(admin_client, monkeypatch):
         ("print_mail", "", '{"from_address_line1": "Hall Street 1"}'),
     ):
         sql("INSERT INTO core_integrations (provider, enabled, api_key, project_id, config) VALUES (%s, TRUE, %s, %s, %s::jsonb)",
-            provider, encrypt_secret("secret-key-6789"), project, config)
+            provider, encrypt_secret("a-secret-key-of-usual-length-6789"), project, config)
     monkeypatch.setenv("MANAGED_HOSTING", "true")
     monkeypatch.setenv("PLATFORM_SUPPORT_USERNAME", SUPPORT["username"])
     monkeypatch.setenv("PLATFORM_SUPPORT_PASSWORD", SUPPORT["password"])
@@ -40,7 +40,7 @@ def hosted(admin_client, monkeypatch):
 
 @pytest.mark.parametrize(("path", "provider", "more", "details"), [
     ("google-cloud", "google_cloud", {"has_api_key": True}, ["project-7", "6789"]),
-    ("email", "gmail_smtp", {"has_password": True, "configured": True}, ["city@example.com", "relay.example.com", "6789"]),
+    ("email", "gmail_smtp", {"has_password": True, "configured": True}, ["city@example.com", "relay.example.com"]),
     ("print-mail", "print_mail", {"has_api_key": True}, ["Hall Street 1", "6789"]),
 ])
 def test_the_city_sees_that_it_works_and_the_host_sees_how(hosted, admin_client, anon_client, path, provider, more, details):
@@ -49,6 +49,7 @@ def test_the_city_sees_that_it_works_and_the_host_sees_how(hosted, admin_client,
     ok(anon_client.post("/api/login", json=SUPPORT))
     seen = anon_client.get(url).text
     assert all(detail in seen for detail in details)
+    assert "usual-length" not in seen and ("6789" in seen) == (path != "email")  # no part of a password is shown
 
 
 @pytest.mark.parametrize(("method", "path"), [
