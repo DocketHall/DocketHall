@@ -162,7 +162,8 @@ def test_a_database_from_an_earlier_version_is_refused_and_left_alone(api_client
 
     def stored():
         with pool.connection() as conn:
-            return read_catalog(conn, SCHEMA), _query("SELECT id, username FROM users"), _recorded()
+            tables = read_catalog(conn, SCHEMA)
+        return tables, _query("SELECT id, username FROM users"), _recorded()
 
     before = stored()
     with pytest.raises(RuntimeError, match="City upgrade: This database was made by an earlier version"):
