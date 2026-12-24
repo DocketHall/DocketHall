@@ -15,8 +15,8 @@
 
 """Which code reads another module's tables, so that each module can be taken out.
 
-A module is a feature a city can turn off, whatever folders its code is in today (``MADE_OF``). All other code is
-shared, and each package of it counts by its own name.
+A module is a feature a city can turn off, in a folder of its own. All other code is shared, and each package of it
+counts by its own name.
 
 - A module's tables are read only by that module. Others call one of its functions, or ask it through a field of
   ``CivicModule``.
@@ -44,10 +44,6 @@ from tests.rules.test_import_boundaries import LAYERS
 from tests.rules.test_module_names import _module_ids
 from tests.rules.test_table_owners import APP, CREATE, EXEMPT, _feature, _owners, _strings
 
-# The parts of each module that are not yet in a folder of its own.
-MADE_OF = {
-}
-MODULE_OF = {part: module for module, parts in MADE_OF.items() for part in parts.split()}
 SHARED_FEATURES = {"branding", "branding_models", "docs", "docs_models", "payments", "pdf_accessibility", "sla"}
 
 # Who is signed in, what was done, which modules are on, and what is owed: every feature is about these.
@@ -71,17 +67,14 @@ def _reader(path):
     """The module or shared package that a file belongs to."""
     parts = path.relative_to(APP).parts
     if parts[0] == "modules" and len(parts) == 2:
-        name = re.sub(r"(_module|_parts|_tools|_handlers)?\.py$", "", parts[1])
-    else:
-        name = _feature(path).removeprefix("modules/")
-    return MODULE_OF.get(name, name)
+        return re.sub(r"(_module|_tools)?\.py$", "", parts[1])
+    return _feature(path).removeprefix("modules/")
 
 
 @cache
 def _owner_of():
     """The module or shared package that each table belongs to."""
-    owners = {table: next(iter(names)).removeprefix("modules/") for table, names in _owners().items()} | OF_EXEMPT
-    return {table: MODULE_OF.get(name, name) for table, name in owners.items()}
+    return {table: next(iter(names)).removeprefix("modules/") for table, names in _owners().items()} | OF_EXEMPT
 
 
 def _is_call(node, names):
@@ -213,10 +206,8 @@ def _app():
 def test_the_check_knows_whose_each_table_and_feature_is():
     unknown = {table for _, text in _strings() for table in CREATE.findall(text)} - _owner_of().keys()
     assert not unknown, f"Add to OF_EXEMPT: {sorted(unknown)}"
-    gone = {part for part in MODULE_OF if not (APP / part).is_dir() and not (APP / f"{part}.py").is_file()}
-    assert not gone, f"No longer there, so delete from MADE_OF: {sorted(gone)}"
-    unknown = set(LAYERS["features"].split()) - MODULE_OF.keys() - SHARED_FEATURES
-    assert not unknown, f"Add to MADE_OF, or to SHARED_FEATURES if no city can turn it off: {sorted(unknown)}"
+    unknown = set(LAYERS["features"].split()) - SHARED_FEATURES
+    assert not unknown, f"Move into modules/, or add to SHARED_FEATURES if no city can turn it off: {sorted(unknown)}"
 
 
 def test_no_reads_of_another_modules_tables():
