@@ -56,7 +56,7 @@ def test_no_response_after_the_deadline(anon_client, notice):
 
 
 def test_a_posting_takes_a_limited_number_of_responses(anon_client, notice, monkeypatch):
-    from app.notices import responses
+    from app.modules.communications.notices import responses
 
     monkeypatch.setattr(responses, "_MAX_RESPONSES_PER_NOTICE", 2)
     respond(anon_client, notice)
@@ -66,7 +66,7 @@ def test_a_posting_takes_a_limited_number_of_responses(anon_client, notice, monk
 
 
 def test_staff_get_one_email_for_a_burst_of_responses(anon_client, notice, monkeypatch):
-    from app.notices import responses
+    from app.modules.communications.notices import responses
 
     sent = []
     monkeypatch.setattr(responses, "send_notification_email", lambda *a, **kw: sent.append(a[0]))
@@ -78,7 +78,7 @@ def test_staff_get_one_email_for_a_burst_of_responses(anon_client, notice, monke
 
 
 def test_notice_changes_are_recorded(admin_client):
-    from app import notices
+    from app.modules.communications import notices
 
     made = ok(admin_client.post("/api/notices", json={
         "title": "Bid", "category": "bid", "is_published": False, "publish_at": "2020-01-01T00:00:00Z"}), 201)

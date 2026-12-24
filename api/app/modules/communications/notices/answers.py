@@ -20,7 +20,7 @@ Only the fields listed here are sent; see ``app.answers``.
 
 from __future__ import annotations
 
-from .answers import PublicAnswer
+from ....answers import PublicAnswer
 
 
 class PublicNoticeOut(PublicAnswer):

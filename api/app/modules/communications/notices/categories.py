@@ -18,7 +18,7 @@
 
 from fastapi import HTTPException
 
-from .registry import is_feature_enabled
+from ....registry import is_feature_enabled
 
 _NOTICE_CATEGORY_FEATURES = {"bid": "bids", "job": "jobs"}
 

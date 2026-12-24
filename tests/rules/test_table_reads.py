@@ -49,8 +49,8 @@ MADE_OF = {
     "agendas": "agendas agenda_pdf",
     "codification": "codification codification_parser",
     "communications": """
-        directory directory_models directory_queries form_queries forms forms_models notice_categories notices
-        notices_answers page_queries pages pages_models
+        directory directory_models directory_queries form_queries forms forms_models
+        page_queries pages pages_models
     """,
     "complaints": "complaints",
     # Its folder also has code here, which the assistant and agendas use.

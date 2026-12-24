@@ -61,7 +61,7 @@ class DemoModeTests(unittest.TestCase):
     def test_background_jobs_short_circuit_when_disabled_or_demo(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.notices import publishing as notices_mod
+        from app.modules.communications.notices import publishing as notices_mod
         from app.agendas import publishing
         from app.backup import offsite as backup_mod
         from app.payments import late_fees
@@ -243,7 +243,7 @@ class DemoModeTests(unittest.TestCase):
     def test_demo_mode_blocks_all_patched_upload_endpoints(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.notices import routes as notice_routes
+        from app.modules.communications.notices import routes as notice_routes
         from app.agendas import (
             backlog,
             council_submissions,
@@ -296,7 +296,7 @@ class DemoModeTests(unittest.TestCase):
     def test_demo_mode_blocks_uploads_registration_and_scheduled_jobs(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.notices import publishing as notices, routes as notice_routes
+        from app.modules.communications.notices import publishing as notices, routes as notice_routes
         from app.agendas import publishing
         from app.modules.permits import compliance
         from app.modules.permits import documents as pdocs

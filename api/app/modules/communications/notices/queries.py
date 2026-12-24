@@ -18,10 +18,10 @@ from __future__ import annotations
 
 from psycopg import sql
 
-from ..civic_time import city_today
-from ..notice_categories import off_notice_categories
-from ..rows import Conn, Cursor, Row, returned_row
-from ..writes import NOW, insert_row, update_row
+from ....civic_time import city_today
+from .categories import off_notice_categories
+from ....rows import Conn, Cursor, Row, returned_row
+from ....writes import NOW, insert_row, update_row
 
 NOTICE_COLS = (
     "id, title, category, summary, body, department, contact_info, attachment_url, "

@@ -163,7 +163,7 @@ class RequestHandlingTests(unittest.TestCase):
             ReinspectionIn,
             WorkOrderIn,
         )
-        from app.notices import NoticeIn
+        from app.modules.communications.notices import NoticeIn
         from app.records import RecordCreateIn
 
         with self.assertRaises(ValidationError):

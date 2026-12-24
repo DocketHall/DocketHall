@@ -26,16 +26,16 @@ from .attachments import ALT_REQUIRED, is_picture, uploaded_url
 from .listings import shown_notice
 from .models import NoticeIn, NoticePatch
 from .publishing import announce
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..dates import parse_optional_date, parse_optional_timestamp
-from ..db import pool
-from ..notice_categories import require_notice_category
-from ..pdf.ua import is_placeholder_alt
-from ..pdf_accessibility.companions import mark_companion_stale_if_changed
-from ..rows import Row, require_row
-from ..storage import document_bucket, document_storage, remove_storage_objects
-from ..writes import NOW
+from ....audit import record_audit
+from ....auth.config import require_not_demo_mode
+from ....dates import parse_optional_date, parse_optional_timestamp
+from ....db import pool
+from .categories import require_notice_category
+from ....pdf.ua import is_placeholder_alt
+from ....pdf_accessibility.companions import mark_companion_stale_if_changed
+from ....rows import Row, require_row
+from ....storage import document_bucket, document_storage, remove_storage_objects
+from ....writes import NOW
 
 logger = logging.getLogger(__name__)
 
