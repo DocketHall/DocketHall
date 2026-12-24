@@ -53,8 +53,7 @@ MADE_OF = {
         notices_answers page_queries pages pages_models
     """,
     "complaints": "complaints",
-    # Licensing has no tables of its own.
-    "permits": "permits licensing",
+    "permits": "permits",
     # Its folder also has code here, which the assistant and agendas use.
     "records": "records record_queries",
 }
@@ -225,8 +224,7 @@ def test_the_check_knows_whose_each_table_and_feature_is():
     unknown = {table for _, text in _strings() for table in CREATE.findall(text)} - _owner_of().keys()
     assert not unknown, f"Add to OF_EXEMPT: {sorted(unknown)}"
     gone = {part for part in MODULE_OF if not (APP / part).is_dir() and not (APP / f"{part}.py").is_file()}
-    # It has only its files in modules/.
-    assert gone <= {"licensing"}, f"No longer there, so delete from MADE_OF: {sorted(gone)}"
+    assert not gone, f"No longer there, so delete from MADE_OF: {sorted(gone)}"
     unknown = set(LAYERS["features"].split()) - MODULE_OF.keys() - SHARED_FEATURES
     assert not unknown, f"Add to MADE_OF, or to SHARED_FEATURES if no city can turn it off: {sorted(unknown)}"
 

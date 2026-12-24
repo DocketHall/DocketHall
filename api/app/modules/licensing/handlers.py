@@ -14,22 +14,22 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant's tools for this module do. ``licensing_tools.py`` says who may use each."""
+"""What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ..offers import LicensingRecords
-from ..registry import find_offer
-from ..tool_call import ToolCall, ToolResult
-from ..tool_helpers import (
+from ...offers import LicensingRecords
+from ...registry import find_offer
+from ...tool_call import ToolCall, ToolResult
+from ...tool_helpers import (
     INSPECTION_RESULT_ALIASES,
     date_arg,
     extract_search_terms,
     sent_args,
     text_arg,
 )
-from ..untrusted_text import wrap_untrusted
+from ...untrusted_text import wrap_untrusted
 
 
 def _records() -> LicensingRecords:
