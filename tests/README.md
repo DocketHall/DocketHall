@@ -21,6 +21,8 @@ pytest -m "not db"                                        # quick run, no databa
 ```
 
 The script runs four processes at once, each with its own database (`pytest -n`).
+CI also splits the files between several jobs (`TEST_SHARD=1/3`), and checks coverage once they have all run.
+Tests hash passwords with far fewer rounds than the app does, so that signing in stays fast.
 Anything that lives on the database server rather than in a database, such as a login, is shared by all of them.
 
 The script's image has no `pg_dump`, so the test that saves this version for later upgrades is skipped there. CI runs it.

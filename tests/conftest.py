@@ -24,6 +24,7 @@ import pytest
 from tests.support.connections import nested, watch_connections
 from tests.support.database import create_worker_database
 from tests.support.row_reads import by_position, watch_row_reads
+from tests.support.shards import split
 
 
 def pytest_configure(config):
@@ -37,11 +38,20 @@ def pytest_configure(config):
         os.environ["POSTGRES_DB"] = create_worker_database(worker)
 
 
-def pytest_collection_modifyitems(items):
-    """Mark every test that reaches the running app, so `-m "not db"` is the quick, database-free run."""
+def pytest_collection_modifyitems(config, items):
+    """Mark every test that reaches the running app, so `-m "not db"` is the quick, database-free run.
+
+    With TEST_SHARD="2/3", also keep only the second of three parts, for CI jobs that run side by side.
+    """
     for item in items:
         if "api_app" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.db)
+
+    shard = os.environ.get("TEST_SHARD")
+    if shard:
+        kept, dropped = split(items, shard)
+        items[:] = kept
+        config.hook.pytest_deselected(items=dropped)
 
 
 def _postgres_configured() -> bool:
@@ -58,6 +68,20 @@ def test_storage_dir():
         os.environ["STORAGE_BACKEND"] = "local"
         os.environ["LOCAL_RECORDS_DIR"] = tmpdir
         yield Path(tmpdir)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def production_password_rounds(test_storage_dir):
+    """Hash passwords cheaply: thousands of tests sign in, and the real work factor is meant to be slow.
+
+    A stored hash records its own round count, so signing in runs the same code. Gives the real count.
+    """
+    from app.auth import passwords
+
+    real = passwords.PBKDF2_ITERATIONS
+    passwords.PBKDF2_ITERATIONS = 1_000
+    yield real
+    passwords.PBKDF2_ITERATIONS = real
 
 
 @pytest.fixture(scope="session", autouse=True)

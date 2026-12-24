@@ -137,3 +137,7 @@ class PasswordsTests(unittest.TestCase):
         ):
             users.reset_password(2, req, admin)
         self.assertEqual(ctx_target.exception.status_code, 403)
+
+
+def test_stored_passwords_use_the_full_work_factor(production_password_rounds):
+    assert production_password_rounds >= 600_000
