@@ -32,7 +32,7 @@ export default function PropertySearchCard({
           loadProfile(parcelId, address);
         }}
       >
-        <div className="field u-grow u-minw-160px">
+        <div className="field field-sm">
           <label htmlFor="prop-pid">Parcel ID</label>
           <ParcelAutocompleteInput
             id="prop-pid"
@@ -44,7 +44,7 @@ export default function PropertySearchCard({
             onSelect={(pr) => openParcel(pr.parcel_id || '', pr.address || '')}
           />
         </div>
-        <div className="field u-flex-2 u-minw-220px">
+        <div className="field field-main">
           <label htmlFor="prop-addr">Street Address</label>
           <ParcelAutocompleteInput
             id="prop-addr"

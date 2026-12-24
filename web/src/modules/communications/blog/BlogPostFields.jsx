@@ -81,7 +81,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
       </div>
 
       <div className="row u-mb-75">
-        <div className="field u-flex-2 u-minw-220px">
+        <div className="field field-main">
           <label htmlFor="blog-post-tags">Tags (comma-separated keywords)</label>
           <input
             id="blog-post-tags"

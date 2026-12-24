@@ -26,7 +26,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
       <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>
-      <div className="u-display-grid u-gap-50">
+      <div className="stack-md">
       {(selected.messages || []).map((m) => (
         <div
           key={m.id}
@@ -47,7 +47,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
       ))}
       <form
         onSubmit={handleSendMessage}
-        className="u-display-grid u-gap-50"
+        className="stack-md"
       >
         <label className="labelled-field">
           <span>Write an update</span>
@@ -59,7 +59,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
             onChange={(e) => setMsgText(e.target.value)}
           />
         </label>
-        <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50">
+        <div className="cluster-between">
           <label className="u-display-flex u-items-center u-gap-50 u-fs-80">
             <input
               type="checkbox"

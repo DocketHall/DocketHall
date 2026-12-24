@@ -22,7 +22,7 @@ export default function S3Fields({ policy, setPolicy }) {
   return (
     <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75">
       <div>
-        <label htmlFor="bk-s3-endpoint" className="muted u-fs-80 u-block">S3 Endpoint Host</label>
+        <label htmlFor="bk-s3-endpoint" className="muted hint-label">S3 Endpoint Host</label>
         <input
           id="bk-s3-endpoint"
           placeholder="s3.amazonaws.com"
@@ -31,7 +31,7 @@ export default function S3Fields({ policy, setPolicy }) {
         />
       </div>
       <div>
-        <label htmlFor="bk-s3-bucket" className="muted u-fs-80 u-block">S3 Bucket</label>
+        <label htmlFor="bk-s3-bucket" className="muted hint-label">S3 Bucket</label>
         <input
           id="bk-s3-bucket"
           placeholder="city-backups"
@@ -40,7 +40,7 @@ export default function S3Fields({ policy, setPolicy }) {
         />
       </div>
       <div>
-        <label htmlFor="bk-s3-ak" className="muted u-fs-80 u-block">Access Key</label>
+        <label htmlFor="bk-s3-ak" className="muted hint-label">Access Key</label>
         <input
           id="bk-s3-ak"
           value={policy.s3_access_key}
@@ -48,7 +48,7 @@ export default function S3Fields({ policy, setPolicy }) {
         />
       </div>
       <div>
-        <label htmlFor="bk-s3-sk" className="muted u-fs-80 u-block">
+        <label htmlFor="bk-s3-sk" className="muted hint-label">
           Secret Key {policy.has_s3_secret ? '(saved)' : ''}
         </label>
         <input

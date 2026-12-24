@@ -32,7 +32,7 @@ export default function FormsAndAlertsCard({ user, parts, data }) {
           <a href="/notices">Subscribe to city alerts →</a>
         </p>
       ) : (
-        <div className="u-display-flex u-gap-50 u-wrap-wrap">
+        <div className="cluster">
           {subscriptions.map(sub => (
             <span key={sub.topic} className="badge published">
               {sub.label || sub.topic}

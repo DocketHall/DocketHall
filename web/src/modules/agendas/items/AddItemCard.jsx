@@ -68,30 +68,30 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
       </div>
       <form onSubmit={handleAddItem}>
         <div className="row">
-          <div className="field u-grow u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="item-section">Section</label>
             <input id="item-section" list="agenda-sections-datalist" placeholder="e.g. Consent" value={section} onChange={(e) => setSection(e.target.value)} />
           </div>
-          <div className="field u-flex-2 u-minw-200px">
+          <div className="field field-main">
             <label htmlFor="item-title">Item Title (required)</label>
             <input id="item-title" required placeholder="e.g. Approval of Minutes" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
-          <div className="field u-flex-2 u-minw-220px">
+          <div className="field field-main">
             <label htmlFor="item-desc">Summary / Notes (optional)</label>
             <input id="item-desc" placeholder="Brief summary or notes" value={desc} onChange={(e) => setDesc(e.target.value)} />
           </div>
           <BusyButton type="submit" className="btn primary" busy={adding}>Add Item</BusyButton>
         </div>
         <div className="row u-mt-50">
-          <div className="field u-grow u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="item-presenter">Presenter (optional)</label>
             <input id="item-presenter" placeholder="e.g. City Engineer" value={presenter} onChange={(e) => setPresenter(e.target.value)} />
           </div>
-          <div className="field u-flex-2 u-minw-220px">
+          <div className="field field-main">
             <label htmlFor="item-motion">Recommended Motion (optional)</label>
             <input id="item-motion" placeholder="e.g. Move to approve Resolution 2026-14" value={motion} onChange={(e) => setMotion(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-140px">
+          <div className="field field-sm">
             <label htmlFor="item-fiscal">Fiscal Impact (optional)</label>
             <input id="item-fiscal" placeholder="e.g. $25,000 General Fund" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
           </div>

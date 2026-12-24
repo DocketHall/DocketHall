@@ -32,8 +32,8 @@ export default function CodeTreeTab({ data, view, selection, chapterForm, sectio
     <>
       {/* SEARCH + MANUAL ADD */}
       <div className="card">
-        <div className="row u-mb-75 u-items-flex-end">
-          <div className="field u-flex-2 u-minw-220px">
+        <div className="row row-end">
+          <div className="field field-main">
             <label htmlFor="code-admin-search">Search City Code</label>
             <input id="code-admin-search" type="search" placeholder="Search by section #, title, ordinance, or text..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>

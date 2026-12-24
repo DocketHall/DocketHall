@@ -29,10 +29,10 @@ export function PrintMailCard({ showToast }) {
 
   return (
     <div className="card u-mt-100">
-      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+      <div className="between wraps-head">
         <div>
           <h2 className="u-m-0">Automated Print &amp; Mail (Utility Bills)</h2>
-          <p className="muted u-m-p25rem-0-0 u-fs-90">
+          <p className="muted subtitle">
             Automatically send generated water &amp; utility statement PDFs to a print-and-mail vendor (Lob, PostGrid, or custom webhook).
           </p>
         </div>
@@ -44,7 +44,7 @@ export function PrintMailCard({ showToast }) {
       <SettingsLoadError message={loadError} onRetry={load} />
 
       <form
-        className="u-display-grid u-gap-75"
+        className="stack"
         onSubmit={save}
       >
         <FormError error={error} fields={{ vendor: 'mail-vendor', api_url: 'mail-api-url', api_key: 'mail-api-key', webhook_secret: 'mail-webhook-secret', from_name: 'mail-from-name', from_address_line1: 'mail-from-line1', from_city: 'mail-from-city', from_state: 'mail-from-state', from_zip: 'mail-from-zip', address_placement: 'mail-address-placement' }} />

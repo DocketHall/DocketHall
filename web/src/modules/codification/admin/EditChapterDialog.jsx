@@ -77,7 +77,7 @@ export default function EditChapterDialog({ edit }) {
         <ModalHeader id="edit-chapter-title" onClose={close}>Edit Code Chapter</ModalHeader>
         <form
           onSubmit={handleSubmit}
-          className="u-display-grid u-gap-75"
+          className="stack"
         >
           <FormError error={chapterError} fields={{ code_prefix: 'chap-edit-prefix', title: 'chap-edit-title' }} />
           <div className="field">

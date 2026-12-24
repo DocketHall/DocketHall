@@ -269,7 +269,7 @@ export default function HelpDocsPage({ me }) {
               <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-ink-muted u-mb-25">
                 {cat}
               </div>
-              <div className="u-display-flex u-dir-column u-gap-25">
+              <div className="stack-sm">
                 {list.map((d) => {
                   const active = !editing && selectedDoc?.slug === d.slug;
                   return (
@@ -308,7 +308,7 @@ export default function HelpDocsPage({ me }) {
               <FormError error={saveError} fields={{ title: 'doc-title', category: 'doc-category', audience: 'doc-audience', slug: 'doc-slug', sort_order: 'doc-order', body: 'doc-body' }} />
               <h2 ref={editorRef} className="u-mt-0">{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
               <div className="row u-mb-75">
-                <div className="field u-flex-2 u-minw-220px">
+                <div className="field field-main">
                   <label htmlFor="doc-title">Title<RequiredMark /></label>
                   <input
                     id="doc-title"
@@ -317,7 +317,7 @@ export default function HelpDocsPage({ me }) {
                     onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, title: value })); }}
                   />
                 </div>
-                <div className="field u-grow u-minw-160px">
+                <div className="field field-sm">
                   <label htmlFor="doc-category">Category</label>
                   <input
                     id="doc-category"
@@ -327,7 +327,7 @@ export default function HelpDocsPage({ me }) {
                 </div>
               </div>
               <div className="row u-mb-75">
-                <div className="field u-grow u-minw-160px">
+                <div className="field field-sm">
                   <label htmlFor="doc-audience">Audience</label>
                   <select
                     id="doc-audience"
@@ -339,7 +339,7 @@ export default function HelpDocsPage({ me }) {
                     ))}
                   </select>
                 </div>
-                <div className="field u-grow u-minw-150px">
+                <div className="field field-sm">
                   <label htmlFor="doc-slug">Slug (optional)</label>
                   <input
                     id="doc-slug"

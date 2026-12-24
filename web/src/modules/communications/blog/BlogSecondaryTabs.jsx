@@ -144,29 +144,29 @@ export function BlogCategoriesTab({
                   )}
                 </div>
 
-                <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-                  <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+                <div className="cluster-section">
+                  <label className="check-option">
                     <input
                       type="checkbox"
-                      className="u-w-auto u-shrink-0"
+                      className="keep-size"
                       checked={catForm.is_public}
                       onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, is_public: checked })); }}
                     />
                     <span>Visible on Public Portal</span>
                   </label>
-                  <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+                  <label className="check-option">
                     <input
                       type="checkbox"
-                      className="u-w-auto u-shrink-0"
+                      className="keep-size"
                       checked={catForm.allow_subscriptions}
                       onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, allow_subscriptions: checked })); }}
                     />
                     <span>Allow Email Subscriptions</span>
                   </label>
-                  <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+                  <label className="check-option">
                     <input
                       type="checkbox"
-                      className="u-w-auto u-shrink-0"
+                      className="keep-size"
                       checked={catForm.show_on_home}
                       onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, show_on_home: checked })); }}
                     />
@@ -259,7 +259,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
   const pg = usePagination(commentData.items, COMMENTS_PER_PAGE);
   return (
         <div className="card">
-          <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+          <div className="between wraps-head">
             <h2 className="u-m-0">Resident Comment Moderation</h2>
             <div className="actions" role="group" aria-label="Filter comments by status">
               {[
@@ -442,7 +442,7 @@ export function BlogSettingsTab({
                       <option value="above_services">Above City Services</option>
                     </select>
                   </div>
-                  <div className="field u-grow u-minw-200px">
+                  <div className="field field-md">
                     <label htmlFor="blog-adm-home-heading">Section Heading (optional)</label>
                     <input
                       id="blog-adm-home-heading"

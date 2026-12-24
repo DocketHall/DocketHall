@@ -20,7 +20,7 @@ import LiveStatus from '../../core/LiveStatus.jsx';
 
 export function CatalogLoading() {
   return (
-    <div className="u-display-grid u-gap-100">
+    <div className="stack-lg">
       <LiveStatus className="sr-only">Loading public services…</LiveStatus>
       <div className="skeleton u-h-180px" />
       <div className="card-grid-auto">

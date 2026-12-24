@@ -42,7 +42,7 @@ export default function AlertBannerFields({ form, setField }) {
             <option value="info">Information (Blue)</option>
           </select>
         </div>
-        <div className="field u-grow u-minw-200px">
+        <div className="field field-md">
           <label htmlFor="pref-alert-title">Short Title (optional)</label>
           <input
             id="pref-alert-title"
@@ -63,7 +63,7 @@ export default function AlertBannerFields({ form, setField }) {
         />
       </div>
       <div className="row u-mb-100">
-        <div className="field u-flex-2 u-minw-220px">
+        <div className="field field-main">
           <label htmlFor="pref-alert-link-url">Alert Link URL (optional)</label>
           <input
             id="pref-alert-link-url"
@@ -73,7 +73,7 @@ export default function AlertBannerFields({ form, setField }) {
             onChange={(e) => setField('alert_link_url', e.target.value)}
           />
         </div>
-        <div className="field u-grow u-minw-160px">
+        <div className="field field-sm">
           <label htmlFor="pref-alert-link-label">Link Label (optional)</label>
           <input
             id="pref-alert-link-label"

@@ -275,12 +275,12 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                   <strong>{single ? 'Details' : p.title}</strong>
                   <span className="badge">{p.category}</span>
                 </div>
-                <div className="muted u-fs-80 u-mt-25">
+                <div className="muted help-text">
                   {formatDateOnly(p.start_date)}{p.end_date ? ` – ${formatDateOnly(p.end_date)}` : ''}
                   {p.schedule_summary ? ` · ${p.schedule_summary}` : ''}
                 </div>
                 {(p.location || p.age_group || p.instructor) && (
-                  <div className="muted u-fs-80 u-mt-25">
+                  <div className="muted help-text">
                     {[p.age_group, p.location, p.instructor ? `Instructor: ${p.instructor}` : ''].filter(Boolean).join(' · ')}
                   </div>
                 )}

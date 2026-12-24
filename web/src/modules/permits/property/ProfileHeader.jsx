@@ -28,7 +28,7 @@ function editValues(parcel) {
 export default function ProfileHeader({ profile, headingRef, onEdit }) {
   return (
     <div className="card u-overflow-visible">
-      <div className="between u-wrap-wrap u-gap-50">
+      <div className="between wraps">
         <div>
           <h2 ref={headingRef} tabIndex={-1} className="u-m-0">{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
           <div className="muted u-fs-90 u-mt-25">
@@ -40,7 +40,7 @@ export default function ProfileHeader({ profile, headingRef, onEdit }) {
             )}
           </div>
         </div>
-        <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
+        <div className="cluster-center">
           <button
             type="button"
             className="btn sm"

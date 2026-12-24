@@ -62,10 +62,10 @@ export default function HomeServiceCards({ form, setForm, setField }) {
       {cards.map(([id, label]) => {
         const isVisible = !form.home_hidden_cards.includes(id);
         return (
-          <label key={id} className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+          <label key={id} className="check-option">
             <input
               type="checkbox"
-              className="u-w-auto u-shrink-0"
+              className="keep-size"
               checked={isVisible}
               onChange={(e) => {
                 const checked = e.target.checked;

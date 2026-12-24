@@ -74,11 +74,11 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }) {
           {form.result && <small className="muted">{RESULT_EFFECTS[form.result]}</small>}
         </div>
         <div className="row u-mb-75">
-          <div className="field u-grow u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="record-inspection-date">Inspection Date (required)</label>
             <input id="record-inspection-date" name="inspected_date" type="date" required max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
           </div>
-          <div className="field u-grow u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="record-inspection-inspector">Inspector</label>
             <input id="record-inspection-inspector" name="inspector" value={form.inspector} onChange={set('inspector')} />
           </div>

@@ -31,7 +31,7 @@ export default function SurveyForm({ survey }) {
     >
       <FormError error={surveyError} />
       <div className="row u-mb-50">
-        <div className="field u-grow u-minw-150px">
+        <div className="field field-sm">
           <label htmlFor="propertyprofilepage-survey-type">Survey Type</label>
           <select id="propertyprofilepage-survey-type" name="survey_type" value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>
             <option value="boundary">Boundary</option>
@@ -41,11 +41,11 @@ export default function SurveyForm({ survey }) {
             <option value="other">Other</option>
           </select>
         </div>
-        <div className="field u-grow u-minw-140px">
+        <div className="field field-sm">
           <label htmlFor="propertyprofilepage-survey-date">Survey Date</label>
           <input id="propertyprofilepage-survey-date" type="date" name="survey_date" value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} />
         </div>
-        <div className="field u-grow u-minw-160px">
+        <div className="field field-sm">
           <label htmlFor="propertyprofilepage-surveyor-firm">Surveyor / Firm</label>
           <input id="propertyprofilepage-surveyor-firm" placeholder="e.g. Northwoods Surveying" name="surveyor_name" value={surveyorName} onChange={(e) => setSurveyorName(e.target.value)} />
         </div>
@@ -55,7 +55,7 @@ export default function SurveyForm({ survey }) {
           <label htmlFor="propertyprofilepage-notes-optional">Notes (optional)</label>
           <input id="propertyprofilepage-notes-optional" placeholder="e.g. 2019 lot line & impervious calc" name="notes" value={surveyNotes} onChange={(e) => setSurveyNotes(e.target.value)} />
         </div>
-        <div className="field u-grow u-minw-180px">
+        <div className="field field-md">
           <label htmlFor="propertyprofilepage-survey-pdf-file">Survey PDF / File (required)</label>
           <input id="propertyprofilepage-survey-pdf-file" type="file" required onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
         </div>

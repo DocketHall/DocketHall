@@ -60,10 +60,10 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
               setSavingFoia(false);
             }
           }}
-          className="u-display-grid u-gap-75"
+          className="stack"
         >
           <div className="row">
-            <div className="field u-grow u-minw-160px">
+            <div className="field field-sm">
               <label htmlFor="foia-edit-assigned">Assigned To</label>
               <input id="foia-edit-assigned" value={editingFoia.assigned_to} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, assigned_to: value })); }} />
             </div>

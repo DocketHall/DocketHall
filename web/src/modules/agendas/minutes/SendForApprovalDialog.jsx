@@ -31,7 +31,7 @@ export default function SendForApprovalDialog({ approval }) {
     <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)}>
       <div className="modal-card u-maxw-520px u-w-94vw">
         <div className="between u-mb-75">
-          <h2 className="u-m-0 u-fs-110">Send Minutes to Agenda for Approval</h2>
+          <h2 className="card-title">Send Minutes to Agenda for Approval</h2>
           <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
         </div>
         <p className="muted u-mt-0 u-fs-85">

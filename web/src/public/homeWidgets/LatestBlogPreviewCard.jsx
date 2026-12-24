@@ -60,7 +60,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
         </div>
       </div>
       {styleMode === 'full' ? (
-        <div className="u-display-flex u-dir-column u-gap-100">
+        <div className="stack-lg">
           {posts.map((p) => (
             <article
               key={p.id}

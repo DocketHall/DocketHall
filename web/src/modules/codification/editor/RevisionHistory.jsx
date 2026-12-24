@@ -46,7 +46,7 @@ export default function RevisionHistory({ revisions, revisionsErr, loadRevisions
                 <td>
                   <div>{r.change_summary}</div>
                   {(r.previous_body || r.new_body) && (
-                    <details className="u-mt-25 u-fs-80">
+                    <details className="help-text">
                       <summary className="u-cursor-pointer u-text-blue-700">View Snapshot</summary>
                       <div className="u-white-space-pre-wrap u-bg-slate-50 u-p-50 u-radius-4px u-mt-25 u-maxh-180px u-overflow-y-auto">
                         {r.new_body || r.previous_body}

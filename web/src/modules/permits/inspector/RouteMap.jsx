@@ -46,7 +46,7 @@ export default function RouteMap({ parcels, queue, openInspection }) {
     y: 260 - ((m.lat - minLat) / spanLat) * 220,
   }));
   return (
-    <div className="u-display-grid u-gap-75">
+    <div className="stack">
       {pts.length === 0 ? (
         <p className="muted u-m-0">
           No scheduled inspections currently match parcels with latitude/longitude coordinates. Add coordinates in Property Profiles to plot inspection routes.
@@ -95,7 +95,7 @@ export default function RouteMap({ parcels, queue, openInspection }) {
         </svg>
         </>
       )}
-      <div className="u-display-grid u-gap-50">
+      <div className="stack-md">
         {scheduledStops.map((ins, _i) => {
           const m = pts.find((p) => p.ins.id === ins.id);
           return (

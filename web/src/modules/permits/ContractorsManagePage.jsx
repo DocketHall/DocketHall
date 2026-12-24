@@ -39,7 +39,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             Track contractor licenses, liability insurance, and surety bonds. A permit naming a non-compliant license is flagged when submitted and cannot be issued unless staff override the check.
           </p>
         </div>
-        <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
+        <div className="cluster-center">
           <span className="badge active">Compliant: {compliantCount}</span>
           {expiringCount > 0 && <span className="badge draft">Expiring &le; 30d: {expiringCount}</span>}
           {nonCompliantCount > 0 && <span className="badge disabled">Blocked / Non-Compliant: {nonCompliantCount}</span>}

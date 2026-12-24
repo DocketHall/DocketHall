@@ -149,7 +149,7 @@ export default function AccountMenu({
             {roleLabel && <div className="muted u-fs-80">{roleLabel}</div>}
           </div>
 
-          <div className="u-display-flex u-dir-column u-gap-25">
+          <div className="stack-sm">
             <a className="account-menu-item" href="/app/my-account" onClick={go('my-account')}>
               <ServiceIcon id="account" size={16} />
               <span>My Account</span>

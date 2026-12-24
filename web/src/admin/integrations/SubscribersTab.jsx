@@ -33,7 +33,7 @@ export default function SubscribersTab({ subscribers, loadError, showToast }) {
             Residents subscribed on the Public Portal for automatic email alerts when agendas, City Code sections, or public records are published.
           </p>
         </div>
-        <div className="u-display-flex u-gap-50 u-wrap-wrap">
+        <div className="cluster">
           {(subData.topics || []).map((t) => (
             <span key={t.id} className="badge active">
               {t.label}: {subData.counts?.[t.id] ?? 0}

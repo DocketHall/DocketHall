@@ -29,7 +29,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
       className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-slate-50"
     >
       <FormError error={error} />
-      <div className="between u-mb-50 u-wrap-wrap u-gap-50">
+      <div className="between wraps-row">
         <div>
           <strong>{r.label}</strong>
           <span className="badge u-ml-50">{r.module_id}</span>
@@ -46,7 +46,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
       </div>
       <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75 u-items-end">
         <div>
-          <label htmlFor={`sla-target-${r.rule_key}`} className="muted u-fs-80 u-block">Target (Calendar Days)</label>
+          <label htmlFor={`sla-target-${r.rule_key}`} className="muted hint-label">Target (Calendar Days)</label>
           <input id={`sla-target-${r.rule_key}`} name="target_days"
             type="number"
             min={1}
@@ -56,7 +56,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           />
         </div>
         <div>
-          <label htmlFor={`sla-warn-${r.rule_key}`} className="muted u-fs-80 u-block">Warning Window (Days Before)</label>
+          <label htmlFor={`sla-warn-${r.rule_key}`} className="muted hint-label">Warning Window (Days Before)</label>
           <input id={`sla-warn-${r.rule_key}`} name="warning_days"
             type="number"
             min={0}
@@ -66,7 +66,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           />
         </div>
         <div>
-          <label htmlFor={`sla-email-${r.rule_key}`} className="muted u-fs-80 u-block">Manager Escalation Email(s)</label>
+          <label htmlFor={`sla-email-${r.rule_key}`} className="muted hint-label">Manager Escalation Email(s)</label>
           <input id={`sla-email-${r.rule_key}`} name="escalation_email"
             type="text"
             placeholder="clerk@city.gov, manager@city.gov"

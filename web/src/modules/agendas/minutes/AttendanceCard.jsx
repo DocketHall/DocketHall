@@ -31,7 +31,7 @@ export default function AttendanceCard({
     <div className="card">
       <div className="between u-mb-50">
         <h2 className="u-m-0">Meeting Attendance &amp; Summary</h2>
-        <div className="u-display-flex u-gap-50 u-items-center u-wrap-wrap">
+        <div className="cluster-center">
           {agenda.has_uploaded_minutes && (
             <span className="badge active" title={`Serving uploaded minutes PDF: ${agenda.uploaded_minutes_name || 'minutes.pdf'}`}>
               Pre-Made Minutes PDF

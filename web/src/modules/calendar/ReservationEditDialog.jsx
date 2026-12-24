@@ -55,7 +55,7 @@ export default function ReservationEditDialog({
               setSavingRes(false);
             }
           }}
-          className="u-display-grid u-gap-75"
+          className="stack"
         >
           <div className="field">
             <label htmlFor="res-edit-fee">Fee Amount</label>

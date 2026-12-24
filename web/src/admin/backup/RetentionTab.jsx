@@ -27,10 +27,10 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
   const { runningRetention, runRetentionNow } = jobs;
   return (
   <div className="card">
-    <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+    <div className="between wraps-head">
       <div>
         <h2 className="u-m-0">Record Retention &amp; Auto-Archival Policies</h2>
-        <p className="muted u-m-p25rem-0-0 u-fs-90">
+        <p className="muted subtitle">
           Configure statutory retention windows (0 years = keep indefinitely). Applies only to closed/resolved records.
         </p>
       </div>
@@ -38,7 +38,7 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
         {runningRetention ? 'Running…' : 'Run Retention Cleanup Now'}
       </BusyButton>
     </div>
-    <form data-no-unsaved onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} className="u-display-grid u-gap-75">
+    <form data-no-unsaved onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} className="stack">
       <FormError error={formErrors.retention} fields={{ retention_complaints_years: 'backuprestorepage-closed-311-complaints-years', retention_foia_years: 'backuprestorepage-fulfilled-foia-requests-year', retention_audit_years: 'backuprestorepage-audit-log-entries-years' }} />
       <label className="u-display-inline-flex u-items-center u-gap-50 u-fw-600">
         <input

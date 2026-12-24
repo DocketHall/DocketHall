@@ -27,7 +27,7 @@ export default function NoticeForm({ vm }) {
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
       <form onSubmit={handleSubmit}>
         <div className="row u-mb-75">
-          <div className="field u-flex-2 u-minw-220px">
+          <div className="field field-main">
             <label htmlFor="notice-title">Title (required)</label>
             <input
               id="notice-title"
@@ -86,20 +86,20 @@ export default function NoticeForm({ vm }) {
 
         <NoticeAttachmentFields vm={vm} />
 
-        <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-          <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+        <div className="cluster-section">
+          <label className="check-option">
             <input
               type="checkbox"
-              className="u-w-auto u-shrink-0"
+              className="keep-size"
               checked={form.is_published}
               onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_published: checked })); }}
             />
             <span>Published on Public Portal</span>
           </label>
-          <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+          <label className="check-option">
             <input
               type="checkbox"
-              className="u-w-auto u-shrink-0"
+              className="keep-size"
               checked={form.is_pinned}
               onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_pinned: checked })); }}
             />

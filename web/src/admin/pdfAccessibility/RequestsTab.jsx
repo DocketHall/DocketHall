@@ -60,7 +60,7 @@ function RequestActions({ r, updateRequestStatus }) {
 function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
   return (
     <div className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
-      <div className="between u-gap-50 u-wrap-wrap">
+      <div className="between wraps">
         <strong>{r.document_title}</strong>
         <span className={`badge ${BADGES[r.status] || 'draft'}`}>
           {REQUEST_LABELS[r.status] || r.status}
@@ -75,7 +75,7 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
         </p>
       )}
       {r.notes && <p className="u-m-0-0-p5rem u-fs-85">{r.notes}</p>}
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
+      <div className="cluster-center">
         <label className="labelled-field">
           <span>Resolution note</span>
           <input
@@ -107,7 +107,7 @@ function RequestList(props) {
     return loadingReqs ? null : <EmptyState>No requests for accessible versions yet.</EmptyState>;
   }
   return (
-    <div className="u-display-grid u-gap-75">
+    <div className="stack">
       {requests.map((r) => <Request key={r.id} {...props} r={r} />)}
     </div>
   );
@@ -117,10 +117,10 @@ export default function RequestsTab(props) {
   const { requestsHeadingRef, loadRequests, loadingReqs, requestResult } = props;
   return (
     <div className="card">
-      <div className="between u-mb-75 u-gap-50 u-wrap-wrap">
+      <div className="between wraps-head">
         <div>
           <h2 ref={requestsHeadingRef} tabIndex={-1} className="u-m-0">Requests for Accessible Versions</h2>
-          <p className="muted u-m-p25rem-0-0 u-fs-85">
+          <p className="muted subtitle">
             Residents asked for these documents in a form they can use.
           </p>
         </div>

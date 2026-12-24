@@ -45,7 +45,7 @@ export default function RecordCard({ me = null, r, updatingIds }) {
       {(r.files || []).length > 0 && (
         <div className="u-display-flex u-dir-column u-gap-25 u-pt-50 u-border-top-1px-solid-slate-100">
           {r.files.map((f) => (
-            <div key={f.id} className="u-display-flex u-wrap-wrap u-items-center u-gap-50">
+            <div key={f.id} className="cluster-center">
               {f.web_page_url && (
                 <a href={f.web_page_url} target="_blank" rel="noreferrer" className="tap-link">
                   Read {f.filename.replace(/\.[a-z]{3,4}$/i, '')} as a web page

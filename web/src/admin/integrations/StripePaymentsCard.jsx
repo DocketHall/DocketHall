@@ -29,10 +29,10 @@ export function StripePaymentsCard({ showToast }) {
 
   return (
     <div className="card">
-      <div className="between u-mb-50 u-wrap-wrap u-gap-50">
+      <div className="between wraps-row">
         <div>
           <h2 className="u-m-0">Online Payments (Stripe Checkout)</h2>
-          <p className="muted u-m-p25rem-0-0 u-fs-90">
+          <p className="muted subtitle">
             Allow applicants and residents to pay permit fees and hall rental fees online via Stripe.
           </p>
         </div>
@@ -51,7 +51,7 @@ export function StripePaymentsCard({ showToast }) {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="u-display-grid u-gap-75">
+      <form onSubmit={handleSave} className="stack">
         <FormError error={error} fields={{ secret_key: 'stripe-sk', currency: 'stripe-cur', webhook_secret: 'stripe-wh', external_payment_url: 'stripe-ext-url' }} />
         <StripeSecretFields stripe={stripe} />
 
@@ -72,7 +72,7 @@ export function StripePaymentsCard({ showToast }) {
         <label className="u-display-flex u-items-center u-gap-50 u-fs-90 u-cursor-pointer">
           <input
             type="checkbox"
-            className="u-w-auto u-shrink-0"
+            className="keep-size"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />

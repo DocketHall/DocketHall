@@ -26,13 +26,13 @@ export default function LoadingSkeleton({ variant = 'cards', label = 'Loading…
     <div>
       <LiveStatus className="sr-only">{label}</LiveStatus>
       {variant === 'table' ? (
-        <div className="u-display-flex u-dir-column u-gap-50" aria-hidden="true">
+        <div className="stack-md" aria-hidden="true">
           {Array.from({ length: count }).map((_, i) => (
             <div key={i} className="skeleton u-h-38px u-w-full" />
           ))}
         </div>
       ) : variant === 'detail' ? (
-        <div className="u-display-flex u-dir-column u-gap-75" aria-hidden="true">
+        <div className="stack" aria-hidden="true">
           <div className="skeleton u-h-28px u-w-55pct" />
           <div className="skeleton u-h-18px u-w-85pct" />
           <div className="skeleton u-h-18px u-w-72pct" />

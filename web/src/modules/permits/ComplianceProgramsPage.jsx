@@ -169,7 +169,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             Track recurring Rental Housing, Short-Term Rental (STR), Commercial Fire, and Backflow/FOG inspection cycles with automatic next-due dates and Compliance Certificates.
           </p>
         </div>
-        <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
+        <div className="cluster-center">
           <span className="badge active">Total: {items.length}</span>
           {dueSoonCount > 0 && <span className="badge draft">Due &le; 30d: {dueSoonCount}</span>}
           {overdueCount > 0 && <span className="badge disabled">Overdue: {overdueCount}</span>}
@@ -205,7 +205,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         <form onSubmit={save}>
           <FormError error={saveError} fields={{ program_type: 'cp-type', property_address: 'cp-addr', parcel_id: 'cp-parcel', unit_count: 'cp-units', owner_name: 'cp-owner', local_agent_name: 'cp-agent', local_agent_phone: 'cp-phone', local_agent_email: 'cp-email', cycle_months: 'cp-cycle', last_inspected_date: 'cp-last', next_inspection_date: 'cp-next', status: 'cp-status', inspector: 'cp-insp', certificate_number: 'cp-cert', notes: 'cp-notes' }} />
           <div className="row u-mb-75">
-            <div className="field u-grow u-minw-180px">
+            <div className="field field-md">
               <label htmlFor="cp-type">Program Type</label>
               <select id="cp-type" value={form.program_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, program_type: value })); }}>
                 {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -226,15 +226,15 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
           </div>
 
           <div className="row u-mb-75">
-            <div className="field u-grow u-minw-160px">
+            <div className="field field-sm">
               <label htmlFor="cp-owner">Property Owner</label>
               <input id="cp-owner" value={form.owner_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, owner_name: value })); }} />
             </div>
-            <div className="field u-grow u-minw-160px">
+            <div className="field field-sm">
               <label htmlFor="cp-agent">Local Agent / Manager</label>
               <input id="cp-agent" value={form.local_agent_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_name: value })); }} />
             </div>
-            <div className="field u-grow u-minw-140px">
+            <div className="field field-sm">
               <label htmlFor="cp-phone">Agent Phone</label>
               <input id="cp-phone" type="tel" autoComplete="off" maxLength={40} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
             </div>
@@ -274,15 +274,15 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
           </div>
 
           <div className="row u-mb-75">
-            <div className="field u-grow u-minw-150px">
+            <div className="field field-sm">
               <label htmlFor="cp-insp">Assigned Inspector</label>
               <input id="cp-insp" value={form.inspector} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, inspector: value })); }} />
             </div>
-            <div className="field u-grow u-minw-140px">
+            <div className="field field-sm">
               <label htmlFor="cp-cert">Certificate #</label>
               <input id="cp-cert" placeholder="Auto on Pass" value={form.certificate_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, certificate_number: value })); }} />
             </div>
-            <div className="field u-flex-2 u-minw-200px">
+            <div className="field field-main">
               <label htmlFor="cp-notes">Notes</label>
               <input id="cp-notes" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} />
             </div>
@@ -304,9 +304,9 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
 
       {tab === 'directory' && (
       <div className="card">
-        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+        <div className="between wraps-head">
           <h2 className="u-m-0">Registered Compliance Properties ({items.length})</h2>
-          <div className="u-display-flex u-gap-50 u-wrap-wrap">
+          <div className="cluster">
             <label className="labelled-field">
               <span>Search address, owner, agent, cert #</span>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />

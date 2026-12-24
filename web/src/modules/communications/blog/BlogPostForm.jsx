@@ -64,7 +64,7 @@ export default function BlogPostForm({ post, categories, loadPosts, saving, show
               showToast={showToast}
             />
 
-            <div className="field u-grow u-minw-200px">
+            <div className="field field-md">
               <label htmlFor="blog-post-comments">Comment Setting Override</label>
               <select
                 id="blog-post-comments"

@@ -56,7 +56,7 @@ export default function QueueView({ vm }) {
       ) : !filteredQueue.length ? (
         <p className="muted u-m-0">No inspections match this queue view.</p>
       ) : (
-            <div className="u-display-grid u-gap-50">
+            <div className="stack-md">
               {filteredQueue.map((ins) => (
                 <QueueCard key={ins.id} ins={ins} hasDraft={pendingIds.has(String(ins.id))} openInspection={openInspection} />
               ))}

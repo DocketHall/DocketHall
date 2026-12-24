@@ -35,7 +35,7 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }) {
       </div>
       <form onSubmit={handleCreate}>
         <div className="row">
-          <div className="field u-flex-2 u-minw-200px">
+          <div className="field field-main">
             <label htmlFor="agenda-title">Meeting Name (required)</label>
             <input id="agenda-title" required placeholder="e.g. Regular Meeting" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>

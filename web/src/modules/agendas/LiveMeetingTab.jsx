@@ -216,7 +216,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
   };
 
   return (
-    <div id="live-meeting-pane" className="u-display-flex u-dir-column u-gap-100">
+    <div id="live-meeting-pane" className="stack-lg">
       <datalist id="live-action-datalist">
         <option value="Approved" />
         <option value="Approved as Amended" />
@@ -230,7 +230,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       {/* Top Clerk Controls + Item Stepper */}
       <div className="card u-mb-0">
         <div className="between u-gap-75 u-wrap-wrap">
-          <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
+          <div className="cluster-center">
             <BusyButton type="button" className="btn sm" unavailable={idx <= 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
               &larr; Prev Item
             </BusyButton>
@@ -286,13 +286,13 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
       <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-320px-1fr u-gap-100 u-items-start">
         {/* Left: Current Agenda Item + Speaker Timer */}
-        <div className="u-display-flex u-dir-column u-gap-100">
+        <div className="stack-lg">
           <div className="card u-mb-0">
             {!item ? (
               <EmptyState>No agenda items yet. Add items in Edit Items &amp; Documents.</EmptyState>
             ) : (
               <>
-                <div className="between u-mb-50 u-wrap-wrap u-gap-50">
+                <div className="between wraps-row">
                   <span className="badge neutral">{item.section || 'Agenda Item'}</span>
                   <span className="muted u-fs-85">Item {idx + 1} of {items.length}</span>
                 </div>
@@ -321,7 +321,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
           {/* Public Comment Speaker Timer */}
           <div className="card u-mb-0">
-            <div className="between u-mb-50 u-wrap-wrap u-gap-50">
+            <div className="between wraps-row">
               <h3 className="u-m-0">Public Comment Speaker Timer</h3>
               <div className="u-display-flex u-gap-25">
                 {[120, 180, 300].map((s) => (
@@ -360,7 +360,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   placeholder="Speaker name (optional)"
                   value={speakerName}
                   onChange={(e) => setSpeakerName(e.target.value)}
-                  className="u-grow u-minw-160px"
+                  className="field-sm"
                 />
               </label>
               <div className="actions">
@@ -406,17 +406,17 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
           <div className="card u-mb-0" data-no-unsaved>
             <h3 className="u-mt-0">Live Motion &amp; Roll-Call Vote</h3>
             <div className="row u-mb-50">
-              <div className="field u-grow u-minw-150px">
+              <div className="field field-sm">
                 <label htmlFor="livemeetingtab-action-outcome">Action / Outcome</label>
                 <input id="livemeetingtab-action-outcome" name="minutes_action" list="live-action-datalist" placeholder="e.g. Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
               </div>
-              <div className="field u-grow u-minw-140px">
+              <div className="field field-sm">
                 <label htmlFor="livemeetingtab-vote-tally">Vote Tally</label>
                 <input id="livemeetingtab-vote-tally" name="minutes_vote" placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
               </div>
             </div>
             <div className="row u-mb-50">
-              <div className="field u-grow u-minw-150px">
+              <div className="field field-sm">
                 <label htmlFor="livemeetingtab-motion-by">Motion By</label>
                 <input id="livemeetingtab-motion-by" name="minutes_motion_by"
                   list="live-roster-datalist"
@@ -425,7 +425,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   onChange={(e) => setValues({ minutes_motion_by: e.target.value })}
                 />
               </div>
-              <div className="field u-grow u-minw-150px">
+              <div className="field field-sm">
                 <label htmlFor="livemeetingtab-second-by">Second By</label>
                 <input id="livemeetingtab-second-by" name="minutes_second_by"
                   list="live-roster-datalist"

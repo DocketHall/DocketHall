@@ -31,7 +31,7 @@ export default function TransparencySnapshotBar({ onSelectTab }) {
   if (!metrics.length) return null;
   return (
     <div className="card u-mb-0">
-      <div className="between card-band u-wrap-wrap u-gap-50">
+      <div className="between card-band wraps">
         <div>
           <h2 className="u-m-0 u-fs-90 u-display-inline">City Transparency Snapshot</h2>
           <span className="muted u-fs-80 u-ml-50">Live public counts (YTD &amp; upcoming)</span>

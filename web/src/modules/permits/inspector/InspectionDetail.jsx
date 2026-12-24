@@ -26,7 +26,7 @@ export default function InspectionDetail({ vm }) {
   const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, saveOfflineDraft, submitInspection } = vm;
   return (
     <div className="card u-display-grid u-cols-minmax-0-1fr u-gap-100" data-no-unsaved>
-      <div className="between u-wrap-wrap u-gap-50">
+      <div className="between wraps">
         <div>
           <button type="button" className="btn sm u-mb-50" onClick={() => setSelectedId(null)}>
             <span aria-hidden="true">←</span> Back to Queue
@@ -56,9 +56,9 @@ export default function InspectionDetail({ vm }) {
         />
       </div>
 
-      <div className="u-display-grid u-gap-50">
+      <div className="stack-md">
         <div>
-          <label htmlFor="field-signed-by" className="muted u-fs-80 u-block">
+          <label htmlFor="field-signed-by" className="muted hint-label">
             Signed By (Inspector / Representative)
           </label>
           <input

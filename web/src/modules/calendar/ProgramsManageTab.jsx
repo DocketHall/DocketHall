@@ -239,51 +239,51 @@ export default function ProgramsManageTab({ onCountChange }) {
   }
 
   return (
-    <div className="u-display-grid u-gap-100">
+    <div className="stack-lg">
       <div className="card">
         <h2 ref={formHeadingRef} tabIndex={-1} className="u-mt-0">{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
-        <form onSubmit={saveProgram} className="u-display-grid u-gap-75">
+        <form onSubmit={saveProgram} className="stack">
           <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-220px-100pct-1fr u-gap-75">
             <div>
-              <label htmlFor="programsmanagetab-program-title" className="muted u-fs-80 u-block">Program Title (required)</label>
+              <label htmlFor="programsmanagetab-program-title" className="muted hint-label">Program Title (required)</label>
               <input id="programsmanagetab-program-title" className="u-w-full" required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-category" className="muted u-fs-80 u-block">Category</label>
+              <label htmlFor="programsmanagetab-category" className="muted hint-label">Category</label>
               <select id="programsmanagetab-category" className="u-w-full" value={form.category} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}>
                 {categories.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor="programsmanagetab-age-group" className="muted u-fs-80 u-block">Age Group</label>
+              <label htmlFor="programsmanagetab-age-group" className="muted hint-label">Age Group</label>
               <input id="programsmanagetab-age-group" className="u-w-full" value={form.age_group} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, age_group: value })); }} placeholder="e.g. Ages 6-12" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-location" className="muted u-fs-80 u-block">Location</label>
+              <label htmlFor="programsmanagetab-location" className="muted hint-label">Location</label>
               <input id="programsmanagetab-location" className="u-w-full" value={form.location} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, location: value })); }} placeholder="e.g. North Park Field A" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-instructor" className="muted u-fs-80 u-block">Instructor</label>
+              <label htmlFor="programsmanagetab-instructor" className="muted hint-label">Instructor</label>
               <input id="programsmanagetab-instructor" className="u-w-full" value={form.instructor} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, instructor: value })); }} placeholder="Instructor name" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-schedule-summary" className="muted u-fs-80 u-block">Schedule Summary</label>
+              <label htmlFor="programsmanagetab-schedule-summary" className="muted hint-label">Schedule Summary</label>
               <input id="programsmanagetab-schedule-summary" className="u-w-full" value={form.schedule_summary} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, schedule_summary: value })); }} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-start-date" className="muted u-fs-80 u-block">Start Date (required)</label>
+              <label htmlFor="programsmanagetab-start-date" className="muted hint-label">Start Date (required)</label>
               <input id="programsmanagetab-start-date" className="u-w-full" type="date" required value={form.start_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, start_date: value })); }} />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-end-date" className="muted u-fs-80 u-block">End Date</label>
+              <label htmlFor="programsmanagetab-end-date" className="muted hint-label">End Date</label>
               <input id="programsmanagetab-end-date" className="u-w-full" type="date" value={form.end_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, end_date: value })); }} />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-registration-deadline" className="muted u-fs-80 u-block">Registration Deadline</label>
+              <label htmlFor="programsmanagetab-registration-deadline" className="muted hint-label">Registration Deadline</label>
               <input id="programsmanagetab-registration-deadline" className="u-w-full" type="date" value={form.registration_deadline} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, registration_deadline: value })); }} />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-capacity" className="muted u-fs-80 u-block">Capacity (required unless no limit)</label>
+              <label htmlFor="programsmanagetab-capacity" className="muted hint-label">Capacity (required unless no limit)</label>
               <input id="programsmanagetab-capacity" className="u-w-full" type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
               <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-80 u-mt-25">
                 <input type="checkbox" className="u-w-auto" checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
@@ -291,11 +291,11 @@ export default function ProgramsManageTab({ onCountChange }) {
               </label>
             </div>
             <div>
-              <label htmlFor="programsmanagetab-fee-amount" className="muted u-fs-80 u-block">Fee Amount</label>
+              <label htmlFor="programsmanagetab-fee-amount" className="muted hint-label">Fee Amount</label>
               <input id="programsmanagetab-fee-amount" className="u-w-full" value={form.fee_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, fee_amount: value })); }} placeholder="$25.00" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-status" className="muted u-fs-80 u-block">Status</label>
+              <label htmlFor="programsmanagetab-status" className="muted hint-label">Status</label>
               <select id="programsmanagetab-status" className="u-w-full" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                 <option value="open">Open</option>
                 <option value="closed">Closed</option>
@@ -304,7 +304,7 @@ export default function ProgramsManageTab({ onCountChange }) {
             </div>
           </div>
           <div>
-            <label htmlFor="programsmanagetab-description" className="muted u-fs-80 u-block">Description</label>
+            <label htmlFor="programsmanagetab-description" className="muted hint-label">Description</label>
             <textarea id="programsmanagetab-description" className="u-w-full" rows={2} value={form.description} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, description: value })); }} placeholder="Details, equipment needed, etc." />
           </div>
           <label className="u-display-inline-flex u-items-center u-gap-50 u-fs-90">
@@ -397,7 +397,7 @@ export default function ProgramsManageTab({ onCountChange }) {
 
       {rosterProg && (
         <div className="card">
-          <div className="between u-wrap-wrap u-gap-50 u-mb-75">
+          <div className="between wraps-head">
             <div>
               <h2 ref={rosterHeadingRef} tabIndex={-1} className="u-m-0">Roster: {rosterProg.title}</h2>
               <div className="muted u-fs-85">
@@ -468,7 +468,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                           <option value="cancelled">Cancelled</option>
                         </select>
                         {r.hold_expires_at && (
-                          <div className="muted u-fs-80 u-mt-25">
+                          <div className="muted help-text">
                             Held until {formatDate(r.hold_expires_at)}{' '}
                             <button
                               type="button"

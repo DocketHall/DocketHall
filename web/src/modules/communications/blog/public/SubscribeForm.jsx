@@ -34,7 +34,7 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
             placeholder="Enter your email for new blog post alerts…"
             value={subEmail}
             onChange={(e) => setSubEmail(e.target.value)}
-            className="u-grow u-minw-220px"
+            className="field-lg"
           />
         </label>
         <BusyButton type="submit" className="btn sm primary" busy={subBusy}>

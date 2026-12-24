@@ -65,7 +65,7 @@ export default function PermitsPublicTab({ me, onRequireAuth }) {
   }
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       <PermitInstructions settings={s} />
 
       <PermitLookupCard />
@@ -76,11 +76,11 @@ export default function PermitsPublicTab({ me, onRequireAuth }) {
           <h2 className="u-m-0">Search Permits &amp; Apply Online</h2>
         </div>
         <div className="row u-mb-100 u-items-flex-end">
-          <div className="field u-flex-2 u-minw-220px">
+          <div className="field field-main">
             <label htmlFor="pub-permit-search">Search Permit Type or Use</label>
             <input id="pub-permit-search" placeholder="e.g. Fence, Deck, Plumbing, Sign…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-180px">
+          <div className="field field-md">
             <label htmlFor="pub-permit-type">Permit Category</label>
             <select id="pub-permit-type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
               <option value="">All Categories</option>

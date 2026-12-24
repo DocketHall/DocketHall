@@ -29,7 +29,7 @@ export default function ReturnAddressFields({ mail }) {
         <label htmlFor="mail-from-name">Return Name (City / Utility)</label>
         <input id="mail-from-name" placeholder="City Hall Utility Billing" value={fromName} onChange={(e) => setFromName(e.target.value)} />
       </div>
-      <div className="field u-flex-2 u-minw-200px">
+      <div className="field field-main">
         <label htmlFor="mail-from-line1">Return Street Address<RequiredMark /></label>
         <input aria-required="true" id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
       </div>

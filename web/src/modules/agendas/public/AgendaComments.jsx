@@ -24,7 +24,7 @@ import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
 function CommentList({ comments }) {
   return (
     <>
-      <h3 className="u-m-0-0-p5rem u-fs-100">
+      <h3 className="panel-title">
         Online Public Comments ({(comments || []).length})
       </h3>
       {!(comments || []).length ? (
@@ -53,8 +53,8 @@ function CommentForm({ items, draft, onSubmit }) {
   const { commentItemId, setCommentItemId, commentName, setTypedCommentName, commentBody, setCommentBody, commentErr, commentMsg, commentSubmitting } = draft;
 
   return (
-    <form onSubmit={onSubmit} className="u-display-grid u-gap-50">
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
+    <form onSubmit={onSubmit} className="stack-md">
+      <div className="cluster-center">
         <label htmlFor="public-comment-item" className="muted u-fs-85">Agenda Item:</label>
         <select
           id="public-comment-item"
@@ -111,7 +111,7 @@ export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAg
     <div className="u-border-top-1px-solid-slate-200 u-pt-75">
       <CommentList comments={agendaDetail.public_comments} />
       {!me ? (
-        <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
+        <div className="cluster-tight">
           <span className="muted u-fs-90">Sign in as a verified resident to submit an online public comment.</span>
           <button
             type="button"

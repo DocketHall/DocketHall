@@ -41,11 +41,11 @@ export default function CoverSheetFields({ prefs }) {
 
     <h2 className="u-m-1rem-0-p75rem u-fs-100">Cover Sheet Details</h2>
     <div className="row u-mb-75">
-      <div className="field u-grow u-minw-200px">
+      <div className="field field-md">
         <label htmlFor="pref-city-name">City Name</label>
         <input id="pref-city-name" placeholder="e.g. City of Northfield" value={cityName} onChange={(e) => setCityName(e.target.value)} />
       </div>
-      <div className="field u-grow u-minw-220px">
+      <div className="field field-lg">
         <label htmlFor="pref-meeting-location">Meeting Location</label>
         <input id="pref-meeting-location" placeholder="e.g. City Hall Council Chambers" value={meetingLocation} onChange={(e) => setMeetingLocation(e.target.value)} />
       </div>

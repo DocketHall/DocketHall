@@ -35,7 +35,7 @@ export default function NoticeAttachmentFields({ vm }) {
           onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, contact_info: value })); }}
         />
       </div>
-      <div className="field u-grow u-minw-200px">
+      <div className="field field-md">
         <label htmlFor="notice-url">Attachment / PDF (URL or Upload)</label>
         <input
           id="notice-url"
@@ -48,7 +48,7 @@ export default function NoticeAttachmentFields({ vm }) {
           type="file"
           aria-label="Upload notice attachment"
           accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-          className="u-mt-25 u-fs-80"
+          className="help-text"
           onChange={handleFileChosen}
         />
         {pdfWarn && (

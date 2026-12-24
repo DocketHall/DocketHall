@@ -139,7 +139,7 @@ export default function CalendarPrefsPage() {
           className="u-display-grid u-gap-75 u-mb-100"
         >
           <div className="row">
-            <div className="field u-flex-2 u-minw-200px">
+            <div className="field field-main">
               <label htmlFor="calendarprefspage-facility-name">Facility Name (required)</label>
               <input id="calendarprefspage-facility-name" required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, name: value })); }} />
             </div>
@@ -161,11 +161,11 @@ export default function CalendarPrefsPage() {
             </div>
           </div>
           <div className="row">
-            <div className="field u-grow u-minw-220px">
+            <div className="field field-lg">
               <label htmlFor="calendarprefspage-description">Description</label>
               <input id="calendarprefspage-description" placeholder="Brief description shown on Public Portal" value={form.description} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, description: value })); }} />
             </div>
-            <div className="field u-grow u-minw-220px">
+            <div className="field field-lg">
               <label htmlFor="calendarprefspage-rental-rules-notes">Rental Rules / Notes</label>
               <input id="calendarprefspage-rental-rules-notes" placeholder="e.g. Key pickup at City Hall" value={form.rules} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, rules: value })); }} />
             </div>

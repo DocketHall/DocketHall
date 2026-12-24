@@ -135,7 +135,7 @@ export default function RenewalsPage() {
         <FormError error={generateError} />
         <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-230px-100pct-1fr u-gap-75 u-items-end">
           <div>
-            <label htmlFor="renewalspage-lookahead-window" className="muted u-fs-80 u-block">Lookahead Window</label>
+            <label htmlFor="renewalspage-lookahead-window" className="muted hint-label">Lookahead Window</label>
             <select id="renewalspage-lookahead-window" className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               <option value={30}>Next 30 Days (incl. expired in last 90 days)</option>
               <option value={60}>Next 60 Days (incl. expired in last 90 days)</option>
@@ -143,15 +143,15 @@ export default function RenewalsPage() {
             </select>
           </div>
           <div>
-            <label htmlFor="renewalspage-default-license-fee" className="muted u-fs-80 u-block">Default License Fee ($)</label>
+            <label htmlFor="renewalspage-default-license-fee" className="muted hint-label">Default License Fee ($)</label>
             <input id="renewalspage-default-license-fee" name="default_license_fee" className="input" value={licenseFee} onChange={(e) => setLicenseFee(e.target.value)} />
           </div>
           <div>
-            <label htmlFor="renewalspage-default-inspection-fee" className="muted u-fs-80 u-block">Default Inspection Fee ($)</label>
+            <label htmlFor="renewalspage-default-inspection-fee" className="muted hint-label">Default Inspection Fee ($)</label>
             <input id="renewalspage-default-inspection-fee" name="default_compliance_fee" className="input" value={complianceFee} onChange={(e) => setComplianceFee(e.target.value)} />
           </div>
           <div>
-            <label htmlFor="renewalspage-default-contractor-fee" className="muted u-fs-80 u-block">Default Contractor Fee ($)</label>
+            <label htmlFor="renewalspage-default-contractor-fee" className="muted hint-label">Default Contractor Fee ($)</label>
             <input id="renewalspage-default-contractor-fee" name="default_contractor_fee" className="input" value={contractorFee} onChange={(e) => setContractorFee(e.target.value)} />
           </div>
           <label className="u-display-inline-flex u-items-center u-gap-50 u-pb-25">

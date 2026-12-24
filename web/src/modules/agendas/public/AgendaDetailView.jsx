@@ -28,7 +28,7 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
 
   return (
     <div className="between u-mb-75 u-wrap-wrap u-gap-50 u-border-bottom-1px-solid-slate-200 u-pb-75">
-      <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
+      <div className="cluster-tight">
         <button
           type="button"
           className="btn sm"
@@ -37,9 +37,9 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
           <span aria-hidden="true">←</span> Back to All Agendas
         </button>
         <div>
-          <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0 u-fs-110">{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
+          <h2 ref={detailHeadingRef} tabIndex={-1} className="card-title">{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
           {agendaDetail && (
-            <p className="muted u-m-p25rem-0-0 u-fs-85">
+            <p className="muted subtitle">
               {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDateOnly(agendaDetail.meeting_date)}` : ''}
             </p>
           )}
@@ -64,14 +64,14 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
 function AgendaItemList({ agenda: agendaDetail, onJump: jumpToTimestamp }) {
   return (
     <div>
-      <h3 className="u-m-0-0-p5rem u-fs-100">Agenda Items</h3>
+      <h3 className="panel-title">Agenda Items</h3>
       {!(agendaDetail.items || []).length ? (
         <EmptyState>No agenda items listed.</EmptyState>
       ) : (
         <ul className="u-m-0 u-pl-125 u-display-grid u-gap-50">
           {(agendaDetail.items || []).map((it) => (
             <li key={it.id}>
-              <div className="u-display-flex u-justify-space-between u-items-center u-gap-50 u-wrap-wrap">
+              <div className="cluster-between">
                 <div>
                   {it.section && <span className="badge u-mr-50">{it.section}</span>}
                   <strong>{it.title}</strong>
@@ -111,7 +111,7 @@ export default function AgendaDetailView({ me, onRequireAuth, detail, draft, hea
           <button type="button" className="btn sm" onClick={() => openAgendaDetail(selectedAgendaId)}>Try Again</button>
         </div>
       ) : (
-        <div className="u-display-grid u-gap-100">
+        <div className="stack-lg">
           <AgendaItemList agenda={agendaDetail} onJump={jumpToTimestamp} />
 
           <AgendaComments me={me} onRequireAuth={onRequireAuth} agendaId={selectedAgendaId} agendaDetail={agendaDetail} draft={draft} onSubmit={onSubmit} />

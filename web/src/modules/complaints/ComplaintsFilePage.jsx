@@ -40,7 +40,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
   const outcomeRef = useViewFocus(pending ? 'retry' : submittedRec ? 'filed' : null);
 
   return (
-    <div className="page-narrow u-display-flex u-dir-column u-gap-100">
+    <div className="page-narrow stack-lg">
       <div>
         <h1 className="u-m-0">File a Code Complaint</h1>
         <p className="muted u-m-p25rem-0-0">

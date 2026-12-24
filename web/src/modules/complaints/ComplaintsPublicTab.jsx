@@ -66,7 +66,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = /** 
   const { pending, setPending, submitting, retryAttachments, finishFiling } = filing;
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       <ComplaintViews features={features} subView={subView} showView={showView} />
 
       {features.work_orders !== false && subView === '311' ? (

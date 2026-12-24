@@ -21,7 +21,7 @@ import FormError from '../../../core/FormError.jsx';
 export default function ReinspectionForm({ selected, reinspForm, setReinspForm, onSubmit, busy, error }) {
   return (
     <form
-      className="u-display-flex u-gap-50 u-wrap-wrap u-items-center"
+      className="cluster-center"
       onSubmit={onSubmit}
     >
       <input

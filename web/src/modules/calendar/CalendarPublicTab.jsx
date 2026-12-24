@@ -43,7 +43,7 @@ export default function CalendarPublicTab({
   const { data, loadError, loadMonth } = calendar;
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       <PaymentNotice payMsg={payMsg} />
       {!single && <CalendarCard calendar={calendar} features={features} />}
 

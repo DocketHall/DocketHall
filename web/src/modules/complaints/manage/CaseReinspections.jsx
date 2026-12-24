@@ -25,7 +25,7 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
       <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
         Field Inspections &amp; Reinspections ({(selected.reinspections || []).length})
       </summary>
-      <div className="u-display-grid u-gap-50">
+      <div className="stack-md">
       <ReinspectionForm
         selected={selected}
         reinspForm={reinspForm}
@@ -35,7 +35,7 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
         error={error}
       />
       {(selected.reinspections || []).length > 0 && (
-        <div className="u-display-flex u-dir-column u-gap-25">
+        <div className="stack-sm">
           {selected.reinspections.map((ri) => (
             <div key={ri.id} className="u-fs-75 u-p-p25rem-p5rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-4px u-display-flex u-justify-space-between u-gap-50">
               <span>

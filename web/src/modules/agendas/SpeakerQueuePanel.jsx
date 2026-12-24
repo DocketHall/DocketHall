@@ -148,7 +148,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
         </div>
       )}
 
-      <form onSubmit={addWalkin} className="row u-gap-50 u-wrap-wrap">
+      <form onSubmit={addWalkin} className="row wraps">
         <label className="labelled-field">
           <span>Add walk-in speaker</span>
           <input aria-label="Add walk-in speaker"

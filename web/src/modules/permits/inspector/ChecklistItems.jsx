@@ -18,11 +18,11 @@
 export default function ChecklistItems({ checklist, setChecklistStatus }) {
   return (
     <div>
-      <h3 className="u-m-0-0-p5rem u-fs-100">Checklist Items</h3>
+      <h3 className="panel-title">Checklist Items</h3>
       {!checklist.length ? (
         <p className="muted u-m-0">No checklist items configured for this inspection.</p>
       ) : (
-        <div className="u-display-grid u-gap-50">
+        <div className="stack-md">
           {checklist.map((item, idx) => (
             <div
               key={idx}

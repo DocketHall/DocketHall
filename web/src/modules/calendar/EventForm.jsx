@@ -27,7 +27,7 @@ export default function EventForm({ form, saveEvent, closeEvent }) {
       className="u-mb-100 u-display-grid u-gap-75"
     >
       <div className="row">
-        <div className="field u-flex-2 u-minw-200px">
+        <div className="field field-main">
           <label htmlFor="calendarmanagepage-event-title">Event Title (required)</label>
           <input id="calendarmanagepage-event-title" required placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, title: value })); }} />
         </div>
@@ -49,11 +49,11 @@ export default function EventForm({ form, saveEvent, closeEvent }) {
       <div className="row">
         <EventTimeField id="calendarmanagepage-start-time" label="Start Time" value={evForm.start_time} onChange={(v) => setEvForm(f => ({ ...f, start_time: v }))} />
         <EventTimeField id="calendarmanagepage-end-time" label="End Time" value={evForm.end_time} onChange={(v) => setEvForm(f => ({ ...f, end_time: v }))} />
-        <div className="field u-grow u-minw-160px">
+        <div className="field field-sm">
           <label htmlFor="calendarmanagepage-location">Location</label>
           <input id="calendarmanagepage-location" placeholder="e.g. Community Center" value={evForm.location} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, location: value })); }} />
         </div>
-        <div className="field u-flex-2 u-minw-200px">
+        <div className="field field-main">
           <label htmlFor="calendarmanagepage-notes-description">Notes / Description</label>
           <input id="calendarmanagepage-notes-description" value={evForm.description} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, description: value })); }} />
         </div>

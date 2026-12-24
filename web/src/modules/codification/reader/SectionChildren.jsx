@@ -68,7 +68,7 @@ export default function SectionChildren({
   return (
     <div style={{ marginTop: activeSection.body ? '1.15rem' : 0 }}>
       <div className="between u-mb-75">
-        <h2 className="u-m-0 u-fs-110">
+        <h2 className="card-title">
           Subsections in {activeSection.section_number} ({activeSection.children.length})
         </h2>
         <button

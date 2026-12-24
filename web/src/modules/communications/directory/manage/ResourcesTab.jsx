@@ -36,7 +36,7 @@ export default function ResourcesTab({ vm }) {
           <form onSubmit={saveResource}>
             <FormError error={resourceError} fields={{ name: 'res-name', category: 'res-cat', sort_order: 'res-sort', description: 'res-desc', address: 'res-addr', phone: 'res-phone', email: 'res-email', website_url: 'res-url', hours: 'res-hours' }} />
             <div className="row u-mb-75">
-              <div className="field u-flex-2 u-minw-200px">
+              <div className="field field-main">
                 <label htmlFor="res-name">Business or Organization Name (required)</label>
                 <input id="res-name" required placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
               </div>
@@ -62,7 +62,7 @@ export default function ResourcesTab({ vm }) {
                 <label htmlFor="res-addr">Street Address</label>
                 <input id="res-addr" placeholder="e.g. 214 Main Street" value={resourceForm.address} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, address: value })); }} />
               </div>
-              <div className="field u-grow u-minw-150px">
+              <div className="field field-sm">
                 <label htmlFor="res-phone">Phone</label>
                 <input id="res-phone" value={resourceForm.phone} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, phone: value })); }} />
               </div>
@@ -72,7 +72,7 @@ export default function ResourcesTab({ vm }) {
               </div>
             </div>
             <div className="row u-mb-75">
-              <div className="field u-grow u-minw-200px">
+              <div className="field field-md">
                 <label htmlFor="res-url">Website URL (https://...)</label>
                 <input id="res-url" placeholder="https://example.com" value={resourceForm.website_url} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, website_url: value })); }} />
               </div>
@@ -81,13 +81,13 @@ export default function ResourcesTab({ vm }) {
                 <input id="res-hours" placeholder="e.g. Mon–Sat 8am–6pm" value={resourceForm.hours} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, hours: value })); }} />
               </div>
             </div>
-            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
-                <input type="checkbox" className="u-w-auto u-shrink-0" checked={resourceForm.is_featured} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_featured: checked })); }} />
+            <div className="cluster-section">
+              <label className="check-option">
+                <input type="checkbox" className="keep-size" checked={resourceForm.is_featured} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_featured: checked })); }} />
                 <span>Featured on Public Portal</span>
               </label>
-              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
-                <input type="checkbox" className="u-w-auto u-shrink-0" checked={resourceForm.is_public} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_public: checked })); }} />
+              <label className="check-option">
+                <input type="checkbox" className="keep-size" checked={resourceForm.is_public} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>

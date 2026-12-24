@@ -189,7 +189,7 @@ export function ReinspectionQueueTab({ list, onOpen }) {
 export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, error }) {
   const presets = useOrdinancePresets();
   return (
-        <form className="card u-display-grid u-gap-75" onSubmit={handleLogOral}>
+        <form className="card stack" onSubmit={handleLogOral}>
           <h2 className="u-m-0">Log Oral, Anonymous, or Written Complaint</h2>
           <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-200px-100pct-1fr u-gap-75">
             <label>

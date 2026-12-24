@@ -249,7 +249,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
         <div className="card">
           <h2>Parcel / Property Directory</h2>
           <form
-            className="row u-mb-75 u-items-flex-end"
+            className="row row-end"
             onSubmit={async (e) => {
               e.preventDefault();
               if (busy) return;
@@ -359,7 +359,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
       <div className="card">
         <div className="row u-items-flex-end">
-          <div className="field u-grow u-minw-200px">
+          <div className="field field-md">
             <label htmlFor="perm-rev-search">Search Permits</label>
             <input id="perm-rev-search" type="search" placeholder="Number, parcel, address, applicant, permit type..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>

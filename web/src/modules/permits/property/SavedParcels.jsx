@@ -41,8 +41,8 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
   const showTable = showSavedList || Boolean(parcelFilter.trim());
   return (
     <div className="u-mt-75 u-border-top-1px-solid-slate-200 u-pt-75">
-      <div className="between u-gap-50 u-wrap-wrap">
-        <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
+      <div className="between wraps">
+        <div className="cluster-center">
           <button
             type="button"
             className="btn sm"

@@ -60,7 +60,7 @@ export default function LocationsTab({ vm }) {
           >
             <FormError error={locationError} fields={{ name: 'loc-name', category: 'loc-cat', sort_order: 'loc-sort', address: 'loc-addr', hours: 'loc-hours', phone: 'loc-phone', email: 'loc-email', website_url: 'loc-url', latitude: 'loc-lat', longitude: 'loc-lng', amenities: 'loc-amenities', description: 'loc-desc' }} />
             <div className="row u-mb-75">
-              <div className="field u-flex-2 u-minw-200px">
+              <div className="field field-main">
                 <label htmlFor="loc-name">Location Name (required)</label>
                 <input id="loc-name" required placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
               </div>
@@ -76,7 +76,7 @@ export default function LocationsTab({ vm }) {
               </div>
             </div>
             <div className="row u-mb-75">
-              <div className="field u-flex-2 u-minw-200px">
+              <div className="field field-main">
                 <label htmlFor="loc-addr">Address</label>
                 <input id="loc-addr" placeholder="e.g. 450 Lakeshore Drive" value={locForm.address} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, address: value })); }} />
               </div>
@@ -84,7 +84,7 @@ export default function LocationsTab({ vm }) {
                 <label htmlFor="loc-hours">Hours</label>
                 <input id="loc-hours" placeholder="e.g. Daily 6am–10pm" value={locForm.hours} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, hours: value })); }} />
               </div>
-              <div className="field u-grow u-minw-150px">
+              <div className="field field-sm">
                 <label htmlFor="loc-phone">Phone</label>
                 <input id="loc-phone" value={locForm.phone} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, phone: value })); }} />
               </div>
@@ -94,7 +94,7 @@ export default function LocationsTab({ vm }) {
                 <label htmlFor="loc-email">Email</label>
                 <input id="loc-email" type="email" autoComplete="email" value={locForm.email} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, email: value })); }} />
               </div>
-              <div className="field u-grow u-minw-200px">
+              <div className="field field-md">
                 <label htmlFor="loc-url">Website URL (https://...)</label>
                 <input id="loc-url" placeholder="https://example.com" value={locForm.website_url} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, website_url: value })); }} />
               </div>
@@ -115,13 +115,13 @@ export default function LocationsTab({ vm }) {
               <label htmlFor="loc-desc">Description</label>
               <textarea id="loc-desc" rows={2} value={locForm.description} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, description: value })); }} />
             </div>
-            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
-                <input type="checkbox" className="u-w-auto u-shrink-0" checked={locForm.ada_accessible} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, ada_accessible: checked })); }} />
+            <div className="cluster-section">
+              <label className="check-option">
+                <input type="checkbox" className="keep-size" checked={locForm.ada_accessible} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, ada_accessible: checked })); }} />
                 <span>ADA Accessible</span>
               </label>
-              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
-                <input type="checkbox" className="u-w-auto u-shrink-0" checked={locForm.is_public} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, is_public: checked })); }} />
+              <label className="check-option">
+                <input type="checkbox" className="keep-size" checked={locForm.is_public} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>

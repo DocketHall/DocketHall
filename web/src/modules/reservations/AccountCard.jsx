@@ -24,7 +24,7 @@ import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 export default function AccountCard({ user, items: reservations }) {
   return (
     <div className="card">
-      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50">
+      <div className="cluster-between">
         <h2 className="u-mt-0">My Facility Reservations ({reservations.length})</h2>
         <a className="btn sm" href="/reserve">Browse Reservations &amp; Rentals →</a>
       </div>

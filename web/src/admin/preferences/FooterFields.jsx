@@ -45,10 +45,10 @@ export default function FooterFields({ form, setField }) {
           value={form.footer_important_numbers}
           onChange={(e) => setField('footer_important_numbers', e.target.value)}
         />
-        <div className="muted u-fs-80 u-mt-25">911 is always listed first.</div>
+        <div className="muted help-text">911 is always listed first.</div>
       </div>
       <div className="row u-mb-100">
-        <div className="field u-flex-2 u-minw-220px">
+        <div className="field field-main">
           <label htmlFor="pref-city-website-url">Main City Website URL (optional)</label>
           <input
             id="pref-city-website-url"
@@ -58,7 +58,7 @@ export default function FooterFields({ form, setField }) {
             onChange={(e) => setField('city_website_url', e.target.value)}
           />
         </div>
-        <div className="field u-grow u-minw-160px">
+        <div className="field field-sm">
           <label htmlFor="pref-city-website-label">Website Link Label (optional)</label>
           <input
             id="pref-city-website-label"
@@ -69,7 +69,7 @@ export default function FooterFields({ form, setField }) {
         </div>
       </div>
       <div className="row u-mb-100">
-        <div className="field u-flex-2 u-minw-220px">
+        <div className="field field-main">
           <label htmlFor="pref-directory-url">Contact / Directory URL (shown in Public Portal header, optional)</label>
           <input
             id="pref-directory-url"
@@ -79,7 +79,7 @@ export default function FooterFields({ form, setField }) {
             onChange={(e) => setField('directory_url', e.target.value)}
           />
         </div>
-        <div className="field u-grow u-minw-160px">
+        <div className="field field-sm">
           <label htmlFor="pref-directory-label">Contact / Directory Label (optional)</label>
           <input
             id="pref-directory-label"

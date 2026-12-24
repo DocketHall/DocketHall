@@ -118,7 +118,7 @@ export default function RichTextEditor({
       )}
 
       {helpText && (
-        <div className="muted u-fs-80 u-mt-25">{helpText}</div>
+        <div className="muted help-text">{helpText}</div>
       )}
       <AccessibilityIssues issues={issues} />
 

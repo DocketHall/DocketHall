@@ -24,11 +24,11 @@ export default function LinkedSyncTab({ sync, importBusy, chapters }) {
   return (
     <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-p-p5rem-0">
       <div className="u-display-flex u-gap-100 u-wrap-wrap u-items-center u-fs-85">
-        <label className="u-display-inline-flex u-items-center u-gap-25">
+        <label className="icon-label">
           <input type="checkbox" className="u-w-auto" checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
           <span>Only import sections missing body text</span>
         </label>
-        <label className="u-display-inline-flex u-items-center u-gap-25">
+        <label className="icon-label">
           <input type="checkbox" className="u-w-auto" checked={bulkReformat} onChange={(e) => setBulkReformat(e.target.checked)} />
           <span>Split &amp; reformat existing sections</span>
         </label>

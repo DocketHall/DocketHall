@@ -10,7 +10,7 @@ const STARTER_PROMPTS = [
 /** What can be asked, shown until the first question. */
 export default function Welcome({ onAsk: sendPrompt }) {
   return (
-    <div className="u-display-flex u-dir-column u-gap-75">
+    <div className="stack">
       <div
         className="u-bg-white u-border-1px-solid-slate-200 u-radius-10px u-p-p75rem-p75rem u-fs-80 u-text-slate-600 u-leading-1p45"
       >
@@ -19,7 +19,7 @@ export default function Welcome({ onAsk: sendPrompt }) {
       <div className="u-fs-75 u-fw-600 u-text-transform-uppercase u-tracking-p04em u-text-slate-600">
         Try asking
       </div>
-      <div className="u-display-flex u-dir-column u-gap-50">
+      <div className="stack-md">
         {STARTER_PROMPTS.map((q) => (
           <button
             key={q}

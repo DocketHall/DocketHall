@@ -148,7 +148,7 @@ export default function CitationsContestsTab() {
       <div className="card u-p-100 u-display-grid u-gap-75">
         <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75">
           <h2 className="u-m-0">Hearing Queue</h2>
-          <div className="u-display-flex u-gap-50 u-wrap-wrap">
+          <div className="cluster">
             <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter contested citations">
               <option value="contested">Pending Hearing / Contested</option>
               <option value="resolved">Resolved (Upheld / Dismissed)</option>
@@ -263,7 +263,7 @@ export default function CitationsContestsTab() {
               placeholder="Record hearing findings, reduced fine rationale, or dismissal reason..."
             />
           </label>
-          <div className="u-display-flex u-gap-50 u-wrap-wrap">
+          <div className="cluster">
             <BusyButton
               type="button"
               className="btn primary sm"

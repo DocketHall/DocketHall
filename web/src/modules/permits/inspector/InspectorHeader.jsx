@@ -21,7 +21,7 @@ export default function InspectorHeader({ vm }) {
   const { online, pendingIds, syncAll, syncing, loadQueue, loading, loadError, syncErrors } = vm;
   return (
     <>
-      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+      <div className="between wraps-head">
         <div>
           <h1 className="u-m-0">Field Inspector Mode</h1>
           <p className="muted u-m-p25rem-0-0">

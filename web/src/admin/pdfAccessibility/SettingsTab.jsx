@@ -96,7 +96,7 @@ export default function SettingsTab(props) {
         <FormError error={saveError} fields={{ publish_policy: 'pdf-publish-policy', remediation_sla_days: 'pdf-sla-days', compliance_date: 'pdf-compliance-date' }} />
         <PolicyFields {...props} />
         <ContactFields {...props} />
-          <div className="u-display-flex u-gap-50 u-wrap-wrap">
+          <div className="cluster">
             <BusyButton type="submit" className="btn sm primary" busy={settingsBusy}>
               {settingsBusy ? 'Saving…' : 'Save Policy Settings'}
             </BusyButton>

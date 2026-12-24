@@ -53,7 +53,7 @@ export default function ContactsTab({ vm }) {
                 <label htmlFor="dir-email">Email</label>
                 <input id="dir-email" type="email" autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
               </div>
-              <div className="field u-grow u-minw-150px">
+              <div className="field field-sm">
                 <label htmlFor="dir-phone">Phone</label>
                 <input id="dir-phone" value={contactForm.phone} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, phone: value })); }} />
               </div>
@@ -70,13 +70,13 @@ export default function ContactsTab({ vm }) {
               <label htmlFor="dir-notes">Notes</label>
               <input id="dir-notes" maxLength={2000} value={contactForm.notes} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, notes: value })); }} />
             </div>
-            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
-                <input type="checkbox" className="u-w-auto u-shrink-0" checked={contactForm.is_elected} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_elected: checked })); }} />
+            <div className="cluster-section">
+              <label className="check-option">
+                <input type="checkbox" className="keep-size" checked={contactForm.is_elected} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_elected: checked })); }} />
                 <span>Elected Official (City Council / Mayor)</span>
               </label>
-              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
-                <input type="checkbox" className="u-w-auto u-shrink-0" checked={contactForm.is_public} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_public: checked })); }} />
+              <label className="check-option">
+                <input type="checkbox" className="keep-size" checked={contactForm.is_public} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>

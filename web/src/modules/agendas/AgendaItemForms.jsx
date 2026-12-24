@@ -210,7 +210,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
         <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}) (required)</label>
         <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
-      <div className="actions u-wrap-wrap u-gap-50">
+      <div className="actions wraps">
         <BusyButton type="submit" className="btn sm primary" busy={busy}>
           {busy ? 'Generating PDF…' : 'Generate & Attach PDF'}
         </BusyButton>

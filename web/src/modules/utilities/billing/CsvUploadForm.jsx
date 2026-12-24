@@ -17,7 +17,7 @@ export default function CsvUploadForm({ vm }) {
   return (
     <form onSubmit={handleCsvUpload} className="card u-p-100 u-display-grid u-gap-75">
       <FormError error={uploadError} />
-      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50">
+      <div className="cluster-between">
         <div>
           <h2 className="u-m-0">Upload CSV to Generate Utility Bills</h2>
           <p className="u-m-p25rem-0-0 u-fs-85 u-text-slate-600">
@@ -28,7 +28,7 @@ export default function CsvUploadForm({ vm }) {
           Download CSV Template
         </a>
       </div>
-      <div className="u-display-flex u-gap-75 u-items-center u-wrap-wrap">
+      <div className="cluster-tight">
         <input aria-label="Upload meter readings CSV file" name="file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
         <BusyButton type="submit" className="btn primary" busy={uploadingCsv}>
           {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
