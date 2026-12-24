@@ -19,7 +19,7 @@ import re
 from fastapi import HTTPException
 from typing import Any
 
-from ...money import parse_fee_cents
+from ...money import exact, parse_fee_cents, round_dollars
 from .schema import DEFAULT_VALUATION_BRACKETS
 from ...rows import Conn
 
@@ -56,13 +56,10 @@ def compute_valuation_fee(val: float, brackets: list[dict]) -> float:
         if b["max_valuation"] is None or val <= b["max_valuation"]:
             chosen = b
             break
-    excess = max(0.0, val - chosen["excess_over"])
-    units = (
-        math.ceil(excess / chosen["unit_size"])
-        if chosen.get("round_up_fraction")
-        else (excess / chosen["unit_size"])
-    )
-    return round(chosen["base_fee"] + units * chosen["rate_per_unit"], 2)
+    units = max(exact(0), exact(val) - exact(chosen["excess_over"])) / exact(chosen["unit_size"])
+    if chosen.get("round_up_fraction"):
+        units = exact(math.ceil(units))
+    return round_dollars(exact(chosen["base_fee"]) + units * exact(chosen["rate_per_unit"]))
 
 
 def permit_payment_received(conn: Conn, permit: dict) -> bool:

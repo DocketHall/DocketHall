@@ -24,6 +24,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...civic_time import city_timezone, city_today
 from ...db import pool
+from ...money import exact, round_dollars
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
 from .fees import QUOTED_FEE_DESCRIPTION, compute_valuation_fee, ensure_quoted_fee_entry, sync_permit_fee_totals
 from .notices import (
@@ -443,12 +444,11 @@ def calculate_permit_fees(
         base_fee = compute_valuation_fee(val, brackets)
         basis_label = f"Valuation ${val:,.0f}"
     else:
-        base_fee = round(sqft * max(0.01, body.rate_per_sqft), 2)
+        base_fee = round_dollars(exact(sqft) * exact(max(0.01, body.rate_per_sqft)))
         basis_label = f"{sqft:,.0f} sq ft @ ${body.rate_per_sqft:.2f}/sq ft"
 
-    base_fee = round(base_fee, 2)
-    plan_review_fee = round(base_fee * (max(0.0, body.plan_review_pct) / 100.0), 2)
-    total_fee = round(base_fee + plan_review_fee, 2)
+    plan_review_fee = round_dollars(exact(base_fee) * exact(max(0.0, body.plan_review_pct)) / 100)
+    total_fee = round_dollars(base_fee + plan_review_fee)
 
     if not body.add_to_ledger:
         return {
