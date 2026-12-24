@@ -16,7 +16,7 @@ Screen: [**General & Branding**](/app/preferences-general).
 
 | Setting | Starts as | Effect |
 | --- | --- | --- |
-| City Title | Blank | Shown before DocketHall at the top of each page |
+| City Title | Blank | Shown at the top of each page |
 | City Time Zone | Server default | Sets today's date and due dates |
 | City Logo | None | Website, agenda packets, permit PDFs |
 | Public Portal Hero Banner Image | None | Picture at the top of the public front page |
