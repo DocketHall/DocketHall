@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Aggregate automated accessibility evidence into a unified JSON bundle & VPAT 2.5 draft.
+"""Turn the accessibility tests' results into one report with a line for each WCAG criterion.
 
 Usage:
-    python scripts/generate_a11y_evidence.py --input e2e/test-results/a11y --out artifacts
+    python scripts/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts
 """
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import datetime
 import json
 import pathlib
 import subprocess
 from typing import Any
+
+
+RESULTS = ("Passed", "Partly tested", "Did not pass", "Not tested")
 
 
 def _git_sha() -> str:
@@ -33,77 +37,71 @@ def _load_json_dir(input_dir: pathlib.Path) -> dict[str, Any]:
     return bundle
 
 
-def build_vpat_draft(evidence: dict[str, Any], sha: str, now_iso: str) -> str:
-    def _has_pass(key: str, predicate=None) -> str:
-        ev = evidence.get(key)
-        if not isinstance(ev, dict) or "error" in ev:
-            return "Needs Human Review"
-        if predicate is not None and not predicate(ev):
-            return "Needs Human Review"
-        return "Supports (automated evidence)"
+CRITERIA = pathlib.Path(__file__).resolve().parent.parent / "e2e" / "a11y" / "criteria.json"
 
-    def _keyboard_public_ok(ev: dict[str, Any]) -> bool:
-        routes = ev.get("publicRoutes") or []
-        return bool(routes) and all(
-            not r.get("trapDetected")
-            and not (r.get("missingFocusIndicators") or [])
-            and not (r.get("axIssues") or [])
-            for r in routes
-        )
 
-    def _keyboard_admin_ok(ev: dict[str, Any]) -> bool:
-        routes = ev.get("adminRoutes") or []
-        return bool(routes) and all(not (r.get("axIssues") or []) for r in routes)
+def criterion_results(evidence: dict[str, Any], criteria: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """One result for each WCAG criterion. Nothing passes without evidence, or on a check not shown to work.
 
-    def _pdf_gate_ok(ev: dict[str, Any]) -> bool:
-        return ev.get("publishPolicy") != "strict" or ev.get("untaggedBlockedStatus") == 422
+    A check is shown to work when every fault planted for it was caught (e2e/a11y/faults.js).
+    """
+    pages = [e for name, e in evidence.items() if name.startswith("state-")]
+    faults = [e for name, e in evidence.items() if name.startswith("fault-")]
+    broken = [name for name, e in evidence.items() if name.startswith(("state-", "fault-")) and "error" in e]
+    if broken:
+        raise ValueError(f"These results cannot be read: {', '.join(broken)}")
 
-    contrast_ok = "Needs Human Review"
-    if "contrast-live-routes" in evidence and "error" not in evidence["contrast-live-routes"]:
-        fails = sum(r.get("failureCount", 0) for r in evidence["contrast-live-routes"].get("results", []))
-        contrast_ok = "Supports (automated evidence)" if fails == 0 else f"Partially Supports ({fails} failure(s))"
+    results = []
+    for criterion in criteria:
+        number = criterion["id"]
+        tested = [p for p in pages if number in p["criteria"]]
+        problems = [{"page": p["state"], "what": q["what"]} for p in tested for q in p["problems"] if q["criterion"] == number]
+        planted = [f["caught"] for f in faults if f["criterion"] == number]
+        still_to_test = criterion.get("stillToTest", "")
+        if problems:
+            result = "Did not pass"
+        elif not tested or not planted or not all(planted):
+            result = "Not tested"
+        else:
+            result = "Partly tested" if still_to_test else "Passed"
+        results.append({
+            **criterion, "result": result, "pages": len(tested), "problems": problems,
+            "faultsCaught": sum(planted), "faultsPlanted": len(planted),
+        })
+    return results
 
-    reflow_ok = "Needs Human Review"
-    if "reflow-zoom" in evidence and "error" not in evidence["reflow-zoom"]:
-        fails = sum(1 for r in evidence["reflow-zoom"].get("results", []) if r.get("overflowPx", 0) > 2)
-        reflow_ok = "Supports (automated evidence)" if fails == 0 else f"Partially Supports ({fails} overflow(s))"
 
-    spacing_ok = "Needs Human Review"
-    if "text-spacing" in evidence and "error" not in evidence["text-spacing"]:
-        fails = sum(1 for r in evidence["text-spacing"].get("results", []) if r.get("overflowPx", 0) > 2)
-        spacing_ok = "Supports (automated evidence)" if fails == 0 else f"Partially Supports ({fails} overflow(s))"
-
+def build_report(results: list[dict[str, Any]], sha: str, now_iso: str) -> str:
+    counts = Counter(r["result"] for r in results)
     lines = [
-        "# Draft VPAT 2.5 (WCAG 2.1/2.2 Level AA) — Auto-Populated Evidence",
+        "# WCAG 2.2 Level A and AA: test results",
         "",
         f"**Commit:** `{sha}`  ",
-        f"**Generated:** `{now_iso}`  ",
-        "**Notice:** This draft aggregates automated CI/Playwright evidence only. Final conformance claims require human/assistive-technology review and an independent Accessibility Conformance Report (ACR).",
+        f"**Tested:** `{now_iso}`  ",
+        f"**Criteria:** {len(results)}. " + ", ".join(f"{name}: {counts[name]}" for name in RESULTS) + ".",
         "",
-        "| Criterion | Title | Preliminary Status | Evidence Source |",
-        "|---|---|---|---|",
-        "| 1.1.1 (A) | Non-text Content | Needs Human Review | `axe`, `alt` text meaningfulness requires human check |",
-        f"| 1.3.1 (A) | Info and Relationships | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `axOracle` landmarks, headings, table `<th>` |",
-        f"| 1.4.3 (AA) | Contrast (Minimum) | {contrast_ok} | `14-theme-contrast-fuzz.spec.js` |",
-        f"| 1.4.10 (AA) | Reflow (320px / 400% zoom) | {reflow_ok} | `13-reflow-visual-a11y.spec.js` |",
-        f"| 1.4.12 (AA) | Text Spacing | {spacing_ok} | `13-reflow-visual-a11y.spec.js` |",
-        f"| 2.1.1 (A) | Keyboard | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.1.2 (A) | No Keyboard Trap | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.4.1 (A) | Bypass Blocks (Skip Link) | {_has_pass('keyboard-and-ax-public', lambda ev: all(r.get('skipLinkActivated') for r in (ev.get('publicRoutes') or []) if 'skipLinkActivated' in r))} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.4.7 (AA) | Focus Visible | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.4.11 (AA) | Focus Not Obscured | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.5.8 (AA) | Target Size (Minimum) | {_has_pass('touch-targets', lambda ev: not (ev.get('failures') or []))} | `13-reflow-visual-a11y.spec.js` |",
-        f"| 4.1.2 (A) | Name, Role, Value | {_has_pass('keyboard-and-ax-admin', _keyboard_admin_ok)} | `axOracle` CDP AX-tree |",
-        f"| 4.1.3 (AA) | Status Messages | {_has_pass('keyboard-and-ax-admin', _keyboard_admin_ok)} | `installLiveRegionWatcher` |",
-        "| PDF/UA-1 | Strict Publish Gate & Tag Tree | " + _has_pass("pdf-live-gate", _pdf_gate_ok) + " | `15-pdf-ua-live.spec.js` + `validate_pdf_ua_tree.py` |",
+        "These are DocketHall's own automated tests, on test data. They are not an independent audit, and they do not cover what a city uploads.",
         "",
+        "| Criterion | Level | Result | Pages and dialogs | Planted faults caught | Notes |",
+        "|---|---|---|---|---|---|",
     ]
-    return "\n".join(lines)
+    for r in results:
+        notes = [f"{p['page']}: {p['what']}" for p in r["problems"][:5]]
+        if len(r["problems"]) > 5:
+            notes.append(f"and {len(r['problems']) - 5} more")
+        if r["result"] == "Partly tested":
+            notes.append(f"Still to test: {r['stillToTest']}")
+        note = "; ".join(notes).replace("|", "\\|")
+        lines.append(
+            f"| {r['id']} {r['title']} | {r['level']} | {r['result']} | {r['pages']} "
+            f"| {r['faultsCaught']} of {r['faultsPlanted']} | {note} |",
+        )
+    return "\n".join([*lines, ""])
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate consolidated a11y evidence JSON and draft VPAT 2.5.")
-    parser.add_argument("--input", default="e2e/test-results/a11y", help="Directory containing JSON evidence files")
+    parser = argparse.ArgumentParser(description="Report the accessibility test results for each WCAG criterion.")
+    parser.add_argument("--input", default="e2e/a11y-results", help="Directory containing JSON evidence files")
     parser.add_argument("--out", default="artifacts", help="Output directory")
     args = parser.parse_args()
 
@@ -116,11 +114,13 @@ def main() -> int:
     json_out = out_dir / f"a11y-evidence-{sha}.json"
     json_out.write_text(json.dumps({"commit": sha, "generated_at": now_iso, "suites": evidence}, indent=2), encoding="utf-8")
 
-    vpat_out = out_dir / "VPAT_2.5_DRAFT.md"
-    vpat_out.write_text(build_vpat_draft(evidence, sha, now_iso), encoding="utf-8")
+    results = criterion_results(evidence, json.loads(CRITERIA.read_text(encoding="utf-8")))
+    (out_dir / "wcag-results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    report_out = out_dir / "WCAG_RESULTS.md"
+    report_out.write_text(build_report(results, sha, now_iso), encoding="utf-8")
 
     print(f"Wrote {json_out} ({len(evidence)} suite artifact(s))")
-    print(f"Wrote {vpat_out}")
+    print(f"Wrote {report_out}")
     return 0
 
 

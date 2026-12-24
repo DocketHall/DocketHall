@@ -1,11 +1,16 @@
-import { expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
 
 const ADMIN_USER = process.env.CIVICDESK_ADMIN_USER || 'admin';
 const ADMIN_PASS = process.env.CIVICDESK_ADMIN_PASS || 'admin';
 
 export const API_CSRF_HEADERS = { 'X-Requested-With': 'fetch' };
 
-let cachedAdminCookies = null;
+// In a file, because Playwright starts a new process after a failed test and when tests run side by side.
+// It is in Playwright's output folder, which each run empties first.
+const cookieFile = () => path.join(test.info().project.outputDir, 'admin-cookies.json');
+const savedCookies = () => { try { return JSON.parse(fs.readFileSync(cookieFile(), 'utf8')); } catch { return null; } };
 
 /**
  * Log in via /api/login once and reuse the session cookies across tests in the
@@ -13,15 +18,15 @@ let cachedAdminCookies = null;
  */
 export async function loginAsAdmin(page) {
   await page.goto('/');
-  if (cachedAdminCookies) {
-    await page.context().addCookies(cachedAdminCookies);
+  const cookies = savedCookies();
+  if (cookies) {
+    await page.context().addCookies(cookies);
     const me = await page.request.get('/api/me');
     if (me.status() === 200) {
       await page.goto('/app');
       await page.waitForLoadState('networkidle');
       return;
     }
-    cachedAdminCookies = null;
   }
 
   const res = await page.request.post('/api/login', {
@@ -29,7 +34,8 @@ export async function loginAsAdmin(page) {
     data: { username: ADMIN_USER, password: ADMIN_PASS },
   });
   expect(res.status(), 'Admin /api/login should succeed').toBe(200);
-  cachedAdminCookies = await page.context().cookies();
+  fs.mkdirSync(path.dirname(cookieFile()), { recursive: true });
+  fs.writeFileSync(cookieFile(), JSON.stringify(await page.context().cookies()), { mode: 0o600 });
   await page.goto('/app');
   await page.waitForLoadState('networkidle');
 }

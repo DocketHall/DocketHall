@@ -3,7 +3,7 @@ import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { auditCompositedContrast } from '../fixtures/axOracle.js';
 
-const EVIDENCE_DIR = process.env.A11Y_EVIDENCE_DIR || path.resolve(process.cwd(), 'test-results/a11y');
+const EVIDENCE_DIR = process.env.A11Y_EVIDENCE_DIR || path.resolve(process.cwd(), 'a11y-results');
 const CONTRAST_ROUTES = ['/', '/agendas', '/permits', '/records', '/notices', '/pages/accessibility-statement'];
 
 function recordEvidence(name, payload) {

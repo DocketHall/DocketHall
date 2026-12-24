@@ -233,15 +233,16 @@ jobs:
         env:
           CIVICDESK_LIVE_URL: http://localhost:8080
           FAKE_STRIPE_URL: http://localhost:8090
-          A11Y_EVIDENCE_DIR: test-results/a11y
+          A11Y_EVIDENCE_DIR: a11y-results  # outside test-results, which each run of Playwright empties
         run: |
           npm ci
           npx playwright install chromium --with-deps
-          npx playwright test
-      - name: Generate consolidated accessibility evidence & draft VPAT 2.5
+          npx playwright test --project chromium-desktop --project chromium-mobile
+          npx playwright test --project wcag --workers 4
+      - name: Report the result for each WCAG criterion
         if: always()
-        run: python3 scripts/generate_a11y_evidence.py --input e2e/test-results/a11y --out artifacts/a11y
-      - name: Upload accessibility evidence & draft VPAT 2.5
+        run: python3 scripts/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts/a11y
+      - name: Upload the WCAG results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
