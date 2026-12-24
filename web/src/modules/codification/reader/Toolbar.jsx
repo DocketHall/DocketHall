@@ -17,6 +17,7 @@
 
 import React from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
+import SearchForm from '../../../core/SearchForm.jsx';
 import ServiceIcon from '../../../core/ServiceIcon.jsx';
 import { useReaderAccount } from './readerAccount.js';
 
@@ -57,7 +58,7 @@ export default function Toolbar({
       </div>
 
       <div className="code-lib-topbar-right">
-        <div className="code-lib-search-wrap">
+        <SearchForm label="City Code" resultsId="code-lib-reader-top" className="code-lib-search-wrap">
           <input
             type="search"
             aria-label="Search City Code"
@@ -65,12 +66,7 @@ export default function Toolbar({
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          {q.trim() && (
-            <button type="button" className="btn sm" onClick={() => setQ('')}>
-              Clear
-            </button>
-          )}
-        </div>
+        </SearchForm>
         <a className="btn sm" href="/api/codification/public/full.pdf?download=1" target="_blank" rel="noreferrer">
           Full Code PDF
         <span className="sr-only"> (opens in new tab)</span></a>
