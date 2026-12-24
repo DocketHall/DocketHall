@@ -48,9 +48,9 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
   const sectionTitle = (heading || '').trim() || 'Latest from the Blog';
 
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
+    <div className="card u-mb-0">
       <div className="between card-band">
-        <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+        <h2 className="u-m-0 u-display-flex u-items-center u-gap-10px">
           <ServiceIcon id="blog" size={18} badge />
           <span>{sectionTitle}</span>
         </h2>
@@ -60,16 +60,11 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
         </div>
       </div>
       {styleMode === 'full' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="u-display-flex u-dir-column u-gap-100">
           {posts.map((p) => (
             <article
               key={p.id}
-              style={{
-                border: '1px solid var(--cd-slate-200)',
-                borderRadius: 8,
-                padding: '1rem 1.15rem',
-                background: 'var(--cd-slate-50)',
-              }}
+              className="u-border-1px-solid-slate-200 u-radius-8px u-p-1rem-1p15rem u-bg-slate-50"
             >
               {p.has_image && (
                 <img
@@ -79,42 +74,41 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   className="blog-cover-img"
                 />
               )}
-              <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.35rem' }}>
+              <div className="u-display-flex u-gap-40 u-wrap-wrap u-items-center u-mb-35">
                 <span className="badge neutral">{p.category_name}</span>
                 {p.is_featured && (
                   <span className="badge neutral">Featured</span>
                 )}
-                <span className="muted" style={{ fontSize: '.82rem' }}>
+                <span className="muted u-fs-82">
                   {formatDate(p.publish_at)}
                   {p.author_name ? ` · By ${p.author_name}` : ''}
                 </span>
               </div>
-              <h3 style={{ margin: '0 0 .45rem', fontSize: '1.22rem' }}>
+              <h3 className="u-m-0-0-p45rem u-fs-122">
                 <a
                   href={`/blog/${encodeURIComponent(p.slug)}`}
                   onClick={(e) => {
                     e.preventDefault();
                     onOpenPost(p.slug);
                   }}
-                  style={{ color: 'var(--cd-slate-900)', textDecoration: 'none' }}
+                  className="u-text-slate-900 u-text-decoration-none"
                 >
                   {p.title}
                 </a>
               </h3>
               {p.lead_in && (
-                <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.96rem', lineHeight: 1.5 }}>{p.lead_in}</p>
+                <p className="muted u-m-0-0-p65rem u-fs-96 u-leading-1p5">{p.lead_in}</p>
               )}
               <RichTextContent text={p.body} />
               <div
-                className="between"
-                style={{ marginTop: '.85rem', paddingTop: '.6rem', borderTop: '1px solid var(--cd-slate-200)', gap: '.5rem' }}
+                className="between u-mt-85 u-pt-60 u-border-top-1px-solid-slate-200 u-gap-50"
               >
-                <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <div className="u-display-flex u-gap-30 u-wrap-wrap u-items-center">
                   {Array.isArray(p.tags) && p.tags.map((t) => (
-                    <span key={t} className="badge neutral" style={{ fontSize: '.74rem' }}>#{t}</span>
+                    <span key={t} className="badge neutral u-fs-74">#{t}</span>
                   ))}
                   {p.effective_comment_policy !== 'disabled' && (
-                    <span className="muted" style={{ fontSize: '.82rem' }}>
+                    <span className="muted u-fs-82">
                       {p.approved_comment_count} comment{p.approved_comment_count === 1 ? '' : 's'}
                     </span>
                   )}
@@ -132,22 +126,11 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
           ))}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.75rem' }}>
+        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-240px-1fr u-gap-75">
           {posts.map((p) => (
             <article
               key={p.id}
-              style={{
-                position: 'relative',
-                border: '1px solid var(--cd-slate-200)',
-                borderRadius: 8,
-                padding: '.75rem .9rem',
-                background: 'var(--cd-slate-50)',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '.45rem',
-              }}
+              className="u-position-relative u-border-1px-solid-slate-200 u-radius-8px u-p-p75rem-p9rem u-bg-slate-50 u-cursor-pointer u-display-flex u-dir-column u-justify-space-between u-gap-45"
             >
               <div>
                 {p.has_image && (
@@ -155,28 +138,27 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                     src={`${p.image_url}?v=${p.updated_at || ''}`}
                     alt={p.image_alt || ''}
                     aria-hidden={p.image_alt ? undefined : 'true'}
-                    style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 6, marginBottom: '.55rem' }}
+                    className="u-w-full u-h-130px u-object-fit-cover u-radius-6px u-mb-55"
                   />
                 )}
-                <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginBottom: '.3rem' }}>
+                <div className="u-display-flex u-gap-35 u-wrap-wrap u-mb-30">
                   <span className="badge neutral">{p.category_name}</span>
-                  <span className="muted" style={{ fontSize: '.78rem' }}>{formatDate(p.publish_at)}</span>
+                  <span className="muted u-fs-78">{formatDate(p.publish_at)}</span>
                 </div>
-                <h3 style={{ margin: '0 0 .25rem', fontWeight: 600, fontSize: '.98rem', color: 'var(--cd-slate-900)' }}>
+                <h3 className="u-m-0-0-p25rem u-fw-600 u-fs-98 u-text-slate-900">
                   <button
                     type="button"
-                    className="link-btn stretched-card-trigger"
+                    className="link-btn stretched-card-trigger u-text-inherit u-fw-inherit u-fs-inherit u-text-decoration-none"
                     onClick={() => onOpenPost(p.slug)}
-                    style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit', textDecoration: 'none' }}
                   >
                     {p.title}
                   </button>
                 </h3>
                 {p.lead_in && (
-                  <div className="muted" style={{ fontSize: '.84rem', lineHeight: 1.4 }}>{p.lead_in}</div>
+                  <div className="muted u-fs-84 u-leading-1p4">{p.lead_in}</div>
                 )}
               </div>
-              <div style={{ fontSize: '.84rem', fontWeight: 600, color: 'var(--cd-primary)' }} aria-hidden="true">Read Article →</div>
+              <div className="u-fs-84 u-fw-600 u-text-primary" aria-hidden="true">Read Article →</div>
             </article>
           ))}
         </div>

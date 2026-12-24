@@ -79,23 +79,23 @@ export default function NotifyMeCard({ t = (k) => k }) {
 
   return (
     <div className="card">
-      <div className="card-band" style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
+      <div className="card-band u-display-flex u-items-center u-gap-65">
         <ServiceIcon id="alerts" size={20} badge />
-        <h2 style={{ fontSize: '1.1rem' }}>{t('Public Email Alerts')}</h2>
+        <h2 className="u-fs-110">{t('Public Email Alerts')}</h2>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
-          <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.9rem' }}>
+      <div className="u-display-flex u-justify-space-between u-items-flex-start u-wrap-wrap u-gap-100">
+        <div className="u-grow u-minw-min-100pct-260px">
+          <p className="muted u-m-0-0-p75rem u-fs-90">
             {t('Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.')}
           </p>
-          <fieldset style={{ border: 0, padding: 0, margin: '0 0 .75rem' }}>
+          <fieldset className="u-border-0 u-p-0 u-m-0-0-p75rem">
             <legend className="sr-only">{t('Alert topics')}</legend>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem' }}>
+            <div className="u-display-flex u-wrap-wrap u-gap-p5rem-1p25rem">
               {topics.map((tp) => (
-                <label key={tp.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', minHeight: 24, padding: '2px 0', fontSize: '.9rem', cursor: 'pointer' }}>
+                <label key={tp.id} className="u-display-inline-flex u-items-center u-gap-40 u-minh-24px u-p-2px-0 u-fs-90 u-cursor-pointer">
                   <input
                     type="checkbox"
-                    style={{ width: 'auto' }}
+                    className="u-w-auto"
                     checked={selected.includes(tp.id)}
                     onChange={() => toggleTopic(tp.id)}
                   />
@@ -104,8 +104,8 @@ export default function NotifyMeCard({ t = (k) => k }) {
               ))}
             </div>
           </fieldset>
-          <form onSubmit={handleSubscribe} style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'flex-end', maxWidth: 680 }}>
-            <div className="field" style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
+          <form onSubmit={handleSubscribe} className="u-display-flex u-wrap-wrap u-gap-50 u-items-flex-end u-maxw-680px">
+            <div className="field u-grow u-minw-min-100pct-200px">
               <label htmlFor="notify-me-email">{t('Email address')} *</label>
               <input
                 id="notify-me-email"
@@ -122,7 +122,7 @@ export default function NotifyMeCard({ t = (k) => k }) {
             </BusyButton>
           </form>
           {msg.text && (
-            <div className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ marginTop: '.6rem' }} role={msg.isError ? 'alert' : 'status'}>
+            <div className={`${msg.isError ? 'error-msg' : 'ok-msg'} u-mt-60`} role={msg.isError ? 'alert' : 'status'}>
               {msg.text}
             </div>
           )}
