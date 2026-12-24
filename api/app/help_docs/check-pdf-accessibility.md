@@ -34,6 +34,13 @@ Staff with permission to manage city settings. The audit lists only the document
 
 The audit shows each file's status. Under the strict publishing rule, a file must pass the automatic checks before it can be published.
 
+Some findings need you to compare the file with the original:
+
+- Text that was read from a scanned page can be wrong. Check names, amounts and dates.
+- A title that does not match the record can mean that the wrong file was attached.
+
+A fix does not guess the document's language, and it does not make headings or bookmarks. Set these in the original file.
+
 ## How to undo it
 
 You can change a file's triage choice at any time. An exemption is removed if the PDF is replaced. Select **Original file** to get the file as it was.
