@@ -42,6 +42,7 @@ class SpotPeriodOut(PublicAnswer):
     id: int
     name: str
     sales_open_at: str
+    sales_close_at: str
     starts_at: str
     ends_at: str
     price_cents: int
@@ -56,6 +57,7 @@ class SpotPeriodOut(PublicAnswer):
     pay_later_instructions: str
     link_name: str
     on_sale: bool
+    sales_closed: bool
     maps: list[SpotSaleMapOut] | None = None
     map_ids: list[int] | None = None
 

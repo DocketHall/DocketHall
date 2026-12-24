@@ -157,6 +157,16 @@ def test_a_buyer_opens_the_emailed_link_before_spots_are_kept_for_days(anon_clie
     assert anon_client.post(link_in(message)).status_code == 404
 
 
+def test_the_link_still_keeps_the_spots_after_sales_close(anon_client, rack, mail):
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]])
+    sql("UPDATE spot_periods SET sales_close_at = now() - interval '1 minute' WHERE id = %s", period)
+    assert hold(anon_client, period, [spots[1]]).status_code == 409
+    ok(pay_later(anon_client, order))
+    assert anon_client.post(link_in(mail()[-1])).status_code == 200
+    assert order_row(order)[0] == "awaiting_payment"
+
+
 def test_only_the_latest_link_works_and_not_after_the_hold(anon_client, rack, mail):
     period, spots = rack
     order = ready(anon_client, period, [spots[0]])

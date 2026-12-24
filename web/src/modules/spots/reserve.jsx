@@ -17,13 +17,14 @@
 
 import React from 'react';
 import { formatCents } from './SpotDiagram.jsx';
+import { periodToShow } from './periodToShow.js';
 import SpotsPublicSection from './SpotsPublicSection.jsx';
 
 /** Periods that share a link name are one page; it shows the one on sale, else the next. */
 function pages(periods) {
   const byLink = new Map();
   for (const p of periods) byLink.set(p.link_name, [...(byLink.get(p.link_name) || []), p]);
-  return [...byLink].map(([slug, list]) => ({ slug, current: list.find((p) => p.on_sale) || list[0] }));
+  return [...byLink].map(([slug, list]) => ({ slug, current: periodToShow(list) }));
 }
 
 function SpotRental({ me, slug, stripeEnabled, paymentChecks }) {

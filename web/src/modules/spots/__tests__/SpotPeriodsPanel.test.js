@@ -34,4 +34,10 @@ describe('periodPayload', () => {
     expect(body.fields.map((f) => f.key)).toEqual(['boat_color', 'boat_color_2']);
     expect(body.fields[1].options).toEqual(['Red', 'Blue']);
   });
+
+  it('sends when sales close, or a blank for a season that sells until it ends', () => {
+    const form = { name: 'Show', price: '12.50', hold_minutes: '5', map_ids: [1], fields: [] };
+    expect(periodPayload({ ...form, sales_close_at: '2031-06-30T17:00' }).sales_close_at).toBe('2031-06-30T17:00');
+    expect(periodPayload(form).sales_close_at).toBe('');
+  });
 });

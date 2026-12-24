@@ -44,12 +44,22 @@ def _wall(value: datetime, tz) -> str:
     return value.astimezone(tz).strftime("%Y-%m-%dT%H:%M")
 
 
+def _sales_end(period: Row) -> datetime:
+    return min(period["sales_close_at"] or period["ends_at"], period["ends_at"])
+
+
+def is_on_sale(period: Row, now: datetime) -> bool:
+    """Whether residents can start a reservation. One they started in time can still be finished, and staff can always sell."""
+    return bool(period["is_active"]) and period["sales_open_at"] <= now < _sales_end(period)
+
+
 def period_dict(conn: Conn, row: Row, tz) -> dict:
     now = datetime.now(UTC)
     return {
         "id": row["id"],
         "name": row["name"],
         "sales_open_at": _wall(row["sales_open_at"], tz),
+        "sales_close_at": _wall(row["sales_close_at"], tz) if row["sales_close_at"] else "",
         "starts_at": _wall(row["starts_at"], tz),
         "ends_at": _wall(row["ends_at"], tz),
         "price_cents": row["price_cents"],
@@ -63,7 +73,8 @@ def period_dict(conn: Conn, row: Row, tz) -> dict:
         "pay_later_days": row["pay_later_days"],
         "pay_later_instructions": row["pay_later_instructions"],
         "link_name": period_link_name(row["link_name"], row["name"]),
-        "on_sale": bool(row["is_active"]) and row["sales_open_at"] <= now < row["ends_at"],
+        "on_sale": is_on_sale(row, now),
+        "sales_closed": now >= _sales_end(row),
         "map_ids": queries.maps_of_period(conn, row["id"]),
     }
 
@@ -97,10 +108,13 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
     opens = _local(body.sales_open_at, tz, "Sales open")
     starts = _local(body.starts_at, tz, "Start")
     ends = _local(body.ends_at, tz, "End")
+    closes = _local(body.sales_close_at, tz, "Sales close") if body.sales_close_at.strip() else None
     if ends <= starts:
         raise HTTPException(status_code=400, detail="The end must be after the start")
     if opens >= ends:
         raise HTTPException(status_code=400, detail="Sales must open before the period ends")
+    if closes and closes <= opens:
+        raise HTTPException(status_code=400, detail="Sales must close after they open")
     keys = [f.key for f in body.fields]
     if len(keys) != len(set(keys)):
         raise HTTPException(status_code=400, detail="Application field keys must be unique")
@@ -111,6 +125,7 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         **body.model_dump(exclude={"map_ids"}),
         "name": body.name.strip(),
         "sales_open_at": opens,
+        "sales_close_at": closes,
         "starts_at": starts,
         "ends_at": ends,
         "fields": Jsonb([f.model_dump() for f in body.fields]),
@@ -162,8 +177,9 @@ def copy_period(period_id: int) -> dict:
         old_year = src["starts_at"][:4]
         name = src["name"]
         src["name"] = name.replace(old_year, str(int(old_year) + 1)) if old_year in name else f"{name} (copy)"
-        for key in ("sales_open_at", "starts_at", "ends_at"):
-            src[key] = _next_year(src[key])
+        for key in ("sales_open_at", "sales_close_at", "starts_at", "ends_at"):
+            if src[key]:
+                src[key] = _next_year(src[key])
         src["is_active"] = False
         body = PeriodIn.model_validate({k: src[k] for k in PeriodIn.model_fields})
         return _load(conn, _write(conn, body, None))

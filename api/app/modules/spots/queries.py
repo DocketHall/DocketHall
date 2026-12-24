@@ -26,7 +26,7 @@ from ...writes import NOW, insert_row, update_row
 _PERIOD_COLS = (
     "id, name, sales_open_at, starts_at, ends_at, price_cents, hold_minutes, fields, waiver_text, "
     "address_required, attachment_required, attachment_label, is_active, pay_later_days, pay_later_instructions, "
-    "link_name"
+    "link_name, sales_close_at"
 )
 _ORDER_COLS = (
     "id, order_number, period_id, buyer_name, buyer_email, buyer_phone, buyer_address, total_cents, status, "
