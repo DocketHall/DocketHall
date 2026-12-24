@@ -182,10 +182,32 @@ class BulkImport2Tests(unittest.TestCase):
         urls = [it["url"] for it in res["items"]]
         self.assertNotIn("http://127.0.0.1/internal.pdf", urls)
         self.assertIn("https://city.example.gov/code.pdf", urls)
-        # 1 (page_url) + 2 (discovered) + 200 (capped urls_text) = 203 checks
-        self.assertEqual(safe_spy.call_count, 203)
+        self.assertEqual(len(urls), 201)
+        # The page itself, then each of the two websites once
+        self.assertEqual(safe_spy.call_count, 3)
         self.assertTrue(any("Truncated" in w for w in res["warnings"]))
         self.assertTrue(any("Skipped disallowed discovered URL" in w for w in res["warnings"]))
+
+    def _links_to_many_websites(self, count: int, seconds: float = 30):
+        html = "".join(f'<a href="https://site{n}.example.gov/code.pdf">Code</a>' for n in range(count))
+        page = "https://city.example.gov/"
+        with (
+            patch.object(url_discovery, "is_safe_public_http_url", return_value=True) as looked_up,
+            patch.object(url_discovery, "_fetch_public_html", return_value=(page, html)),
+            patch.object(url_discovery, "_MAX_LOOKUP_SECONDS", seconds),
+        ):
+            res = url_discovery._discover_urls_worker(url_discovery.DiscoverUrlsIn(page_url=page))
+        return res, looked_up.call_count - 1
+
+    def test_only_the_links_that_are_shown_are_looked_up(self):
+        res, lookups = self._links_to_many_websites(2000)
+        self.assertEqual((len(res["items"]), lookups), (500, 500))
+        self.assertIn("Showing the first 500 of 2000 PDF links", res["warnings"])
+
+    def test_looking_up_links_stops_when_it_takes_too_long(self):
+        res, lookups = self._links_to_many_websites(20, seconds=0)
+        self.assertEqual((res["items"], lookups), ([], 0))
+        self.assertTrue(any("Skipped 20 link(s)" in w for w in res["warnings"]))
 
     def test_import_code_pdfs_rejects_oversized_cumulative_upload_during_read(self):
         up1 = MagicMock(filename="a.pdf")
