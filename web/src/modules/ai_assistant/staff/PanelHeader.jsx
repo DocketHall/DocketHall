@@ -35,13 +35,13 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     touchAction: 'none',
   }}
 >
-  <div className="u-minw-0">
-    <strong className="u-fs-90 u-block">Staff Assistant</strong>
+  <div className="svc-shrinkable">
+    <strong className="svc-ai-title">Staff Assistant</strong>
   </div>
-  <div className="u-display-flex u-items-center u-gap-25 u-shrink-0">
+  <div className="svc-ai-header-actions">
     <button
       type="button"
-      className="btn sm u-fs-75"
+      className="btn sm svc-ai-tool"
       onClick={() => {
         setPos(null);
         setDockSide((s) => (s === 'right' ? 'left' : 'right'));
@@ -54,7 +54,7 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     {pos && (
       <button
         type="button"
-        className="btn sm u-fs-75"
+        className="btn sm svc-ai-tool"
         onClick={() => { setPos(null); inputRef.current?.focus(); }}
         title="Reset window position"
         aria-label="Reset Staff Assistant window position"
@@ -65,7 +65,7 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     {hasMessages && (
       <button
         type="button"
-        className="btn sm u-fs-75"
+        className="btn sm svc-ai-tool"
         onClick={() => { onClear(); inputRef.current?.focus(); }}
         title="Clear chat"
       >
@@ -75,7 +75,7 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     <button
       ref={minimizeBtnRef}
       type="button"
-      className="btn sm u-fs-80 u-fw-700"
+      className="btn sm svc-ai-tool"
       onClick={onMinimize}
       aria-label="Minimize Staff Assistant window"
       title="Minimize"

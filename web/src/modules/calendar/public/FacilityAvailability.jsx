@@ -60,7 +60,7 @@ export default function FacilityAvailability({ calendar, facility }) {
         <strong role="status">{monthLabel}</strong>
         <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>
       </div>
-      <div role="region" aria-label={`Open and booked days, ${monthLabel}`} tabIndex={0} className="u-scroll-x">
+      <div role="region" aria-label={`Open and booked days, ${monthLabel}`} tabIndex={0} className="scroll-x">
         <table>
           <caption>Choose an open day. Requests that staff have not approved yet are not shown.</caption>
           <thead>

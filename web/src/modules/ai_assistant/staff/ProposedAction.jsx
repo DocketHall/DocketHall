@@ -22,18 +22,18 @@ export function ProposedAction({ action }) {
   const details = Array.isArray(action.details) ? action.details : [];
   return (
     <>
-      <div className="u-white-space-pre-wrap u-overflow-wrap-anywhere">
+      <div className="svc-prose">
         {(details.length > 0 && action.title) || action.summary}
       </div>
-      {action.visibility && <div className="u-fw-700">{action.visibility}</div>}
+      {action.visibility && <div className="svc-strong">{action.visibility}</div>}
       {details.length > 0 && (
         <details open>
-          <summary className="u-cursor-pointer">Details</summary>
-          <dl className="u-m-p25rem-0-0">
+          <summary>Details</summary>
+          <dl className="svc-action-details">
             {details.map((d) => (
               <React.Fragment key={d.label}>
-                <dt className="u-fw-600">{d.label}</dt>
-                <dd className="u-m-0-0-p25rem u-white-space-pre-wrap u-overflow-wrap-anywhere">{d.value}</dd>
+                <dt className="svc-strong">{d.label}</dt>
+                <dd className="svc-action-value svc-prose">{d.value}</dd>
               </React.Fragment>
             ))}
           </dl>

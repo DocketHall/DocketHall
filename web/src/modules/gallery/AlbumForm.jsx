@@ -24,8 +24,8 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
   const { editingAlbumId, setEditingAlbumId, albumHeadingRef, albumError, albumForm, setAlbumForm } = editor;
   return (
     <CreatePanel label="+ Add Album" editing={Boolean(editingAlbumId)} savedCount={savedCount}>
-      <div className="card u-mb-100">
-        <h2 ref={albumHeadingRef} tabIndex={-1} className="u-mt-0">{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
+      <div className="card">
+        <h2 ref={albumHeadingRef} tabIndex={-1}>{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
         <form onSubmit={saveAlbum}>
           <FormError error={albumError} fields={{ title: 'gal-album-title', sort_order: 'gal-album-sort', description: 'gal-album-desc' }} />
           <div className="row">
@@ -39,7 +39,7 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
                 onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, title: value })); }}
               />
             </div>
-            <div className="field u-w-120px">
+            <div className="field svc-field-order">
               <label htmlFor="gal-album-sort">Sort Order</label>
               <input
                 id="gal-album-sort"
@@ -62,7 +62,6 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
             <label className="icon-label">
               <input
                 type="checkbox"
-                className="u-w-auto"
                 checked={albumForm.is_public}
                 onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, is_public: checked })); }}
               />
@@ -71,7 +70,6 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
             <label className="icon-label">
               <input
                 type="checkbox"
-                className="u-w-auto"
                 checked={albumForm.allow_likes}
                 onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, allow_likes: checked })); }}
               />

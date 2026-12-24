@@ -9,9 +9,9 @@
 
 export default function RateSettings({ settings, setSettings }) {
   return (
-    <div className="card u-p-100 u-display-grid u-gap-75">
-      <h2 className="u-m-0">Water & Sewer Rates</h2>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75">
+    <div className="card stack">
+      <h2 className="card-title">Water & Sewer Rates</h2>
+      <div className="svc-field-grid">
         <label className="field"><span>Water Rate ($ per divisor)</span><input name="water_rate_per_unit" type="number" step="0.0001" value={settings.water_rate_per_unit} onChange={(e) => setSettings({ ...settings, water_rate_per_unit: e.target.value })} /></label>
         <label className="field"><span>Water Unit Divisor</span><input name="water_unit_divisor" type="number" step="1" value={settings.water_unit_divisor} onChange={(e) => setSettings({ ...settings, water_unit_divisor: e.target.value })} /></label>
         <label className="field"><span>Water Minimum Charge ($)</span><input name="water_min_charge" type="number" step="0.01" value={settings.water_min_charge} onChange={(e) => setSettings({ ...settings, water_min_charge: e.target.value })} /></label>
@@ -22,7 +22,7 @@ export default function RateSettings({ settings, setSettings }) {
       </div>
 
       <div>
-        <div className="u-display-flex u-justify-space-between u-items-center u-mb-50">
+        <div className="between svc-row-gap">
           <strong>Fixed Charges & Surcharges</strong>
           <button
             type="button"
@@ -33,8 +33,8 @@ export default function RateSettings({ settings, setSettings }) {
           </button>
         </div>
         {(settings.fixed_charges || []).map((fc, idx) => (
-          <div key={idx} className="u-display-flex u-gap-50 u-mb-50">
-            <label className="labelled-field u-flex-2-1-min-220px-100pct">
+          <div key={idx} className="actions svc-row-gap">
+            <label className="labelled-field svc-charge-name">
               <span>Charge Description</span>
               <input aria-label="Charge Description (e.g. STATE SURCHARGE)"
                 placeholder="Charge Description (e.g. STATE SURCHARGE)"

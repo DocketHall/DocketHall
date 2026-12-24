@@ -50,8 +50,8 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
 
   return (
         <div className="card">
-          <div className="between u-mb-75">
-            <h2 className="u-m-0">Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
+          <div className="between svc-head">
+            <h2 className="card-title">Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
             {foiaItems.length > 0 && (
               <BusyButton
                 type="button"
@@ -71,33 +71,33 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
             <p className="muted mb-0">No FOIA / public data requests submitted yet.</p>
           ) : (
             <>
-            <div role="region" tabIndex={0} aria-label="Public Records / FOIA Requests" className="u-scroll-x">
+            <div role="region" tabIndex={0} aria-label="Public Records / FOIA Requests" className="scroll-x">
             <DataTable aria-label="Public Records / FOIA Requests" className="border-collapse">
               <thead>
-                <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
-                  <th scope="col" className="u-p-50">Request #</th>
-                  <th scope="col" className="u-p-50">Requester</th>
-                  <th scope="col" className="u-p-50">Subject</th>
-                  <th scope="col" className="u-p-50">Due Date</th>
-                  <th scope="col" className="u-p-50">Fulfillment File</th>
-                  <th scope="col" className="u-p-50">Status</th>
+                <tr>
+                  <th scope="col">Request #</th>
+                  <th scope="col">Requester</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Due Date</th>
+                  <th scope="col">Fulfillment File</th>
+                  <th scope="col">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {pg.pageItems.map((fr) => (
-                  <tr key={fr.id} className="u-border-bottom-1px-solid-slate-200">
-                    <td className="u-p-50"><strong>{fr.request_number}</strong></td>
-                    <td className="u-p-50">{fr.requester_name || 'No name given'}<div className="muted u-fs-75">{[fr.requester_email, fr.requester_phone].filter(Boolean).join(' · ') || 'No contact details'}</div></td>
-                    <td className="u-p-50">{fr.subject}{fr.description && <div className="muted u-fs-75">{fr.description}</div>}</td>
-                    <td className="u-p-50">{formatDateOnly(fr.due_date, '—')}</td>
-                    <td className="u-p-50">
+                  <tr key={fr.id}>
+                    <td><strong>{fr.request_number}</strong></td>
+                    <td>{fr.requester_name || 'No name given'}<div className="muted svc-meta">{[fr.requester_email, fr.requester_phone].filter(Boolean).join(' · ') || 'No contact details'}</div></td>
+                    <td>{fr.subject}{fr.description && <div className="muted svc-meta">{fr.description}</div>}</td>
+                    <td>{formatDateOnly(fr.due_date, '—')}</td>
+                    <td>
                       {fr.fulfillment_filename && (
-                        <div className="u-fs-75 u-mb-25">
+                        <div className="svc-meta">
                           <a href={`/api/records/requests/${fr.id}/fulfillment-file`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a>
                         </div>
                       )}
                       {canManage && (
-                        <label className="btn sm u-cursor-pointer">
+                        <label className="btn sm">
                           {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}
                           <input
                             type="file"
@@ -120,9 +120,9 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         </label>
                       )}
                     </td>
-                    <td className="u-p-50">
+                    <td>
                       <select
-                        className="input u-w-auto"
+                        className="input inline-select"
                         aria-label={`Status for FOIA request ${fr.request_number || fr.id}`}
                         value={fr.status}
                         disabled={!canManage}

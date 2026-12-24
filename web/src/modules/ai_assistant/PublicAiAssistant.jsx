@@ -42,12 +42,12 @@ const FLOATING_STYLE = {
 function Launcher({ buttonRef, onOpen }) {
   return (
     <div
-      className="u-position-fixed u-right-125 u-bottom-125 u-z-index-950"
+      className="svc-ai-launcher-dock is-fixed"
     >
       <button
         ref={buttonRef}
         type="button"
-        className="btn primary ai-launcher u-display-inline-flex u-items-center u-gap-50 u-radius-999px u-p-p5rem-1rem u-fw-600"
+        className="btn primary ai-launcher svc-ai-launcher"
         onClick={onOpen}
         aria-haspopup="dialog"
         aria-expanded={false}
@@ -67,7 +67,7 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
         e.preventDefault();
         sendPrompt();
       }}
-      className="u-display-flex u-items-center u-gap-50 u-border-top-1px-solid-slate-200 u-bg-white u-p-p5rem-p75rem"
+      className="svc-ai-form"
     >
       <input
         ref={inputRef}
@@ -78,11 +78,11 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
         placeholder="Ask about city rules, upcoming meetings, permits, or events..."
         maxLength={2000}
         readOnly={loading}
-        className="u-grow u-m-0 u-p-p5rem-p75rem u-fs-85 u-border-1px-solid-slate-500"
+        className="svc-ai-input"
       />
       <BusyButton
         type="submit"
-        className="btn primary u-p-p5rem-p75rem u-radius-6px u-fs-85"
+        className="btn primary svc-ai-send"
         busy={loading}
         unavailable={!input.trim()}
       >
@@ -136,8 +136,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   if (!status.enabled || !status.configured) {
     return embedded ? (
       <div className="card">
-        <h2 className="u-mt-0">Ask City Hall</h2>
-        <p className="muted u-mb-0">
+        <h2>Ask City Hall</h2>
+        <p className="muted svc-flush">
           Ask City Hall is not currently enabled on this portal.
         </p>
       </div>
@@ -160,7 +160,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       <PanelHeader embedded={embedded} hasMessages={messages.length > 0} onClear={clear} onClose={() => setOpen(false)} />
 
       <div
-        className="u-grow u-overflow-y-auto u-bg-slate-50 u-p-75 u-display-flex u-dir-column u-gap-50"
+        className="svc-ai-log"
       >
         {messages.length === 0 ? (
           <Welcome onAsk={sendPrompt} />
@@ -170,7 +170,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         {error && (
           <div
             role="alert"
-            className="u-bg-red-50 u-border-1px-solid-red-200 u-radius-6px u-p-p5rem-p75rem u-fs-80 u-text-red-800"
+            className="box-error svc-ai-error"
           >
             {error}
           </div>
@@ -181,7 +181,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
 
       <AskForm inputRef={inputRef} input={input} setInput={setInput} loading={loading} sendPrompt={sendPrompt} />
       <div
-        className="u-p-p25rem-p75rem-p5rem u-bg-slate-50 u-border-top-1px-solid-slate-200 u-fs-75 u-text-slate-600 u-leading-1p35"
+        className="svc-ai-note"
       >
         Responses are AI-generated from published city records for convenience only. Verify official rules, fees, and deadlines in the City Code or with City Hall.
       </div>

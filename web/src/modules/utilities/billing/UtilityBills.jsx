@@ -15,17 +15,17 @@ import BillRow from './BillRow.jsx';
 export default function UtilityBills({ vm }) {
   const { bills, listsLoaded, listsError, csvImportOn, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline } = vm;
   return (
-    <div className="card u-p-100 u-display-grid u-gap-75">
-      <h2 className="u-m-0">Utility Bills ({bills.length}{bills.length === BILLS_LIMIT ? '+' : ''})</h2>
+    <div className="card stack">
+      <h2 className="card-title">Utility Bills ({bills.length}{bills.length === BILLS_LIMIT ? '+' : ''})</h2>
       {bills.length === BILLS_LIMIT && (
-        <p className="u-m-0">Showing the newest {BILLS_LIMIT} bills. Older ones are in the Statements &amp; Ledger view.</p>
+        <p className="svc-flush">Showing the newest {BILLS_LIMIT} bills. Older ones are in the Statements &amp; Ledger view.</p>
       )}
       {!listsLoaded ? (
         !listsError && <LoadingSkeleton variant="table" label="Loading bills…" />
       ) : bills.length === 0 ? (
-        <p className="u-m-0 u-text-slate-600">No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
+        <p className="muted svc-flush">No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
       ) : (
-        <div role="region" aria-label="Utility Bills" tabIndex={0} className="u-scroll-x">
+        <div role="region" aria-label="Utility Bills" tabIndex={0} className="scroll-x">
           <DataTable aria-label="Utility Bills" className="data-table">
             <thead>
               <tr>

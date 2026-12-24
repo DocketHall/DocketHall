@@ -22,8 +22,8 @@ import { formatDate, formatSize } from '../../core/api.js';
 /** Files attached to the open record: drop zone and list. */
 export default function RecordFiles({ me, selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }) {
   return (
-    <div className="u-border-top-1px-solid-slate-200 u-pt-75">
-      <h3 className="u-m-0-0-p5rem">Attached Files</h3>
+    <div className="svc-divided">
+      <h3 className="panel-title">Attached Files</h3>
       {canManage && (
         <div
           onDragOver={(e) => {
@@ -45,7 +45,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
             background: dragOver ? 'var(--cd-blue-50)' : 'var(--cd-slate-50)',
           }}
         >
-          <div className="u-fs-80 u-mb-50">
+          <div className="svc-meta svc-row-gap">
             {uploading ? 'Uploading...' : 'Drag & drop files here or choose a file'}
           </div>
           <input
@@ -65,26 +65,26 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
       {(selected.files || []).length === 0 ? (
         <EmptyState>No files attached.</EmptyState>
       ) : (
-        <ul className="u-list-style-none u-p-0 u-m-0 u-display-grid u-gap-50">
+        <ul className="svc-file-list">
           {selected.files.map((f) => (
             <li
               key={f.id}
-              className="u-display-flex u-justify-space-between u-items-center u-p-p5rem-p5rem u-border-1px-solid-slate-200 u-radius-6px u-gap-50"
+              className="svc-file-row"
             >
-              <div className="u-minw-0">
+              <div className="svc-shrinkable">
                 <a
                   href={`/api/records/files/${f.id}/download`}
                   target="_blank"
                   rel="noreferrer"
-                  className="u-fw-500"
+                  className="svc-strong"
                 >
                   {f.filename}
                 <span className="sr-only"> (opens in new tab)</span></a>
-                <div className="muted u-fs-75">
+                <div className="muted svc-meta">
                   {formatSize(f.size_bytes)} · {formatDate(f.created_at)}
                 </div>
               </div>
-              <div className="u-display-flex u-items-center u-gap-50 u-shrink-0">
+              <div className="svc-file-actions">
                 {(f.content_type === 'application/pdf' || /\.pdf$/i.test(f.filename || '')) && (
                   <PdfComplianceButton me={me} url={`/api/records/files/${f.id}/compliance`} title={f.filename} label="Check PDF" style={undefined} />
                 )}

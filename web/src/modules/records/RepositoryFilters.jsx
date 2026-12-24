@@ -27,7 +27,7 @@ export default function RepositoryFilters({ filters }) {
     <>
       {expiringCount > 0 && (
         <div
-          className="card box-warn u-display-flex u-justify-space-between u-items-center u-gap-75"
+          className="card box-warn between"
         >
           <div>
             <strong>Renewal / Expiration Alert:</strong> {expiringCount} record
@@ -47,14 +47,14 @@ export default function RepositoryFilters({ filters }) {
         className="card cluster-tight"
       >
         <input
-          className="input u-flex-1-1-220px"
+          className="input svc-search"
           aria-label="Search records"
           placeholder="Search title, doc #, counterparty, tags..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <select
-          className="input u-w-auto"
+          className="input inline-select"
           aria-label="Filter records by category"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
@@ -65,7 +65,7 @@ export default function RepositoryFilters({ filters }) {
           ))}
         </select>
         <select
-          className="input u-w-auto"
+          className="input inline-select"
           aria-label="Filter records by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -75,7 +75,7 @@ export default function RepositoryFilters({ filters }) {
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
-        <label className="u-display-flex u-items-center u-gap-50 u-fs-90 u-cursor-pointer">
+        <label className="check-label">
           <input
             type="checkbox"
             className="keep-size"

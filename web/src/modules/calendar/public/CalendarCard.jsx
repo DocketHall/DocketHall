@@ -23,12 +23,12 @@ import { kindLabel } from './labels.js';
 
 function CalendarLegend({ showReservations }) {
   return (
-    <div className="u-display-flex u-wrap-wrap u-gap-75 u-mb-75 u-fs-80 u-text-slate-600" aria-label="Calendar legend">
-      <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-blue-50 u-text-blue-800 u-border-1px-solid-blue-200 u-fw-600">Mtg: Meeting</span>
+    <div className="svc-legend" aria-label="Calendar legend">
+      <span className="svc-legend-meeting">Mtg: Meeting</span>
       {showReservations && (
-        <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-red-50 u-text-red-800 u-border-1px-solid-red-200 u-fw-600">Booked: Reservation</span>
+        <span className="svc-legend-booked">Booked: Reservation</span>
       )}
-      <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-emerald-50 u-text-green-800 u-border-1px-solid-emerald-200 u-fw-600">Event: City Event</span>
+      <span className="svc-legend-event">Event: City Event</span>
     </div>
   );
 }
@@ -39,14 +39,14 @@ function DayDetails({ calendar }) {
   return (
     <>
       {evDate && evDate.startsWith(month) && (
-        <section aria-labelledby="cal-day-heading" className="u-mt-75">
-          <h2 id="cal-day-heading" className="u-m-0-0-p25rem u-fs-100">
+        <section aria-labelledby="cal-day-heading" className="svc-gap-above">
+          <h2 id="cal-day-heading" className="panel-title">
             {new Date(`${evDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
           </h2>
           {(itemsByDay[evDate] || []).length === 0 ? (
-            <p className="muted u-m-0">Nothing is scheduled on this day.</p>
+            <p className="muted svc-flush">Nothing is scheduled on this day.</p>
           ) : (
-            <ul className="u-m-0 u-pl-125">
+            <ul className="note-list">
               {itemsByDay[evDate].map((it) => (
                 <li key={it.uid}>
                   <strong>{kindLabel(it)}:</strong> {it.title}
@@ -66,7 +66,7 @@ function MonthEvents({ items }) {
   return (
     <>
       {(items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
-        <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200">
+        <div className="svc-divided">
           <h2 className="panel-title">
             Meetings &amp; City Events This Month
           </h2>
@@ -76,7 +76,7 @@ function MonthEvents({ items }) {
               .map((it) => {
                 const rawId = String(it.uid || '').split('-')[1];
                 return (
-                  <div key={it.uid} className="between u-fs-85 u-p-p25rem-p5rem u-bg-slate-50 u-radius-6px u-gap-50">
+                  <div key={it.uid} className="between svc-list-row">
                     <div>
                       <strong>{formatDateOnly(it.event_date)}</strong>
                       {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}
@@ -105,13 +105,13 @@ export default function CalendarCard({ calendar, features }) {
 
   return (
     <div className="card">
-      <div className="between u-mb-100 u-wrap-wrap u-gap-75">
-        <p className="muted u-m-0">
+      <div className="between svc-head">
+        <p className="muted svc-flush">
           Public meetings, community events, and facility availability.
         </p>
         <div className="actions">
           <button type="button" className="btn sm" aria-label="Previous month" onClick={() => shiftMonth(-1)}>&larr; Previous</button>
-          <strong className="u-minw-140px u-text-align-center">{monthLabel}</strong>
+          <strong className="svc-month-label">{monthLabel}</strong>
           <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>
         </div>
       </div>
@@ -119,7 +119,7 @@ export default function CalendarCard({ calendar, features }) {
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading calendar…" />
       ) : loadError ? (
-        <div role="alert" className="error-msg u-m-0">
+        <div role="alert" className="error-msg svc-flush">
           The calendar could not be loaded: {loadError}{' '}
           <button type="button" className="btn sm" onClick={loadMonth}>Try Again</button>
         </div>

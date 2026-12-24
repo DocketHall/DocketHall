@@ -185,8 +185,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
 
   return (
     <div id="tab-gallery">
-      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
-        <p className="muted u-m-0">
+      <div className="between svc-block">
+        <p className="muted svc-flush">
           Explore municipal event albums, parks, facilities, and community highlights.
         </p>
         {me && (me.permissions || []).some((p) => p === '*' || p === 'gallery.manage') && (
@@ -195,7 +195,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       </div>
 
       {albumError && (
-        <div role="alert" className="error-msg u-mb-75">
+        <div role="alert" className="error-msg svc-head">
           {albumError.message}{' '}
           <button type="button" className="btn sm" onClick={() => openAlbum(albumError.ref, albumError.updateUrl)}>Try Again</button>
         </div>
@@ -223,31 +223,31 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
             </div>
           </div>
           {selectedAlbum.description && (
-            <p className="muted u-mt-0">{selectedAlbum.description}</p>
+            <p className="muted">{selectedAlbum.description}</p>
           )}
 
           {photos.length === 0 ? (
             <EmptyState>No published photos in this album yet.</EmptyState>
           ) : (
-            <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-220px-1fr u-gap-75">
+            <div className="svc-photo-grid">
               {photos.map((p, idx) => (
                 <div key={p.id} className="item-card stack-sm">
                   <button
                     type="button"
                     onClick={() => setSlideIdx(idx)}
                     aria-label={`Open slideshow for ${p.title}`}
-                    className="u-border-0 u-p-0 u-bg-transparent u-cursor-pointer u-text-align-left"
+                    className="svc-photo-button"
                   >
                     <img
                       src={p.image_url}
                       alt={p.alt_text}
-                      className="u-w-full u-h-160px u-object-fit-cover u-radius-6px u-block"
+                      className="svc-photo"
                     />
                   </button>
-                  <strong className="u-fs-90">{p.title}</strong>
-                  {p.caption && <div className="muted u-fs-80">{p.caption}</div>}
-                  {p.credit && <div className="muted u-fs-75">Credit: {p.credit}</div>}
-                  <div className="between u-mt-auto u-pt-25">
+                  <strong className="svc-detail">{p.title}</strong>
+                  {p.caption && <div className="muted svc-meta">{p.caption}</div>}
+                  {p.credit && <div className="muted svc-meta">Credit: {p.credit}</div>}
+                  <div className="between card-actions">
                     <button type="button" className="btn sm" aria-label={`View photo ${p.title || idx + 1}`} onClick={() => setSlideIdx(idx)}>
                       View
                     </button>
@@ -267,14 +267,14 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
             </div>
           )}
           {photos.length > 0 && (selectedAlbum.photo_count || 0) > photos.length && (
-            <BusyButton className="btn sm u-mt-75" busy={moreBusy} onClick={loadMorePhotos}>
+            <BusyButton className="btn sm svc-gap-above" busy={moreBusy} onClick={loadMorePhotos}>
               {moreBusy ? 'Loading…' : `Show More Photos (${photos.length} of ${selectedAlbum.photo_count} shown)`}
             </BusyButton>
           )}
         </div>
       ) : listError ? (
         <div className="card">
-          <div role="alert" className="error-msg u-m-0">
+          <div role="alert" className="error-msg svc-flush">
             Photo albums could not be loaded: {listError}{' '}
             <button type="button" className="btn sm" onClick={loadAlbums}>Try Again</button>
           </div>
@@ -284,18 +284,18 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       ) : albums.length === 0 ? (
         <div className="card"><EmptyState>No public photo albums available yet.</EmptyState></div>
       ) : (
-        <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-75">
+        <div className="svc-album-grid">
           {albums.map((alb) => (
-            <div key={alb.id} className="card u-display-flex u-dir-column u-gap-50 u-mb-0">
+            <div key={alb.id} className="card stack-md">
               {alb.cover_image_url ? (
                 <img
                   src={alb.cover_image_url}
                   alt={`${alb.title} cover`}
-                  className="u-w-full u-h-170px u-object-fit-cover u-radius-6px"
+                  className="svc-photo"
                 />
               ) : (
                 <div
-                  className="u-w-full u-h-170px u-radius-6px tone-neutral u-display-flex u-items-center u-justify-center u-fs-90"
+                  className="tone-neutral svc-photo svc-photo-empty svc-detail"
                 >
                   No Cover Photo
                 </div>
@@ -304,10 +304,10 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 <h2 className="card-title">{alb.title}</h2>
                 <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
               </div>
-              {alb.description && <p className="muted u-m-0 u-fs-85">{alb.description}</p>}
+              {alb.description && <p className="muted svc-meta svc-flush">{alb.description}</p>}
               <button
                 type="button"
-                className="btn sm primary u-mt-auto u-align-self-flex-start"
+                className="btn sm primary svc-tile-action"
                 aria-label={`Open Album: ${alb.title}`}
                 onClick={() => openAlbum(alb.slug || String(alb.id))}
               >
@@ -324,10 +324,10 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           ariaLabel={`Slideshow: ${activePhoto.title}`}
           onClose={() => setSlideIdx(null)}
         >
-          <div className="modal-card u-maxw-860px u-w-95vw u-maxh-92vh u-overflow-y-auto">
+          <div className="modal-card svc-lightbox">
             {/* Inside the dialog, and mounted before the first change. */}
             <div className="sr-only" role="status" data-testid="slide-status">{slideSpoken}</div>
-            <div className="between u-mb-50">
+            <div className="between svc-row-gap">
               <strong>
                 {activePhoto.title} ({slideIdx + 1} / {photos.length})
               </strong>
@@ -335,15 +335,15 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 Close (Esc)
               </button>
             </div>
-            <div className="u-text-align-center u-bg-slate-900 u-radius-6px u-p-50 u-mb-75">
+            <div className="svc-stage">
               <img
                 src={activePhoto.image_url}
                 alt={activePhoto.alt_text}
-                className="u-maxw-100pct u-maxh-62vh u-object-fit-contain u-radius-6px"
+                className="svc-stage-image"
               />
             </div>
-            {activePhoto.caption && <p className="u-m-0-0-p25rem">{activePhoto.caption}</p>}
-            {activePhoto.credit && <p className="muted u-m-0-0-p5rem u-fs-80">Photo Credit: {activePhoto.credit}</p>}
+            {activePhoto.caption && <p className="svc-tight">{activePhoto.caption}</p>}
+            {activePhoto.credit && <p className="muted svc-meta svc-tight">Photo Credit: {activePhoto.credit}</p>}
             <div className="between wraps">
               <div className="actions">
                 <button

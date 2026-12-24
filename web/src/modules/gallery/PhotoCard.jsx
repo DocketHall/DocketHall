@@ -26,20 +26,20 @@ export default function PhotoCard({ p, coverPhotoId, setEditingPhoto, actions })
       <img
         src={p.image_url}
         alt={p.alt_text}
-        className="u-w-full u-h-150px u-object-fit-cover u-radius-6px"
+        className="svc-photo"
       />
       <div className="between">
-        <strong className="u-fs-90">{p.title}</strong>
+        <strong className="svc-detail">{p.title}</strong>
         {isCover && <span className="badge">Cover</span>}
       </div>
-      <div className="muted u-fs-80">Alt: {p.alt_text}</div>
-      {p.caption && <div className="u-fs-80">{p.caption}</div>}
-      {p.credit && <div className="muted u-fs-75">Credit: {p.credit}</div>}
-      <div className="muted u-fs-75">
+      <div className="muted svc-meta">Alt: {p.alt_text}</div>
+      {p.caption && <div className="svc-meta">{p.caption}</div>}
+      {p.credit && <div className="muted svc-meta">Credit: {p.credit}</div>}
+      <div className="muted svc-meta">
         👍 {p.likes_count || 0} · {photoStatus(p)}
         {p.expires_at ? ` · Stops ${formatDate(p.expires_at)}` : ''}
       </div>
-      <div className="actions u-mt-auto u-wrap-wrap">
+      <div className="actions card-actions">
         {!isCover && (
           <button type="button" className="btn sm" aria-label={`Set Cover: ${p.title || 'photo'}`} onClick={() => setAlbumCover(p.id)}>
             Set Cover

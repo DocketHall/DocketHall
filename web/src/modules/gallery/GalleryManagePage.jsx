@@ -55,10 +55,10 @@ export default function GalleryManagePage({ initialAlbumId = null }) {
 
   return (
     <section ref={keepRef} id="section-gallery-manage">
-      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
+      <div className="between svc-block">
         <div>
-          <h1 className="u-m-0">Albums &amp; Photos</h1>
-          <p className="muted u-m-p25rem-0-0">
+          <h1 className="svc-page-title">Albums &amp; Photos</h1>
+          <p className="muted subtitle">
             Organize municipal photos into public albums with accessible alt text, captions, credits, display dates, and slideshows.
           </p>
         </div>

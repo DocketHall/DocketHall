@@ -15,9 +15,9 @@ import RowActions from '../../../core/RowActions.jsx';
 
 export default function StatementBatches({ batches, mailingBatchId, handleMailBatch }) {
   return (
-    <div className="card u-p-100 u-display-grid u-gap-50">
-      <h2 className="u-m-0">Recent Statement Batches</h2>
-      <div role="region" aria-label="Recent Statement Batches" tabIndex={0} className="u-scroll-x">
+    <div className="card stack-md">
+      <h2 className="card-title">Recent Statement Batches</h2>
+      <div role="region" aria-label="Recent Statement Batches" tabIndex={0} className="scroll-x">
         <DataTable aria-label="Recent Statement Batches" className="data-table">
           <thead>
             <tr>

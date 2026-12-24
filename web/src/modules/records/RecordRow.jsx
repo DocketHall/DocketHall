@@ -30,27 +30,27 @@ export default function RecordRow({ rec, selected, openDetail }) {
         background: isSel ? 'var(--cd-blue-50)' : 'transparent',
       }}
     >
-      <td className="u-p-p5rem-p5rem u-white-space-nowrap">
+      <td className="svc-nowrap">
         {rec.doc_number || '—'}
       </td>
-      <td className="u-p-p5rem-p5rem">
+      <td>
         <button type="button" className="link-btn" aria-current={isSel || undefined} onClick={(e) => { e.stopPropagation(); openDetail(rec); }}>
           {rec.title}
         </button>
         <ExpiryBadge flag={rec.expiry_flag} />
         {rec.is_public && (
-          <span className="badge u-ml-50">
+          <span className="badge svc-inline-badge">
             Public
           </span>
         )}
       </td>
-      {!selected && <td className="u-p-p5rem-p5rem">{rec.category}</td>}
-      {!selected && <td className="u-p-p5rem-p5rem">{rec.counterparty || '—'}</td>}
-      <td className="u-p-p5rem-p5rem u-white-space-nowrap">
+      {!selected && <td>{rec.category}</td>}
+      {!selected && <td>{rec.counterparty || '—'}</td>}
+      <td className="svc-nowrap">
         {formatDateOnly(rec.expiration_date, '—')}
       </td>
-      <td className="u-p-p5rem-p5rem"><StatusBadge status={rec.status} /></td>
-      {!selected && <td className="u-p-p5rem-p5rem">{(rec.files || []).length}</td>}
+      <td><StatusBadge status={rec.status} /></td>
+      {!selected && <td>{(rec.files || []).length}</td>}
     </tr>
   );
 }

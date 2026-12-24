@@ -20,7 +20,7 @@ import React from 'react';
 export default function BrowseRentalsCard({ onBrowseRentals }) {
   return (
     <div className="card">
-      <h2 className="u-mt-0">Reservations &amp; Rentals</h2>
+      <h2>Reservations &amp; Rentals</h2>
       <p className="muted">See what the city rents and book it online.</p>
       <a className="btn primary" href="/reserve" onClick={(e) => { e.preventDefault(); onBrowseRentals(); }}>
         Browse reservations &amp; rentals

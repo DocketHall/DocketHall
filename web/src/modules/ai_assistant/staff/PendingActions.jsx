@@ -22,10 +22,10 @@ import { ProposedAction } from './ProposedAction.jsx';
 /** What became of a change, once it was confirmed or cancelled. */
 function Outcome({ action, onNavigate }) {
   if (action.state === 'cancelled') {
-    return <span className="muted u-fs-75 u-fw-600">✕ Cancelled</span>;
+    return <span className="muted svc-meta svc-strong">✕ Cancelled</span>;
   }
   return (
-    <div className="u-fs-75 u-white-space-pre-wrap u-overflow-wrap-anywhere">
+    <div className="svc-meta svc-prose">
       <strong>{action.state === 'confirmed' ? '✓ Confirmed' : 'Not done'}</strong> {action.outcome}
       {action.route && (
         <button type="button" className="btn sm" onClick={() => onNavigate?.(action.route)}>
@@ -51,18 +51,18 @@ export default function PendingActions({ message: m, index: i, busy, handleConfi
       role="group"
       aria-label="Proposed changes"
       tabIndex={-1}
-      className="u-mt-50 u-p-p5rem-p5rem surface u-radius-6px"
+      className="surface svc-lookup-result"
     >
-      <div className="u-fs-75 u-fw-700 u-text-slate-600 u-mb-25">
+      <div className="svc-ai-kicker">
         {m.pendingActions.length > 1 ? 'Proposed Changes (confirm each one, from the top):' : 'Proposed Change:'}
       </div>
-      <ul className="u-m-0-0-p25rem-1rem u-p-0 u-fs-80 u-text-slate-900">
+      <ul className="note-list svc-meta">
         {m.pendingActions.map((pa, j) => {
           const name = pa.title || pa.summary;
           return (
-            <li key={j} className="u-mb-50">
+            <li key={j} className="svc-action-item">
               <ProposedAction action={pa} />
-              {pa.error && <div role="alert" className="u-text-red-800">{pa.error}</div>}
+              {pa.error && <div role="alert" className="svc-error-text">{pa.error}</div>}
               {pa.state ? <Outcome action={pa} onNavigate={onNavigate} /> : (
                 <div className="flex gap-xs">
                   <BusyButton

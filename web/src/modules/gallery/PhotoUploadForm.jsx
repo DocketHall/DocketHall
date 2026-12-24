@@ -21,7 +21,7 @@ import FormError from '../../core/FormError.jsx';
 export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto }) {
   const { setPhotoFile, photoInputKey, photoForm, setPhotoForm } = editor;
   return (
-    <form onSubmit={uploadPhoto} className="u-p-75 surface u-mb-100">
+    <form onSubmit={uploadPhoto} className="surface svc-inset">
       <FormError error={uploadError} fields={{ title: 'gal-photo-title', alt_text: 'gal-photo-alt', caption: 'gal-photo-caption', credit: 'gal-photo-credit', publish_at: 'gal-photo-start', expires_at: 'gal-photo-stop', file: 'gal-photo-file' }} />
       <h3 className="panel-title">Upload Picture</h3>
       <div className="row">
@@ -76,7 +76,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
         </div>
       </div>
       <div className="row">
-        <div className="field u-minw-190px">
+        <div className="field field-md">
           <label htmlFor="gal-photo-start">Start Display Date/Time</label>
           <input
             id="gal-photo-start"
@@ -85,7 +85,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
             onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, publish_at: value })); }}
           />
         </div>
-        <div className="field u-minw-170px">
+        <div className="field field-sm">
           <label htmlFor="gal-photo-stop">Stop Display Date (optional)</label>
           <input
             id="gal-photo-stop"
@@ -99,7 +99,6 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
         <label className="icon-label">
           <input
             type="checkbox"
-            className="u-w-auto"
             checked={photoForm.is_published}
             onChange={(e) => { const { checked } = e.target; setPhotoForm((f) => ({ ...f, is_published: checked })); }}
           />
@@ -108,7 +107,6 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
         <label className="icon-label">
           <input
             type="checkbox"
-            className="u-w-auto"
             checked={photoForm.set_as_cover}
             onChange={(e) => { const { checked } = e.target; setPhotoForm((f) => ({ ...f, set_as_cover: checked })); }}
           />
