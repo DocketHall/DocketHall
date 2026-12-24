@@ -30,6 +30,8 @@ from app.modules.utilities import rates as utility_rates
 from app.db import pool
 from app.payments import late_fees
 from fastapi import HTTPException
+from pydantic import ValidationError
+import pytest
 
 from tests.support.paths import REPO
 from app.payments.bills import _BILL_COLS
@@ -190,6 +192,13 @@ def test_late_fee_label_describes_the_city_rule():
     assert utility_rates.late_fee_label({"late_fee_mode": "both", "late_fee_flat": 15, "late_penalty_pct": 10}) == (
         "$15.00 + 10% late payment penalty"
     )
+
+
+@pytest.mark.parametrize("mode", ["pct", "weekly"])
+def test_only_the_modes_that_are_stored_can_be_saved(mode):
+    with pytest.raises(ValidationError, match="percent, flat or both"):
+        utility_rates.UtilitySettingsIn(late_fee_mode=mode)
+    assert utility_rates.UtilitySettingsIn(late_fee_mode=" ").late_fee_mode == "percent"
 
 
 class LateFeesTests(unittest.TestCase):

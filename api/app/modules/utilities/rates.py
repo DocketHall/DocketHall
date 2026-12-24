@@ -208,7 +208,7 @@ class UtilitySettingsIn(BaseModel):
     @field_validator("late_fee_mode")
     @classmethod
     def _validate_late_fee_mode(cls, v: str) -> str:
-        mode = {"": "percent", "pct": "percent"}.get(v.strip(), v.strip())
+        mode = v.strip() or "percent"
         if mode not in LATE_FEE_MODES:
             raise ValueError("Late fee mode must be percent, flat or both")
         return mode

@@ -134,7 +134,7 @@ describe('sub-views and city rules', () => {
       if (url === '/api/utilities/settings' && !opts) {
         return {
           utility_name: 'Oakridge Water',
-          late_fee_mode: 'pct',
+          late_fee_mode: 'percent',
           late_penalty_pct: 5,
           late_fee_flat: 15,
           late_fee_grace_days: 5,

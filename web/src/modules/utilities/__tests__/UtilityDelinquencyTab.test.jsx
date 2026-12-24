@@ -94,7 +94,7 @@ describe('late fees and tax roll', () => {
       return {};
     });
 
-    render(<UtilityDelinquencyTab settings={{ late_fee_mode: 'pct', late_penalty_pct: 5, late_fee_grace_days: 5 }} />);
+    render(<UtilityDelinquencyTab settings={{ late_fee_mode: 'percent', late_penalty_pct: 5, late_fee_grace_days: 5 }} />);
 
     expect(await screen.findByText('U-300')).toBeInTheDocument();
 
