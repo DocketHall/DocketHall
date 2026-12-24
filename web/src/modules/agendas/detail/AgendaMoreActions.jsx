@@ -56,7 +56,7 @@ export default function AgendaMoreActions({
   return (
     <div
       ref={moreMenuRef}
-      style={{ position: 'relative' }}
+      className="u-position-relative"
       onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMoreOpen(false); }}
     >
       <button
@@ -74,34 +74,21 @@ export default function AgendaMoreActions({
           id="agenda-more-actions-menu"
           role="region"
           aria-label="More agenda actions"
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 'calc(100% + 4px)',
-            minWidth: '230px',
-            background: 'var(--cd-white)',
-            border: '1px solid var(--cd-slate-300)',
-            borderRadius: '8px',
-            boxShadow: '0 10px 25px var(--cd-shade)',
-            padding: '.35rem',
-            zIndex: 40,
-            display: 'grid',
-            gap: '.2rem',
-          }}
+          className="u-position-absolute u-right-0 u-top-calc-100pct-4px u-minw-230px u-bg-white u-border-1px-solid-slate-300 u-radius-8px u-box-shadow-0-10px-25px-shade u-p-35 u-z-index-40 u-display-grid u-gap-20"
         >
-          <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--cd-slate-600)', padding: '.25rem .45rem .1rem' }}>
+          <div className="u-fs-70 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p25rem-p45rem-p1rem">
             PDFs &amp; Accessibility
           </div>
-          <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
-          <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
           {activeTab !== 'minutes' && (
-            <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={closeMore}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
+            <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={closeMore}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
           )}
-          <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
-          <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} />
-          <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} />
-          <PdfComplianceButton url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} />
-          <label className="btn sm" style={{ cursor: 'pointer', margin: 0, justifyContent: 'flex-start', textAlign: 'left' }}>
+          <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
+          <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
+          <PdfComplianceButton url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
+          <label className="btn sm u-cursor-pointer u-m-0 u-justify-flex-start u-text-align-left">
             {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
             <input
               type="file"
@@ -118,8 +105,7 @@ export default function AgendaMoreActions({
           {agenda.has_uploaded_packet && (
             <button
               type="button"
-              className="btn sm danger"
-              style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+              className="btn sm danger u-justify-flex-start u-text-align-left"
               onClick={async () => {
                 closeMore();
                 if (!(await confirmAction('Remove the uploaded agenda PDF and revert to assembled packet generation?'))) return;
@@ -131,7 +117,7 @@ export default function AgendaMoreActions({
               Revert to Assembled Agenda ({agenda.uploaded_packet_name || 'PDF'})
             </button>
           )}
-          <label className="btn sm" style={{ cursor: 'pointer', margin: 0, justifyContent: 'flex-start', textAlign: 'left' }}>
+          <label className="btn sm u-cursor-pointer u-m-0 u-justify-flex-start u-text-align-left">
             {agenda.has_uploaded_minutes ? 'Replace Uploaded Minutes PDF' : 'Upload Existing Minutes PDF'}
             <input
               type="file"
@@ -148,8 +134,7 @@ export default function AgendaMoreActions({
           {agenda.has_uploaded_minutes && (
             <button
               type="button"
-              className="btn sm danger"
-              style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+              className="btn sm danger u-justify-flex-start u-text-align-left"
               onClick={async () => {
                 closeMore();
                 if (!(await confirmAction('Remove the uploaded minutes PDF and revert to generated minutes?'))) return;
@@ -161,14 +146,13 @@ export default function AgendaMoreActions({
               Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
             </button>
           )}
-          <div style={{ borderTop: '1px solid var(--cd-slate-200)', margin: '.2rem 0' }} />
-          <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--cd-slate-600)', padding: '.15rem .45rem .1rem' }}>
+          <div className="u-border-top-1px-solid-slate-200 u-m-p2rem-0" />
+          <div className="u-fs-70 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p15rem-p45rem-p1rem">
             Reuse &amp; Templates
           </div>
           <button
             type="button"
-            className="btn sm"
-            style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+            className="btn sm u-justify-flex-start u-text-align-left"
             onClick={() => runOnce(async () => {
               closeMore();
               const cloned = await api(`/api/agendas/${agenda.id}/clone`, { method: 'POST' });
@@ -179,8 +163,7 @@ export default function AgendaMoreActions({
           </button>
           <button
             type="button"
-            className="btn sm"
-            style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+            className="btn sm u-justify-flex-start u-text-align-left"
             onClick={async () => {
               closeMore();
               const name = await askConfirm({

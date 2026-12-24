@@ -33,8 +33,7 @@ export function ImageDescription({ doc, url, onSaved }) {
 
   return (
     <form
-      className="row"
-      style={{ flexBasis: '100%', alignItems: 'flex-end', gap: '.4rem' }}
+      className="row u-flex-basis-100pct u-items-flex-end u-gap-40"
       onSubmit={async (e) => {
         e.preventDefault();
         setError(null);
@@ -50,10 +49,10 @@ export function ImageDescription({ doc, url, onSaved }) {
       }}
     >
       <FormError error={error} fields={{ alt_text: id }} />
-      <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+      <div className="field u-grow u-minw-180px">
         <label htmlFor={id}>Image description<span className="sr-only"> for {doc.title}</span></label>
         <input id={id} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} />
-        {!doc.alt_text && <span className="muted" style={{ fontSize: '.8rem' }}>Needed before this agenda can be published.</span>}
+        {!doc.alt_text && <span className="muted u-fs-80">Needed before this agenda can be published.</span>}
       </div>
       <BusyButton type="submit" className="btn sm" aria-label={`Save description: ${doc.title}`} busy={saving}>
         Save description

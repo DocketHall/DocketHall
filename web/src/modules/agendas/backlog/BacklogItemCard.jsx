@@ -51,7 +51,7 @@ export default function BacklogItemCard({
         }
       }}
     >
-      <div className="between" style={{ alignItems: 'flex-start', marginBottom: '.4rem' }}>
+      <div className="between u-items-flex-start u-mb-40">
         <BacklogItemHeading it={it} isDone={isDone} isDue={isDue} loadAll={loadAll} onAgendasChanged={onAgendasChanged} />
         <BacklogItemActions
           it={it}
@@ -69,8 +69,7 @@ export default function BacklogItemCard({
         value={it.description || ''}
         placeholder="Add description or follow-up notes…"
         title={`Click to edit description of ${it.title}`}
-        className="muted"
-        style={{ fontSize: '.88rem', marginBottom: '.45rem' }}
+        className="muted u-fs-88 u-mb-45"
         onSave={async (next) => {
           await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ description: next }) });
           await loadAll();
@@ -81,7 +80,7 @@ export default function BacklogItemCard({
 
       <div className="drop-zone">
         Drag &amp; drop files here or{' '}
-        <label style={{ color: 'var(--cd-blue-700)', cursor: 'pointer', textDecoration: 'underline' }}>
+        <label className="u-text-blue-700 u-cursor-pointer u-text-decoration-underline">
           browse
           <input
             type="file"

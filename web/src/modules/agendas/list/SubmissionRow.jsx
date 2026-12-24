@@ -83,10 +83,10 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
   return (
     <tr>
       <td>
-        <div style={{ fontWeight: 600 }}>{sub.title}</div>
-        {meta.length > 0 && <div className="muted" style={{ fontSize: '.82rem' }}>{meta.join(' · ')}</div>}
+        <div className="u-fw-600">{sub.title}</div>
+        {meta.length > 0 && <div className="muted u-fs-82">{meta.join(' · ')}</div>}
         {subDocs.length > 0 && (
-          <div className="muted" style={{ fontSize: '.82rem' }}>
+          <div className="muted u-fs-82">
             Attachments: {subDocs.map(d => `${d.filename}${d.approval_status === 'pending' ? ' (pending approval)' : ''}`).join(', ')}
           </div>
         )}
@@ -102,14 +102,14 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
           </span>
         ) : (
           <>
-            <select aria-label={`Assign agenda for ${sub.title}`} style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+            <select aria-label={`Assign agenda for ${sub.title}`} className="u-w-full u-minw-200px" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
                 <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}</option>
               ))}
               <option value="__new__">+ Create new council agenda…</option>
             </select>
             {selAgenda === '__new__' && (
-              <div style={{ marginTop: '.4rem', display: 'flex', gap: '.35rem' }}>
+              <div className="u-mt-40 u-display-flex u-gap-35">
                 <label className="labelled-field">
                   <span>New agenda title</span>
                   <input aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />

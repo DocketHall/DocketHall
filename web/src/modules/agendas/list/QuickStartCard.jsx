@@ -30,11 +30,11 @@ export default function QuickStartCard({
   if (quickStartDismissed) return null;
 
   return (
-    <div className="card" style={{ background: 'var(--cd-slate-50)', borderColor: 'var(--cd-blue-200)' }}>
-      <div className="between" style={{ marginBottom: '.5rem' }}>
+    <div className="card u-bg-slate-50 u-border-color-blue-200">
+      <div className="between u-mb-50">
         <div>
-          <strong style={{ fontSize: '1rem', color: 'var(--cd-blue-900)' }}>Getting Started with Agenda Management</strong>
-          <div className="muted" style={{ fontSize: '.85rem' }}>
+          <strong className="u-fs-100 u-text-blue-900">Getting Started with Agenda Management</strong>
+          <div className="muted u-fs-85">
             Four quick steps to set up your boards, build packets, and publish to the public.
           </div>
         </div>
@@ -55,7 +55,7 @@ export default function QuickStartCard({
           </button>
         </div>
       </div>
-      <ol style={{ margin: '.25rem 0 0', paddingLeft: '1.25rem', display: 'grid', gap: '.35rem', fontSize: '.9rem' }}>
+      <ol className="u-m-p25rem-0-0 u-pl-125 u-display-grid u-gap-35 u-fs-90">
         <li>
           <strong>Configure Boards, Sections &amp; Notice Window:</strong> Set your governing bodies, default time, and 72-hour posting notice under{' '}
           <button type="button" className="link-btn" onClick={() => onNavigate('#preferences-agenda')}>Agenda Preferences</button>.

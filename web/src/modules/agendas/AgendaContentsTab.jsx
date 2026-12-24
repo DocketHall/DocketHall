@@ -24,13 +24,13 @@ export default function AgendaContentsTab({ agenda }) {
   return (
     <div id="agenda-contents-pane">
       <div className="card">
-        <div style={{ marginBottom: '1rem' }}>
+        <div className="u-mb-100">
           {agenda.body && (
-            <div style={{ fontWeight: 700, color: 'var(--cd-blue-800)', fontSize: '.95rem', marginBottom: '.2rem' }}>
+            <div className="u-fw-700 u-text-blue-800 u-fs-95 u-mb-20">
               {agenda.body}
             </div>
           )}
-          <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>{agenda.title}</div>
+          <div className="u-fs-115 u-fw-700">{agenda.title}</div>
           {agenda.meeting_date && <div className="muted">Meeting Date: {formatDateOnly(agenda.meeting_date)}</div>}
         </div>
         <h2>Table of Contents</h2>
@@ -55,9 +55,9 @@ export default function AgendaContentsTab({ agenda }) {
         {!items.length ? (
           <p className="muted">No items in this agenda yet.</p>
         ) : items.map(item => (
-          <div key={item.id} style={{ padding: '.85rem 0', borderBottom: '1px solid var(--cd-steel-fill)' }}>
-            <h3 style={{ margin: '0 0 .35rem' }}>{item.position}. {item.title}</h3>
-            {item.description && <p className="muted" style={{ margin: '0 0 .5rem' }}>{item.description}</p>}
+          <div key={item.id} className="u-p-p85rem-0 u-border-bottom-1px-solid-steel-fill">
+            <h3 className="u-m-0-0-p35rem">{item.position}. {item.title}</h3>
+            {item.description && <p className="muted u-m-0-0-p5rem">{item.description}</p>}
             {item.documents?.length > 0 ? (
               <ul className="doc-list">
                 {item.documents.map(d => (
