@@ -97,7 +97,7 @@ describe('NotifyMeCard and search failures', () => {
 
 describe('GlobalSearchBar', () => {
   it('GlobalSearchBar keeps Search button enabled and announces short-query hint', () => {
-    render(<GlobalSearchBar heroMode onSelectTab={() => {}} />);
+    render(<GlobalSearchBar onSelectTab={() => {}} />);
     const searchBtn = screen.getByRole('button', { name: /Search/i });
     expect(searchBtn).not.toBeDisabled();
 
