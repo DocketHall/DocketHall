@@ -16,16 +16,16 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
-import LoadingSkeleton from './LoadingSkeleton.jsx';
-import StatusBadge from './StatusBadge.jsx';
-import { api, formatDateOnly } from './api.js';
-import ModuleNotificationsCard from './ModuleNotificationsCard.jsx';
-import { useToast } from './toast.jsx';
-import { useUrlTab } from './useUrlTab.js';
-import BusyButton from './BusyButton.jsx';
-import { usePageTitle } from './pageTitle.js';
-import { useLoad } from './useLoad.js';
+import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from '../../core/a11y.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import { api, formatDateOnly } from '../../core/api.js';
+import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useLoad } from '../../core/useLoad.js';
 
 const SLA_TABS = ['alerts', 'rules'];
 const SLA_EVENTS = [

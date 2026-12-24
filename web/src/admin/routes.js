@@ -25,7 +25,7 @@ const IntegrationsPage = React.lazy(() => import('./integrations/IntegrationsPag
 const AuditLogPage = React.lazy(() => import('./audit/AuditLogPage.jsx'));
 const GeneralPrefsPage = React.lazy(() => import('./preferences/GeneralPrefsPage.jsx'));
 const BackupRestorePage = React.lazy(() => import('./backup/BackupRestorePage.jsx'));
-const SlaEscalationPage = React.lazy(() => import('../core/SlaEscalationPage.jsx'));
+const SlaEscalationPage = React.lazy(() => import('./deadlines/SlaEscalationPage.jsx'));
 const PdfAccessibilityPage = React.lazy(() => import('./pdfAccessibility/PdfAccessibilityPage.jsx'));
 
 /** Pages for the system administrator alone. */

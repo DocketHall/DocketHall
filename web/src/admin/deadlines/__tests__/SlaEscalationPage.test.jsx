@@ -18,13 +18,13 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serveApi } from '../../test/api.js';
+import { serveApi } from '../../../test/api.js';
 import SlaEscalationPage from '../SlaEscalationPage.jsx';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
-vi.mock('../toast.jsx', () => ({ useToast: () => mockToast }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
 const serve = (routes) => serveApi(mockApi, routes);
 
