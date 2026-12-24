@@ -22,9 +22,9 @@ import RecordFiles from './RecordFiles.jsx';
 export default function RecordDetail({ record, actions, canManage, closeDetail }) {
   const { selected, recordHeadingRef, editForm, setEditForm, editError } = record;
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-        <h2 ref={recordHeadingRef} tabIndex={-1} style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{selected.title}</h2>
+    <div className="card u-display-flex u-dir-column u-gap-14px">
+      <div className="u-display-flex u-justify-space-between u-items-flex-start u-gap-12px">
+        <h2 ref={recordHeadingRef} tabIndex={-1} className="u-m-0 u-minw-0 u-overflow-wrap-anywhere">{selected.title}</h2>
         <button
           type="button"
           className="btn sm"

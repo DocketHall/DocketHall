@@ -30,27 +30,27 @@ export default function RecordRow({ rec, selected, openDetail }) {
         background: isSel ? 'var(--cd-blue-50)' : 'transparent',
       }}
     >
-      <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
+      <td className="u-cell u-white-space-nowrap">
         {rec.doc_number || '—'}
       </td>
-      <td style={{ padding: '8px 6px' }}>
+      <td className="u-cell">
         <button type="button" className="link-btn" aria-current={isSel || undefined} onClick={(e) => { e.stopPropagation(); openDetail(rec); }}>
           {rec.title}
         </button>
         <ExpiryBadge flag={rec.expiry_flag} />
         {rec.is_public && (
-          <span className="badge" style={{ marginLeft: 6 }}>
+          <span className="badge u-ml-6px">
             Public
           </span>
         )}
       </td>
-      {!selected && <td style={{ padding: '8px 6px' }}>{rec.category}</td>}
-      {!selected && <td style={{ padding: '8px 6px' }}>{rec.counterparty || '—'}</td>}
-      <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
+      {!selected && <td className="u-cell">{rec.category}</td>}
+      {!selected && <td className="u-cell">{rec.counterparty || '—'}</td>}
+      <td className="u-cell u-white-space-nowrap">
         {formatDateOnly(rec.expiration_date, '—')}
       </td>
-      <td style={{ padding: '8px 6px' }}><StatusBadge status={rec.status} /></td>
-      {!selected && <td style={{ padding: '8px 6px' }}>{(rec.files || []).length}</td>}
+      <td className="u-cell"><StatusBadge status={rec.status} /></td>
+      {!selected && <td className="u-cell">{(rec.files || []).length}</td>}
     </tr>
   );
 }
