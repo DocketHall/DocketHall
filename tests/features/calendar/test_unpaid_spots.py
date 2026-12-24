@@ -469,21 +469,20 @@ def test_my_account_says_what_each_unpaid_reservation_waits_for(api_app, anon_cl
     assert listed() == []
 
 
-def test_a_buyer_is_given_the_payment_page_filled_in_on_screen_and_by_email(client, rack, mail, monkeypatch):
+def test_a_buyer_is_given_the_payment_page_filled_in_on_screen_and_by_email(anon_client, rack, mail, monkeypatch):
     monkeypatch.setattr(stripe_api, "get_external_payment_url", lambda conn: "https://secure.cpteller.com/terminal/portal/?op=abc")
     period, spots = rack
-    email = f"{uid()}@example.com"
-    order = ok(hold(client, period, spots[:1], email), 201)
-    apply(client, order)
-    ok(pay_later(client, order))
-    token = next(re.search(r"token=([\w-]+)", body).group(1) for to, _, body in mail() if to == email and "token=" in body)
+    email = f"{uid().lower()}@example.com"
+    order = ready(anon_client, period, spots[:1], email)
+    ok(pay_later(anon_client, order))
+    token = link_in(mail()[-1]).split("token=")[1]
 
-    page = client.get(f"{SPOTS}/public/confirm", params={"token": token})
+    page = anon_client.get(f"{SPOTS}/public/confirm", params={"token": token})
     assert "online, by check or in person" in page.text
-    kept = client.post(f"{SPOTS}/public/confirm", params={"token": token})
+    kept = anon_client.post(f"{SPOTS}/public/confirm", params={"token": token})
     assert "Pay $40.00 Online" in kept.text
 
-    listed = ok(client.get(f"{ORDERS}/{order['order_number']}"))
+    listed = ok(anon_client.get(f"{ORDERS}/{order['order_number']}"))
     url = listed["payment_url"]
     query = parse_qs(urlsplit(url).query)
     number = order["order_number"]
