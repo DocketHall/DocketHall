@@ -118,6 +118,14 @@ export default function CoreShell({ findAdminPage }) {
   const { me, branding, mainRef, sessionWarnMinutes, sessionExpired, activeSection, resolved, switchedOff, password } = shell;
   const { openPasswordDialog, pwOpen } = password;
 
+  if (me?.must_change_password) {
+    return (
+      <main id="main-content" ref={mainRef} tabIndex={-1}>
+        <PasswordDialog {...password} me={me} setMe={shell.setMe} onFirstChange={shell.startWorkspace} />
+      </main>
+    );
+  }
+
   return (
     <FeaturesContext.Provider value={shell.features}>
       <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>

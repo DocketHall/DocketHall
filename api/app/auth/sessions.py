@@ -22,8 +22,8 @@ from fastapi import HTTPException, Request, Response
 
 from .. import tenancy
 from ..db import pool
-from ..env import constant_time_equal, is_managed_hosting
-from .config import COOKIE_SECURE, DEVICE_COOKIE, DEVICE_COOKIE_TTL, SESSION_COOKIE, session_token_hash
+from ..env import constant_time_equal, is_managed_hosting, settings as env_settings
+from .config import COOKIE_SECURE, DEVICE_COOKIE, DEVICE_COOKIE_TTL, SESSION_COOKIE, is_demo_mode, session_token_hash
 from .platform_support import (
     platform_signing_key,
     platform_support_creds,
@@ -54,6 +54,17 @@ def remember_device(response: Response, account: str) -> None:
     )
 
 
+# All that someone who still has a first password can do.
+_BEFORE_PASSWORD_CHANGE = {"/api/me", "/api/change-password", "/api/logout"}
+
+
+def _must_change_password(is_default_password: bool) -> bool:
+    """Whether to refuse everything else until a first password is replaced, unless this server allows the built-in one."""
+    return is_default_password and not (
+        env_settings.allow_default_admin_password or is_demo_mode() or env_settings.civicdesk_test_pg.strip() == "1"
+    )
+
+
 def current_user(request: Request) -> dict | None:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
@@ -72,6 +83,7 @@ def current_user(request: Request) -> dict | None:
             "first_name": "",
             "last_name": "",
             "is_default_password": False,
+            "must_change_password": False,
             "is_platform_support": True,
             "permissions": ["*"],
             "session_expires_at": exp_iso,
@@ -86,6 +98,9 @@ def current_user(request: Request) -> dict | None:
         ).fetchone()
     if not row:
         return None
+    must_change = _must_change_password(bool(row["is_default_password"]))
+    if must_change and request.url.path not in _BEFORE_PASSWORD_CHANGE:
+        raise HTTPException(status_code=403, detail="Choose your own password before you continue.")
     explicit = list(row["permissions"]) if row["permissions"] else []
     exp_at = row["expires_at"]
     return {
@@ -96,6 +111,7 @@ def current_user(request: Request) -> dict | None:
         "first_name": row["first_name"] or "",
         "last_name": row["last_name"] or "",
         "is_default_password": bool(row["is_default_password"]),
+        "must_change_password": must_change,
         "email_verified": bool(row["email_verified"]),
         "is_platform_support": False,
         "permissions": effective_permissions(row["role"], explicit),

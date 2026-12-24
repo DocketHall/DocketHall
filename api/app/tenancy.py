@@ -45,6 +45,7 @@ _RESERVED_SLUGS = {"default", "public", "pg_catalog", "information_schema", "pla
 
 _bootstrap_schema_cb: Callable[[str, str], None] | None = None
 _name_city_cb: Callable[[Conn, str], None] | None = None
+_first_password_cb: Callable[[Conn], str] | None = None
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS public.platform_tenants (
@@ -150,6 +151,12 @@ def register_city_namer(fn: Callable[[Conn, str], None]) -> None:
     """What saves a new city's title in its own settings."""
     global _name_city_cb
     _name_city_cb = fn
+
+
+def register_first_password_issuer(fn: Callable[[Conn], str]) -> None:
+    """What gives a new city's administrator a password and returns it."""
+    global _first_password_cb
+    _first_password_cb = fn
 
 
 def bootstrap() -> None:
@@ -357,12 +364,15 @@ def create_tenant(body: TenantCreateIn):
                 detail=f"Tenant '{slug}' or domain '{domain}' already exists",
             ) from None
 
+    first_password = ""
     try:
         if _bootstrap_schema_cb is not None:
             _bootstrap_schema_cb(slug, schema)
-        if display_name and _name_city_cb is not None:
-            with tenant_context(slug, schema), pool.connection() as conn:
+        with tenant_context(slug, schema), pool.connection() as conn:
+            if display_name and _name_city_cb is not None:
                 _name_city_cb(conn, display_name)
+            if _first_password_cb is not None:
+                first_password = _first_password_cb(conn)
     except Exception:
         with raw_connection() as conn:
             conn.execute(
@@ -385,6 +395,9 @@ def create_tenant(body: TenantCreateIn):
         "display_name": display_name,
         "custom_domain": domain,
         "status": "active",
+        # Shown this once: only its hash is stored, and it is never logged.
+        "admin_username": "admin",
+        "initial_admin_password": first_password,
     }
 
 

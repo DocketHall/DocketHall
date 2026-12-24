@@ -27,6 +27,7 @@ from tests.support.platform import (
     browser,
     fail_writes_to,
     picture,
+    sign_up,
     store,
     stored,
     unstore,
@@ -347,8 +348,7 @@ def test_every_file_of_a_city_is_kept_under_its_own_name(api_app, test_storage_d
 
     before = files()
     with another_city(monkeypatch) as (slug, schema), tenancy.tenant_context(slug, schema):
-        admin = browser(**{"X-Tenant-Slug": slug})
-        ok(admin.post("/api/login", json={"username": "admin", "password": "admin"}))
+        admin = sign_up("admin", client=browser(**{"X-Tenant-Slug": slug}))
         sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT DO NOTHING")
         for kind in KINDS.values():
             assert kind.send(admin, kind.parent(admin)).status_code in (200, 201)

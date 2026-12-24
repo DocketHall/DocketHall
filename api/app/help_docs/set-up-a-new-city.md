@@ -22,7 +22,7 @@ An administrator.
 
 ## Steps
 
-1. Change the first administrator password. Open your account menu and select **Change Password**.
+1. Change the first administrator password. Open your account menu and select **Change Password**. On a server shared by several cities, you are asked to do this when you first sign in.
 2. Open [**General & Branding**](/app/preferences-general). Set the **City Title**, time zone, logo and footer. See [Set your city's name, logo and colors](city-branding.md).
 3. Open [**Manage Modules**](/app/modules). Turn on only the programs your city runs. See [Turn modules and features on or off](turn-modules-on-and-off.md).
 4. Open [**Email & Integrations**](/app/integrations). Set up outgoing email and send a test. See [Set up outgoing email](set-up-outgoing-email.md).

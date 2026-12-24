@@ -19,6 +19,7 @@ import secrets
 
 from ..env import is_managed_hosting, read_env_or_file, settings as env_settings
 from ..rows import Conn
+from ..tenant_state import get_current_tenant_slug
 from .config import is_demo_mode
 from .passwords import hash_password
 
@@ -91,6 +92,10 @@ CREATE TABLE oidc_states (
 
 def add_defaults(conn: Conn) -> None:
     """Add the first administrator."""
+    if get_current_tenant_slug() != "default":
+        # The server's first password opens the first city only. This one stays unknown until issue_first_password().
+        _add_admin(conn, secrets.token_urlsafe(24), must_change=True)
+        return
     initial_pw = read_env_or_file("ADMIN_INITIAL_PASSWORD")
     if not initial_pw:
         if is_managed_hosting() and not is_demo_mode() and env_settings.civicdesk_test_pg.strip() != "1":
@@ -109,15 +114,29 @@ def add_defaults(conn: Conn) -> None:
                 "ADMIN_INITIAL_PASSWORD or ADMIN_INITIAL_PASSWORD_FILE must be configured before first startup "
                 "(or set ALLOW_DEFAULT_ADMIN_PASSWORD=true for local development)"
             )
-    conn.execute(
-        "INSERT INTO users (username, password_hash, role, is_default_password, email_verified) "
-        "VALUES (%s, %s, 'admin', %s, TRUE)",
-        ("admin", hash_password(initial_pw), initial_pw == "admin"),
-    )
+    _add_admin(conn, initial_pw, must_change=initial_pw == "admin")
     if initial_pw == "admin":
         logging.getLogger(__name__).warning(
             "Default 'admin' password seeded; set ADMIN_INITIAL_PASSWORD or change it immediately."
         )
+
+
+def _add_admin(conn: Conn, password: str, *, must_change: bool) -> None:
+    conn.execute(
+        "INSERT INTO users (username, password_hash, role, is_default_password, email_verified) "
+        "VALUES ('admin', %s, 'admin', %s, TRUE)",
+        (hash_password(password), must_change),
+    )
+
+
+def issue_first_password(conn: Conn) -> str:
+    """Give the current city's new `admin` account a password of its own, to be changed at the first sign-in."""
+    password = secrets.token_urlsafe(18)
+    conn.execute(
+        "UPDATE users SET password_hash = %s, is_default_password = TRUE WHERE username = 'admin'",
+        (hash_password(password),),
+    )
+    return password
 
 
 def delete_expired_sessions(conn: Conn) -> None:

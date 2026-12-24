@@ -192,7 +192,7 @@ as a file instead, by naming it in the same variable with `_FILE` added.
 | `SESSION_MAX_HOURS` | `24` | Hours after which a session ends however often it is used |
 | `SECRETS_ENCRYPTION_KEY` | *(empty)* | Encrypts saved passwords and API keys. Or `SECRETS_ENCRYPTION_KEY_FILE` |
 | `ALLOW_DEV_ENCRYPTION_KEY` | *(empty)* | Allow the built-in encryption key. For development only |
-| `ADMIN_INITIAL_PASSWORD` | *(empty)* | First password of the `admin` account. Or `ADMIN_INITIAL_PASSWORD_FILE` |
+| `ADMIN_INITIAL_PASSWORD` | *(empty)* | First password of the `admin` account of the server's first city. Or `ADMIN_INITIAL_PASSWORD_FILE` |
 | `ALLOW_DEFAULT_ADMIN_PASSWORD` | *(empty)* | Allow the built-in first password. For development only |
 | `PLATFORM_ADMIN_TOKEN` | *(empty)* | Token for the platform administration API. Or `PLATFORM_ADMIN_TOKEN_FILE` |
 | `PLATFORM_SUPPORT_USERNAME` | *(empty)* | Name of the platform-support account. Or `PLATFORM_SUPPORT_USERNAME_FILE` |

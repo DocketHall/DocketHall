@@ -210,8 +210,8 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         client_b = TestClient(main.app, headers={"X-Tenant-Slug": slug_b, "X-Requested-With": "test"})
         pub_a = TestClient(main.app, headers={"X-Tenant-Slug": slug_a, "X-Requested-With": "test"})
 
-        assert client_a.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
-        assert client_b.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
+        assert client_a.post("/api/login", json={"username": "admin", "password": ra.json()["initial_admin_password"]}).status_code == 200
+        assert client_b.post("/api/login", json={"username": "admin", "password": rb.json()["initial_admin_password"]}).status_code == 200
 
         # City B creates a public record + uploads a PDF
         rec_b = client_b.post(
