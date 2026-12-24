@@ -21,8 +21,9 @@
 // that has not been spoken yet.
 const LINE_LIFETIME = 7000;  // long enough to be spoken; then it is out of the reading order
 
-// VoiceOver drops a message that comes just after the focus moves, as when a confirmation closes.
-const FOCUS_REST = 350;  // ms; longer waits were heard no more often
+// VoiceOver drops a message that comes after the focus moves, as when a confirmation closes, but before it
+// has said where the focus is now. That took it up to 372 ms, in 125 recorded tries.
+const FOCUS_REST = 1000;  // ms
 
 const waiting = new Map();
 let focusMovedAt = -FOCUS_REST;

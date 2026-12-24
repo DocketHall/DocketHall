@@ -47,7 +47,7 @@ export async function gather(page) {
       const around = el.closest('fieldset, [role=group], [role=radiogroup]');
       const group = text(around?.querySelector('legend') || document.createElement('i')) || around?.getAttribute('aria-label') || by(around, 'aria-labelledby');
       const hint = by(el, 'aria-describedby').slice(0, 300);
-      const label = el.getAttribute('aria-label') || [...(el.labels || [])].map((l) => { const copy = l.cloneNode(true); copy.querySelectorAll('select, textarea').forEach((s) => s.remove()); return copy.textContent.replace(/\s+/g, ' ').trim(); }).join(' ') || name(el);
+      const label = by(el, 'aria-labelledby') || el.getAttribute('aria-label') || [...(el.labels || [])].map((l) => { const copy = l.cloneNode(true); copy.querySelectorAll('select, textarea').forEach((s) => s.remove()); return copy.textContent.replace(/\s+/g, ' ').trim(); }).join(' ') || name(el);
       add('2.4.6', `On "${h1}"${group ? `, group "${group}"` : ''}, ${el.type || el.tagName.toLowerCase()} field labeled "${label.slice(0, 120)}"${hint ? `, explained by "${hint}"` : ''}`);
     }
     for (const el of all('a[href]')) {
