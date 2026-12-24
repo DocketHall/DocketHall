@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Pick-a-Spot is made for one city: who has it, who sees it, and how a city that used it before keeps it."""
+"""Pick-a-Spot is made for one city: who has it and who sees it."""
 from app import city_modules, docs, registry
 from app.db import pool
 from tests.support.payments import ok, sql
