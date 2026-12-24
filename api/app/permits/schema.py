@@ -399,7 +399,8 @@ CREATE INDEX recurring_comp_next_idx ON recurring_compliance_programs (status, n
 CREATE TABLE permit_ai_reviews (
     id         BIGSERIAL PRIMARY KEY,
     permit_id  BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    check_type TEXT NOT NULL,
+    check_type TEXT NOT NULL
+        CONSTRAINT permit_ai_reviews_check_type_allowed CHECK (check_type IN ('completeness', 'code_check')),
     model      TEXT NOT NULL DEFAULT '',
     report     TEXT NOT NULL,
     created_by TEXT NOT NULL DEFAULT '',

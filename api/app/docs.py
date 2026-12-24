@@ -53,7 +53,8 @@ CREATE TABLE core_help_guides (
     slug         TEXT NOT NULL UNIQUE,
     title        TEXT NOT NULL,
     category     TEXT NOT NULL DEFAULT 'General',
-    audience     TEXT NOT NULL DEFAULT 'all',
+    audience     TEXT NOT NULL DEFAULT 'all'
+        CONSTRAINT core_help_guides_audience_allowed CHECK (audience IN ('all', 'public', 'council', 'staff', 'admin')),
     sort_order   INTEGER NOT NULL DEFAULT 100,
     body         TEXT NOT NULL DEFAULT '',
     is_published BOOLEAN NOT NULL DEFAULT TRUE,
@@ -64,7 +65,8 @@ CREATE TABLE core_help_guides (
 );
 
 CREATE TABLE core_help_feedback (
-    kind    TEXT NOT NULL,
+    kind    TEXT NOT NULL
+        CONSTRAINT core_help_feedback_kind_allowed CHECK (kind IN ('helpful', 'unhelpful', 'no_results')),
     subject TEXT NOT NULL,
     hits    INTEGER NOT NULL DEFAULT 1,
     last_at TIMESTAMPTZ NOT NULL DEFAULT now(),
