@@ -25,8 +25,8 @@ from tests.support.platform import sign_up
 pytestmark = pytest.mark.usefixtures("api_client")
 
 
-@pytest.mark.parametrize("role", ["applicant", "read_only"])
-def test_residents_and_viewers_cannot_use_the_staff_assistant(role):
+@pytest.mark.parametrize("role", ["applicant", "read_only", "council_member"])
+def test_residents_viewers_and_council_members_cannot_use_the_staff_assistant(role):
     assert sign_up(role).post("/api/ai/command/stream", json={"prompt": "Hello"}).status_code == 403
 
 

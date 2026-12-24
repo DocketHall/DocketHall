@@ -50,7 +50,7 @@ function ComplaintLookup({ log, onItemChange }) {
         style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid var(--cd-gray-200)' }}
       >
         <label htmlFor="pub-track-num" style={{ fontSize: '.9rem', fontWeight: 700, margin: 0 }}>Track complaint by number</label>
-        <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001" style={{ maxWidth: 200 }} />
+        <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" style={{ maxWidth: 200 }} />
         <button type="submit" className="btn sm">Look Up</button>
       </form>
       {trackErr && <div id="pub-track-err" className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{trackErr}</div>}

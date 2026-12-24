@@ -123,7 +123,6 @@ test.describe('Money and records', () => {
     // A new sign-in, because download and restore ask for a recently confirmed password.
     const signIn = async () => {
       const res = await page.request.post('/api/login', {
-        // The second sign-in carries the old session's cookie, which needs this header.
         headers: API_CSRF_HEADERS,
         data: {
           username: process.env.CIVICDESK_ADMIN_USER || 'admin',

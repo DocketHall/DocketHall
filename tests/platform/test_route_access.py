@@ -107,8 +107,11 @@ def test_an_account_without_permissions_adds_only_what_is_for_the_signed_in(admi
 
 def test_the_assistant_is_for_staff(admitted, applicant_client):
     assert admitted(applicant_client, "staff") == set()
-    for role in ("council_member", "non_admin_staff"):
-        assert admitted(staff(role=role), "staff") == _listed("staff")
+    # A council member has what a resident has, whatever else they may do. An employee needs a permission for their job.
+    for nobody in (staff(role="council_member"), staff("agendas.manage", role="council_member"), staff()):
+        assert admitted(nobody, "staff") == set()
+    for somebody in (staff("utilities.manage"), staff("agendas.submit"), staff(role="admin_staff")):
+        assert admitted(somebody, "staff") == _listed("staff")
 
 
 @pytest.mark.parametrize("section", BY_PERMISSION)

@@ -64,7 +64,7 @@ function FoiaStatusLookup({ foia }) {
     <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
       <label className="labelled-field">
         <span>Track public records request number</span>
-        <input aria-label="Track public records request number" placeholder="Track Request # (e.g. PRR-2026-0001)" value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} style={{ width: 'min(100%, 290px)' }} />
+        <input aria-label="Track public records request number" placeholder="Track Request # (e.g. PRR-2026-0001-1A2B3C4D5E6F)" value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} style={{ width: 'min(100%, 290px)' }} />
       </label>
       <button
         type="button"

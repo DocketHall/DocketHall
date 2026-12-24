@@ -14,14 +14,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Addresses for requests for public records, from residents and staff."""
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...lookup_guard import NumberGuard
 from ...paging import cut_page
 from ...registry import require_public_card_enabled
+from ...rows import Row
 from .queries import find_request, find_request_by_number, matching_requests
 from .answers import RecordsRequestReceiptOut, RecordsRequestStatusOut
 from .files import MAX_REPO_FILE_BYTES, send_request_file, store_request_file
@@ -29,6 +31,13 @@ from .models import FoiaRequestIn, FoiaRequestPatch
 from .requests import edit_foia_request, remove_request, request_answer, submit_request
 
 router = APIRouter(prefix="/api/records", tags=["records"])
+
+_REQUEST_NUMBERS = NumberGuard("records-requests", r"PRR-[0-9]{4}-[0-9]{4,}-[0-9A-F]{12}")
+
+
+def _read_request(number: str) -> Row | None:
+    with pool.connection() as conn:
+        return find_request_by_number(conn, number)
 
 
 @router.post("/requests/public", status_code=201, dependencies=[Depends(require_public_card_enabled("records"))], response_model=RecordsRequestReceiptOut, response_model_exclude_unset=True)
@@ -44,12 +53,10 @@ def submit_public_foia_request(body: FoiaRequestIn):
 
 
 @router.get("/requests/public-lookup", dependencies=[Depends(require_public_card_enabled("records"))], response_model=RecordsRequestStatusOut, response_model_exclude_unset=True)
-def lookup_public_foia_request(request_number: str = Query("", max_length=64)):
-    num = request_number.strip().upper()
-    if not num:
+def lookup_public_foia_request(request: Request, request_number: str = Query("", max_length=64)):
+    if not request_number.strip():
         raise HTTPException(status_code=400, detail="Request number is required")
-    with pool.connection() as conn:
-        row = find_request_by_number(conn, num)
+    row = _REQUEST_NUMBERS.find(request_number, request, _read_request)
     if not row:
         raise HTTPException(status_code=404, detail="Records request not found")
     return {
@@ -81,9 +88,8 @@ async def upload_foia_fulfillment_file(
 
 
 @router.get("/requests/public-download/{request_number}", dependencies=[Depends(require_public_card_enabled("records"))])
-def download_foia_fulfillment_file(request_number: str):
-    with pool.connection() as conn:
-        row = find_request_by_number(conn, request_number.strip().upper())
+def download_foia_fulfillment_file(request_number: str, request: Request):
+    row = _REQUEST_NUMBERS.find(request_number, request, _read_request)
     if not row or row["status"] not in ("ready", "fulfilled"):
         raise HTTPException(status_code=404, detail="Fulfillment file not available")
     return send_request_file(row)

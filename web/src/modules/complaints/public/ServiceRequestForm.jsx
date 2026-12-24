@@ -27,7 +27,7 @@ function ServiceRequestTracker({ service }) {
     <div style={{ borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.65rem', display: 'flex', gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
       <div className="field" style={{ margin: 0, flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }}>
         <label htmlFor="pub-311-track">Track 311 Work Order #</label>
-        <input id="pub-311-track" placeholder="e.g. WO-2026-0001" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
+        <input id="pub-311-track" placeholder="e.g. WO-2026-0001-1A2B3C4D" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
       </div>
       <button
         type="button"

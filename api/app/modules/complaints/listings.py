@@ -16,7 +16,7 @@
 """Finding cases: the public log book, a resident's own complaints, the staff queue and the assistant's answers."""
 from __future__ import annotations
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 from ...auth.roles import has_permission
 from ...civic_time import city_today
@@ -35,6 +35,7 @@ from .case_view import (
     serialize_public,
 )
 from .city_code import linked_sections
+from .numbers import CASE_NUMBERS
 
 _PUBLIC_SEARCH = ("complaint_number", "subject_property_address", "ordinance_section", "conduct_description", "final_resolution")
 _ASSISTANT_SEARCH = ("complaint_number", "subject_property_address", "ordinance_section", "conduct_description")
@@ -57,15 +58,21 @@ def public_log(text: str, status: str, ordinance: str, limit: int, offset: int) 
     return [serialize_public(r, docs=docs.get(r["id"], []), activity=activity.get(r["id"], [])) for r in rows]
 
 
-def public_case(number: str) -> dict:
-    wanted = number.strip().upper()
+def _read_public_case(number: str) -> dict | None:
     with pool.connection() as conn:
-        row = queries.case_by_number(conn, wanted)
+        row = queries.case_by_number(conn, number)
         if not row:
-            raise HTTPException(status_code=404, detail=f"Complaint '{wanted}' not found")
+            return None
         docs = fetch_docs(conn, row["id"], include_confidential=False)
         activity = fetch_activity(conn, row["id"], include_internal=False)
     return serialize_public(row, docs=docs, activity=activity, messages=[])
+
+
+def public_case(number: str, request: Request) -> dict:
+    case = CASE_NUMBERS.find(number, request, _read_public_case)
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Complaint '{number.strip().upper()}' not found")
+    return case
 
 
 def filed_by(user: dict, limit: int, offset: int) -> list[dict]:

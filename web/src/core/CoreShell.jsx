@@ -96,9 +96,8 @@ function useShell(findAdminPage) {
   useSectionFocus({ hash, activeSection, sectionTitle, mainRef });
   const headerHeight = useBannerOffset({ headerRef, sessionWarnMinutes: session.sessionWarnMinutes, sessionExpired: session.sessionExpired });
 
-  const isStaff = Boolean(me && me.role !== 'read_only' && me.role !== 'applicant');
-  const headerTools = isStaff ? Object.values(data.frontendMods).flatMap(m => (m.HeaderTool ? [{ id: m.id, Tool: m.HeaderTool }] : [])) : [];
-  const residentTools = me?.role === 'applicant'
+  const headerTools = me?.does_staff_work ? Object.values(data.frontendMods).flatMap(m => (m.HeaderTool ? [{ id: m.id, Tool: m.HeaderTool }] : [])) : [];
+  const residentTools = me && !me.does_staff_work && me.role !== 'read_only'
     ? Object.values(data.frontendMods).flatMap(m => (m.ResidentTool && isFeatureOn(features, m.id, m.ResidentTool.feature) ? [{ id: m.id, Tool: m.ResidentTool.Tool }] : []))
     : [];
 

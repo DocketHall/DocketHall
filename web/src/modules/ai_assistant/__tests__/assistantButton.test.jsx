@@ -27,18 +27,23 @@ vi.mock('../../../core/ActionItemsPage.jsx', () => ({ default: () => <div>Start 
 
 import CoreShell from '../../../core/CoreShell.jsx';
 
-it.each([['admin', true], ['non_admin_staff', true], ['read_only', false], ['applicant', false]])('the staff assistant for %s: %s', async (role, offered) => {
+it.each([
+  ['admin', true, 'staff'], ['non_admin_staff', true, 'staff'], ['non_admin_staff', false, 'public'],
+  ['council_member', false, 'public'], ['applicant', false, 'public'], ['read_only', false, 'no'],
+])('%s, with staff work %s, gets the %s assistant', async (role, does_staff_work, offered) => {
   window.history.replaceState(null, '', '/app');
   mockApi.mockImplementation(async (url) => ({
-    '/api/me': { id: 1, username: 'pat', role, permissions: [] },
+    '/api/me': { id: 1, username: 'pat', role, permissions: [], does_staff_work },
     '/api/modules': { modules: [{ id: 'ai_assistant', name: 'Assistant', nav_groups: [] }], permissions_catalog: [] },
     '/api/branding': { city_title: 'Oakridge', has_city_logo: false },
     '/api/backup/status': { overdue: false },
     '/api/agendas/backlog': { items: [] },
   }[url] || {}));
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ enabled: true, configured: true }), { status: 200 }));
   render(<CoreShell />);
   await screen.findByText('Start page');
   // It loads by itself, after the page.
-  if (offered) await screen.findByRole('button', { name: 'Open Staff Assistant' }, { timeout: 5000 });
+  if (offered === 'public') await screen.findByTestId('public-ai-launcher', {}, { timeout: 5000 });
+  if (offered === 'staff') await screen.findByRole('button', { name: 'Open Staff Assistant' }, { timeout: 5000 });
   else expect(screen.queryByRole('button', { name: 'Open Staff Assistant' })).toBeNull();
 });

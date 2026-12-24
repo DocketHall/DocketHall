@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { attachErrorListeners } from '../fixtures/assertions.js';
-import { loginAsAdmin } from '../fixtures/auth.js';
+import { API_CSRF_HEADERS, loginAsAdmin } from '../fixtures/auth.js';
 
 test.describe('Auth Redirects, Login Error Handling & My Account', () => {
   test('unauthenticated /app redirects to /?next=/app and rejects bad credentials without 5xx', async ({ page }) => {
@@ -12,6 +12,7 @@ test.describe('Auth Redirects, Login Error Handling & My Account', () => {
     expect(page.url()).toContain('next=/app');
 
     const badLogin = await page.request.post('/api/login', {
+      headers: API_CSRF_HEADERS,
       data: { username: 'admin', password: 'definitely-wrong-password' },
     });
     expect(badLogin.status()).toBe(401);

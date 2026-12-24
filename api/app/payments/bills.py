@@ -17,7 +17,6 @@
 
 import hmac
 import json
-import math
 import re
 import secrets
 import uuid
@@ -37,13 +36,12 @@ from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..email_addresses import validate_email_field
 from ..db import pool
+from ..lookup_guard import BillGuard
 from ..money import format_cents, parse_fee_cents, read_cents
 from .bill_kinds import bill_kinds, find_bill_kind, public_bill_types
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
-from ..rate_limit import get_client_ip, is_rate_limiting_enabled
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
 from ..paging import cut_page
-from .lookup_guard import LookupGuard
 from .models import BillOut, DeletedOut, PublicBillOut
 from ..rows import Conn, Row, returned_row
 
@@ -290,25 +288,7 @@ def _matches_account_verify(rows: list[Row], verify: str) -> bool:
     return any(_matches_bill_amount(r, verify) for r in newest[:_RECENT_BILLS_FOR_PROOF])
 
 
-_lookup_guard = LookupGuard()
-
-
-def _check_lookup_lock(term: str, request: Request) -> None:
-    if not is_rate_limiting_enabled():
-        return
-    wait = _lookup_guard.wait(term.strip(), get_client_ip(request))
-    if wait:
-        minutes = math.ceil(wait / 60)
-        raise HTTPException(
-            status_code=429,
-            detail=f"Too many wrong details were entered. Try again in {minutes} minute{'s' if minutes != 1 else ''}, or contact the city.",
-            headers={"Retry-After": str(wait)},
-        )
-
-
-def _record_lookup_failure(term: str, request: Request) -> None:
-    if is_rate_limiting_enabled():
-        _lookup_guard.record_wrong_detail(term.strip(), get_client_ip(request))
+_guard = BillGuard()
 
 
 def _owns_bill(user: dict | None, row: Row) -> bool:
@@ -340,11 +320,11 @@ def load_verified_public_bill(conn: Conn, reference_number: str, verify: str, re
     ).fetchone()
     if row and _owns_bill(current_user(request), row):
         return row
-    _check_lookup_lock(term, request)
+    _guard.refuse_if_waiting(term, request)
     if row and _matches_bill_verify(row, verify):
         return row
     if verify.strip():
-        _record_lookup_failure(term, request)
+        _guard.record_wrong_detail(term, request)
     raise HTTPException(status_code=404, detail=BILL_VERIFY_REQUIRED)
 
 
@@ -384,12 +364,12 @@ def public_lookup_bills(
     acct_rows = [r for r in acct_rows if not _account_is_in_reference(r)]
     rows = [r for r in ref_rows if _owns_bill(user, r)] or [r for r in acct_rows if _owns_bill(user, r)]
     if not rows:
-        _check_lookup_lock(term, request)
+        _guard.refuse_if_waiting(term, request)
         rows = [r for r in ref_rows if _matches_bill_verify(r, verify)]
         if not rows and _matches_account_verify(acct_rows, verify):
             rows = acct_rows
         if not rows and verify.strip():
-            _record_lookup_failure(term, request)
+            _guard.record_wrong_detail(term, request)
     return [row_to_bill(r, include_private=False) for r in rows if r["bill_type"] in open_types]
 
 

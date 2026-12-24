@@ -26,6 +26,7 @@
  * @property {string} [email]
  * @property {boolean} [is_active]
  * @property {boolean} [managed_hosting]
+ * @property {boolean} [does_staff_work]
  * @property {boolean} [is_platform_support]
  *
  * @typedef {Object} BrandingPayload

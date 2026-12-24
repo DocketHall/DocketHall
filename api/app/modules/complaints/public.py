@@ -99,9 +99,9 @@ def public_complaint_log(
 
 
 @router.get("/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=PublicComplaintOut, response_model_exclude_unset=True)
-def public_complaint_lookup(number: str = Query(..., min_length=3, max_length=64)):
-    """Public status lookup by COM-YYYY-XXXX tracking number (MN Stat. 13.44 compliant)."""
-    return listings.public_case(number)
+def public_complaint_lookup(request: Request, number: str = Query(..., min_length=3, max_length=64)):
+    """Public status lookup by tracking number (MN Stat. 13.44 compliant)."""
+    return listings.public_case(number, request)
 
 
 @router.get("/mine")
@@ -143,8 +143,8 @@ def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
 
 
 @router.get("/work-orders/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=WorkOrderStatusOut, response_model_exclude_unset=True)
-def lookup_public_311_request(work_order_number: str = Query("", max_length=64)):
-    return work_orders.look_up(work_order_number)
+def lookup_public_311_request(request: Request, work_order_number: str = Query("", max_length=64)):
+    return work_orders.look_up(work_order_number, request)
 
 
 @router.get("/work-orders")

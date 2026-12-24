@@ -259,7 +259,7 @@ as a file instead, by naming it in the same variable with `_FILE` added.
 | `DAILY_DIGEST_ENABLED` | *(empty)* | Run daily and scheduled jobs. Unset means yes |
 | `OUTBOX_DISPATCH_ENABLED` | *(empty)* | Send waiting messages. Unset means yes |
 | `API_REPLICAS` | `1` | Number of API containers |
-| `RATE_LIMIT_ENABLED` | *(empty)* | Limit repeated requests. Unset means yes |
+| `RATE_LIMIT_ENABLED` | *(empty)* | Limit repeated requests. Unset means yes. Wrong guesses at the public lookups of bills, complaints, work orders and records requests are always limited |
 | `SHARED_RATE_LIMIT` | *(empty)* | Keep limits in the database. Unset means yes with two or more replicas |
 | `LOG_FORMAT` | *(empty)* | `json` for one JSON object per line |
 | `MAX_REPO_FILE_BYTES` | `52428800` | Largest file in the document repository |

@@ -99,7 +99,7 @@ class LiveSmokeTests(unittest.TestCase):
         req = urllib.request.Request(
             BASE + "/api/login",
             data=json.dumps({"username": "admin", "password": "admin"}).encode(),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "X-Requested-With": "test"},
             method="POST",
         )
         with opener.open(req, timeout=10) as r:

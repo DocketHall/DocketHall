@@ -44,6 +44,18 @@ def effective_permissions(role: str, explicit: list[str] | None = None) -> list[
     return sorted(perms)
 
 
+def does_staff_work(user: dict) -> bool:
+    """Whether to offer this person the tools for staff, such as the staff assistant.
+
+    Council members use the city's website as residents do. An employee without any permission for their job, which
+    is how a new account from Microsoft sign-in starts, has no staff work yet.
+    """
+    role = user.get("role")
+    if role in ("applicant", "read_only", "council_member"):
+        return False
+    return role != "non_admin_staff" or not set(user.get("permissions") or []) <= set(ROLE_PRESET_PERMISSIONS[role])
+
+
 def has_permission(user: dict, perm: str) -> bool:
     perms = user.get("permissions") or []
     return "*" in perms or perm in perms
