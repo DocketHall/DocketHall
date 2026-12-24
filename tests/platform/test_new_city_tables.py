@@ -80,3 +80,20 @@ def test_a_number_that_names_nothing_is_cleared_when_the_other_module_is_added(a
         conn.execute("INSERT INTO spot_maps (name, permit_type_id) VALUES ('Racks', 7)")
         new_city.bring_up_to_date(conn, modules)
         assert conn.execute("SELECT permit_type_id FROM spot_maps").fetchone()["permit_type_id"] is None
+
+
+# Small tables, which are quicker to read whole.
+FEW_ROWS = {"spot_maps.permit_type_id", "spot_period_maps.map_id", "photo_albums.cover_photo_id"}
+
+
+def test_each_foreign_key_has_an_index(api_client):
+    """Without one, deleting the row it points to reads the whole table."""
+    with pool.connection() as conn:
+        found = conn.execute("""
+            SELECT c.conrelid::regclass || '.' || a.attname AS name
+              FROM pg_constraint c
+              JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+             WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace
+               AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1])
+        """).fetchall()
+    assert {row["name"] for row in found} == FEW_ROWS

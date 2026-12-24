@@ -88,6 +88,7 @@ CREATE TABLE utility_accounts (
 CREATE UNIQUE INDEX utility_accounts_account_number_upper_idx ON utility_accounts (UPPER(account_number));
 CREATE INDEX utility_accounts_meter_idx ON utility_accounts (meter_id);
 CREATE INDEX utility_accounts_status_idx ON utility_accounts (status);
+CREATE INDEX utility_accounts_transferred_from_account_idx ON utility_accounts (transferred_from_account_id) WHERE transferred_from_account_id IS NOT NULL;
 
 CREATE TABLE utility_tax_certifications (
     id              BIGSERIAL PRIMARY KEY,
@@ -105,6 +106,7 @@ CREATE TABLE utility_tax_certifications (
     certified_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX utility_tax_certifications_year_acct_idx ON utility_tax_certifications (tax_year, account_id);
+CREATE INDEX utility_tax_certifications_account_idx ON utility_tax_certifications (account_id);
 """
 
 
