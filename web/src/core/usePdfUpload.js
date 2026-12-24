@@ -18,8 +18,10 @@
 import { useCallback } from 'react';
 import { api } from './api.js';
 import { useConfirmDialog } from './ConfirmDialog.jsx';
+import { plainUploadRefusal } from './uploadRefusal.js';
 
-const POLICY_BLOCK = /PDF accessibility policy/i;
+// The refusals an administrator may override: a PDF, or a Word, Excel or PowerPoint file, that fails the checks.
+const POLICY_BLOCK = /accessibility (policy|checks)|\boverride\b/i;
 const MIN_REASON = 5;
 
 /**
@@ -40,9 +42,11 @@ export function usePdfUpload(me) {
     try {
       return await send({});
     } catch (err) {
-      if (!canOverride || err?.status !== 422 || !POLICY_BLOCK.test(err.message)) throw err;
+      if (err?.status !== 422 || !POLICY_BLOCK.test(err.message)) throw err;
+      err.message = plainUploadRefusal(err.message, { canOverride });
+      if (!canOverride) throw err;
       const reason = await askConfirm({
-        title: 'PDF accessibility policy',
+        title: 'This file is hard for some residents to read',
         message: `${file.name}: ${err.message}`,
         promptLabel: `Reason for publishing it anyway (at least ${MIN_REASON} characters, kept in the audit log)`,
         confirmLabel: 'Publish anyway',

@@ -89,6 +89,7 @@ async def upload_document(
     digest = hashlib.sha256(data).hexdigest()
 
     def _store_document() -> dict:
+        check = None
         with pool.connection() as conn:
             require_agenda_not_finalized(conn, agenda_id)
             if not conn.execute(
@@ -97,7 +98,7 @@ async def upload_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
             if content_type == "application/pdf":
-                pdf_companions.enforce_pdf_upload_policy(
+                check = pdf_companions.enforce_pdf_upload_policy(
                     conn,
                     user,
                     "agenda_document",
@@ -149,7 +150,7 @@ async def upload_document(
                 loaded = load_agenda(conn, agenda_id)
                 if loaded is None:
                     raise HTTPException(status_code=404, detail="Agenda not found")
-                return loaded
+                return {**loaded, "upload_check": check}
 
     return await run_in_threadpool(_store_document)
 

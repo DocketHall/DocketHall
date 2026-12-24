@@ -333,6 +333,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
     sha = hashlib.sha256(data).hexdigest()
 
     def _store() -> dict:  # noqa: C901, PLR0912
+        check = None
         with pool.connection() as conn:
             sub = conn.execute(
                 "SELECT submitted_by, status, accepted_agenda_id, accepted_item_id FROM council_submissions WHERE id = %s",
@@ -349,7 +350,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
             if attach_now:
                 _lock_accepted_item(conn, sub["accepted_item_id"])
             if content_type == "application/pdf":
-                pdf_companions.enforce_pdf_upload_policy(
+                check = pdf_companions.enforce_pdf_upload_policy(
                     conn, user, "agenda_document", sub_id, data,
                     filename=safe_name, override_reason=override_reason,
                 )
@@ -409,6 +410,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
                         "approval_status": approval_status,
                         "uploaded_username": user["username"],
                         "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+                        "upload_check": check,
                     }
             except Exception:
                 if copied_dst_key:

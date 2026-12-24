@@ -30,16 +30,16 @@ import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
-import { warnPdf } from '../../core/warnPdf.js';
+import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { warnUploadCheck } from '../../core/warnPdf.js';
 import RowActions from '../../core/RowActions.jsx';
 
-async function uploadFiles(subId, files) {
+async function uploadFiles(uploadFile, subId, files, onStored) {
   const failed = [];
   for (const file of files) {
-    const fd = new FormData();
-    fd.append('file', file);
     try {
-      await api(`/api/agendas/council/submissions/${subId}/documents`, { method: 'POST', body: fd });
+      const stored = await uploadFile(`/api/agendas/council/submissions/${subId}/documents`, file);
+      onStored(stored?.upload_check, file);
     } catch (err) {
       failed.push({ file, message: err.message });
     }
@@ -63,7 +63,7 @@ function toPayload(s) {
   };
 }
 
-export default function CouncilPage({ onNavigate }) {
+export default function CouncilPage({ me = null, onNavigate }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [targets, setTargets] = useState([]);
   const [submissions, setSubmissions] = useState([]);
@@ -86,6 +86,8 @@ export default function CouncilPage({ onNavigate }) {
   const [msg, setMsg] = useState(/** @type {import('./types.js').FormMessage} */ ({ text: '', isError: false }));
   const fileInputRef = useRef(null);
   const showToast = useToast();
+  const { uploadFile, overrideDialog } = usePdfUpload(me);
+  const warnStored = (check, file) => warnUploadCheck(check, file, showToast);
   const formHeadingRef = useViewFocus(editingId);
   usePageTitle(editing ? `Edit proposal: ${editing.title}` : '');
 
@@ -129,11 +131,10 @@ export default function CouncilPage({ onNavigate }) {
   const uploadSubmissionFiles = async (subId, files) => {
     const list = Array.from(files || []);
     if (!list.length) return;
-    const failed = await uploadFiles(subId, list);
+    const failed = await uploadFiles(uploadFile, subId, list, warnStored);
     if (failed.length < list.length) showToast(`Uploaded ${list.length - failed.length} attachment(s)`, 'ok');
     if (failed.length) showToast(`Not uploaded: ${describeFailures(failed)}`, 'error');
     await loadData();
-    for (const file of list.filter((f) => !failed.some((x) => x.file === f))) await warnPdf(file, showToast);
   };
 
   const resetForm = () => {
@@ -175,7 +176,7 @@ export default function CouncilPage({ onNavigate }) {
           await api(`/api/agendas/council/submissions/${current.id}`, { method: 'PATCH', body: JSON.stringify(changed) });
         }
       }
-      const failed = await uploadFiles(current.id, queuedFiles);
+      const failed = await uploadFiles(uploadFile, current.id, queuedFiles, warnStored);
       if (failed.length) {
         // The item itself is saved: keep it open so trying again only sends the missing files.
         setEditing({ ...current, ...payload });
@@ -209,6 +210,7 @@ export default function CouncilPage({ onNavigate }) {
           </button>
         </div>
       </div>
+      {overrideDialog}
       <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
 
       <div className="card">

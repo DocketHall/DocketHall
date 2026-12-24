@@ -47,7 +47,8 @@ To start from a past meeting, open the ⋯ menu next to it in the list and selec
 
 ## If something goes wrong
 
-- A PDF is refused or warned about for accessibility: use **Check PDF**, fix the source file and upload it again.
+- A PDF is refused for accessibility: the message says what is wrong. Fix the source file and upload it again. An administrator can select **Publish anyway** and give a reason, which is kept in the audit log.
+- A PDF is stored with an accessibility warning: use **Check PDF** to see why.
 - "This agenda is finalized and cannot be changed": see [Amend or withdraw a published agenda](amend-or-withdraw-an-agenda.md).
 
 ## Related

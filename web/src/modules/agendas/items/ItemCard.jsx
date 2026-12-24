@@ -24,6 +24,7 @@ import ItemHeading from './ItemHeading.jsx';
 import useItemUpload from './useItemUpload.js';
 
 export default function ItemCard({
+  me = null,
   agenda,
   item,
   otherAgendas,
@@ -40,8 +41,8 @@ export default function ItemCard({
   const [fileDragOver, setFileDragOver] = useState(false);
   const [docOverId, setDocOverId] = useState(null); // { id, pos }
   const cardRef = useRef(null);
-  const upload = useItemUpload({ agenda, item, onAgendaUpdated });
-  const { handleUploadFiles } = upload;
+  const upload = useItemUpload({ me, agenda, item, onAgendaUpdated });
+  const { handleUploadFiles, overrideDialog } = upload;
 
   const docs = item.documents || [];
 
@@ -155,6 +156,7 @@ export default function ItemCard({
           <ul className="doc-list">
             {docs.map(d => (
               <DocumentRow
+                me={me}
                 key={d.id}
                 agenda={agenda}
                 item={item}
@@ -171,6 +173,7 @@ export default function ItemCard({
           <ItemAttachments agenda={agenda} item={item} upload={upload} onAgendaUpdated={onAgendaUpdated} />
         </>
       )}
+      {overrideDialog}
     </div>
   );
 }

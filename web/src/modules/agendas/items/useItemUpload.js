@@ -16,35 +16,38 @@
  */
 
 import { useRef, useState } from 'react';
-import { api } from '../../../core/api.js';
-import { checkPdfFileBeforeUpload } from '../../../core/a11y.js';
 import { useToast } from '../../../core/toast.jsx';
+import { usePdfUpload } from '../../../core/usePdfUpload.js';
+import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 
 /** The attachment form's fields and the upload they (or a file drop) start. */
-export default function useItemUpload({ agenda, item, onAgendaUpdated }) {
+export default function useItemUpload({ me, agenda, item, onAgendaUpdated }) {
   const [docTitle, setDocTitle] = useState('');
-  const [docErr, setDocErr] = useState('');
+  const [docErr, setDocErr] = useState(/** @type {Error | null} */ (null));
   const [docAlt, setDocAlt] = useState('');
   const [pickedImage, setPickedImage] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
   const showToast = useToast();
+  const { uploadFile, overrideDialog } = usePdfUpload(me);
 
   const handleUploadFiles = async (files, explicitTitle = '', altText = '') => {
     if (uploading) return;
-    setDocErr('');
+    setDocErr(null);
     setUploading(true);
     let latest = null;
     const uploaded = [];
+    const checks = [];
     const failed = [];
     for (const f of files) {
-      const fd = new FormData();
-      fd.append('file', f);
-      if (files.length === 1 && explicitTitle) fd.append('title', explicitTitle);
-      if (altText && IMAGE_DOC_RE.test(f.name)) fd.append('alt_text', altText);
+      const fields = {};
+      if (files.length === 1 && explicitTitle) fields.title = explicitTitle;
+      if (altText && IMAGE_DOC_RE.test(f.name)) fields.alt_text = altText;
       try {
-        latest = await api(`/api/agendas/${agenda.id}/items/${item.id}/documents`, { method: 'POST', body: fd });
+        const { upload_check: check, ...updated } = await uploadFile(`/api/agendas/${agenda.id}/items/${item.id}/documents`, f, fields);
+        latest = updated;
+        checks.push([check, f]);
         uploaded.push(f);
       } catch (err) {
         failed.push(`"${f.name}": ${err.message}`);
@@ -52,7 +55,7 @@ export default function useItemUpload({ agenda, item, onAgendaUpdated }) {
     }
     if (latest) onAgendaUpdated(latest);
     if (failed.length) {
-      setDocErr(`${uploaded.length ? `Uploaded ${uploaded.length} of ${files.length} files. ` : ''}Not uploaded: ${failed.join('; ')}`);
+      setDocErr(new Error(`${uploaded.length ? `Uploaded ${uploaded.length} of ${files.length} files. ` : ''}Not uploaded: ${failed.join('; ')}`));
     } else {
       setDocTitle('');
       setDocAlt('');
@@ -60,22 +63,11 @@ export default function useItemUpload({ agenda, item, onAgendaUpdated }) {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
     setUploading(false);
-    for (const f of uploaded) {
-      const res = await checkPdfFileBeforeUpload(f).catch(() => null);
-      if (res && !res.compliant) {
-        const textFail = (res.checks || []).some((c) => c.id === 'text' && c.status === 'fail');
-        showToast(
-          textFail
-            ? `Accessibility warning: "${f.name}" has no selectable text layer (scanned PDF).`
-            : `Accessibility warning: "${f.name}" scored ${res.score}% (${res.summary}). Use Check PDF for details.`,
-          'error',
-        );
-      }
-    }
+    for (const [check, f] of checks) warnUploadCheck(check, f, showToast);
   };
 
   return {
     docTitle, setDocTitle, docErr, docAlt, setDocAlt, pickedImage, setPickedImage,
-    uploading, fileInputRef, handleUploadFiles,
+    uploading, fileInputRef, handleUploadFiles, overrideDialog,
   };
 }
