@@ -100,6 +100,8 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
     is_mgr = has_permission(user, "permits.manage")
     result = body.result if (is_mgr and body.result in INSPECTION_RESULTS) else "scheduled"
     checklist = clean_checklist(body.checklist)
+    if not is_mgr:  # results are for the inspector to enter
+        checklist = [{"item": c["item"], "status": "pending", "note": ""} for c in checklist]
     if not checklist:
         checklist = default_checklist_for(body.inspection_type)
     with pool.connection() as conn, conn.transaction():

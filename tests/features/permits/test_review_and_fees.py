@@ -275,6 +275,18 @@ def test_applicant_is_emailed_about_results_not_checklist_ticks(admin_client, se
     assert len(mails) == 2 and NEXT_YEAR in mails[0]["body"] and "passed" in mails[1]["body"]
 
 
+def test_only_staff_enter_checklist_results(admin_client, applicant_client):
+    p = _permit(admin_client, applicant_client)
+    _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "issued"}))
+    body = {"inspection_type": "Final", "checklist": [{"item": "Handrails", "status": "pass", "note": "Checked"}]}
+    asked, entered = (
+        _ok(c.post(f"/api/permits/{p['id']}/inspections", json=body), 201)["inspections"][-1]["checklist"]
+        for c in (applicant_client, admin_client)
+    )
+    assert asked == [{"item": "Handrails", "status": "pending", "note": ""}]
+    assert entered == body["checklist"]
+
+
 def test_certificate_of_occupancy_needs_a_passed_inspection(admin_client, applicant_client):
     p = _permit(admin_client, applicant_client)
     _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "issued"}))
