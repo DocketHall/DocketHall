@@ -62,6 +62,10 @@ jobs:
       - name: Install API & dev test dependencies
         run: pip install --require-hashes -r api/requirements-dev.txt
 
+      - name: Refuse a release that is not listed, or whose database and backup were not saved
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python scripts/supported_releases.py check "$GITHUB_REF_NAME"
+
       - name: Run static security guard, Ruff SAST & Python dependency audit
         run: |
           python scripts/security_guard.py

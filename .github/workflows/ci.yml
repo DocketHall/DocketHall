@@ -66,8 +66,16 @@ jobs:
           POSTGRES_DB: civicdesk_test
           POSTGRES_USER: civicdesk
           POSTGRES_PASSWORD: testpassword
+          SAVED_RELEASE_DIR: ${{ runner.temp }}/saved-release
         # One database per process. The coverage floor is in pyproject.toml.
         run: pytest -n 4 --cov --cov-report=term
+      - name: Keep this version's sample database and backup, for making it a release (docs/RELEASE_PROCESS.md)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: saved-release
+          path: ${{ runner.temp }}/saved-release
+          if-no-files-found: error
+          retention-days: 90
 
   frontend-tests-and-build:
     runs-on: ubuntu-latest
