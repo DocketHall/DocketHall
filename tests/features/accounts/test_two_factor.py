@@ -143,7 +143,6 @@ class TwoFactorTests(unittest.TestCase):
 
         with (
             patch.object(auth_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_missing)})()),
-            patch("app.rate_limit.is_rate_limiting_enabled", return_value=False),
             self.assertRaises(HTTPException) as ctx_req,
         ):
             auth_routes.reauthenticate_session(auth_routes.ReauthIn(password="CorrectHorse1!"), req, resp, user)
@@ -160,7 +159,6 @@ class TwoFactorTests(unittest.TestCase):
         with (
             patch.object(auth_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_ok)})()),
             patch.object(auth_routes, "verify_totp_step", return_value=999999),
-            patch("app.rate_limit.is_rate_limiting_enabled", return_value=False),
             patch("app.audit.record_audit"),
         ):
             res = auth_routes.reauthenticate_session(auth_routes.ReauthIn(password="CorrectHorse1!", totp_code="123456"), req, resp, user)
