@@ -29,7 +29,7 @@
 #   REPO_URL               Git repo URL (default: https://github.com/DocketHall/DocketHall.git)
 #   CIVICDESK_REGISTRY     Container registry prefix (default: ghcr.io/dockethall/)
 #   CIVICDESK_PULL_ONLY    Pull prebuilt images without Node/Docker build (default: true)
-#   CIVICDESK_VERIFY_GIT_SIG    true (default); false installs unsigned code from main
+#   CIVICDESK_VERIFY_GIT_SIG    true (default); false installs unsigned code from main, for this run only
 #   CIVICDESK_VERIFY_IMAGE_SIG  on by default for ghcr.io/dockethall/; false skips the check
 #   STORAGE_BACKEND        local (default on VPS) or s3
 #   S3_REPLICAS            0 (default when STORAGE_BACKEND=local) or 1
@@ -49,6 +49,7 @@ _CALLER_TAG="${CIVICDESK_TAG:-}"
 _CALLER_COOKIE_SECURE="${COOKIE_SECURE:-}"
 _CALLER_APP_BASE_URL="${APP_BASE_URL:-}"
 _CALLER_ENV="$(export -p)"
+unset CIVICDESK_VERIFY_GIT_SIG
 for _saved in /etc/civicdesk/upgrade.env /etc/civicdesk/backup.env; do
   if [ -r "$_saved" ]; then
     set -a
@@ -58,7 +59,19 @@ for _saved in /etc/civicdesk/upgrade.env /etc/civicdesk/backup.env; do
   fi
 done
 _SAVED_DOMAIN="${DOMAIN:-}"
+_SAVED_VERIFY_GIT_SIG="${CIVICDESK_VERIFY_GIT_SIG:-true}"
 eval "$_CALLER_ENV"
+# Turning the signature check off lasts for one run. A server that already saved it keeps it until told otherwise.
+PERSISTED_VERIFY_GIT_SIG=true
+if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" != "true" ]; then
+  if [ "$_SAVED_VERIFY_GIT_SIG" != "true" ]; then
+    PERSISTED_VERIFY_GIT_SIG="$_SAVED_VERIFY_GIT_SIG"
+    echo "WARNING: /etc/civicdesk/upgrade.env turns off CIVICDESK_VERIFY_GIT_SIG, so every upgrade installs unsigned code." >&2
+    echo "         Once a signed release is available, run this installer again with CIVICDESK_VERIFY_GIT_SIG=true." >&2
+  else
+    echo "WARNING: CIVICDESK_VERIFY_GIT_SIG is off for this run only. Later upgrades install signed releases." >&2
+  fi
+fi
 if [ "${DOMAIN:-}" != "$_SAVED_DOMAIN" ]; then
   # A new domain needs its own base URL and cookie setting.
   COOKIE_SECURE="$_CALLER_COOKIE_SECURE"
@@ -380,7 +393,7 @@ sync_repository() {
   cd "$staging"
   if ! ref="$(select_install_ref)"; then
     echo "ERROR: ${REPO_URL} has no release signed with key ${RELEASE_KEY_FINGERPRINT}. Nothing was installed." >&2
-    echo "       Set CIVICDESK_VERIFY_GIT_SIG=false only to install unsigned code from ${INSTALL_BRANCH} that you trust." >&2
+    echo "       Set CIVICDESK_VERIFY_GIT_SIG=false only to install unsigned code from ${INSTALL_BRANCH} that you trust; it applies to that run only." >&2
     exit 1
   fi
   git checkout -q -B "$INSTALL_BRANCH" "$ref"
@@ -420,7 +433,9 @@ UPGRADE_DIR="/var/lib/civicdesk-upgrade"
 mkdir -p "$UPGRADE_DIR"
 chown 10001:10001 "$UPGRADE_DIR"
 chmod 700 "$UPGRADE_DIR"
-touch "${UPGRADE_DIR}/.host-watcher-enabled"
+# The API container can write here, so never follow a link it may have left.
+rm -f "${UPGRADE_DIR}/.host-watcher-enabled"
+python3 -c 'import os, sys; os.close(os.open(sys.argv[1], os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))' "${UPGRADE_DIR}/.host-watcher-enabled"
 export CIVICDESK_UPGRADE_SOURCE="$UPGRADE_DIR"
 
 mkdir -p /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
@@ -438,7 +453,7 @@ write_env_file /etc/civicdesk/upgrade.env \
   CIVICDESK_REGISTRY "${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}" \
   CIVICDESK_TAG "${CIVICDESK_TAG:-$(git -C "$INSTALL_DIR" rev-parse HEAD 2>/dev/null | sed -E 's/^([0-9a-fA-F]{40})$/sha-\1/' || echo latest)}" \
   CIVICDESK_UPGRADE_SOURCE "${UPGRADE_DIR}" \
-  CIVICDESK_VERIFY_GIT_SIG "${CIVICDESK_VERIFY_GIT_SIG:-true}" \
+  CIVICDESK_VERIFY_GIT_SIG "$PERSISTED_VERIFY_GIT_SIG" \
   TRUST_DOCKER_HOST_GATEWAY "${TRUST_DOCKER_HOST_GATEWAY:-true}" \
   WEB_TRUSTED_PROXIES "${WEB_TRUSTED_PROXIES:-}" \
   COOKIE_SECURE "${COOKIE_SECURE:-false}" \

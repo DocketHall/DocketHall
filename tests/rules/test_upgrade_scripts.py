@@ -200,6 +200,27 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
         self.assertNotEqual(code, 0)
         self.assertEqual(status["state"], "failed")
 
+    def test_writing_the_status_never_changes_another_file(self) -> None:
+        # The container that owns the folder swaps the new file for a link as soon as it appears.
+        target = self.tmp / "private"
+        target.write_text("{}", encoding="utf-8")
+        target.chmod(0o600)
+        (self.tmp / "py").mkdir()
+        (self.tmp / "py" / "sitecustomize.py").write_text(
+            "import os, tempfile\nmake = tempfile.mkstemp\n"
+            "def swap(*args, **kw):\n    fd, path = make(*args, **kw)\n    os.unlink(path)\n"
+            f"    os.symlink({str(target)!r}, path)\n    return fd, path\n"
+            "tempfile.mkstemp = swap\n",
+            encoding="utf-8",
+        )
+        self.upgrade(PYTHONPATH=str(self.tmp / "py"))
+        self.assertTrue((self.upgrade_dir / "status.json").is_symlink())
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+
+    def test_unsigned_upgrades_leave_a_warning_in_the_log(self) -> None:
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        self.assertIn("without checking who signed it", self.log)
+
     def test_rollback_is_not_reported_as_success(self) -> None:
         self.commit("two")
         env_file = Path(self.env["ENV_FILE"])
@@ -516,16 +537,17 @@ class UpgradeScripts3Tests(unittest.TestCase):
 
 
 class UpgradeScripts4Tests(unittest.TestCase):
-    def rerun(self, saved: str, **caller: str) -> list[str]:
+    def rerun(self, saved: str, show: str = "", **caller: str) -> list[str]:
         installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
         block = installer.split("# Re-running the installer", 1)[1].split('\nDOMAIN="${DOMAIN:-}"', 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "upgrade.env").write_text(saved, encoding="utf-8")
             script = "set -euo pipefail\n#" + block.replace("/etc/civicdesk", tmp) + (
                 '\nprintf "%s|" "${DOMAIN:-}" "${COOKIE_SECURE:-}" "${SMTP_HOST:-}" "${CIVICDESK_TAG:-}" "${CIVICDESK_PORT:-}"'
-            )
+            ) + show
             proc = run(["bash", "-c", script], env={"PATH": os.environ["PATH"], **caller})
         self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.warnings = proc.stderr
         return proc.stdout.split("|")[:-1]
 
     SAVED = "DOMAIN=a.example.org\nCOOKIE_SECURE=true\nSMTP_HOST=smtp.example.org\nCIVICDESK_TAG=sha-old\nCIVICDESK_PORT=9000\n"
@@ -536,6 +558,36 @@ class UpgradeScripts4Tests(unittest.TestCase):
             self.rerun(self.SAVED, CIVICDESK_PORT="9100", CIVICDESK_TAG="v2"),
             ["a.example.org", "true", "smtp.example.org", "v2", "9100"],
         )
+
+    def test_skipping_the_signature_check_lasts_for_one_run(self) -> None:
+        def check(saved: str, **caller: str) -> tuple[str, str]:
+            show = '\nprintf "%s|%s|" "${CIVICDESK_VERIFY_GIT_SIG:-true}" "$PERSISTED_VERIFY_GIT_SIG"'
+            this_run, later = self.rerun(saved, show, **caller)[-2:]
+            return this_run, later
+
+        off = "CIVICDESK_VERIFY_GIT_SIG=false\n"
+        self.assertEqual(check(""), ("true", "true"))
+        self.assertEqual(self.warnings, "")
+        self.assertEqual(check("", CIVICDESK_VERIFY_GIT_SIG="false"), ("false", "true"))
+        self.assertIn("this run only", self.warnings)
+        # A server that already saved the setting keeps it, with a warning, until told otherwise.
+        self.assertEqual(check(off), ("false", "false"))
+        self.assertIn("every upgrade installs unsigned code", self.warnings)
+        self.assertEqual(check(off, CIVICDESK_VERIFY_GIT_SIG="true"), ("true", "true"))
+
+        installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
+        self.assertIn('CIVICDESK_VERIFY_GIT_SIG "$PERSISTED_VERIFY_GIT_SIG"', installer)
+
+    def test_the_updater_marker_replaces_a_link_without_following_it(self) -> None:
+        installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
+        step = installer.split('chmod 700 "$UPGRADE_DIR"\n', 1)[1].split("export CIVICDESK_UPGRADE_SOURCE", 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / ".host-watcher-enabled"
+            marker.symlink_to(Path(tmp) / "elsewhere")
+            proc = run(["bash", "-c", "set -euo pipefail\n" + step], env={"PATH": os.environ["PATH"], "UPGRADE_DIR": tmp})
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue(marker.is_file() and not marker.is_symlink())
+            self.assertFalse((Path(tmp) / "elsewhere").exists())
 
     def test_adding_a_domain_does_not_keep_the_plain_http_cookie_setting(self) -> None:
         self.assertEqual(
