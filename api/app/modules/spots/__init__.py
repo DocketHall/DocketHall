@@ -18,12 +18,12 @@
 A module made for one city. ``docs/SPOT_RESERVATIONS_DESIGN.md`` describes it, and the web pages are in
 ``web/src/modules/spots``.
 """
-from ...module_parts import StoredFiles, TableLink
+from ...module_parts import BackupTable, StoredFiles, TableLink
 from ...registry import CivicModule
 from . import orders, routes, schema
 from .online_payments import SPOT_PAYMENTS
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "spot_maps",
         ["id", "name", "description", "permit_type_id", "is_active", "sort_order", "created_at", "scene_above", "scene_below", "group_style"],
@@ -80,19 +80,6 @@ MODULE = CivicModule(
         TableLink("spot_maps", "permit_type_id", "permit_types"), TableLink("spot_bookings", "permit_id", "permits"),
     ),
     backup_tables=BACKUP_TABLES,
-    payables=SPOT_PAYMENTS,
-    sold_permit_types=orders.spot_sold_permit_types,
-    sold_permits=orders.permits_sold,
-    stored_files=[StoredFiles("spot_orders", "attachment_key", "Spot reservation {label}", "order_number")],
-    rate_limits=[
-        ("GET", "/api/calendar/spots/public", 120, 60),
-        # Many buyers may share one address when sales open. The steps after a hold count apart from new holds.
-        ("POST", "/api/calendar/spots/public/orders/*/details", 120, 300),
-        ("POST", "/api/calendar/spots/public/orders/*/pay-later", 120, 300),
-        ("POST", "/api/calendar/spots/public/orders", 60, 300),
-    ],
-    # The attachment, sent with the order number (8 MB files). nginx_rate_limits.conf has a limit for it too.
-    public_uploads=[(r"^/api/calendar/spots/public/orders/[^/]+/details/?$", 9 * 1024 * 1024)],
     nav_groups=[
         {
             "id": "spots-staff",
@@ -102,4 +89,17 @@ MODULE = CivicModule(
             "items": [{"section": "spots", "label": "Pick-a-Spot", "icon": "spots", "permission": "calendar.manage"}],
         },
     ],
+    rate_limits=[
+        ("GET", "/api/calendar/spots/public", 120, 60),
+        # Many buyers may share one address when sales open. The steps after a hold count apart from new holds.
+        ("POST", "/api/calendar/spots/public/orders/*/details", 120, 300),
+        ("POST", "/api/calendar/spots/public/orders/*/pay-later", 120, 300),
+        ("POST", "/api/calendar/spots/public/orders", 60, 300),
+    ],
+    # The attachment, sent with the order number (8 MB files). nginx_rate_limits.conf has a limit for it too.
+    public_uploads=[(r"^/api/calendar/spots/public/orders/[^/]+/details/?$", 9 * 1024 * 1024)],
+    sold_permit_types=orders.spot_sold_permit_types,
+    sold_permits=orders.permits_sold,
+    payables=SPOT_PAYMENTS,
+    stored_files=[StoredFiles("spot_orders", "attachment_key", "Spot reservation {label}", "order_number")],
 )

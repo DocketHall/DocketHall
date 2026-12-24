@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Codification module definition."""
-from ...module_parts import AlertTopic, StoredFiles
+from ...module_parts import AlertTopic, BackupTable, StoredFiles
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
@@ -22,7 +22,7 @@ from .queries import CODE_CITATIONS
 from .sample import add_sample
 from .stored_pdfs import STORED_PDFS
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "code_chapters",
         ["id", "code_prefix", "title", "description", "sort_order", "is_published"],
@@ -52,15 +52,13 @@ BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="codification",
-    position=40,
-    public_cards=("codification",),
-    public_paths={"codification": "/code"},
     name="City Code & Rules",
     description="Manage municipal code chapters, sections, amendments, and public City Code portal.",
+    position=40,
     routers=[routes.router],
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
-    stored_pdfs=STORED_PDFS,
+    backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "codification.manage", "label": "Manage City Code Chapters, Sections & Amendments"},
     ],
@@ -75,21 +73,23 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=BACKUP_TABLES,
-    offers=(CODE_ADOPTION, CODE_CITATIONS),
-    search=parts.search,
-    alert_topics=[AlertTopic("codification", "City Code Updates", "Get notified when municipal code sections are added or amended.", "codification.manage")],
-    stored_files=[
-        StoredFiles("code_sections", "object_key", "City Code §{label} PDF", "COALESCE(NULLIF(section_number, ''), id::text)"),
-    ],
-    storage_folders={"codification": "City Code"},
-    embedded_files=parts.embedded_files,
-    embedded_folders=(parts.IMAGE_FOLDER,),
-    content_tables={"code_chapters": "code_chapters"},
-    add_samples=add_sample,
     rate_limits=[
         ("GET", "/api/codification/public/full.pdf", 10, 60),
         ("GET", "/api/codification/sections/*/pdf", 20, 60),
     ],
+    public_cards=("codification",),
+    public_paths={"codification": "/code"},
+    search=parts.search,
+    alert_topics=[AlertTopic("codification", "City Code Updates", "Get notified when municipal code sections are added or amended.", "codification.manage")],
+    embedded_files=parts.embedded_files,
+    embedded_folders=(parts.IMAGE_FOLDER,),
+    stored_files=[
+        StoredFiles("code_sections", "object_key", "City Code §{label} PDF", "COALESCE(NULLIF(section_number, ''), id::text)"),
+    ],
+    storage_folders={"codification": "City Code"},
+    stored_pdfs=STORED_PDFS,
+    content_tables={"code_chapters": "code_chapters"},
+    add_samples=add_sample,
     assistant_tools=tools.TOOLS,
+    offers=(CODE_ADOPTION, CODE_CITATIONS),
 )

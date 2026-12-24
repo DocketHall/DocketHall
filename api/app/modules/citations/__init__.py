@@ -20,10 +20,12 @@ from . import bills, notifications, routes, tools
 
 MODULE = CivicModule(
     id="citations",
-    position=110,
-    public_cards=("citations",),
     name="Municipal Citations",
     description="Parking and municipal code citations, online payment, PDF notices, and hearing/contest requests.",
+    position=110,
+    presets={
+        "standard": {"online_contest": True},
+    },
     routers=[routes.router],
     permissions=[
         {"key": "citations.manage", "label": "Issue & Manage Municipal Citations"},
@@ -46,6 +48,11 @@ MODULE = CivicModule(
             ],
         },
     ],
+    rate_limits=[("POST", "/api/payments/public/bills/contest", 20, 60)],
+    public_cards=("citations",),
+    action_items=notifications.action_items,
+    action_item_keys=("citation-contested-",),
+    alert_groups=("citations",),
     bill_kinds=(
         BillKind(
             "citation",
@@ -58,13 +65,6 @@ MODULE = CivicModule(
             account_in_reference=True,
         ),
     ),
-    offers=(bills.FINE_BILLING,),
-    action_items=notifications.action_items,
-    action_item_keys=("citation-contested-",),
-    alert_groups=("citations",),
-    presets={
-        "standard": {"online_contest": True},
-    },
-    rate_limits=[("POST", "/api/payments/public/bills/contest", 20, 60)],
     assistant_tools=tools.TOOLS,
+    offers=(bills.FINE_BILLING,),
 )

@@ -14,13 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Administrative & Code Complaints module definition."""
-from ...module_parts import RetentionRule, StoredFiles, TableLink
+from ...module_parts import BackupTable, RetentionRule, StoredFiles, TableLink
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
 from .queries import CODE_CASES
 from .retention import delete_old_complaints
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "complaint_settings",
         ["id", "code_citation", "privacy_statute", "max_compliance_days", "ordinance_presets", "updated_at"],
@@ -100,15 +100,19 @@ BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="complaints",
-    position=60,
-    public_cards=("complaints",),
-    public_paths={"complaints": "/complaints"},
     name="311 & Code Enforcement",
     description="Zero-fee complaint intake, 311 work orders, municipal asset inventory & PM, investigations, and Notices of Violation.",
+    position=60,
+    presets={
+        "starter": {"work_orders": False, "nov_enforcement": False},
+        "standard": {"work_orders": True, "nov_enforcement": False},
+    },
     routers=[routes.router],
     tables=schema.TABLES,
     table_links=(TableLink("complaints", "code_section_id", "code_sections"),),
     add_demo_data=schema.add_demo_data,
+    backup_tables=BACKUP_TABLES,
+    retention=[RetentionRule("retention_complaints_years", "complaints_pruned", delete_old_complaints)],
     permissions=[
         {"key": "complaints.manage", "label": "Investigate Complaints, Work Orders, Assets & Issue Notices"},
         {"key": "complaints.view_private", "label": "View Confidential Complainant Identity & Private Data"},
@@ -144,31 +148,6 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=BACKUP_TABLES,
-    offers=(CODE_CASES,),
-    public_figures=parts.public_figures,
-    performance=parts.PERFORMANCE,
-    deadlines=[parts.DEADLINE],
-    account_lists={"complaints": parts.account_complaints},
-    account_counts=parts.account_counts,
-    webhook_events={
-        "complaint.created": "311 / Code Complaint Filed",
-        "work_order.created": "Public Works Order Created",
-        "work_order.completed": "Public Works Order Completed",
-    },
-    action_items=parts.action_items,
-    action_item_keys=("complaint-", "work-order-"),
-    alert_groups=("complaints",),
-    own_events=("complaints_", "complaint.", "work_order."),
-    presets={
-        "starter": {"work_orders": False, "nov_enforcement": False},
-        "standard": {"work_orders": True, "nov_enforcement": False},
-    },
-    stored_files=[
-        StoredFiles("complaint_documents", "object_key", "Complaint {label}", "'#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
-    ],
-    storage_folders={"complaints": "311 & Code Enforcement"},
-    retention=[RetentionRule("retention_complaints_years", "complaints_pruned", delete_old_complaints)],
     rate_limits=[
         ("POST", "/api/complaints/public", 30, 60),
         ("GET", "/api/complaints/public-log", 30, 60),
@@ -181,5 +160,26 @@ MODULE = CivicModule(
     ],
     # Evidence, sent with a short-lived upload token (25 MB files).
     public_uploads=[(r"^/api/complaints/[0-9]+/documents/?$", 26 * 1024 * 1024)],
+    public_cards=("complaints",),
+    public_paths={"complaints": "/complaints"},
+    public_figures=parts.public_figures,
+    performance=parts.PERFORMANCE,
+    account_lists={"complaints": parts.account_complaints},
+    account_counts=parts.account_counts,
+    action_items=parts.action_items,
+    action_item_keys=("complaint-", "work-order-"),
+    alert_groups=("complaints",),
+    webhook_events={
+        "complaint.created": "311 / Code Complaint Filed",
+        "work_order.created": "Public Works Order Created",
+        "work_order.completed": "Public Works Order Completed",
+    },
+    own_events=("complaints_", "complaint.", "work_order."),
+    deadlines=[parts.DEADLINE],
+    stored_files=[
+        StoredFiles("complaint_documents", "object_key", "Complaint {label}", "'#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
+    ],
+    storage_folders={"complaints": "311 & Code Enforcement"},
     assistant_tools=tools.TOOLS,
+    offers=(CODE_CASES,),
 )

@@ -51,10 +51,7 @@ def _validate_permissions(perms: list[str]) -> list[str]:
     for plist in ROLE_PRESET_PERMISSIONS.values():
         allowed.update(p for p in plist if p != "*")
     for mod in get_all_registered_modules():
-        for perm in getattr(mod, "permissions", ()):
-            perm_key = perm.get("key") if isinstance(perm, dict) else perm[0]
-            if perm_key:
-                allowed.add(perm_key)
+        allowed.update(p["key"] for p in mod.permissions)
     cleaned = sorted({str(p).strip() for p in perms if str(p).strip()})
     invalid = [p for p in cleaned if p not in allowed]
     if invalid:

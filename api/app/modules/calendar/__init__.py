@@ -14,10 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Calendar module definition."""
+from ...module_parts import BackupTable
 from ...registry import CivicModule
 from . import routes, schema, search, tools
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "calendar_events",
         ["id", "title", "event_date", "start_time", "end_time", "location", "category", "description", "is_public", "created_by", "created_at"],
@@ -28,13 +29,15 @@ BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="calendar",
-    position=70,
-    public_cards=("calendar",),
-    public_paths={"calendar": "/calendar"},
     name="City Calendar",
     description="Public community calendar of city events and closures, synced with council meetings.",
+    position=70,
+    presets={
+        "standard": {},
+    },
     routers=[routes.router],
     tables=schema.TABLES,
+    backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "calendar.manage", "label": "Manage City Calendar, Events & Reservations"},
     ],
@@ -50,11 +53,9 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=BACKUP_TABLES,
+    public_cards=("calendar",),
+    public_paths={"calendar": "/calendar"},
     search=search.search,
     alert_groups=("calendar",),
-    presets={
-        "standard": {},
-    },
     assistant_tools=tools.TOOLS,
 )

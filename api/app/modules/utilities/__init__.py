@@ -16,10 +16,11 @@
 """Utility Billing module definition."""
 from ...payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
+from ...module_parts import BackupTable
 from ...registry import CivicModule
 from . import balances, routes, schema, tools
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "utility_billing_settings",
         [
@@ -64,13 +65,13 @@ BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="utilities",
-    position=100,
-    public_cards=("utilities",),
     name="Utility Billing",
     description="Water, sewer, and trash utility accounts, batch CSV statements, late-fee aging, and online payment.",
+    position=100,
     routers=[routes.router],
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
+    backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "utilities.manage", "label": "Manage Utility Accounts & Billing Statements"},
     ],
@@ -93,8 +94,11 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=BACKUP_TABLES,
-    add_samples=add_sample,
+    rate_limits=[
+        ("POST", "/api/utilities/accounts/apply", 15, 300),
+        ("POST", "/api/utilities/mail-webhook", 60, 60),
+    ],
+    public_cards=("utilities",),
     bill_kinds=(
         BillKind(
             "utility",
@@ -114,9 +118,6 @@ MODULE = CivicModule(
         lock=balances.lock_utility_accounts,
         carry_forward=balances.carry_charge_forward,
     ),
-    rate_limits=[
-        ("POST", "/api/utilities/accounts/apply", 15, 300),
-        ("POST", "/api/utilities/mail-webhook", 60, 60),
-    ],
+    add_samples=add_sample,
     assistant_tools=tools.TOOLS,
 )
