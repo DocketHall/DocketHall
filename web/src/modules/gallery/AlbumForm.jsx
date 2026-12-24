@@ -24,12 +24,12 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
   const { editingAlbumId, setEditingAlbumId, albumHeadingRef, albumError, albumForm, setAlbumForm } = editor;
   return (
     <CreatePanel label="+ Add Album" editing={Boolean(editingAlbumId)} savedCount={savedCount}>
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 ref={albumHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
+      <div className="card u-mb-100">
+        <h2 ref={albumHeadingRef} tabIndex={-1} className="u-mt-0">{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
         <form onSubmit={saveAlbum}>
           <FormError error={albumError} fields={{ title: 'gal-album-title', sort_order: 'gal-album-sort', description: 'gal-album-desc' }} />
           <div className="row">
-            <div className="field" style={{ flex: 2, minWidth: 220 }}>
+            <div className="field u-flex-2 u-minw-220px">
               <label htmlFor="gal-album-title">Album Title (required)</label>
               <input
                 id="gal-album-title"
@@ -39,7 +39,7 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
                 onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, title: value })); }}
               />
             </div>
-            <div className="field" style={{ width: 120 }}>
+            <div className="field u-w-120px">
               <label htmlFor="gal-album-sort">Sort Order</label>
               <input
                 id="gal-album-sort"
@@ -58,20 +58,20 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
               onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, description: value })); }}
             />
           </div>
-          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+          <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
+            <label className="u-display-inline-flex u-items-center u-gap-35">
               <input
                 type="checkbox"
-                style={{ width: 'auto' }}
+                className="u-w-auto"
                 checked={albumForm.is_public}
                 onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, is_public: checked })); }}
               />
               Show on Public Gallery
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+            <label className="u-display-inline-flex u-items-center u-gap-35">
               <input
                 type="checkbox"
-                style={{ width: 'auto' }}
+                className="u-w-auto"
                 checked={albumForm.allow_likes}
                 onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, allow_likes: checked })); }}
               />

@@ -22,24 +22,24 @@ export default function PhotoCard({ p, coverPhotoId, setEditingPhoto, actions })
   const { setAlbumCover, copyMarkdown, deletePhoto } = actions;
   const isCover = coverPhotoId === p.id;
   return (
-    <div className="item-card" style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+    <div className="item-card u-display-flex u-dir-column u-gap-35">
       <img
         src={p.image_url}
         alt={p.alt_text}
-        style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 6 }}
+        className="u-w-full u-h-150px u-object-fit-cover u-radius-6px"
       />
       <div className="between">
-        <strong style={{ fontSize: '.92rem' }}>{p.title}</strong>
+        <strong className="u-fs-92">{p.title}</strong>
         {isCover && <span className="badge">Cover</span>}
       </div>
-      <div className="muted" style={{ fontSize: '.78rem' }}>Alt: {p.alt_text}</div>
-      {p.caption && <div style={{ fontSize: '.82rem' }}>{p.caption}</div>}
-      {p.credit && <div className="muted" style={{ fontSize: '.76rem' }}>Credit: {p.credit}</div>}
-      <div className="muted" style={{ fontSize: '.75rem' }}>
+      <div className="muted u-fs-78">Alt: {p.alt_text}</div>
+      {p.caption && <div className="u-fs-82">{p.caption}</div>}
+      {p.credit && <div className="muted u-fs-76">Credit: {p.credit}</div>}
+      <div className="muted u-fs-75">
         👍 {p.likes_count || 0} · {photoStatus(p)}
         {p.expires_at ? ` · Stops ${formatDate(p.expires_at)}` : ''}
       </div>
-      <div className="actions" style={{ marginTop: 'auto', flexWrap: 'wrap' }}>
+      <div className="actions u-mt-auto u-wrap-wrap">
         {!isCover && (
           <button type="button" className="btn sm" aria-label={`Set Cover: ${p.title || 'photo'}`} onClick={() => setAlbumCover(p.id)}>
             Set Cover
