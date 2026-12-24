@@ -32,6 +32,7 @@ from ..db import pool
 from ..crypto import decrypt_secret
 from ..env import read_env_or_file, settings as env_settings
 from .. import http_client, tenancy
+from ..integration_queries import saved_providers
 from ..rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -88,10 +89,7 @@ def parse_daily_limit(cfg: dict) -> float:
 def load_provider_keys() -> tuple[str, str, str, str, str, float]:
     """Return (gemini_key, gemini_source, meta_key, meta_source, model, daily_spend_limit_usd)."""
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT provider, enabled, api_key, config FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai')"
-        ).fetchall()
-    by_prov = {r["provider"]: r for r in rows}
+        by_prov = saved_providers(conn, "gemini_ai", "meta_ai")
     g_row = by_prov.get("gemini_ai")
     m_row = by_prov.get("meta_ai")
     cfg = g_row["config"] if g_row and isinstance(g_row["config"], dict) else {}
@@ -146,9 +144,7 @@ def load_gemini_config() -> tuple[str, str, str]:
 def load_external_search_urls() -> list[str]:
     """Return configured external website URLs from Gemini AI integration config."""
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT config FROM core_integrations WHERE provider = 'gemini_ai'"
-        ).fetchone()
+        row = saved_providers(conn, "gemini_ai").get("gemini_ai")
     cfg = row["config"] if row and isinstance(row["config"], dict) else {}
     raw = cfg.get("external_search_urls")
     if not isinstance(raw, list):

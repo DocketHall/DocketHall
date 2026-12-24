@@ -20,7 +20,7 @@ from psycopg.types.json import Jsonb
 
 from ..crypto import encrypt_secret
 from ..db import pool
-from ..integration_queries import delete_provider, forget_provider_key, save_provider
+from ..integration_queries import delete_provider, forget_provider_key, lock_providers, save_provider
 from ..locks import AdvisoryLock
 from ..rows import Conn
 from ..writes import NOW
@@ -67,7 +67,7 @@ def use_confirmations(confirmed: list[tuple[int, str]]) -> None:
 
 def _lock_settings(conn: Conn) -> None:
     conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AI_CONFIG_WRITE,))
-    conn.execute("SELECT 1 FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai') FOR UPDATE")
+    lock_providers(conn, "gemini_ai", "meta_ai")
 
 
 def save_settings(gemini_key: str, meta_key: str, config: dict, username: str) -> None:

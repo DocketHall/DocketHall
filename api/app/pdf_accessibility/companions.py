@@ -551,6 +551,16 @@ def web_only_url(conn: Conn, source_type: str, source_id: int) -> str:
     return f"/api/pdf/public/companions/{source_type}/{source_id}?format=html" if row else ""
 
 
+def with_web_version(conn: Conn, source_type: str, source_ids: list[int]) -> set[int]:
+    """Which of these files have an approved web version."""
+    rows = conn.execute(
+        "SELECT source_id FROM accessible_html_companions "
+        "WHERE source_type = %s AND status = 'approved' AND source_id = ANY(%s)",
+        (source_type, source_ids),
+    ).fetchall()
+    return {r["source_id"] for r in rows}
+
+
 def public_file_states(conn: Conn, source_type: str, source_ids: list[int]) -> dict[int, dict[str, Any]]:
     """For public lists: which files have a web version, are web-only, or are archived."""
     out: dict[int, dict[str, Any]] = {sid: {"web_page_url": "", "web_only": False, "archived": False} for sid in source_ids}

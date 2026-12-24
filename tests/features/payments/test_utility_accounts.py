@@ -374,7 +374,7 @@ class UtilityAccountsTests(unittest.TestCase):
                 qs = str(q)
                 res = MagicMock()
                 if "FROM core_integrations" in qs:
-                    res.fetchone.return_value = row(enabled=True, api_key="live_key", config={"vendor": "lob"})
+                    res.fetchall.return_value = [row(provider="print_mail", enabled=True, api_key="live_key", config={"vendor": "lob"})]
                 elif "FROM municipal_bills" in qs:
                     columns = dict.fromkeys(_BILL_COLS.split(", "))
                     res.fetchall.return_value = [row(**{

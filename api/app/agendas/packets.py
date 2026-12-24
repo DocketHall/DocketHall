@@ -163,13 +163,8 @@ def _add_accessible_urls(agenda: dict) -> None:
     if not pdf_docs:
         return
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT source_id FROM accessible_html_companions "
-            "WHERE source_type = 'agenda_document' AND status = 'approved' AND source_id = ANY(%s)",
-            (list(pdf_docs),),
-        ).fetchall()
-    for r in rows:
-        doc_id = r["source_id"]
+        published = pdf_companions.with_web_version(conn, "agenda_document", list(pdf_docs))
+    for doc_id in published:
         pdf_docs[doc_id]["accessible_url"] = f"/api/pdf/public/companions/agenda_document/{doc_id}"
 
 
