@@ -59,6 +59,12 @@ class FoiaRequestIn(BaseModel):
 
     _validate_email = field_validator("requester_email")(validate_email_field)
 
+    @field_validator("requester_name", "subject", "department")
+    @classmethod
+    def _on_one_line(cls, value: str) -> str:
+        """These go in the subject and the headings of emails, where a line break is not allowed."""
+        return " ".join(value.split())
+
 
 class FoiaRequestPatch(BaseModel):
     status: str | None = Field(default=None, max_length=32)
