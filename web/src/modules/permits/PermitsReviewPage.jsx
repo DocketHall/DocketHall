@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { api, formatDate, formatDateOnly } from '../../core/api.js';
@@ -43,6 +44,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
   const [permits, setPermits] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const parcelSeqRef = useRef(0);
@@ -51,8 +53,8 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const [search, setSearch] = useState('');
   const [showParcels, setShowParcels] = useState(false);
   const [showInspQueue, setShowInspQueue] = useState(false);
-  const [inspQueue, setInspQueue] = useState([]);
-  const [parcels, setParcels] = useState([]);
+  const [inspQueue, setInspQueue] = useState(null); // null until read
+  const [parcels, setParcels] = useState(null); // null until read
   const [parcelQuery, setParcelQuery] = useState('');
   const [newParcel, setNewParcel] = useState({
     parcel_id: '', address: '', building_name: '', suite_name: '', owner_name: '', zoning_district: '', latitude: '', longitude: '',
@@ -63,6 +65,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
     try {
       const list = await fetchAllPages('/api/permits', { firstPageBare: true });
       setPermits(Array.isArray(list) ? list : []);
+      setLoaded(true);
       setLoadError('');
     } catch (err) {
       setLoadError(err.message || 'Permits could not be loaded.');
@@ -193,7 +196,9 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
       {showInspQueue && (
         <div className="card">
           <h2>Daily Inspection Queue (Scheduled)</h2>
-          {!inspQueue.length ? (
+          {!inspQueue ? (
+            <p role="status" className="muted">Loading scheduled inspections…</p>
+          ) : !inspQueue.length ? (
             <EmptyState>No scheduled inspections in the queue.</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label="Daily Inspection Queue (Scheduled)" style={{ overflowX: 'auto' }}>
@@ -304,10 +309,13 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Parcel</BusyButton>
           </form>
           <div className="field" style={{ maxWidth: '320px', marginBottom: '.6rem' }}>
-            <input aria-label="Search parcels" type="search" placeholder="Search parcels..." value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
+            <label htmlFor="perm-parcel-search">Search parcels</label>
+            <input id="perm-parcel-search" type="search" placeholder="Parcel ID, address or owner" value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
           </div>
-          {!parcels.length ? (
-            <EmptyState>No saved parcels yet.</EmptyState>
+          {!parcels ? (
+            <p role="status" className="muted">Loading parcels…</p>
+          ) : !parcels.length ? (
+            <EmptyState>{parcelQuery.trim() ? 'No saved parcels match.' : 'No saved parcels yet.'}</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label="Parcel Directory" style={{ overflowX: 'auto' }}>
             <DataTable aria-label="Parcel Directory">
@@ -359,8 +367,8 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <div className="field">
             <label htmlFor="perm-rev-status">Status</label>
             <select id="perm-rev-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="needs_action">Needs City Action ({permits.filter((p) => NEEDS_ACTION.includes(p.status)).length})</option>
-              <option value="all">All ({permits.length})</option>
+              <option value="needs_action">Needs City Action{loaded && ` (${permits.filter((p) => NEEDS_ACTION.includes(p.status)).length})`}</option>
+              <option value="all">All{loaded && ` (${permits.length})`}</option>
               {me?.username && <option value="waiting_on_me">Waiting on Me</option>}
               <option value="outstanding_review">Has Outstanding Review</option>
               <option value="statutory_clock">Planning / Statutory Clocks</option>
@@ -377,9 +385,11 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           </div>
           <a className="btn" href={exportUrl} download="permits_export.csv">Export CSV</a>
         </div>
-        <div className="muted" style={{ fontSize: '.85rem', marginTop: '.6rem' }}>
-          Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> (Paid: {feeTotals.paid} · Unpaid: {feeTotals.unpaid})
-        </div>
+        {loaded && (
+          <div className="muted" style={{ fontSize: '.85rem', marginTop: '.6rem' }}>
+            Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> (Paid: {feeTotals.paid} · Unpaid: {feeTotals.unpaid})
+          </div>
+        )}
       </div>
 
       <div className="card">
@@ -387,6 +397,8 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <div className="error-msg" role="alert">
             {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
           </div>
+        ) : !loaded ? (
+          <LoadingSkeleton variant="table" label="Loading permits…" />
         ) : !filtered.length ? (
           <EmptyState>
             {statusFilter === 'needs_action' && !search.trim() ? 'No permits need city action.' : 'No matching permit applications.'}
