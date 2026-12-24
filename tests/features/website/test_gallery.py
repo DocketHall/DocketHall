@@ -162,3 +162,25 @@ def test_gallery_mime_and_private_cache_control(admin_client, anon_client):
         assert mgr_img.headers.get("x-content-type-options") == "nosniff"
     finally:
         admin_client.delete(f"/api/gallery/albums/{alb_id}")
+
+
+def test_a_network_can_like_a_photo_once(api_app, admin_client, monkeypatch):
+    from app import rate_limit
+    from fastapi.testclient import TestClient
+
+    album = admin_client.post("/api/gallery/albums", json={"title": "Parks", "is_public": True, "allow_likes": True}).json()
+    photo = admin_client.post(
+        f"/api/gallery/albums/{album['id']}/photos",
+        data={"title": "Pavilion", "alt_text": "The park pavilion"}, files={"file": ("a.png", _PNG_1X1, "image/png")},
+    ).json()
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "1")
+    rate_limit.rate_limiter.reset()
+
+    def like(address):
+        visitor = TestClient(api_app, headers={"X-Requested-With": "test"}, client=(address, 50000))
+        res = visitor.post(f"/api/gallery/public/photos/{photo['id']}/like")
+        assert res.status_code == 200, res.text
+        return res.json()["likes_count"]
+
+    assert [like("2001:db8:1:2::1"), like("2001:db8:1:2::2"), like("2001:db8:1:3::1")] == [1, 1, 2]
+    rate_limit.rate_limiter.reset()

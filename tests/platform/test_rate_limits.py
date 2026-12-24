@@ -117,6 +117,20 @@ def test_public_confirm_email_rate_limit_is_tenant_scoped(monkeypatch):
         assert rate_limit.check_public_confirm_email_rate_limit(email) is True
 
 
+def test_one_ipv6_network_is_one_visitor(monkeypatch):
+    from app.public_limits import within_limit
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "1")
+    rate_limit.rate_limiter.reset()
+    rule = f"visitor_{uuid.uuid4().hex[:8]}"
+    with tenant_context("alpha", "tenant_alpha"):
+        assert within_limit(rule, "2001:db8:1:2::1", 1, 3600) is True
+        assert within_limit(rule, "2001:db8:1:2::2", 1, 3600) is False
+        assert within_limit(rule, "2001:db8:1:3::1", 1, 3600) is True
+    with tenant_context("beta", "tenant_beta"):
+        assert within_limit(rule, "2001:db8:1:2::1", 1, 3600) is True
+
+
 def test_public_heavy_endpoints_rate_limited_and_search_q_bounded(anon_client):
     for method, path in [
         ("GET", "/api/agendas/public/1/packet.pdf"),
