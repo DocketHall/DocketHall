@@ -22,6 +22,7 @@ import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { stubFetch } from '../../../test/fetch.js';
 import ComplaintsManagePage from '../ComplaintsManagePage.jsx';
 import { FeaturesContext } from '../../../core/features.js';
+import { ApiError } from '../../../core/http.js';
 import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
@@ -452,10 +453,11 @@ describe('staff work on complaints', () => {
     });
 
     it('shows a refusal and keeps what was typed', async () => {
-      await openCase({}, { [`PATCH ${CASE}`]: new Error('Invalid citation_amount: enter an amount such as $150.00, up to $1,000,000') });
+      await openCase({}, { [`PATCH ${CASE}`]: new ApiError('Enter an amount such as $150.00, up to $1,000,000', 400, [{ loc: ['body', 'citation_amount'], msg: 'Enter an amount such as $150.00, up to $1,000,000' }]) });
       type('Citation / Fine Amount', 'lots');
       press('Save Case');
-      expect(await screen.findByRole('alert')).toHaveTextContent('enter an amount such as $150.00');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Citation / Fine Amount: Enter an amount such as $150.00');
+      expect(screen.getByLabelText('Citation / Fine Amount')).toBeInvalid();
       expect(screen.getByLabelText('Citation / Fine Amount')).toHaveValue('lots');
       press('COM-2026-0042');
       await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());

@@ -25,6 +25,7 @@ from ... import mail
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...db import pool
+from ...field_errors import field_error
 from ...money import read_cents
 from ...offers import FineBilling
 from ...registry import find_offer
@@ -62,7 +63,7 @@ def _fine_cents(text: str) -> int | None:
     except ValueError:
         cents = -1
     if cents is not None and not 0 <= cents <= _MAX_FINE_CENTS:
-        raise HTTPException(status_code=400, detail="Invalid citation_amount: enter an amount such as $150.00, up to $1,000,000")
+        raise field_error("Enter an amount such as $150.00, up to $1,000,000", "citation_amount")
     return cents
 
 
