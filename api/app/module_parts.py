@@ -450,6 +450,29 @@ class PublicSite:
 
 
 @dataclass(frozen=True)
+class AccountList:
+    """A list on My Account with a design of its own (web/src/core/myAccount)."""
+
+    # Its name in the answer.
+    name: str
+    read: Callable[[AccountPage], list[dict]]
+    # The totals of this list. Those with the same name are added up. Given an empty list while the module is off.
+    totals: Callable[[list[dict]], dict[str, int]]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Account:
+    """What a module adds to a person's own account."""
+
+    lists: tuple[AccountList, ...] = ()
+    # Plain lines, for a module without a design of its own. Always the first ones, whichever page is read.
+    items: Callable[[AccountPage], list[AccountItem]] | None = None
+    # Given the ID of a user who has just verified their email address, in the same transaction. If it fails, the
+    # address stays unverified. Called whether or not the module is on.
+    email_verified: Callable[[Conn, int], None] | None = None
+
+
+@dataclass(frozen=True)
 class BellItems:
     """What waits for a person, under the bell, as notifications.py builds it."""
 

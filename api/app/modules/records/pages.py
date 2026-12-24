@@ -136,5 +136,5 @@ def account_requests(page: AccountPage) -> list[dict]:
     ]
 
 
-def account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
-    return {"records_requests": len(lists["records_requests"])}
+def request_totals(requests: list[dict]) -> dict[str, int]:
+    return {"records_requests": len(requests)}

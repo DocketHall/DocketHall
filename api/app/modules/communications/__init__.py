@@ -17,7 +17,8 @@
 from . import blog, directory, forms, notices, pages, parts, tools
 from .directory.queries import CITY_DEPARTMENTS, official_names
 from ...module_parts import (
-    AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite, StoredFiles, StoredPdfKind, StoredPdfTable,
+    Account, AccountList, AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite,
+    StoredFiles, StoredPdfKind, StoredPdfTable,
 )
 from .blog import schema as blog_schema
 from .blog.sample import add_sample
@@ -218,8 +219,9 @@ MODULE = CivicModule(
         accessibility_warnings=pages.accessibility_statement_warnings,
         official_names=official_names,
     ),
-    account_lists={"form_submissions": parts.account_submissions},
-    account_counts=parts.account_counts,
+    account=Account(
+        lists=(AccountList("form_submissions", parts.account_submissions, parts.submission_totals),),
+    ),
     alerts=Alerts(
         topics=(
             AlertTopic("notices", "News, Notices & Bids", "Get notified when city news, public notices, RFPs/bids, or job postings are published.", "notices.manage"),

@@ -14,7 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Permitting module definition."""
-from ...module_parts import Alerts, BackupTable, BellItems, Billing, Files, Jobs, PublicCard, PublicSite, StoredFiles
+from ...module_parts import (
+    Account, AccountList, Alerts, BackupTable, BellItems, Billing, Files, Jobs, PublicCard, PublicSite, StoredFiles,
+)
 from ...registry import CivicModule
 from . import ai_review_routes, all_routes, pages, schema, tools
 from .compliance import run_daily_compliance_digest
@@ -256,9 +258,13 @@ MODULE = CivicModule(
         figures=pages.public_figures,
         performance=pages.PERFORMANCE,
     ),
-    account_lists={"permits": pages.account_permits, "inspections": pages.account_inspections},
-    account_counts=pages.account_counts,
-    email_verified=pages.email_verified,
+    account=Account(
+        lists=(
+            AccountList("permits", pages.account_permits, pages.permit_totals),
+            AccountList("inspections", pages.account_inspections, pages.inspection_totals),
+        ),
+        email_verified=pages.email_verified,
+    ),
     alerts=Alerts(
         groups=("permits",),
         webhooks={"permit.created": "Permit Application Submitted", "permit.status_changed": "Permit Status Updated / Issued"},

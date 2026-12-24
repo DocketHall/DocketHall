@@ -178,8 +178,7 @@ def account_complaints(page: AccountPage) -> list[dict]:
     ]
 
 
-def account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
-    complaints = lists["complaints"]
+def complaint_totals(complaints: list[dict]) -> dict[str, int]:
     return {
         "open_complaints": sum(1 for c in complaints if c["status"] not in ("closed", "resolved", "dismissed")),
         "total_complaints": len(complaints),

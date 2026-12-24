@@ -16,6 +16,7 @@
 """Unified 'My Account' summary & self-service profile endpoints."""
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict
 from functools import partial
 
@@ -33,13 +34,12 @@ from .email_addresses import validate_optional_email
 from .crypto import decrypt_secret
 from .db import pool
 from .module_answers import answer_of
-from .module_parts import AccountPage
+from .module_parts import AccountItem, AccountPage
 from .money import parse_fee_cents
 from .payments.my_bills import bills_for_email
 from .stripe_api import get_external_payment_url
-from .registry import CivicModule, get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
+from .registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
 from .mail import get_app_base_url
-from .rows import Conn
 from . import mail, rate_limit, tenancy
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
@@ -183,8 +183,8 @@ def _account_lists(page: AccountPage, failed: list[str]) -> dict[str, list[dict]
     """Every list on the page. Those matched by address stay empty until the address is verified."""
     enabled = set(get_enabled_module_ids())
     lists = {
-        name: answer_of(page.conn, module.id, name, partial(read, page), [], failed) if module.id in enabled else []
-        for module in modules_shown() for name, read in module.account_lists.items()
+        part.name: answer_of(page.conn, module.id, part.name, partial(part.read, page), [], failed) if module.id in enabled else []
+        for module in modules_shown() for part in module.account.lists
     }
     lists["subscriptions"] = _account_subscriptions(page) if page.email else []
     lists["bills"] = bills_for_email(page, enabled) if page.email else []
@@ -199,13 +199,14 @@ def _account_counts(lists: dict[str, list[dict]], failed: list[str]) -> dict[str
         "bills": len(lists["bills"]),
     })
     for module in modules_shown():
-        if module.account_counts:
-            counts.update(answer_of(None, module.id, "account totals", partial(module.account_counts, lists), {}, failed))
+        for part in module.account.lists:
+            totals = partial(part.totals, lists.get(part.name, []))
+            counts.update(answer_of(None, module.id, "account totals", totals, {}, failed))
     return dict(counts)
 
 
-def _own_items(module: CivicModule, conn: Conn, user: dict, limit: int) -> list[dict]:
-    return [asdict(item) for item in module.account_items(conn, user)[:limit]] if module.account_items else []
+def _own_items(read: Callable[[AccountPage], list[AccountItem]], page: AccountPage) -> list[dict]:
+    return [asdict(item) for item in read(page)[:page.limit]]
 
 
 @router.get("/summary")
@@ -225,14 +226,15 @@ def get_my_account_summary(
         failed: list[str] = []
         lists = _account_lists(AccountPage(conn, user, email, limit + 1, offset), failed)
         # The totals are of the newest rows, whichever page was asked for.
-        newest = _account_lists(AccountPage(conn, user, email, limit, 0), failed) if offset else None
+        first = AccountPage(conn, user, email, limit, 0)
+        newest = _account_lists(first, failed) if offset else None
         module_lists = [
             {
                 "id": m.id,
                 "label": m.name,
-                "items": answer_of(conn, m.id, "account items", partial(_own_items, m, conn, user, limit), [], failed),
+                "items": answer_of(conn, m.id, "account items", partial(_own_items, m.account.items, first), [], failed),
             }
-            for m in get_enabled_modules() if m.account_items
+            for m in get_enabled_modules() if m.account.items
         ]
     lists = cut_pages(response, lists, limit, offset)
     counts = _account_counts(newest or lists, failed)

@@ -713,8 +713,8 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
         session_queries.drop_verification_tokens(conn, uid)
 
         for module in get_all_registered_modules():
-            if module.email_verified:
-                module.email_verified(conn, uid)
+            if module.account.email_verified:
+                module.account.email_verified(conn, uid)
 
         audit.record_audit(uname, "user.email_verified", "users", str(uid), f"Verified email address ({cur_email})", conn=conn)
     return {"ok": True, "username": uname, "email": cur_email, "email_verified": True}

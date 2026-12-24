@@ -17,7 +17,9 @@
 
 If adding something here needs a change to a shared file under api/app, the module is not pluggable.
 """
-from app.module_parts import AlertTopic, Alerts, AssistantTool, BellItems, DeadlineRule, Jobs, PublicPage, PublicSite
+from app.module_parts import (
+    Account, AlertTopic, Alerts, AssistantTool, BellItems, DeadlineRule, Jobs, PublicPage, PublicSite,
+)
 from app.migrations import Migration
 from app.registry import CivicModule
 
@@ -56,7 +58,7 @@ MODULE = CivicModule(
         search=parts.search,
         figures=parts.public_figures,
     ),
-    account_items=parts.account_items,
+    account=Account(items=parts.account_items),
     alerts=Alerts(
         topics=(AlertTopic("garden_plots", "Garden News", "Hear about new plots.", "garden_plots.manage"),),
         groups=("garden_plots",),

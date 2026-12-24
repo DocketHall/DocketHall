@@ -15,7 +15,8 @@
 
 """Administrative & Code Complaints module definition."""
 from ...module_parts import (
-    Alerts, BackupTable, BellItems, Files, PublicCard, PublicSite, RetentionRule, StoredFiles, TableLink,
+    Account, AccountList, Alerts, BackupTable, BellItems, Files, PublicCard, PublicSite, RetentionRule, StoredFiles,
+    TableLink,
 )
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
@@ -167,8 +168,7 @@ MODULE = CivicModule(
         figures=parts.public_figures,
         performance=parts.PERFORMANCE,
     ),
-    account_lists={"complaints": parts.account_complaints},
-    account_counts=parts.account_counts,
+    account=Account(lists=(AccountList("complaints", parts.account_complaints, parts.complaint_totals),)),
     alerts=Alerts(
         groups=("complaints",),
         webhooks={
