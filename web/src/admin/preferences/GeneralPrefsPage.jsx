@@ -49,7 +49,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
       {tab !== 'updates' && (
         <div className="card">
           {loadError && (
-            <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+            <div className="error-msg u-mb-75" role="alert">
               The current settings could not be loaded, so nothing can be saved yet. {loadError}{' '}
               <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
             </div>
@@ -63,7 +63,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
 
             {tab === 'theme' && <ThemeTab form={form} setForm={setForm} />}
 
-            <hr style={{ border: 0, borderTop: '1px solid var(--cd-slate-200)', margin: '1rem 0' }} />
+            <hr className="u-border-0 u-border-top-1px-solid-slate-200 u-m-1rem-0" />
             <HomeServiceCards form={form} setForm={setForm} setField={setField} />
 
             <BusyButton type="submit" className="btn primary" busy={!saved || saving}>

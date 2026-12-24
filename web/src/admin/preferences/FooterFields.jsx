@@ -21,11 +21,11 @@ import React from 'react';
 export default function FooterFields({ form, setField }) {
   return (
     <>
-      <h2 style={{ margin: '1.25rem 0 .4rem', fontSize: '1.05rem' }}>Public Portal Footer</h2>
-      <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.88rem' }}>
+      <h2 className="u-m-1p25rem-0-p4rem u-fs-105">Public Portal Footer</h2>
+      <p className="muted u-m-0-0-p75rem u-fs-88">
         Shown at the bottom of the Public Portal, Permits Portal, and City Code pages.
       </p>
-      <div className="field" style={{ marginBottom: '.75rem' }}>
+      <div className="field u-mb-75">
         <label htmlFor="pref-footer-text">Footer Contact / Office Hours Text</label>
         <textarea
           id="pref-footer-text"
@@ -35,7 +35,7 @@ export default function FooterFields({ form, setField }) {
           onChange={(e) => setField('footer_text', e.target.value)}
         />
       </div>
-      <div className="field" style={{ marginBottom: '.75rem' }}>
+      <div className="field u-mb-75">
         <label htmlFor="pref-footer-numbers">Important Numbers (one per line: name | phone number)</label>
         <textarea
           id="pref-footer-numbers"
@@ -45,10 +45,10 @@ export default function FooterFields({ form, setField }) {
           value={form.footer_important_numbers}
           onChange={(e) => setField('footer_important_numbers', e.target.value)}
         />
-        <div className="muted" style={{ fontSize: '.78rem', marginTop: '.25rem' }}>911 is always listed first.</div>
+        <div className="muted u-fs-78 u-mt-25">911 is always listed first.</div>
       </div>
-      <div className="row" style={{ marginBottom: '1.1rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: 220 }}>
+      <div className="row u-mb-110">
+        <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="pref-city-website-url">Main City Website URL (optional)</label>
           <input
             id="pref-city-website-url"
@@ -58,7 +58,7 @@ export default function FooterFields({ form, setField }) {
             onChange={(e) => setField('city_website_url', e.target.value)}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="field u-grow u-minw-160px">
           <label htmlFor="pref-city-website-label">Website Link Label (optional)</label>
           <input
             id="pref-city-website-label"
@@ -68,8 +68,8 @@ export default function FooterFields({ form, setField }) {
           />
         </div>
       </div>
-      <div className="row" style={{ marginBottom: '1.1rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: 220 }}>
+      <div className="row u-mb-110">
+        <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="pref-directory-url">Contact / Directory URL (shown in Public Portal header, optional)</label>
           <input
             id="pref-directory-url"
@@ -79,7 +79,7 @@ export default function FooterFields({ form, setField }) {
             onChange={(e) => setField('directory_url', e.target.value)}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="field u-grow u-minw-160px">
           <label htmlFor="pref-directory-label">Contact / Directory Label (optional)</label>
           <input
             id="pref-directory-label"

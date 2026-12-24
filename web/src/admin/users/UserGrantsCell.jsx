@@ -22,11 +22,11 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
   return (
     <td data-label="Module Grants">
       {u.role === 'admin' ? (
-        <span className="muted" style={{ whiteSpace: 'nowrap' }}>All permissions (*)</span>
+        <span className="muted u-white-space-nowrap">All permissions (*)</span>
       ) : (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
+        <div className="u-display-flex u-items-center u-gap-45 u-wrap-wrap">
           {explicit.length === 0 ? (
-            <span className="muted" style={{ fontSize: '.82rem', whiteSpace: 'nowrap' }}>Role preset only</span>
+            <span className="muted u-fs-82 u-white-space-nowrap">Role preset only</span>
           ) : (
             <>
               {explicit.slice(0, 2).map(key => {
@@ -34,9 +34,8 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
                 return (
                   <span
                     key={key}
-                    className="badge"
+                    className="badge u-bg-blue-50 u-text-blue-700 u-fw-500 u-maxw-210px u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap"
                     title={p ? `${p.label} (${key})` : key}
-                    style={{ background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)', fontWeight: 500, maxWidth: '210px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                   >
                     {p ? p.label : key}
                   </span>
@@ -44,9 +43,8 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
               })}
               {explicit.length > 2 && (
                 <span
-                  className="badge"
+                  className="badge u-bg-slate-100 u-text-slate-600 u-white-space-nowrap"
                   title={explicit.slice(2).map(k => permByKey.get(k)?.label || k).join('\n')}
-                  style={{ background: 'var(--cd-slate-100)', color: 'var(--cd-slate-600)', whiteSpace: 'nowrap' }}
                 >
                   +{explicit.length - 2} more
                 </span>
@@ -55,8 +53,7 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
           )}
           <button
             type="button"
-            className="btn sm"
-            style={{ whiteSpace: 'nowrap' }}
+            className="btn sm u-white-space-nowrap"
             aria-label={`Edit Grants for ${u.username}`}
             onClick={() => openGrantsModal(u)}
           >

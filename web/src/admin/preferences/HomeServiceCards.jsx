@@ -36,9 +36,9 @@ export default function HomeServiceCards({ form, setForm, setField }) {
   const cards = [...SERVICE_CARDS, ...pages];
   return (
     <>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.35rem' }}>
-      <h2 style={{ margin: 0, fontSize: '.95rem' }}>Public Home Page Service Cards</h2>
-      <div style={{ display: 'flex', gap: '.4rem' }}>
+    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-mb-35">
+      <h2 className="u-m-0 u-fs-95">Public Home Page Service Cards</h2>
+      <div className="u-display-flex u-gap-40">
         <button
           type="button"
           className="btn sm"
@@ -55,17 +55,17 @@ export default function HomeServiceCards({ form, setForm, setField }) {
         </button>
       </div>
     </div>
-    <p className="muted" style={{ marginTop: 0, fontSize: '.85rem' }}>
+    <p className="muted u-mt-0 u-fs-85">
       Choose which service cards and tabs are visible on the public home page. Unchecking a card hides it from residents while keeping staff tools active.
     </p>
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '.45rem .85rem', marginBottom: '1rem' }}>
+    <div className="u-display-grid u-cols-repeat-auto-fill-minmax-220px-1fr u-gap-p45rem-p85rem u-mb-100">
       {cards.map(([id, label]) => {
         const isVisible = !form.home_hidden_cards.includes(id);
         return (
-          <label key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.45rem', cursor: 'pointer', fontSize: '.88rem' }}>
+          <label key={id} className="u-display-inline-flex u-items-center u-gap-45 u-cursor-pointer u-fs-88">
             <input
               type="checkbox"
-              style={{ width: 'auto', flexShrink: 0 }}
+              className="u-w-auto u-shrink-0"
               checked={isVisible}
               onChange={(e) => {
                 const checked = e.target.checked;

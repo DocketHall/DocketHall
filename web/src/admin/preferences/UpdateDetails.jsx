@@ -19,13 +19,13 @@ import React from 'react';
 
 export default function UpdateDetails({ info }) {
   return (
-    <div style={{ fontSize: '.9rem', display: 'grid', gap: '.45rem' }}>
-      <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+    <div className="u-fs-90 u-display-grid u-gap-45">
+      <div className="u-display-flex u-gap-125 u-wrap-wrap u-items-center">
         <div><strong>Running Commit:</strong> <code>{info.current_commit}</code></div>
         <div><strong>Latest on GitHub:</strong> <code>{info.latest_commit}</code></div>
         <div>
           {info.update_available ? (
-            <span className="badge" style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>Update Available</span>
+            <span className="badge u-bg-amber-100 u-text-amber-800">Update Available</span>
           ) : info.current_commit !== 'unknown' && info.latest_commit !== 'unknown' ? (
             <span className="badge active">Up to Date</span>
           ) : null}
@@ -33,11 +33,11 @@ export default function UpdateDetails({ info }) {
       </div>
 
       {info.github_error && (
-        <div className="muted" style={{ fontSize: '.82rem' }}>GitHub check note: {info.github_error}</div>
+        <div className="muted u-fs-82">GitHub check note: {info.github_error}</div>
       )}
 
       {info.upgrade_status && info.upgrade_status.state && info.upgrade_status.state !== 'idle' && (
-        <div style={{ padding: '.55rem .75rem', borderRadius: 6, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', fontSize: '.84rem' }}>
+        <div className="u-p-p55rem-p75rem u-bg-slate-50 u-border-1px-solid-slate-200 u-fs-84">
           <strong>Upgrade Status:</strong> {info.upgrade_status.state}
           {info.upgrade_status.message ? ` — ${info.upgrade_status.message}` : ''}
         </div>
@@ -45,19 +45,19 @@ export default function UpdateDetails({ info }) {
 
       {info.upgrade_log && (
         <details>
-          <summary style={{ cursor: 'pointer', fontSize: '.82rem', color: 'var(--cd-blue-600)' }}>View Upgrade Log</summary>
-          <pre tabIndex={0} aria-label="Upgrade log" style={{ marginTop: '.4rem', padding: '.6rem', background: 'var(--cd-slate-900)', color: 'var(--cd-slate-200)', borderRadius: 6, fontSize: '.76rem', overflowX: 'auto', maxHeight: 240 }}>
+          <summary className="u-cursor-pointer u-fs-82 u-text-blue-600">View Upgrade Log</summary>
+          <pre tabIndex={0} aria-label="Upgrade log" className="u-mt-40 u-p-60 u-bg-slate-900 u-text-slate-200 u-radius-6px u-fs-76 u-scroll-x u-maxh-240px">
             {info.upgrade_log}
           </pre>
         </details>
       )}
 
       {Array.isArray(info.recent_commits) && info.recent_commits.length > 0 && (
-        <details style={{ marginTop: '.25rem' }}>
-          <summary style={{ cursor: 'pointer', fontSize: '.84rem', color: 'var(--cd-blue-600)' }}>
+        <details className="u-mt-25">
+          <summary className="u-cursor-pointer u-fs-84 u-text-blue-600">
             Recent GitHub Commits ({info.repo})
           </summary>
-          <ul style={{ margin: '.4rem 0 0 1.1rem', padding: 0, fontSize: '.82rem', lineHeight: 1.55 }}>
+          <ul className="u-m-p4rem-0-0-1p1rem u-p-0 u-fs-82 u-leading-1p55">
             {info.recent_commits.map((c) => (
               <li key={c.full_sha}>
                 <code>{c.sha}</code> — {c.message}
@@ -68,7 +68,7 @@ export default function UpdateDetails({ info }) {
       )}
 
       {!info.upgrade_supported && (
-        <div className="muted" style={{ fontSize: '.8rem', marginTop: '.25rem' }}>
+        <div className="muted u-fs-80 u-mt-25">
           In-app 1-click upgrade activates automatically on VPS deployments installed via <code>scripts/install-vps.sh</code>.
         </div>
       )}

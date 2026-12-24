@@ -20,20 +20,20 @@ import React from 'react';
 export default function HeroField({ images }) {
   const { hasHero, heroVer, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
   return (
-  <div className="field" style={{ marginBottom: '1.1rem' }}>
+  <div className="field u-mb-110">
     <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
-    <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+    <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
       {hasHero && !heroLoadErr && (
         <img
           id="pref-hero-preview"
           alt="Public Portal Hero Banner"
           src={`/api/branding/hero?t=${heroVer}`}
           onError={() => setHeroLoadErr(true)}
-          style={{ maxHeight: '90px', maxWidth: '280px', objectFit: 'cover', border: '1px solid var(--cd-steel-line-strong)', borderRadius: '6px' }}
+          className="u-maxh-90px u-maxw-280px u-object-fit-cover u-border-1px-solid-steel-line-strong u-radius-6px"
         />
       )}
       {hasHero && heroLoadErr && (
-        <span className="muted" role="status" style={{ fontSize: '.84rem' }}>
+        <span className="muted u-fs-84" role="status">
           Hero banner image unavailable — upload a replacement or remove.
         </span>
       )}
@@ -41,7 +41,7 @@ export default function HeroField({ images }) {
         id="pref-hero-file"
         type="file"
         accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
-        style={{ width: 'auto' }}
+        className="u-w-auto"
         onChange={async (e) => {
           const f = e.target.files?.[0];
           await uploadHeroFile(f);
@@ -54,7 +54,7 @@ export default function HeroField({ images }) {
         </button>
       )}
     </div>
-    <div className="muted" style={{ fontSize: '.78rem', marginTop: '.25rem' }}>
+    <div className="muted u-fs-78 u-mt-25">
       Recommended: wide landscape image (1600×500px or larger, WebP/JPEG/PNG, up to 10 MB).
     </div>
   </div>

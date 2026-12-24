@@ -22,9 +22,9 @@ export default function AccessSummary({ role, extra, typePermissions, catalog })
   const can = catalog.filter(p => held.has(p.key));
   if (!typePermissions[role] || can.length === 0) return null;
   return (
-    <div style={{ fontSize: '.86rem', margin: '.5rem 0' }} aria-live="polite">
+    <div className="u-fs-86 u-m-p5rem-0" aria-live="polite">
       <strong>This person will be able to:</strong>
-      <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+      <ul className="u-m-p25rem-0-0 u-pl-120">
         {can.map(p => <li key={p.key}>{p.label}</li>)}
       </ul>
     </div>
