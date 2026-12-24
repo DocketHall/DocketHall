@@ -47,7 +47,7 @@ from ..permits.parcels import save_parcel
 from ..permits.sold_permits import refuse_if_sold_by_module
 from ..permits.status_changes import apply_permit_status_change, notify_permit_status_change
 from ..registry import is_feature_enabled
-from ..rows import Row, returned_row
+from ..rows import Row
 from ..tool_call import ToolCall, ToolResult
 from ..tool_helpers import (
     date_arg,
@@ -207,7 +207,7 @@ def push_permit_to_agenda_tool(call: ToolCall) -> ToolResult:
     err = check_agenda_mutable(conn, ag_id, user)
     if err:
         return {"ok": False, "error": err}, None
-    next_pos = returned_row(conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)))[0]
+    next_pos = agenda_queries.last_item_position(conn, ag_id) + 1
     title = f"{pnum}: {p['permit_type_name']} — {p['property_address']}"
     desc = f"Applicant: {p['applicant_name'] or 'N/A'}\nProperty: {p['property_address'] or 'N/A'}"
     values = {"section": sec, "title": title, "description": desc}
