@@ -40,10 +40,12 @@ export function InlineEditable({
   const inputRef = useRef(null);
   const triggerRef = useRef(null);
   const doneRef = useRef(false);
+  const takeFocusRef = useRef(true);
+  const [refused, setRefused] = useState(false);
   const showToast = useToast();
 
   useEffect(() => {
-    if (editing && inputRef.current) {
+    if (editing && takeFocusRef.current && inputRef.current) {
       inputRef.current.focus();
       if (!multiline) inputRef.current.select();
     }
@@ -56,7 +58,19 @@ export function InlineEditable({
   const startEdit = (e) => {
     e?.stopPropagation?.();
     doneRef.current = false;
+    takeFocusRef.current = true;
+    setRefused(false);
     setDraft(value || '');
+    setEditing(true);
+  };
+
+  /** Open again with what was typed. Someone who has moved on to another control is left there. */
+  const reopen = (text) => {
+    const at = document.activeElement;
+    takeFocusRef.current = !at || at === document.body || at === triggerRef.current;
+    doneRef.current = false;
+    setDraft(text);
+    setRefused(true);
     setEditing(true);
   };
 
@@ -79,6 +93,7 @@ export function InlineEditable({
       await onSave(next);
     } catch (err) {
       showToast(err.message, 'error');
+      reopen(next);
     }
   };
 
@@ -89,6 +104,7 @@ export function InlineEditable({
       ref: inputRef,
       value: draft,
       'aria-label': labelText,
+      'aria-invalid': refused || undefined,
       onChange: (e) => setDraft(e.target.value),
       onBlur: commit,
       onClick: (e) => e.stopPropagation(),

@@ -241,13 +241,16 @@ describe('the users directory', () => {
     expect(within(row(pat.username)).getByText('Unverified')).toBeInTheDocument();
   });
 
-  it('reports a refused email change and keeps the old address', async () => {
+  it('reports a refused email change, keeps what was typed, and goes back to the old address on Escape', async () => {
     await openUsers([adminRow, pat], { 'PATCH /api/users/2': new Error('Email address is already registered') });
     fireEvent.click(screen.getByRole('button', { name: `${pat.email}. Click to edit email for ${pat.username}` }));
     const email = screen.getByLabelText(`Email for ${pat.username}`);
     fireEvent.change(email, { target: { value: 'sam@oakridge.example' } });
     fireEvent.keyDown(email, { key: 'Enter' });
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Email address is already registered', 'error'));
+    const again = await screen.findByLabelText(`Email for ${pat.username}`);
+    expect(again).toHaveValue('sam@oakridge.example');
+    fireEvent.keyDown(again, { key: 'Escape' });
     expect(screen.getByRole('button', { name: `${pat.email}. Click to edit email for ${pat.username}` })).toBeInTheDocument();
   });
 
