@@ -18,16 +18,23 @@
 from __future__ import annotations
 
 import io
+import re
 import unittest
 import uuid
 from unittest.mock import MagicMock
 
+import pymupdf
+import pytest
+from app.db import pool
 from app.pdf_accessibility.companions import (
     _clean_companion_body_html,
     _render_companion_html_page,
     check_pdf_publish_policy,
+    enforce_document_upload_policy,
+    enforce_pdf_upload_policy,
     mark_companion_stale_if_changed,
 )
+from fastapi import HTTPException
 
 from tests.support.rows import row
 
@@ -119,6 +126,33 @@ def test_blog_cover_description(admin_client, anon_client):
     assert public["image_alt"] == "Fair on 3 May"
     changed = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"image_decorative": True}).json()
     assert changed["image_alt"] == "" and changed["image_decorative"] is True
+
+
+OVERRIDABLE = re.compile(r"accessibility (policy|checks)|\boverride\b", re.I)  # as in web/src/core/usePdfUpload.js
+JARGON = re.compile(r"MarkInfo|StructTreeRoot|/Lang|WCAG|override_reason|Strict", re.I)
+
+
+@pytest.mark.parametrize("role, next_step", [("admin", "give a reason"), ("clerk", "ask an administrator")])
+def test_a_refused_pdf_says_what_is_wrong_and_what_to_do(admin_client, role, next_step):
+    raw = pymupdf.open()
+    raw.new_page().insert_text((60, 80), "Water rates for the coming year.")
+    picture = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 60, 80))
+    picture.clear_with(200)
+    page = raw.new_page()
+    page.insert_image(page.rect, pixmap=picture)
+    with pool.connection() as conn, pytest.raises(HTTPException) as refused:
+        conn.execute("UPDATE pdf_accessibility_settings SET publish_policy = 'strict' WHERE id = 1")
+        enforce_pdf_upload_policy(conn, {"role": role, "username": role}, "notice", 0, raw.tobytes(), filename="rates.pdf")
+    text = refused.value.detail
+    assert refused.value.status_code == 422 and next_step in text
+    assert "no tags" in text and "which language" in text and "See page 2." in text
+    assert OVERRIDABLE.search(text) and not JARGON.search(text)
+
+
+def test_an_old_file_type_is_refused_without_offering_an_override(admin_client):
+    with pool.connection() as conn, pytest.raises(HTTPException) as refused:
+        enforce_document_upload_policy(conn, {"role": "admin"}, "record", 0, b"x", filename="fees.xls")
+    assert ".xlsx" in refused.value.detail and not OVERRIDABLE.search(refused.value.detail)
 
 
 class PublishingPolicyTests(unittest.TestCase):

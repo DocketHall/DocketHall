@@ -176,25 +176,47 @@ def check_pdf_publish_policy(
     clean_override = (override_reason if isinstance(override_reason, str) else "").strip()
     if user.get("role") == "admin" and len(clean_override) >= 5:
         return {"allowed": True, "policy": policy, "reason": "admin_override", "override_reason": clean_override}
-    if user.get("role") == "admin":
-        return {
-            "allowed": False,
-            "policy": policy,
-            "reason": (
-                "Strict PDF accessibility policy blocks publishing untagged or failing PDFs. "
-                "Fix the source file and export it again, or publish the content as a web page. "
-                "An approval or archive exemption counts only for the exact file it was given for. "
-                "You can also provide an admin override_reason (at least 5 characters), which is recorded in the audit log."
-            ),
-        }
-    return {
-        "allowed": False,
-        "policy": policy,
-        "reason": (
-            "Strict PDF accessibility policy requires a tagged PDF that passes the automatic checks. "
-            "An approved web version or archive exemption counts only for the exact file it was given for."
-        ),
-    }
+    return {"allowed": False, "policy": policy, "reason": "failed_checks"}
+
+
+# What each automatic check means to the person holding the file, and how to correct it, by the check's id.
+_PROBLEMS = {
+    "encryption": "It is locked with a password or encryption. Save a copy without it.",
+    "title": "It has no title of its own. Set one in the document properties.",
+    "language": "It does not say which language it is in. Set the document language.",
+    "tagged": "It has no tags, the hidden structure that gives a screen reader the headings, lists and reading order. "
+              "Export it again as a tagged PDF.",
+    "tag_content": "Some of its text or pictures are outside the tags, so a screen reader skips them. Export it again as a tagged PDF.",
+    "text": "One or more pages have no text that can be read. They may be scans. Use the original document instead.",
+    "alt_text": "Some pictures have no description. Add alternative text to each one.",
+    "table_headers": "Some tables have no header row. Mark the first row of each table as a header row.",
+    "headings": "It has no headings, or a slide has no title. Use heading styles in a document and a title on each slide.",
+    "forms": "Some form fields have no label. Add a label to each field.",
+    "read": "It could not be opened. Save it again in the original program.",
+}
+
+
+def _problem(check: dict[str, str]) -> str:
+    """One failed check in plain words, with the page numbers its detail gives."""
+    pages = re.search(r"page\(s\) (\d[\d, -]*)", check["detail"], re.I)
+    text = _PROBLEMS.get(check["id"]) or check["detail"]
+    return f"{text} See page {pages.group(1).strip()}." if pages else text
+
+
+def _upload_refusal(report: dict[str, Any], user: dict) -> str:
+    """Why a file was not accepted and what to do next, for the person who uploaded it.
+
+    An administrator may accept the file anyway. The upload screens recognize that by the words "accessibility checks"
+    (web/src/core/usePdfUpload.js), so a refusal that nobody may override must not use them.
+    """
+    problems = [_problem(c) for c in report["checks"] if c["status"] == "fail"]
+    return " ".join([
+        "This file was not accepted, because it did not pass the accessibility checks and some residents could not read it.",
+        *dict.fromkeys(problems),
+        "Correct it in the program that made it and upload it again, or publish the content as a web page.",
+        "If it must go out as it is, give a reason of at least 5 characters. The reason is kept in the audit log."
+        if user.get("role") == "admin" else "If it must go out as it is, ask an administrator to upload it.",
+    ])
 
 
 def enforce_pdf_upload_policy(
@@ -221,9 +243,7 @@ def enforce_pdf_upload_policy(
         source_sha256=hashlib.sha256(pdf_bytes).hexdigest(),
     )
     if not res["allowed"]:
-        failed = [c.get("label") or c.get("id") for c in report.get("checks", []) if c.get("status") == "fail"]
-        summary = f" Failed checks: {', '.join(failed)}." if failed else ""
-        raise HTTPException(status_code=422, detail=f"{res['reason']}{summary}")
+        raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
     if res.get("reason") == "admin_override":
         record_audit(
             user.get("username", "admin"),
@@ -252,7 +272,7 @@ def enforce_document_upload_policy(
     if ext in (".doc", ".xls", ".ppt"):
         raise HTTPException(
             status_code=422,
-            detail=f"Old {ext} files cannot be checked for accessibility. Save it as {ext}x, or publish the content as a web page.",
+            detail=f"This is an old type of file ({ext}), which cannot be checked. Save it as {ext}x and upload it again, or publish the content as a web page.",
         )
     if ext not in OFFICE_EXTENSIONS:
         return None
@@ -264,15 +284,7 @@ def enforce_document_upload_policy(
         source_sha256=hashlib.sha256(raw).hexdigest(),
     )
     if not res["allowed"]:
-        failed = "; ".join(c["detail"] for c in report["checks"] if c["status"] == "fail")
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"This document does not pass the accessibility checks: {failed} "
-                "Fix it in the original program and upload it again, or publish the content as a web page."
-                + (" An admin can override with a reason." if user.get("role") == "admin" else "")
-            ),
-        )
+        raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
     if res.get("reason") == "admin_override":
         record_audit(
             user.get("username", "admin"),
