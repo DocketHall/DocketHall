@@ -36,7 +36,7 @@ Have your fee schedule, the documents you require and your review order ready. U
 
 - Active categories and items appear to applicants.
 - New submissions get the review steps and any upfront fee you set up.
-- With **Fixed Instant** and **Auto-issue on payment**, a paid application can be issued with no one touching it. It is held for staff when something else blocks issuance, such as an unfinished review step you set up.
+- With **Fixed Instant** and **Auto-issue on payment**, a paid application can be issued with no one touching it. It is held for staff when something else blocks issuance, such as an unfinished review step you set up or a required document that is missing. The payment is recorded, the applicant is emailed about missing documents, and staff issue the permit once they arrive.
 
 ## How to undo it
 

@@ -24,7 +24,9 @@ export default function PermitAlerts({ permit, tab, setTab }) {
     <>
       {(permit.missing_documents || []).length > 0 && ['draft', 'submitted', 'under_review', 'needs_info', 'approved'].includes(permit.status) && (
         <div className="between notice warning">
-          <span><strong>Missing documents:</strong> {permit.missing_documents.join(', ')}</span>
+          <span><strong>Missing documents:</strong> {permit.missing_documents.join(', ')}
+            {permit.payment_status === 'paid' && permit.status !== 'draft' && '. The payment was received, but the permit is not issued until city staff have these.'}
+          </span>
           {tab !== 'documents' && <button type="button" className="btn sm" onClick={() => setTab('documents')}>Go to Documents</button>}
         </div>
       )}

@@ -31,6 +31,8 @@ You can also select **Pay Online** beside the permit on [**My Account**](/app/my
 
 After an online card payment you return to the site and see a confirmation. A payment made on another site, or in person, shows after city staff record it.
 
+If **Missing documents:** is shown on the permit, it is not issued on payment alone. Add the documents, and city staff will issue it.
+
 ## How to undo it
 
 You cannot reverse a payment here. Contact City Hall about refunds.
