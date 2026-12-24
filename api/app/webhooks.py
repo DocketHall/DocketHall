@@ -43,7 +43,7 @@ router = APIRouter()
 
 TABLES = """
 CREATE TABLE outbound_webhooks (
-    id         SERIAL PRIMARY KEY,
+    id         BIGSERIAL PRIMARY KEY,
     name       TEXT NOT NULL,
     target_url TEXT NOT NULL,
     secret     TEXT NOT NULL DEFAULT '',
@@ -55,8 +55,8 @@ CREATE TABLE outbound_webhooks (
 );
 
 CREATE TABLE outbound_webhook_deliveries (
-    id            SERIAL PRIMARY KEY,
-    webhook_id    INTEGER NOT NULL REFERENCES outbound_webhooks(id) ON DELETE CASCADE,
+    id            BIGSERIAL PRIMARY KEY,
+    webhook_id    BIGINT NOT NULL REFERENCES outbound_webhooks(id) ON DELETE CASCADE,
     event_type    TEXT NOT NULL,
     payload       JSONB NOT NULL DEFAULT '{}'::jsonb,
     status_code   INTEGER,

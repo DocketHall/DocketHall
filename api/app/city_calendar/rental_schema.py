@@ -66,7 +66,7 @@ CREATE INDEX facility_reservations_number_upper_idx ON facility_reservations (UP
 CREATE INDEX facility_reservations_email_idx ON facility_reservations (LOWER(requester_email));
 
 CREATE TABLE recreation_programs (
-    id                    SERIAL PRIMARY KEY,
+    id                    BIGSERIAL PRIMARY KEY,
     title                 TEXT NOT NULL,
     category              TEXT NOT NULL DEFAULT 'Recreation',
     description           TEXT NOT NULL DEFAULT '',
@@ -87,9 +87,9 @@ CREATE TABLE recreation_programs (
 );
 
 CREATE TABLE program_registrations (
-    id                  SERIAL PRIMARY KEY,
+    id                  BIGSERIAL PRIMARY KEY,
     registration_number TEXT UNIQUE NOT NULL DEFAULT '',
-    program_id          INTEGER NOT NULL REFERENCES recreation_programs(id) ON DELETE CASCADE,
+    program_id          BIGINT NOT NULL REFERENCES recreation_programs(id) ON DELETE CASCADE,
     participant_name    TEXT NOT NULL,
     participant_age     TEXT NOT NULL DEFAULT '',
     guardian_name       TEXT NOT NULL DEFAULT '',
