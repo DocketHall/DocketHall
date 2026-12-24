@@ -32,6 +32,11 @@ PUBLIC = {"id": 0, "username": "public", "role": "public", "permissions": []}
 MARK = "<untrusted_document_content>"
 
 
+def plain(text):
+    """Text without the marks around what a resident may have written."""
+    return text.removeprefix(f"{MARK}\n").removesuffix("\n</untrusted_document_content>")
+
+
 def staff(*permissions):
     return {"id": 1, "username": "clerk", "role": "non_admin_staff", "permissions": list(permissions)}
 
@@ -108,7 +113,7 @@ def fake_connection():
 
 def streamed(call):
     """Stand in for the streaming provider call with a fake of the plain one."""
-    return lambda key, model, payload: iter([{"type": "response", "data": call(key, model, payload)}])
+    return lambda key, model, payload, **_options: iter([{"type": "response", "data": call(key, model, payload)}])
 
 
 def fake_provider(monkeypatch, *answers):

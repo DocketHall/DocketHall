@@ -15,6 +15,8 @@
 
 """The tables of the AI assistant."""
 
+from ..migrations import Migration
+
 TABLES = """
 CREATE TABLE ai_daily_usage (
     usage_date         DATE PRIMARY KEY,
@@ -31,3 +33,11 @@ CREATE TABLE ai_consumed_confirm_tokens (
 );
 CREATE INDEX ai_consumed_confirm_tokens_exp_idx ON ai_consumed_confirm_tokens (expires_at);
 """
+
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        "0001",
+        "what residents' questions cost",
+        "ALTER TABLE ai_daily_usage ADD COLUMN public_cost_usd DOUBLE PRECISION NOT NULL DEFAULT 0",
+    ),
+)

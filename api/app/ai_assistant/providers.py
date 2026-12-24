@@ -47,6 +47,8 @@ DEMO_GEMINI_MODEL = "gemini-3.5-flash-lite"
 META_AI_API_URL = env_settings.meta_ai_api_url or "https://api.meta.ai/v1/chat/completions"
 DEFAULT_DAILY_SPEND_LIMIT_USD = 1.00
 DEMO_DAILY_SPEND_LIMIT_USD = 1.00
+# How much of the daily limit residents' questions may use. The rest is kept for staff.
+PUBLIC_BUDGET_SHARE = 0.5
 _ALLOWED_MODELS = (
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
@@ -167,19 +169,27 @@ def get_today_usage() -> tuple[float, int]:
     return float(row["estimated_cost_usd"] or 0.0), int(row["request_count"] or 0)
 
 
-def record_token_usage(model: str, p_tok: int, c_tok: int, min_cost_usd: float = 0.0) -> None:
+def get_today_public_spend() -> float:
+    """What residents' questions have cost today (UTC). It is part of ``get_today_usage``."""
+    with pool.connection() as conn:
+        row = conn.execute("SELECT public_cost_usd FROM ai_daily_usage WHERE usage_date = CURRENT_DATE").fetchone()
+    return float(row["public_cost_usd"]) if row else 0.0
+
+
+def record_token_usage(model: str, p_tok: int, c_tok: int, min_cost_usd: float = 0.0, public: bool = False) -> None:
     cost = max(min_cost_usd, estimate_call_cost_usd(model, p_tok, c_tok))
     with pool.connection() as conn:
         conn.execute(
-            "INSERT INTO ai_daily_usage (usage_date, prompt_tokens, output_tokens, request_count, estimated_cost_usd, updated_at) "
-            "VALUES (CURRENT_DATE, %s, %s, 1, %s, now()) "
+            "INSERT INTO ai_daily_usage (usage_date, prompt_tokens, output_tokens, request_count, estimated_cost_usd, public_cost_usd, updated_at) "
+            "VALUES (CURRENT_DATE, %s, %s, 1, %s, %s, now()) "
             "ON CONFLICT (usage_date) DO UPDATE SET "
             "prompt_tokens = ai_daily_usage.prompt_tokens + EXCLUDED.prompt_tokens, "
             "output_tokens = ai_daily_usage.output_tokens + EXCLUDED.output_tokens, "
             "request_count = ai_daily_usage.request_count + 1, "
             "estimated_cost_usd = ai_daily_usage.estimated_cost_usd + EXCLUDED.estimated_cost_usd, "
+            "public_cost_usd = ai_daily_usage.public_cost_usd + EXCLUDED.public_cost_usd, "
             "updated_at = now()",
-            (p_tok, c_tok, cost),
+            (p_tok, c_tok, cost, cost if public else 0.0),
         )
 
 
@@ -213,7 +223,7 @@ def record_gemini_usage(model: str, resp: dict) -> None:
 
 
 @contextmanager
-def _metered_call(model: str):
+def _metered_call(model: str, public: bool = False):
     """Count one provider call against the daily limit exactly once, however it ends.
 
     A call that ends early (error, timeout, reader gone) or reports no usage may still be billed,
@@ -227,11 +237,12 @@ def _metered_call(model: str):
         if not meter.refused:
             p_tok, c_tok = meter.tokens or (0, 0)
             complete = meter.finished and meter.tokens is not None
-            record_token_usage(model, p_tok, c_tok, 0.0 if complete else _estimate_reserve_usd(model))
+            record_token_usage(model, p_tok, c_tok, 0.0 if complete else _estimate_reserve_usd(model), public)
 
 
 _BUDGET_LOCK = threading.Lock()
 _INFLIGHT_RESERVED_USD: dict[str, float] = {}
+_INFLIGHT_PUBLIC_USD: dict[str, float] = {}  # the part of it for residents' questions
 _RESERVE_ESTIMATE_USD = 0.01
 
 
@@ -260,8 +271,16 @@ def enforce_daily_budget() -> None:
         )
 
 
+def _release_reserved(held: dict[str, float], tkey: str, amount: float) -> None:
+    left = max(0.0, held.get(tkey, 0.0) - amount)
+    if left <= 0.0:
+        held.pop(tkey, None)
+    else:
+        held[tkey] = left
+
+
 @contextmanager
-def _reserve_daily_budget(enforce: bool):
+def _reserve_daily_budget(enforce: bool, public: bool = False):
     if not enforce:
         yield
         return
@@ -270,6 +289,7 @@ def _reserve_daily_budget(enforce: bool):
         yield
         return
     spent, _ = get_today_usage()
+    public_spent = get_today_public_spend() if public else 0.0
     tkey = _inflight_tenant_key()
     reserved = 0.0
     reserve_amt = _estimate_reserve_usd(model)
@@ -280,6 +300,11 @@ def _reserve_daily_budget(enforce: bool):
                 status_code=429,
                 detail=f"Daily AI spend limit (${limit:.2f}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
             )
+        if public:
+            public_inflight = _INFLIGHT_PUBLIC_USD.get(tkey, 0.0)
+            if public_spent + public_inflight >= limit * PUBLIC_BUDGET_SHARE:
+                raise HTTPException(status_code=429, detail="The public assistant's share of the daily AI spend limit is used up.")
+            _INFLIGHT_PUBLIC_USD[tkey] = public_inflight + reserve_amt
         reserved = reserve_amt
         _INFLIGHT_RESERVED_USD[tkey] = cur_inflight + reserved
     try:
@@ -287,11 +312,9 @@ def _reserve_daily_budget(enforce: bool):
     finally:
         if reserved:
             with _BUDGET_LOCK:
-                rem = max(0.0, _INFLIGHT_RESERVED_USD.get(tkey, 0.0) - reserved)
-                if rem <= 0.0:
-                    _INFLIGHT_RESERVED_USD.pop(tkey, None)
-                else:
-                    _INFLIGHT_RESERVED_USD[tkey] = rem
+                _release_reserved(_INFLIGHT_RESERVED_USD, tkey, reserved)
+                if public:
+                    _release_reserved(_INFLIGHT_PUBLIC_USD, tkey, reserved)
 
 
 def lowercase_schema_types(schema: Any) -> Any:
@@ -399,7 +422,7 @@ def _open_provider(req: urllib.request.Request, meter: _UsageMeter):
         raise
 
 
-def call_meta(api_key: str, model: str, payload: dict) -> dict:
+def call_meta(api_key: str, model: str, payload: dict, public: bool = False) -> dict:
     oa_payload = gemini_payload_to_openai(model, payload)
     req = urllib.request.Request(
         META_AI_API_URL,
@@ -408,7 +431,7 @@ def call_meta(api_key: str, model: str, payload: dict) -> dict:
         method="POST",
     )
     try:
-        with _metered_call(model) as meter, _open_provider(req, meter) as resp:
+        with _metered_call(model, public) as meter, _open_provider(req, meter) as resp:
             body_bytes = resp.read(_MAX_UPSTREAM_JSON_BYTES + 1)
             if len(body_bytes) > _MAX_UPSTREAM_JSON_BYTES:
                 raise ValueError("AI provider response exceeded size limit")
@@ -429,14 +452,14 @@ def call_meta(api_key: str, model: str, payload: dict) -> dict:
         raise HTTPException(status_code=502, detail="AI provider request failed") from exc
 
 
-def call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True) -> dict:
-    with _reserve_daily_budget(enforce_budget):
-        return _call_gemini_inner(api_key, model, payload)
+def call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True, public: bool = False) -> dict:
+    with _reserve_daily_budget(enforce_budget, public):
+        return _call_gemini_inner(api_key, model, payload, public)
 
 
-def _call_gemini_inner(api_key: str, model: str, payload: dict) -> dict:
+def _call_gemini_inner(api_key: str, model: str, payload: dict, public: bool) -> dict:
     if is_muse_model(model):
-        return call_meta(api_key, model, payload)
+        return call_meta(api_key, model, payload, public)
     safe_model = urllib.parse.quote(model, safe=".-")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{safe_model}:generateContent"
     req = urllib.request.Request(
@@ -446,7 +469,7 @@ def _call_gemini_inner(api_key: str, model: str, payload: dict) -> dict:
         method="POST",
     )
     try:
-        with _metered_call(model) as meter, _open_provider(req, meter) as resp:
+        with _metered_call(model, public) as meter, _open_provider(req, meter) as resp:
             body_bytes = resp.read(_MAX_UPSTREAM_JSON_BYTES + 1)
             if len(body_bytes) > _MAX_UPSTREAM_JSON_BYTES:
                 raise ValueError("AI provider response exceeded size limit")
@@ -511,7 +534,7 @@ def _iter_sse_json(resp):  # noqa: C901, PLR0912
                 yield json.loads(joined)
 
 
-def _stream_meta(api_key: str, model: str, payload: dict):  # noqa: C901, PLR0912
+def _stream_meta(api_key: str, model: str, payload: dict, public: bool = False):  # noqa: C901, PLR0912
     """Stream OpenAI-compatible Meta Muse chat completions, yielding text deltas and final Gemini-shaped response."""
     oa_payload = gemini_payload_to_openai(model, payload)
     oa_payload["stream"] = True
@@ -525,7 +548,7 @@ def _stream_meta(api_key: str, model: str, payload: dict):  # noqa: C901, PLR091
     text_chunks: list[str] = []
     tc_map: dict[int, dict[str, str]] = {}
     try:
-        with _metered_call(model) as meter, _open_provider(req, meter) as resp:
+        with _metered_call(model, public) as meter, _open_provider(req, meter) as resp:
             for chunk in _iter_sse_json(resp):
                 meter.note_openai(chunk)
                 for choice in chunk.get("choices") or []:
@@ -573,15 +596,15 @@ def _stream_meta(api_key: str, model: str, payload: dict):  # noqa: C901, PLR091
     yield {"type": "response", "data": {"candidates": [{"content": {"parts": parts}}]}}
 
 
-def stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True):
+def stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True, public: bool = False):
     """Stream text deltas from Gemini or Meta Muse and yield the final Gemini-shaped response."""
-    with _reserve_daily_budget(enforce_budget):
-        yield from _stream_gemini_or_meta_inner(api_key, model, payload)
+    with _reserve_daily_budget(enforce_budget, public):
+        yield from _stream_gemini_or_meta_inner(api_key, model, payload, public)
 
 
-def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict):  # noqa: C901
+def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict, public: bool):  # noqa: C901
     if is_muse_model(model):
-        yield from _stream_meta(api_key, model, payload)
+        yield from _stream_meta(api_key, model, payload, public)
         return
     safe_model = urllib.parse.quote(model, safe=".-")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{safe_model}:streamGenerateContent?alt=sse"
@@ -594,7 +617,7 @@ def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict):  # no
     parts_acc: list[dict[str, Any]] = []
     text_buf: list[str] = []
     try:
-        with _metered_call(model) as meter, _open_provider(req, meter) as resp:
+        with _metered_call(model, public) as meter, _open_provider(req, meter) as resp:
             for chunk in _iter_sse_json(resp):
                 meter.note_gemini(chunk)
                 cands = chunk.get("candidates") or []

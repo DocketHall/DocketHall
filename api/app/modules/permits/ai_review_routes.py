@@ -64,5 +64,6 @@ async def evaluate_permit_ai(
     check = ai_reviews.CHECKS[body.check_type]
     if not is_feature_enabled(ASSISTANT, check.feature):
         raise HTTPException(status_code=403, detail=f"{check.name} is disabled in Modules -> Ask City Hall (AI).")
+    staff_reports.check_staff_question_limit(user)
     with staff_reports.place_for_staff():
         return await run_in_threadpool(_evaluate, permit_id, body.check_type, user)

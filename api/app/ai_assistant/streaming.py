@@ -20,7 +20,8 @@ import logging
 import queue
 import threading
 import time
-from collections.abc import AsyncIterator
+from collections import Counter
+from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import HTTPException
@@ -33,11 +34,39 @@ from .conversation import run_command
 logger = logging.getLogger(__name__)
 
 PUBLIC_BUSY = "The assistant is not available right now. Please try again later, or contact City Hall."
+
+
+class Places:
+    """How many conversations run at once. One city gets only some of the places, so that it cannot keep the others out."""
+
+    def __init__(self, total: int, a_city: int) -> None:
+        self.total = total
+        self.a_city = a_city
+        self._lock = threading.Lock()
+        self._taken: Counter[str] = Counter()
+
+    def take(self) -> Callable[[], None] | None:
+        """Take a place for the current city. Returns what gives it back, or None when there is none."""
+        city = get_current_tenant_slug()
+        with self._lock:
+            if self._taken.total() >= self.total or self._taken[city] >= self.a_city:
+                return None
+            self._taken[city] += 1
+
+        def give_back() -> None:
+            with self._lock:
+                self._taken[city] -= 1
+                if not self._taken[city]:
+                    del self._taken[city]
+
+        return give_back
+
+
 # Residents and staff have separate places, so neither can keep the other out.
-PUBLIC_PLACES = threading.Semaphore(4)
-STAFF_PLACES = threading.Semaphore(8)
+PUBLIC_PLACES = Places(8, a_city=4)
+STAFF_PLACES = Places(16, a_city=8)
 MAX_WAITING_EVENTS = 256
-_EXECUTOR = ThreadPoolExecutor(max_workers=16, thread_name_prefix="ai-stream")
+_EXECUTOR = ThreadPoolExecutor(max_workers=PUBLIC_PLACES.total + STAFF_PLACES.total, thread_name_prefix="ai-stream")
 
 
 class _Events:
@@ -87,8 +116,8 @@ def _converse(events: _Events, city: tuple[str, str], asked: tuple, *, public_mo
 
 
 def stream_answer(prompt: str, history: list[dict], user: dict, page_context: dict | None, *, public_mode: bool = False) -> StreamingResponse:
-    places = PUBLIC_PLACES if public_mode else STAFF_PLACES
-    if not places.acquire(blocking=False):
+    give_back = (PUBLIC_PLACES if public_mode else STAFF_PLACES).take()
+    if not give_back:
         raise HTTPException(status_code=429, detail="Too many concurrent AI streams. Please try again shortly.")
 
     events = _Events()
@@ -99,12 +128,12 @@ def stream_answer(prompt: str, history: list[dict], user: dict, page_context: di
             _converse(events, city, (prompt, history, user, page_context), public_mode=public_mode)
         finally:
             events.end()
-            places.release()
+            give_back()
 
     try:
         _EXECUTOR.submit(work)
     except Exception:
-        places.release()
+        give_back()
         raise
     return StreamingResponse(
         events.as_sent(),

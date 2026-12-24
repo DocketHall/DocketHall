@@ -21,7 +21,7 @@ import pytest
 
 from app.ai_assistant import conversation, provider_settings
 from app.ai_assistant import providers as ai_providers
-from tests.support.assistant import command, streamed
+from tests.support.assistant import command, plain, streamed
 
 
 def test_ai_blog_notice_page_publish_without_duplication(admin_client):
@@ -542,7 +542,7 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
 
     captured = []
 
-    def _fake_meta(api_key, model, payload):
+    def _fake_meta(api_key, model, payload, *_options):
         captured.append((api_key, model, payload))
         return {"candidates": [{"content": {"parts": [{"text": "OK from Muse"}]}}]}
 
@@ -661,9 +661,9 @@ def test_ai_revise_council_submission_updates_without_duplicating(admin_client):
     assert str(sid) in res3["error"]
 
     listed, _ = ai_assistant.execute_tool("list_council_submissions", {"status": "pending", "limit": 25}, user)
-    matches = [s for s in listed["submissions"] if s["title"] == title]
+    matches = [s for s in listed["submissions"] if plain(s["title"]) == title]
     assert len(matches) == 1
-    assert matches[0]["description"] == "Deep, dark, and dangerous pit."
+    assert plain(matches[0]["description"]) == "Deep, dark, and dangerous pit."
 
 
 @pytest.mark.usefixtures("sample_city")

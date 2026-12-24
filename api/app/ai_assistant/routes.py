@@ -26,7 +26,7 @@ from .catalog import PUBLIC_USER
 from .confirmations import run_confirmed_actions
 from .models import AiCommandIn, AiConfirmIn, PublicAiStatusOut
 from .providers import load_gemini_settings
-from .question_limit import check_public_ai_rate_limit
+from .question_limit import check_public_ai_rate_limit, check_staff_question_limit
 from .streaming import stream_answer
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -58,6 +58,7 @@ async def stream_public_ai_command(body: AiCommandIn, request: Request):
 async def stream_ai_command(body: AiCommandIn, user: dict = Depends(require_ai_user)):
     # audit-exempt: conversation.run_command calls record_audit()
     require_ai_module_enabled()
+    check_staff_question_limit(user)
     history = [{"role": h.role, "text": h.text} for h in body.history]
     ctx = body.page_context.model_dump() if body.page_context else None
     return stream_answer(body.prompt.strip(), history, user, ctx)

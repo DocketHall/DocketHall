@@ -25,6 +25,7 @@ import pytest
 from app.ai_assistant import providers as ai_providers
 from tests.support.assistant import command, ADMIN, done, fake_provider, sql
 from tests.support.payments import make_permit
+from tests.support.platform import sign_up
 
 STAFF, PUBLIC_PATH = "/api/ai/command/stream", "/api/ai/public/command/stream"
 COMMANDS = [STAFF, PUBLIC_PATH]
@@ -90,11 +91,67 @@ def test_residents_and_staff_have_separate_limits(admin_client, monkeypatch, bus
     from app.ai_assistant import streaming
 
     fake_provider(monkeypatch, "Hi")
-    monkeypatch.setattr(streaming, busy, threading.Semaphore(0))
+    monkeypatch.setattr(streaming, busy, streaming.Places(0, a_city=0))
     assert [p for p in COMMANDS if ask(admin_client, p).status_code == 429] == refused
     permit = make_permit(admin_client, admin_client)
     res = admin_client.post(f"/api/ai/permits/{permit['id']}/evaluate", json={"check_type": "completeness"})
     assert res.status_code == (429 if busy == "STAFF_PLACES" else 200), res.text
+
+
+def test_residents_cannot_use_up_the_budget_of_the_staff(admin_client, monkeypatch):
+    fake_provider(monkeypatch, "Hi")
+    monkeypatch.setenv("AI_DAILY_SPEND_LIMIT_USD", "1.00")
+    ai_providers.record_token_usage("gemini-3.8-flash", 0, 0, 0.51, True)
+    refused = ask(admin_client, PUBLIC_PATH)
+    assert refused.status_code == 429 and "limit" not in refused.text
+    assert ask(admin_client).status_code == 200
+    ai_providers.record_token_usage("gemini-3.8-flash", 0, 0, 0.51)
+    assert ask(admin_client).status_code == 429
+
+
+def test_only_residents_questions_count_towards_their_share(admin_client, monkeypatch):
+    fake_provider(monkeypatch, "Hi")
+    ask(admin_client)
+    assert ai_providers.get_today_public_spend() == 0 < ai_providers.get_today_usage()[0]
+    staff = ai_providers.get_today_usage()[0]
+    ask(admin_client, PUBLIC_PATH)
+    assert ai_providers.get_today_public_spend() == pytest.approx(ai_providers.get_today_usage()[0] - staff) > 0
+
+
+def test_one_city_cannot_take_every_place():
+    from app.ai_assistant import streaming
+    from app.tenancy import tenant_context
+
+    for places in (streaming.PUBLIC_PLACES, streaming.STAFF_PLACES):
+        with tenant_context("oakridge", "tenant_oakridge"):
+            taken = [places.take() for _ in range(places.total)]
+        assert [bool(t) for t in taken] == [True] * places.a_city + [False] * (places.total - places.a_city)
+        with tenant_context("birch", "tenant_birch"):
+            elsewhere = places.take()
+        assert elsewhere
+        for give_back in filter(None, [*taken, elsewhere]):
+            give_back()
+        with tenant_context("oakridge", "tenant_oakridge"):
+            again = places.take()
+        assert again
+        again()
+
+
+def test_each_member_of_staff_has_a_limit_of_their_own(admin_client, monkeypatch):
+    from app.ai_assistant import question_limit
+    from app.rate_limit import SlidingWindowLimiter
+
+    fake_provider(monkeypatch, "Hi")
+    monkeypatch.setattr(question_limit, "is_rate_limiting_enabled", lambda: True)
+    monkeypatch.setattr(question_limit, "rate_limiter", SlidingWindowLimiter())
+    clerk = sign_up("admin_staff")
+    permit = make_permit(admin_client, admin_client)
+    evaluate = f"/api/ai/permits/{permit['id']}/evaluate"
+    assert {admin_client.post(STAFF, json={"prompt": "Hello there"}).status_code for _ in range(59)} == {200}
+    assert admin_client.post(evaluate, json={"check_type": "completeness"}).status_code == 200
+    for refused in (admin_client.post(STAFF, json={"prompt": "Hello there"}), admin_client.post(evaluate, json={"check_type": "code_check"})):
+        assert refused.status_code == 429 and int(refused.headers["retry-after"]) > 0
+    assert clerk.post(STAFF, json={"prompt": "Hello there"}).status_code == 200
 
 
 @pytest.mark.parametrize("path", COMMANDS)
@@ -103,7 +160,7 @@ def test_a_failed_request_gives_its_place_back(admin_client, monkeypatch, path):
 
     fake_provider(monkeypatch, TimeoutError("slow"))
     for name in ("PUBLIC_PLACES", "STAFF_PLACES"):
-        monkeypatch.setattr(streaming, name, threading.Semaphore(1))
+        monkeypatch.setattr(streaming, name, streaming.Places(1, a_city=1))
     codes = [admin_client.post(path, json={"prompt": "Hello there"}).status_code for _ in range(3)]
     assert codes == [200] * 3
 
