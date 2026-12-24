@@ -39,7 +39,7 @@ Memory peaked at 1,531 of 1,536 MB. That figure includes file cache, which Linux
 What changed: the web server and the API may keep more connections open.
 
 - **More processors do not help.** With twice the processors, 1,500 buyers waited as long as before. The API is one Python process and kept 1.2 to 1.3 processors busy; the database kept 0.4 busy. A faster processor, or less work for each request, would help.
-- **Buyers who share an internet address can now reserve.** With 300 buyers behind 10 addresses, as in an office or on some mobile networks, 34 reserved a spot before and 272 do now. One reservation is three requests, and all of them used to count toward one limit for each address. Now new holds have a limit of 60 in 5 minutes, and the steps that follow count apart. The other 28 buyers reached that limit, because a try for a spot that was just taken counts too. Paying by card was not measured; it has a limit of 20 checkouts a minute for each address.
+- **Buyers who share an internet address can now reserve.** With 300 buyers behind 10 addresses, as in an office or on some mobile networks, 34 reserved a spot before and 272 do now. One reservation is three requests, and all of them used to count toward one limit for each address. Now new holds have a limit of 60 in 5 minutes, and the steps that follow count apart. The other 28 buyers reached that limit, because a try for a spot that was just taken counts too. Since then, a city without a mail server, as in this test, keeps at most 20 spots for each address for buyers who pay later, so more of them would be refused at that step. Paying by card was not measured; it has a limit of 20 checkouts a minute for each address.
 
 ## Not measured
 

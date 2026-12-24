@@ -26,12 +26,13 @@ from typing import Annotated
 import urllib.parse
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import HTMLResponse, Response
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
+from ...confirm_pages import email_link_page
 from ...db import pool
 from ...offers import PermitSales
 from ...paging import Limit, Offset, cut_page
@@ -80,9 +81,9 @@ def public_map(period_id: int, map_id: int):
     "/public/orders", status_code=201, dependencies=_PUBLIC,
     response_model=PublicSpotOrderOut, response_model_exclude_unset=True,
 )
-def hold_spots(body: HoldIn):
+def hold_spots(body: HoldIn, request: Request):
     require_not_demo_mode("Online reservations")
-    return buying.hold_spots(body)
+    return buying.hold_spots(body, request)
 
 
 @router.get(
@@ -151,6 +152,47 @@ def promise_to_pay(order_number: str, request: Request):
     """Keep the spots while the buyer brings or drops off payment. No permit until it arrives."""
     require_not_demo_mode("Online reservations")
     return buying.promise_to_pay(order_number, request)
+
+
+def _spots_in(order: dict) -> str:
+    return f"{order['period']['name']}: " + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in order["bookings"])
+
+
+def _confirm_link_invalid() -> HTMLResponse:
+    return email_link_page(
+        "Confirmation Link Invalid",
+        "This link has expired or was already used. If you still need the spots, choose them again under Reservations & Rentals.",
+        status_code=404,
+    )
+
+
+@router.get("/public/confirm", response_class=HTMLResponse, dependencies=_PUBLIC)
+def confirm_order_page(token: str = Query(..., min_length=8, max_length=128)):
+    order = buying.find_unconfirmed(token)
+    if not order:
+        return _confirm_link_invalid()
+    return email_link_page(
+        "Keep Your Spots",
+        f"Reserve {_spots_in(order)}, and pay ${order['total_cents'] / 100:.2f} by check or in person?",
+        action=buying.confirm_link(token.strip()),
+        button="Keep My Spots",
+    )
+
+
+@router.post("/public/confirm", response_class=HTMLResponse, dependencies=_PUBLIC)
+def confirm_order(request: Request, token: str = Query(..., min_length=8, max_length=128)):
+    require_not_demo_mode("Online reservations")
+    try:
+        order = buying.confirm(token, request)
+    except HTTPException as exc:
+        return email_link_page("Spots Not Reserved", f"{exc.detail}.", status_code=exc.status_code)
+    if not order:
+        return _confirm_link_invalid()
+    return email_link_page(
+        "Spots Reserved",
+        f"{_spots_in(order)}. Pay ${order['total_cents'] / 100:.2f} by {order['pay_by']}, or the spots go back on sale. "
+        f"Your reference number is {order['order_number']}.",
+    )
 
 
 # ------------------------------------------------------------------ staff: layout
@@ -258,6 +300,16 @@ def delete_period(period_id: int, user: dict = Depends(require_permission("calen
     name = periods.delete_period(period_id)
     record_audit(user["username"], "spot_period.deleted", "spot_periods", period_id, name)
     return {"deleted": True}
+
+
+@router.post("/periods/{period_id}/release-unpaid")
+def release_unpaid_orders(period_id: int, user: dict = Depends(require_permission("calendar.manage"))):
+    """Put the spots of every reservation of a period that awaits payment back on sale."""
+    require_not_demo_mode("Releasing reservations")
+    released = staff_orders.release_all_unpaid(period_id)
+    for order_id, number in released:
+        record_audit(user["username"], "spot_order.released", "spot_orders", order_id, number)
+    return {"released": len(released)}
 
 
 # ------------------------------------------------------------------ staff: orders

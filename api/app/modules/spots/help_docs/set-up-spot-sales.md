@@ -17,7 +17,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 ## Before you start
 
 - Know how the spots are laid out and numbered, the price and the dates.
-- For online sales, online payments must be set up.
+- For online sales, set up online payments, or let buyers pay later. To let them pay later, set up outgoing email too, so that buyers confirm their address before their spots are kept.
 
 ## Steps
 

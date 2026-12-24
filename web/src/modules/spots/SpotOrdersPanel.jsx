@@ -109,6 +109,13 @@ export default function SpotOrdersPanel({ maps, periods }) {
 
   const awaiting = orders.filter((o) => o.status === 'awaiting_payment');
 
+  async function releaseAll() {
+    const count = awaiting.length === 1 ? 'the 1 reservation' : `all ${awaiting.length} reservations`;
+    if (await confirmAction(`Release ${count} awaiting payment for ${period.name}? Every spot goes back on sale, and the buyers are not emailed. This cannot be undone.`)) {
+      await run(() => api(`${BASE}/periods/${period.id}/release-unpaid`, { method: 'POST' }), 'Released');
+    }
+  }
+
   const text = (key, label, props = {}) => (
     <div className="field">
       <label htmlFor={`spot-sale-${key}`}>{label}</label>
@@ -208,6 +215,9 @@ export default function SpotOrdersPanel({ maps, periods }) {
       {awaiting.length > 0 && (
         <div className="card">
           <h2>Awaiting payment ({awaiting.length})</h2>
+          <p>
+            <button type="button" className="btn sm danger" disabled={busy} onClick={releaseAll}>Release all unpaid</button>
+          </p>
           <div className="row">
             <div className="field">
               <label htmlFor="spot-received-method">Paid by</label>

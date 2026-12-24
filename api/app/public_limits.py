@@ -54,3 +54,11 @@ def client_key(address: str, purpose: str) -> str:
     )
     message = f"{purpose}:{tenancy.get_current_tenant_slug() or 'default'}:{client_rate_key(address)}"
     return hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+
+
+def visitor_key(request) -> str:
+    """The code to count a visitor's unfinished requests under, or "" when limits are off and nobody is counted.
+
+    Neighbours, an office or a mobile network may share one, so a limit on it must leave room for them.
+    """
+    return client_key(get_client_ip(request), "visitor") if is_rate_limiting_enabled() else ""

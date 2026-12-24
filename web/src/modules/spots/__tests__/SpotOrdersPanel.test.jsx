@@ -284,6 +284,22 @@ describe('reservations awaiting payment', () => {
     expect(await screen.findByRole('button', { name: 'Spot A2, Dock A, open' })).toBeEnabled();
     expect(calls('POST', RELEASE)).toHaveLength(1);
   });
+
+  it('releases everyone who has not paid only after confirming how many', async () => {
+    const ALL = '/api/calendar/spots/periods/8/release-unpaid';
+    const other = { ...unpaid, id: 504, buyer_name: 'Lee Fox', bookings: [booking({ id: 1004, spot_id: 103, spot_label: 'A3', status: 'held', answers: {} })] };
+    const routes = await openPanel([order(), unpaid, other]);
+    mockConfirm.mockResolvedValueOnce(false);
+    press('Release all unpaid');
+    await settle();
+    expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining('Release all 2 reservations awaiting payment for Summer docks?'));
+    expect(writes()).toEqual([]);
+    routes[`POST ${ALL}`] = () => { routes[ORDERS] = [order()]; return { released: 2 }; };
+    press('Release all unpaid');
+    expect(await screen.findByRole('button', { name: 'Spot A2, Dock A, open' })).toBeEnabled();
+    expect(calls('POST', ALL)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Release all unpaid' })).not.toBeInTheDocument();
+  });
 });
 
 describe('changing a reservation', () => {

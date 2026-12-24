@@ -111,6 +111,8 @@ class PublicSpotOrderOut(PublicAnswer):
     details_complete: bool
     buyer_name: str
     pay_by: str
+    # Paying later waits for the buyer to open the link sent to their email address.
+    needs_email_confirmation: bool
     period: SpotPeriodOut
     bookings: list[PublicSpotBookingOut]
 

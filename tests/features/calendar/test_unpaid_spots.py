@@ -1,0 +1,293 @@
+"""Spots that nobody has paid for: how many one buyer may hold, who keeps them for days, and what staff take back."""
+
+import json
+import re
+
+import pytest
+
+from app import rate_limit, stripe_api
+from tests.support.complaints import audits
+from tests.support.integrations import staff, stored
+from tests.support.outbox import mail_settings
+from tests.support.payments import ok, sql, uid
+from tests.support.permits import sign_up
+
+SPOTS = "/api/calendar/spots"
+ORDERS = f"{SPOTS}/public/orders"
+
+
+@pytest.fixture(autouse=True)
+def _card_payments(monkeypatch):
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_spots", "usd"))
+
+
+@pytest.fixture()
+def rack(admin_client):
+    """A period with 80 spots that may be paid for later. Returns its id and the spots' ids."""
+    made = ok(admin_client.post(f"{SPOTS}/maps", json={"name": f"Harbor {uid()}"}), 201)["id"]
+    layout = ok(admin_client.post(f"{SPOTS}/maps/{made}/groups", json={"rows": 8, "cols": 10}), 201)
+    period = ok(admin_client.post(f"{SPOTS}/periods", json={
+        "name": "Season", "sales_open_at": "2020-03-01T08:00", "starts_at": "2031-04-01T00:00", "ends_at": "2031-10-31T23:59",
+        "price_cents": 4000, "map_ids": [made], "pay_later_days": 7}), 201)["id"]
+    return period, [s["id"] for s in layout["groups"][0]["spots"]]
+
+
+@pytest.fixture()
+def mail(monkeypatch):
+    """Working mail. Returns a reader of the (address, subject, body) of what waits to be sent."""
+    from app.crypto import decrypt_secret
+    from app.db import pool
+
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    mail_settings()
+
+    def waiting():
+        with pool.connection() as conn:
+            found = conn.execute("SELECT payload FROM core_outbox WHERE kind = 'email' ORDER BY id").fetchall()
+        return [(m["to"][0], m["subject"], m["body"]) for m in (json.loads(decrypt_secret(r["payload"])) for r in found)]
+
+    return waiting
+
+
+@pytest.fixture()
+def limited(monkeypatch):
+    """Limits on, with nothing counted yet."""
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    rate_limit.rate_limiter.reset()
+    yield
+    rate_limit.rate_limiter.reset()
+
+
+def hold(client, period, spots, email=""):
+    return client.post(ORDERS, json={"period_id": period, "spot_ids": spots, "name": "Pat", "email": email or f"{uid()}@example.com"})
+
+
+def apply(client, order, *, file=False):
+    return ok(client.post(
+        f"{ORDERS}/{order['order_number']}/details", data={"payload": "{}"},
+        files={"file": ("proof.pdf", b"%PDF-1.4 proof", "application/pdf")} if file else None))
+
+
+def pay_later(client, order):
+    return client.post(f"{ORDERS}/{order['order_number']}/pay-later")
+
+
+def ready(client, period, spots, email="", *, file=False):
+    """An order whose application is filled in."""
+    order = ok(hold(client, period, spots, email), 201)
+    apply(client, order, file=file)
+    return order
+
+
+def link_in(message):
+    return re.search(r"https://city\.example(/api/calendar/spots/public/confirm\?token=\S+)", message[2]).group(1)
+
+
+def order_row(order):
+    return sql("SELECT status, client_key, attachment_key FROM spot_orders WHERE id = %s", order["id"])
+
+
+def run_out(order, ago):
+    sql("UPDATE spot_orders SET hold_expires_at = now() - %s::interval WHERE id = %s", ago, order["id"])
+
+
+# ------------------------------------------------------------------ how many spots one buyer may hold
+
+
+def test_an_online_order_has_at_most_ten_spots_and_staff_may_record_more(admin_client, anon_client, rack):
+    period, spots = rack
+    refused = hold(anon_client, period, spots[:11])
+    assert (refused.status_code, "at most 10 spots" in refused.json()["detail"]) == (400, True)
+    ok(hold(anon_client, period, spots[:10]), 201)
+    sold = ok(admin_client.post(f"{SPOTS}/orders", json={
+        "period_id": period, "spot_ids": spots[10:30], "name": "Sailing club", "payment_method": "cash", "application_received": True}), 201)
+    assert len(sold["bookings"]) == 20
+
+
+def test_one_address_cannot_hold_the_whole_sale(anon_client, rack, limited):
+    period, spots = rack
+    orders = [ok(hold(anon_client, period, spots[n:n + 10]), 201) for n in range(0, 60, 10)]
+    refused = hold(anon_client, period, spots[60:61])
+    assert (refused.status_code, "your internet connection" in refused.json()["detail"]) == (429, True)
+    ok(anon_client.delete(f"{ORDERS}/{orders[0]['order_number']}"))
+    ok(hold(anon_client, period, spots[60:70]), 201)
+
+
+def test_paid_spots_and_run_out_holds_do_not_count(admin_client, anon_client, rack, limited):
+    period, spots = rack
+    orders = [ready(anon_client, period, spots[n:n + 10]) for n in range(0, 60, 10)]
+    ok(pay_later(anon_client, orders[0]))
+    ok(admin_client.post(f"{SPOTS}/orders/{orders[0]['id']}/payment", json={"payment_ref": "9"}))
+    ok(hold(anon_client, period, spots[60:70]), 201)
+    assert hold(anon_client, period, spots[70:71]).status_code == 429
+    run_out(orders[1], "1 minute")
+    ok(hold(anon_client, period, spots[70:80]), 201)
+    assert [order_row(o)[1] for o in orders[:2]] == ["", ""]
+
+
+def test_plus_addresses_are_one_mailbox(anon_client, rack):
+    period, spots = rack
+    for n, email in enumerate(("pat@example.com", "pat+1@example.com", "PAT+two@example.com")):
+        ok(hold(anon_client, period, [spots[n]], email), 201)
+    assert hold(anon_client, period, [spots[3]], "pat+3@example.com").status_code == 429
+    ok(hold(anon_client, period, [spots[3]], "sam+3@example.com"), 201)
+
+
+# ------------------------------------------------------------------ keeping spots to pay later
+
+
+def test_a_buyer_opens_the_emailed_link_before_spots_are_kept_for_days(anon_client, rack, mail):
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]], "pat@example.com")
+    asked = ok(pay_later(anon_client, order))
+    assert (asked["status"], asked["needs_email_confirmation"], asked["pay_by"]) == ("held", True, "")
+    minutes = sql("SELECT extract(epoch FROM hold_expires_at - now()) / 60 FROM spot_orders WHERE id = %s", order["id"])[0]
+    assert 25 < minutes <= 30
+    (message,) = mail()
+    assert message[0] == "pat@example.com"
+
+    page = anon_client.get(link_in(message))
+    assert "Keep My Spots" in page.text
+    assert order_row(order)[0] == "held", "a mail scanner that opens the link must not confirm it"
+    done = anon_client.post(link_in(message))
+    assert done.status_code == 200 and order["order_number"] in done.text
+    kept = ok(anon_client.get(f"{ORDERS}/{order['order_number']}"))
+    assert (kept["status"], kept["needs_email_confirmation"], bool(kept["pay_by"])) == ("awaiting_payment", False, True)
+    assert mail()[-1][1].startswith("[DocketHall] Pay by ")
+    assert anon_client.post(link_in(message)).status_code == 404
+
+
+def test_only_the_latest_link_works_and_not_after_the_hold(anon_client, rack, mail):
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]])
+    ok(pay_later(anon_client, order))
+    ok(pay_later(anon_client, order))
+    first, second = map(link_in, mail())
+    assert anon_client.post(first).status_code == 404
+    run_out(order, "1 minute")
+    assert anon_client.get(second).status_code == anon_client.post(second).status_code == 404
+    ok(hold(anon_client, period, [spots[0]]), 201)
+
+
+def test_asking_again_does_not_hold_spots_past_two_hours(anon_client, rack, mail):
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]])
+    sql("UPDATE spot_orders SET created_at = now() - interval '115 minutes' WHERE id = %s", order["id"])
+    sql("UPDATE spot_orders SET hold_expires_at = now() + interval '1 minute' WHERE id = %s", order["id"])
+    ok(pay_later(anon_client, order))
+    assert sql("SELECT hold_expires_at = created_at + interval '2 hours' FROM spot_orders WHERE id = %s", order["id"]) == (True,)
+
+
+def test_a_signed_in_buyer_with_a_confirmed_address_needs_no_link(api_app, rack, mail):
+    period, spots = rack
+    buyer = sign_up(api_app)
+    own = ready(buyer, period, [spots[0]], buyer.user["email"])
+    assert ok(pay_later(buyer, own))["status"] == "awaiting_payment"
+    other = ready(buyer, period, [spots[1]], "someone-else@example.com")
+    assert ok(pay_later(buyer, other))["needs_email_confirmation"] is True
+    sql("UPDATE users SET email_verified = FALSE WHERE id = %s", buyer.user["id"])
+    unproven = ready(buyer, period, [spots[2]], buyer.user["email"])
+    assert ok(pay_later(buyer, unproven))["needs_email_confirmation"] is True
+
+
+def test_without_a_mail_server_one_address_keeps_only_a_few(anon_client, rack, limited):
+    period, spots = rack
+    for n in (0, 10):
+        assert ok(pay_later(anon_client, ready(anon_client, period, spots[n:n + 10])))["status"] == "awaiting_payment"
+    last = ready(anon_client, period, [spots[20]])
+    refused = pay_later(anon_client, last)
+    assert (refused.status_code, "contact city hall" in refused.json()["detail"]) == (429, True)
+    assert order_row(last)[0] == "held"
+
+
+def test_confirmed_buyers_do_not_use_up_the_limit_of_their_neighbours(anon_client, rack, mail, limited):
+    period, spots = rack
+    for n in range(0, 40, 10):
+        ok(pay_later(anon_client, ready(anon_client, period, spots[n:n + 10])))
+        ok_page = anon_client.post(link_in(next(m for m in reversed(mail()) if "Confirm your reservation" in m[1])))
+        assert ok_page.status_code == 200
+    for n in range(40, 80, 10):
+        ok(hold(anon_client, period, spots[n:n + 10]), 201)
+
+
+# ------------------------------------------------------------------ taking unpaid spots back
+
+
+def test_staff_release_everyone_who_has_not_paid(admin_client, anon_client, rack, mail):
+    period, spots = rack
+    waiting = [ready(anon_client, period, [spots[n]], file=True) for n in range(3)]
+    sql("UPDATE spot_orders SET status = 'awaiting_payment', hold_expires_at = now() + interval '7 days'")
+    paid = waiting.pop()
+    ok(admin_client.post(f"{SPOTS}/orders/{paid['id']}/payment", json={"payment_ref": "9"}))
+    checking_out = ok(hold(anon_client, period, [spots[5]]), 201)
+    sent = len(mail())
+
+    url = f"{SPOTS}/periods/{period}/release-unpaid"
+    assert anon_client.post(url).status_code == 401
+    assert staff("permits.manage").post(url).status_code == 403
+    assert ok(admin_client.post(url)) == {"released": 2}
+    assert [order_row(o)[0] for o in (*waiting, paid, checking_out)] == ["cancelled", "cancelled", "confirmed", "held"]
+    assert [entry[3] for entry in audits("spot_order.released")] == [str(o["id"]) for o in waiting]
+    assert len(mail()) == sent, "releasing one order sends no mail either"
+    assert stored() == {order_row(paid)[2]}
+    ok(hold(anon_client, period, [spots[0], spots[1]]), 201)
+    assert ok(admin_client.post(url)) == {"released": 0}
+    assert admin_client.post(f"{SPOTS}/periods/999999/release-unpaid").status_code == 404
+
+
+# ------------------------------------------------------------------ the files of orders that were never paid
+
+
+@pytest.mark.parametrize("who", ["buyer", "staff"])
+def test_releasing_an_order_deletes_its_file(admin_client, anon_client, rack, who):
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]], file=True)
+    other = ready(anon_client, period, [spots[1]], file=True)
+    if who == "buyer":
+        ok(anon_client.delete(f"{ORDERS}/{order['order_number']}"))
+    else:
+        ok(pay_later(anon_client, order))
+        ok(admin_client.post(f"{SPOTS}/orders/{order['id']}/release"))
+    assert order_row(order)[2] == ""
+    assert stored() == {order_row(other)[2]}
+
+
+def test_the_file_of_an_expired_order_goes_once_no_payment_can_arrive(admin_client, anon_client, rack):
+    from app.modules.spots.orders import delete_abandoned_attachments
+
+    period, spots = rack
+    old, recent, paid, held = (ready(anon_client, period, [spots[n]], file=True) for n in range(4))
+    ok(pay_later(anon_client, paid))
+    ok(admin_client.post(f"{SPOTS}/orders/{paid['id']}/payment", json={"payment_ref": "9"}))
+    run_out(old, "4 days")
+    run_out(recent, "1 day")
+    ok(admin_client.get(f"{SPOTS}/orders?period_id={period}"))
+    delete_abandoned_attachments()
+    assert order_row(old)[2] == ""
+    assert stored() == {order_row(o)[2] for o in (recent, paid, held)}
+    # A late payment for the recent one still finds its file.
+    ok(admin_client.post(f"{SPOTS}/orders/{recent['id']}/payment", json={"payment_ref": "10"}))
+    assert admin_client.get(f"{SPOTS}/orders/{recent['id']}/attachment").content == b"%PDF-1.4 proof"
+
+
+def test_deleting_a_period_deletes_the_files_of_abandoned_orders(admin_client, anon_client, rack):
+    period, spots = rack
+    run_out(ready(anon_client, period, [spots[0]], file=True), "1 minute")
+    ok(admin_client.delete(f"{SPOTS}/periods/{period}"))
+    assert stored() == set()
+
+
+def test_an_order_is_released_even_when_storage_does_not_answer(anon_client, rack, monkeypatch):
+    from app import storage
+
+    seen = []
+
+    def broken():
+        seen.append(sql("SELECT status FROM spot_orders FOR UPDATE NOWAIT"))
+        raise OSError("storage is down")
+
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]], file=True)
+    monkeypatch.setattr(storage.TenantStorage, "remove_object", lambda *_: broken())
+    ok(anon_client.delete(f"{ORDERS}/{order['order_number']}"))
+    assert seen == [("cancelled",)], "saved and unlocked before storage is asked"

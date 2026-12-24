@@ -18,9 +18,10 @@
 A module made for one city. ``docs/SPOT_RESERVATIONS_DESIGN.md`` describes it, and the web pages are in
 ``web/src/modules/spots``.
 """
-from ...module_parts import BackupTable, Billing, Files, SoldPermits, StoredFiles, TableLink
+from ...module_parts import BackupTable, Billing, Files, Jobs, SoldPermits, StoredFiles, TableLink
 from ...registry import CivicModule
 from . import orders, routes, schema
+from .migrations import MIGRATIONS
 from .online_payments import SPOT_PAYMENTS
 
 BACKUP_TABLES: list[BackupTable] = [
@@ -56,7 +57,7 @@ BACKUP_TABLES: list[BackupTable] = [
     ),
     (
         "spot_orders",
-        ["id", "order_number", "period_id", "buyer_name", "buyer_email", "buyer_phone", "buyer_address", "total_cents", "status", "payment_status", "payment_method", "payment_ref", "hold_expires_at", "attachment_key", "attachment_name", "waiver_text", "waiver_accepted_at", "details_completed_at", "created_by", "created_at", "paid_at"],
+        ["id", "order_number", "period_id", "buyer_name", "buyer_email", "buyer_phone", "buyer_address", "total_cents", "status", "payment_status", "payment_method", "payment_ref", "hold_expires_at", "attachment_key", "attachment_name", "waiver_text", "waiver_accepted_at", "details_completed_at", "created_by", "created_at", "paid_at", "client_key", "confirm_token_hash"],
         set(),
         True,
     ),
@@ -76,6 +77,7 @@ MODULE = CivicModule(
     city_only=True,
     routers=[routes.router],
     tables=schema.TABLES,
+    migrations=MIGRATIONS,
     table_links=(
         TableLink("spot_maps", "permit_type_id", "permit_types"), TableLink("spot_bookings", "permit_id", "permits"),
     ),
@@ -95,6 +97,7 @@ MODULE = CivicModule(
         ("POST", "/api/calendar/spots/public/orders/*/details", 120, 300),
         ("POST", "/api/calendar/spots/public/orders/*/pay-later", 120, 300),
         ("POST", "/api/calendar/spots/public/orders", 60, 300),
+        ("POST", "/api/calendar/spots/public/confirm", 60, 300),
     ],
     # The attachment, sent with the order number (8 MB files). nginx_rate_limits.conf has a limit for it too.
     public_uploads=[(r"^/api/calendar/spots/public/orders/[^/]+/details/?$", 9 * 1024 * 1024)],
@@ -105,4 +108,5 @@ MODULE = CivicModule(
     files=Files(
         stored=(StoredFiles("spot_orders", "attachment_key", "Spot reservation {label}", "order_number"),),
     ),
+    jobs=Jobs(daily={"abandoned_attachments": orders.delete_abandoned_attachments}),
 )
