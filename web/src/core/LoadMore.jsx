@@ -15,20 +15,34 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import BusyButton from './BusyButton.jsx';
+import { focusElement } from './useViewFocus.js';
 
 /** Says that the server cut the list off, and offers the next page. */
 export function LoadMore({ list, noun }) {
-  if (!list.hasMore) return null;
+  const statusRef = useRef(null);
+  // How many were listed when the button was last pressed.
+  const [pressedAt, setPressedAt] = useState(0);
+  const total = list.items.length;
+  const finished = pressedAt > 0 && total >= pressedAt && !list.hasMore && !list.loading;
+
+  // The button goes away with the last page, so focus moves to the words that say so.
+  useEffect(() => {
+    if (finished && (!document.activeElement || document.activeElement === document.body)) focusElement(statusRef.current);
+  }, [finished]);
+
+  let words = '';
+  if (list.hasMore) words = `The first ${total} ${noun} are loaded. There may be more.`;
+  else if (finished) words = `All ${total} ${noun} are loaded.`;
   return (
-    <div className="between" style={{ marginTop: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-      <span className="muted" role="status">
-        The first {list.items.length} {noun} are loaded. There may be more.
-      </span>
-      <BusyButton type="button" className="btn sm" busy={list.loading} onClick={list.loadMore}>
-        {list.loading ? 'Loading…' : `Load more ${noun}`}
-      </BusyButton>
+    <div className={words ? 'between' : undefined} style={words ? { marginTop: '.75rem', flexWrap: 'wrap', gap: '.5rem' } : undefined}>
+      <span ref={statusRef} className="muted" role="status">{words}</span>
+      {list.hasMore && (
+        <BusyButton type="button" className="btn sm" busy={list.loading} onClick={() => { setPressedAt(total); list.loadMore(); }}>
+          {list.loading ? 'Loading…' : `Load more ${noun}`}
+        </BusyButton>
+      )}
     </div>
   );
 }

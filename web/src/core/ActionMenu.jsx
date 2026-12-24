@@ -16,13 +16,18 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useRowFocus } from './holdFocus.js';
 
-/** Fixed to the window, so a scrolling table cannot cut the menu off. */
+const GAP = 4;
+const EDGE = 8;
+
+/** Fixed to the window, so a scrolling table cannot cut the menu off. A long menu scrolls. */
 function place(btn) {
   const below = btn.bottom < window.innerHeight * 0.65;
   return {
     right: Math.max(8, document.documentElement.clientWidth - btn.right),
-    ...(below ? { top: btn.bottom + 4 } : { bottom: window.innerHeight - btn.top + 4 }),
+    ...(below ? { top: btn.bottom + GAP } : { bottom: window.innerHeight - btn.top + GAP }),
+    maxHeight: Math.max(96, (below ? window.innerHeight - btn.bottom : btn.top) - GAP - EDGE),
   };
 }
 
@@ -36,6 +41,8 @@ export default function ActionMenu({ items = [], label = 'More actions', focusGr
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);
   const menuRef = useRef(null);
+  const anchorRef = useRef(null);
+  useRowFocus(anchorRef, '.action-menu-anchor');
   const [pos, setPos] = useState(null);
   const visibleItems = items.filter((it) => it && !it.hidden);
 
@@ -113,7 +120,7 @@ export default function ActionMenu({ items = [], label = 'More actions', focusGr
   };
 
   return (
-    <div className="action-menu-anchor">
+    <div ref={anchorRef} className="action-menu-anchor">
       <button
         ref={btnRef}
         type="button"

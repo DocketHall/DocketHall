@@ -58,7 +58,7 @@
 
 /* ------------------------------------------- Workspace page chrome */
 .brand-product { display: inline-flex; align-items: center; gap: .35rem; }
-.page-back-link { font-size: .92rem; font-weight: 500; color: var(--cd-primary); text-decoration: none; }
+.page-back-link { display: inline-flex; align-items: center; min-height: 24px; font-size: .92rem; font-weight: 500; color: var(--cd-primary); text-decoration: none; }
 .page-back-link:hover { text-decoration: underline; }
 .page-topline {
   display: flex; align-items: flex-start; justify-content: space-between;
