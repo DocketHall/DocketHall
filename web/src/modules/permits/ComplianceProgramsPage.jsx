@@ -236,7 +236,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             </div>
             <div className="field" style={{ flex: 1, minWidth: 140 }}>
               <label htmlFor="cp-phone">Agent Phone</label>
-              <input id="cp-phone" type="tel" maxLength={40} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
+              <input id="cp-phone" type="tel" autoComplete="off" maxLength={40} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 170 }}>
               <label htmlFor="cp-email">Agent Email</label>

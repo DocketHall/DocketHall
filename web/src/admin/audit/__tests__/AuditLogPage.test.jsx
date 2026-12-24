@@ -39,9 +39,11 @@ describe('AuditLogPage', () => {
       '/api/audit?before_id=8': { items: [ev(7)], target_types: [], has_more: false },
     });
     const { unmount } = render(<AuditLogPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Load older events' }));
+    expect(await screen.findByText('Showing 1–2 of 2+')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     expect(await screen.findByText(/Event 7/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Load older events' })).not.toBeInTheDocument();
+    expect(screen.getByText('Showing 1–3 of 3')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Next/ })).toHaveAttribute('aria-disabled', 'true');
     unmount();
     serve({ '/api/audit': new Error('No connection') });
     render(<AuditLogPage />);

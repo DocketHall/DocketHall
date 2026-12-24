@@ -20,7 +20,6 @@ import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import Pagination from '../../../../core/Pagination.jsx';
 import LoadError from '../../../../core/LoadError.jsx';
-import { LoadMore } from '../../../../core/LoadMore.jsx';
 import PostRow from './PostRow.jsx';
 
 export default function PostsCard({ vm }) {
@@ -77,8 +76,8 @@ export default function PostsCard({ vm }) {
           pageSize={pg.pageSize}
           onPageChange={pg.setPage}
           onPageSizeChange={pg.setPageSize}
+          more={list}
         />
-        <LoadMore list={list} noun="posts" />
         </>
       )}
     </div>

@@ -15,16 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { sendHelpFeedback } from './helpFeedback.js';
+import { focusElement } from './useViewFocus.js';
 
 // Give it `key={slug}`, so that each guide asks afresh.
 export default function HelpFeedback({ slug }) {
   const [answered, setAnswered] = useState(false);
+  const statusRef = useRef(null);
+  // The buttons are gone once one is pressed.
+  useEffect(() => { if (answered) focusElement(statusRef.current); }, [answered]);
   const answer = (kind) => { setAnswered(true); sendHelpFeedback(kind, slug); };
   return (
     <div className="help-feedback help-no-print">
-      <span role="status">{answered ? 'Thank you for telling us.' : 'Was this helpful?'}</span>
+      <span ref={statusRef} role="status">{answered ? 'Thank you for telling us.' : 'Was this helpful?'}</span>
       {!answered && (
         <>
           <button type="button" className="btn sm" onClick={() => answer('helpful')}>Yes</button>

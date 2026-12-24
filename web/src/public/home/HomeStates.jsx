@@ -16,11 +16,12 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 export function CatalogLoading() {
   return (
-    <div role="status" style={{ display: 'grid', gap: '1rem' }}>
-      <span className="sr-only">Loading public services…</span>
+    <div style={{ display: 'grid', gap: '1rem' }}>
+      <LiveStatus className="sr-only">Loading public services…</LiveStatus>
       <div className="skeleton" style={{ height: 180 }} />
       <div className="card-grid-auto">
         <div className="skeleton" style={{ height: 140 }} />

@@ -16,14 +16,15 @@
  */
 
 import React from 'react';
+import LiveStatus from './LiveStatus.jsx';
 
 /**
- * Accessible loading skeleton wrapped with role="status" and a screen-reader label.
+ * Accessible loading skeleton with a status message for screen readers.
  */
 export default function LoadingSkeleton({ variant = 'cards', label = 'Loading…', count = 3 }) {
   return (
-    <div role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">{label}</span>
+    <div>
+      <LiveStatus className="sr-only">{label}</LiveStatus>
       {variant === 'table' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }} aria-hidden="true">
           {Array.from({ length: count }).map((_, i) => (

@@ -105,9 +105,12 @@ describe('editing and listing records', () => {
     handlers['GET /api/records'] = () => ({ items: page });
     handlers['GET /api/records?offset=200'] = () => ({ items: [{ ...record, id: 201, title: 'Record 201' }] });
     render(<RecordsPage me={admin} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Load more records' }));
+    fireEvent.change(await screen.findByLabelText('Rows per page'), { target: { value: '100' } });
+    expect(screen.getByText('Showing 1–100 of 200+')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     expect(await screen.findByRole('tab', { name: 'Document Repository (201)' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Load more records' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Showing 201–201 of 201')).toBeInTheDocument();
   });
 
   it('lets an administrator override the PDF policy with a reason', async () => {

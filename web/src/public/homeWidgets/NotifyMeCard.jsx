@@ -15,26 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ApiError, formatApiError } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
-import FormError from '../../core/FormError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { publicRequest, publicOptionalData } from '../../core/publicRequest.js';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import MissingPart from './MissingPart.jsx';
 
-export default function NotifyMeCard({ t = (k) => k }) {
-  const initialContact = loadKnownContact();
+/** @param {{ t?: (key: string) => string, me?: { email?: string } | null }} props */
+export default function NotifyMeCard({ t = (k) => k, me = null }) {
   const [topics, setTopics] = useState([]);
   const [selected, setSelected] = useState([]);
-  const [email, setEmail] = useState(initialContact.email);
+  const [email, setEmail] = useState(() => loadKnownContact(me).email);
+  const typed = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState({ text: '', isError: false });
-  const [error, setError] = useState(null);
-
+  const [done, setDone] = useState('');
+  const [error, setError] = useState(/** @type {any} */ (null));
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -44,6 +45,11 @@ export default function NotifyMeCard({ t = (k) => k }) {
       })
       .catch(() => setFailed(true));
   }, []);
+
+  // The card is on screen before the server has said who is signed in. Only typing outranks that.
+  useEffect(() => {
+    if (me?.email && !typed.current) setEmail(me.email);
+  }, [me?.email]);
 
   if (failed) return <MissingPart>Email alert sign-up could not be loaded.</MissingPart>;
 
@@ -55,7 +61,7 @@ export default function NotifyMeCard({ t = (k) => k }) {
 
   async function handleSubscribe(e) {
     e.preventDefault();
-    setMsg({ text: '', isError: false });
+    setDone('');
     setError(null);
     if (!selected.length) {
       setError(validationError([{ loc: ['body', 'topics'], msg: 'Please select at least one alert topic.' }]));
@@ -70,9 +76,12 @@ export default function NotifyMeCard({ t = (k) => k }) {
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new ApiError(formatApiError(data, 'Subscription failed'), r.status, data?.detail);
       saveKnownContact({ email });
-      const sent = data.email_sent !== false;
-      setMsg({ text: data.message || 'Subscribed to alerts.', isError: !sent });
-      if (sent) setEmail('');
+      if (data.email_sent === false) {
+        setError(data.message || 'The confirmation email could not be sent.');
+      } else {
+        setDone(data.message || 'Subscribed to alerts.');
+        setEmail('');
+      }
     } catch (err) {
       setError(err);
     } finally {
@@ -111,12 +120,13 @@ export default function NotifyMeCard({ t = (k) => k }) {
               <label htmlFor="notify-me-email">{t('Email address')} *</label>
               <input
                 id="notify-me-email"
+                name="email"
                 type="email"
                 autoComplete="email"
                 required
                 placeholder={t('Enter your email address…')}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { typed.current = true; setEmail(e.target.value); }}
               />
             </div>
             <BusyButton type="submit" className="btn primary" busy={busy}>
@@ -125,11 +135,7 @@ export default function NotifyMeCard({ t = (k) => k }) {
           </div>
           <FormError error={error} fields={{ topics: 'notify-me-topics', email: 'notify-me-email' }} />
           </form>
-          {msg.text && (
-            <div className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ marginTop: '.6rem' }} role={msg.isError ? 'alert' : 'status'}>
-              {msg.text}
-            </div>
-          )}
+          <LiveStatus className="ok-msg" style={{ marginTop: '.6rem' }}>{done}</LiveStatus>
         </div>
       </div>
     </div>

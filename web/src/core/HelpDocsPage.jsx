@@ -32,6 +32,8 @@ import { guidesForScreen, searchGuides, snippet } from './helpSearch.js';
 import HelpFeedback from './HelpFeedback.jsx';
 import HelpFeedbackSummary from './HelpFeedbackSummary.jsx';
 import { useRecordMiss } from './helpFeedback.js';
+import { usePageTitle } from './pageTitle.js';
+import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 
 const AUDIENCE_LABELS = {
   all: 'All Users',
@@ -94,6 +96,7 @@ export default function HelpDocsPage({ me }) {
   }, [docs, forScreen, search, audienceFilter]);
 
   useRecordMiss(search, docs.length ? filtered.length : 1);
+  useResultAnnouncement(`${search}|${audienceFilter}`, docs.length ? countFound(filtered.length, 'guide') : null);
 
   const grouped = useMemo(() => {
     const map = new Map();
@@ -109,6 +112,7 @@ export default function HelpDocsPage({ me }) {
     () => docs.find(d => d.slug === selectedSlug) || filtered[0] || null,
     [docs, filtered, selectedSlug],
   );
+  usePageTitle(editing ? (editingGuide ? `Edit: ${editingGuide.title}` : 'New Guide') : selectedDoc?.title);
   const sections = useMemo(() => guideSections(selectedDoc?.body), [selectedDoc]);
 
   useEffect(() => {

@@ -150,9 +150,11 @@ describe('BillingManagePage', () => {
     const page = Array.from({ length: 200 }, (_, i) => ({ ...BILL, id: i + 10, reference_number: `B-${i}` }));
     serve({ '/api/payments/bills': (_opts, url) => (url.includes('offset=200') ? [BILL] : page) });
     renderBilling();
-    fireEvent.click(await screen.findByRole('button', { name: 'Load older bills' }));
+    fireEvent.change(await screen.findByLabelText('Rows per page'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     expect(await screen.findByRole('tab', { name: 'Bills & Ledger (201)' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Load older bills' })).toBeNull();
+    expect(await screen.findByText('Showing 201–201 of 201')).toBeInTheDocument();
   });
 
   it('keeps permit fees in reconciliation only, with its own filters', async () => {

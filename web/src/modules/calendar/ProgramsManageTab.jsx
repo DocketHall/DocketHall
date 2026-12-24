@@ -36,6 +36,7 @@ import PageLinks from '../../core/PageLinks.jsx';
 import { programSlug, reservePath } from '../../core/reservePaths.js';
 import { useLoad } from '../../core/useLoad.js';
 import RowActions from '../../core/RowActions.jsx';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 const EMPTY_FORM = {
   title: '',
@@ -333,7 +334,7 @@ export default function ProgramsManageTab({ onCountChange }) {
           </div>
         )}
         {!programs.length ? (
-          !loadError && <p className="muted" role="status">{loading ? 'Loading programs…' : 'No programs created yet.'}</p>
+          !loadError && <LiveStatus className="muted">{loading ? 'Loading programs…' : 'No programs created yet.'}</LiveStatus>
         ) : (
           <>
           <div role="region" aria-label="Programs & Activities" tabIndex={0} style={{ overflowX: 'auto' }}>

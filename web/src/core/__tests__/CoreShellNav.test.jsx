@@ -116,9 +116,9 @@ describe('CoreShell navigation, Admin split, Simple/Full & Staff/Resident switch
 
     // Simple mode hides Permit Preferences in the sidebar; Full mode reveals it
     fireEvent.click(sidebar.getByRole('button', { name: 'Simple' }));
-    expect(sidebar.queryByRole('button', { name: 'Permit Preferences' })).toBeNull();
+    expect(sidebar.queryByRole('link', { name: 'Permit Preferences' })).toBeNull();
     fireEvent.click(sidebar.getByRole('button', { name: 'Full' }));
-    expect(sidebar.getByRole('button', { name: 'Permit Preferences' })).toBeInTheDocument();
+    expect(sidebar.getByRole('link', { name: 'Permit Preferences' })).toBeInTheDocument();
 
     // Toggling one sidebar group preserves the open/closed state of other groups
     const permitsBtn = sidebar.getByRole('button', { name: /Permits/i });
@@ -139,7 +139,7 @@ describe('CoreShell navigation, Admin split, Simple/Full & Staff/Resident switch
     // Toggling to Resident / Member while on permits-review switches right pane to my-permits
     fireEvent.click(sidebar.getByRole('tab', { name: 'Resident / Member' }));
     expect(await screen.findByTestId('resident-permits-view')).toBeInTheDocument();
-    expect(sidebar.getByRole('button', { name: 'Contractor Registration' })).toBeInTheDocument();
+    expect(sidebar.getByRole('link', { name: 'Contractor Registration' })).toBeInTheDocument();
 
     // Simple | Full toggle is hidden in Resident / Member view
     expect(sidebar.queryByRole('button', { name: 'Simple' })).toBeNull();

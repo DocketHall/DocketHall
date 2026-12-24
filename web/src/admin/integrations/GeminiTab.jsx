@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import ExternalUrlsField from './ExternalUrlsField.jsx';
@@ -97,11 +98,7 @@ export default function GeminiTab({ gemini }) {
           )}
         </div>
 
-        {geminiMsg.text && (
-          <p role="status" className="ok-msg" style={{ margin: 0 }}>
-            {geminiMsg.text}
-          </p>
-        )}
+        <LiveStatus className="ok-msg" style={{ margin: 0 }}>{geminiMsg.text}</LiveStatus>
       </form>
     </div>
   );

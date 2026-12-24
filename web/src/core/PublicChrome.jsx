@@ -359,6 +359,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
   const inputRef = useRef(null);
   const [q, setQ] = useState('');
   const [results, setResults] = useState(null);
+  const [searched, setSearched] = useState('');
   const [busy, setBusy] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [hint, setHint] = useState('');
@@ -392,6 +393,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json();
       setSearchError('');
+      setSearched(term);
       setResults(Array.isArray(d.results) ? d.results : []);
     } catch (err) {
       setResults(null);
@@ -425,7 +427,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
         {/* Mounted before any result so that screen readers pick up changes. */}
         <div className="sr-only" role="status">
           {Array.isArray(results)
-            ? (results.length === 0 ? `No results found for “${q.trim()}”.` : `${Math.min(results.length, 8)} result${results.length === 1 ? '' : 's'} shown`)
+            ? (results.length === 0 ? `No results found for “${searched}”.` : `${Math.min(results.length, 8)} result${results.length === 1 ? '' : 's'} shown`)
             : ''}
         </div>
         {hint && <p id="header-omnibox-hint" role="alert" style={{ margin: '.65rem 0 0' }}>{hint}</p>}
@@ -433,7 +435,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
         {Array.isArray(results) && (
           <div style={{ marginTop: '.65rem', maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
             {results.length === 0 ? (
-              <p className="muted" style={{ margin: 0, fontSize: '.88rem' }}>No results found for “{q.trim()}”.</p>
+              <p className="muted" style={{ margin: 0, fontSize: '.88rem' }}>No results found for “{searched}”.</p>
             ) : results.slice(0, 8).map((item, idx) => (
               <button
                 key={`${item.module_id}-${item.id || idx}`}

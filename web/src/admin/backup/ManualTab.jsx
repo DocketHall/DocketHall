@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import { downloadBackupArchive } from '../../core/api.js';
 import FormError from '../../core/FormError.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
@@ -77,7 +78,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
         <button type="submit" className="btn danger">Restore Archive</button>
       </form>
     )}
-    {msg && <div id="backup-msg" className="ok-msg" role="status">{msg}</div>}
+    <LiveStatus id="backup-msg" className="ok-msg">{msg}</LiveStatus>
   </div>
   );
 }

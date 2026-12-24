@@ -37,7 +37,7 @@ function ApplicantFields({ permit, details, setDetails }) {
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-phone">Phone</label>
-          <input id="permitdetailworkspace-phone" type="tel" maxLength={40} value={details.applicant_phone} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_phone: value })); }} />
+          <input id="permitdetailworkspace-phone" type="tel" autoComplete="off" maxLength={40} value={details.applicant_phone} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_phone: value })); }} />
         </div>
       </div>
       <div className="field">

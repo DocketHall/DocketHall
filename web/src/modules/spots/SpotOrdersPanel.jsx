@@ -195,10 +195,10 @@ export default function SpotOrdersPanel({ maps, periods }) {
             </Field>
             <div className="field-row">
               <Field label="Email">
-                <input name="email" type="email" maxLength={320} {...typed('email')} />
+                <input name="email" type="email" autoComplete="off" maxLength={320} {...typed('email')} />
               </Field>
               <Field label="Phone">
-                <input name="phone" type="tel" maxLength={128} {...typed('phone')} />
+                <input name="phone" type="tel" autoComplete="off" maxLength={128} {...typed('phone')} />
               </Field>
             </div>
             <Field label="Address">

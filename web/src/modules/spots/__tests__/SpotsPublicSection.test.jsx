@@ -17,7 +17,8 @@
 
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { saveKnownContact } from '../../../core/contactPrefill.js';
 import SpotsPublicSection, { carryAnswers } from '../SpotsPublicSection.jsx';
 
 const period = {
@@ -212,6 +213,8 @@ describe('reserving spots, step by step', () => {
     return served;
   }
 
+  // The required name comes from an earlier form, so each test fills in only what it is about.
+  beforeEach(() => saveKnownContact({ name: 'Pat Doe' }));
   afterEach(() => { vi.useRealTimers(); });
 
   it('says that it is loading, and offers another try when that fails', async () => {

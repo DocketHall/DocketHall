@@ -49,6 +49,10 @@ export function resolveNavMeta({ routePath, activeSection, menus }) {
   if (routePath === 'my-account/contractor') {
     return { groupLabel: 'Licensing & Contractors', itemLabel: 'Contractor Registration', iconId: 'contractors' };
   }
+  // The menu names this page's tabs, not the page.
+  if (activeSection === 'calendar-manage') {
+    return { groupLabel: 'Reservations & Facilities', itemLabel: 'Reservations & Events', iconId: activeSection };
+  }
   if (!activeSection) return null;
   const known = FALLBACK[activeSection];
   if (known) return { groupLabel: known[0], itemLabel: known[1], iconId: activeSection };

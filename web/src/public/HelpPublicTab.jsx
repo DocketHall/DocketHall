@@ -15,10 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import HelpMarkdown from '../core/HelpMarkdown.jsx';
 import { searchGuides, snippet } from '../core/helpSearch.js';
-import { focusElement } from '../core/useViewFocus.js';
+import LiveStatus from '../core/LiveStatus.jsx';
+import { usePageTitle } from '../core/pageTitle.js';
+import { focusElement, useViewFocus } from '../core/useViewFocus.js';
+import { countFound, useResultAnnouncement } from '../core/useResultAnnouncement.js';
 import HelpFeedback from '../core/HelpFeedback.jsx';
 import { useRecordMiss } from '../core/helpFeedback.js';
 import { publicRequest } from '../core/publicRequest.js';
@@ -33,7 +36,6 @@ export default function HelpPublicTab() {
   const [query, setQuery] = useState('');
   const [slug, setSlug] = useState(slugInUrl);
   const [opened, setOpened] = useState(null);
-  const headingRef = useRef(null);
 
   const load = () => {
     setError('');
@@ -52,6 +54,10 @@ export default function HelpPublicTab() {
   const guide = guides?.find((g) => g.slug === slug) || null;
   const shown = guide?.slug;
   useRecordMiss(query, guides ? found.length : 1);
+  useResultAnnouncement(query, guides && query.trim() ? countFound(found.length, 'guide') : null);
+  usePageTitle(guide?.title);
+  // Opening a guide focuses its title; leaving it, also with Back, returns to the link that opened it.
+  const headingRef = useViewFocus(slug, { ready: !slug || Boolean(guide) });
 
   useEffect(() => {
     if (!shown) return;
@@ -60,8 +66,6 @@ export default function HelpPublicTab() {
     if (target) {
       target.scrollIntoView?.();
       focusElement(target);
-    } else if (opened) {
-      focusElement(headingRef.current);
     }
   }, [shown, opened]);
 
@@ -82,7 +86,7 @@ export default function HelpPublicTab() {
       </div>
     );
   }
-  if (!guides) return <p role="status" className="muted">Loading help…</p>;
+  if (!guides) return <LiveStatus className="muted">Loading help…</LiveStatus>;
 
   if (guide) {
     return (
@@ -100,12 +104,11 @@ export default function HelpPublicTab() {
 
   return (
     <div className="card">
-      {slug && <p role="status">That guide is not available. It may be for signed-in users.</p>}
+      <LiveStatus>{slug ? 'That guide is not available. It may be for signed-in users.' : ''}</LiveStatus>
       <div className="field">
         <label htmlFor="help-search">Search help</label>
         <input id="help-search" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
-      <p className="sr-only" role="status">{query ? `${found.length} guides found` : ''}</p>
       {!found.length && <p className="muted">No matching guides. Try fewer words, or contact city hall.</p>}
       <ul className="help-list">
         {found.map((g) => (

@@ -21,6 +21,7 @@ import { safeAppRedirectPath } from '../core/safeUrl.js';
 import { ApiError, clearClientSessionCaches, formatApiError } from '../core/api.js';
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
+import LiveStatus from '../core/LiveStatus.jsx';
 import { publicData, publicRequest } from '../core/publicRequest.js';
 
 const MARK = <span aria-hidden="true"> *</span>;
@@ -44,10 +45,16 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   const [totpCode, setTotpCode] = useState('');
   const [o365Enabled, setO365Enabled] = useState(false);
   const totpRef = useRef(null);
+  const formRef = useRef(/** @type {HTMLFormElement | null} */ (null));
 
   useEffect(() => {
     if (needsCode) totpRef.current?.focus();
   }, [needsCode]);
+
+  // Each step replaces the fields, and often the link that led to it.
+  useEffect(() => {
+    if (open) formRef.current?.querySelector('input')?.focus();
+  }, [open, mode]);
 
   useEffect(() => {
     if (!open) return;
@@ -128,7 +135,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) },
       });
       if (r.ok) {
-        clearClientSessionCaches();
+        clearClientSessionCaches({ signingInAs: registerMode ? email : username });
         location.replace(safeNext);
         return;
       }
@@ -167,7 +174,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       <div className="modal-card sm">
       <div className="modal-header">
         <h2 id="auth-modal-title">{heading}</h2>
-        <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
+        <button type="button" className="btn sm" data-dialog-close="" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
       {reason && mode === 'login' && (
         <p className="muted" style={{ marginTop: 0, fontSize: '.9rem' }}>{reason}</p>
@@ -256,7 +263,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </a>
         </div>
       )}
-      <form onSubmit={handleSubmit}>
+      <form ref={formRef} onSubmit={handleSubmit}>
         {mode === 'forgot' ? (
           <div className="field">
             <label htmlFor="auth-ident">Username or Email Address{MARK}</label>
@@ -368,7 +375,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
             totp_code: 'auth-totp',
           }}
         />
-        {info && <div className="ok-msg" role="status">{info}</div>}
+        <LiveStatus className="ok-msg">{info}</LiveStatus>
         <div className="dialog-actions" style={{ marginTop: '.75rem' }}>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <BusyButton type="submit" className="btn primary" busy={busy}>

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import O365Fields from './O365Fields.jsx';
@@ -63,7 +64,7 @@ export default function O365Tab({ o365, reload }) {
               Remove
             </BusyButton>
           )}
-          {o365Msg.text && <span role="status" className="ok-msg" style={{ margin: 0 }}>{o365Msg.text}</span>}
+          <LiveStatus className="ok-msg" style={{ margin: 0 }}>{o365Msg.text}</LiveStatus>
         </div>
       </form>
     </div>

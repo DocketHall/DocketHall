@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply } from '../../test/fetch.js';
 import { GlobalSearchBar, LatestBlogPreviewCard, NotifyMeCard, TransparencySnapshotBar } from '../PublicHomeWidgets.jsx';
@@ -27,6 +27,7 @@ describe('NotifyMeCard and search failures', () => {
 
   beforeEach(() => {
     history.replaceState(null, '', '/');
+    sessionStorage.clear();
     routes = {
       '/api/payments/config': reply({ enabled: true }),
       '/api/calendar/public': reply({ facilities: [facility], items: [], booked_slots: [] }),
@@ -54,6 +55,35 @@ describe('NotifyMeCard and search failures', () => {
     fireEvent.submit(email.closest('form'));
     expect(await screen.findByText(/could not be sent/)).toHaveAttribute('role', 'alert');
     expect(email).toHaveValue('resident@example.com');
+  });
+
+  it('fills in the signed-in person\'s email, even when that arrives late, and keeps what was typed', async () => {
+    routes['/api/subscriptions/topics'] = reply({ topics: [{ id: 'agendas', label: 'Agendas' }] });
+    const { rerender } = render(<NotifyMeCard />);
+    const email = await screen.findByRole('textbox');
+    rerender(<NotifyMeCard me={{ email: 'pat@example.com' }} />);
+    expect(email).toHaveValue('pat@example.com');
+    fireEvent.change(email, { target: { value: 'other@example.com' } });
+    rerender(<NotifyMeCard me={{ email: 'pat@example.org' }} />);
+    expect(email).toHaveValue('other@example.com');
+  });
+
+  it('marks the field an alert sign-up was refused for', async () => {
+    routes['/api/subscriptions/topics'] = reply({ topics: [{ id: 'agendas', label: 'Agendas' }] });
+    routes['/api/subscriptions/subscribe'] = reply({ detail: [{ loc: ['body', 'email'], msg: 'Enter a valid email address.' }] }, 422);
+    render(<NotifyMeCard />);
+    const email = await screen.findByRole('textbox');
+    const topic = screen.getByRole('checkbox', { name: 'Agendas' });
+    fireEvent.click(topic);
+    fireEvent.change(email, { target: { value: 'pat@example' } });
+    fireEvent.submit(email.closest('form'));
+    await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'));
+    expect(email).toHaveFocus();
+
+    fireEvent.click(topic);
+    fireEvent.submit(email.closest('form'));
+    expect(await screen.findByText('Please select at least one alert topic.')).toBeInTheDocument();
+    expect(topic).toHaveFocus();
   });
 
   it('says when search is not available', async () => {

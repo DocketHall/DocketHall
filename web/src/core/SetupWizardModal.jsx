@@ -10,6 +10,7 @@ import TimezoneSelect from './TimezoneSelect.jsx';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
+import FormError from './FormError.jsx';
 
 const STEPS = [
   { key: 'identity', title: '1. City Identity' },
@@ -26,6 +27,53 @@ const EMAIL_STATUS_LABELS = {
   unknown: 'Could not check',
 };
 
+/** The city's name, welcome heading and time zone. */
+function IdentityStep({ form, setField, timezoneInUse, ready, saving, loadError, loadBranding, saveError, onSave }) {
+  return (
+    <form onSubmit={onSave} style={{ display: 'grid', gap: '.75rem' }}>
+      <FormError error={saveError} fields={{ city_title: 'wiz-city-title', home_heading: 'wiz-home-heading', city_timezone: 'wiz-timezone' }} />
+      <div className="field">
+        <label htmlFor="wiz-city-title">Municipality / Organization Name</label>
+        <input
+          id="wiz-city-title"
+          placeholder="e.g. City of Example"
+          value={form.city_title}
+          onChange={(e) => setField('city_title', e.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="wiz-home-heading">Public Portal Welcome Heading</label>
+        <input
+          id="wiz-home-heading"
+          placeholder={form.city_title.trim() ? `Welcome to ${form.city_title.trim()}` : 'City Services & Community Hub'}
+          value={form.home_heading}
+          onChange={(e) => setField('home_heading', e.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="wiz-timezone">City Time Zone (used for deadlines and due dates)</label>
+        <TimezoneSelect
+          id="wiz-timezone"
+          value={form.city_timezone}
+          effective={timezoneInUse}
+          onChange={(v) => setField('city_timezone', v)}
+        />
+      </div>
+      {loadError && (
+        <div className="error-msg" role="alert">
+          The current settings could not be loaded. {loadError}{' '}
+          <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
+        </div>
+      )}
+      <div className="actions">
+        <BusyButton type="submit" className="btn primary" busy={saving || !ready}>
+          {saving ? 'Saving…' : 'Save & Continue'}
+        </BusyButton>
+      </div>
+    </form>
+  );
+}
+
 export default function SetupWizardModal({ open, onClose, onNavigate }) {
   const showToast = useToast();
   const [step, setStep] = useState(0);
@@ -35,6 +83,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
   const [loadError, setLoadError] = useState('');
   const [emailStatus, setEmailStatus] = useState('checking');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(/** @type {any} */ (null));
 
   const loadBranding = useCallback(async () => {
     setLoadError('');
@@ -66,7 +115,10 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  const saveBranding = async () => {
+  const saveBranding = async (e) => {
+    e.preventDefault();
+    if (saving || !saved) return;
+    setSaveError(null);
     const changes = {};
     for (const [key, value] of Object.entries(form)) {
       if (value.trim() !== saved[key]) changes[key] = value.trim();
@@ -82,7 +134,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
       showToast('City settings saved', 'ok');
       setStep(1);
     } catch (err) {
-      showToast(err.message || 'Failed to save city settings', 'error');
+      setSaveError(err);
     } finally {
       setSaving(false);
     }
@@ -129,46 +181,10 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         </div>
 
         {step === 0 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
-            <div className="field">
-              <label htmlFor="wiz-city-title">Municipality / Organization Name</label>
-              <input
-                id="wiz-city-title"
-                placeholder="e.g. City of Example"
-                value={form.city_title}
-                onChange={(e) => setField('city_title', e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="wiz-home-heading">Public Portal Welcome Heading</label>
-              <input
-                id="wiz-home-heading"
-                placeholder={form.city_title.trim() ? `Welcome to ${form.city_title.trim()}` : 'City Services & Community Hub'}
-                value={form.home_heading}
-                onChange={(e) => setField('home_heading', e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="wiz-timezone">City Time Zone (used for deadlines and due dates)</label>
-              <TimezoneSelect
-                id="wiz-timezone"
-                value={form.city_timezone}
-                effective={timezoneInUse}
-                onChange={(v) => setField('city_timezone', v)}
-              />
-            </div>
-            {loadError && (
-              <div className="error-msg" role="alert">
-                The current settings could not be loaded. {loadError}{' '}
-                <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
-              </div>
-            )}
-            <div className="actions">
-              <BusyButton type="button" className="btn primary" busy={saving || !saved} onClick={saveBranding}>
-                {saving ? 'Saving…' : 'Save & Continue'}
-              </BusyButton>
-            </div>
-          </div>
+          <IdentityStep
+            form={form} setField={setField} timezoneInUse={timezoneInUse} ready={Boolean(saved)} saving={saving}
+            loadError={loadError} loadBranding={loadBranding} saveError={saveError} onSave={saveBranding}
+          />
         )}
 
         {step === 1 && (

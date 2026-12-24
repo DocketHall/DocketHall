@@ -20,6 +20,7 @@ import ServiceIcon from '../ServiceIcon.jsx';
 import AdminMenu from './AdminMenu.jsx';
 import MenuModeSwitch from './MenuModeSwitch.jsx';
 import ModuleMenu from './ModuleMenu.jsx';
+import NavLink from './NavLink.jsx';
 import ViewTabs from './ViewTabs.jsx';
 
 /** The filter box and the button that opens or closes every group. */
@@ -90,16 +91,14 @@ export default function SideNav(props) {
       {effectiveNavView === 'staff' && <MenuModeSwitch {...props} />}
       {(effectiveNavView === 'member' || !hasStaffView) && (
         <div style={{ marginBottom: '.45rem', paddingBottom: '.45rem', borderBottom: '1px solid var(--cd-slate-200)' }}>
-          <button
-            type="button"
-            className={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor' ? 'active' : ''}
-            aria-current={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor' ? 'page' : undefined}
-            onClick={() => navigate('#my-account')}
-            style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
+          <NavLink
+            section="my-account"
+            active={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor'}
+            navigate={navigate}
           >
             <ServiceIcon id="account" size={15} />
             <span>My Account</span>
-          </button>
+          </NavLink>
         </div>
       )}
       <MenuTools {...props} />
@@ -107,15 +106,10 @@ export default function SideNav(props) {
 
       {effectiveNavView === 'staff' && (isAdmin || canCheckPdfs) && <AdminMenu {...props} />}
 
-      <button
-        type="button"
-        className={activeSection === 'help' ? 'active' : ''}
-        aria-current={activeSection === 'help' ? 'page' : undefined}
-        onClick={() => navigate('#help')}
-      >
+      <NavLink section="help" active={activeSection === 'help'} navigate={navigate}>
         <ServiceIcon id="help" size={15} />
         <span>Help</span>
-      </button>
+      </NavLink>
     </nav>
   );
 }

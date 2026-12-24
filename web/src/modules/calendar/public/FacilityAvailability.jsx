@@ -60,28 +60,30 @@ export default function FacilityAvailability({ calendar, facility }) {
         <strong role="status">{monthLabel}</strong>
         <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>
       </div>
-      <table>
-        <caption>Choose an open day. Requests that staff have not approved yet are not shown.</caption>
-        <thead>
-          <tr>{WEEKDAYS.map((d) => <th key={d} scope="col"><span aria-hidden="true">{d.slice(0, 3)}</span><span className="sr-only">{d}</span></th>)}</tr>
-        </thead>
-        <tbody>
-          {weeks.map((week, w) => (
-            <tr key={`${month}-w${w}`}>
-              {week.map((dayNum, i) => {
-                if (!dayNum) return <td key={`pad-${i}`} />;
-                const iso = `${month}-${String(dayNum).padStart(2, '0')}`;
-                return (
-                  <Day
-                    key={iso} iso={iso} dayNum={dayNum} past={iso < today} selected={evDate === iso} onPick={setEvDate}
-                    taken={takenText(byDay[iso] || [], Boolean((facility.hourly_fee || '').trim()))}
-                  />
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div role="region" aria-label={`Open and booked days, ${monthLabel}`} tabIndex={0} style={{ overflowX: 'auto' }}>
+        <table>
+          <caption>Choose an open day. Requests that staff have not approved yet are not shown.</caption>
+          <thead>
+            <tr>{WEEKDAYS.map((d) => <th key={d} scope="col"><span aria-hidden="true">{d.slice(0, 3)}</span><span className="sr-only">{d}</span></th>)}</tr>
+          </thead>
+          <tbody>
+            {weeks.map((week, w) => (
+              <tr key={`${month}-w${w}`}>
+                {week.map((dayNum, i) => {
+                  if (!dayNum) return <td key={`pad-${i}`} />;
+                  const iso = `${month}-${String(dayNum).padStart(2, '0')}`;
+                  return (
+                    <Day
+                      key={iso} iso={iso} dayNum={dayNum} past={iso < today} selected={evDate === iso} onPick={setEvDate}
+                      taken={takenText(byDay[iso] || [], Boolean((facility.hourly_fee || '').trim()))}
+                    />
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

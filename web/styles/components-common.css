@@ -171,6 +171,7 @@ span.editable { display: inline-flex; align-items: center; }
   align-items: center;
   gap: .35rem;
 }
+.page-breadcrumb-trail a { display: inline-flex; align-items: center; min-height: 24px; }
 .page-breadcrumb-current {
   color: #334155;
   font-weight: 600;
@@ -275,11 +276,11 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 .row-actions { flex-wrap: nowrap; }
 .action-menu-anchor { position: relative; display: inline-block; }
 .action-menu {
-  position: fixed; z-index: 60; min-width: 190px; display: flex; flex-direction: column; gap: .15rem; padding: .3rem;
+  position: fixed; z-index: 60; min-width: 190px; max-width: calc(100vw - 16px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .15rem; padding: .3rem;
   background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 10px 25px rgba(15, 23, 42, .12);
 }
 .menu-item {
-  display: block; width: 100%; padding: .45rem .65rem; border: none; border-radius: 6px; background: transparent;
+  flex-shrink: 0; display: block; width: 100%; padding: .45rem .65rem; border: none; border-radius: 6px; background: transparent;
   color: #1e293b; font: inherit; font-size: .88rem; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer;
 }
 .menu-item:hover { background: var(--cd-tint); }

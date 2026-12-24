@@ -26,6 +26,7 @@ import { announce } from '../../core/announce.js';
 export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState(null);
+  const [searched, setSearched] = useState('');
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState('');
   const inputRef = useRef(null);
@@ -46,6 +47,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(formatApiError(d, 'Please try again in a moment.'));
       const found = Array.isArray(d.results) ? d.results : [];
+      setSearched(term);
       setResults(found);
       announce(`${found.length} search result${found.length === 1 ? '' : 's'}`);
     } catch (err) {
@@ -133,7 +135,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
           }}
         >
           {results.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>No matching public items found for &ldquo;{q}&rdquo;.</p>
+            <p className="muted" style={{ margin: 0 }}>No matching public items found for &ldquo;{searched}&rdquo;.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', maxHeight: 340, overflowY: 'auto' }}>
               {results.map((item, idx) => (

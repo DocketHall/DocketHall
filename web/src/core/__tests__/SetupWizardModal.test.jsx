@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { validationError } from '../http.js';
 import SetupWizardModal from '../SetupWizardModal.jsx';
 
 const mockApi = vi.fn();
@@ -41,5 +42,20 @@ describe('SetupWizardModal', () => {
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/pages/seed-legal-templates', { method: 'POST' });
     });
+  });
+
+  it('marks the field the server refused and stays on the step', async () => {
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/branding' && opts?.method === 'PUT') throw validationError([{ loc: ['body', 'city_title'], msg: 'Use at most 120 characters.' }]);
+      return answer(path, opts);
+    });
+    render(<SetupWizardModal open onClose={vi.fn()} onNavigate={vi.fn()} />);
+    const name = await screen.findByDisplayValue('Millbrook');
+    fireEvent.change(name, { target: { value: 'A very long name' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save & Continue/i }));
+    expect(await screen.findByText(/Use at most 120 characters/)).toBeInTheDocument();
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveValue('A very long name');
   });
 });

@@ -21,6 +21,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { hasPayableFee } from '../../../core/money.js';
+import LiveStatus from '../../../core/LiveStatus.jsx';
 
 export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
   const { resLookupNum, setResLookupNum, resLookupRes, resLookupErr, resLookupBusy, lookUp, payFee } = lookup;
@@ -42,8 +43,9 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
         </div>
       </form>
       {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
-      {resLookupRes && (
-        <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid var(--cd-slate-300)', borderRadius: 6, background: 'var(--cd-slate-50)', fontSize: '.88rem' }}>
+      <LiveStatus style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid var(--cd-slate-300)', borderRadius: 6, background: 'var(--cd-slate-50)', fontSize: '.88rem' }}>
+        {resLookupRes && (
+          <>
           <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
           <StatusBadge status={resLookupRes.status} />{' '}
           <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
@@ -60,8 +62,9 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
               </BusyButton>
             </div>
           )}
-        </div>
-      )}
+          </>
+        )}
+      </LiveStatus>
     </div>
   );
 }

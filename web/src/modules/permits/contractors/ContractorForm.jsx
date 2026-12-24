@@ -64,7 +64,7 @@ export default function ContractorForm({ vm }) {
           </div>
           <div className="field" style={{ flex: 1, minWidth: 140 }}>
             <label htmlFor="ctr-phone">Phone</label>
-            <input id="ctr-phone" type="tel" maxLength={40} value={form.phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, phone: value })); }} />
+            <input id="ctr-phone" type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, phone: value })); }} />
           </div>
           <div className="field" style={{ flex: 1, minWidth: 180 }}>
             <label htmlFor="ctr-addr">Address</label>

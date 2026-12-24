@@ -16,7 +16,6 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
 import DataTable from '../DataTable.jsx';
 import LoadingSkeleton from '../LoadingSkeleton.jsx';
 import Pagination from '../Pagination.jsx';
@@ -65,15 +64,8 @@ export default function BillTable({ ledger, ledgerState, pg, rowActions }) {
         pageSize={pg.pageSize}
         onPageChange={pg.setPage}
         onPageSizeChange={pg.setPageSize}
+        more={{ hasMore, loading: loadingMore, loadMore: loadOlderBills }}
       />
-      {hasMore && (
-        <p style={{ margin: '.5rem 0 0' }}>
-          Showing the newest {bills.length} bills.{' '}
-          <BusyButton type="button" className="btn sm" busy={loadingMore} onClick={loadOlderBills}>
-            {loadingMore ? 'Loading…' : 'Load older bills'}
-          </BusyButton>
-        </p>
-      )}
       </>
   );
 }

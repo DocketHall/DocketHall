@@ -17,6 +17,7 @@
 
 import React from 'react';
 import ServiceIcon from '../ServiceIcon.jsx';
+import NavLink from './NavLink.jsx';
 import { ADVANCED_SECTIONS } from './constants.js';
 
 function adminGroups({ isAdmin, canManageSettings, canCheckPdfs }) {
@@ -76,17 +77,10 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
       {grpOpen && (
         <div id={`submenu-${grp.id}`} className="nav-submenu">
           {visibleItems.map(it => (
-            <button
-              key={it.section}
-              type="button"
-              className={activeSection === it.section ? 'active' : ''}
-              aria-current={activeSection === it.section ? 'page' : undefined}
-              onClick={() => navigate(`#${it.section}`)}
-              style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
-            >
+            <NavLink key={it.section} section={it.section} active={activeSection === it.section} navigate={navigate}>
               <ServiceIcon id={it.icon || it.section} size={13} />
               <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{it.label}</span>
-            </button>
+            </NavLink>
           ))}
         </div>
       )}

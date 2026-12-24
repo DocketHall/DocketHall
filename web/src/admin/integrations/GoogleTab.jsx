@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { formatDate } from '../../core/api.js';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 
@@ -118,11 +119,7 @@ export default function GoogleTab({ google }) {
           )}
         </div>
 
-        {statusMsg.text && (
-          <div className="ok-msg" role="status">
-            {statusMsg.text}
-          </div>
-        )}
+        <LiveStatus className="ok-msg">{statusMsg.text}</LiveStatus>
       </form>
     </div>
   );

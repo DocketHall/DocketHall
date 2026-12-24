@@ -41,7 +41,7 @@ const CORE_ADMIN_ROUTES = [
 ];
 
 const MODULE_ROUTE_MAP = {
-  agendas: ['/app/agendas', '/app/backlog', '/app/council', '/app/finalized', '/app/preferences-agenda'],
+  agendas: ['/app/agendas', '/app/agendas/queue', '/app/council', '/app/finalized-agendas', '/app/preferences-agenda'],
   codification: ['/app/codification-admin'],
   permits: [
     '/app/permits-review',

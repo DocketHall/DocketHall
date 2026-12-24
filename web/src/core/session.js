@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { forgetKnownContact } from './contactPrefill.js';
+import { TAB_USER_KEY, forgetKnownContact, isKnownContactOf } from './contactPrefill.js';
 import { publicRequest } from './publicRequest.js';
 
 // Unsynced inspection drafts are field work that exists nowhere else, and are stored
@@ -25,8 +25,6 @@ const INSPECTOR_KEY_PREFIX = 'dockethall_inspector_';
 export const INSPECTOR_DRAFTS_KEY_PREFIX = 'dockethall_inspector_drafts_v2_';
 
 export const PERMIT_PREFILL_STORAGE_KEY = 'dockethall_permit_prefill';
-// Whose drafts and prefilled answers this tab holds.
-const TAB_USER_KEY = 'dockethall_tab_user';
 
 const SESSION_STORAGE_KEYS = [
   'dockethall_permit_draft_id',
@@ -51,8 +49,9 @@ function removeInspectorCopies(scope = '') {
   } catch { /* ignore storage errors */ }
 }
 
-function clearTabData() {
-  forgetKnownContact();
+/** `sameEmail`: contact details typed under this address are the same person's, so they stay. */
+function clearTabData(sameEmail = '') {
+  if (!isKnownContactOf(sameEmail)) forgetKnownContact();
   try {
     if (typeof sessionStorage !== 'undefined') {
       for (const key of SESSION_STORAGE_KEYS) {
@@ -77,8 +76,10 @@ export function forgetOtherUsers(me) {
   const user = me?.id != null ? inspectorScope(me) : '';
   removeInspectorCopies(user);
   try {
-    if ((sessionStorage.getItem(TAB_USER_KEY) || '') === user) return;
-    clearTabData();
+    const before = sessionStorage.getItem(TAB_USER_KEY) || '';
+    if (before === user) return;
+    // Somebody who filled in a form and then signed in keeps what they typed; nobody else sees it.
+    clearTabData(before ? '' : me?.email);
     if (user) sessionStorage.setItem(TAB_USER_KEY, user);
   } catch { /* ignore storage errors */ }
 }
@@ -98,11 +99,13 @@ export async function loadSignedInUser() {
 /**
  * Clear sensitive client-side session caches (offline inspection queue and parcel
  * copies, permit draft/prefill session storage, and the authenticated app shell
- * cache) on sign-out or session expiry. Unsynced inspection drafts are kept.
+ * cache) on sign-in, sign-out or session expiry. Unsynced inspection drafts are kept.
+ * @param {{ signingInAs?: string }} [options] The email address just used to sign in. Contact
+ *   details typed under that same address are kept.
  */
-export function clearClientSessionCaches() {
+export function clearClientSessionCaches({ signingInAs = '' } = {}) {
   removeInspectorCopies();
-  clearTabData();
+  clearTabData(signingInAs);
   try {
     if (typeof caches !== 'undefined' && typeof caches.delete === 'function') {
       Promise.resolve(caches.delete(SHELL_CACHE_NAME)).catch(() => {});

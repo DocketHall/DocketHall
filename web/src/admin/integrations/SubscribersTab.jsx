@@ -17,7 +17,6 @@
 
 import React from 'react';
 import { formatDate } from '../../core/api.js';
-import BusyButton from '../../core/BusyButton.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { BulletinComposer } from './IntegrationsCards.jsx';
@@ -87,17 +86,8 @@ export default function SubscribersTab({ subscribers, loadError, showToast }) {
           pageSize={subPg.pageSize}
           onPageChange={subPg.setPage}
           onPageSizeChange={subPg.setPageSize}
+          more={{ hasMore: subData.subscribers.length < subTotal, loading: loadingSubs, loadMore: loadMoreSubscribers, total: subTotal }}
         />
-        {subData.subscribers.length < subTotal && (
-          <div className="actions" style={{ marginTop: '.6rem' }}>
-            <BusyButton type="button" className="btn sm" busy={loadingSubs} onClick={loadMoreSubscribers}>
-              {loadingSubs ? 'Loading…' : 'Load more subscribers'}
-            </BusyButton>
-            <span className="muted" style={{ fontSize: '.85rem' }}>
-              Showing {subData.subscribers.length} of {subTotal} subscriptions.
-            </span>
-          </div>
-        )}
         </>
       )}
     </div>

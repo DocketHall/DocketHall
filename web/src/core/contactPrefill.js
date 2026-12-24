@@ -15,29 +15,72 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Kept only in this page's memory, and only for a while, so the next person at a shared
-// computer does not find them.
+// Kept for this browser tab only, so that it survives the move between the public site, the
+// workspace and the payment page, and only for a while, so the next person at a shared
+// computer does not find it. session.js clears it when the person using the tab changes.
 const KEEP_MS = 10 * 60 * 1000;
-let known = {};
-let usedAt = 0;
+const STORAGE_KEY = 'dockethall_known_contact';
+const FIELDS = ['name', 'email', 'phone', 'address', 'organization'];
+
+/** Which signed-in person this tab's stored details belong to; absent when nobody is signed in. */
+export const TAB_USER_KEY = 'dockethall_tab_user';
+
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
+const sameEmail = (a, b) => str(a).toLowerCase() === str(b).toLowerCase();
+/** Two different addresses: the rest of what was typed belongs to somebody else. */
+const otherPerson = (a, b) => Boolean(str(a) && str(b)) && !sameEmail(a, b);
 
 /** Forget the contact details typed so far. */
 export function forgetKnownContact() {
-  known = {};
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch { /* storage is blocked, so nothing was kept */ }
+}
+
+/** The details still fresh enough to use. */
+function readStored() {
+  try {
+    const { usedAt, contact } = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
+    const age = Date.now() - usedAt;
+    if (contact && age >= 0 && age <= KEEP_MS) return contact;
+  } catch { /* blocked or damaged storage counts as nothing kept */ }
+  forgetKnownContact();
+  return {};
+}
+
+function store(contact) {
+  if (!FIELDS.some((key) => contact[key])) return;
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ usedAt: Date.now(), contact }));
+  } catch { /* storage is blocked or full: the next form starts empty */ }
+}
+
+function tabHasSignedInUser() {
+  try {
+    return Boolean(sessionStorage.getItem(TAB_USER_KEY));
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the details kept were typed under this email address. */
+export function isKnownContactOf(email) {
+  return Boolean(str(email)) && sameEmail(readStored().email, email);
 }
 
 /**
- * Load the contact details typed into earlier forms on this page and merge with authenticated
- * user metadata (WCAG 2.2 SC 3.3.7 Redundant Entry).
+ * Load the contact details typed into earlier forms in this tab and merge with authenticated
+ * user metadata (WCAG 2.2 SC 3.3.7 Redundant Entry). A signed-in person's details are given
+ * only to a caller that passes `me`: until the server has said who is signed in, they may
+ * belong to somebody who has left.
  * @param {{ email?: string, first_name?: string, last_name?: string } | null} [me]
  * @returns {{ name: string, email: string, phone: string, address: string, organization: string }}
  */
 export function loadKnownContact(me = null) {
-  if (Date.now() - usedAt > KEEP_MS) forgetKnownContact();
-  usedAt = Date.now();
-  const stored = known;
+  const kept = readStored();
+  store(kept);
+  const stored = (!me && tabHasSignedInUser()) || otherPerson(me?.email, kept.email) ? {} : kept;
 
-  const str = (v) => (typeof v === 'string' ? v.trim() : '');
   const fullName = [str(me?.first_name), str(me?.last_name)].filter(Boolean).join(' ');
   return {
     name: fullName || str(stored.name),
@@ -49,15 +92,16 @@ export function loadKnownContact(me = null) {
 }
 
 /**
- * Remember non-empty contact fields so the next form on this page starts with them.
+ * Remember non-empty contact fields so the next form in this tab starts with them. A different
+ * email address starts afresh.
  * @param {{ name?: string, email?: string, phone?: string, address?: string, organization?: string }} partial
  */
 export function saveKnownContact(partial = {}) {
   if (!partial || typeof partial !== 'object') return;
-  const next = { ...loadKnownContact() };
-  for (const key of ['name', 'email', 'phone', 'address', 'organization']) {
-    const val = typeof partial[key] === 'string' ? partial[key].trim() : '';
-    if (val) next[key] = val;
+  const kept = readStored();
+  const next = otherPerson(partial.email, kept.email) ? {} : { ...kept };
+  for (const key of FIELDS) {
+    if (str(partial[key])) next[key] = str(partial[key]);
   }
-  known = next;
+  store(next);
 }

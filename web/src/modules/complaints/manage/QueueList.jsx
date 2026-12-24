@@ -21,7 +21,6 @@ import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import Pagination from '../../../core/Pagination.jsx';
 import { formatLocalDate } from '../../../core/api.js';
-import { LoadMore } from '../../../core/LoadMore.jsx';
 import { ComplaintStatusBadge } from '../constants.jsx';
 
 export default function QueueList({ queue, pg, selected, openCase }) {
@@ -78,8 +77,8 @@ export default function QueueList({ queue, pg, selected, openCase }) {
           pageSize={pg.pageSize}
           onPageChange={pg.setPage}
           onPageSizeChange={pg.setPageSize}
+          more={queue}
         />
-        <LoadMore list={queue} noun="complaints" />
         </>
       )}
     </div>
