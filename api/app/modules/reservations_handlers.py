@@ -54,18 +54,16 @@ def find_active_facility(conn: Conn, name: str) -> Row | None:
     ).fetchone()
 
 
+def _facilities_in_order(conn: Conn) -> list[Row]:
+    """The active facilities in the order staff gave them, oldest first where two have the same place."""
+    return sorted(rentals.active_facilities(conn), key=lambda r: (r["sort_order"], r["id"]))
+
+
 def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    like = f"%{q}%"
-    rows = conn.execute(
-        "SELECT reservation_number, facility_name, event_date, start_time, end_time, event_title, requester_name, status, payment_status, fee_amount, id, contact_verified "
-        "FROM facility_reservations "
-        "WHERE (%s = '' OR reservation_number ILIKE %s OR facility_name ILIKE %s OR event_title ILIKE %s OR requester_name ILIKE %s) "
-        "AND ((%s = '' AND status <> 'unconfirmed') OR LOWER(status) = %s) ORDER BY event_date DESC, id DESC LIMIT 20",
-        (q, like, like, like, like, st_f, st_f),
-    ).fetchall()
+    rows = rentals.search_reservations(conn, q, st_f, limit=20)
     return (
         {
             "ok": True,
@@ -92,11 +90,7 @@ def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
 
 
 def list_facilities_tool(call: ToolCall) -> ToolResult:
-    conn = call.conn
-    rows = conn.execute(
-        "SELECT id, name, description, daily_fee, hourly_fee, capacity, is_active "
-        "FROM reservable_facilities WHERE is_active = TRUE ORDER BY sort_order ASC, id ASC"
-    ).fetchall()
+    rows = _facilities_in_order(call.conn)
     return (
         {
             "ok": True,
@@ -240,12 +234,7 @@ def name_facility(args: dict, planned: list[dict]) -> dict:
     wanted = str(args.get("facility_name") or "").strip()
     with pool.connection() as conn:
         facility = find_active_facility(conn, wanted)
-        available = [
-            r["name"]
-            for r in conn.execute(
-                "SELECT name FROM reservable_facilities WHERE is_active = TRUE ORDER BY sort_order, id"
-            ).fetchall()
-        ]
+        available = [r["name"] for r in _facilities_in_order(conn)]
     if facility:
         return {**args, "facility_name": facility["name"]}
     new = {str(p["args"].get("name") or "").strip().lower() for p in planned if p["tool"] == "create_facility"}

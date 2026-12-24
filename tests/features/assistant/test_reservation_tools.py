@@ -68,6 +68,31 @@ def test_a_facility_without_an_hourly_fee_is_booked_by_the_day(pavilion):
     assert "full-day" in refused("create_facility_reservation", **DAY, start_time="9:00", end_time="10:00")
 
 
+def test_facilities_are_listed_in_the_order_staff_gave_them(pavilion):
+    sql("INSERT INTO reservable_facilities (name, sort_order, is_active) VALUES "
+        "('Zoo', 0, TRUE), ('Arena', 0, TRUE), ('Barn', -1, TRUE), ('Closed', -2, FALSE)")
+    assert [f["name"] for f in done("list_facilities")["facilities"]] == ["Barn", "Pavilion", "Zoo", "Arena"]
+
+
+def test_a_request_whose_emailed_link_has_expired_is_hidden_as_on_the_staff_screen(admin_client, pavilion):
+    query, params = book(pavilion, "unconfirmed")
+    sql(query, *params)
+
+    def listed():
+        screen = admin_client.get("/api/calendar/reservations", params={"status": "unconfirmed"})
+        assert screen.status_code == 200, screen.text
+        assistant = done("list_facility_reservations", status="Unconfirmed")["reservations"]
+        numbers = [r["reservation_number"] for r in assistant]
+        assert numbers == [r["reservation_number"] for r in screen.json()]
+        return numbers
+
+    sql("UPDATE facility_reservations SET confirm_expires_at = now() + interval '1 hour'")
+    assert listed() == ["RES-OTHER"]
+    sql("UPDATE facility_reservations SET confirm_expires_at = now() - interval '1 hour'")
+    assert listed() == []
+    assert done("list_facility_reservations")["reservations"] == []
+
+
 def test_two_bookings_at_the_same_moment_do_not_both_succeed(pavilion):
     query, params = book(pavilion)
     error = while_uncommitted(

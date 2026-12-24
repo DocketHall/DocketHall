@@ -22,7 +22,7 @@ from datetime import date
 from .. import audit
 from ..auth import config as auth_config
 from ..auth.roles import has_permission
-from ..city_calendar.events import delete_event, insert_event, update_event
+from ..city_calendar.events import delete_event, insert_event, search_events, update_event
 from ..tool_call import ToolCall, ToolResult
 
 
@@ -53,24 +53,7 @@ def list_calendar_events_tool(call: ToolCall) -> ToolResult:
     q = str(args.get("query") or "").strip()
     from_raw = str(args.get("from_date") or "").strip()
     from_d = date.fromisoformat(from_raw) if from_raw else None
-    like = f"%{q}%"
-    pub_and = "" if has_permission(user, "calendar.manage") else " AND is_public = TRUE"
-    if from_d is not None:
-        rows = conn.execute(
-            "SELECT id, title, event_date, start_time, location, category, description "
-            "FROM calendar_events "
-            "WHERE (%s = '' OR title ILIKE %s OR location ILIKE %s OR description ILIKE %s) "
-            f"AND event_date >= %s{pub_and} ORDER BY event_date ASC, id ASC LIMIT 20",
-            (q, like, like, like, from_d),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT id, title, event_date, start_time, location, category, description "
-            "FROM calendar_events "
-            f"WHERE (%s = '' OR title ILIKE %s OR location ILIKE %s OR description ILIKE %s){pub_and} "
-            "ORDER BY event_date ASC, id ASC LIMIT 20",
-            (q, like, like, like),
-        ).fetchall()
+    rows = search_events(conn, q, from_d, public_only=not has_permission(user, "calendar.manage"), limit=20)
     return (
         {
             "ok": True,
