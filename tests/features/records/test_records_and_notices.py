@@ -41,7 +41,7 @@ def _viewer(api_app):
 
     name = f"viewer_{uuid.uuid4().hex[:8]}"
     client = TestClient(api_app, headers={"X-Requested-With": "test"})
-    client.post("/api/register", json={"username": name, "email": f"{name}@example.com", "password": "TestPassword123!"})
+    client.post("/api/register", json={"first_name": "Pat", "username": name, "email": f"{name}@example.com", "password": "TestPassword123!"})
     with pool.connection() as conn:
         conn.execute(
             "UPDATE users SET role = 'non_admin_staff', permissions = '[\"records.view\"]'::jsonb WHERE username = %s", (name,)

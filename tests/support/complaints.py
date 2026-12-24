@@ -47,7 +47,7 @@ def staff(app, *permissions, role="non_admin_staff"):
 
     client = TestClient(app, headers={"X-Requested-With": "test"})
     name = f"clerk_{uid().lower()}"
-    ok(client.post("/api/register", json={"username": name, "email": f"{name}@example.com", "password": "TestPassword123!"}), 201)
+    ok(client.post("/api/register", json={"first_name": "Pat", "username": name, "email": f"{name}@example.com", "password": "TestPassword123!"}), 201)
     sql("UPDATE users SET role = %s, permissions = %s::jsonb WHERE username = %s", role, json.dumps(permissions), name)
     return client
 

@@ -26,7 +26,7 @@ LONG_EMAIL = f"{'a' * 243}@example.com"  # 255 characters
 
 @pytest.mark.parametrize(("path", "body"), [
     ("/api/login", {"username": "a" * 255, "password": "x"}),
-    ("/api/register", {"username": "someone", "email": LONG_EMAIL, "password": PASSWORD}),
+    ("/api/register", {"first_name": "Pat", "username": "someone", "email": LONG_EMAIL, "password": PASSWORD}),
     ("/api/password-reset/request", {"identifier": "a" * 255}),
     ("/api/password-reset/confirm", {"token": "a" * 257, "new_password": PASSWORD}),
 ])
@@ -36,7 +36,7 @@ def test_overlong_values_are_refused(anon_client, path, body):
 
 @pytest.mark.parametrize("email", ["not-an-email", "two@example.com,three@example.com", "line\nbreak@example.com"])
 def test_registering_needs_a_real_email_address(anon_client, email):
-    res = anon_client.post("/api/register", json={"username": "someone", "email": email, "password": PASSWORD})
+    res = anon_client.post("/api/register", json={"first_name": "Pat", "username": "someone", "email": email, "password": PASSWORD})
     assert res.status_code == 400 and "email" in res.json()["detail"].lower()
     assert sql("SELECT count(*) FROM users WHERE username = 'someone'")[0] == 0
 

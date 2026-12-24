@@ -137,7 +137,7 @@ def test_h3_email_verification_flow_and_swap_protection(admin_client, anon_clien
     # Self-register with email -> registration automatically sends verification link
     reg = anon_client.post(
         "/api/register",
-        json={"username": uname, "password": "SafePassword!234", "email": email},
+        json={"first_name": "Pat", "username": uname, "password": "SafePassword!234", "email": email},
     )
     assert reg.status_code == 201, reg.text
     assert len(sent_messages) == 1

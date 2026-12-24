@@ -44,7 +44,7 @@ def _client(api_app):
 def _register(api_app, **extra):
     client = _client(api_app)
     name = f"res_{uuid.uuid4().hex[:10]}"
-    body = {"username": name, "email": f"{name}@example.com", "password": PASSWORD, **extra}
+    body = {"first_name": "Pat", "username": name, "email": f"{name}@example.com", "password": PASSWORD, **extra}
     res = client.post("/api/register", json=body)
     assert res.status_code == 201, res.text
     return client, body
@@ -192,7 +192,7 @@ def test_registration_conflicts_are_limited(api_app, rate_limits, monkeypatch):
     _, body = _register(api_app)
     client = _client(api_app)
     codes = [
-        client.post("/api/register", json={"email": body["email"], "password": PASSWORD}).status_code
+        client.post("/api/register", json={"first_name": "Pat", "email": body["email"], "password": PASSWORD}).status_code
         for _ in range(6)
     ]
     assert codes == [409] * 5 + [429]

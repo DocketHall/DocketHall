@@ -146,6 +146,34 @@ MIGRATIONS: tuple[Migration, ...] = (
         """,
     ),
     Migration("0003", "encrypt_stored_secrets", _encrypt_stored_secrets, repeat_on_restore=True),
+    Migration(
+        "0004",
+        "saved_contact_details",
+        # What people keep on their account to fill in forms (saved_contact.py). Nobody has checked it.
+        """
+        ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT '';
+        ALTER TABLE users ADD COLUMN preferred_contact TEXT NOT NULL DEFAULT ''
+            CONSTRAINT users_preferred_contact_allowed CHECK (preferred_contact IN ('', 'email', 'phone', 'text'));
+        CREATE TABLE user_addresses (
+            id         BIGSERIAL PRIMARY KEY,
+            user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            label      TEXT NOT NULL,
+            line1      TEXT NOT NULL,
+            line2      TEXT NOT NULL DEFAULT '',
+            city       TEXT NOT NULL,
+            state      TEXT NOT NULL,
+            zip_code   TEXT NOT NULL,
+            connection TEXT NOT NULL
+                CONSTRAINT user_addresses_connection_allowed
+                CHECK (connection IN ('owner', 'renter', 'manager', 'business', 'other')),
+            is_mailing BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX user_addresses_user_id_idx ON user_addresses (user_id);
+        CREATE UNIQUE INDEX user_addresses_one_mailing_uniq ON user_addresses (user_id) WHERE is_mailing;
+        """,
+    ),
 )
 
 

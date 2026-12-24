@@ -31,7 +31,7 @@ def sign_up(app, role="applicant", *permissions, title=""):
 
     client = TestClient(app, headers={"X-Requested-With": "test"})
     name = f"user_{uid().lower()}"
-    ok(client.post("/api/register", json={"username": name, "email": f"{name}@example.com", "password": "TestPassword123!"}), 201)
+    ok(client.post("/api/register", json={"first_name": "Pat", "username": name, "email": f"{name}@example.com", "password": "TestPassword123!"}), 201)
     row = sql("UPDATE users SET role = %s, permissions = %s::jsonb, title = %s, email_verified = TRUE WHERE username = %s RETURNING id",
               role, json.dumps(permissions), title, name)
     client.user = {"id": row[0], "username": name, "email": f"{name}@example.com"}
