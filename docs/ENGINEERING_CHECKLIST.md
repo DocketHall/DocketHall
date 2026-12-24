@@ -161,6 +161,10 @@ Site settings and the starting schema get much harder to change once there is li
 - [x] Sort `web/src/core/` (about 19,000 lines, and 8,000 of tests). `core/` keeps what several modules use or the app needs to start, whole admin screens go to `web/src/admin/`, and feature code goes to its module. A lint rule keeps `core/` from importing `admin/`.
 - [ ] Give `CivicModule` fewer, grouped fields. It had 48 on 2026-12-23: nine used by one module and four by none. Group what belongs together, merge pairs, and drop what nothing uses. A new field needs two users, or must be the only way to keep shared code from naming a module.
 - [ ] Rehearse on a real server before a pilot city: install, upgrade, recover from a failed upgrade, and restore onto a new machine, with each step timed. Then upgrade and restore every release candidate automatically, and run `scripts/load-test` on a schedule with limits.
+- [ ] Keep the [two-year upgrade promise](RELEASE_PROCESS.md#how-old-a-version-can-be-upgraded), starting with the first release a real city runs:
+  - [ ] In CI, upgrade a saved database from the oldest supported release, and restore a backup from it, on every pull request. Save both, with sample data in every module, when each release is made.
+  - [ ] Refuse a database or backup that is too old, and name the release to install first.
+  - [ ] Let the server's updater install that release first. Today it always goes to the newest signed one, so a city older than the limit could not move on by itself.
 - [ ] Shrink the lists of known exceptions: `tests/rules/import_cycles.txt`, `tests/rules/private_imports.txt` and the complexity exemptions.
 - [ ] Clean up old branches and worktrees (more than 60 on 2026-12-23), after checking each for work that is not merged.
 

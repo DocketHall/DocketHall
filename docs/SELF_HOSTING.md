@@ -40,6 +40,8 @@ Before it changes anything, the updater:
 1. **Backs up every stack**, with the settings of the nightly job in `/etc/civicdesk/backup.env`. If a backup fails, the upgrade stops and the site keeps running. To upgrade anyway, for example while the off-site storage is down, add `CIVICDESK_BACKUP_BEFORE_UPGRADE=false` to `/etc/civicdesk/upgrade.env` and remove it afterwards. A server without `backup.env` is upgraded without a backup.
 2. **Checks the stored records** of every city against the new version. The database refuses impossible values, such as an unknown status or a reference to a record that is gone, and one such row left from an older version would keep the new one from starting. The log lists each one by table and id. Correct them, then upgrade again. `scripts/deploy.sh` makes the same check whenever it replaces a running site.
 
+Upgrade at least once every two years: a release accepts databases and backups only from [the two years before it](RELEASE_PROCESS.md#how-old-a-version-can-be-upgraded).
+
 Servers installed before the release key was introduced need [two upgrades](RELEASE_PROCESS.md#servers-that-still-trust-githubs-key) to move to it. If such a server uses a `CIVICDESK_PORT` other than `8080`, also run the installer once more: it replaces a firewall rule that did not cover custom ports.
 
 ### Image signatures
