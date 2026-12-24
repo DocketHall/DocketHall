@@ -16,7 +16,7 @@
 """The SQL behind recreation programs. The rules are in the other ``program_*`` files."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 
 from psycopg import sql
 
@@ -42,6 +42,14 @@ _ACTIVE_FOR_CONTACT = (
     "FROM program_registrations "
     "WHERE program_id = %(program_id)s AND status IN ('confirmed', 'waitlisted') "
     "AND ((%(email)s <> '' AND LOWER(contact_email) = LOWER(%(email)s)) OR (%(email)s = '' AND contact_phone = %(phone)s))"
+)
+
+
+# A place that was neither paid nor confirmed in time, or a place or a turn on the waitlist whose emailed link nobody opened.
+_TIME_RAN_OUT = (
+    "r.confirmed_at IS NULL AND LOWER(r.payment_status) <> 'paid' "
+    "AND ((r.status = 'confirmed' AND r.hold_expires_at < now()) "
+    "     OR (r.status IN ('confirmed', 'waitlisted') AND r.confirm_expires_at < now()))"
 )
 
 
@@ -110,12 +118,11 @@ def count_registrations(conn: Conn, program_id: int, status: str) -> int:
 
 
 def programs_with_expired_holds(conn: Conn, today: date) -> list[int]:
-    """Programs still to come that have a place whose hold ran out."""
+    """Programs still to come that have a place, or a turn on the waitlist, whose time ran out."""
     rows = conn.execute(
         "SELECT DISTINCT r.program_id FROM program_registrations r "
         "JOIN recreation_programs p ON p.id = r.program_id "
-        "WHERE r.hold_expires_at < now() AND r.status = 'confirmed' AND r.confirmed_at IS NULL "
-        "AND LOWER(r.payment_status) <> 'paid' AND p.status <> 'cancelled' AND p.start_date >= %s",
+        "WHERE " + _TIME_RAN_OUT + " AND p.status <> 'cancelled' AND p.start_date >= %s",
         (today,),
     ).fetchall()
     return [r["program_id"] for r in rows]
@@ -123,9 +130,8 @@ def programs_with_expired_holds(conn: Conn, today: date) -> list[int]:
 
 def cancel_expired_holds(conn: Conn, program_id: int) -> list[Row]:
     return conn.execute(
-        "UPDATE program_registrations SET status = 'cancelled', updated_at = now() "
-        "WHERE program_id = %s AND status = 'confirmed' AND hold_expires_at < now() "
-        "AND confirmed_at IS NULL AND LOWER(payment_status) <> 'paid' RETURNING id, registration_number",
+        "UPDATE program_registrations r SET status = 'cancelled', updated_at = now() "
+        "WHERE r.program_id = %s AND " + _TIME_RAN_OUT + " RETURNING r.id, r.registration_number",
         (program_id,),
     ).fetchall()
 
@@ -133,7 +139,8 @@ def cancel_expired_holds(conn: Conn, program_id: int) -> list[Row]:
 def lock_waitlist(conn: Conn, program_id: int, limit: int | None, passing_over: int | None) -> list[Row]:
     """The participants who have waited longest, locked, without `passing_over`. No `limit` means all of them."""
     return conn.execute(
-        "SELECT id, registration_number, participant_name, contact_email, fee_amount, payment_status, confirmed_at "
+        "SELECT id, registration_number, participant_name, contact_email, fee_amount, payment_status, confirmed_at, "
+        "confirm_expires_at, contact_verified "
         "FROM program_registrations "
         "WHERE program_id = %s AND status = 'waitlisted' AND id IS DISTINCT FROM %s "
         "ORDER BY created_at ASC, id ASC LIMIT %s FOR UPDATE",
@@ -141,11 +148,11 @@ def lock_waitlist(conn: Conn, program_id: int, limit: int | None, passing_over: 
     ).fetchall()
 
 
-def give_place(conn: Conn, registration_id: int, *, token_hash: str, hold_days: int | None) -> None:
+def give_place(conn: Conn, registration_id: int, *, token_hash: str, hold_days: int | None, confirm_days: int | None) -> None:
     """Move a registration up from the waitlist. No `hold_days` means the place does not expire."""
     update_row(conn, "program_registrations", {
         "status": "confirmed", "confirm_token_hash": token_hash, "hold_expires_at": _days_from_now(hold_days),
-        "updated_at": NOW,
+        "confirm_expires_at": _days_from_now(confirm_days), "updated_at": NOW,
     }, {"id": registration_id})
 
 
@@ -160,8 +167,21 @@ def is_registered(conn: Conn, program_id: int, participant: str, email: str, pho
 
 
 def count_for_contact(conn: Conn, program_id: int, email: str, phone: str) -> int:
+    """By mailbox, or by phone when no email was given. kim+1@example.com and kim@example.com are one mailbox."""
     return returned_row(conn.execute(
-        "SELECT COUNT(*) AS n " + _ACTIVE_FOR_CONTACT, {"program_id": program_id, "email": email, "phone": phone}
+        "SELECT COUNT(*) AS n FROM program_registrations "
+        "WHERE program_id = %(program_id)s AND status IN ('confirmed', 'waitlisted') AND ((%(email)s <> '' "
+        "AND regexp_replace(LOWER(contact_email), '[+][^@]*@', '@') = regexp_replace(LOWER(%(email)s), '[+][^@]*@', '@')) "
+        "OR (%(email)s = '' AND contact_phone = %(phone)s))",
+        {"program_id": program_id, "email": email, "phone": phone},
+    ))["n"]
+
+
+def count_unconfirmed_from_client(conn: Conn, program_id: int, client_key: str) -> int:
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM program_registrations WHERE program_id = %s AND client_key = %s "
+        "AND status IN ('confirmed', 'waitlisted') AND confirmed_at IS NULL AND LOWER(payment_status) <> 'paid'",
+        (program_id, client_key),
     ))["n"]
 
 
@@ -171,39 +191,50 @@ def insert_registration(conn: Conn, values: dict) -> int:
 
 
 def number_registration(
-    conn: Conn, registration_id: int, number: str, *, token_hash: str, confirmed: bool, hold_days: int | None
+    conn: Conn, registration_id: int, number: str, *, token_hash: str, confirmed: bool, hold_days: int | None,
+    confirm_days: int | None,
 ) -> Row:
     return require_row(update_row(conn, "program_registrations", {
         "registration_number": number, "confirm_token_hash": token_hash, "confirmed_at": NOW if confirmed else None,
-        "hold_expires_at": _days_from_now(hold_days),
+        "hold_expires_at": _days_from_now(hold_days), "confirm_expires_at": _days_from_now(confirm_days),
     }, {"id": registration_id}, _REGISTRATION_COLS))
 
 
-def set_hold(conn: Conn, registration_id: int, until: datetime) -> Row:
+def stop_waiting_for_link(conn: Conn, registration_id: int, *, hold_days: int | None) -> Row:
+    """Leave the registration to staff, because no link could be sent."""
     return require_row(update_row(
-        conn, "program_registrations", {"hold_expires_at": until}, {"id": registration_id}, _REGISTRATION_COLS
+        conn, "program_registrations", {"hold_expires_at": _days_from_now(hold_days), "confirm_expires_at": None},
+        {"id": registration_id}, _REGISTRATION_COLS,
     ))
 
 
 def has_kept_another_place(conn: Conn, program_id: int, token_hash: str) -> bool:
-    """Whether the participant an emailed link was sent for already keeps another place in the program."""
+    """Whether the participant an emailed link was sent for already keeps another place, or another turn on the waitlist."""
     return conn.execute(
         "SELECT 1 FROM program_registrations r JOIN program_registrations o ON o.program_id = r.program_id AND o.id <> r.id "
         "AND LOWER(o.participant_name) = LOWER(r.participant_name) AND LOWER(o.contact_email) = LOWER(r.contact_email) "
         "WHERE r.program_id = %s AND r.confirm_token_hash = %s AND r.confirmed_at IS NULL "
-        "AND o.status = 'confirmed' AND (o.confirmed_at IS NOT NULL OR o.payment_status = 'paid')",
+        "AND (o.status = 'confirmed' OR (o.status = 'waitlisted' AND r.status = 'waitlisted')) "
+        "AND (o.confirmed_at IS NOT NULL OR o.payment_status = 'paid')",
         (program_id, token_hash),
     ).fetchone() is not None
 
 
-def confirm_by_token(conn: Conn, program_id: int, token_hash: str) -> Row | None:
-    """Keep the place that an emailed link was sent for, if it is still held."""
+def confirm_by_token(conn: Conn, program_id: int, token_hash: str, *, days_to_pay: int) -> Row | None:
+    """Keep the place or the turn that an emailed link was sent for, if it is still there.
+
+    With nothing to pay it no longer expires. With a fee, the first use of the link starts the time to pay.
+    """
     return conn.execute(
-        "UPDATE program_registrations r SET confirmed_at = COALESCE(r.confirmed_at, now()), hold_expires_at = NULL, "
+        "UPDATE program_registrations r SET contact_verified = TRUE, client_key = '', confirm_expires_at = NULL, "
+        "confirmed_at = CASE WHEN r.payment_status = 'unpaid' THEN r.confirmed_at ELSE COALESCE(r.confirmed_at, now()) END, "
+        "hold_expires_at = CASE WHEN r.payment_status <> 'unpaid' OR r.status = 'waitlisted' THEN NULL "
+        "  WHEN r.confirm_expires_at IS NULL THEN r.hold_expires_at ELSE now() + make_interval(days => %s) END, "
         "updated_at = now() FROM recreation_programs p "
-        "WHERE p.id = r.program_id AND r.program_id = %s AND r.confirm_token_hash = %s AND r.status = 'confirmed' "
-        "RETURNING r.id, r.registration_number, r.status, p.title",
-        (program_id, token_hash),
+        "WHERE p.id = r.program_id AND r.program_id = %s AND r.confirm_token_hash = %s AND r.confirm_token_hash <> '' "
+        "AND r.status IN ('confirmed', 'waitlisted') "
+        "RETURNING r.id, r.registration_number, r.status, r.payment_status, r.hold_expires_at, p.title",
+        (days_to_pay, program_id, token_hash),
     ).fetchone()
 
 
@@ -265,6 +296,8 @@ def lock_registration_status(conn: Conn, registration_id: int) -> str | None:
 def update_registration(conn: Conn, registration_id: int, changes: dict, *, keep_place: bool) -> Row:
     """Save what staff changed. `keep_place` marks the place confirmed, so it no longer expires."""
     kept = {"confirmed_at": sql.SQL("COALESCE(confirmed_at, now())"), "hold_expires_at": None} if keep_place else {}
+    if keep_place or "status" in changes:
+        kept["confirm_expires_at"] = None  # staff have decided, so it no longer waits for the emailed link
     return require_row(update_row(
         conn, "program_registrations", {**changes, **kept, "updated_at": NOW}, {"id": registration_id}, _REGISTRATION_COLS
     ))

@@ -37,11 +37,22 @@ const EMPTY_REG = {
 
 // What a registrant must do before a held spot is released.
 function holdText(reg) {
+  if (reg?.status === 'waitlisted' && reg.confirmation_emailed) return 'Open the link we emailed you within 1 day to keep your turn.';
   if (!reg?.hold_expires_at) return '';
   const until = formatDate(reg.hold_expires_at);
+  if (hasPayableFee(reg.fee_amount) && reg.confirmation_emailed) {
+    return `Your spot is held until ${until}. Open the link we emailed you to get more time to pay, or pay the fee now.`;
+  }
   if (hasPayableFee(reg.fee_amount)) return `Your spot is held until ${until}. Pay the fee online or at City Hall to keep it.`;
   if (reg.confirmation_emailed) return `Your spot is held until ${until}. Open the link we emailed you to confirm it.`;
   return `Your spot is held until ${until}. Confirm it from the link in your email, or contact the city.`;
+}
+
+// What the emailed link did.
+function confirmedText(d) {
+  if (d.status === 'waitlisted') return `${d.registration_number}: your turn on the waitlist for ${d.program_title} is confirmed. We will email you when a spot opens.`;
+  if (d.hold_expires_at) return `${d.registration_number}: your spot in ${d.program_title} is held until ${formatDate(d.hold_expires_at)}. Pay the fee online or at City Hall to keep it.`;
+  return `${d.registration_number}: your spot in ${d.program_title} is confirmed.`;
 }
 
 function pendingConfirmation() {
@@ -117,7 +128,8 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         method: 'POST',
         body: JSON.stringify({ confirm_token: toConfirm.token }),
       }, 'Your spot could not be confirmed');
-      setRegMsg({ isError: false, text: `${d.registration_number}: your spot in ${d.program_title} is confirmed.`, takeFocus: true });
+      setRegMsg({ isError: false, text: confirmedText(d), takeFocus: true });
+      setLookupNum(d.registration_number);
       setToConfirm(null);
       const rest = new URLSearchParams(window.location.search);
       rest.delete('confirm_registration');
@@ -152,7 +164,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         isError: false,
         text: d.hold_expires_at
           ? `${d.registration_number}: ${d.participant_name} is registered for ${d.program_title}. ${holdText(d)}`
-          : `${d.registration_number}: ${d.participant_name} is ${d.status} for ${d.program_title}.`,
+          : `${d.registration_number}: ${d.participant_name} is ${d.status} for ${d.program_title}. ${holdText(d)}`.trim(),
       });
       setSelectedProg(null);
       setRegForm({

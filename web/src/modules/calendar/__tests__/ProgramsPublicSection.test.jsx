@@ -77,6 +77,34 @@ describe('ProgramsPublicSection', () => {
     });
   });
 
+  it.each([
+    [{ hold_expires_at: '2030-05-02T12:00:00Z' }, /Open the link we emailed you to get more time to pay/],
+    [{ status: 'waitlisted' }, /is waitlisted for Youth Soccer\. Open the link we emailed you within 1 day to keep your turn\./],
+  ])('says to open the emailed link', async (over, text) => {
+    serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply({ ...DONE, confirmation_emailed: true, ...over }, 201) });
+    render(<ProgramsPublicSection />);
+    await register();
+    expect(await screen.findByRole('status')).toHaveTextContent(text);
+  });
+
+  it.each([
+    [{ status: 'confirmed', hold_expires_at: null }, /your spot in Youth Soccer is confirmed/],
+    [{ status: 'confirmed', hold_expires_at: '2030-05-09T12:00:00Z' }, /is held until .* Pay the fee online or at City Hall/],
+    [{ status: 'waitlisted', hold_expires_at: null }, /your turn on the waitlist for Youth Soccer is confirmed/],
+  ])('says what opening the emailed link did', async (over, text) => {
+    const before = window.location.href;
+    window.history.replaceState(null, '', '/reserve/program-7?program=7&confirm_registration=abc');
+    try {
+      serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply({ id: 31, registration_number: 'REG-2030-0001', program_title: 'Youth Soccer', ...over }, 201) });
+      render(<ProgramsPublicSection />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirm My Spot' }));
+      expect(await screen.findByRole('status')).toHaveTextContent(text);
+      expect(screen.getByRole('textbox', { name: 'Registration number (required)' })).toHaveValue('REG-2030-0001');
+    } finally {
+      window.history.replaceState(null, '', before);
+    }
+  });
+
   it('keeps the form filled in when registration is refused', async () => {
     serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply({ detail: 'Registration has closed' }, 409) });
     render(<ProgramsPublicSection />);

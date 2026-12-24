@@ -25,7 +25,8 @@ Have the participant's name and an email or phone number. An emergency contact i
 3. Enter the participant's name and your contact details.
 4. Select **Complete Registration** or **Submit Waitlist Request**.
 5. Write down the registration number.
-6. To keep a new spot, pay the fee or, for a free program, open the emailed link and select **Confirm My Spot**.
+6. If we email you a link, open it within 1 day and select **Confirm My Spot**. This also keeps a turn on the waitlist.
+7. If there is a fee, pay it before your hold ends. Opening the link gives you 7 days.
 
 ## What happens next
 
@@ -41,6 +42,7 @@ You cannot cancel a registration online. Contact City Hall.
 - An email says the participant already has a registration: you need only one. The other spot is released when its hold ends.
 - "Registration deadline has passed": contact City Hall.
 - No confirmation email: contact City Hall before the hold ends.
+- "Many registrations from your internet connection are waiting to be confirmed": open the links in your email, sign in with a confirmed address, or contact City Hall.
 
 ## Related
 

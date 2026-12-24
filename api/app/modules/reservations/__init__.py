@@ -18,6 +18,7 @@ from ...module_parts import Account, AccountList, Alerts, BackupTable, BellItems
 from ...registry import CivicModule
 from . import pages, routes, schema, tools
 from .bookings import PUBLIC_BOOKINGS
+from .migrations import MIGRATIONS
 from .online_payments import CALENDAR_PAYMENTS
 
 BACKUP_TABLES: list[BackupTable] = [
@@ -35,7 +36,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "event_title", "requester_name", "requester_email", "requester_phone",
             "notes", "fee_amount", "payment_status", "status", "staff_notes",
             "reviewed_by", "created_at", "updated_at",
-            "contact_verified", "confirm_token_hash", "confirm_expires_at",
+            "contact_verified", "confirm_token_hash", "confirm_expires_at", "client_key",
         ],
         set(),
         True,
@@ -59,6 +60,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "emergency_contact", "notes", "status", "fee_amount", "payment_status",
             "staff_notes", "created_at", "updated_at",
             "hold_expires_at", "confirmed_at", "confirm_token_hash",
+            "confirm_expires_at", "contact_verified", "client_key",
         ],
         set(),
         True,
@@ -75,6 +77,7 @@ MODULE = CivicModule(
     },
     routers=[routes.router],
     tables=schema.TABLES,
+    migrations=MIGRATIONS,
     backup_tables=BACKUP_TABLES,
     features=[
         {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True, "routes": [r"^/api/calendar/(reservations|facilities)(/|$)"]},
