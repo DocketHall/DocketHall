@@ -27,12 +27,12 @@ from tests.support.platform import (
     browser,
     fail_writes_to,
     picture,
-    read_stored,
     store,
     stored,
     unstore,
     while_changing,
 )
+from tests.support.website import read_stored
 
 PAGE = b"<html><script>alert(1)</script></html>"
 WAIVED = {"override_reason": "Stand-in file for this test"}
