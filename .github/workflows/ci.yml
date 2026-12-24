@@ -238,6 +238,7 @@ jobs:
           npm ci
           npx playwright install chromium --with-deps
           npx playwright test --project chromium-desktop --project chromium-mobile
+          npx playwright test --project tasks --workers 4
           npx playwright test --project wcag --workers 4
       - name: Report the result for each WCAG criterion
         if: always()

@@ -424,9 +424,9 @@ def require_bill_type_permission(user: dict, bill_type: str) -> None:
 @router.get("/bills", response_model=list[BillOut], response_model_exclude_unset=True)
 def list_bills(
     response: Response,
-    bill_type: str = "",
-    payment_status: str = "",
-    q: str = "",
+    bill_type: Annotated[str, Query(max_length=64)] = "",
+    payment_status: Annotated[str, Query(max_length=64)] = "",
+    q: Annotated[str, Query(max_length=200)] = "",
     dispute_status: Literal["", "contested", "resolved", "any"] = "",
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,

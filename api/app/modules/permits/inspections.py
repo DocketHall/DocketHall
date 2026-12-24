@@ -15,7 +15,9 @@
 
 """Permit inspections and the inspection queue."""
 import json
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg import sql
 
 from ...env import settings as env_settings
@@ -54,8 +56,8 @@ def _require_inspections_enabled() -> None:
 @router.get("/inspections/queue")
 def list_inspection_queue(
     response: Response,
-    result: str = "scheduled",
-    inspector: str = "",
+    result: Annotated[str, Query(max_length=64)] = "scheduled",
+    inspector: Annotated[str, Query(max_length=200)] = "",
     _: dict = Depends(require_permission("permits.manage")),
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,

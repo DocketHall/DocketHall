@@ -55,6 +55,7 @@ const takesFiles = (s) => s.status !== 'declined' && !s.item_removed;
 
 function decisionText(s) {
   if (s.item_removed) return 'Staff removed the agenda item made from this proposal. To bring it back, ask the clerk or submit a new proposal.';
+  if (s.status === 'declined') return s.review_note || 'Staff gave no reason';
   return s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review');
 }
 

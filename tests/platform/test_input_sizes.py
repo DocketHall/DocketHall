@@ -23,28 +23,6 @@ from fastapi.exceptions import RequestValidationError
 from tests.support.platform import operations
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
-# Staff filters that take text of any length today. Do not add to this list.
-UNLIMITED_FILTERS = """
-    /api/agendas status
-    /api/blog/comments status
-    /api/blog/posts q status
-    /api/calendar/reservations status
-    /api/codification/admin q
-    /api/complaints/work-orders status
-    /api/payments/bills bill_type payment_status q
-    /api/payments/reconciliation bill_type date_from date_to payment_status
-    /api/payments/reconciliation.csv bill_type date_from date_to payment_status
-    /api/pdf/remediation-requests status
-    /api/permits/compliance-programs program_type q status
-    /api/permits/contractors q status
-    /api/permits/contractors/check license
-    /api/permits/contractors/registered q
-    /api/permits/inspections/queue inspector result
-    /api/permits/link-candidates q
-    /api/permits/parcels q
-    /api/permits/parcels/profile address parcel_id
-    /api/permits/surveys/lookup address parcel_id
-"""
 CHECKED_BY_HAND = {"POST /api/utilities/generate-bill line_items_override.[].amount"}  # a number or its text
 BIGGEST_FORM_TEXT = 1_000_000  # longer parts of an upload form are refused before the app sees them
 
@@ -129,8 +107,6 @@ def test_coordinates_must_be_on_the_globe(routes, admin_client):
 
 
 def test_no_search_or_filter_takes_text_without_limit(routes, admin_client):
-    known = {(line.split()[0], name) for line in UNLIMITED_FILTERS.strip().splitlines() for name in line.split()[1:]}
-    known.add(("/api/ai/config", "provider"))
     accepted, checked = set(), 0
     for op in routes:
         texts = [p["name"] for p in op.parameters if p["in"] == "query" and op.takes_text(p["schema"])]
@@ -139,7 +115,7 @@ def test_no_search_or_filter_takes_text_without_limit(routes, admin_client):
             res = op.send(admin_client, params={**op.query(), **dict.fromkeys(texts, "x" * 5000)}, headers={"x-platform-token": "token"})
             refused = {e["loc"][1] for e in res.json()["detail"]} if res.status_code == 422 else set()
             accepted |= {(op.path, name) for name in texts if name not in refused}
-    assert accepted == known
+    assert accepted == set()
     assert checked > 100
 
 

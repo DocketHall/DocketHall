@@ -1062,7 +1062,7 @@ def public_accessibility_contact():
 @router.get("/remediation-requests")
 def list_remediation_requests(
     response: Response,
-    status: str = "all",
+    status: Annotated[str, Query(max_length=64)] = "all",
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,
     _: dict = Depends(require_pdf_tools),
