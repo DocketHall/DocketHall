@@ -1,0 +1,47 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * The colors the area stylesheets use. Pick by meaning, not by shade.
+ */
+:root {
+  --ui-text: var(--cd-slate-900);
+  --ui-text-muted: var(--cd-slate-600);
+  --ui-text-inverse: var(--cd-white);
+  --ui-link: var(--cd-blue-800);
+  --ui-bg: var(--cd-white);
+  --ui-bg-muted: var(--cd-slate-50);
+  --ui-bg-strong: var(--cd-slate-100);
+  --ui-bg-dark: var(--cd-slate-900);
+  --ui-line: var(--cd-slate-200);
+  --ui-line-strong: var(--cd-slate-500);
+  --ui-info-bg: var(--cd-blue-50);
+  --ui-info-line: var(--cd-blue-200);
+  --ui-info-text: var(--cd-blue-800);
+  --ui-warn-bg: var(--cd-amber-50);
+  --ui-warn-line: var(--cd-amber-300);
+  --ui-warn-text: var(--cd-amber-800);
+  --ui-error-bg: var(--cd-red-50);
+  --ui-error-line: var(--cd-red-200);
+  --ui-error-text: var(--cd-red-800);
+  --ui-success-bg: var(--cd-green-50);
+  --ui-success-line: var(--cd-green-200);
+  --ui-success-text: var(--cd-green-800);
+}
+
+/* A wide table or row that scrolls sideways inside its card. */
+.scroll-x { overflow-x: auto; }
