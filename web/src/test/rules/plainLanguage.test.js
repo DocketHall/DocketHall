@@ -51,8 +51,8 @@ describe('Plain-language UI jargon check', () => {
 
   it('uses plain-language module and navigation labels in backend module definitions', () => {
     const violations = [];
-    for (const entry of fs.readdirSync(MODULES_PY_DIR)) {
-      if (!entry.endsWith('_module.py')) continue;
+    for (const entry of fs.readdirSync(MODULES_PY_DIR, { recursive: true }).map(String)) {
+      if (!entry.endsWith('_module.py') && !entry.endsWith('__init__.py')) continue;
       const full = path.join(MODULES_PY_DIR, entry);
       const text = fs.readFileSync(full, 'utf8');
       for (const m of text.matchAll(/(?:name\s*=|"label":)\s*"([^"]+)"/g)) {

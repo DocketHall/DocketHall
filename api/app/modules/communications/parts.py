@@ -15,15 +15,15 @@
 
 
 """What the website and communications add to the shared pages: search, figures, the bell and My Account."""
-from ..blog.notifications import blog_comment_items
-from ..civic_time import CITY_TODAY_SQL
-from ..notice_categories import off_notice_categories
-from ..forms import form_submission_items
-from ..module_parts import AccountPage, LinkPreview
-from ..notices import notice_response_items
-from ..notification_items import Bell, table_exists
-from ..registry import is_feature_enabled, is_public_card_enabled
-from ..rows import Conn, returned_row
+from ...blog.notifications import blog_comment_items
+from ...civic_time import CITY_TODAY_SQL
+from ...notice_categories import off_notice_categories
+from ...forms import form_submission_items
+from ...module_parts import AccountPage, LinkPreview
+from ...notices import notice_response_items
+from ...notification_items import Bell, table_exists
+from ...registry import is_feature_enabled, is_public_card_enabled
+from ...rows import Conn, returned_row
 
 
 def _search_pages(conn: Conn, like: str) -> list[dict]:
