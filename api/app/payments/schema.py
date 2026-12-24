@@ -123,6 +123,110 @@ CREATE TABLE IF NOT EXISTS unapplied_payments (
 );
 """
 
+TABLES = """
+CREATE TABLE municipal_bills (
+    id                BIGSERIAL PRIMARY KEY,
+    reference_number  TEXT NOT NULL UNIQUE,
+    bill_type         TEXT NOT NULL DEFAULT 'utility'
+        CONSTRAINT municipal_bills_bill_type_allowed CHECK (bill_type IN ('utility', 'citation', 'license', 'misc')),
+    account_number    TEXT NOT NULL DEFAULT '',
+    payer_name        TEXT NOT NULL DEFAULT '',
+    payer_email       TEXT NOT NULL DEFAULT '',
+    service_address   TEXT NOT NULL DEFAULT '',
+    description       TEXT NOT NULL DEFAULT '',
+    amount_due_cents  BIGINT
+        CONSTRAINT municipal_bills_amount_due_cents_not_negative CHECK (amount_due_cents >= 0),
+    due_date          TEXT NOT NULL DEFAULT '',
+    payment_status    TEXT NOT NULL DEFAULT 'unpaid'
+        CONSTRAINT municipal_bills_payment_status_allowed CHECK (payment_status IN (
+            'unpaid', 'partial', 'paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax'
+        )),
+    paid_at           TIMESTAMPTZ,
+    payment_method    TEXT NOT NULL DEFAULT '',
+    payment_ref       TEXT NOT NULL DEFAULT '',
+    notes             TEXT NOT NULL DEFAULT '',
+    created_by        TEXT NOT NULL DEFAULT '',
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    line_items        JSONB NOT NULL DEFAULT '[]'::jsonb,
+    amount_paid_cents BIGINT
+        CONSTRAINT municipal_bills_amount_paid_cents_not_negative CHECK (amount_paid_cents >= 0),
+    late_fee_applied  BOOLEAN NOT NULL DEFAULT FALSE,
+    dispute_status    TEXT NOT NULL DEFAULT ''
+        CONSTRAINT municipal_bills_dispute_status_allowed CHECK (dispute_status IN (
+            '', 'contested', 'upheld', 'dismissed', 'waived'
+        )),
+    dispute_notes     TEXT NOT NULL DEFAULT '',
+    gl_account_code   TEXT NOT NULL DEFAULT '',
+    statement_meta    JSONB NOT NULL DEFAULT '{}'::jsonb,
+    mail_provider     TEXT NOT NULL DEFAULT '',
+    mail_job_id       TEXT NOT NULL DEFAULT '',
+    mail_status       TEXT NOT NULL DEFAULT '',
+    mailed_at         TIMESTAMPTZ
+);
+CREATE INDEX municipal_bills_ref_idx ON municipal_bills (reference_number);
+CREATE INDEX municipal_bills_acct_idx ON municipal_bills (account_number);
+CREATE INDEX municipal_bills_email_idx ON municipal_bills (LOWER(payer_email));
+-- Numbers are looked up ignoring case.
+CREATE INDEX municipal_bills_ref_upper_idx ON municipal_bills (UPPER(reference_number));
+CREATE INDEX municipal_bills_acct_upper_idx ON municipal_bills (UPPER(account_number));
+
+CREATE TABLE bill_transactions (
+    id             BIGSERIAL PRIMARY KEY,
+    bill_id        BIGINT NOT NULL REFERENCES municipal_bills(id) ON DELETE CASCADE,
+    kind           TEXT NOT NULL DEFAULT 'payment'
+        CONSTRAINT bill_transactions_kind_allowed CHECK (kind IN ('payment', 'refund', 'void')),
+    amount_cents   INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT bill_transactions_amount_cents_not_negative CHECK (amount_cents >= 0),
+    payment_method TEXT NOT NULL DEFAULT '',
+    payment_ref    TEXT NOT NULL DEFAULT '',
+    reason         TEXT NOT NULL DEFAULT '',
+    recorded_by    TEXT NOT NULL DEFAULT '',
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX bill_transactions_bill_idx ON bill_transactions (bill_id, id);
+
+CREATE TABLE billing_automation_settings (
+    id                      INTEGER PRIMARY KEY DEFAULT 1
+        CONSTRAINT billing_automation_settings_id_single_row CHECK (id = 1),
+    auto_late_fees_enabled  BOOLEAN NOT NULL DEFAULT FALSE,
+    grace_days              INTEGER NOT NULL DEFAULT 5,
+    flat_fee_cents          BIGINT DEFAULT 1500
+        CONSTRAINT billing_automation_settings_flat_fee_cents_not_negative CHECK (flat_fee_cents >= 0),
+    percent_fee             NUMERIC NOT NULL DEFAULT 0.0,
+    delinquency_notice_days INTEGER NOT NULL DEFAULT 15,
+    send_emails             BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE stripe_processed_sessions (
+    session_id   TEXT PRIMARY KEY,
+    item_type    TEXT NOT NULL DEFAULT '',
+    item_id      BIGINT NOT NULL DEFAULT 0,
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE unapplied_payments (
+    id               BIGSERIAL PRIMARY KEY,
+    session_id       TEXT NOT NULL UNIQUE,
+    item_type        TEXT NOT NULL DEFAULT '',
+    item_id          BIGINT NOT NULL DEFAULT 0,
+    bill_type        TEXT NOT NULL DEFAULT '',
+    reference_number TEXT NOT NULL DEFAULT '',
+    amount_cents     INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT unapplied_payments_amount_cents_not_negative CHECK (amount_cents >= 0),
+    currency         TEXT NOT NULL DEFAULT '',
+    reason           TEXT NOT NULL DEFAULT '',
+    status           TEXT NOT NULL DEFAULT 'open'
+        CONSTRAINT unapplied_payments_status_allowed CHECK (status IN ('open', 'resolved')),
+    resolution       TEXT NOT NULL DEFAULT '',
+    resolution_note  TEXT NOT NULL DEFAULT '',
+    resolved_by      TEXT NOT NULL DEFAULT '',
+    resolved_at      TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
 _US_DATE_RE = re.compile(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})$")
 
 

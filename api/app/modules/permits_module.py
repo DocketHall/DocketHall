@@ -15,6 +15,7 @@
 
 """City Permitting module definition."""
 from .. import permits
+from ..permits import schema
 from ..permits.online_payments import PERMIT_PAYMENTS
 from ..permits.reconciliation import PERMIT_FEE_LINES
 from ..permits.sold_permits import PERMIT_SALES
@@ -174,6 +175,7 @@ MODULE = CivicModule(
     description="Online permit catalog, applications, document uploads, field inspections, and staff review.",
     routers=[permits.router, permits_reviews.router],
     bootstrap=permits.bootstrap,
+    tables=schema.TABLES,
     payables=[PERMIT_PAYMENTS],
     fee_lines=PERMIT_FEE_LINES,
     payment_page=parts.payment_page,

@@ -56,6 +56,42 @@ ALTER TABLE city_form_submissions ADD COLUMN IF NOT EXISTS voter_email_key TEXT 
 CREATE INDEX IF NOT EXISTS city_form_subs_form_idx ON city_form_submissions(form_id, id DESC);
 """
 
+TABLES = """
+CREATE TABLE city_forms (
+    id                BIGSERIAL PRIMARY KEY,
+    slug              TEXT NOT NULL UNIQUE,
+    title             TEXT NOT NULL,
+    form_kind         TEXT NOT NULL DEFAULT 'form'
+        CONSTRAINT city_forms_form_kind_allowed CHECK (form_kind IN ('form', 'poll')),
+    description       TEXT NOT NULL DEFAULT '',
+    fields            JSONB NOT NULL DEFAULT '[]'::jsonb,
+    allow_anonymous   BOOLEAN NOT NULL DEFAULT TRUE,
+    show_poll_results BOOLEAN NOT NULL DEFAULT TRUE,
+    closes_at         DATE,
+    forward_emails    TEXT NOT NULL DEFAULT '',
+    is_public         BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order        INTEGER NOT NULL DEFAULT 0,
+    created_by        TEXT NOT NULL DEFAULT '',
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE city_form_submissions (
+    id              BIGSERIAL PRIMARY KEY,
+    form_id         BIGINT NOT NULL REFERENCES city_forms(id) ON DELETE CASCADE,
+    submitter_name  TEXT NOT NULL DEFAULT '',
+    submitter_email TEXT NOT NULL DEFAULT '',
+    responses       JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status          TEXT NOT NULL DEFAULT 'new'
+        CONSTRAINT city_form_submissions_status_allowed CHECK (status IN ('new', 'reviewed', 'archived')),
+    staff_notes     TEXT NOT NULL DEFAULT '',
+    voter_user_key  TEXT NOT NULL DEFAULT '',
+    voter_email_key TEXT NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX city_form_subs_form_idx ON city_form_submissions (form_id, id DESC);
+"""
+
 _SEED_FORMS: list[dict[str, Any]] = [
     {
         "slug": "commission-application",

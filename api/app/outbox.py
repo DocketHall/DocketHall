@@ -60,6 +60,26 @@ _POLL_SECONDS = 5
 _WORKERS = 4
 _BATCH_PER_WORKER = 25
 
+TABLES = """
+CREATE TABLE core_outbox (
+    id              BIGSERIAL PRIMARY KEY,
+    kind            TEXT NOT NULL,
+    label           TEXT NOT NULL DEFAULT '',
+    module_id       TEXT NOT NULL DEFAULT '',
+    recipient       TEXT NOT NULL DEFAULT '',
+    subject         TEXT NOT NULL DEFAULT '',
+    payload         TEXT NOT NULL DEFAULT '',
+    status          TEXT NOT NULL DEFAULT 'pending'
+        CONSTRAINT core_outbox_status_allowed CHECK (status IN ('pending', 'failed')),
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    last_error      TEXT NOT NULL DEFAULT '',
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at      TIMESTAMPTZ NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX core_outbox_due_idx ON core_outbox (next_attempt_at, id) WHERE status = 'pending';
+"""
+
 
 class _SendFailed(Exception):
     """A reason that is safe to store and show to staff: it never holds a body or a secret."""

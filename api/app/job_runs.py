@@ -34,6 +34,14 @@ CREATE TABLE IF NOT EXISTS core_job_runs (
 );
 """
 
+TABLES = """
+CREATE TABLE core_job_runs (
+    job_key     TEXT PRIMARY KEY,
+    last_run_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_error  TEXT NOT NULL DEFAULT ''
+);
+"""
+
 
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():

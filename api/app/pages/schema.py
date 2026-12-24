@@ -45,6 +45,32 @@ CREATE TABLE IF NOT EXISTS city_quick_links (
 );
 """
 
+TABLES = """
+CREATE TABLE city_pages (
+    id         BIGSERIAL PRIMARY KEY,
+    slug       TEXT NOT NULL UNIQUE,
+    title      TEXT NOT NULL,
+    summary    TEXT NOT NULL DEFAULT '',
+    body       TEXT NOT NULL DEFAULT '',
+    category   TEXT NOT NULL DEFAULT 'City Services',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_public  BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_by TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE city_quick_links (
+    id          BIGSERIAL PRIMARY KEY,
+    label       TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    url         TEXT NOT NULL,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    is_public   BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
 _SEED_PAGES: list[dict] = [
     {
         "slug": "trash-and-recycling",

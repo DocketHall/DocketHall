@@ -35,6 +35,23 @@ CREATE TABLE IF NOT EXISTS calendar_events (
 CREATE INDEX IF NOT EXISTS calendar_events_date_idx ON calendar_events(event_date);
 """
 
+TABLES = """
+CREATE TABLE calendar_events (
+    id          BIGSERIAL PRIMARY KEY,
+    title       TEXT NOT NULL,
+    event_date  DATE NOT NULL,
+    start_time  TEXT NOT NULL DEFAULT '',
+    end_time    TEXT NOT NULL DEFAULT '',
+    location    TEXT NOT NULL DEFAULT '',
+    category    TEXT NOT NULL DEFAULT 'Community Event',
+    description TEXT NOT NULL DEFAULT '',
+    is_public   BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by  TEXT NOT NULL DEFAULT '',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX calendar_events_date_idx ON calendar_events (event_date);
+"""
+
 
 def bootstrap() -> None:
     with pool.connection() as conn:

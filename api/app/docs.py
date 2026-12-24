@@ -73,6 +73,31 @@ CREATE TABLE IF NOT EXISTS core_help_feedback (
 );
 """
 
+TABLES = """
+CREATE TABLE core_help_guides (
+    id           BIGSERIAL PRIMARY KEY,
+    slug         TEXT NOT NULL UNIQUE,
+    title        TEXT NOT NULL,
+    category     TEXT NOT NULL DEFAULT 'General',
+    audience     TEXT NOT NULL DEFAULT 'all',
+    sort_order   INTEGER NOT NULL DEFAULT 100,
+    body         TEXT NOT NULL DEFAULT '',
+    is_published BOOLEAN NOT NULL DEFAULT TRUE,
+    base_hash    TEXT NOT NULL DEFAULT '',
+    updated_by   TEXT NOT NULL DEFAULT '',
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE core_help_feedback (
+    kind    TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    hits    INTEGER NOT NULL DEFAULT 1,
+    last_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (kind, subject)
+);
+"""
+
 # Anyone may send feedback, so the number of different search phrases kept has a ceiling.
 _MAX_SEARCHES_KEPT = 500
 

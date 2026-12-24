@@ -73,6 +73,7 @@ MODULE = CivicModule(
     description="Residents reserve what the city rents: halls, pavilions and recreation programs.",
     routers=[rental_routes.router],
     bootstrap=rental_schema.bootstrap,
+    tables=rental_schema.TABLES,
     permissions=[],
     features=[
         {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True, "routes": [r"^/api/calendar/(reservations|facilities)(/|$)"]},

@@ -16,7 +16,7 @@
 """Photo Gallery module definition."""
 from ...module_parts import StoredFiles
 from ...registry import CivicModule
-from . import routes
+from . import routes, schema
 
 BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -51,6 +51,7 @@ MODULE = CivicModule(
     description="Organize municipal photos into albums with alt text, captions, display schedules, likes, and slideshow viewing, and insert photos into blog posts and pages.",
     routers=[routes.router],
     bootstrap=routes.bootstrap,
+    tables=schema.TABLES,
     permissions=[
         {"key": "gallery.manage", "label": "Manage Photo Albums & Gallery Pictures"},
     ],

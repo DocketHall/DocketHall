@@ -63,6 +63,49 @@ CREATE TABLE IF NOT EXISTS site_settings (
 );
 """
 
+TABLES = """
+CREATE TABLE site_settings (
+    id                       INTEGER PRIMARY KEY CHECK (id = 1),
+    city_title               TEXT NOT NULL DEFAULT '',
+    -- Printed on agendas and other documents.
+    city_name                TEXT NOT NULL DEFAULT '',
+    city_timezone            TEXT NOT NULL DEFAULT '',
+    city_logo_key            TEXT NOT NULL DEFAULT '',
+    hero_image_key           TEXT NOT NULL DEFAULT '',
+    backup_reminder_days     INTEGER NOT NULL DEFAULT 0,
+    last_backup_at           TIMESTAMPTZ,
+    alert_enabled            BOOLEAN NOT NULL DEFAULT FALSE,
+    alert_level              TEXT NOT NULL DEFAULT 'danger',
+    alert_title              TEXT NOT NULL DEFAULT '',
+    alert_message            TEXT NOT NULL DEFAULT '',
+    alert_link_url           TEXT NOT NULL DEFAULT '',
+    alert_link_label         TEXT NOT NULL DEFAULT '',
+    footer_text              TEXT NOT NULL DEFAULT '',
+    footer_important_numbers TEXT NOT NULL DEFAULT '',
+    city_website_url         TEXT NOT NULL DEFAULT '',
+    city_website_label       TEXT NOT NULL DEFAULT '',
+    directory_url            TEXT NOT NULL DEFAULT '',
+    directory_label          TEXT NOT NULL DEFAULT '',
+    theme_primary            TEXT NOT NULL DEFAULT '#2563eb',
+    theme_secondary          TEXT NOT NULL DEFAULT '#1d4ed8',
+    theme_tint               TEXT NOT NULL DEFAULT '#e6f0ff',
+    theme_bg                 TEXT NOT NULL DEFAULT '#f3f5f8',
+    theme_surface            TEXT NOT NULL DEFAULT '#ffffff',
+    theme_header_bg          TEXT NOT NULL DEFAULT '#ffffff',
+    -- Blank means the footer takes a dark shade of the primary color.
+    theme_footer_bg          TEXT NOT NULL DEFAULT '',
+    home_heading             TEXT NOT NULL DEFAULT '',
+    home_intro_body          TEXT NOT NULL DEFAULT '',
+    home_blog_enabled        BOOLEAN NOT NULL DEFAULT TRUE,
+    home_blog_count          INTEGER NOT NULL DEFAULT 3,
+    home_blog_style          TEXT NOT NULL DEFAULT 'cards',
+    home_blog_position       TEXT NOT NULL DEFAULT 'below_services',
+    home_blog_heading        TEXT NOT NULL DEFAULT '',
+    home_hidden_cards        JSONB NOT NULL DEFAULT '[]'::jsonb,
+    updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
 
 def bootstrap() -> None:
     """Make the table before anything reads it. Once it is there, only migrations change it."""

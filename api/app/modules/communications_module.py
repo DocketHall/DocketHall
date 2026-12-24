@@ -17,7 +17,12 @@
 from .. import blog, directory, forms, notices, pages
 from ..directory_queries import CITY_DEPARTMENTS
 from ..module_parts import AlertTopic, StoredFiles, StoredPdfTable
+from ..blog import schema as blog_schema
 from ..blog.sample import add_sample
+from ..directory import schema as directory_schema
+from ..forms import schema as forms_schema
+from ..notices import schema as notices_schema
+from ..pages import schema as pages_schema
 from ..registry import CivicModule, StoredPdfKind
 from . import communications_parts as parts, communications_tools
 
@@ -165,6 +170,7 @@ MODULE = CivicModule(
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
     bootstrap=_bootstrap_communications,
+    tables="".join(part.TABLES for part in (notices_schema, directory_schema, pages_schema, forms_schema, blog_schema)),
     stored_pdfs=[
         StoredPdfKind(
             "notice", "notices", "notices.manage", "City Notices", position=20,

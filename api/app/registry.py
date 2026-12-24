@@ -48,6 +48,7 @@ from .module_parts import (
     SavedCopies,
     StoredFiles,
     StoredPdfTable,
+    TableLink,
 )
 from .notification_items import Bell
 from .offers import Offer
@@ -120,6 +121,10 @@ class CivicModule:
     split_from: str = ""
     routers: list[APIRouter] = field(default_factory=list)
     bootstrap: Callable[[], None] = lambda: None
+    # The CREATE TABLE statements for its own tables. They may refer to each other and to shared tables such as
+    # ``users``. A reference to another module's table goes in ``table_links``.
+    tables: str = ""
+    table_links: tuple[TableLink, ...] = ()
     permissions: list[dict] = field(default_factory=list)
     nav_groups: list[dict] = field(default_factory=list)
     # Switches inside the module. ``routes`` in one lists patterns of the addresses that it also turns off.
@@ -243,6 +248,15 @@ CREATE TABLE IF NOT EXISTS core_modules (
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE core_modules ADD COLUMN IF NOT EXISTS features JSONB NOT NULL DEFAULT '{}'::jsonb;
+"""
+
+TABLES = """
+CREATE TABLE core_modules (
+    module_id  TEXT PRIMARY KEY,
+    enabled    BOOLEAN NOT NULL DEFAULT TRUE,
+    features   JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 

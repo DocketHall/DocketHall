@@ -15,7 +15,8 @@
 
 """Administrative & Code Complaints module definition."""
 from .. import complaints
-from ..module_parts import RetentionRule, StoredFiles
+from ..module_parts import RetentionRule, StoredFiles, TableLink
+from ..complaints import schema
 from ..complaints.queries import CODE_CASES
 from ..complaints.retention import delete_old_complaints
 from ..registry import CivicModule
@@ -108,6 +109,8 @@ MODULE = CivicModule(
     description="Zero-fee complaint intake, 311 work orders, municipal asset inventory & PM, investigations, and Notices of Violation.",
     routers=[complaints.router],
     bootstrap=complaints.bootstrap,
+    tables=schema.TABLES,
+    table_links=(TableLink("complaints", "code_section_id", "code_sections"),),
     permissions=[
         {"key": "complaints.manage", "label": "Investigate Complaints, Work Orders, Assets & Issue Notices"},
         {"key": "complaints.view_private", "label": "View Confidential Complainant Identity & Private Data"},

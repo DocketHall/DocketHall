@@ -328,6 +328,252 @@ ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS home_blog_heading TEXT N
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS home_hidden_cards JSONB NOT NULL DEFAULT '[]'::jsonb;
 """
 
+TABLES = """
+CREATE TABLE agendas (
+    id                       BIGSERIAL PRIMARY KEY,
+    title                    TEXT NOT NULL,
+    body                     TEXT NOT NULL DEFAULT '',
+    meeting_date             DATE,
+    meeting_time             TEXT NOT NULL DEFAULT '',
+    status                   TEXT NOT NULL DEFAULT 'in_progress',
+    finalized_at             TIMESTAMPTZ,
+    created_by               BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    minutes_attendance       TEXT NOT NULL DEFAULT '',
+    minutes_notes            TEXT NOT NULL DEFAULT '',
+    media_url                TEXT NOT NULL DEFAULT '',
+    media_type               TEXT NOT NULL DEFAULT '',
+    -- Text alternatives for the meeting recording. "confirmed" means staff checked them for this recording.
+    media_transcript         TEXT NOT NULL DEFAULT '',
+    media_captions_vtt       TEXT NOT NULL DEFAULT '',
+    media_captions_name      TEXT NOT NULL DEFAULT '',
+    media_captions_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
+    minutes_status           TEXT NOT NULL DEFAULT 'draft'
+        CONSTRAINT agendas_minutes_status_allowed CHECK (minutes_status IN ('draft', 'approved')),
+    amended_at               TIMESTAMPTZ,
+    uploaded_packet_key      TEXT NOT NULL DEFAULT '',
+    uploaded_packet_name     TEXT NOT NULL DEFAULT '',
+    uploaded_packet_text     TEXT NOT NULL DEFAULT '',
+    uploaded_minutes_key     TEXT NOT NULL DEFAULT '',
+    uploaded_minutes_name    TEXT NOT NULL DEFAULT '',
+    uploaded_minutes_text    TEXT NOT NULL DEFAULT '',
+    scheduled_publish_at     TIMESTAMPTZ,
+    live_item_id             BIGINT,
+    live_board_active        BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX agendas_pdf_fts_idx ON agendas USING GIN (
+    to_tsvector(
+        'english',
+        coalesce(title, '') || ' ' || coalesce(body, '') || ' ' ||
+        coalesce(uploaded_packet_text, '') || ' ' || coalesce(uploaded_minutes_text, '')
+    )
+);
+
+CREATE TABLE agenda_items (
+    id                 BIGSERIAL PRIMARY KEY,
+    agenda_id          BIGINT REFERENCES agendas(id) ON DELETE CASCADE,
+    position           INTEGER NOT NULL,
+    title              TEXT NOT NULL,
+    description        TEXT NOT NULL DEFAULT '',
+    section            TEXT NOT NULL DEFAULT '',
+    presenter          TEXT NOT NULL DEFAULT '',
+    recommended_motion TEXT NOT NULL DEFAULT '',
+    fiscal_impact      TEXT NOT NULL DEFAULT '',
+    revision_status    TEXT NOT NULL DEFAULT ''
+        CONSTRAINT agenda_items_revision_status_allowed CHECK (revision_status IN ('', 'revised', 'addendum')),
+    target_body        TEXT NOT NULL DEFAULT '',
+    target_date        DATE,
+    todo_status        TEXT NOT NULL DEFAULT 'open'
+        CONSTRAINT agenda_items_todo_status_allowed CHECK (todo_status IN ('', 'open', 'in_progress', 'done')),
+    assigned_to        TEXT NOT NULL DEFAULT '',
+    recurrence         TEXT NOT NULL DEFAULT 'none'
+        CONSTRAINT agenda_items_recurrence_allowed CHECK (recurrence IN (
+            'none', 'every_agenda', 'monthly', 'quarterly', 'yearly', 'first_agenda_month'
+        )),
+    recurrence_month   INTEGER,
+    source_agenda_id   BIGINT REFERENCES agendas(id) ON DELETE SET NULL,
+    source_item_id     BIGINT REFERENCES agenda_items(id) ON DELETE SET NULL,
+    completed_at       TIMESTAMPTZ,
+    folder             TEXT NOT NULL DEFAULT '',
+    minutes_action     TEXT NOT NULL DEFAULT '',
+    minutes_motion_by  TEXT NOT NULL DEFAULT '',
+    minutes_second_by  TEXT NOT NULL DEFAULT '',
+    minutes_vote       TEXT NOT NULL DEFAULT '',
+    minutes_notes      TEXT NOT NULL DEFAULT '',
+    video_timestamp    TEXT NOT NULL DEFAULT '',
+    minutes_roll_call  JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ordinance_number   TEXT NOT NULL DEFAULT '',
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX agenda_items_agenda_idx ON agenda_items (agenda_id, position);
+CREATE INDEX agenda_items_source_item_idx ON agenda_items (source_item_id) WHERE source_item_id IS NOT NULL;
+ALTER TABLE agendas ADD CONSTRAINT agendas_live_item_id_fkey
+    FOREIGN KEY (live_item_id) REFERENCES agenda_items(id) ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
+
+CREATE TABLE backlog_agenda_links (
+    backlog_item_id BIGINT NOT NULL REFERENCES agenda_items(id) ON DELETE CASCADE,
+    agenda_id       BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (backlog_item_id, agenda_id)
+);
+
+CREATE TABLE agenda_speakers (
+    id               BIGSERIAL PRIMARY KEY,
+    agenda_id        BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
+    agenda_item_id   BIGINT REFERENCES agenda_items(id) ON DELETE SET NULL,
+    speaker_name     TEXT NOT NULL,
+    organization     TEXT NOT NULL DEFAULT '',
+    email            TEXT NOT NULL DEFAULT '',
+    phone            TEXT NOT NULL DEFAULT '',
+    stance           TEXT NOT NULL DEFAULT 'neutral'
+        CONSTRAINT agenda_speakers_stance_allowed CHECK (stance IN ('in_favor', 'opposed', 'neutral')),
+    topic_note       TEXT NOT NULL DEFAULT '',
+    queue_order      INTEGER NOT NULL DEFAULT 1,
+    status           TEXT NOT NULL DEFAULT 'waiting'
+        CONSTRAINT agenda_speakers_status_allowed CHECK (status IN (
+            'waiting', 'speaking', 'completed', 'skipped', 'cancelled'
+        )),
+    speaking_seconds INTEGER NOT NULL DEFAULT 180,
+    client_key       TEXT NOT NULL DEFAULT '',
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_agenda_speakers_agenda ON agenda_speakers (agenda_id, queue_order, id);
+
+CREATE TABLE agenda_public_comments (
+    id             BIGSERIAL PRIMARY KEY,
+    agenda_id      BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
+    agenda_item_id BIGINT REFERENCES agenda_items(id) ON DELETE SET NULL,
+    author_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    author_name    TEXT NOT NULL,
+    author_email   TEXT NOT NULL DEFAULT '',
+    author_address TEXT NOT NULL DEFAULT '',
+    body           TEXT NOT NULL,
+    status         TEXT NOT NULL DEFAULT 'approved'
+        CONSTRAINT agenda_public_comments_status_allowed CHECK (status IN ('approved', 'hidden')),
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX agenda_comments_agenda_idx ON agenda_public_comments (agenda_id, id DESC);
+
+CREATE TABLE agenda_status_log (
+    id             BIGSERIAL PRIMARY KEY,
+    agenda_id      BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
+    action         TEXT NOT NULL,
+    actor_username TEXT NOT NULL DEFAULT '',
+    note           TEXT NOT NULL DEFAULT '',
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX agenda_status_log_idx ON agenda_status_log (agenda_id, created_at DESC, id DESC);
+
+CREATE TABLE agenda_templates (
+    id           BIGSERIAL PRIMARY KEY,
+    name         TEXT NOT NULL,
+    body         TEXT NOT NULL DEFAULT '',
+    meeting_time TEXT NOT NULL DEFAULT '',
+    items        JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE document_templates (
+    id            BIGSERIAL PRIMARY KEY,
+    name          TEXT NOT NULL,
+    doc_kind      TEXT NOT NULL DEFAULT 'resolution',
+    description   TEXT NOT NULL DEFAULT '',
+    body_template TEXT NOT NULL DEFAULT '',
+    is_system     BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE agenda_documents (
+    id             BIGSERIAL PRIMARY KEY,
+    agenda_item_id BIGINT NOT NULL REFERENCES agenda_items(id) ON DELETE CASCADE,
+    position       INTEGER NOT NULL,
+    title          TEXT NOT NULL,
+    filename       TEXT NOT NULL,
+    content_type   TEXT NOT NULL,
+    size_bytes     BIGINT NOT NULL,
+    sha256         TEXT NOT NULL,
+    object_key     TEXT NOT NULL,
+    uploaded_by    BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    alt_text       TEXT NOT NULL DEFAULT '',
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX agenda_docs_item_idx ON agenda_documents (agenda_item_id, position);
+
+CREATE TABLE council_submissions (
+    id                 BIGSERIAL PRIMARY KEY,
+    submitted_by       BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    submitted_username TEXT NOT NULL DEFAULT '',
+    title              TEXT NOT NULL,
+    description        TEXT NOT NULL DEFAULT '',
+    section            TEXT NOT NULL DEFAULT '',
+    recommended_motion TEXT NOT NULL DEFAULT '',
+    fiscal_impact      TEXT NOT NULL DEFAULT '',
+    target_date        DATE,
+    target_note        TEXT NOT NULL DEFAULT '',
+    status             TEXT NOT NULL DEFAULT 'pending'
+        CONSTRAINT council_submissions_status_allowed CHECK (status IN ('pending', 'accepted', 'declined')),
+    accepted_agenda_id BIGINT REFERENCES agendas(id) ON DELETE SET NULL,
+    accepted_item_id   BIGINT REFERENCES agenda_items(id) ON DELETE SET NULL,
+    reviewed_by        BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_username  TEXT NOT NULL DEFAULT '',
+    review_note        TEXT NOT NULL DEFAULT '',
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewed_at        TIMESTAMPTZ,
+    target_agenda_id   BIGINT REFERENCES agendas(id) ON DELETE SET NULL
+);
+CREATE INDEX council_submissions_submitter_idx ON council_submissions (submitted_by);
+
+CREATE TABLE council_submission_documents (
+    id                BIGSERIAL PRIMARY KEY,
+    submission_id     BIGINT NOT NULL REFERENCES council_submissions(id) ON DELETE CASCADE,
+    title             TEXT NOT NULL,
+    filename          TEXT NOT NULL,
+    content_type      TEXT NOT NULL,
+    size_bytes        BIGINT NOT NULL,
+    sha256            TEXT NOT NULL,
+    object_key        TEXT NOT NULL,
+    uploaded_by       BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    uploaded_username TEXT NOT NULL DEFAULT '',
+    approval_status   TEXT NOT NULL DEFAULT 'approved'
+        CONSTRAINT council_submission_documents_approval_status_allowed CHECK (approval_status IN (
+            'pending', 'approved', 'declined'
+        )),
+    reviewed_by       BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_username TEXT NOT NULL DEFAULT '',
+    agenda_doc_id     BIGINT REFERENCES agenda_documents(id) ON DELETE SET NULL,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewed_at       TIMESTAMPTZ
+);
+CREATE INDEX council_sub_docs_idx ON council_submission_documents (submission_id, id);
+
+CREATE TABLE agenda_preferences (
+    id                        INTEGER PRIMARY KEY CHECK (id = 1),
+    include_item_cover_sheets BOOLEAN NOT NULL DEFAULT TRUE,
+    include_page_numbers      BOOLEAN NOT NULL DEFAULT TRUE,
+    meeting_location          TEXT NOT NULL DEFAULT '',
+    meeting_time              TEXT NOT NULL DEFAULT '',
+    other_notes               TEXT NOT NULL DEFAULT '',
+    footer_disclosures        TEXT NOT NULL DEFAULT '',
+    bodies                    JSONB NOT NULL DEFAULT '["City Council", "Parks Committee", "Planning Commission"]'::jsonb,
+    sections                  JSONB NOT NULL DEFAULT '["Opening", "Consent", "Old Business", "New Business", "Public Hearing", "Closing"]'::jsonb,
+    categories                JSONB NOT NULL DEFAULT '[{"name": "In-Progress Agendas", "warn_on_leave": false}, {"name": "Finalized Agendas", "warn_on_leave": true}]'::jsonb,
+    posting_notice_hours      INTEGER NOT NULL DEFAULT 72,
+    updated_at                TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE agenda_packet_queue (
+    agenda_id       BIGINT PRIMARY KEY REFERENCES agendas(id) ON DELETE CASCADE,
+    queued_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    last_error      TEXT NOT NULL DEFAULT ''
+);
+"""
+
 def extract_pdf_text(data: bytes, max_chars: int = 500_000) -> str:
     """Extract plain text from PDF bytes using PyMuPDF, capped at max_chars."""
     if not data:

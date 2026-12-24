@@ -17,7 +17,7 @@
 from ...payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
 from ...registry import CivicModule
-from . import balances, routes, tools
+from . import balances, routes, schema, tools
 
 BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -70,6 +70,7 @@ MODULE = CivicModule(
     description="Water, sewer, and trash utility accounts, batch CSV statements, late-fee aging, and online payment.",
     routers=[routes.router],
     bootstrap=routes.bootstrap,
+    tables=schema.TABLES,
     permissions=[
         {"key": "utilities.manage", "label": "Manage Utility Accounts & Billing Statements"},
     ],

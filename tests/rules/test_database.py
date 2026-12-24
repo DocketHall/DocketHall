@@ -93,7 +93,7 @@ def _extract_schema_columns() -> dict[str, set[str]]:
             cols = tables.setdefault(tname, set())
             for raw_line in m.group(2).splitlines():
                 line = raw_line.strip()
-                if not line or line.startswith("--"):
+                if not line[:1].isalpha():  # a comment, or the rest of a list of allowed values
                     continue
                 first = line.split()[0].upper().rstrip(",")
                 if first in _SQL_KEYWORDS:

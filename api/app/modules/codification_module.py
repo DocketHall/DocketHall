@@ -15,6 +15,7 @@
 
 """Municipal Codification module definition."""
 from .. import codification
+from ..codification import schema
 from ..codification.adoption import CODE_ADOPTION
 from ..codification.queries import CODE_CITATIONS
 from ..codification.stored_pdfs import STORED_PDFS
@@ -60,6 +61,7 @@ MODULE = CivicModule(
     description="Manage municipal code chapters, sections, amendments, and public City Code portal.",
     routers=[codification.router],
     bootstrap=codification.bootstrap,
+    tables=schema.TABLES,
     stored_pdfs=STORED_PDFS,
     permissions=[
         {"key": "codification.manage", "label": "Manage City Code Chapters, Sections & Amendments"},

@@ -58,6 +58,21 @@ CREATE TABLE IF NOT EXISTS core_sla_rules (
 );
 """
 
+TABLES = """
+CREATE TABLE core_sla_rules (
+    rule_key         TEXT PRIMARY KEY,
+    label            TEXT NOT NULL DEFAULT '',
+    module_id        TEXT NOT NULL DEFAULT '',
+    target_days      INTEGER NOT NULL DEFAULT 10,
+    warning_days     INTEGER NOT NULL DEFAULT 3,
+    escalation_email TEXT NOT NULL DEFAULT '',
+    auto_escalate    BOOLEAN NOT NULL DEFAULT TRUE,
+    enabled          BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_by       TEXT NOT NULL DEFAULT '',
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
 
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():

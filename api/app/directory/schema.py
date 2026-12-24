@@ -96,6 +96,86 @@ CREATE TABLE IF NOT EXISTS city_locations (
 );
 """
 
+TABLES = """
+CREATE TABLE city_directory_entries (
+    id           BIGSERIAL PRIMARY KEY,
+    name         TEXT NOT NULL,
+    title_role   TEXT NOT NULL DEFAULT '',
+    department   TEXT NOT NULL DEFAULT '',
+    email        TEXT NOT NULL DEFAULT '',
+    phone        TEXT NOT NULL DEFAULT '',
+    office_hours TEXT NOT NULL DEFAULT '',
+    notes        TEXT NOT NULL DEFAULT '',
+    is_elected   BOOLEAN NOT NULL DEFAULT FALSE,
+    sort_order   INTEGER NOT NULL DEFAULT 0,
+    is_public    BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE city_faqs (
+    id         BIGSERIAL PRIMARY KEY,
+    question   TEXT NOT NULL,
+    answer     TEXT NOT NULL DEFAULT '',
+    category   TEXT NOT NULL DEFAULT 'General',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_public  BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE city_community_resources (
+    id          BIGSERIAL PRIMARY KEY,
+    name        TEXT NOT NULL,
+    category    TEXT NOT NULL DEFAULT 'Local Business',
+    description TEXT NOT NULL DEFAULT '',
+    address     TEXT NOT NULL DEFAULT '',
+    phone       TEXT NOT NULL DEFAULT '',
+    email       TEXT NOT NULL DEFAULT '',
+    website_url TEXT NOT NULL DEFAULT '',
+    hours       TEXT NOT NULL DEFAULT '',
+    is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    is_public   BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE city_board_members (
+    id          BIGSERIAL PRIMARY KEY,
+    board_name  TEXT NOT NULL,
+    seat_name   TEXT NOT NULL DEFAULT '',
+    member_name TEXT NOT NULL DEFAULT '',
+    email       TEXT NOT NULL DEFAULT '',
+    term_start  TEXT NOT NULL DEFAULT '',
+    term_end    TEXT NOT NULL DEFAULT '',
+    is_vacant   BOOLEAN NOT NULL DEFAULT FALSE,
+    is_public   BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    notes       TEXT NOT NULL DEFAULT '',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE city_locations (
+    id             BIGSERIAL PRIMARY KEY,
+    name           TEXT NOT NULL,
+    category       TEXT NOT NULL DEFAULT 'Park & Trail',
+    description    TEXT NOT NULL DEFAULT '',
+    address        TEXT NOT NULL DEFAULT '',
+    hours          TEXT NOT NULL DEFAULT '',
+    phone          TEXT NOT NULL DEFAULT '',
+    email          TEXT NOT NULL DEFAULT '',
+    website_url    TEXT NOT NULL DEFAULT '',
+    amenities      TEXT NOT NULL DEFAULT '',
+    ada_accessible BOOLEAN NOT NULL DEFAULT TRUE,
+    latitude       DOUBLE PRECISION,
+    longitude      DOUBLE PRECISION,
+    sort_order     INTEGER NOT NULL DEFAULT 0,
+    is_public      BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
 _SEED_RESOURCES = [
     (
         "Lakeview Hardware & Supply",
