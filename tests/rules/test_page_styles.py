@@ -66,8 +66,8 @@ def test_utility_classes_only_get_fewer():
 def test_shared_classes_stay_on_the_size_and_spacing_scales():
     off = []
     for prop, value in re.findall(r"[{ ]([a-z-]+): ([^;]+?)(?: !important)?;", _shared_css()):
-        if prop == "font-size" and value not in _FONT_SCALE:
-            off.append(f"{prop}: {value}")
-        elif prop.startswith(("margin", "padding", "gap")) and not set(value.split()) <= _SPACE_SCALE:
+        off_font = prop == "font-size" and value not in _FONT_SCALE
+        off_space = prop.startswith(("margin", "padding", "gap")) and not set(value.split()) <= _SPACE_SCALE
+        if off_font or off_space:
             off.append(f"{prop}: {value}")
     assert off == []
