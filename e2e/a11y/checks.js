@@ -3,6 +3,9 @@
  * so the same code runs on the site (spec 18) and on pages with planted faults (spec 19).
  */
 
+import { changingFields, dragging, emptyForms, holdBack, hoverContent, movement, pointerCancel, pressEverything } from './actions.js';
+import { inputPurpose, reading, textContrast } from './content.js';
+
 const TEXT_SPACING = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }';
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
@@ -14,16 +17,54 @@ export async function prepare(context) {
     const listened = new Set();
     const add = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function (type, ...rest) {
-      listened.add(type);
+      if (!(this instanceof Element && this.childElementCount === 0 && this.parentElement === document.body)) listened.add(type);  // React listens for everything on its root
       return add.call(this, type, ...rest);
     };
+    // Timers that repeat, so that a check need not wait for them.
+    const intervals = new Map();
+    const { setInterval: every, clearInterval: stop } = window;
+    window.setInterval = (run, ...rest) => { const id = every(run, ...rest); intervals.set(id, run); return id; };
+    window.clearInterval = (id) => { intervals.delete(id); stop(id); };
     const name = (el) => `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') || el.innerText || el.getAttribute('name') || el.id || '').trim().replace(/\s+/g, ' ').slice(0, 50)}"`;
     const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.getClientRects().length > 0;
-    const color = (text) => { const n = (text.match(/[\d.]+/g) || []).map(Number); return n.length < 3 ? [0, 0, 0, 0] : [n[0], n[1], n[2], n[3] ?? 1]; };
+    // The browser itself turns any way of writing a color into numbers.
+    const colors = new Map();
+    let ctx;
+    const color = (text) => {
+      if (!colors.has(text)) {
+        ctx ??= new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = text;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+        colors.set(text, [r, g, b, a / 255]);
+      }
+      return colors.get(text);
+    };
+    const over = (top, below) => [0, 1, 2].map((i) => top[i] * top[3] + below[i] * (1 - top[3])).concat(1);
     const channel = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
     const luminance = (c) => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
     const contrast = (a, b) => { const x = luminance(a); const y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    window.wcag = { listened, name, visible, color, luminance, contrast };
+    // The language of a passage by its common short words, or its alphabet. Nothing when it is English or too short to tell.
+    const COMMON = {
+      en: 'the of and to in is for that you your with are this be on not or by from at an as it we our can will has have',
+      es: 'el la los las de del y que en un una por para con su es se al lo como más está sus o',
+      fr: 'le la les des du et que en un une pour par avec sur est dans au aux ce cette vous nous ou',
+      de: 'der die das und ist nicht ein eine zu den dem mit für auf von im sie wir oder',
+      vi: 'của và các là có được cho trong với không những một này để',
+    };
+    const words = (text) => {
+      if (/[\u4e00-\u9fff]{4}/.test(text)) return 'zh';
+      if (/[\u0600-\u06ff]{4}/.test(text)) return 'ar';
+      if (/[\u0400-\u04ff]{4}/.test(text)) return 'ru';
+      if (/[\uac00-\ud7af]{3}/.test(text)) return 'ko';
+      const list = text.toLowerCase().match(/\p{L}+/gu) || [];
+      if (list.length < 5) return '';
+      const score = (language) => { const set = new Set(COMMON[language].split(' ')); return list.filter((w) => set.has(w)).length; };
+      const [best] = Object.keys(COMMON).sort((a, b) => score(b) - score(a));
+      return best !== 'en' && score(best) >= 3 && score(best) > 2 * score('en') ? best : '';
+    };
+    window.wcag = { listened, intervals, name, visible, color, over, luminance, contrast, words };
   });
 }
 
@@ -332,20 +373,55 @@ export const CHECKS = [
   { id: 'structure', criteria: ['1.1.1', '1.3.1', '1.4.2', '1.4.11', '2.1.1', '2.4.2', '2.5.4', '3.1.1'], run: structure },
   { id: 'targets', criteria: ['2.5.8'], run: targets },
   { id: 'names', criteria: ['4.1.2'], run: names },
+  { id: 'text-contrast', criteria: ['1.4.3'], run: textContrast },
+  { id: 'reading', criteria: ['1.3.2', '1.4.1', '2.4.3', '2.5.3', '3.1.2', '3.3.2'], run: reading },
+  { id: 'input-purpose', criteria: ['1.3.5'], run: inputPurpose },
   { id: 'single-keys', criteria: ['2.1.4'], run: singleKeys },
   { id: 'keyboard-walk', criteria: ['1.4.11', '2.1.2', '2.4.7', '2.4.11', '3.2.1'], run: keyboardWalk },
   { id: 'sizes', criteria: ['1.3.4', '1.4.4', '1.4.10', '1.4.12'], run: sizes },
   { id: 'skip-link', criteria: ['2.4.1'], run: skipLink },  // last: it follows a link
 ];
 
-export async function runChecks(page) {
-  await page.setViewportSize(DESKTOP);
+/** Checks that use the page. None of what they do reaches the server. */
+export const USE_CHECKS = [
+  { id: 'movement', criteria: ['2.2.2', '2.3.1'], run: movement },
+  { id: 'hover-content', criteria: ['1.4.13'], run: hoverContent },
+  { id: 'pointer-cancel', criteria: ['2.5.2'], run: pointerCancel },
+  { id: 'dragging', criteria: ['2.5.1', '2.5.7'], run: dragging },
+  { id: 'empty-forms', criteria: ['3.3.1', '3.3.3'], run: async (page, held) => (await emptyForms(page, held)).problems },
+  { id: 'changing-fields', criteria: ['3.2.2'], run: changingFields },
+  {
+    id: 'press-everything', criteria: ['2.4.3', '3.3.4', '4.1.2', '4.1.3', '1.3.2', '1.3.5', '1.4.1', '1.4.3', '2.5.3', '3.1.2', '3.3.2'],
+    run: (page, held) => {
+      const inDialogs = [];
+      return pressEverything(page, held, {
+        onDialog: async (title) => {
+          for (const read of [names, textContrast, reading, inputPurpose]) {
+            for (const problem of await read(page)) inDialogs.push({ ...problem, what: `in "${title}": ${problem.what}` });
+          }
+        },
+      }).then((problems) => [...problems, ...inDialogs]);
+    },
+  },
+];
+
+async function run(page, checks, ...more) {
   const problems = [];
-  for (const check of CHECKS) {
-    for (const problem of await check.run(page)) {
+  for (const check of checks) {
+    for (const problem of await check.run(page, ...more)) {
       if (!check.criteria.includes(problem.criterion)) throw new Error(`${check.id} does not list ${problem.criterion}`);
       problems.push({ check: check.id, ...problem });
     }
   }
   return problems;
+}
+
+export async function runChecks(page) {
+  await page.setViewportSize(DESKTOP);
+  return run(page, CHECKS);
+}
+
+export async function useChecks(page) {
+  await page.setViewportSize(DESKTOP);
+  return run(page, USE_CHECKS, await holdBack(page));
 }

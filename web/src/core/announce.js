@@ -22,7 +22,7 @@
 const LINE_LIFETIME = 7000;  // long enough to be spoken; then it is out of the reading order
 
 // VoiceOver drops a message that comes just after the focus moves, as when a confirmation closes.
-const FOCUS_REST = 350;  // ms; 250 was enough in every try
+const FOCUS_REST = 350;  // ms; longer waits were heard no more often
 
 const waiting = new Map();
 let focusMovedAt = -FOCUS_REST;

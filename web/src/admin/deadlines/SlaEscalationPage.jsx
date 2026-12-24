@@ -29,6 +29,7 @@ import { useLoad } from '../../core/useLoad.js';
 import { validationError } from '../../core/http.js';
 import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
 import SlaRuleForm from './SlaRuleForm.jsx';
+import LoadError from '../../core/LoadError.jsx';
 
 const SLA_TABS = ['alerts', 'rules'];
 const SLA_EVENTS = [
@@ -156,9 +157,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       </div>
 
       {loadError && (
-        <div className="error-msg gap-below" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try again</button>
-        </div>
+        <LoadError message={loadError} onRetry={loadAll} />
       )}
 
       <div className="adm-grid adm-grid-compact gap-below">

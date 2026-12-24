@@ -11,6 +11,7 @@ import { api } from './api.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
+import LoadError from './LoadError.jsx';
 
 const STEPS = [
   { key: 'identity', title: '1. City Identity' },
@@ -60,10 +61,7 @@ function IdentityStep({ form, setField, timezoneInUse, ready, saving, loadError,
         />
       </div>
       {loadError && (
-        <div className="error-msg" role="alert">
-          The current settings could not be loaded. {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
-        </div>
+        <LoadError message={`The current settings could not be loaded. ${loadError}`} onRetry={loadBranding} />
       )}
       <div className="actions">
         <BusyButton type="submit" className="btn primary" busy={saving || !ready}>

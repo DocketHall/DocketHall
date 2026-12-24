@@ -25,7 +25,10 @@ export const STATES = [
     '/app/complaints-manage', '/app/complaints-file', '/app/my-complaints', '/app/complaints-log',
     '/app/preferences-complaints', '/app/records-repo', '/app/calendar-manage', '/app/calendar-manage/reservations', '/app/preferences-calendar',
     '/app/blog-manage', '/app/notices-manage', '/app/directory-manage', '/app/pages-manage', '/app/forms-manage',
-    '/app/contractors', '/app/compliance-programs', '/app/renewals', '/app/citations-manage', '/app/utilities-manage',
-    '/app/gallery-manage',
+    '/app/contractors', '/app/compliance-programs', '/app/renewals', '/app/citations-manage',
+    '/app/gallery-manage', '/app/records-repo/foia', '/app/complaints-manage/work_orders', '/app/complaints-manage/assets', '/app/spots',
+    '/app/directory-manage/boards', '/app/directory-manage/faqs', '/app/utilities-manage/accounts', '/app/utilities-manage/batch',
+    '/app/utilities-manage/delinquency', '/app/utilities-manage/rates', '/app/utilities-manage/ledger', '/app/citations-manage/create',
+    '/app/citations-manage/contests', '/app/citations-manage/tools', '/app/citations-manage/reconciliation', '/app/calendar-manage/events',
   ]),
 ];

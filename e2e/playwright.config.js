@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = (process.env.CIVICDESK_LIVE_URL || 'http://localhost:8080').replace(/\/+$/, '');
 
-const WCAG = /1[89]-wcag-.*\.spec\.js/;
+const WCAG = /(1[89]|2[0-9])-wcag-.*\.spec\.js/;
 
 export default defineConfig({
   testDir: './specs',

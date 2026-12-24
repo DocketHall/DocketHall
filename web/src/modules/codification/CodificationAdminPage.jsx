@@ -36,6 +36,7 @@ import EditChapterDialog, { useEditChapter } from './admin/EditChapterDialog.jsx
 import { useBulkActions } from './admin/useBulkActions.js';
 import { useCodeData } from './admin/useCodeData.js';
 import { useSelection } from './admin/useSelection.js';
+import LoadError from '../../core/LoadError.jsx';
 
 const CODIFICATION_TABS = ['tree', 'import'];
 const CODE_URL = '/app/codification-admin';
@@ -144,10 +145,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
       </div>
 
       {loadErr && (
-        <div className="error-msg cod-block-lg" role="alert">
-          The City Code could not be loaded. {loadErr}{' '}
-          <button type="button" className="btn sm" onClick={loadCode}>Try again</button>
-        </div>
+        <LoadError message={`The City Code could not be loaded. ${loadErr}`} onRetry={loadCode} />
       )}
       {editingId && !loading && !loadErr && (
         <div className="error-msg cod-block-lg" role="alert">

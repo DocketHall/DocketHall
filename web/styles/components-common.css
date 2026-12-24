@@ -294,3 +294,6 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 .needs-attention-form { display: grid; gap: .65rem; margin-top: .85rem; max-width: 520px; }
 .needs-attention-form h3 { margin: 0; }
 td.break-anywhere { word-break: break-all; }
+
+/* A heading for screen readers that looks like the text around it. */
+.plain-heading { margin: 0; color: inherit; font: inherit; font-weight: 700; }

@@ -24,6 +24,7 @@ import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
 import { useLoad } from './useLoad.js';
+import LoadError from './LoadError.jsx';
 
 const KIND_LABELS = { dispute: 'Disputed', refund: 'Refunded in Stripe' };
 
@@ -60,9 +61,7 @@ export default function PaymentReversalsCard() {
 
   if (loadError) {
     return (
-      <div className="error-msg" role="alert">
-        {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
-      </div>
+      <LoadError message={loadError} onRetry={load} />
     );
   }
   if (!reversals.length) return null;

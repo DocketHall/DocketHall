@@ -17,6 +17,7 @@ import { useUtilityData } from './billing/useUtilityData.js';
 import { useUtilityActions } from './billing/useUtilityActions.js';
 import RatesForm from './billing/RatesForm.jsx';
 import BatchBilling from './billing/BatchBilling.jsx';
+import LoadError from '../../core/LoadError.jsx';
 
 export default function UtilityBillingWorkspace({ initialTab = '' }) {
   const data = useUtilityData();
@@ -28,9 +29,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
   return (
     <div className="single-column svc-page">
       {settingsError && (section === 'rates' || section === 'delinquency') && (
-        <div className="error-msg" role="alert">
-          {settingsError} <button type="button" className="btn sm" onClick={loadSettings}>Try again</button>
-        </div>
+        <LoadError message={settingsError} onRetry={loadSettings} />
       )}
       {section === 'accounts' && <UtilityAccountsTab outsideRatesMissing={Boolean(savedSettings && !savedSettings.outside_rates)} />}
 

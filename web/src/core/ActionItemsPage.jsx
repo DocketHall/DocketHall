@@ -37,6 +37,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
   const [search, setSearch] = useState('');
   const [busyKey, setBusyKey] = useState('');
   const headingRef = useRef(null);
+  const searchRef = useRef(/** @type {HTMLInputElement | null} */ (null));
 
   const loadPending = useCallback(async () => {
     if (!me) {
@@ -178,6 +179,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
         >
           <div className="between gap-lg">
             <input
+              ref={searchRef}
               type="search"
               aria-label="Filter action items"
               placeholder="Search action items…"
@@ -243,6 +245,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 setCategoryFilter('all');
                 setSeverityFilter('all');
                 setSearch('');
+                searchRef.current?.focus();  // the button is about to go
               }}
             >
               Clear Filters
@@ -287,7 +290,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 )}
               </div>
 
-              <div className="cor-task-title">{readableDates(it.title)}</div>
+              <h2 className="plain-heading cor-task-title">{readableDates(it.title)}</h2>
               {it.detail && (
                 <div className="muted gap-between">
                   {readableDates(it.detail)}

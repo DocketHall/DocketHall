@@ -29,7 +29,8 @@ export default function CsvUploadForm({ vm }) {
         </a>
       </div>
       <div className="cluster-tight">
-        <input aria-label="Upload meter readings CSV file" name="file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
+        <label htmlFor="utility-csv-file">Meter readings CSV file</label>
+        <input id="utility-csv-file" name="file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
         <BusyButton type="submit" className="btn primary" busy={uploadingCsv}>
           {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
         </BusyButton>

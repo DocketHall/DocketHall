@@ -48,7 +48,7 @@ describe('ModulesPage', () => {
       'PATCH /api/modules/admin/permits': () => new Promise((resolve) => { pending.push(resolve); }),
     });
     render(<ModulesPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /Configure Permits/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Configure .*Permits capabilities/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /Online payments/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /Inspections/ }));
     await waitFor(() => expect(pending).toHaveLength(2));

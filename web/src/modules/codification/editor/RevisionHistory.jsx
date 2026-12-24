@@ -19,16 +19,14 @@
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import { formatDate, formatDateOnly } from '../../../core/api.js';
+import LoadError from '../../../core/LoadError.jsx';
 
 export default function RevisionHistory({ revisions, revisionsErr, loadRevisions }) {
   return (
     <div className="card">
       <h2>City Code Revision History</h2>
       {revisionsErr ? (
-        <div className="error-msg" role="alert">
-          {revisionsErr}{' '}
-          <button type="button" className="btn sm" onClick={loadRevisions}>Try again</button>
-        </div>
+        <LoadError message={revisionsErr} onRetry={loadRevisions} />
       ) : !revisions.length ? (
         <p className="muted">No revisions recorded yet.</p>
       ) : (

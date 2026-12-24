@@ -20,6 +20,7 @@ import DataTable from '../DataTable.jsx';
 import EmptyState from '../EmptyState.jsx';
 import { BILL_STATUS_LABELS } from '../billPayments.js';
 import { BILL_TYPE_LABELS } from './constants.js';
+import LoadError from '../LoadError.jsx';
 
 export default function ReconciliationTab({ ledger, rec }) {
   const allTypes = ledger.types.join(',');
@@ -38,19 +39,19 @@ export default function ReconciliationTab({ ledger, rec }) {
           </div>
           <div className="actions">
             {hasTypeChoice && (
-              <select aria-label="Reconcile bill type" value={recType} onChange={e => setRecType(e.target.value)}>
+              <label className="cluster-center">Bill type <select value={recType} onChange={e => setRecType(e.target.value)}>
                 <option value={allTypes}>All Types</option>
                 {ledger.types.map((k) => <option key={k} value={k}>{BILL_TYPE_LABELS[k]}</option>)}
                 <option value="permit">Permit Fee</option>
                 <option value="">All city billing</option>
-              </select>
+              </select></label>
             )}
-            <select aria-label="Reconcile payment status" value={recStatus} onChange={e => setRecStatus(e.target.value)}>
+            <label className="cluster-center">Payment status <select value={recStatus} onChange={e => setRecStatus(e.target.value)}>
               <option value="">All Statuses</option>
               {Object.entries(BILL_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <input type="date" aria-label="From date" value={recFrom} onChange={e => setRecFrom(e.target.value)} />
-            <input type="date" aria-label="To date" value={recTo} onChange={e => setRecTo(e.target.value)} />
+            </select></label>
+            <label className="cluster-center">From date <input type="date" value={recFrom} onChange={e => setRecFrom(e.target.value)} /></label>
+            <label className="cluster-center">To date <input type="date" value={recTo} onChange={e => setRecTo(e.target.value)} /></label>
             <a
               className="btn sm primary"
               href={`/api/payments/reconciliation.csv?${recParams}`}
@@ -72,9 +73,7 @@ function ReconciliationSummary({ rec }) {
       {recLoading ? (
         <p className="muted cor-flush">Calculating GL totals…</p>
       ) : recError ? (
-        <div className="error-msg" role="alert">
-          {recError} <button type="button" className="btn sm" onClick={loadReconciliation}>Try again</button>
-        </div>
+        <LoadError message={recError} onRetry={loadReconciliation} />
       ) : !recSummary.length ? (
         <EmptyState>No billing records match the selected filters.</EmptyState>
       ) : (

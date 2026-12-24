@@ -36,7 +36,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function importReadings() {
   render(<UtilityBillingWorkspace initialTab="batch" />);
-  const input = screen.getByLabelText('Upload meter readings CSV file');
+  const input = screen.getByLabelText('Meter readings CSV file');
   fireEvent.change(input, { target: { files: [new File(['x'], 'readings.csv')] } });
   fireEvent.submit(input.closest('form'));
 }

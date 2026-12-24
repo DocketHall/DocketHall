@@ -63,7 +63,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                 className="cmp-record"
               >
                 <div className="between">
-                  <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
+                  <h2 className="plain-heading">{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</h2>
                   <ComplaintStatusBadge status={c.status} />
                 </div>
                 <div className="muted small-text">

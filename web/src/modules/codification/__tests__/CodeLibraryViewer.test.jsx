@@ -102,6 +102,15 @@ describe('public City Code reader', () => {
     expect((await screen.findAllByRole('button', { name: /General/ })).length).toBeGreaterThan(0);
   });
 
+  it('puts the focus back in the search box when the search is cleared', async () => {
+    render(<CodeLibraryViewer standalone />);
+    const search = await screen.findByLabelText('Search City Code');
+    fireEvent.change(search, { target: { value: 'fence' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
+  });
+
   it('does not report a failed search as no matches', async () => {
     render(<CodeLibraryViewer standalone />);
     await screen.findAllByRole('button', { name: /General/ });

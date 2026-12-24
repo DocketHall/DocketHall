@@ -70,6 +70,7 @@
 .cor-pager-count { min-width: 5.5rem; text-align: center; }
 
 /* Tasks and the action menu in the header */
+.cor-inline { display: inline; }
 .cor-task-title { font-size: 1rem; font-weight: 600; color: var(--ui-text); }
 .cor-popover-head { gap: .5rem; padding: .5rem .75rem; border-bottom: 1px solid var(--ui-line); }
 .cor-popover-head.cor-tight-actions { gap: .25rem; }

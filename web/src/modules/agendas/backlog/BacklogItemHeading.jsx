@@ -23,16 +23,18 @@ import { recurrenceLabel } from './agendaRules.js';
 export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgendasChanged }) {
   return (
     <div>
-      <InlineEditable
-        value={it.title}
-        required
-        style={{ fontWeight: 700, fontSize: '1rem', textDecoration: isDone ? 'line-through' : 'none' }}
-        title={`Click to edit title of ${it.title}`}
-        onSave={async (next) => {
-          await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ title: next }) });
-          await loadAll();
-        }}
-      />
+      <h2 className="plain-heading">
+        <InlineEditable
+          value={it.title}
+          required
+          style={{ fontWeight: 700, fontSize: '1rem', textDecoration: isDone ? 'line-through' : 'none' }}
+          title={`Click to edit title of ${it.title}`}
+          onSave={async (next) => {
+            await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ title: next }) });
+            await loadAll();
+          }}
+        />
+      </h2>
       <div className="cluster-center agd-subline">
         <span className={`badge ${isDone ? 'active' : (isDue ? 'disabled' : 'draft')}`}>
           {isDone ? 'Done' : (isDue ? 'Due' : 'Open')}

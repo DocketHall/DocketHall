@@ -66,7 +66,7 @@ export default function Toolbar({
             onChange={(e) => setQ(e.target.value)}
           />
           {q.trim() && (
-            <button type="button" className="btn sm" onClick={() => setQ('')}>
+            <button type="button" className="btn sm" onClick={(e) => { /** @type {HTMLInputElement} */ (e.currentTarget.previousElementSibling).focus(); setQ(''); }}>
               Clear
             </button>
           )}

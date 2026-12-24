@@ -42,14 +42,15 @@ export default function BulkActionBar({ selection, allChapters, onAction }) {
         <BusyButton type="button" className="btn sm" busy={bulkActionBusy} onClick={() => onAction('reextract')}>
           Re-Extract / OCR
         </BusyButton>
-        <select
-          aria-label="Move selected sections to chapter"
-          className="cod-compact-control"
-          value={bulkMoveChapId}
-          onChange={(e) => setBulkMoveChapId(e.target.value)}
-        >
-          {allChapters.map((c) => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
-        </select>
+        <label className="cluster-center">Move to chapter
+          <select
+            className="cod-compact-control"
+            value={bulkMoveChapId}
+            onChange={(e) => setBulkMoveChapId(e.target.value)}
+          >
+            {allChapters.map((c) => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
+          </select>
+        </label>
         <BusyButton aria-label="Move selected sections" type="button" className="btn sm" busy={bulkActionBusy || !bulkMoveChapId} onClick={() => onAction('move_chapter')}>
           Move
         </BusyButton>

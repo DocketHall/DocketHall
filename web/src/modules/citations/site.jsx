@@ -58,6 +58,6 @@ export default {
     },
   ],
   footer: [
-    { column: 'Payments', order: 20, label: (features) => (features.citations?.online_contest === false ? 'Pay Citation' : 'Pay / Contest Citation'), tab: 'pay' },
+    { column: 'Payments', order: 20, label: (features) => (features.citations?.online_contest === false ? 'Pay Citation' : 'Pay / Contest Citation'), tab: 'citations' },
   ],
 };

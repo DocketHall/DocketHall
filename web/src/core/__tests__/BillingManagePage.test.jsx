@@ -196,7 +196,7 @@ describe('BillingManagePage', () => {
     renderBilling({ fixedBillType: 'license' });
     expect(within(await screen.findByLabelText('Filter by bill type')).queryByRole('option', { name: 'Permit Fee' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'GL & Reconciliation' }));
-    fireEvent.change(await screen.findByLabelText('Reconcile bill type'), { target: { value: 'permit' } });
+    fireEvent.change(await screen.findByLabelText('Bill type'), { target: { value: 'permit' } });
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/reconciliation?bill_type=permit'));
     fireEvent.click(screen.getByRole('tab', { name: /Bills & Ledger/ }));
     expect(await screen.findByLabelText('Filter by bill type')).toHaveValue('license,misc');

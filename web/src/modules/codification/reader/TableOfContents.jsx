@@ -114,7 +114,7 @@ export default function TableOfContents({
   return (
     <aside id="code-lib-toc-sidebar" className="code-lib-toc card" aria-label="Code Table of Contents">
       <div className="code-lib-toc-header">
-        <span>Table of Contents</span>
+        <h2 className="plain-heading">Table of Contents</h2>
         {fullChapters.length > 0 && (
           <button
             type="button"

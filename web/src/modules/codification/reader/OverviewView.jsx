@@ -18,6 +18,7 @@
 import React from 'react';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { redundantCodeHidden, withChapter } from './format.js';
+import LoadError from '../../../core/LoadError.jsx';
 
 function ChapterCard({ chapter: ch, openChapter, openSection }) {
   return (
@@ -89,10 +90,7 @@ export default function OverviewView({
       {loading ? (
         <p className="muted" role="status">Loading Code of Ordinances…</p>
       ) : loadFailed ? (
-        <div className="error-msg" role="alert">
-          The Code of Ordinances could not be loaded. Check your connection and try again.{' '}
-          <button type="button" className="btn sm" onClick={loadCode}>Try again</button>
-        </div>
+        <LoadError message="The Code of Ordinances could not be loaded. Check your connection and try again." onRetry={loadCode} />
       ) : !fullChapters.length ? (
         <EmptyState>No published code chapters are currently available.</EmptyState>
       ) : (

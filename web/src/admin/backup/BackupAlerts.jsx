@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { formatDate } from '../../core/api.js';
+import LoadError from '../../core/LoadError.jsx';
 
 /** Failures and warnings that show on every tab. */
 export default function BackupAlerts({ policy, offsiteError, policyError, loadPolicy }) {
@@ -42,10 +43,7 @@ export default function BackupAlerts({ policy, offsiteError, policyError, loadPo
         </div>
       )}
       {policyError && (
-        <div className="error-msg gap-below" role="alert">
-          The backup and retention settings could not be loaded, so they cannot be changed yet. {policyError}{' '}
-          <button type="button" className="btn sm" onClick={loadPolicy}>Try again</button>
-        </div>
+        <LoadError message={`The backup and retention settings could not be loaded, so they cannot be changed yet. ${policyError}`} onRetry={loadPolicy} />
       )}
     </>
   );

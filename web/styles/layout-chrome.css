@@ -360,6 +360,7 @@ header.global-header {
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   padding-top: .4rem;
 }
+.doormat-numbers a { text-decoration: underline; }  /* beside plain numbers, color alone would not tell them apart */
 .doormat-numbers strong { display: block; font-size: 1.2rem; }
 .doormat-numbers span, .doormat-numbers a { display: block; overflow-wrap: anywhere; }
 .doormat-legal {

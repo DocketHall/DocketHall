@@ -266,9 +266,9 @@ export default function HelpDocsPage({ me }) {
             <p className="muted cor-flush">No matching guides.</p>
           ) : grouped.map(([cat, list]) => (
             <div key={cat} className="gap-below">
-              <div className="kicker gap-below-sm">
+              <h2 className="plain-heading kicker gap-below-sm">
                 {cat}
-              </div>
+              </h2>
               <div className="stack-sm">
                 {list.map((d) => {
                   const active = !editing && selectedDoc?.slug === d.slug;

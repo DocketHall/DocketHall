@@ -1725,7 +1725,7 @@ def remediation_request_items(cur: Cursor) -> list[dict]:
             "category": "accessibility",
             "badge": "Overdue a11y request" if is_overdue else "Accessibility request",
             "severity": "urgent" if is_overdue else "normal",
-            "title": snippet(doc_title, 64) or f"Request #{req_id}",
+            "title": f"Accessible version of {snippet(doc_title, 64)}",
             "detail": f"Requested{who}{due_txt} · status: {req_status.replace('_', ' ')}",
             "route": "#pdf-accessibility?tab=requests",
             "created_at": created_at.isoformat() if created_at else "",
