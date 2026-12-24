@@ -20,22 +20,22 @@ import React from 'react';
 export default function NewUserPermissions({ groupedPerms, newPerms, toggleNewPerm }) {
   if (groupedPerms.length === 0) return null;
   return (
-      <div className="u-mt-100">
-        <div className="u-fs-85 u-fw-600 u-text-slate-600 u-mb-50">
+      <div className="adm-gap-above">
+        <div className="adm-subheading muted">
           Additional Module Permissions (optional{newPerms.length > 0 ? ` — ${newPerms.length} selected` : ''})
         </div>
-        <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-75">
+        <div className="adm-grid adm-grid-wide">
           {groupedPerms.map(grp => (
-            <fieldset key={grp.id} className="u-m-0 u-minw-0 surface u-radius-6px u-p-p5rem-p75rem">
-              <legend className="u-float-left u-w-full u-p-0 u-fs-80 u-fw-700 u-text-transform-uppercase u-tracking-p04em u-text-slate-600 u-mb-50">
+            <fieldset key={grp.id} className="adm-group surface adm-box">
+              <legend className="adm-group-title">
                 {grp.title}
               </legend>
-              <div className="u-clear-both u-display-flex u-dir-column u-gap-25">
+              <div className="adm-stack adm-clear">
                 {grp.items.map(p => (
-                  <label key={p.key} className="u-display-flex u-items-flex-start u-gap-50 u-fs-85 u-cursor-pointer u-leading-1p35">
+                  <label key={p.key} className="adm-choice adm-small">
                     <input
                       type="checkbox"
-                      className="u-w-auto u-m-p25rem-0-0 u-shrink-0"
+                      className="adm-choice-box"
                       checked={newPerms.includes(p.key)}
                       onChange={() => toggleNewPerm(p.key)}
                     />

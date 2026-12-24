@@ -28,7 +28,7 @@ function UploadCheck({ uploadCheck }) {
       {uploadCheck && !uploadCheck.compliant && (
         <div
           role="status"
-          className="u-p-p75rem-p75rem u-radius-6px u-bg-amber-50 u-border-left-4px-solid-amber-600 u-fs-85"
+          className="adm-box adm-note adm-note-warn"
         >
           <strong>Upload-time check: {uploadCheck.summary}.</strong>{' '}
           {uploadCheck.is_tagged === false && 'This PDF is untagged. '}
@@ -38,7 +38,7 @@ function UploadCheck({ uploadCheck }) {
       {uploadCheck && uploadCheck.compliant && (
         <div
           role="status"
-          className="u-p-p5rem-p75rem u-radius-6px u-bg-slate-50 u-border-left-4px-solid-slate-500 u-fs-85"
+          className="adm-box adm-note"
         >
           <strong>Automatic checks found no problems.</strong> They cannot tell whether the file is accessible: a person must review it.
         </div>
@@ -50,9 +50,9 @@ function UploadCheck({ uploadCheck }) {
 function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang, uploadOcr, setUploadOcr }) {
   return (
     <>
-      <div className="u-display-grid u-cols-2fr-1fr u-gap-75">
+      <div className="adm-field-pair">
         <div>
-          <label htmlFor="pdf-a11y-title" className="muted u-fs-80 u-block u-mb-25">Document Title (optional)</label>
+          <label htmlFor="pdf-a11y-title" className="muted hint-label">Document Title (optional)</label>
           <input
             id="pdf-a11y-title"
             type="text"
@@ -62,7 +62,7 @@ function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang,
           />
         </div>
         <div>
-          <label htmlFor="pdfaccessibilitypage-language" className="muted u-fs-80 u-block u-mb-25">Language (optional)</label>
+          <label htmlFor="pdfaccessibilitypage-language" className="muted hint-label">Language (optional)</label>
           <input id="pdfaccessibilitypage-language"
             type="text"
             value={uploadLang}
@@ -71,7 +71,7 @@ function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang,
           />
         </div>
       </div>
-      <label className="u-display-inline-flex u-items-center u-gap-50 u-fs-90">
+      <label className="check-option">
         <input type="checkbox" checked={uploadOcr} onChange={(e) => setUploadOcr(e.target.checked)} />
         Run OCR on scanned pages lacking selectable text
       </label>
@@ -86,18 +86,18 @@ export default function UploadTab(props) {
   } = props;
   return (
     <div className="card">
-      <h2 className="u-mt-0">Check a File</h2>
-      <p className="muted u-fs-90">
+      <h2>Check a File</h2>
+      <p className="muted">
         Check a PDF before you post it. You can convert it to a web page, or set its title and language and add text to scanned pages.
       </p>
-      <form noValidate onSubmit={handleUploadHtml} className="u-display-grid u-cols-minmax-0-1fr u-gap-75 u-maxw-620px">
+      <form noValidate onSubmit={handleUploadHtml} className="adm-form">
         <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title' }} />
         <div>
-          <label htmlFor="pdf-a11y-file" className="muted u-fs-80 u-block u-mb-25">PDF File<RequiredMark /></label>
-          <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} className="u-w-full u-minw-0" />
+          <label htmlFor="pdf-a11y-file" className="muted hint-label">PDF File<RequiredMark /></label>
+          <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} className="adm-fill" />
         </div>
 
-        <div role="status" className="muted u-fs-85">{uploadChecking ? 'Running automatic checks…' : ''}</div>
+        <div role="status" className="muted adm-small">{uploadChecking ? 'Running automatic checks…' : ''}</div>
         {uploadCheck && <UploadCheck uploadCheck={uploadCheck} />}
 
         <UploadOptions {...props} />

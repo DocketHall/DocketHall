@@ -25,10 +25,10 @@ export default function O365Tab({ o365, reload }) {
   const { o365Cfg, o365Enabled, setO365Enabled, o365Busy, o365Msg, o365Error, removeO365, saveO365 } = o365;
   return (
     <div className="card">
-      <div className="between u-mb-75">
+      <div className="between adm-block">
         <div>
-          <h2 className="u-m-0">Microsoft 365 / Entra ID SSO (Optional)</h2>
-          <p className="muted u-m-p25rem-0-0">
+          <h2 className="adm-flush">Microsoft 365 / Entra ID SSO (Optional)</h2>
+          <p className="muted subtitle">
             Allow staff and council members to sign in with their municipal Microsoft 365 account via OpenID Connect.
           </p>
         </div>
@@ -37,18 +37,18 @@ export default function O365Tab({ o365, reload }) {
         </span>
       </div>
       {o365Cfg?.redirect_uri && (
-        <div className="surface u-radius-6px u-p-75 u-mb-100 u-fs-85">
+        <div className="surface adm-box adm-block adm-small">
           <strong>Azure Redirect URI:</strong> <code>{o365Cfg.redirect_uri}</code>
         </div>
       )}
       <form
         data-no-unsaved
         onSubmit={saveO365}
-        className="u-display-grid u-gap-75 u-maxw-560px"
+        className="adm-form"
       >
         <FormError error={o365Error} fields={{ tenant_id: 'o365-tid', client_id: 'o365-cid', client_secret: 'o365-sec', allowed_domains: 'o365-dom', default_role: 'o365-role' }} />
-        <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
-          <input type="checkbox" className="u-w-auto" checked={o365Enabled} onChange={(e) => setO365Enabled(e.target.checked)} />
+        <label className="check-option">
+          <input type="checkbox" checked={o365Enabled} onChange={(e) => setO365Enabled(e.target.checked)} />
           <span>Enable &ldquo;Sign in with Microsoft&rdquo; on login screen</span>
         </label>
         <O365Fields o365={o365} />
@@ -64,7 +64,7 @@ export default function O365Tab({ o365, reload }) {
               Remove
             </BusyButton>
           )}
-          <LiveStatus className="ok-msg u-m-0">{o365Msg.text}</LiveStatus>
+          <LiveStatus className="ok-msg adm-flush">{o365Msg.text}</LiveStatus>
         </div>
       </form>
     </div>

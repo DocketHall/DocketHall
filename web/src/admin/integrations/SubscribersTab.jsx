@@ -26,10 +26,10 @@ export default function SubscribersTab({ subscribers, loadError, showToast }) {
   const { subData, subPg, subTotal, loadingSubs, loadMoreSubscribers, removeSubscriber } = subscribers;
   return (
     <div className="card">
-      <div className="between u-mb-75">
+      <div className="between adm-block">
         <div>
-          <h2 className="u-m-0">Public Alert Subscribers</h2>
-          <p className="muted u-m-p25rem-0-0">
+          <h2 className="adm-flush">Public Alert Subscribers</h2>
+          <p className="muted subtitle">
             Residents subscribed on the Public Portal for automatic email alerts when agendas, City Code sections, or public records are published.
           </p>
         </div>
@@ -48,7 +48,7 @@ export default function SubscribersTab({ subscribers, loadError, showToast }) {
         !loadError && <EmptyState>No public subscribers yet.</EmptyState>
       ) : (
         <>
-        <div role="region" tabIndex={0} aria-label="Public Alert Subscribers" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="Public Alert Subscribers" className="scroll-x">
         <DataTable aria-label="Public Alert Subscribers">
           <thead>
             <tr><th scope="col">Email</th><th scope="col">Topic</th><th scope="col">Status</th><th scope="col">Subscribed</th><th scope="col">Action</th></tr>

@@ -48,9 +48,9 @@ export default function AddUserTab({ form, groupedPerms, permissionsCatalog }) {
       {position && position !== CUSTOM && (
         <AccessSummary role={role} extra={newPerms} typePermissions={typePermissions} catalog={permissionsCatalog} />
       )}
-      <details open={customOpen} onToggle={(e) => setCustomOpen(e.currentTarget.open)} className="u-mt-75">
+      <details open={customOpen} onToggle={(e) => setCustomOpen(e.currentTarget.open)} className="adm-gap-above">
         <summary>Customize</summary>
-        <div className="field u-mt-50">
+        <div className="field adm-gap-above">
           <label htmlFor="new-role">User Type</label>
           <select id="new-role" value={role} onChange={(e) => { setPosition(CUSTOM); setRole(e.target.value); }}>
             <option value="council_member">Council Member</option>
@@ -62,7 +62,7 @@ export default function AddUserTab({ form, groupedPerms, permissionsCatalog }) {
         </div>
         <NewUserPermissions groupedPerms={groupedPerms} newPerms={newPerms} toggleNewPerm={toggleNewPerm} />
       </details>
-      <button type="submit" form="add-user-form" className="btn primary u-mt-100">Create User</button>
+      <button type="submit" form="add-user-form" className="btn primary adm-gap-above">Create User</button>
     </div>
   );
 }

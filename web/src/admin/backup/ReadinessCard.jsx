@@ -21,9 +21,9 @@ import { safeHttpUrl } from '../../core/safeUrl.js';
 
 export default function ReadinessCard({ readiness, readinessErr }) {
   return (
-    <div className="card u-mb-0">
-      <h2 className="u-mt-0">City Launch Readiness Checklist</h2>
-      <p className="muted u-mt-0">
+    <div className="card adm-flush">
+      <h2>City Launch Readiness Checklist</h2>
+      <p className="muted adm-intro">
         Verify core configuration before sharing your public portal with residents.
       </p>
       {readinessErr ? (
@@ -33,7 +33,7 @@ export default function ReadinessCard({ readiness, readinessErr }) {
       ) : (
         <div className="stack-md">
           {(readiness.checks || []).map((chk) => (
-            <div key={chk.id} className="between u-p-p5rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-gap-50">
+            <div key={chk.id} className="between adm-box adm-check-row">
               <div className="icon-row">
                 <span className={`badge ${chk.done ? 'active' : 'draft'}`}>{chk.done ? 'Done' : 'Pending'}</span>
                 <strong>{chk.label}</strong>

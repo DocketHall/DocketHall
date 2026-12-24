@@ -25,15 +25,15 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }) {
   return (
     <>
       <h2 className="sr-only">City Identity</h2>
-      <p className="muted u-mt-0">
+      <p className="muted adm-intro">
         Site-wide city branding, logo, and public portal footer links.
       </p>
       <div className="settings-section-row">
         <div className="settings-section-meta">
-          <h2 className="u-m-0-0-p25rem u-fs-100 u-fw-600 u-text-slate-900">City Title</h2>
+          <h2 className="adm-setting-title">City Title</h2>
           <p>Appears before DocketHall in page headers and browser titles.</p>
         </div>
-        <div className="field u-mb-0">
+        <div className="field">
           <label htmlFor="pref-city-title">City Title (appears before DocketHall at the top of each page)</label>
           <input
             id="pref-city-title"
@@ -45,10 +45,10 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }) {
       </div>
       <div className="settings-section-row">
         <div className="settings-section-meta">
-          <h2 className="u-m-0-0-p25rem u-fs-100 u-fw-600 u-text-slate-900">Time Zone</h2>
+          <h2 className="adm-setting-title">Time Zone</h2>
           <p>Decides what counts as &quot;today&quot; for deadlines, due dates, and public postings.</p>
         </div>
-        <div className="field u-mb-0">
+        <div className="field">
           <label htmlFor="pref-city-timezone">City Time Zone</label>
           <TimezoneSelect
             id="pref-city-timezone"

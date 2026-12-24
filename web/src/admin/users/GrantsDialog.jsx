@@ -44,20 +44,20 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
       className="modal-backdrop"
     >
       <div className="modal-card lg">
-        <div className="between u-mb-50">
-          <h2 id="grants-modal-title" className="u-m-0">
+        <div className="between adm-block">
+          <h2 id="grants-modal-title" className="adm-flush">
             Module Grants — {grantsUser.username}
           </h2>
           <span className="badge tone-neutral">
             {ROLE_LABELS[grantsUser.role] || grantsUser.role}
           </span>
         </div>
-        <p className="muted u-fs-85 u-mt-0 u-mb-75">
+        <p className="muted adm-small adm-intro">
           Permissions included in this user&apos;s role are already checked. Select any additional module permissions to grant beyond the role preset.
         </p>
         <FormError error={grantsError} />
         {positions.length > 0 && (
-          <div className="field u-mb-75">
+          <div className="field adm-block">
             <label htmlFor="grants-position">Position</label>
             <select id="grants-position" value={grantsPosition} onChange={(e) => chooseGrantsPosition(e.target.value)}>
               <option value={CUSTOM}>Custom</option>
@@ -66,7 +66,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
           </div>
         )}
         {grantsRole !== grantsUser.role && (
-          <p role="status" className="u-fs-85">
+          <p role="status" className="adm-small">
             Saving changes the user type from {ROLE_LABELS[grantsUser.role] || grantsUser.role} to {roleLabel}.
           </p>
         )}
@@ -85,7 +85,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
           grantsDraft={grantsDraft}
           toggleDraftPerm={toggleDraftPerm}
         />
-        <div className="between u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200">
+        <div className="between adm-divided">
           <BusyButton
             type="button"
             className="btn sm"

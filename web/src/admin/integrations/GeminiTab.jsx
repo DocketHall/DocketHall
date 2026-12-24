@@ -27,7 +27,7 @@ function GeminiSummary({ geminiCfg }) {
   if (!geminiCfg?.configured) return null;
   return (
     <div
-      className="surface u-radius-6px u-p-75 u-mb-100 u-fs-90 u-display-grid u-gap-25"
+      className="surface adm-box adm-block adm-stack adm-small"
     >
       <div><strong>Active Model:</strong> <code>{geminiCfg.model}</code></div>
       <div><strong>Key Source:</strong> {geminiCfg.source === 'env' ? 'Environment Variable' : 'Stored in DocketHall Integrations'}</div>
@@ -45,10 +45,10 @@ export default function GeminiTab({ gemini }) {
   const { geminiCfg, geminiBusy, geminiMsg, geminiError, saveGemini, removeGeminiKeys } = gemini;
   return (
     <div className="card">
-      <div className="between u-mb-75">
+      <div className="between adm-block">
         <div>
-          <h2 className="u-m-0">AI Assistant (Gemini &amp; Meta Muse)</h2>
-          <p className="muted u-m-p25rem-0-0">
+          <h2 className="adm-flush">AI Assistant (Gemini &amp; Meta Muse)</h2>
+          <p className="muted subtitle">
             Configure the AI model and API keys (Google Gemini or Meta Muse Spark) used by the AI Assistant and Permit Review checks.
           </p>
         </div>
@@ -64,7 +64,7 @@ export default function GeminiTab({ gemini }) {
       <form
         data-no-unsaved
         onSubmit={saveGemini}
-        className="u-display-grid u-gap-100 u-maxw-560px"
+        className="adm-form"
       >
         <FormError error={geminiError} fields={{ model: 'gemini-model', daily_spend_limit_usd: 'gemini-daily-cap', api_key: 'gemini-api-key', meta_api_key: 'meta-api-key' }} />
         <GeminiModelFields gemini={gemini} />
@@ -89,7 +89,7 @@ export default function GeminiTab({ gemini }) {
           )}
         </div>
 
-        <LiveStatus className="ok-msg u-m-0">{geminiMsg.text}</LiveStatus>
+        <LiveStatus className="ok-msg adm-flush">{geminiMsg.text}</LiveStatus>
       </form>
     </div>
   );

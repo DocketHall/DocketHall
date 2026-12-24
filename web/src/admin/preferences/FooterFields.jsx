@@ -21,11 +21,11 @@ import React from 'react';
 export default function FooterFields({ form, setField }) {
   return (
     <>
-      <h2 className="u-m-1p25rem-0-p5rem u-fs-110">Public Portal Footer</h2>
-      <p className="muted u-m-0-0-p75rem u-fs-90">
+      <h2 className="adm-section-title adm-section-break">Public Portal Footer</h2>
+      <p className="muted adm-intro">
         Shown at the bottom of the Public Portal, Permits Portal, and City Code pages.
       </p>
-      <div className="field u-mb-75">
+      <div className="field adm-block">
         <label htmlFor="pref-footer-text">Footer Contact / Office Hours Text</label>
         <textarea
           id="pref-footer-text"
@@ -35,7 +35,7 @@ export default function FooterFields({ form, setField }) {
           onChange={(e) => setField('footer_text', e.target.value)}
         />
       </div>
-      <div className="field u-mb-75">
+      <div className="field adm-block">
         <label htmlFor="pref-footer-numbers">Important Numbers (one per line: name | phone number)</label>
         <textarea
           id="pref-footer-numbers"
@@ -47,7 +47,7 @@ export default function FooterFields({ form, setField }) {
         />
         <div className="muted help-text">911 is always listed first.</div>
       </div>
-      <div className="row u-mb-100">
+      <div className="row adm-block">
         <div className="field field-main">
           <label htmlFor="pref-city-website-url">Main City Website URL (optional)</label>
           <input
@@ -68,7 +68,7 @@ export default function FooterFields({ form, setField }) {
           />
         </div>
       </div>
-      <div className="row u-mb-100">
+      <div className="row adm-block">
         <div className="field field-main">
           <label htmlFor="pref-directory-url">Contact / Directory URL (shown in Public Portal header, optional)</label>
           <input

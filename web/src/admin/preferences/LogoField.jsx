@@ -24,10 +24,10 @@ export default function LogoField({ images }) {
   return (
   <div className="settings-section-row">
     <div className="settings-section-meta">
-      <h2 className="u-m-0-0-p25rem u-fs-100 u-fw-600 u-text-slate-900">City Logo</h2>
+      <h2 className="adm-setting-title">City Logo</h2>
       <p>Prints on the public portal header, Agenda packets, and Permit PDFs.</p>
     </div>
-    <div className="field u-mb-0">
+    <div className="field">
       <label htmlFor="pref-logo-file">City Logo (prints on first page &amp; page header)</label>
     <div className="cluster-tight">
       {hasLogo && !logoLoadErr && (
@@ -36,17 +36,16 @@ export default function LogoField({ images }) {
           alt="City Logo"
           src={`/api/branding/logo?t=${logoVer}`}
           onError={() => setLogoLoadErr(true)}
-          className="u-maxh-72px u-maxw-220px u-border-1px-solid-steel-line-strong u-radius-6px u-p-25 u-bg-white"
+          className="adm-image-preview adm-logo-preview"
         />
       )}
-      <LiveStatus className="muted u-fs-85">
+      <LiveStatus className="muted adm-small">
         {hasLogo && logoLoadErr && 'Logo image unavailable — upload a replacement or remove.'}
       </LiveStatus>
       <input
         id="pref-logo-file"
         type="file"
         accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
-        className="u-w-auto"
         onChange={async (e) => {
           const f = e.target.files?.[0];
           await uploadLogoFile(f);
@@ -61,7 +60,7 @@ export default function LogoField({ images }) {
     </div>
     <div
       id="pref-logo-drop"
-      className={`drop-zone${dragOver ? ' drag-over' : ''} u-mt-50`}
+      className={`drop-zone${dragOver ? ' drag-over' : ''} adm-gap-above`}
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
       onDrop={async (e) => {

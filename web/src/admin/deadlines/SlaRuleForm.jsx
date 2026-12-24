@@ -26,15 +26,15 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
       data-no-unsaved // the page declares its unsaved rules
       noValidate // so a blank or out-of-range number is explained in the form
       onSubmit={(e) => { e.preventDefault(); onSave(); }}
-      className="surface u-radius-6px u-p-75"
+      className="surface adm-box"
     >
       <FormError error={error} />
       <div className="between wraps-row">
         <div>
           <strong>{r.label}</strong>
-          <span className="badge u-ml-50">{r.module_id}</span>
+          <span className="badge adm-tag">{r.module_id}</span>
         </div>
-        <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-90">
+        <label className="check-option">
           <input
             type="checkbox"
             aria-label={`Enabled for ${r.label}`}
@@ -44,7 +44,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           Enabled
         </label>
       </div>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75 u-items-end">
+      <div className="adm-grid adm-grid-end">
         <div>
           <label htmlFor={`sla-target-${r.rule_key}`} className="muted hint-label">Target (Calendar Days)</label>
           <input id={`sla-target-${r.rule_key}`} name="target_days"
@@ -74,8 +74,8 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
             onChange={(e) => onChange({ escalation_email: e.target.value })}
           />
         </div>
-        <div className="u-display-flex u-items-center u-justify-space-between u-gap-50">
-          <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-85">
+        <div className="between">
+          <label className="check-option">
             <input
               type="checkbox"
               aria-label={`Auto-escalate ${r.label}`}

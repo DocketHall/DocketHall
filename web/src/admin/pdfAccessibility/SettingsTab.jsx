@@ -26,16 +26,16 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
   return (
     <>
       <div>
-        <label htmlFor="pdf-publish-policy" className="muted u-fs-80 u-block u-mb-25">
+        <label htmlFor="pdf-publish-policy" className="muted hint-label">
           Publishing guardrail for untagged PDFs
         </label>
-        <select id="pdf-publish-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} className="u-w-full u-minw-0 u-maxw-100pct">
+        <select id="pdf-publish-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} className="adm-fill">
           <option value="advisory">Advisory: warn, but allow publishing</option>
           <option value="strict">Strict (default): files must pass automatic checks</option>
         </select>
       </div>
       <div>
-        <label htmlFor="pdf-sla-days" className="muted u-fs-80 u-block u-mb-25">
+        <label htmlFor="pdf-sla-days" className="muted hint-label">
           Remediation request turnaround SLA (business days)
         </label>
         <input
@@ -45,7 +45,7 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
           max={30}
           value={slaDays}
           onChange={(e) => setSlaDays(Number(e.target.value || 5))}
-          className="u-w-120px"
+          className="adm-number"
         />
       </div>
     </>
@@ -84,7 +84,7 @@ export default function SettingsTab(props) {
   const { settingsErr, loadSettings, policy, saveSettings, saveError, settingsBusy, useCurrentStatement } = props;
   return (
     <div className="card">
-      <h2 className="u-mt-0">PDF Accessibility Policy &amp; Turnaround SLA</h2>
+      <h2>PDF Accessibility Policy &amp; Turnaround SLA</h2>
       {settingsErr && (
         <div className="error-msg" role="alert">
           {settingsErr}{' '}
@@ -92,7 +92,7 @@ export default function SettingsTab(props) {
         </div>
       )}
       {!settingsErr && policy === null && <LoadingSkeleton variant="table" label="Loading policy settings…" />}
-      {policy !== null && <form onSubmit={saveSettings} className="u-display-grid u-cols-minmax-0-1fr u-gap-75 u-maxw-520px">
+      {policy !== null && <form onSubmit={saveSettings} className="adm-form">
         <FormError error={saveError} fields={{ publish_policy: 'pdf-publish-policy', remediation_sla_days: 'pdf-sla-days', compliance_date: 'pdf-compliance-date' }} />
         <PolicyFields {...props} />
         <ContactFields {...props} />

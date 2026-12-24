@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function ScheduleFields({ policy, setPolicy }) {
   return (
-    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75">
+    <div className="adm-grid">
       <div>
         <label htmlFor="bk-sched-freq" className="muted hint-label">Schedule Frequency</label>
         <select

@@ -22,11 +22,11 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
   return (
     <td data-label="Module Grants">
       {u.role === 'admin' ? (
-        <span className="muted u-white-space-nowrap">All permissions (*)</span>
+        <span className="muted adm-nowrap">All permissions (*)</span>
       ) : (
         <div className="cluster-center">
           {explicit.length === 0 ? (
-            <span className="muted u-fs-80 u-white-space-nowrap">Role preset only</span>
+            <span className="muted adm-small adm-nowrap">Role preset only</span>
           ) : (
             <>
               {explicit.slice(0, 2).map(key => {
@@ -34,7 +34,7 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
                 return (
                   <span
                     key={key}
-                    className="badge tone-info u-fw-500 u-maxw-210px u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap"
+                    className="badge tone-info adm-grant"
                     title={p ? `${p.label} (${key})` : key}
                   >
                     {p ? p.label : key}
@@ -43,7 +43,7 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
               })}
               {explicit.length > 2 && (
                 <span
-                  className="badge tone-neutral u-white-space-nowrap"
+                  className="badge tone-neutral adm-nowrap"
                   title={explicit.slice(2).map(k => permByKey.get(k)?.label || k).join('\n')}
                 >
                   +{explicit.length - 2} more
@@ -53,7 +53,7 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
           )}
           <button
             type="button"
-            className="btn sm u-white-space-nowrap"
+            className="btn sm adm-nowrap"
             aria-label={`Edit Grants for ${u.username}`}
             onClick={() => openGrantsModal(u)}
           >

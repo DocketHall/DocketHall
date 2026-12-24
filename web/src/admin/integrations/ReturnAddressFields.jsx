@@ -25,7 +25,7 @@ export default function ReturnAddressFields({ mail }) {
   } = mail;
   return (
     <div className="row">
-      <div className="field u-flex-2 u-minw-180px">
+      <div className="field field-main">
         <label htmlFor="mail-from-name">Return Name (City / Utility)</label>
         <input id="mail-from-name" placeholder="City Hall Utility Billing" value={fromName} onChange={(e) => setFromName(e.target.value)} />
       </div>
@@ -33,15 +33,15 @@ export default function ReturnAddressFields({ mail }) {
         <label htmlFor="mail-from-line1">Return Street Address<RequiredMark /></label>
         <input aria-required="true" id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
       </div>
-      <div className="field u-grow u-minw-120px">
+      <div className="field field-sm">
         <label htmlFor="mail-from-city">City<RequiredMark /></label>
         <input aria-required="true" id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
       </div>
-      <div className="field u-w-80px">
+      <div className="field adm-field-state">
         <label htmlFor="mail-from-state">State<RequiredMark /></label>
         <input aria-required="true" id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
       </div>
-      <div className="field u-w-110px">
+      <div className="field adm-field-zip">
         <label htmlFor="mail-from-zip">ZIP<RequiredMark /></label>
         <input aria-required="true" id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
       </div>

@@ -23,12 +23,12 @@ import { COLOR_FIELDS, themeOf } from './settings.js';
 export default function ThemeTab({ form, setForm }) {
   return (
     <>
-      <h2 className="u-m-0-0-p5rem u-fs-110">Color Theme</h2>
-      <p className="muted u-m-0-0-p75rem u-fs-90">
+      <h2 className="adm-section-title">Color Theme</h2>
+      <p className="muted adm-intro">
         Customize site-wide colors for both the Public Portal and the Staff Workspace.
       </p>
-      <div className="actions u-mb-75">
-        <span className="muted u-fs-85">Presets:</span>
+      <div className="actions adm-block">
+        <span className="muted adm-small">Presets:</span>
         {THEME_PRESETS.map((preset) => (
           <button
             key={preset.id}
@@ -45,7 +45,7 @@ export default function ThemeTab({ form, setForm }) {
         ))}
       </div>
       <div
-        className="u-display-grid u-cols-repeat-auto-fit-minmax-220px-1fr u-gap-75 u-mb-125"
+        className="adm-grid adm-block"
       >
         {COLOR_FIELDS.map(({ key, label }) => (
           <ColorField key={key} colorKey={key} label={label} form={form} setForm={setForm} />
@@ -61,14 +61,14 @@ function ContrastWarnings({ warnings }) {
   if (!warnings.length) return null;
   return (
   <div
-    className="banner show tone-warn u-border-color-amber-500 u-dir-column u-items-flex-start u-gap-25 u-mb-100"
+    className="banner show tone-warn adm-banner-stack"
     role="alert"
   >
     <strong>WCAG 2.1 AA Contrast Warning:</strong>
-    <ul className="u-m-0-0-0-1p25rem u-p-0 u-fs-85">
+    <ul className="adm-list adm-small">
       {warnings.map((w) => <li key={w}>{w}</li>)}
     </ul>
-    <span className="u-fs-85">Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>
+    <span className="adm-small">Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>
   </div>
   );
 }

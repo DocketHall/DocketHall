@@ -27,7 +27,7 @@ function Heading({ htmlPreview, companion, previewTarget, title }) {
   return (
     <div>
       {title}
-      <div className="muted u-fs-80 u-display-flex u-gap-50 u-items-center u-wrap-wrap">
+      <div className="muted adm-small cluster-center">
         <span>{htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · Text recognized from a scan' : ''}</span>
         {companion && (
           <span className={`badge ${COMPANION_BADGES[companion.status] || 'draft'}`}>

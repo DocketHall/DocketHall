@@ -25,7 +25,7 @@ function GoogleSummary({ cfg }) {
   if (!cfg?.has_api_key) return null;
   return (
     <div
-      className="surface u-radius-6px u-p-75 u-mb-100 u-fs-90 u-display-grid u-gap-25"
+      className="surface adm-box adm-block adm-stack adm-small"
     >
       <div><strong>Stored API Key:</strong> <code>{cfg.api_key_masked}</code></div>
       {cfg.project_id && <div><strong>Project ID:</strong> {cfg.project_id}</div>}
@@ -39,10 +39,10 @@ export default function GoogleTab({ google }) {
   const { cfg, apiKey, setApiKey, projectId, setProjectId, enabled, setEnabled, busy, googleError, statusMsg, handleSave, handleTest, handleDisconnect } = google;
   return (
     <div className="card">
-      <div className="between u-mb-75">
+      <div className="between adm-block">
         <div>
-          <h2 className="u-m-0">Google Cloud Account (Optional)</h2>
-          <p className="muted u-m-p25rem-0-0">
+          <h2 className="adm-flush">Google Cloud Account (Optional)</h2>
+          <p className="muted subtitle">
             Optionally link a Google Cloud API key for future Google services. Keys are validated directly against the Google Cloud API before saving.
           </p>
         </div>
@@ -55,7 +55,7 @@ export default function GoogleTab({ google }) {
 
       <GoogleSummary cfg={cfg} />
 
-      <form data-no-unsaved onSubmit={handleSave} className="u-display-grid u-gap-100 u-maxw-560px">
+      <form data-no-unsaved onSubmit={handleSave} className="adm-form">
         <FormError error={googleError} fields={{ api_key: 'gc-api-key', project_id: 'gc-project-id' }} />
         <div className="field">
           <label htmlFor="gc-api-key">
@@ -81,10 +81,9 @@ export default function GoogleTab({ google }) {
           />
         </div>
 
-        <label className="u-display-flex u-items-center u-gap-50 u-fs-90">
+        <label className="check-option">
           <input
             type="checkbox"
-            className="u-w-auto"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />

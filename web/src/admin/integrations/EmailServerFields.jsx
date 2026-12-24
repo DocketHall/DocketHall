@@ -23,7 +23,7 @@ export default function EmailServerFields({ email }) {
   const { smtpHost, setSmtpHost, smtpPort, setSmtpPort, smtpUsername, setSmtpUsername, senderEmail, setSenderEmail, emailEnabled, setEmailEnabled } = email;
   return (
     <>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-140px-1fr u-gap-75">
+      <div className="adm-grid adm-grid-compact">
         <div className="field">
           <label htmlFor="em-host">SMTP Host<RequiredMark /></label>
           <input
@@ -75,10 +75,9 @@ export default function EmailServerFields({ email }) {
 
       <EmailPasswordField email={email} />
 
-      <label className="u-display-flex u-items-center u-gap-50 u-fs-90">
+      <label className="check-option">
         <input
           type="checkbox"
-          className="u-w-auto"
           checked={emailEnabled}
           onChange={(e) => setEmailEnabled(e.target.checked)}
         />
