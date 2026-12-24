@@ -28,7 +28,7 @@ export const page = (component, props, activeSection) => ({ component, props, ac
 
 /** The bills that belong to no module's own page. */
 function feesPage(basePath, subSeg, { me }) {
-  if (basePath === 'license-fees' && (hasPermission(me, 'licensing.manage') || hasPermission(me, 'settings.manage'))) {
+  if (basePath === 'license-fees' && (hasPermission(me, 'licensing.manage') || hasPermission(me, 'billing.manage'))) {
     return page(BillingManagePage, {
       fixedBillType: 'license',
       pageTitle: 'License & Other Fees',

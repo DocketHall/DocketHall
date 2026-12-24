@@ -468,7 +468,6 @@ POST /api/branding/logo
 POST /api/docs
 DELETE /api/docs/{slug}
 PUT /api/docs/{slug}
-PUT /api/payments/automation-settings
 GET /api/pdf/audit
 POST /api/pdf/audit/remediate
 GET /api/pdf/audit/{source_type}/{source_id}/file
@@ -478,9 +477,6 @@ DELETE /api/pdf/companions/{source_type}/{source_id}
 PUT /api/pdf/settings
 PATCH /api/sla/rules/{rule_key}
 POST /api/sla/run-digest
-GET /api/subscriptions
-POST /api/subscriptions/bulletin
-DELETE /api/subscriptions/{sub_id}
 
 [any of: agendas.manage, settings.manage]
 POST /api/pdf/accessible-html
@@ -533,7 +529,10 @@ GET /api/records/requests
 GET /api/records/requests/{req_id}/fulfillment-file
 GET /api/records/{doc_id}
 
-[any of: settings.manage, utilities.manage]
+[any of: billing.manage]
+PUT /api/payments/automation-settings
+
+[any of: billing.manage, utilities.manage]
 POST /api/payments/bills
 POST /api/payments/bills/apply-late-fees
 POST /api/payments/bills/import-csv
@@ -583,7 +582,7 @@ PUT /api/branding/home-text
 [any of: blog.manage, gallery.manage, notices.manage, pages.manage]
 GET /api/gallery/photos
 
-[any of: citations.manage, licensing.manage, settings.manage, utilities.manage]
+[any of: billing.manage, citations.manage, licensing.manage, utilities.manage]
 GET /api/payments/automation-settings
 GET /api/payments/bills
 GET /api/payments/bills/import-template.csv
@@ -670,6 +669,9 @@ GET /api/modules/admin/presets
 PATCH /api/modules/admin/{module_id}
 GET /api/payments/admin/stripe
 PUT /api/payments/admin/stripe +password
+GET /api/subscriptions
+POST /api/subscriptions/bulletin
+DELETE /api/subscriptions/{sub_id}
 GET /api/system/updates +self-hosted
 POST /api/system/upgrade +password +self-hosted
 GET /api/users

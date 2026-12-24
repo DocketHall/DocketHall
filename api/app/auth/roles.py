@@ -25,7 +25,7 @@ ROLE_PRESET_PERMISSIONS: dict[str, list[str]] = {
         "calendar.manage", "notices.manage", "directory.manage",
         "pages.manage", "forms.manage", "blog.manage", "gallery.manage", "licensing.manage",
         "utilities.manage", "citations.manage",
-        "settings.manage",
+        "billing.manage", "settings.manage",
     ],
     "council_member": ["agendas.submit", "agendas.view", "complaints.submit", "complaints.log"],
     "non_admin_staff": ["agendas.view", "complaints.submit", "complaints.log"],

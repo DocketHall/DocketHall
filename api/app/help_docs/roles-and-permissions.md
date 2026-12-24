@@ -40,6 +40,7 @@ A blank cell means no.
 | Manage City Code | Yes | Yes | | | | |
 | Manage records and documents | Yes | Yes | | | | |
 | Manage licensing, utilities and citations | Yes | Yes | | | | |
+| Manage every kind of bill, payments and automatic late fees | Yes | Yes | | | | |
 | Change city settings and branding | Yes | Yes | | | | |
 | Manage users, modules, integrations and the audit log | Yes | | | | | |
 
@@ -51,6 +52,8 @@ When you add a person, choose their job under **Position** and DocketHall fills 
 
 - Administrative Staff do not see confidential complainant details unless an administrator grants it.
 - Some screens in the settings area are for administrators only, even for staff who can change city settings. On [**Backup & Restore**](/app/preferences-backup), other staff see only the launch checklist.
+- The permission for city branding and settings does not open bills or utility accounts. Give **Manage All Bills, Payments, Late Fees & Utility Accounts** for that, or the permission for one kind of bill.
+- Only administrators see the list of email alert subscribers.
 - A permission for a module has no effect while that module is off.
 - Give the fewest permissions that let a person do the job.
 

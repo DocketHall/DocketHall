@@ -31,7 +31,7 @@ def unapplied_payment_items(cur: Cursor, user: dict) -> list[dict]:
         "SELECT id, reference_number, item_type, bill_type, amount_cents, reason, created_at "
         "FROM unapplied_payments WHERE status = 'open' "
         "AND (%s OR (item_type = 'bill' AND bill_type = ANY(%s))) ORDER BY id LIMIT 20",
-        (auth_roles.has_permission(user, "settings.manage"), bill_types),
+        (auth_roles.has_permission(user, "billing.manage"), bill_types),
     )
     for r in cur.fetchall():
         ref_num, created_at = r["reference_number"], r["created_at"]

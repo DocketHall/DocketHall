@@ -394,7 +394,7 @@ def public_lookup_bills(
 
 def require_billing_staff(request: Request) -> dict:
     """Staff who handle at least one type of bill."""
-    return require_permission("settings.manage", *(kind.permission for kind in bill_kinds()))(request)
+    return require_permission("billing.manage", *(kind.permission for kind in bill_kinds()))(request)
 
 
 ALL_BILL_TYPES = frozenset(get_args(BillType))
@@ -407,7 +407,7 @@ _VALID_DISPUTE_STATUSES = frozenset({"", "none", "contested", "upheld", "dismiss
 
 
 def bill_types_allowed_for(user: dict) -> set[str]:
-    if has_permission(user, "settings.manage"):
+    if has_permission(user, "billing.manage"):
         return set(ALL_BILL_TYPES)
     return {kind.bill_type for kind in bill_kinds() if has_permission(user, kind.permission)}
 

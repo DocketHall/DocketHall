@@ -54,7 +54,7 @@ def without_citations(monkeypatch):
 
 def test_bills_of_a_module_that_is_not_installed_are_left_to_administrators(without_citations):
     assert find_bill_kind("citation") is None
-    assert "citation" in bill_types_allowed_for({"permissions": ["settings.manage"]})
+    assert "citation" in bill_types_allowed_for({"permissions": ["billing.manage"]})
     assert bill_types_allowed_for({"permissions": ["citations.manage"]}) == set()
     assert public_bill_types() == {"utility"}
     bill = row(id=1, reference_number="CIT-1", bill_type="citation", payer_email="pat@example.com")
@@ -64,7 +64,7 @@ def test_bills_of_a_module_that_is_not_installed_are_left_to_administrators(with
 
 
 @pytest.mark.parametrize(("permission", "types"), [
-    ("settings.manage", {"utility", "citation", "license", "misc"}),
+    ("billing.manage", {"utility", "citation", "license", "misc"}),
     ("utilities.manage", {"utility"}),
     ("citations.manage", {"citation"}),
     ("licensing.manage", {"license", "misc"}),
@@ -102,10 +102,10 @@ def test_staff_still_handle_the_bills_of_a_module_that_is_off(admin_client, modu
 
 
 @pytest.mark.parametrize(("bill_type", "permissions"), [
-    ("utility", {"utilities.manage", "settings.manage"}),
-    ("citation", {"citations.manage", "settings.manage"}),
-    ("license", {"settings.manage"}),
-    ("misc", {"settings.manage"}),
+    ("utility", {"utilities.manage", "billing.manage"}),
+    ("citation", {"citations.manage", "billing.manage"}),
+    ("license", {"billing.manage"}),
+    ("misc", {"billing.manage"}),
 ])
 def test_the_assistant_records_payments_for_fewer_people_than_the_screen(monkeypatch, bill_type, permissions):
     from app.ai_assistant.executor import run_table_tool
@@ -119,7 +119,7 @@ def test_the_assistant_records_payments_for_fewer_people_than_the_screen(monkeyp
         answer = run_table_tool(conn, "record_bill_payment", {"reference_number": "R-1", "amount_paid": "none"}, user, "clerk")[0]
         return "amount_paid" in answer["error"]
 
-    asked = ("utilities.manage", "citations.manage", "licensing.manage", "settings.manage")
+    asked = ("utilities.manage", "citations.manage", "licensing.manage", "billing.manage")
     assert {p for p in asked if reaches_the_amount(p)} == permissions
 
 

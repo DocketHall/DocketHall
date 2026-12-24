@@ -67,7 +67,19 @@ class Migration:
 
 
 # Changes to the shared tables, numbered from "0001". Never change one that has been released: add another.
-MIGRATIONS: tuple[Migration, ...] = ()
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        "0001",
+        "billing_permission",
+        # settings.manage used to open every bill and utility account. Whoever was given it by hand keeps that access,
+        # now as a permission of its own that an administrator can see and take away.
+        """
+        UPDATE users SET permissions = permissions || '["billing.manage"]'::jsonb
+        WHERE permissions ? 'settings.manage' AND NOT permissions ? 'billing.manage'
+        """,
+        repeat_on_restore=True,
+    ),
+)
 
 
 def version_of(module_id: str, version: str) -> str:

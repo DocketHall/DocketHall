@@ -51,9 +51,9 @@ def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
     if refusal:
         return refusal
     kind = find_bill_kind(bill_type)
-    # Payments on the general kinds need settings.manage here, though the screen also lets licensing staff record them.
-    own_permission = kind.permission if kind and kind not in GENERAL_KINDS else "settings.manage"
-    if not (auth_roles.has_permission(user, "settings.manage") or auth_roles.has_permission(user, own_permission)):
+    # Payments on the general kinds need billing.manage here, though the screen also lets licensing staff record them.
+    own_permission = kind.permission if kind and kind not in GENERAL_KINDS else "billing.manage"
+    if not (auth_roles.has_permission(user, "billing.manage") or auth_roles.has_permission(user, own_permission)):
         return f"Insufficient permissions to record payment on {bill_type} bill {ref}"
     return None
 

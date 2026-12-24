@@ -171,7 +171,7 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billi
 
 
 def _can_see_unapplied(user: dict, item_type: str, bill_type: str) -> bool:
-    if has_permission(user, "settings.manage"):
+    if has_permission(user, "billing.manage"):
         return True
     return item_type == "bill" and bill_type in bill_types_allowed_for(user)
 
