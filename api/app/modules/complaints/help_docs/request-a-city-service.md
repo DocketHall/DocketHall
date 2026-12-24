@@ -31,7 +31,7 @@ Know where the problem is.
 
 ## What happens next
 
-City staff are told, if the city has set up that notice. If you gave an email, you get a message when work starts and when it is done.
+City staff are told, if the city has set up that notice. If you gave an email, you get a message with the work order number when work starts and when it is done.
 
 To check later, enter the number under **Track 311 Work Order #** and select **Check 311 Status**. These requests do not appear under **My Reports**.
 
