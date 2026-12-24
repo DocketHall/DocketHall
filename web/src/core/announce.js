@@ -15,36 +15,43 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// One polite and one assertive live region for the whole app (WCAG 4.1.3). They are
-// mounted empty when this module loads: screen readers skip a region that arrives
+// One polite and one assertive live region for the page, and for each open dialog (WCAG 4.1.3).
+// They are mounted empty before there is anything to say: screen readers skip a region that arrives
 // already filled. Each message is its own line, so that one never erases another
 // that has not been spoken yet.
 const LINE_LIFETIME = 7000;  // long enough to be spoken; then it is out of the reading order
 
-const regions = {};
 const waiting = new Map();
 
-function region(kind) {
-  if (typeof document === 'undefined' || !document.body) return null;
-  let el = regions[kind];
-  if (!el || !el.isConnected) {
+/** The dialog on top, if any. VoiceOver says nothing from outside an open modal dialog. */
+const openDialog = () => [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
+
+function region(kind, host = openDialog() || document.body) {
+  if (!host) return null;
+  let el = /** @type {HTMLElement | null} */ (host.querySelector(`:scope > [data-announcer="${kind}"]`));
+  if (!el) {
     el = document.createElement('div');
     el.className = 'sr-only';
-    el.id = `cd-announcer-${kind}`;
+    if (host === document.body) el.id = `cd-announcer-${kind}`;
+    el.dataset.announcer = kind;
     el.setAttribute('aria-live', kind);
     el.setAttribute('aria-atomic', 'false');
     el.setAttribute('aria-relevant', 'additions');
-    document.body.appendChild(el);
-    regions[kind] = el;
+    host.appendChild(el);
   }
   return el;
 }
 
-region('polite');
-region('assertive');
+/** Give the page, or a dialog as it opens, its empty regions. */
+export function addAnnouncer(host = document.body) {
+  region('polite', host);
+  region('assertive', host);
+}
+
+if (typeof document !== 'undefined') addAnnouncer();
 
 function addLine(kind, message) {
-  const el = region(kind);
+  const el = typeof document === 'undefined' ? null : region(kind);
   if (!el) return;  // the page has gone since the message was sent
   const line = document.createElement('div');
   line.textContent = message;
@@ -61,7 +68,7 @@ function addLine(kind, message) {
  */
 export function announce(message, { assertive = false, delay = 50, topic } = {}) {
   const kind = assertive ? 'assertive' : 'polite';
-  if (!region(kind)) return;
+  if (typeof document === 'undefined' || !region(kind)) return;
   // Without a topic, only the same words are the same message: a toast and its form may both report it.
   const key = topic ? `topic:${topic}` : `${kind}:${message}`;
   clearTimeout(waiting.get(key));

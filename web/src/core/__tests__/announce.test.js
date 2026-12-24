@@ -78,3 +78,20 @@ it('drops a message still waiting when the page goes away', () => {
   }
   expect(lines()).toEqual([]);
 });
+
+it('speaks from inside the dialog on top, and from the page once it closes', () => {
+  const dialogs = ['lower', 'upper'].map((name) => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.id = name;
+    document.body.append(dialog);
+    return dialog;
+  });
+  announce('Copy requested');
+  vi.advanceTimersByTime(100);
+  expect(dialogs.map((dialog) => dialog.textContent)).toEqual(['', 'Copy requested']);
+  dialogs.forEach((dialog) => dialog.remove());
+  announce('Saved');
+  vi.advanceTimersByTime(100);
+  expect(lines()).toEqual(['Saved']);
+});

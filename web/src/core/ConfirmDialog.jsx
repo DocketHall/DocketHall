@@ -46,6 +46,8 @@ function ConfirmDialog({
   if (!open) return null;
 
   const isPrompt = Boolean(promptLabel);
+  // VoiceOver never reads a dialog's own description, so the control that gets the focus carries the message.
+  const describedBy = message ? descId : undefined;
   const handleSubmit = (e) => {
     e.preventDefault();
     onConfirm(isPrompt ? value : true);
@@ -55,7 +57,6 @@ function ConfirmDialog({
     <ModalDialog
       onClose={onCancel}
       ariaLabelledBy={titleId}
-      ariaDescribedBy={message ? descId : undefined}
       className="modal-backdrop top"
     >
       <div className="modal-card sm">
@@ -72,6 +73,7 @@ function ConfirmDialog({
               <input
                 id={inputId}
                 type="text"
+                aria-describedby={describedBy}
                 value={value}
                 placeholder={promptPlaceholder}
                 onChange={(e) => setValue(e.target.value)}
@@ -79,7 +81,7 @@ function ConfirmDialog({
             </div>
           )}
           <div className="modal-footer">
-            <button type="button" className="btn" onClick={onCancel}>
+            <button type="button" className="btn" aria-describedby={isPrompt ? undefined : describedBy} onClick={onCancel}>
               {cancelLabel}
             </button>
             {extraLabel && (

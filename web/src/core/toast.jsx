@@ -124,6 +124,8 @@ export function ToastProvider({ children }) {
     // Errors use role="alert" on the toast; other messages go through the live region
     // that already exists, because a new region with content in it is often skipped.
     if (type !== 'error') announce(message);
+    // The toast is outside any open dialog, where VoiceOver does not hear it.
+    else if (document.querySelector('[aria-modal="true"]')) announce(message, { assertive: true });
     const id = nextToastId++;
     const duration = action ? 6500 : 4500;
     setToasts((prev) => [...prev, { id, message, type, action, duration }]);
