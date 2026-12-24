@@ -225,9 +225,6 @@
   "src/modules/permits/tabs/PermitPlanningTab.jsx": {
     "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/modules/permits/tabs/PermitWorkflowTab.jsx": {

@@ -657,7 +657,7 @@ describe('staff actions', () => {
 
     it('opens the receipt', async () => {
       await show(permit);
-      choose('Open Receipt PDF');
+      choose('Open Receipt or Fee Statement PDF');
       expect(open).toHaveBeenCalledWith('/api/permits/42/receipt', '_blank', 'noopener,noreferrer');
     });
 
@@ -671,15 +671,30 @@ describe('staff actions', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('asks before issuing a certificate without passed inspections', async () => {
-      await show({ ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }] });
+    it('asks for a reason before issuing a certificate without passed inspections', async () => {
+      const failed = { ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }] };
+      const CERT = `${PERMIT}/certificate-of-occupancy`;
+      await show(failed, { [`POST ${CERT}`]: { ...failed, certificate_override_at: '2026-04-01T00:00:00Z' } });
       choose(CERTIFICATE);
       expect(await screen.findByRole('dialog')).toHaveTextContent('Not every inspection on this permit has passed.');
       await cancelled();
       expect(open).not.toHaveBeenCalled();
       choose(CERTIFICATE);
       await answer('Issue Certificate');
-      await waitFor(() => expect(open).toHaveBeenCalledWith('/api/permits/42/certificate-of-occupancy?force=true', '_blank', 'noopener,noreferrer'));
+      await message('Enter a reason to issue the certificate.');
+      expect(open).not.toHaveBeenCalled();
+      choose(CERTIFICATE);
+      fireEvent.change(await screen.findByLabelText('Reason for issuing it'), { target: { value: ' Agreed ' } });
+      await answer('Issue Certificate');
+      await waitFor(() => expect(open).toHaveBeenCalledWith(CERT, '_blank', 'noopener,noreferrer'));
+      expect(sentBodies(mockApi, 'POST', CERT)).toEqual([{ reason: 'Agreed' }]);
+    });
+
+    it('opens a certificate that was already issued without asking again', async () => {
+      await show({ ...issued, certificate_override_at: '2026-04-01T00:00:00Z', inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }] });
+      choose(CERTIFICATE);
+      await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
 
     it('has no certificate before the permit is issued', async () => {

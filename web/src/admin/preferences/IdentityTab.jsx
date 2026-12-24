@@ -58,6 +58,37 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }) {
           />
         </div>
       </div>
+      <div className="settings-section-row">
+        <div className="settings-section-meta">
+          <h2 className="block-title">Office Address &amp; Phone</h2>
+          <p>Printed under the city&apos;s name on permit papers and letters.</p>
+        </div>
+        <div>
+          <div className="field">
+            <label htmlFor="pref-office-address">Office Address</label>
+            <textarea
+              id="pref-office-address"
+              rows={2}
+              maxLength={500}
+              placeholder={'101 Main St\nNorthfield, ST 00000'}
+              value={form.office_address}
+              onChange={(e) => setField('office_address', e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="pref-office-phone">Office Phone</label>
+            <input
+              id="pref-office-phone"
+              type="tel"
+              autoComplete="off"
+              maxLength={60}
+              placeholder="555-123-4567"
+              value={form.office_phone}
+              onChange={(e) => setField('office_phone', e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
       <LogoField images={images} />
       <HeroField images={images} />
 

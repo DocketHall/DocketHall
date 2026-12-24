@@ -292,8 +292,7 @@ def test_certificate_of_occupancy_needs_a_passed_inspection(admin_client, applic
     _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "issued"}))
     url = f"/api/permits/{p['id']}/certificate-of-occupancy"
     assert admin_client.get(url).status_code == 400
-    assert applicant_client.get(f"{url}?force=true").status_code == 400
-    assert admin_client.get(f"{url}?force=true").status_code == 200
+    assert applicant_client.get(url).status_code == 400
     _inspect(admin_client, p["id"], result="passed")
     assert applicant_client.get(url).status_code == 200
 

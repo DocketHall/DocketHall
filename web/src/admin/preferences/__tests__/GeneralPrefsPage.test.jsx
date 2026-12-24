@@ -93,6 +93,8 @@ describe('saving general settings', () => {
     await openPage({}, {}, { onBrandingChange });
     type(/^City Title/, ' Oakridge Village ');
     type('City Time Zone', 'America/Denver');
+    type('Office Address', '1 Town Sq');
+    type('Office Phone', '651-555-0100');
     openTab('Homepage Text & Alerts');
     type('Portal Welcome Heading (blank uses default)', 'Hello');
     fireEvent.click(screen.getByLabelText('Show urgent alert banner on Public Portal'));
@@ -104,7 +106,7 @@ describe('saving general settings', () => {
     save();
     expect(await screen.findByText('General preferences saved.')).toBeInTheDocument();
     expect(sentBody('PUT', '/api/branding')).toEqual({
-      city_title: 'Oakridge Village', city_timezone: 'America/Denver', home_heading: 'Hello', alert_enabled: true, alert_level: 'warning',
+      city_title: 'Oakridge Village', city_timezone: 'America/Denver', office_address: '1 Town Sq', office_phone: '651-555-0100', home_heading: 'Hello', alert_enabled: true, alert_level: 'warning',
       alert_title: 'Snow', alert_message: 'No parking on Elm St.', alert_link_url: 'https://oakridge.example/snow', alert_link_label: 'Details',
     });
     expect(onBrandingChange).toHaveBeenCalledWith(expect.objectContaining({ cityTitle: 'Oakridge Village' }));

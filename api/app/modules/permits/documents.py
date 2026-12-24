@@ -28,7 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from ...env import settings as env_settings
-from ...civic_time import CITY_TIMEZONE_SQL, city_date_text, city_timezone, city_today
+from ...civic_time import CITY_TIMEZONE_SQL, city_timezone, city_today
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
@@ -71,9 +71,12 @@ _COMP_COLS = (
 )
 
 
+from .certificates import verify_url
 from .compliance import qr_verification_html
+from .printed import day_text, moment_text, payment_text
 from ... import storage
-from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
+from ...pdf.letterhead import letterhead_html
+from ...pdf.ua import data_table_html, esc, esc_lines, kv_table_html, render_pdf_ua
 from ...rows import Conn, returned_row
 
 @router.get("/{permit_id}")
@@ -669,7 +672,10 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn:
         permit = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-    check_permit_access(permit, user)
+        check_permit_access(permit, user)
+        letterhead = letterhead_html(conn)
+        check_url = verify_url(conn, "permits", permit_id, resolve_tenant_base_url()) if permit["status"] != "draft" else ""
+        tz = city_timezone(conn)
 
     rows = [
         ("Permit Type", permit["permit_type_name"]),
@@ -682,17 +688,19 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         ("Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"),
         ("Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"),
         ("Estimated Value", permit["estimated_value"] or "—"),
-        ("Fee / Payment", f"{permit['fee_amount'] or 'TBD'} ({permit['payment_status']})"),
-        ("Submitted", permit["created_at"] or "—"),
-        ("Issued / Closed", f"{permit['issued_at'] or '—'} / {permit['closed_at'] or '—'}"),
+        ("Fee / Payment", f"{permit['fee_amount'] or 'TBD'} ({payment_text(permit)})"),
+        ("Submitted", moment_text(permit["created_at"], tz) or "—"),
+        ("Issued", moment_text(permit["issued_at"], tz) or "—"),
+        ("Closed", moment_text(permit["closed_at"], tz) or "—"),
     ]
     parts = [
+        letterhead,
         f"<h1>Permit {esc(permit['permit_number'] or '')}</h1>",
         f'<p class="meta">Status: <strong>{esc(str(permit['status'] or "").replace("_", " ").title())}</strong></p>',
         kv_table_html(rows, caption="Permit Summary"),
     ]
     if permit["project_description"]:
-        parts.append(f"<h2>Project Description</h2><p>{esc(permit['project_description'])}</p>")
+        parts.append(f"<h2>Project Description</h2><p>{esc_lines(permit['project_description'])}</p>")
     custom_data = permit.get("custom_data") or {}
     if custom_data:
         with pool.connection() as conn:
@@ -715,7 +723,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                     exp = str(val.get("explanation") or "").strip()
                     parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc(ans)}</p>")
                     if exp:
-                        parts.append(f"<p>{esc(exp)}</p>")
+                        parts.append(f"<p>{esc_lines(exp)}</p>")
                 elif ftype == "impervious_table" and isinstance(val, dict):
                     row_names = fdef.get("rows") or list(val.keys())
                     t_rows = []
@@ -730,7 +738,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                         ])
                     parts.append(f"<h3>{esc(lbl)}</h3>" + data_table_html(["Surface", "Existing (sq ft)", "Proposed (sq ft)", "Change (sq ft)"], t_rows))
                 else:
-                    parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc(str(val or '—'))}</p>")
+                    parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc_lines(val or '—')}</p>")
     if permit.get("linked_permits"):
         li = "".join(
             f"<li>[{'Prerequisite' if lp['direction'] == 'prerequisite' else ('Enables' if lp['direction'] == 'enables' else 'Related')}] "
@@ -739,24 +747,23 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         )
         parts.append(f"<h2>Linked / Project Permits</h2><ul>{li}</ul>")
     if permit["review_notes"]:
-        parts.append(f"<h2>Staff Review Notes</h2><p>{esc(permit['review_notes'])}</p>")
+        parts.append(f"<h2>Staff Review Notes</h2><p>{esc_lines(permit['review_notes'])}</p>")
     if permit.get("workflow_steps"):
         li = "".join(
             f"<li>{esc(w['step_name'] or '')} ({esc(w['department'] or 'General')}): {esc(w['status'] or '')}"
-            f"{' — ' + esc(w['notes']) if w['notes'] else ''}</li>"
+            f"{' — ' + esc_lines(w['notes']) if w['notes'] else ''}</li>"
             for w in permit["workflow_steps"]
         )
         parts.append(f"<h2>Workflow Reviews</h2><ul>{li}</ul>")
     if permit.get("inspections"):
         li = "".join(
-            f"<li>{esc(ins['inspection_type'] or '')} ({esc(ins['scheduled_date'] or 'unscheduled')}): {esc(ins['result'] or '')}"
-            f"{' — ' + esc(ins['notes']) if ins['notes'] else ''}</li>"
+            f"<li>{esc(ins['inspection_type'] or '')} ({esc(day_text(ins['scheduled_date']) or 'unscheduled')}): {esc(ins['result'] or '')}"
+            f"{' — ' + esc_lines(ins['notes']) if ins['notes'] else ''}</li>"
             for ins in permit["inspections"]
         )
         parts.append(f"<h2>Inspections</h2><ul>{li}</ul>")
-    base_url = resolve_tenant_base_url()
-    verify_url = f"{base_url}/app/my-permits/{permit['id']}" if base_url else f"/app/my-permits/{permit['id']}"
-    parts.append(qr_verification_html(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", verify_url))
+    if check_url:
+        parts.append(qr_verification_html(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", check_url))
     pdf_bytes = render_pdf_ua(f"Permit {permit['permit_number'] or permit_id}", "".join(parts))
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
@@ -764,90 +771,6 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{safe_pnum}.pdf"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
-
-
-@router.get("/{permit_id}/certificate-of-occupancy")
-def get_certificate_of_occupancy(
-    permit_id: int,
-    force: bool = False,
-    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
-):
-    with pool.connection() as conn:
-        permit = get_permit_or_404(conn, permit_id)
-    check_permit_access(permit, user)
-    if permit["status"] not in ("issued", "closed"):
-        raise HTTPException(
-            status_code=400,
-            detail="Certificate of Occupancy / Completion is only available after a permit is Issued or Closed.",
-        )
-    insps = permit.get("inspections") or []
-    is_mgr = has_permission(user, "permits.manage")
-    latest_by_type: dict[str, dict] = {}
-    for idx, i in enumerate(insps):
-        if i.get("result") == "cancelled":
-            continue
-        key = (i.get("inspection_type") or "").strip().lower() or f"__row_{idx}"
-        latest_by_type[key] = i
-    open_or_failed = [
-        i for i in latest_by_type.values()
-        if i.get("result") in ("failed", "scheduled", "partial")
-    ]
-    if not any(i.get("result") == "passed" for i in latest_by_type.values()) and not (is_mgr and force):
-        raise HTTPException(
-            status_code=400,
-            detail="At least one passed inspection is required before issuing Certificate of Occupancy / Completion.",
-        )
-    if open_or_failed and not (is_mgr and force):
-        raise HTTPException(
-            status_code=400,
-            detail="All active inspections must pass before issuing Certificate of Occupancy / Completion.",
-        )
-
-    tz = city_timezone()
-    rows = [
-        ("Property Address", permit["property_address"] or "—"),
-        ("Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"),
-        ("Applicant", permit["applicant_name"] or "—"),
-        ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
-        ("Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"),
-        ("Permit Issued", city_date_text(permit["issued_at"], tz) or "—"),
-        ("Certificate Date", city_today().isoformat()),
-    ]
-    passed = [i for i in insps if i["result"] == "passed"]
-    insp_html = ""
-    if passed:
-        insp_rows = [
-            [
-                i["inspection_type"],
-                city_date_text(i["completed_at"], tz) or i["scheduled_date"] or "—",
-                i["inspector"] or "—",
-                i["notes"] or "Passed",
-            ]
-            for i in passed
-        ]
-        insp_html = "<h2>Completed &amp; Passed Inspections</h2>" + data_table_html(
-            ["Inspection Type", "Date", "Inspector", "Notes"], insp_rows
-        )
-    body = (
-        "<h1>Certificate of Occupancy &amp; Completion</h1>"
-        f'<p class="meta">Permit Number: <strong>{esc(permit['permit_number'] or "")}</strong></p>'
-        "<p>This certifies that the work described under the permit below has been inspected and found to be in "
-        "substantial compliance with applicable municipal ordinances and building codes.</p>"
-        f"{kv_table_html(rows, caption='Certificate Details')}"
-        f"{insp_html}"
-        '<p style="margin-top:20pt;">Authorized Municipal Official: _______________________________ &nbsp;&nbsp; Date: _______________</p>'
-    )
-    pdf_bytes = render_pdf_ua(f"Certificate of Occupancy — {permit['permit_number'] or permit_id}", body)
-    safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'inline; filename="{safe_pnum}-certificate.pdf"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

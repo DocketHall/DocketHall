@@ -68,7 +68,7 @@ export default function PermitFeesTab({ permit, me = null, isManager, onUpdated 
         <h2>Itemized Fee &amp; Escrow Ledger</h2>
         <div className="actions">
           <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">
-            Download Receipt PDF
+            Download Receipt or Fee Statement PDF
           <span className="sr-only"> (opens in new tab)</span></a>
           {!isManager && (
             <RequestAccessibleVersionButton documentTitle={`Receipt for permit ${permit.permit_number}`} documentUrl={`/api/permits/${permit.id}/receipt`} me={me} />

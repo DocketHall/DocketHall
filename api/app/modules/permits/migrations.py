@@ -1,0 +1,39 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Changes to the permit tables since they were first released."""
+from __future__ import annotations
+
+from ...migrations import Migration
+
+MIGRATIONS = (
+    Migration(
+        "0001",
+        "certificates_and_public_codes",
+        # certificate_override_*: a certificate of occupancy that staff issued although an inspection had not passed.
+        # verify_code: in the QR code of a printed permit or compliance certificate, for anyone to check it by. It
+        # cannot be guessed; every existing row gets its own.
+        """
+        ALTER TABLE permits ADD COLUMN certificate_override_reason TEXT NOT NULL DEFAULT '';
+        ALTER TABLE permits ADD COLUMN certificate_override_by TEXT NOT NULL DEFAULT '';
+        ALTER TABLE permits ADD COLUMN certificate_override_at TIMESTAMPTZ;
+        ALTER TABLE permits ADD COLUMN verify_code TEXT NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', '');
+        ALTER TABLE recurring_compliance_programs
+            ADD COLUMN verify_code TEXT NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', '');
+        CREATE UNIQUE INDEX permits_verify_code_uniq ON permits (verify_code);
+        CREATE UNIQUE INDEX recurring_compliance_programs_verify_code_uniq ON recurring_compliance_programs (verify_code);
+        """,
+    ),
+)

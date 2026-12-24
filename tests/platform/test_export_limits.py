@@ -36,7 +36,7 @@ def _copy_permit(admin):
     make_permit(admin, admin)
     columns = [r for r in sql("SELECT array_agg(column_name::text) FROM information_schema.columns "
                               "WHERE table_schema = 'public' AND table_name = 'permits' "
-                              "AND column_name NOT IN ('id', 'permit_number')")[0]]
+                              "AND column_name NOT IN ('id', 'permit_number', 'verify_code')")[0]]
     names = ", ".join(columns)
     sql(f"INSERT INTO permits (permit_number, {names}) SELECT 'COPY-' || n, {names} FROM permits, generate_series(1, 10100) n")
     sql("UPDATE permits SET status = 'issued', issued_at = '2026-06-15'")

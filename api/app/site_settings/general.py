@@ -56,6 +56,8 @@ def get_preferences_branding():
         "alert_message": prefs.get("alert_message", ""),
         "alert_link_url": prefs.get("alert_link_url", ""),
         "alert_link_label": prefs.get("alert_link_label", ""),
+        "office_address": prefs.get("office_address", ""),
+        "office_phone": prefs.get("office_phone", ""),
         "footer_text": prefs.get("footer_text", ""),
         "footer_important_numbers": prefs.get("footer_important_numbers", ""),
         "city_website_url": prefs.get("city_website_url", ""),
@@ -116,6 +118,7 @@ def _clean_timezone(value: str) -> str:
 _GENERAL_TEXT_FIELDS = (
     "city_title", "alert_title", "alert_message", "alert_link_label", "footer_text", "footer_important_numbers",
     "city_website_label", "directory_label", "home_heading", "home_intro_body", "home_blog_heading",
+    "office_address", "office_phone",
 )
 _GENERAL_URL_FIELDS = {
     "alert_link_url": "Alert link URL",

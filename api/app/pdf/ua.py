@@ -32,6 +32,11 @@ def esc(val: object) -> str:
     return html.escape(str(val if val is not None else ""))
 
 
+def esc_lines(val: object) -> str:
+    """``esc`` for text that somebody typed on several lines, keeping the lines."""
+    return "<br/>".join(esc(line) for line in str(val if val is not None else "").splitlines())
+
+
 _PLACEHOLDER_ALTS = {
     "", "alt", "alt text", "alternative text", "alternate text", "description", "diagram", "figure",
     "graphic", "image", "img", "photo", "photograph", "picture", "screenshot", "untitled",
@@ -82,7 +87,7 @@ def kv_table_html(rows: Iterable[tuple[str, object]], *, caption: str = "") -> s
     """Render an accessible key/value table with scope='row' headers."""
     cap = f"<caption>{esc(caption)}</caption>" if caption else ""
     body = "".join(
-        f'<tr><th scope="row">{esc(k)}</th><td>{esc(v)}</td></tr>'
+        f'<tr><th scope="row">{esc(k)}</th><td>{esc_lines(v)}</td></tr>'
         for k, v in rows
     )
     return f'<table class="kv-table">{cap}<tbody>{body}</tbody></table>'
@@ -98,7 +103,7 @@ def data_table_html(
     cap = f"<caption>{esc(caption)}</caption>" if caption else ""
     head = "".join(f'<th scope="col">{esc(h)}</th>' for h in headers)
     body = "".join(
-        "<tr>" + "".join(f"<td>{esc(cell)}</td>" for cell in row) + "</tr>"
+        "<tr>" + "".join(f"<td>{esc_lines(cell)}</td>" for cell in row) + "</tr>"
         for row in rows
     )
     return f'<table class="data-table">{cap}<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
@@ -147,6 +152,9 @@ def render_pdf_ua(
     p {{ margin: 0 0 5pt; }}
     ul, ol {{ margin: 3pt 0 7pt 16pt; padding: 0; }}
     li {{ margin-bottom: 2pt; }}
+    .letterhead {{ font-size: 9pt; color: #334155; margin-bottom: 12pt; padding-bottom: 5pt; border-bottom: 1pt solid #1e3a8a; }}
+    .letterhead strong {{ font-size: 13pt; color: #0f172a; }}
+    .signature {{ margin-top: 20pt; }}
     .meta {{ font-size: 8.5pt; color: #334155; margin-bottom: 8pt; }}
     .subtitle {{ font-size: 9.5pt; color: #1e293b; margin-bottom: 8pt; }}
     .small {{ font-size: 8pt; color: #334155; }}
@@ -156,6 +164,7 @@ def render_pdf_ua(
     caption {{ caption-side: top; text-align: left; font-weight: bold; font-size: 9pt; color: #334155; margin-bottom: 3pt; }}
     th, td {{ border: 0.5pt solid #cbd5e1; padding: 4pt 6pt; text-align: left; vertical-align: top; font-size: 8.5pt; word-wrap: break-word; }}
     thead th {{ background: #1e3a8a; color: #ffffff; font-weight: bold; }}
+    tr {{ break-inside: avoid; }}
     .kv-table th {{ width: 28%; background: #f1f5f9; color: #0f172a; font-weight: bold; }}
     .data-table tbody tr:nth-child(even) td {{ background: #f8fafc; }}
     .total-row th, .total-row td {{ font-weight: bold; background: #e2e8f0; }}

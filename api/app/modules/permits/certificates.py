@@ -1,0 +1,215 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The certificate of occupancy, and the page where anyone can check a printed permit or certificate."""
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import HTMLResponse, Response
+from psycopg import sql
+
+from ...audit import record_audit
+from ...auth.roles import has_permission
+from ...auth.sessions import require_permission
+from ...civic_time import city_timezone, city_today
+from ...confirm_pages import email_link_page
+from ...db import pool
+from ...pdf.letterhead import letterhead_html
+from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
+from ...rows import Conn, Row
+from .loading import check_permit_access, get_permit_or_404
+from .models import CertificateOverrideIn
+from .printed import day_text, local_day_text
+
+router = APIRouter()
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+_PASSED_TEXT = (
+    "This certifies that the work described under the permit below has been inspected and found to be in "
+    "substantial compliance with applicable municipal ordinances and building codes."
+)
+_OVERRIDE_TEXT = (
+    "The city issued this certificate although not every inspection of the work has a passing result. It does not "
+    "say that the work passed inspection or meets municipal ordinances and building codes."
+)
+
+
+def _latest_inspections(permit: dict) -> list[dict]:
+    """The latest inspection of each type. Cancelled ones do not count."""
+    latest: dict[str, dict] = {}
+    for idx, i in enumerate(permit["inspections"]):
+        if i["result"] != "cancelled":
+            latest[(i["inspection_type"] or "").strip().lower() or f"__row_{idx}"] = i
+    return list(latest.values())
+
+
+def _missing_pass(permit: dict) -> str:
+    """Why the inspections do not support a certificate, or ""."""
+    results = {i["result"] for i in _latest_inspections(permit)}
+    if "passed" not in results:
+        return "At least one passed inspection is required before issuing Certificate of Occupancy / Completion."
+    if results & {"failed", "scheduled", "partial"}:
+        return "All active inspections must pass before issuing Certificate of Occupancy / Completion."
+    return ""
+
+
+def _require_issued(permit: dict) -> None:
+    if permit["status"] not in ("issued", "closed"):
+        raise HTTPException(
+            status_code=400,
+            detail="Certificate of Occupancy / Completion is only available after a permit is Issued or Closed.",
+        )
+
+
+@router.post("/{permit_id}/certificate-of-occupancy")
+def issue_certificate_without_passing(
+    permit_id: int,
+    body: CertificateOverrideIn,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    """Issue the certificate although an inspection failed or is missing. The reason goes in the audit log."""
+    with pool.connection() as conn:
+        conn.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
+        permit = get_permit_or_404(conn, permit_id)
+        _require_issued(permit)
+        if not _missing_pass(permit):
+            raise HTTPException(status_code=409, detail="Every inspection has passed. Open the certificate; no reason is needed.")
+        conn.execute(
+            "UPDATE permits SET certificate_override_reason = %s, certificate_override_by = %s, "
+            "certificate_override_at = now(), updated_at = now() WHERE id = %s",
+            (body.reason, user["username"], permit_id),
+        )
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
+            (permit_id, "Certificate Issued Without Passing Inspections", user["username"], body.reason),
+        )
+        record_audit(
+            user["username"], "permits.certificate_override", "permits", str(permit_id),
+            f"Issued the certificate of occupancy for {permit['permit_number']} without passing inspections. Reason: {body.reason}",
+            conn=conn,
+        )
+        return get_permit_or_404(conn, permit_id)
+
+
+@router.get("/{permit_id}/certificate-of-occupancy")
+def get_certificate_of_occupancy(
+    permit_id: int,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    with pool.connection() as conn:
+        permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        check_permit_access(permit, user)
+        _require_issued(permit)
+        missing = _missing_pass(permit)
+        if missing and not permit["certificate_override_at"]:
+            raise HTTPException(status_code=400, detail=missing)
+        body = letterhead_html(conn) + _certificate_html(conn, permit, passed=not missing)
+    pdf_bytes = render_pdf_ua(f"Certificate of Occupancy — {permit['permit_number'] or permit_id}", body)
+    safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_pnum}-certificate.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+def _certificate_html(conn: Conn, permit: dict, *, passed: bool) -> str:
+    """The certificate. Without ``passed`` it lists every latest result and never says that the work passed."""
+    tz = city_timezone(conn)
+    issued_on = day_text(city_today(conn)) if passed else local_day_text(permit["certificate_override_at"], tz)
+    rows = [
+        ("Property Address", permit["property_address"] or "—"),
+        ("Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"),
+        ("Applicant", permit["applicant_name"] or "—"),
+        ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
+        ("Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"),
+        ("Permit Issued", local_day_text(permit["issued_at"], tz) or "—"),
+        ("Certificate Date", issued_on),
+    ]
+
+    def when(i: dict) -> str:
+        return local_day_text(i["completed_at"], tz) or day_text(i["scheduled_date"]) or "—"
+
+    if passed:
+        title, text = "Certificate of Occupancy & Completion", _PASSED_TEXT
+        inspections = "<h2>Completed &amp; Passed Inspections</h2>" + data_table_html(
+            ["Inspection Type", "Date", "Inspector", "Notes"],
+            [[i["inspection_type"], when(i), i["inspector"] or "—", i["notes"] or "Passed"]
+             for i in permit["inspections"] if i["result"] == "passed"],
+        )
+    else:
+        title, text = "Certificate of Occupancy", _OVERRIDE_TEXT
+        latest = [
+            [i["inspection_type"], when(i), i["inspector"] or "—", (i["result"] or "—").capitalize()]
+            for i in _latest_inspections(permit)
+        ]
+        inspections = "<h2>Latest Inspection Results</h2>" + (
+            data_table_html(["Inspection Type", "Date", "Inspector", "Result"], latest)
+            if latest else "<p>No inspection is on record.</p>"
+        )
+    return (
+        f"<h1>{esc(title)}</h1>"
+        f'<p class="meta">Permit Number: <strong>{esc(permit['permit_number'] or "")}</strong></p>'
+        f"<p>{esc(text)}</p>"
+        f"{kv_table_html(rows, caption='Certificate Details')}"
+        f"{inspections}"
+        '<p class="signature">Authorized Municipal Official: _______________________________ &nbsp;&nbsp; Date: _______________</p>'
+    )
+
+
+# ------------------------------------------------------------------ checking a printed permit or certificate
+
+
+def verify_url(conn: Conn, table: str, record_id: int, base_url: str) -> str:
+    """The public address that shows whether this paper is real, or "" while the site's own address is not known."""
+    if not base_url:
+        return ""
+    row = conn.execute(
+        sql.SQL("SELECT verify_code FROM {} WHERE id = %s").format(sql.Identifier(table)), (record_id,)
+    ).fetchone()
+    return f"{base_url}/api/permits/public/verify?code={row['verify_code']}" if row else ""
+
+
+def _printed_record(conn: Conn, code: str) -> Row | None:
+    return conn.execute(
+        "SELECT 'Permit ' || permit_number AS name, property_address, status FROM permits "
+        "WHERE verify_code = %(code)s AND status <> 'draft' "
+        "UNION ALL "
+        "SELECT 'Compliance certificate ' || COALESCE(NULLIF(certificate_number, ''), 'PROG-' || id), property_address, status "
+        "FROM recurring_compliance_programs WHERE verify_code = %(code)s",
+        {"code": code},
+    ).fetchone()
+
+
+@router.get("/public/verify", response_class=HTMLResponse)
+def verify_printed_record(code: str = Query("", max_length=64)):
+    """What the QR code on a printed permit opens: its number, address and status now, and nothing else."""
+    with pool.reading() as conn:
+        found = _printed_record(conn, code.strip()) if code.strip() else None
+    if not found:
+        return email_link_page(
+            "Not Found",
+            "No permit or certificate in the city's records has this code. Check the whole address under the QR code, or ask the city.",
+            status_code=404,
+        )
+    status = found["status"].replace("_", " ").capitalize()
+    return email_link_page(
+        found["name"],
+        f"This is in the city's records. Address: {found['property_address'] or 'none given'}. Status now: {status}.",
+    )

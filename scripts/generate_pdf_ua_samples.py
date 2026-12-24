@@ -39,7 +39,11 @@ def generate_samples(out_dir: pathlib.Path) -> list[pathlib.Path]:
         "agenda_summary.pdf": build_agenda_packet_pdf(agenda, files.__getitem__, preferences=prefs, summary_only=True),
         "agenda_minutes.pdf": build_minutes_pdf(agenda, files.__getitem__, preferences=prefs),
         "code_book.pdf": build_full_code_pdf("Exampleville", chapters, sec_keys, BASE_URL, code_files.get),
-        "compliance_certificate.pdf": _render_certificate_pdf(fixtures.SAMPLE_COMPLIANCE_PROGRAM, BASE_URL),
+        "compliance_certificate.pdf": _render_certificate_pdf(
+            fixtures.SAMPLE_COMPLIANCE_PROGRAM,
+            '<p class="letterhead"><strong>City of Oakridge</strong><br/>1 Town Sq · 651-555-0100</p>',
+            f"{BASE_URL}/api/permits/public/verify?code=sample",
+        ),
         "utility_statement.pdf": render_utility_batch_pdf([fixtures.SAMPLE_UTILITY_BILL]),
     }
     item = agenda["items"][0]

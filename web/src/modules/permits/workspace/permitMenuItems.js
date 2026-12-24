@@ -22,7 +22,7 @@ import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { allInspectionsPassed } from './inspectionResults.js';
 
 /** The entries of "More permit actions". */
-export function permitMenuItems({ permit, inspections, isManager, onDeleted, showToast }) {
+export function permitMenuItems({ permit, inspections, isManager, askConfirm, onUpdated, onDeleted, showToast }) {
   return [
     {
       key: 'followup',
@@ -45,7 +45,7 @@ export function permitMenuItems({ permit, inspections, isManager, onDeleted, sho
     },
     {
       key: 'receipt',
-      label: 'Open Receipt PDF',
+      label: 'Open Receipt or Fee Statement PDF',
       onClick: () => window.open(`/api/permits/${permit.id}/receipt`, '_blank', 'noopener,noreferrer'),
     },
     {
@@ -53,17 +53,29 @@ export function permitMenuItems({ permit, inspections, isManager, onDeleted, sho
       label: 'Certificate of Occupancy PDF',
       hidden: !(permit.status === 'issued' || permit.status === 'closed'),
       onClick: async () => {
-        const ready = allInspectionsPassed(inspections);
-        let force = '';
-        if (isManager && !ready) {
-          if (!(await confirmAction({
-            message: 'Not every inspection on this permit has passed. Issue the certificate anyway?',
+        if (isManager && !permit.certificate_override_at && !allInspectionsPassed(inspections)) {
+          const reason = await askConfirm({
+            title: 'Issue the certificate anyway?',
+            message: 'Not every inspection on this permit has passed. The certificate will say so, and your name and reason are kept in the audit log.',
+            promptLabel: 'Reason for issuing it',
             confirmLabel: 'Issue Certificate',
             danger: true,
-          }))) return;
-          force = '?force=true';
+          });
+          if (typeof reason !== 'string') return;
+          if (!reason.trim()) {
+            showToast('Enter a reason to issue the certificate.', 'error');
+            return;
+          }
+          try {
+            onUpdated(await api(`/api/permits/${permit.id}/certificate-of-occupancy`, {
+              method: 'POST', body: JSON.stringify({ reason: reason.trim() }),
+            }));
+          } catch (err) {
+            showToast(err.message, 'error');
+            return;
+          }
         }
-        window.open(`/api/permits/${permit.id}/certificate-of-occupancy${force}`, '_blank', 'noopener,noreferrer');
+        window.open(`/api/permits/${permit.id}/certificate-of-occupancy`, '_blank', 'noopener,noreferrer');
       },
     },
     {

@@ -17,7 +17,9 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from ..phone_numbers import validate_phone_field
 
 
 class GeneralPreferencesIn(BaseModel):
@@ -31,6 +33,8 @@ class GeneralPreferencesIn(BaseModel):
     alert_message: str = Field(default="", max_length=20000)
     alert_link_url: str = Field(default="", max_length=2000)
     alert_link_label: str = Field(default="", max_length=2000)
+    office_address: str = Field(default="", max_length=500)
+    office_phone: str = Field(default="", max_length=60)
     footer_text: str = Field(default="", max_length=20000)
     footer_important_numbers: str = Field(default="", max_length=2000)
     city_website_url: str = Field(default="", max_length=2000)
@@ -52,3 +56,5 @@ class GeneralPreferencesIn(BaseModel):
     home_blog_position: Literal["above_services", "below_services"] | None = None
     home_blog_heading: str | None = Field(default=None, max_length=500)
     home_hidden_cards: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=200)
+
+    _check_office_phone = field_validator("office_phone")(validate_phone_field)

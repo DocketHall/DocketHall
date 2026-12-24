@@ -96,6 +96,7 @@ GET /api/pdf/public/companions/{source_type}/{source_id}
 POST /api/pdf/public/remediation-requests
 GET /api/permits/public/catalog
 GET /api/permits/public/lookup
+GET /api/permits/public/verify
 GET /api/platform/tenants
 POST /api/platform/tenants
 PATCH /api/platform/tenants/{slug}
@@ -441,6 +442,7 @@ GET /api/permits/reports/summary.csv
 GET /api/permits/staff-users
 PATCH /api/permits/{permit_id}
 POST /api/permits/{permit_id}/as-built/review
+POST /api/permits/{permit_id}/certificate-of-occupancy
 PATCH /api/permits/{permit_id}/documents/{doc_id}/supersede
 POST /api/permits/{permit_id}/fees
 POST /api/permits/{permit_id}/fees/calculate

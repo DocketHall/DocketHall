@@ -21,7 +21,8 @@ from tests.support.payments import clerk
 
 
 @pytest.mark.parametrize(("method", "path", "limit"), [
-    ("GET", "/api/permits/public/lookup", 60), ("GET", "/api/public/search", 60), ("POST", "/api/utilities/accounts/apply", 15),
+    ("GET", "/api/permits/public/lookup", 60), ("GET", "/api/permits/public/verify", 60),
+    ("GET", "/api/public/search", 60), ("POST", "/api/utilities/accounts/apply", 15),
 ])
 def test_a_stranger_can_only_ask_so_often(anon_client, monkeypatch, method, path, limit):
     from app import rate_limit

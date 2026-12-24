@@ -32,7 +32,7 @@ WEB = ("nginx.conf", "nginx.demo.conf")
 PUBLIC_PATHS = (
     "/api/agendas/public/1/comments", "/api/agendas/public/1/speakers", "/api/calendar/programs/1/register",
     "/api/gallery/public/photos/1/like", "/api/ai/public/command/stream",
-    "/api/permits/public/lookup", "/api/public/search", "/api/public/transparency", "/api/public/performance",
+    "/api/permits/public/lookup", "/api/permits/public/verify", "/api/public/search", "/api/public/transparency", "/api/public/performance",
     "/api/utilities/accounts/apply", "/api/complaints/documents/1/download", "/api/records/requests/public-download/abc",
 )
 

@@ -18,6 +18,7 @@ from fastapi import APIRouter
 
 from .application_routes import router as application_router
 from .catalog_routes import router as catalog_router
+from .certificates import router as certificates_router
 from .compliance import router as compliance_router
 from .contractor_routes import router as contractors_router
 from .documents import router as documents_router
@@ -53,5 +54,6 @@ for _part in (
     compliance_router,
     reports_router,
     documents_router,
+    certificates_router,
 ):
     router.include_router(_part, prefix="/api/permits", tags=["permits"])

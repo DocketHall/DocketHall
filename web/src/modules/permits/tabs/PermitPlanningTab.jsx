@@ -22,19 +22,20 @@ import { useToast } from '../../../core/toast.jsx';
 import { useRecordForm } from '../../../core/recordForm.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import HearingFields from './HearingFields.jsx';
+import PlanningFacts from './PlanningFacts.jsx';
+
+const TEXT_FIELDS = [
+  'complete_date', 'extension_notice_date', 'zoning_district', 'neighbor_notice_sent_date', 'planning_commission_date', 'public_hearing_date',
+  'council_hearing_date', 'hearing_time', 'hearing_place', 'hearing_comments_to', 'conditions_of_approval',
+];
 
 function buildPlanForm(permit) {
+  const saved = permit.planning_data || {};
   return {
-    complete_date: permit.planning_data?.complete_date || '',
-    extended_60_days: Boolean(permit.planning_data?.extended_60_days),
-    extension_notice_date: permit.planning_data?.extension_notice_date || '',
-    zoning_district: permit.planning_data?.zoning_district || '',
-    neighbor_notice_sent_date: permit.planning_data?.neighbor_notice_sent_date || '',
-    planning_commission_date: permit.planning_data?.planning_commission_date || '',
-    public_hearing_date: permit.planning_data?.public_hearing_date || '',
-    council_hearing_date: permit.planning_data?.council_hearing_date || '',
-    conditions_of_approval: permit.planning_data?.conditions_of_approval || '',
-    abutting_owners: Array.isArray(permit.planning_data?.abutting_owners) ? permit.planning_data.abutting_owners : [],
+    ...Object.fromEntries(TEXT_FIELDS.map((key) => [key, saved[key] || ''])),
+    extended_60_days: Boolean(saved.extended_60_days),
+    abutting_owners: Array.isArray(saved.abutting_owners) ? saved.abutting_owners : [],
   };
 }
 
@@ -126,7 +127,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
             }
           }}
         >
-          <FormError error={planError} fields={{ complete_date: 'permitplanningtab-application-complete-date-st', zoning_district: 'permitplanningtab-zoning-district', neighbor_notice_sent_date: 'permitplanningtab-abutting-neighbor-notice-sen', planning_commission_date: 'permitplanningtab-planning-commission-date', public_hearing_date: 'permitplanningtab-public-hearing-date', council_hearing_date: 'permitplanningtab-city-council-action-date', extension_notice_date: 'permitplanningtab-extension-notice-date', conditions_of_approval: 'permitplanningtab-conditions-of-approval-findi', name: 'permitplanningtab-owner-name', address: 'permitplanningtab-mailing-address', parcel_id: 'permitplanningtab-parcel-id' }} />
+          <FormError error={planError} fields={{ complete_date: 'permitplanningtab-application-complete-date-st', zoning_district: 'permitplanningtab-zoning-district', neighbor_notice_sent_date: 'permitplanningtab-abutting-neighbor-notice-sen', planning_commission_date: 'permitplanningtab-planning-commission-date', public_hearing_date: 'permitplanningtab-public-hearing-date', council_hearing_date: 'permitplanningtab-city-council-action-date', extension_notice_date: 'permitplanningtab-extension-notice-date', hearing_time: 'permitplanningtab-hearing-time', conditions_of_approval: 'permitplanningtab-conditions-of-approval-findi', name: 'permitplanningtab-owner-name', address: 'permitplanningtab-mailing-address', parcel_id: 'permitplanningtab-parcel-id' }} />
           <div className="row form-row">
             <div className="field field-grow">
               <label htmlFor="permitplanningtab-application-complete-date-st">Application Complete Date (Starts 60-Day Clock)</label>
@@ -156,6 +157,8 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
               <input id="permitplanningtab-city-council-action-date" type="date" value={planForm.council_hearing_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, council_hearing_date: value })); }} />
             </div>
           </div>
+
+          <HearingFields planForm={planForm} setPlanForm={setPlanForm} />
 
           <div className="zoning-checks">
             <label className="check-label">
@@ -240,19 +243,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
           <BusyButton type="submit" className="btn primary" busy={busy}>Save Planning &amp; Zoning</BusyButton>
         </form>
       ) : (
-        <div className="record-facts">
-          <div><strong>Zoning District:</strong> {planForm.zoning_district || '—'}</div>
-          <div><strong>Application Complete Date:</strong> {formatDateOnly(planForm.complete_date, '—')}</div>
-          <div><strong>Planning Commission Date:</strong> {formatDateOnly(planForm.planning_commission_date, '—')}</div>
-          <div><strong>Public Hearing Date:</strong> {formatDateOnly(planForm.public_hearing_date, '—')}</div>
-          <div><strong>City Council Date:</strong> {formatDateOnly(planForm.council_hearing_date, '—')}</div>
-          {planForm.conditions_of_approval && (
-            <div className="conditions">
-              <strong>Conditions of Approval:</strong>
-              <p className="muted">{planForm.conditions_of_approval}</p>
-            </div>
-          )}
-        </div>
+        <PlanningFacts plan={planForm} />
       )}
     </div>
   );

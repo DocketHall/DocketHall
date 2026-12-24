@@ -20,6 +20,8 @@ Screen: [**General & Branding**](/app/preferences-general).
 | City Time Zone | Server default | Sets today's date and due dates |
 | City Logo | None | Website, agenda packets, permit PDFs |
 | Public Portal Hero Banner Image | None | Picture at the top of the public front page |
+| Office Address | Blank | Printed under the city's name on permit papers and city letters |
+| Office Phone | Blank | Printed beside the office address |
 | Footer Contact / Office Hours Text | Blank | Public footer |
 | Important Numbers (one name and phone number per line) | Blank | Public footer, after 911 |
 | Main City Website URL (optional) and Website Link Label (optional) | Blank | Link back to your city's main site |

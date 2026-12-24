@@ -24,13 +24,14 @@ Staff with permission to manage city settings, including administrators.
 1. Open [**General & Branding**](/app/preferences-general).
 2. On the **Identity & Footer** tab, enter the **City Title** and choose the **City Time Zone**. Dates and due dates follow this time zone.
 3. Under **City Logo**, upload your logo. An upload is saved at once. The logo appears on the website, agenda packets and permit PDFs.
-4. Fill in the footer: **Footer Contact / Office Hours Text** and **Important Numbers (one per line: name | phone number)**. 911 is always listed first.
-5. On the **Homepage Text & Alerts** tab, edit the welcome heading and introduction.
-6. For an emergency or notice banner, check **Show urgent alert banner on Public Portal**, choose a **Severity**, and write the **Alert Message**.
-7. On the **Color Theme** tab, pick a preset or your own colors. Fix any **WCAG 2.1 AA Contrast Warning:** that appears.
-8. Under **Public Home Page Service Cards**, check the cards residents should see.
-9. Select **Save General Preferences**.
-10. Open the public website and check it.
+4. Enter the **Office Address** and **Office Phone**. They are printed under the city's name on permit papers and letters.
+5. Fill in the footer: **Footer Contact / Office Hours Text** and **Important Numbers (one per line: name | phone number)**. 911 is always listed first.
+6. On the **Homepage Text & Alerts** tab, edit the welcome heading and introduction.
+7. For an emergency or notice banner, check **Show urgent alert banner on Public Portal**, choose a **Severity**, and write the **Alert Message**.
+8. On the **Color Theme** tab, pick a preset or your own colors. Fix any **WCAG 2.1 AA Contrast Warning:** that appears.
+9. Under **Public Home Page Service Cards**, check the cards residents should see.
+10. Select **Save General Preferences**.
+11. Open the public website and check it.
 
 ## What happens next
 

@@ -167,7 +167,7 @@ _CORE_TABLES: list[BackupTable] = [
             "city_website_url", "city_website_label", "directory_url", "directory_label", "theme_primary",
             "theme_secondary", "theme_tint", "theme_bg", "theme_surface", "theme_header_bg", "theme_footer_bg",
             "home_heading", "home_intro_body", "home_blog_enabled", "home_blog_count", "home_blog_style",
-            "home_blog_position", "home_blog_heading", "home_hidden_cards", "updated_at",
+            "home_blog_position", "home_blog_heading", "home_hidden_cards", "updated_at", "office_address", "office_phone",
         ],
         {"home_hidden_cards"},
         False,
