@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 
 
 from .url_discovery import fetch_public_pdf_bytes
-from .bulk_import import upsert_section_tree
+from .import_saving import upsert_section_tree
 from .pictures import collect_section_image_keys
 from ...rows import Row
 

@@ -47,7 +47,7 @@ def import_files(client, *files):
 @pytest.fixture()
 def fetched(monkeypatch):
     """Every PDF address that was asked for. None can be reached."""
-    from app.modules.codification import bulk_import, bulk_workers
+    from app.modules.codification import bulk_workers, import_reading, section_text
 
     asked = []
 
@@ -55,7 +55,7 @@ def fetched(monkeypatch):
         asked.append(url)
         raise RuntimeError(SECRET)
 
-    for module in (bulk_import, bulk_workers):
+    for module in (import_reading, section_text, bulk_workers):
         monkeypatch.setattr(module, "fetch_public_pdf_bytes", fetch)
     return asked
 
@@ -75,9 +75,9 @@ def test_at_most_fifty_addresses(admin_client, fetched):
 
 @pytest.mark.parametrize("files", [[zipped("a.pdf", "b.pdf", "c.pdf")], [zipped("a.pdf", "b.pdf"), ("c.pdf", pdf())]])
 def test_files_inside_a_zip_count_too(admin_client, monkeypatch, files):
-    from app.modules.codification import bulk_import
+    from app.modules.codification import import_reading
 
-    monkeypatch.setattr(bulk_import, "MAX_IMPORT_FILES", 2)
+    monkeypatch.setattr(import_reading, "MAX_IMPORT_FILES", 2)
     out = ok(import_files(admin_client, *files))
     assert [f["filename"] for f in out["failed"]] == ["a.pdf", "b.pdf"]
     assert out["warnings"] == ["c.pdf: skipped (exceeds 2-file import limit)"]
@@ -85,9 +85,9 @@ def test_files_inside_a_zip_count_too(admin_client, monkeypatch, files):
 
 @pytest.mark.parametrize("files", [[zipped("a.pdf", "b.pdf", size=600)], [zipped("a.pdf", size=600), ("b.pdf", pdf(500))]])
 def test_the_unpacked_size_of_all_files_is_limited(admin_client, monkeypatch, files):
-    from app.modules.codification import bulk_import
+    from app.modules.codification import import_reading
 
-    monkeypatch.setattr(bulk_import, "MAX_ZIP_UNCOMPRESSED_BYTES", 1000)
+    monkeypatch.setattr(import_reading, "MAX_ZIP_UNCOMPRESSED_BYTES", 1000)
     out = ok(import_files(admin_client, *files))
     assert [f["filename"] for f in out["failed"]] == ["a.pdf"]
     assert out["warnings"] == ["b.pdf: skipped (exceeds cumulative import size limit)"]
@@ -163,11 +163,11 @@ def test_a_demo_site_never_downloads_linked_pdfs(admin_client, monkeypatch, fetc
 
 
 def test_a_stored_pdf_over_the_limit_is_not_read(admin_client, monkeypatch):
-    from app.modules.codification import bulk_import, bulk_workers
+    from app.modules.codification import bulk_workers, section_text
 
     section = make_section(admin_client)
     attach_pdf(section)
-    for module in (bulk_import, bulk_workers):
+    for module in (section_text, bulk_workers):
         monkeypatch.setattr(module, "MAX_CODE_PDF_BYTES", 10)
     res = admin_client.post(f"{URL}/sections/{section}/extract-pdf")
     assert (res.status_code, res.json()["detail"]) == (400, "Stored PDF exceeds size limit")
