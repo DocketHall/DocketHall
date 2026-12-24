@@ -16,7 +16,7 @@
 """Directory endpoints: the public directory, and the staff screens for what is in it.
 
 Each checks the request and the permission, and records the change. The rules are in ``entries``, and the SQL in
-``directory_queries``.
+``queries``.
 """
 from fastapi import APIRouter, Depends, Query, Response
 

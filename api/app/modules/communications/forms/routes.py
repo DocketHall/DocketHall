@@ -16,7 +16,7 @@
 """Form and poll endpoints: answering them, and the staff screens.
 
 Each checks the request and the permission, and records staff changes. The rules are in ``questions``, ``polls``,
-``answering``, ``definitions`` and ``submissions``, and the SQL in ``form_queries``.
+``answering``, ``definitions`` and ``submissions``, and the SQL in ``queries``.
 """
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
