@@ -18,7 +18,7 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { normalizeSafeHref, sameSiteImageSrc } from './MarkdownMessage.jsx';
+import { normalizeSafeHref, sameSiteImageSrc, textOf } from './MarkdownMessage.jsx';
 
 /** A link from one guide to another is written as `other-guide.md#heading`, which also works on GitHub. */
 const GUIDE_LINK = /^(?:\.\/)?([a-z0-9][a-z0-9-]*)\.md(?:#([a-z0-9-]+))?$/;
@@ -38,12 +38,6 @@ export function guideSections(body) {
     .filter(Boolean)
     .map(([, title]) => ({ title: title.replace(/[*`]/g, ''), id: headingId(title) }));
 }
-
-const textOf = (children) => React.Children.toArray(children)
-  .map((child) => (React.isValidElement(child)
-    ? textOf(/** @type {import('react').ReactElement<{ children?: unknown }>} */ (child).props.children)
-    : String(child)))
-  .join('');
 
 /** Markdown headings start one level down: the page and the guide title take the first two. */
 export default function HelpMarkdown({ body, onOpenGuide }) {

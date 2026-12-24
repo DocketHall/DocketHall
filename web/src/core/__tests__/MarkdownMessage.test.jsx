@@ -30,11 +30,22 @@ describe('MarkdownMessage', () => {
     ).toBeInTheDocument();
   });
 
-  it('loads images from this site only', () => {
-    const { container } = render(
-      <MarkdownMessage text={`![Map](/api/files/map.png) ![Logo](${window.location.origin}/logo.png) ![Outside](https://example.com/a.png?x=1)`} />
-    );
-    expect(Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src'))).toEqual(['/api/files/map.png', '/logo.png']);
+  it('loads the pictures this site publishes', () => {
+    const paths = [
+      '/api/branding/logo?v=2', '/api/gallery/public/photos/42/image', '/api/codification/images/5/abc123def456.png',
+      '/api/blog/public/posts/7/image',
+    ];
+    const text = [...paths, `${window.location.origin}/api/branding/hero`].map((src) => `![Picture](${src})`).join(' ');
+    const { container } = render(<MarkdownMessage text={text} />);
+    expect(Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src'))).toEqual([...paths, '/api/branding/hero']);
+  });
+
+  it.each([
+    'https://example.com/a.png?x=1', '/api/backup/export', '/api/gallery/public/photos/1/../../../../me',
+    '/api/gallery/public/photos/..%2f..%2fimage', '/logo.png',
+  ])('shows only the description of a picture at %s', (src) => {
+    const { container } = render(<MarkdownMessage text={`![Outside](${src})`} />);
+    expect(container.querySelector('img')).toBeNull();
     expect(container).toHaveTextContent('Outside');
   });
 
@@ -120,7 +131,7 @@ describe('MarkdownMessage', () => {
     }));
     expect(links).toEqual([
       { text: 'ok', href: '/permits' },
-      { text: 'ext', href: 'https://example.gov' },
+      { text: 'ext (example.gov) (opens in new tab)', href: 'https://example.gov' },
     ]);
     expect(container.textContent).toContain('phish');
     expect(container.textContent).toContain('bs');
@@ -135,11 +146,11 @@ describe('MarkdownMessage', () => {
     expect(normalizeSafeHref('./permits')).toBe('/permits');
 
     const text =
-      'Link [bad](javascript:alert(1)) and ![badimg](javascript:alert(1)) and ![goodimg](/logo.png).';
+      'Link [bad](javascript:alert(1)) and ![badimg](javascript:alert(1)) and ![goodimg](/api/branding/logo).';
     const { container } = render(<MarkdownMessage text={text} />);
     expect(container.querySelectorAll('a')).toHaveLength(0);
     const imgs = Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src'));
-    expect(imgs).toEqual(['/logo.png']);
+    expect(imgs).toEqual(['/api/branding/logo']);
   });
 });
 
