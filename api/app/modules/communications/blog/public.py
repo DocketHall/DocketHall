@@ -32,7 +32,9 @@ from .rules import build_rss_xml, effective_comment_policy, is_post_publicly_vis
 from ....civic_time import CITY_TODAY_SQL
 from ....db import pool
 from ....site_settings.queries import load_city_title
-from ....public_names import public_author_name, public_byline
+from ....field_errors import field_error
+from ....public_limits import enforce_visitor_limit
+from ....public_names import comment_display_name, public_author_name, public_byline
 from ....registry import require_public_card_enabled
 from ....mail import get_app_base_url, send_notification_email
 from ....tenancy import get_current_tenant_slug
@@ -42,6 +44,7 @@ from .answers import PublicBlogOut, PublicBlogPostPageOut, SubmittedBlogCommentO
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _MAX_COMMENTS_PER_POST = 500
+_MAX_COMMENTS_PER_VISITOR_AN_HOUR = 30  # people at a library or City Hall share one address
 _BLOG_COMMENT_NOTIFY_COOLDOWN_SECONDS = 300.0
 _BLOG_COMMENT_NOTIFY_LAST: dict[tuple[str, int], float] = {}
 _BLOG_COMMENT_NOTIFY_LOCK = threading.Lock()
@@ -234,6 +237,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "SELECT p.id, p.title, p.slug, p.is_published, p.publish_at, p.expires_at, "
@@ -251,8 +255,15 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
         if policy == "disabled":
             raise HTTPException(status_code=403, detail="Comments are disabled for this post.")
 
+        # Before the name is checked, so that nobody can try name after name to find the city's accounts.
+        enforce_visitor_limit(request, f"blog_comments:{post_id}", _MAX_COMMENTS_PER_VISITOR_AN_HOUR, 3600)
+        try:
+            author_name = comment_display_name(conn, user, author_name)
+        except ValueError as exc:
+            raise field_error(str(exc), "author_name") from exc
+
         comment_cnt = returned_row(conn.execute(
-            "SELECT COUNT(*) FROM blog_comments WHERE post_id = %s",
+            "SELECT COUNT(*) FROM blog_comments WHERE post_id = %s AND status <> 'rejected'",
             (post_id,),
         ))[0]
         if int(comment_cnt or 0) >= _MAX_COMMENTS_PER_POST:

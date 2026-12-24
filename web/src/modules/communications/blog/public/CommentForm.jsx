@@ -51,7 +51,7 @@ export default function CommentForm({
             id="blog-cm-name"
             autoComplete="name"
             required
-            maxLength={120}
+            maxLength={80}
             value={cName}
             onChange={(e) => setCName(e.target.value)}
           />
