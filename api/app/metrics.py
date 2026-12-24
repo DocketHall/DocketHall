@@ -23,6 +23,7 @@ import threading
 
 from .db import pool
 from . import tenancy
+from .rows import returned_row
 
 LOG_SECONDS = 300
 
@@ -79,19 +80,24 @@ def pool_use() -> dict:
 
 
 def _city_numbers() -> dict:
-    """Failed jobs and unsent messages, added up over every city."""
+    """Failed jobs and unsent messages, added up over every city that can be read."""
     totals = {"failed_jobs": 0, "messages_waiting": 0, "messages_failed": 0}
+    not_counted = 0
     for slug, schema in tenancy.all_cities():
-        with tenancy.tenant_context(slug, schema), pool.connection() as conn:
-            row = conn.execute(
-                "SELECT (SELECT count(*) FROM core_job_runs WHERE last_error <> ''), "
-                "count(*) FILTER (WHERE status = 'pending'), count(*) FILTER (WHERE status = 'failed') "
-                "FROM core_outbox"
-            ).fetchone()
-        if row:
-            for key, value in zip(totals, row, strict=True):
-                totals[key] += value
-    return totals
+        try:
+            with tenancy.tenant_context(slug, schema), pool.connection() as conn:
+                row = returned_row(conn.execute(
+                    "SELECT (SELECT count(*) FROM core_job_runs WHERE last_error <> ''), "
+                    "count(*) FILTER (WHERE status = 'pending'), count(*) FILTER (WHERE status = 'failed') "
+                    "FROM core_outbox"
+                ))
+        except Exception:
+            logger.warning("Could not count failed jobs and waiting messages for tenant %s", slug, exc_info=True)
+            not_counted += 1
+            continue
+        for key, value in zip(totals, row, strict=True):
+            totals[key] += value
+    return {**totals, "cities_not_counted": not_counted} if not_counted else totals
 
 
 def log_snapshot(*, requests: bool = True, cities: bool = True) -> None:
@@ -103,7 +109,7 @@ def log_snapshot(*, requests: bool = True, cities: bool = True) -> None:
         if cities:
             numbers.update(_city_numbers())
     except Exception:
-        logger.warning("Could not count failed jobs and waiting messages", exc_info=True)
+        logger.warning("Could not list the cities to count failed jobs and waiting messages", exc_info=True)
     if not logger.handlers and not logging.getLogger().handlers:
         logger.addHandler(logging.StreamHandler())
     logger.info("metrics %s", json.dumps(numbers))
