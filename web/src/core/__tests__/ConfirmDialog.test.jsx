@@ -76,6 +76,8 @@ describe('ConfirmDialog', () => {
     expect(dialog).toHaveTextContent('This cannot be undone.');
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     expect(dialog).toHaveAttribute('aria-modal', 'true');
+    // The first control gets the focus, and VoiceOver reads only what describes that.
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAccessibleDescription('This cannot be undone.');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await expect(pending).resolves.toBe(false);
     await waitFor(() => {

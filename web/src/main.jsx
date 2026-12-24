@@ -22,12 +22,15 @@ import { ToastProvider } from './core/toast.jsx';
 import { findAdminPage } from './admin/routes.js';
 import CoreShell from './core/CoreShell.jsx';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
+import { watchRequiredFields } from './core/emptyRequiredFields.js';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
+
+watchRequiredFields();
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

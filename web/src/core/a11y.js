@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { addAnnouncer } from './announce.js';
+
 export function scrollBehavior() {
   if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
     return 'auto';
@@ -123,6 +125,7 @@ export function attachDialogA11y(container, onClose) {
   const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const entry = { container, onClose };
   _dialogStack.push(entry);
+  addAnnouncer(container);
 
   const getFocusable = () =>
     Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(

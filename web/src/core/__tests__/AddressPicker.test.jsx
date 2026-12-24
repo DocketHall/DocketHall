@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import AddressPicker from '../AddressPicker.jsx';
 import FormError from '../FormError.jsx';
@@ -111,12 +111,12 @@ it('shows an address restored from a draft as the saved one, or as a different o
   expect(box()).toHaveValue('9 Elm St');
 });
 
-it('marks the list or the box when the server refuses the address', () => {
+it('marks the list or the box when the server refuses the address', async () => {
   const error = { message: 'Outside the city', detail: [{ loc: ['body', 'property_address'], msg: 'Outside the city' }] };
   const { rerender } = render(<Form me={{ addresses: [HOME] }} />);
   rerender(<Form me={{ addresses: [HOME] }} error={error} />);
   expect(question()).toHaveAttribute('aria-invalid', 'true');
-  expect(question()).toHaveFocus();
+  await waitFor(() => expect(question()).toHaveFocus());
   fireEvent.change(question(), { target: { value: 'different' } });
   rerender(<Form me={{ addresses: [HOME] }} error={{ ...error }} />);
   expect(box()).toHaveAttribute('aria-invalid', 'true');

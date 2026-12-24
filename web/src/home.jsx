@@ -20,6 +20,7 @@ import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { onHashChange, pushUrl } from './core/router.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
+import { watchRequiredFields } from './core/emptyRequiredFields.js';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
 import { signOutWithFieldWork } from './core/fieldWork.js';
 import { safeAppRedirectPath, safeHttpUrl } from './core/safeUrl.js';
@@ -332,6 +333,8 @@ function PublicHomePage() {
     </div>
   );
 }
+
+watchRequiredFields();
 
 createRoot(document.getElementById('home-root')).render(
   <React.StrictMode>
