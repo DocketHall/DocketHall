@@ -34,7 +34,7 @@ from ....tenancy import get_current_tenant_slug
 from .definitions import lock_open_form, shown_results
 from .models import FormSubmitIn
 from .polls import check_voter
-from .questions import known_answers, questions_on, refuse_oversized, require_answers
+from .questions import known_answers, questions_on, refuse_oversized, require_answers, require_date_order
 
 _MAX_SUBMISSIONS_PER_FORM = 10000
 _MAX_ANSWERS_PER_VISITOR_AN_HOUR = 100  # people at a library or City Hall share one address
@@ -118,6 +118,7 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         if queries.count_unarchived_submissions(conn, form_id) >= _MAX_SUBMISSIONS_PER_FORM:
             raise HTTPException(status_code=429, detail="Submission limit reached for this form")
         require_answers(questions, responses)
+        require_date_order(questions, responses)
         enforce_visitor_limit(request, f"form_answers:{form_id}", _MAX_ANSWERS_PER_VISITOR_AN_HOUR, 3600)
         saved = queries.insert_submission(conn, {
             "form_id": form_id,

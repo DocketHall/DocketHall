@@ -17,6 +17,29 @@
 
 export const FORM_TABS = ['list', 'create', 'notifications'];
 
+export const FIELD_TYPES = [
+  ['text', 'Short Text'],
+  ['textarea', 'Long Text'],
+  ['radio', 'Single Choice / Poll Options (Radio)'],
+  ['select', 'Dropdown List (Select)'],
+  ['yes_no_explain', 'Yes / No + Explain'],
+  ['number', 'Number'],
+  ['date', 'Date'],
+];
+
+/** Questions about the person filling in the form, which start with the details they have already given. */
+export const CONTACT_TYPES = [
+  ['name', "Sender's Name"],
+  ['email', "Sender's Email"],
+  ['phone', "Sender's Phone"],
+  ['address', "Sender's Address"],
+];
+
+export const typeLabel = (type) => [...FIELD_TYPES, ...CONTACT_TYPES].find(([value]) => value === type)?.[1] || type;
+
+/** The date questions that the date question at `index` (null for a new one) can be held to. */
+export const otherDates = (fields, index) => (fields || []).filter((f, i) => f.type === 'date' && i !== index);
+
 export const EMPTY_FORM = {
   title: '',
   form_kind: 'form',

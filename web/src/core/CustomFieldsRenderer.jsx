@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import Field from './Field.jsx';
 
 export function computeImperviousChange(existingVal, proposedVal) {
   const e = parseFloat(String(existingVal || '').replace(/,/g, ''));
@@ -8,13 +9,46 @@ export function computeImperviousChange(existingVal, proposedVal) {
   return Number.isInteger(diff) ? String(diff) : diff.toFixed(1);
 }
 
-// Single fields are announced as required by the control itself; a group or table is not.
-function RequiredMark({ spoken = false }) {
+/** Questions about the person filling in the form. The server's limits are in api/app/contact_answers.py. */
+const CONTACT_INPUTS = {
+  name: { type: 'text', autoComplete: 'name', maxLength: 160 },
+  email: { type: 'email', autoComplete: 'email', maxLength: 254 },
+  phone: { type: 'tel', autoComplete: 'tel', maxLength: 60 },
+  address: { type: 'text', autoComplete: 'street-address', maxLength: 300 },
+};
+
+/** The first question of each contact kind: { name: 'your_name', phone: 'cell' }. */
+function contactKeys(fields) {
+  const keys = {};
+  for (const f of fields || []) {
+    if (Object.hasOwn(CONTACT_INPUTS, f.type) && !keys[f.type]) keys[f.type] = f.key;
+  }
+  return keys;
+}
+
+/** Answers to start a form with, from `loadKnownContact()`. */
+export function answersFromContact(fields, contact) {
+  return Object.fromEntries(
+    Object.entries(contactKeys(fields)).filter(([kind]) => contact[kind]).map(([kind, key]) => [key, contact[kind]]),
+  );
+}
+
+/** The contact details among the answers, for `saveKnownContact()`. */
+export function contactFromAnswers(fields, answers) {
+  return Object.fromEntries(Object.entries(contactKeys(fields)).map(([kind, key]) => [kind, answers[key]]));
+}
+
+/** Several controls under one question. A single control is a `Field`. */
+function Question({ field, helpId, children }) {
   return (
-    <>
-      <span aria-hidden="true" style={{ color: 'var(--cd-red-600)', marginLeft: 4 }}>*</span>
-      {spoken && <span className="sr-only"> (required)</span>}
-    </>
+    <fieldset className="custom-question" aria-describedby={helpId}>
+      <legend>
+        {field.label}
+        {field.required && <span className="required-mark"> (required)</span>}
+      </legend>
+      {field.help_text && <p id={helpId} className="field-hint">{field.help_text}</p>}
+      {children}
+    </fieldset>
   );
 }
 
@@ -48,23 +82,10 @@ export default function CustomFieldsRenderer({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      {sections.map((sec) => (
-        <div
-          key={sec.title}
-          style={{
-            border: '1px solid var(--cd-slate-200)',
-            borderRadius: 8,
-            background: 'var(--cd-slate-50)',
-            padding: '.85rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '.75rem',
-          }}
-        >
-          <h3 style={{ margin: 0, fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)', borderBottom: '1px solid var(--cd-slate-200)', paddingBottom: '.35rem' }}>
-            {sec.title}
-          </h3>
+    <div className="custom-fields">
+      {sections.map((sec, secIdx) => (
+        <div key={sec.title} className="form-section" role="group" aria-labelledby={`${uid}-section-${secIdx}`}>
+          <h3 id={`${uid}-section-${secIdx}`} className="form-section-title">{sec.title}</h3>
           {sec.items.map((f) => {
             const key = f.key;
             const ftype = f.type || 'text';
@@ -77,18 +98,12 @@ export default function CustomFieldsRenderer({
               const answer = obj.answer || '';
               const explanation = obj.explanation || '';
               return (
-                <fieldset key={key} aria-describedby={helpId} style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
-                  <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
-                    {f.label}
-                    {f.required && <RequiredMark spoken />}
-                  </legend>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
-                  <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center' }}>
+                <Question key={key} field={f} helpId={helpId}>
+                  <div className="custom-question-choices inline">
                     {['yes', 'no'].map((opt, optIdx) => (
-                      <label key={opt} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.86rem', cursor: readOnly ? 'default' : 'pointer' }}>
+                      <label key={opt} className="check">
                         <input
                           type="radio"
-                          style={{ width: 'auto', flexShrink: 0 }}
                           name={`cf-${key}`}
                           value={opt}
                           data-field={optIdx === 0 ? key : undefined}
@@ -111,25 +126,19 @@ export default function CustomFieldsRenderer({
                     onChange={(e) => updateField(key, { ...obj, explanation: e.target.value })}
                     placeholder="Why or why not? Provide details..."
                   />
-                </fieldset>
+                </Question>
               );
             }
 
             if (ftype === 'radio') {
               const opts = Array.isArray(f.options) ? f.options : [];
               return (
-                <fieldset key={key} aria-describedby={helpId} style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
-                  <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
-                    {f.label}
-                    {f.required && <RequiredMark spoken />}
-                  </legend>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', marginTop: '.2rem' }}>
+                <Question key={key} field={f} helpId={helpId}>
+                  <div className="custom-question-choices">
                     {opts.map((opt, optIdx) => (
-                      <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.9rem', cursor: readOnly ? 'default' : 'pointer' }}>
+                      <label key={opt} className="check">
                         <input
                           type="radio"
-                          style={{ width: 'auto', flexShrink: 0 }}
                           name={`cf-${key}`}
                           value={opt}
                           data-field={optIdx === 0 ? key : undefined}
@@ -142,35 +151,7 @@ export default function CustomFieldsRenderer({
                       </label>
                     ))}
                   </div>
-                </fieldset>
-              );
-            }
-
-            if (ftype === 'select') {
-              const opts = Array.isArray(f.options) ? f.options : [];
-              return (
-                <div key={key} className="field">
-                  <label htmlFor={`${uid}-cf-${key}`}>
-                    {f.label}
-                    {f.required && <RequiredMark />}
-                  </label>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
-                  <select
-                    id={`${uid}-cf-${key}`}
-                    data-field={key}
-                    aria-describedby={helpId}
-                    required={Boolean(f.required) && !readOnly}
-                    aria-required={f.required ? 'true' : undefined}
-                    disabled={readOnly}
-                    value={typeof fval === 'string' ? fval : ''}
-                    onChange={(e) => updateField(key, e.target.value)}
-                  >
-                    <option value="">Select an option…</option>
-                    {opts.map((opt) => (
-                      <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
-                </div>
+                </Question>
               );
             }
 
@@ -198,12 +179,7 @@ export default function CustomFieldsRenderer({
               };
 
               return (
-                <div key={key} style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.65rem' }}>
-                  <div style={{ fontSize: '.9rem', fontWeight: 600, marginBottom: '.25rem' }}>
-                    {f.label}
-                    {f.required && <RequiredMark spoken />}
-                  </div>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: '.4rem' }}>{f.help_text}</div>}
+                <Question key={key} field={f} helpId={helpId}>
                   <div role="region" aria-label={f.label || 'Custom field table'} tabIndex={0} style={{ overflowX: 'auto' }}>
                     <table aria-label={f.label || 'Custom field table'} aria-describedby={helpId} style={{ fontSize: '.82rem' }}>
                       <thead>
@@ -240,52 +216,55 @@ export default function CustomFieldsRenderer({
                       </tbody>
                     </table>
                   </div>
-                </div>
+                </Question>
+              );
+            }
+
+            const field = { label: f.label, required: needed, hint: f.help_text };
+            const text = fval !== undefined && fval !== null ? String(fval) : '';
+            const change = (e) => updateField(key, e.target.value);
+
+            if (ftype === 'select') {
+              return (
+                <Field key={key} {...field}>
+                  <select data-field={key} disabled={readOnly} value={typeof fval === 'string' ? fval : ''} onChange={change}>
+                    <option value="">Select an option…</option>
+                    {(Array.isArray(f.options) ? f.options : []).map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </Field>
               );
             }
 
             if (ftype === 'textarea') {
               return (
-                <div key={key} className="field">
-                  <label htmlFor={`${uid}-cf-${key}`}>
-                    {f.label}
-                    {f.required && <RequiredMark />}
-                  </label>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
-                  <textarea
-                    id={`${uid}-cf-${key}`}
-                    data-field={key}
-                    aria-describedby={helpId}
-                    required={Boolean(f.required) && !readOnly}
-                    aria-required={f.required ? 'true' : undefined}
-                    rows={3}
-                    readOnly={readOnly}
-                    value={typeof fval === 'string' ? fval : ''}
-                    onChange={(e) => updateField(key, e.target.value)}
-                  />
-                </div>
+                <Field key={key} {...field}>
+                  <textarea data-field={key} rows={3} readOnly={readOnly} value={typeof fval === 'string' ? fval : ''} onChange={change} />
+                </Field>
+              );
+            }
+
+            if (ftype === 'date') {
+              const first = fields.find((other) => other.key === f.not_before);
+              const rule = first && `Not before “${first.label}”.`;
+              return (
+                <Field key={key} {...field} hint={[f.help_text, rule].filter(Boolean).join(' ')}>
+                  <input data-field={key} type="date" min={(first && data[first.key]) || undefined} readOnly={readOnly} value={text} onChange={change} />
+                </Field>
               );
             }
 
             return (
-              <div key={key} className="field">
-                <label htmlFor={`${uid}-cf-${key}`}>
-                  {f.label}
-                  {f.required && <RequiredMark />}
-                </label>
-                {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
+              <Field key={key} {...field}>
                 <input
-                  id={`${uid}-cf-${key}`}
                   data-field={key}
-                  aria-describedby={helpId}
-                  required={Boolean(f.required) && !readOnly}
-                  aria-required={f.required ? 'true' : undefined}
-                  type={ftype === 'number' ? 'number' : ftype === 'date' ? 'date' : 'text'}
                   readOnly={readOnly}
-                  value={fval !== undefined && fval !== null ? String(fval) : ''}
-                  onChange={(e) => updateField(key, e.target.value)}
+                  value={text}
+                  onChange={change}
+                  {...(CONTACT_INPUTS[ftype] || { type: ftype === 'number' ? 'number' : 'text' })}
                 />
-              </div>
+              </Field>
             );
           })}
         </div>

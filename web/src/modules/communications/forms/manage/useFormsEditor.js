@@ -20,10 +20,10 @@ import { api } from '../../../../core/api.js';
 import { changedFields } from '../../../../core/formFields.js';
 import { announce } from '../../../../core/announce.js';
 import { onLocationChange } from '../../../../core/router.js';
-import { EMPTY_FORM, formToDraft, draftPayload } from './constants.js';
+import { EMPTY_FORM, formToDraft, draftPayload, otherDates } from './constants.js';
 
 export function useFormsEditor(state, loadSubmissions, openedRef, initialFormId, initialView) {
-  const { setSubmissions, forms, setSelectedForm, editingId, populateEditDraft, setTab, fLabel, fSection, fType, fReq, fOptionList, setFormDraft, editingFieldIdx, setEditingFieldIdx, setFLabel, setFOptionList, setFReq, setFSection, setFType, resetFieldBuilder, setEditingId, setEditingForm, setSaveError, busy, formDraft, setBusy, editingForm, showToast, loadForms } = state;
+  const { setSubmissions, forms, setSelectedForm, editingId, populateEditDraft, setTab, fLabel, fSection, fType, fReq, fNotBefore, setFNotBefore, fOptionList, setFormDraft, editingFieldIdx, setEditingFieldIdx, setFLabel, setFOptionList, setFReq, setFSection, setFType, resetFieldBuilder, setEditingId, setEditingForm, setSaveError, busy, formDraft, setBusy, editingForm, showToast, loadForms } = state;
   const updateSubmission = async (id, change) => {
     await api(`/api/forms/submissions/${id}`, { method: 'PATCH', body: JSON.stringify(change) });
     setSubmissions((prev) => prev.map((row) => (row.id === id ? { ...row, ...change } : row)));
@@ -64,10 +64,12 @@ export function useFormsEditor(state, loadSubmissions, openedRef, initialFormId,
     return onLocationChange(() => syncFromUrl());
   }, [syncFromUrl]);
 
-  const buildDraftField = (existing = null, index = 0) => {
-    const key = existing?.key
-      || fLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40)
+  const buildDraftField = (current, index) => {
+    const existing = current[index];
+    const base = fLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40)
       || `field_${index + 1}`;
+    // Two questions with one label need keys of their own, for a date rule to say which it means.
+    const key = existing?.key || (current.some((f) => f.key === base) ? `${base}_${index + 1}` : base);
     const fld = {
       ...(existing || {}),
       key,
@@ -81,6 +83,8 @@ export function useFormsEditor(state, loadSubmissions, openedRef, initialFormId,
     } else {
       delete fld.options;
     }
+    if (fType === 'date' && otherDates(current, index).some((f) => f.key === fNotBefore)) fld.not_before = fNotBefore;
+    else delete fld.not_before;
     return fld;
   };
 
@@ -89,15 +93,16 @@ export function useFormsEditor(state, loadSubmissions, openedRef, initialFormId,
     setFormDraft((d) => {
       const current = Array.isArray(d.fields) ? d.fields : [];
       if (editingFieldIdx !== null && editingFieldIdx >= 0 && editingFieldIdx < current.length) {
-        const updated = current.map((item, idx) => (idx === editingFieldIdx ? buildDraftField(item, idx) : item));
+        const updated = current.map((item, idx) => (idx === editingFieldIdx ? buildDraftField(current, idx) : item));
         return { ...d, fields: updated };
       }
-      return { ...d, fields: [...current, buildDraftField(null, current.length)] };
+      return { ...d, fields: [...current, buildDraftField(current, current.length)] };
     });
     setEditingFieldIdx(null);
     setFLabel('');
     setFOptionList(['', '']);
     setFReq(false);
+    setFNotBefore('');
   };
 
   const startEditField = (fld, idx) => {
@@ -108,6 +113,7 @@ export function useFormsEditor(state, loadSubmissions, openedRef, initialFormId,
     const existingOpts = Array.isArray(fld.options) ? fld.options.filter(Boolean) : [];
     setFOptionList(existingOpts.length >= 2 ? existingOpts : [...existingOpts, ...Array(2 - existingOpts.length).fill('')]);
     setFReq(Boolean(fld.required));
+    setFNotBefore(fld.not_before || '');
   };
 
   const removeField = (idx) => {
@@ -139,9 +145,9 @@ export function useFormsEditor(state, loadSubmissions, openedRef, initialFormId,
     let nextFields = Array.isArray(formDraft.fields) ? [...formDraft.fields] : [];
     if (fLabel.trim()) {
       if (editingFieldIdx !== null && editingFieldIdx >= 0 && editingFieldIdx < nextFields.length) {
-        nextFields[editingFieldIdx] = buildDraftField(nextFields[editingFieldIdx], editingFieldIdx);
+        nextFields[editingFieldIdx] = buildDraftField(nextFields, editingFieldIdx);
       } else {
-        nextFields.push(buildDraftField(null, nextFields.length));
+        nextFields.push(buildDraftField(nextFields, nextFields.length));
       }
     }
     setBusy(true);

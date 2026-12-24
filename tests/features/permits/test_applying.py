@@ -141,6 +141,14 @@ def test_the_questions_a_type_requires_are_checked(admin_client, applicant_clien
     assert ok(applicant_client.post(URL, json=application(chosen, custom_data={"q": good})), 201)["custom_data"] == {"q": good}
 
 
+def test_questions_about_the_applicant_are_checked_even_when_optional(admin_client, applicant_client):
+    chosen = choice(admin_client, name="Fence", custom_fields=[{"key": "cell", "label": "Cell", "type": "phone"}])
+    res = applicant_client.post(URL, json=application(chosen, custom_data={"cell": "call me"}))
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "custom_data", "cell"])
+    for cell in ("555-010-0199", ""):
+        assert ok(applicant_client.post(URL, json=application(chosen, custom_data={"cell": cell})), 201)["custom_data"] == {"cell": cell}
+
+
 def test_applicants_cannot_name_another_persons_permit(admin_client, applicant_client, api_app):
     theirs = make_permit(admin_client, sign_up(api_app))["id"]
     chosen = choice(admin_client)

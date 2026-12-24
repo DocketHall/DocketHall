@@ -21,8 +21,10 @@ from typing import Annotated, Any, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from ...contact_answers import CONTACT_KINDS, check_contact_answer
 from ...email_addresses import validate_email_field, validate_optional_email
 from ...bounded_types import validate_jsonb_payload
+from ...field_errors import field_error
 
 class ValuationBracketIn(BaseModel):
     max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
@@ -317,7 +319,7 @@ def clean_workflow_template(steps: list[dict[str, Any]] | None) -> list[dict[str
     return out
 
 
-_VALID_CUSTOM_FIELD_TYPES = {"text", "textarea", "number", "date", "yes_no_explain", "impervious_table"}
+_VALID_CUSTOM_FIELD_TYPES = {"text", "textarea", "number", "date", "yes_no_explain", "impervious_table", *CONTACT_KINDS}
 
 
 def clean_custom_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
@@ -371,6 +373,10 @@ def clean_custom_data(data: Any) -> dict[str, Any]:
 
 def validate_custom_data(custom_fields: list[dict[str, Any]], custom_data: dict[str, Any], type_name: str) -> None:  # noqa: C901
     for f in custom_fields:
+        try:
+            check_contact_answer(f.get("type") or "text", custom_data.get(f.get("key")))
+        except ValueError as exc:
+            raise field_error(str(exc), ("custom_data", f["key"])) from exc
         if not f.get("required"):
             continue
         key = f["key"]

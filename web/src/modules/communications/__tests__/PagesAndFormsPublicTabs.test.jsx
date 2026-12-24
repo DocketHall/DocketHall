@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, stubFetch } from '../../../test/fetch.js';
+import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import { FormsPublicTab, PagesPublicTab } from '../PagesAndFormsPublicTabs.jsx';
 
 describe('FormsPublicTab', () => {
@@ -27,6 +28,7 @@ describe('FormsPublicTab', () => {
   const requests = (path) => fetch.mock.calls.filter(([url]) => url.split('?')[0] === path);
 
   beforeEach(() => {
+    forgetKnownContact();
     history.replaceState(null, '', '/');
     routes = {
       '/api/payments/config': reply({ enabled: true }),
@@ -73,6 +75,30 @@ describe('FormsPublicTab', () => {
     expect(screen.queryByRole('button', { name: 'Submit Form' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Submit Another Response' }));
     expect(screen.getByRole('button', { name: 'Submit Form' })).toBeInTheDocument();
+  });
+
+  it('keeps the answers when the open form is opened again', async () => {
+    const fields = [{ key: 'why', label: 'Why', type: 'text' }];
+    routes['/api/forms/public'] = reply([{ ...form, fields }]);
+    render(<FormsPublicTab />);
+    const open = await screen.findByRole('button', { name: 'Open Form: Records' });
+    fireEvent.click(open);
+    fireEvent.change(await screen.findByLabelText('Why'), { target: { value: 'A long story' } });
+    fireEvent.click(open);
+    expect(screen.getByLabelText('Why')).toHaveValue('A long story');
+    expect(document.activeElement).toHaveTextContent('Records');
+  });
+
+  it('starts questions about the sender with their account details, and sends what they change', async () => {
+    const fields = [{ key: 'who', label: 'Full name', type: 'name' }, { key: 'mail', label: 'Best email', type: 'email' }];
+    routes['/api/forms/public'] = reply([{ ...form, fields }]);
+    routes['/api/forms/public/2/submit'] = reply({ ok: true });
+    render(<FormsPublicTab me={{ email: 'pat@example.com', first_name: 'Pat', last_name: 'Doe' }} initialItemId="2" />);
+    await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Pat Doe'));
+    fireEvent.change(screen.getByLabelText('Best email'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Form' }));
+    await screen.findByText('Thank you! Your form has been submitted.');
+    expect(JSON.parse(requests('/api/forms/public/2/submit')[0][1].body).responses).toEqual({ who: 'Pat Doe', mail: '' });
   });
 
   it('does not call a failed load an empty list', async () => {

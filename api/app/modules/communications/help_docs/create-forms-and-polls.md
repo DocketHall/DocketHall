@@ -23,7 +23,7 @@ Staff with the **Manage Custom Forms, Polls & Submissions** permission. The webs
 
 1. Open [**Forms & Opinion Polls**](/app/forms-manage) and select **+ Create Form / Poll**.
 2. Enter **Title**, choose **Type** (**Custom Form / Application** or **Community Opinion Poll**) and write **Description / Instructions**. Set **Closes After Date** if it should end.
-3. For each question, choose a type, enter **Question / Field Label**, check **Required** if needed and select **+ Add Question**. Choice questions also need options.
+3. For each question, choose a type, enter **Question / Field Label**, check **Required** if needed and select **+ Add Question**. Choice questions also need options. **Sender's Name**, **Sender's Email**, **Sender's Phone** and **Sender's Address** are filled in from what the city site already knows about the person, and the email and phone are checked. For a date that must follow another, such as an end date, choose the earlier one under **Not before**.
 4. To email each response to someone, fill in **Forward Submissions To**.
 5. For a form, **Allow anonymous submissions** makes name and email optional. For a poll, the box lets people vote without signing in, and more than once. **Show live poll results to residents** shows the totals.
 6. Leave **Published on Public Portal** checked and select **Create Form**.

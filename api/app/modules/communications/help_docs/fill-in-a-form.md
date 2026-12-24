@@ -37,6 +37,7 @@ You cannot edit or withdraw a form. Contact City Hall.
 ## If something goes wrong
 
 - "Name and email are required for this form": fill in both.
+- One date "cannot be before" another: correct either date.
 - "Too many requests": many responses came from your internet connection. Try again in an hour.
 - "Form or poll not found or closed": it is no longer accepting answers.
 
