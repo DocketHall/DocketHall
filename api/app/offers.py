@@ -23,7 +23,7 @@ made of and the types they take. The module that offers it lists one in ``CivicM
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import NamedTuple, Protocol
 
@@ -216,6 +216,23 @@ class PublicMeetings(Offer):
     between: Callable[[Conn, date, date], list[PublicMeeting]]
     # The meeting with this ID, if it is one of them.
     find: Callable[[Conn, int], PublicMeeting | None]
+
+
+@dataclass(frozen=True)
+class Bookings:
+    """What the city calendar shows of the rentals in one month. ``items`` are lines of the calendar."""
+
+    facilities: list[dict] = field(default_factory=list)
+    booked_slots: list[dict] = field(default_factory=list)
+    items: list[dict] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class PublicBookings(Offer):
+    """What the city rents and when it is booked, as the public may see it."""
+
+    # From the first day until the day before the second. Empty while facility reservations are switched off.
+    between: Callable[[Conn, date, date], Bookings]
 
 
 class SoldPermit(NamedTuple):

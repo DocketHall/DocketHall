@@ -16,24 +16,15 @@
 """What the public may see of the facilities and their approved reservations: when, but not who or why."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from datetime import date
 
 from ..civic_time import city_today
 from ..db import pool
+from ..offers import Bookings, PublicBookings
 from ..registry import is_feature_enabled
 from ..rows import Conn, Row
 from . import rentals
 from .facilities import facility_dict
-
-
-@dataclass(frozen=True)
-class Bookings:
-    """What the city calendar shows of the rentals in one month. ``items`` are lines of the calendar."""
-
-    facilities: list[dict] = field(default_factory=list)
-    booked_slots: list[dict] = field(default_factory=list)
-    items: list[dict] = field(default_factory=list)
 
 
 def _slot(r: Row) -> dict:
@@ -79,3 +70,6 @@ def upcoming_bookings() -> dict:
         facilities = rentals.active_facilities(conn)
         booked = rentals.approved_reservations(conn, city_today(conn))
     return {"facilities": [facility_dict(r) for r in facilities], "booked_slots": [_slot(r) for r in booked]}
+
+
+PUBLIC_BOOKINGS = PublicBookings(between=public_bookings)

@@ -102,6 +102,15 @@ def test_bookings_go_when_facility_reservations_are_off(admin_client, anon_clien
     assert (data["items"], data["booked_slots"], data["facilities"]) == ([], [], [])
 
 
+@pytest.mark.parametrize("take_away", [switch_off, leave_out])
+def test_bookings_go_when_the_rentals_are_off_or_gone(anon_client, monkeypatch, take_away):
+    book()
+    assert month(anon_client)["booked_slots"]
+    take_away(monkeypatch, "reservations")
+    data = month(anon_client)
+    assert (data["items"], data["booked_slots"], data["facilities"]) == ([], [], [])
+
+
 def hide(monkeypatch, card):
     monkeypatch.setattr("app.registry.get_hidden_home_cards", lambda: {card})
 
