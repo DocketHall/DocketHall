@@ -18,8 +18,8 @@
 Permits keep the contractors and programs, because a permit names its contractor and is checked against their license.
 This module adds the screens, permissions and assistant tools, and uses the records through ``LicensingRecords``.
 """
-from ..registry import CivicModule
-from . import licensing_tools
+from ...registry import CivicModule
+from . import tools
 
 MODULE = CivicModule(
     id="licensing",
@@ -58,5 +58,5 @@ MODULE = CivicModule(
             ],
         },
     ],
-    assistant_tools=licensing_tools.TOOLS,
+    assistant_tools=tools.TOOLS,
 )
