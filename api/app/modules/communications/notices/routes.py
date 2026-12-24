@@ -30,6 +30,7 @@ from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import NoticeResponseReceiptOut, PublicNoticeOut
 from ....registry import require_public_card_enabled
+from ....storage import StoredFileResponse
 
 router = APIRouter(prefix="/api/notices", tags=["notices"])
 
@@ -121,8 +122,8 @@ def download_notice_attachment(notice_id: int):
     found = attachments.public_file(notice_id)
     if isinstance(found, str):
         return RedirectResponse(found, status_code=303, headers={"Cache-Control": "no-store"})
-    return Response(
-        content=found.data,
+    return StoredFileResponse(
+        found.stored,
         media_type=found.media_type,
         headers={
             "Content-Disposition": f'{found.disposition}; filename="{found.filename}"',

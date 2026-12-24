@@ -33,7 +33,7 @@ from ...auth.roles import has_permission
 from ...auth.sessions import current_user, require_permission
 from ...db import pool
 from ...registry import is_public_card_enabled, require_public_card_enabled
-from ...storage import safe_inline_media_type
+from ...storage import StoredFileResponse, safe_inline_media_type
 from . import bulk_import, bulk_workers, code_pdfs, pictures, queries, section_text, services, url_discovery
 from .models import ChapterIn, ChapterPatch, CodeOut, SectionIn, SectionPatch
 from .published import ancestors_published
@@ -75,24 +75,23 @@ def get_full_code_pdf(download: bool = False):
 def get_section_pdf(section_id: int, request: Request):
     """Section PDF: open to everyone once published, and to code managers while it is a draft."""
     section = code_pdfs.find_section(section_id, lambda: _manages_code(request))
-    media_type, disposition = "application/pdf", "inline"
+    uploaded, made, disposition = None, b"", "inline"
     if section.row["object_key"]:
-        data = code_pdfs.read_uploaded_pdf(section.row["object_key"])
-        media_type, disposition = safe_inline_media_type(data, "application/pdf")
+        uploaded = code_pdfs.open_uploaded_pdf(section.row["object_key"])
+        media_type, disposition = safe_inline_media_type(uploaded.head, "application/pdf")
     elif link := code_pdfs.trusted_link(section, request):
         return RedirectResponse(url=link, status_code=302)
     else:
-        data = code_pdfs.section_pdf(section)
+        made = code_pdfs.section_pdf(section)
     name = _SAFE_FILENAME_RE.sub("_", str(section.row["section_number"] or "section")).strip("._") or "section"
-    return Response(
-        content=data,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'{disposition}; filename="Section-{name}.pdf"',
-            "X-Content-Type-Options": "nosniff",
-            **({} if section.is_public else {"Cache-Control": "private, no-store"}),
-        },
-    )
+    headers = {
+        "Content-Disposition": f'{disposition}; filename="Section-{name}.pdf"',
+        "X-Content-Type-Options": "nosniff",
+        **({} if section.is_public else {"Cache-Control": "private, no-store"}),
+    }
+    if uploaded:
+        return StoredFileResponse(uploaded, media_type=media_type, headers=headers)
+    return Response(content=made, media_type="application/pdf", headers=headers)
 
 
 # ------------------------------------------------------------------ staff endpoints
@@ -174,14 +173,12 @@ def serve_section_image(section_id: int, filename: str, request: Request):
     if not is_public and not _manages_code(request):
         raise HTTPException(status_code=404, detail="Image not found")
     try:
-        data = pictures.read_picture(section_id, filename)
-    except Exception:
+        stored = pictures.open_picture(section_id, filename)
+    except Exception as exc:
         logger.warning("Could not read a stored picture", exc_info=True)
-        data = b""
-    if not data:
-        raise HTTPException(status_code=404, detail="Image not found")
-    return Response(
-        content=data,
+        raise HTTPException(status_code=404, detail="Image not found") from exc
+    return StoredFileResponse(
+        stored,
         media_type=pictures.MEDIA_TYPES[ext],
         headers={"Cache-Control": "public, max-age=86400" if is_public else "private, no-store", "X-Content-Type-Options": "nosniff"},
     )

@@ -28,7 +28,7 @@ from ...audit import record_audit
 from ...images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, detect_safe_image_type, strip_image_metadata
 from ...db import pool
 from ...pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
-from ...storage import document_bucket, document_storage, staged_object
+from ...storage import StoredFile, document_bucket, document_storage, open_stored_file, staged_object
 from ...tenancy import tenant_object_key
 from . import queries
 
@@ -87,6 +87,11 @@ def file_extension(filename: str) -> str | None:
 def read_picture(section_id: int | str, filename: str) -> bytes:
     """The stored picture. Raises when it cannot be read or is too big."""
     return _read_storage_limited(document_storage().get_object(document_bucket(), _object_key(section_id, filename)), MAX_PICTURE_BYTES)
+
+
+def open_picture(section_id: int | str, filename: str) -> StoredFile:
+    """The stored picture, to send. Raises when it cannot be read or is too big."""
+    return open_stored_file(_object_key(section_id, filename), MAX_PICTURE_BYTES, missing="Image not found")
 
 
 def _as_png(data: bytes) -> bytes | None:

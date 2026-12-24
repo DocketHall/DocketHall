@@ -28,7 +28,6 @@ from urllib.parse import urlparse
 from fastapi import HTTPException, Request
 from pypdf import PdfReader
 
-from ... import storage
 from ...db import pool
 from ...env import settings as env_settings
 from ...mail import get_app_base_url
@@ -37,7 +36,7 @@ from ...registry import is_public_card_enabled
 from ...render_limits import render_gate
 from ...rows import Row
 from ...site_settings.queries import load_city_title
-from ...storage import document_bucket, document_storage
+from ...storage import StoredFile, document_bucket, document_storage, open_stored_file
 from ...tenancy import get_current_tenant_slug, resolve_tenant_base_url
 from . import queries
 from .body_html import code_body_html
@@ -231,13 +230,10 @@ def find_section(section_id: int, may_see_drafts: Callable[[], bool]) -> Section
     return SectionText(section_id, row, below, is_public)
 
 
-def read_uploaded_pdf(object_key: str) -> bytes:
-    resp = storage.get_object_or_404(document_bucket(), object_key, detail="Stored PDF not found")
-    try:
-        return storage.read_object_limited(resp, MAX_CODE_PDF_BYTES, detail="Stored PDF exceeds size limit")
-    finally:
-        resp.close()
-        resp.release_conn()
+def open_uploaded_pdf(object_key: str) -> StoredFile:
+    return open_stored_file(
+        object_key, MAX_CODE_PDF_BYTES, missing="Stored PDF not found", too_large="Stored PDF exceeds size limit"
+    )
 
 
 def trusted_link(section: SectionText, request: Request) -> str | None:

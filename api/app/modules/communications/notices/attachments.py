@@ -25,15 +25,14 @@ from fastapi import HTTPException
 
 from . import queries
 from .listings import shown_notice
-from .... import storage
 from ....db import pool
 from ....images import strip_image_metadata
 from ....pdf.ua import is_placeholder_alt
 from ....pdf_accessibility import companions as pdf_companions
 from ....rows import require_row
 from ....storage import (
-    document_bucket, document_storage, remove_storage_objects, safe_inline_media_type, staged_object,
-    validate_document_upload,
+    StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, safe_inline_media_type,
+    staged_object, validate_document_upload,
 )
 from ....tenancy import tenant_object_key
 
@@ -45,7 +44,7 @@ _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 class PublicFile(NamedTuple):
-    data: bytes
+    stored: StoredFile
     filename: str
     media_type: str
     disposition: str
@@ -124,14 +123,12 @@ def public_file(notice_id: int) -> PublicFile | str:
         page = pdf_companions.web_only_url(conn, "notice", notice_id)
     if page:
         return page
-    resp = storage.get_object_or_404(document_bucket(), row["attachment_key"], detail="Attachment file not found in storage")
-    try:
-        data = storage.read_object_limited(resp, MAX_BYTES, detail="Attachment exceeds size limit")
-    finally:
-        resp.close()
-        resp.release_conn()
+    stored = open_stored_file(
+        row["attachment_key"], MAX_BYTES,
+        missing="Attachment file not found in storage", too_large="Attachment exceeds size limit",
+    )
     unnamed = f"notice-{notice_id}.pdf"
     filename = _SAFE_FILE_RE.sub("_", os.path.basename(row["attachment_filename"] or unnamed)).strip("._") or unnamed
     is_pdf = filename.lower().endswith(".pdf")
-    media_type, disposition = safe_inline_media_type(data, "application/pdf" if is_pdf else "application/octet-stream")
-    return PublicFile(data, filename, media_type, disposition)
+    media_type, disposition = safe_inline_media_type(stored.head, "application/pdf" if is_pdf else "application/octet-stream")
+    return PublicFile(stored, filename, media_type, disposition)

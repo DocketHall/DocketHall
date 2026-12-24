@@ -19,15 +19,16 @@ import uuid
 
 from fastapi import HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
 from PIL import Image as PILImage
 
-from .. import storage
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_metadata
 from ..db import pool
-from ..storage import document_bucket, document_storage, read_upload_limited, remove_storage_objects, staged_object
+from ..storage import (
+    StoredFileResponse, document_bucket, document_storage, open_stored_file, read_upload_limited, remove_storage_objects,
+    staged_object,
+)
 from ..tenancy import tenant_object_key
 from .queries import load_site_settings
 
@@ -141,19 +142,14 @@ def get_preferences_logo():
     media_type = _LOGO_MEDIA.get(ext, "image/png")
 
     try:
-        obj = document_storage().get_object(document_bucket(), key)
-        try:
-            data = storage.read_object_limited(obj, 10 * 1024 * 1024, detail="City logo exceeds size limit")
-        finally:
-            obj.close()
-            obj.release_conn()
+        stored = open_stored_file(key, 10 * 1024 * 1024, missing="City logo file not found", too_large="City logo exceeds size limit")
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(status_code=404, detail="City logo file not found") from exc
 
-    return Response(
-        content=data,
+    return StoredFileResponse(
+        stored,
         media_type=media_type,
         headers={"X-Content-Type-Options": "nosniff"},
     )
@@ -292,19 +288,14 @@ def get_preferences_hero():
     media_type = _HERO_MEDIA.get(ext, "image/webp")
 
     try:
-        obj = document_storage().get_object(document_bucket(), key)
-        try:
-            data = storage.read_object_limited(obj, 10 * 1024 * 1024, detail="Hero banner exceeds size limit")
-        finally:
-            obj.close()
-            obj.release_conn()
+        stored = open_stored_file(key, 10 * 1024 * 1024, missing="Hero banner file not found", too_large="Hero banner exceeds size limit")
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(status_code=404, detail="Hero banner file not found") from exc
 
-    return Response(
-        content=data,
+    return StoredFileResponse(
+        stored,
         media_type=media_type,
         headers={"X-Content-Type-Options": "nosniff"},
     )
