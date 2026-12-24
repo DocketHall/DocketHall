@@ -21,7 +21,7 @@ from app.search_models import PerformanceOut, PerformanceSummaryOut
 
 
 def test_each_performance_report_is_in_the_public_answer():
-    reports = [m.performance for m in registry.get_all_registered_modules() if m.performance]
+    reports = [m.public.performance for m in registry.get_all_registered_modules() if m.public.performance]
     assert reports
     assert {report.key for report in reports} <= PerformanceOut.model_fields.keys()
     assert {report.summary_key for report in reports} <= PerformanceSummaryOut.model_fields.keys()

@@ -44,11 +44,9 @@ from .module_parts import (
     Feature,
     Files,
     Jobs,
-    LinkPreview,
     NavGroup,
-    PerformanceReport,
     Permission,
-    PublicPage,
+    PublicSite,
     ReadableCopy,
     RetentionRule,
     StoredPdfKind,
@@ -108,25 +106,7 @@ class CivicModule:
     # (address pattern, bytes) for uploads that need no account, allowing for the form around the file.
     public_uploads: list[tuple[str, int]] = field(default_factory=list)
 
-    # Sections of the home page, by the name in the hidden-cards setting, that close with the module.
-    public_cards: tuple[str, ...] = ()
-    public_page: PublicPage | None = None
-    # The addresses of its public pages, by the section of the home page they belong to.
-    public_paths: dict[str, str] = field(default_factory=dict)
-    # Previews of links to its public pages, by the first part of the address. Each is given the second part, and is
-    # not asked while the section of the home page with that name is hidden.
-    link_previews: dict[str, Callable[[Conn, str], LinkPreview | None]] = field(default_factory=dict)
-    # Public search: given a connection and an ILIKE pattern, results in the shape of ``SearchHitOut``. Not asked
-    # while the section of the home page with the module's id is hidden.
-    search: Callable[[Conn, str], list[dict]] | None = None
-    # Lines on the public transparency page, each with a ``label``, a whole-number ``value`` and the ``tab`` it opens.
-    public_figures: Callable[[Conn], list[dict]] | None = None
-    # A table on the public performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).
-    performance: PerformanceReport | None = None
-    # What staff still have to correct in what the module tells residents about accessibility.
-    accessibility_warnings: Callable[[Conn], list[str]] | None = None
-    # The names of city officials, which nobody else may comment under. Asked whether or not the module is on.
-    official_names: Callable[[Conn], list[str]] | None = None
+    public: PublicSite = field(default_factory=PublicSite)
 
     # My Account: the signed-in person's own things. Match by email only if ``user["email_verified"]``.
     account_items: Callable[[Conn, dict], list[AccountItem]] | None = None
@@ -377,7 +357,8 @@ def get_hidden_home_cards() -> set[str]:
 def public_card_modules() -> dict[str, str]:
     """Which module each section of the public home page belongs to."""
     return {
-        card: m.id for m in _REGISTERED.values() for card in (*m.public_cards, *((m.id,) if m.public_page else ()))
+        card: m.id for m in _REGISTERED.values()
+        for card in (*(c.id for c in m.public.cards), *((m.id,) if m.public.page else ()))
     }
 
 
@@ -475,7 +456,7 @@ def list_public_modules():
         "enabled": enabled_ids,
         "features": {mid: all_feats.get(mid, {}) for mid in enabled_ids},
         "pages": [
-            {"id": mid, **asdict(page)} for mid in enabled_ids if (page := _REGISTERED[mid].public_page) is not None
+            {"id": mid, **asdict(page)} for mid in enabled_ids if (page := _REGISTERED[mid].public.page) is not None
         ],
     }
 

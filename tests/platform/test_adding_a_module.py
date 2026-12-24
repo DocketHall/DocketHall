@@ -15,6 +15,7 @@
 
 """A module is added by adding its folder. The one here is in tests/fixtures/modules/garden_plots."""
 
+from dataclasses import replace
 import io
 import zipfile
 
@@ -23,7 +24,7 @@ import pytest
 from app import ai_assistant, background, city_modules, migrations, rate_limit, registry, startup, storage, tenancy
 from app.ai_assistant import catalog
 from app.db import pool
-from app.module_parts import EmbeddedFiles, Files, LinkPreview, ReadableCopy
+from app.module_parts import EmbeddedFiles, Files, LinkPreview, PublicCard, ReadableCopy
 from tests.support import assistant
 from tests.support.backup import download_archive, restore
 from tests.support.integrations import audits, staff
@@ -264,7 +265,8 @@ def test_links_to_it_are_previewed_until_it_is_hidden(garden_plots, anon_client,
     def preview(conn, key):
         return LinkPreview(f"Plot {key}", "In bloom") if key == "7" else None
 
-    monkeypatch.setattr(garden_plots, "link_previews", {"garden_plots": preview})
+    cards = (PublicCard("garden_plots", preview=preview),)
+    monkeypatch.setattr(garden_plots, "public", replace(garden_plots.public, cards=cards))
     assert "<h1>Plot 7 — " in anon_client.get("/api/public/share-card?path=/garden_plots/7").text
     assert "Plot 8" not in anon_client.get("/api/public/share-card?path=/garden_plots/8").text
     sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT DO NOTHING")

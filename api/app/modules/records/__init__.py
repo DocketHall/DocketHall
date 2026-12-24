@@ -14,7 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, Resolutions & Document Repository module definition."""
-from ...module_parts import AlertTopic, BackupTable, Files, RetentionRule, StoredFiles, StoredPdfKind, StoredPdfTable
+from ...module_parts import (
+    AlertTopic, BackupTable, Files, PublicCard, PublicSite, RetentionRule, StoredFiles, StoredPdfKind, StoredPdfTable,
+)
 from ...registry import CivicModule
 from .queries import delete_old_requests
 from .documents import is_file_public
@@ -91,10 +93,12 @@ MODULE = CivicModule(
         ("GET", "/api/records/requests/public-lookup", 60, 60),
         ("GET", "/api/records/requests/public-download", 30, 60),
     ],
-    public_cards=("records",),
-    search=pages.search,
-    public_figures=pages.public_figures,
-    performance=performance.PERFORMANCE,
+    public=PublicSite(
+        cards=(PublicCard("records"),),
+        search=pages.search,
+        figures=pages.public_figures,
+        performance=performance.PERFORMANCE,
+    ),
     account_lists={"records_requests": pages.account_requests},
     account_counts=pages.account_counts,
     action_items=pages.action_items,

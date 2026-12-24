@@ -99,8 +99,8 @@ def _belongs_to_official(conn: Conn, name: str, user_id: int | None) -> bool:
         if first.strip() and last.strip():
             names.append(f"{first} {last}")
     for module in get_all_registered_modules():
-        if module.official_names:
-            names.extend(module.official_names(conn))
+        if module.public.official_names:
+            names.extend(module.public.official_names(conn))
     return any(_name_key(n) == key for n in names)
 
 

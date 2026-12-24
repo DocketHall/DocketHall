@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reservations & Rentals module definition: facilities and programs."""
-from ...module_parts import BackupTable, Billing
+from ...module_parts import BackupTable, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import pages, routes, schema, tools
 from .bookings import PUBLIC_BOOKINGS
@@ -91,8 +91,7 @@ MODULE = CivicModule(
             ],
         },
     ],
-    public_cards=("reservations",),
-    public_paths={"reservations": "/reserve"},
+    public=PublicSite(cards=(PublicCard("reservations", "/reserve"),)),
     account_lists={"reservations": pages.account_reservations},
     account_counts=pages.account_counts,
     action_items=pages.action_items,

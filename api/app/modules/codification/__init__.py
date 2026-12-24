@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Codification module definition."""
-from ...module_parts import AlertTopic, BackupTable, EmbeddedFiles, Files, StoredFiles
+from ...module_parts import AlertTopic, BackupTable, EmbeddedFiles, Files, PublicCard, PublicSite, StoredFiles
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
@@ -77,9 +77,7 @@ MODULE = CivicModule(
         ("GET", "/api/codification/public/full.pdf", 10, 60),
         ("GET", "/api/codification/sections/*/pdf", 20, 60),
     ],
-    public_cards=("codification",),
-    public_paths={"codification": "/code"},
-    search=parts.search,
+    public=PublicSite(cards=(PublicCard("codification", "/code"),), search=parts.search),
     alert_topics=[AlertTopic("codification", "City Code Updates", "Get notified when municipal code sections are added or amended.", "codification.manage")],
     files=Files(
         stored=(
