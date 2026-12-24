@@ -52,8 +52,8 @@ test.describe('Online checkout', () => {
     await page.getByLabel(/^Account # or Reference/).fill(ref);
     await page.getByLabel('Second detail from your bill').fill('Payer');
     await page.getByRole('button', { name: 'Look Up Balance' }).click();
-    await page.getByRole('button', { name: `Pay Online for bill ${ref}` }).click();
-    await expect(page.getByRole('dialog')).toContainText(`$75.00 for bill ${ref}`);
+    await page.getByRole('button', { name: `Pay Online for citation ${ref}` }).click();
+    await expect(page.getByRole('dialog')).toContainText(`$75.00 for citation ${ref}`);
     await page.getByRole('button', { name: 'Continue to payment' }).click();
     await page.waitForURL(`${STRIPE_URL}/pay/**`);
     await expect(page.getByText(ref)).toBeVisible();
@@ -68,7 +68,7 @@ test.describe('Online checkout', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Payment received. Thank you!' })).toBeVisible();
     await expect(page).not.toHaveURL(/session_id/);
     // The paid citation is shown again, without its second detail in the address.
-    await expect(page.getByRole('link', { name: `PDF receipt for bill ${ref}` })).toBeVisible();
+    await expect(page.getByRole('link', { name: `PDF receipt for citation ${ref}` })).toBeVisible();
     await expect(page).not.toHaveURL(/Payer/);
     errors.assertClean('the return from checkout');
 
