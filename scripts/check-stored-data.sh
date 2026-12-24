@@ -20,7 +20,7 @@
 #   scripts/check-stored-data.sh IMAGE
 #
 # Changes nothing. Ends with 3 when records must be corrected first, after listing
-# them. When the check itself cannot run it says so and ends with 0: the new
+# them, or when an earlier version made the database. When the check itself cannot run it says so and ends with 0: the new
 # version repeats it as it starts, and Docker then keeps the old containers.
 set -euo pipefail
 
@@ -57,8 +57,8 @@ fi
 case "$CODE" in
   0) ;;
   3)
-    echo "ERROR: The records above break the new version's rules. Nothing was deployed and ${STACK_NAME} keeps running." >&2
-    echo "       Correct each one, then upgrade again." >&2
+    echo "ERROR: The new version cannot use this database, for the reasons above. Nothing was deployed and ${STACK_NAME} keeps running." >&2
+    echo "       Where records are listed, correct each one, then upgrade again." >&2
     exit 3
     ;;
   *) echo "WARNING: The stored records could not be checked (exit ${CODE}); continuing." >&2 ;;

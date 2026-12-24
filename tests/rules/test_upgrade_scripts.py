@@ -180,12 +180,12 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
         self.assertEqual(self.upgrade(CIVICDESK_BACKUP_BEFORE_UPGRADE="false")[0], 0, self.log)
         self.assertEqual(self.installed(), new)
 
-    def test_records_to_correct_are_named_as_the_reason(self) -> None:
+    def test_stored_data_in_the_way_is_named_as_the_reason(self) -> None:
         self.commit("two")
         (self.state / "deploy_exit").write_text("3", encoding="utf-8")
         code, status = self.upgrade()
         self.assertNotEqual(code, 0)
-        self.assertIn("records must be corrected", status["message"])
+        self.assertIn("cannot use the stored data", status["message"])
 
     def test_refusals_leave_a_failed_status(self) -> None:
         (self.install / "local-change").write_text("x", encoding="utf-8")
