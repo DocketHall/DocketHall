@@ -43,31 +43,42 @@ def test_text_grows_with_the_readers_browser_setting():
     assert fixed == []
 
 
-# The classes that replaced the styles once written inside the pages.
-_SHARED = [WEB / "styles" / name for name in ("utilities-exact.css", "patterns.css", "utilities-late.css")]
-# Lower this when you remove some. Never raise it: use a named class from web/styles/patterns.css.
-MOST_UTILITY_CLASSES = 528
-_FONT_SCALE = {".75rem", ".8rem", ".85rem", ".9rem", "1rem", "1.1rem", "1.25rem", "1.5rem", "2rem",
-               ".8em", ".9em", "1em", "1.2em", "inherit"}
+# The stylesheets the pages' own classes live in: shared looks, and one file for each area of the app.
+_STYLES = WEB / "styles"
+_NAMED = [_STYLES / "patterns.css", _STYLES / "shared-ui.css", *sorted(_STYLES.glob("area-*.css"))]
+_FONT_SCALE = {".75rem", ".8rem", ".85rem", ".9rem", "1rem", "1.1rem", "1.25rem", "1.5rem", "2rem", "inherit"}
 _SPACE_SCALE = {"0", ".25rem", ".5rem", ".75rem", "1rem", "1.25rem", "1.5rem", "2rem", "-.25rem", "auto",
                 # hairlines, and a few fixed measurements of particular layouts
                 "1px", "2px", "2.15rem", "5rem", "64px", "56.25%"}
+_RAW_COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|var\(--cd-(?:slate|blue|amber|red|green|white|navy|steel)")
 
 
-def _shared_css():
-    return "".join(path.read_text(encoding="utf-8") for path in _SHARED)
+def _rules(path):
+    return re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.DOTALL)
 
 
-def test_utility_classes_only_get_fewer():
-    count = len(re.findall(r"^\.u-[\w-]+ \{", _shared_css(), re.MULTILINE))
-    assert count <= MOST_UTILITY_CLASSES, f"{count - MOST_UTILITY_CLASSES} more than before: use a named class"
+def test_pages_use_named_classes_not_one_per_style():
+    """`u-mt-1rem` and the like are styles written inside the page under another name."""
+    used = [str(page.relative_to(WEB)) for page in PAGES if re.search(r"(?<![\w-])u-[a-z]", page.read_text("utf-8"))]
+    assert used == []
 
 
-def test_shared_classes_stay_on_the_size_and_spacing_scales():
+def test_named_classes_need_no_important():
+    assert [path.name for path in _NAMED if "!important" in _rules(path)] == []
+
+
+def test_named_classes_take_their_colors_by_meaning():
+    """shared-ui.css says which shade each --ui- name is; nothing else picks a shade."""
+    raw = [path.name for path in _NAMED if path.name != "shared-ui.css" and _RAW_COLOR.search(_rules(path))]
+    assert raw == []
+
+
+def test_named_classes_stay_on_the_size_and_spacing_scales():
     off = []
-    for prop, value in re.findall(r"[{ ]([a-z-]+): ([^;]+?)(?: !important)?;", _shared_css()):
-        off_font = prop == "font-size" and value not in _FONT_SCALE
-        off_space = prop.startswith(("margin", "padding", "gap")) and not set(value.split()) <= _SPACE_SCALE
-        if off_font or off_space:
-            off.append(f"{prop}: {value}")
+    for path in _NAMED:
+        for prop, value in re.findall(r"[{;\s]([a-z-]+):\s*([^;{}]+)", _rules(path)):
+            off_font = prop == "font-size" and value.strip() not in _FONT_SCALE
+            off_space = prop.startswith(("margin", "padding", "gap")) and not set(value.split()) <= _SPACE_SCALE
+            if off_font or off_space:
+                off.append(f"{path.name}: {prop}: {value}")
     assert off == []

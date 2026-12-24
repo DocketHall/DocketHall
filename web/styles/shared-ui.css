@@ -41,6 +41,9 @@
   --ui-success-bg: var(--cd-green-50);
   --ui-success-line: var(--cd-green-200);
   --ui-success-text: var(--cd-green-800);
+  --ui-error-tint: var(--cd-red-100);
+  --ui-info-tint: var(--cd-blue-100);
+  --ui-warn-tint: var(--cd-amber-100);
 }
 
 /* A wide table or row that scrolls sideways inside its card. */
