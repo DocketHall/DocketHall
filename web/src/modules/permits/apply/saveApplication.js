@@ -94,7 +94,7 @@ async function uploadDocuments(form, saved) {
       throw new Error(`"${item.file.name}" could not be uploaded: ${error.message} Your ${correcting ? 'changes to' : 'application is saved as draft'} ${saved.permit_number}${correcting ? ' are saved' : ''}. Remove the file or try again.`, { cause: error });
     }
     setQueuedDocs((prev) => prev.filter((q) => q !== item));
-    setDraftDocs((prev) => [...prev, item.category]);
+    setDraftDocs((prev) => [...prev, { category: item.category, name: item.file.name }]);
   }
 }
 

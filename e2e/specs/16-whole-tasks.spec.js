@@ -95,6 +95,9 @@ test.describe('Whole tasks by clicking', () => {
     await resident.getByLabel(/^Applicant Full Name/).fill(`Pat ${id}`);
     await resident.getByLabel(/^Land Address/).fill(`9 Oak Ave ${id}`);
     await resident.getByRole('checkbox', { name: /^I certify/ }).check();
+    await button(resident, 'Check Your Answers').click();
+    await expect(resident.getByRole('heading', { name: 'Check Your Answers' })).toBeFocused();
+    await expect(resident.getByRole('region', { name: 'Property' })).toContainText(`9 Oak Ave ${id}`);
     await button(resident, 'Submit Permit Application').click();
     await expect(resident).toHaveURL(/my-permits/);
     const row = resident.getByRole('row', { name: new RegExp(id) });

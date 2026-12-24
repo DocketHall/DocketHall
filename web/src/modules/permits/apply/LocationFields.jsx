@@ -16,77 +16,70 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
 
-export default function LocationFields({ form, isReq, isAnnualLicense, surveyNotice, children }) {
+function ParcelLookup({ form }) {
+  const { parcelSearch, setParcelSearch, setPropertyAddress, setBuildingName, setSuiteName, setParcelId, setOwnerName } = form;
+  return (
+    <div className="field">
+      <label htmlFor="perm-parcel-lookup">Parcel Lookup (optional — search saved parcels)</label>
+      <ParcelAutocompleteInput
+        id="perm-parcel-lookup"
+        type="search"
+        placeholder="Search by Parcel ID, Address, or Owner..."
+        value={parcelSearch}
+        onChange={setParcelSearch}
+        listboxLabel="Matching saved parcels"
+        onSelect={(pr) => {
+          if (pr.address) setPropertyAddress(pr.address);
+          if (pr.building_name) setBuildingName(pr.building_name);
+          if (pr.suite_name) setSuiteName(pr.suite_name);
+          if (pr.parcel_id) setParcelId(pr.parcel_id);
+          if (pr.owner_name) setOwnerName(pr.owner_name);
+          setParcelSearch(pr.address || pr.parcel_id || '');
+        }}
+      />
+    </div>
+  );
+}
+
+export default function LocationFields({ form, isReq, labels, isAnnualLicense, showParcel, surveyNotice }) {
   const {
-    parcelSearch, propertyAddress, buildingName, suiteName,
-    setParcelSearch, setPropertyAddress, setBuildingName, setSuiteName, setParcelId, setOwnerName,
+    propertyAddress, buildingName, suiteName, parcelId,
+    setPropertyAddress, setBuildingName, setSuiteName, setParcelId,
   } = form;
+  const needsAddress = isReq('property_address');
   return (
     <>
-      {!isAnnualLicense && (
-        <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 2, minWidth: '220px' }}>
-            <label htmlFor="perm-parcel-lookup">Parcel Lookup (optional — search saved parcels)</label>
-            <ParcelAutocompleteInput
-              id="perm-parcel-lookup"
-              type="search"
-              placeholder="Search by Parcel ID, Address, or Owner..."
-              value={parcelSearch}
-              onChange={setParcelSearch}
-              listboxLabel="Matching saved parcels"
-              onSelect={(pr) => {
-                if (pr.address) setPropertyAddress(pr.address);
-                if (pr.building_name) setBuildingName(pr.building_name);
-                if (pr.suite_name) setSuiteName(pr.suite_name);
-                if (pr.parcel_id) setParcelId(pr.parcel_id);
-                if (pr.owner_name) setOwnerName(pr.owner_name);
-                setParcelSearch(pr.address || pr.parcel_id || '');
-              }}
-            />
-          </div>
-        </div>
+      {!isAnnualLicense && <ParcelLookup form={form} />}
+
+      <Field label={needsAddress ? labels.property_address : `${labels.property_address} (optional)`} required={needsAddress}>
+        <input
+          id="perm-prop-addr"
+          name="property_address"
+          maxLength={500}
+          placeholder={isAnnualLicense ? 'e.g. Park Rack #4 or 101 Main St' : 'e.g. 101 Main St'}
+          value={propertyAddress}
+          onChange={(e) => setPropertyAddress(e.target.value)}
+        />
+      </Field>
+      <div className="field-row">
+        <Field label={labels.building_name} required={isReq('building_name')}>
+          <input id="perm-bldg" name="building_name" maxLength={500} value={buildingName} onChange={(e) => setBuildingName(e.target.value)} />
+        </Field>
+        <Field label={labels.suite_name} required={isReq('suite_name')}>
+          <input id="perm-suite" name="suite_name" maxLength={500} value={suiteName} onChange={(e) => setSuiteName(e.target.value)} />
+        </Field>
+      </div>
+      {showParcel && (
+        <Field label={labels.parcel_id} required={isReq('parcel_id')}>
+          <input id="perm-parcel" name="parcel_id" maxLength={500} value={parcelId} onChange={(e) => setParcelId(e.target.value)} />
+        </Field>
       )}
 
-      {children}
-
-      <div className="row" style={{ marginBottom: '.75rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: '240px' }}>
-          <label htmlFor="perm-prop-addr">
-            {isAnnualLicense ? 'Location / Rack / Resident Address' : 'Land Address'}{isReq('property_address') ? ' (required)' : ' (optional)'}
-          </label>
-          <input
-            id="perm-prop-addr"
-            required={isReq('property_address')}
-            placeholder={isAnnualLicense ? 'e.g. Park Rack #4 or 101 Main St' : 'e.g. 101 Main St'}
-            value={propertyAddress}
-            onChange={(e) => setPropertyAddress(e.target.value)}
-          />
-        </div>
-        <div className="field" style={{ flex: 1, minWidth: '150px' }}>
-          <label htmlFor="perm-bldg">{isAnnualLicense ? 'Beach / Zone' : 'Building Name'}{isReq('building_name') ? ' (required)' : ''}</label>
-          <input id="perm-bldg" required={isReq('building_name')} value={buildingName} onChange={(e) => setBuildingName(e.target.value)} />
-        </div>
-        <div className="field" style={{ flex: 1, minWidth: '120px' }}>
-          <label htmlFor="perm-suite">{isAnnualLicense ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}{isReq('suite_name') ? ' (required)' : ''}</label>
-          <input id="perm-suite" required={isReq('suite_name')} value={suiteName} onChange={(e) => setSuiteName(e.target.value)} />
-        </div>
-      </div>
-
       {surveyNotice && (
-        <div
-          role="status"
-          style={{
-            background: 'var(--cd-blue-50)',
-            border: '1px solid var(--cd-blue-300)',
-            color: 'var(--cd-blue-900)',
-            borderRadius: 6,
-            padding: '.55rem .75rem',
-            fontSize: '.86rem',
-            marginBottom: '.75rem',
-          }}
-        >
+        <div role="status" className="survey-notice">
           City Hall has a {surveyNotice.year || 'recent'} {(surveyNotice.survey_type || 'property').replace('_', ' ')} survey on file for this property—check with staff before ordering a new one.
         </div>
       )}

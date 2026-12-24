@@ -16,6 +16,7 @@
  */
 
 import React, { useRef, useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { formatSize } from '../../../core/api.js';
 
 export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
@@ -30,15 +31,16 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
   };
 
   return (
-    <div className="field" style={{ marginBottom: '.9rem' }}>
-      <span style={{ fontWeight: 600, fontSize: '.86rem' }}>Upload Supporting Documents (COI, Design Plans, Survey)</span>
-      <div className="row" style={{ marginBottom: '.4rem', alignItems: 'center' }}>
-        <select aria-label="Document category" value={docCategory} onChange={(e) => setDocCategory(e.target.value)} style={{ width: 'auto' }}>
+    <>
+      <Field label="Document category" hint="Choose the category first, then the files that belong to it.">
+        <select value={docCategory} onChange={(e) => setDocCategory(e.target.value)}>
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="Design Plans">Design Plans</option>
           <option value="Land Survey / Photos">Land Survey / Photos</option>
           <option value="Other">Other</option>
         </select>
+      </Field>
+      <div>
         <button type="button" className="btn sm" onClick={() => fileRef.current?.click()}>Select Files</button>
         <input
           ref={fileRef}
@@ -57,7 +59,7 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
         Drag &amp; drop supporting documents here (tagged as &ldquo;{docCategory}&rdquo;)
       </div>
       {queuedDocs.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.4rem', marginTop: '.45rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.4rem' }}>
           {queuedDocs.map((q, idx) => (
             <span key={`${q.file.name}-${idx}`} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
               <span>[{q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
@@ -73,6 +75,6 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }

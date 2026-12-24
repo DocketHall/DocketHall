@@ -19,7 +19,7 @@ Anyone with a free account. You do not need to be the contractor.
 Have these ready:
 
 - The address of the property.
-- A short description of the work and what you think it will cost.
+- A short description of the work and what you think it will cost, as one amount in dollars.
 - Your contractor's name and license number, if you use one.
 - Plans, a survey or proof of insurance, if your permit needs them. The summary beside the form lists what is needed.
 
@@ -29,11 +29,13 @@ Have these ready:
 2. Find your kind of work and select **Apply Online**.
 3. Sign in, or create an account.
 4. Check the permit type and use. If you are not sure, describe your project and select **Find Right Permit**.
-5. Fill in your details and the property address. Fields marked "required" must be filled in.
+5. Fill in your details and the property address. Fields marked "required" must be filled in. The city needs an email or a phone number to reply to you; the email of your account is enough.
 6. Describe the work.
-7. Add your files with **Select Files**. Choose the document type for each one.
+7. Choose the **Document category**, then add the files that belong to it with **Select Files**. Repeat for other categories.
 8. Read the certification and check the box.
-9. Select **Submit Permit Application**.
+9. Select **Check Your Answers**. This page lists every answer and file. Nothing has been sent yet.
+10. To correct something, select **Change** beside it. Your other answers are kept.
+11. Select **Submit Permit Application**.
 
 To finish later, select **Save Draft**. Your draft waits under [**My Permits**](/app/my-permits), where **Resume Draft** opens it again.
 
@@ -50,6 +52,7 @@ A draft can be deleted under [**My Permits**](/app/my-permits). After you submit
 
 ## If something goes wrong
 
+- Something is refused when you submit: you are taken back to the field to correct, with the reason. Then check your answers again.
 - A file will not upload: your application is kept as a draft. Remove the file or try another copy, then submit again.
 - "This application is missing": you can select **Submit Without Documents** and add them later, but the city cannot finish its review without them.
 - You cannot find your permit type: contact city hall before applying under a different one.

@@ -17,8 +17,10 @@
 
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { saveKnownContact } from '../../../core/contactPrefill.js';
+import { errorFields } from '../../../core/FormError.jsx';
 import { missingDocuments } from './missingDocuments.js';
 import { saveApplication } from './saveApplication.js';
+import { unfinished } from './useAnswerCheck.js';
 
 function confirmWithout(missing) {
   return confirmAction({
@@ -30,21 +32,22 @@ function confirmWithout(missing) {
 export function useSaveApplication({ form, selectedUse, forSomeoneElse, showToast, onNavigate }) {
   return async (asDraft) => {
     const {
-      typeId, useId, draftDocs, queuedDocs, performedBy, contractorCheck, submittedPermit, submitting,
-      applicantName, applicantEmail, applicantPhone, setErr, setSubmitting,
+      draftDocs, queuedDocs, performedBy, contractorCheck, submittedPermit, submitting,
+      applicantName, applicantEmail, applicantPhone, setErr, setSubmitting, setChecking,
     } = form;
     if (submitting) return;
-    if (!typeId || !useId) {
-      setErr('Choose a permit type and what the permit is for first.');
+    const unchosen = unfinished(form, false);
+    if (unchosen) {
+      setErr(unchosen);
       return;
     }
     const missing = missingDocuments(
       selectedUse,
-      [...draftDocs, ...queuedDocs.map((q) => q.category)],
+      [...draftDocs.map((d) => d.category), ...queuedDocs.map((q) => q.category)],
       performedBy === 'contractor' && contractorCheck?.contractor?.coi_on_file,
     );
     if (!asDraft && !submittedPermit && missing.length > 0 && !(await confirmWithout(missing))) return;
-    setErr('');
+    setErr(null);
     setSubmitting(true);
     if (!forSomeoneElse) saveKnownContact({ name: applicantName, email: applicantEmail, phone: applicantPhone });
     try {
@@ -52,7 +55,9 @@ export function useSaveApplication({ form, selectedUse, forSomeoneElse, showToas
       showToast(message, 'ok');
       onNavigate(forSomeoneElse && !asDraft ? `#permits-review/${saved.id}` : '#my-permits');
     } catch (error) {
-      setErr(error.message);
+      setErr(error);
+      // A field to correct is on the form; anything else can be tried again from here.
+      if (errorFields(error).length) setChecking(false);
     } finally {
       setSubmitting(false);
     }

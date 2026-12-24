@@ -19,11 +19,14 @@ import React, { useMemo, useRef } from 'react';
 import { useFeature } from '../../core/features.js';
 import { hasPermission } from '../../core/api.js';
 import { loadKnownContact } from '../../core/contactPrefill.js';
+import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import ApplicantFields from './apply/ApplicantFields.jsx';
 import ApplicationSummary from './apply/ApplicationSummary.jsx';
-import ApplyIntro from './apply/ApplyIntro.jsx';
+import ApplicationSection from './apply/ApplicationSection.jsx';
+import ApplyIntro, { ApplySteps } from './apply/ApplyIntro.jsx';
+import CheckAnswers from './apply/CheckAnswers.jsx';
 import ContractorSection from './apply/ContractorSection.jsx';
 import LocationFields from './apply/LocationFields.jsx';
 import OwnerFields from './apply/OwnerFields.jsx';
@@ -32,6 +35,9 @@ import ProjectDetails from './apply/ProjectDetails.jsx';
 import ProjectFinder from './apply/ProjectFinder.jsx';
 import SubmitSection from './apply/SubmitSection.jsx';
 import SupportingDocuments from './apply/SupportingDocuments.jsx';
+import { applicationAnswers } from './apply/applicationAnswers.js';
+import { applicationLabels, certification } from './apply/applicationLabels.js';
+import { useAnswerCheck } from './apply/useAnswerCheck.js';
 import { useApplicationFields } from './apply/useApplicationFields.js';
 import { useLoadApplication } from './apply/useLoadApplication.js';
 import { useSaveApplication } from './apply/useSaveApplication.js';
@@ -83,59 +89,92 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const surveyNotice = useSurveyNotice(form.propertyAddress, form.parcelId);
   const { selectedType, selectedUse, availableUses, isAnnualLicense, isReq } = useSelection(catalog, form.typeId, form.useId);
   const saveOrSubmit = useSaveApplication({ form, selectedUse, forSomeoneElse, showToast, onNavigate });
+  // The email of the applicant's own account is a way to reply.
+  const needsContact = Boolean(me) && !forSomeoneElse && !me.email;
+  const { headingRef, check, change } = useAnswerCheck({ form, needsContact });
+  const showProperty = !isAnnualLicense || PROPERTY_FIELDS.some(isReq);
+  const labels = applicationLabels(isAnnualLicense);
+  const fields = { form, isReq, labels, isAnnualLicense };
+  const picksContractor = form.registeredContractors.length > 0 && !form.manualContractor;
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    await saveOrSubmit(false);
+    if (!form.checking && !form.submitting) check();
   };
 
   return (
     <section ref={keepRef} id="section-permits-apply">
-      <ApplyIntro form={form} settings={catalog.settings} forSomeoneElse={forSomeoneElse} isAnnualLicense={isAnnualLicense} />
+      {!form.checking && <ApplyIntro form={form} settings={catalog.settings} forSomeoneElse={forSomeoneElse} />}
+      <ApplySteps form={form} isAnnualLicense={isAnnualLicense} />
 
       <div className="permit-apply-layout">
       <div className="card" style={{ overflow: 'visible', marginBottom: 0 }}>
-        {!form.correcting && <ProjectFinder catalog={catalog} form={form} />}
+        {!form.correcting && !form.checking && <ProjectFinder catalog={catalog} form={form} />}
         <form onSubmit={handleSubmit}>
-          {form.correcting && (
-            <p style={{ marginTop: 0 }}>
-              <strong>{form.correctingName}</strong>
-              <span className="muted"> · To change the permit type, contact the city.</span>
-            </p>
-          )}
-          {!form.correcting && (
-            <TypeAndUseSelects catalog={catalog} form={form} availableUses={availableUses} selectedType={selectedType} />
-          )}
+          {/* Hidden, not removed, while the answers are read: the page still knows what is unsaved. */}
+          <div hidden={form.checking}>
+          <div className="form-stack">
+            <ApplicationSection section="permit" title="Permit">
+              {form.correcting ? (
+                <p style={{ margin: 0 }}>
+                  <strong>{form.correctingName}</strong>
+                  <span className="muted"> · To change the permit type, contact the city.</span>
+                </p>
+              ) : (
+                <TypeAndUseSelects catalog={catalog} form={form} labels={labels} availableUses={availableUses} selectedType={selectedType} />
+              )}
+              <PermitNotices selectedType={selectedType} selectedUse={selectedUse} />
+            </ApplicationSection>
 
-          <PermitNotices selectedType={selectedType} selectedUse={selectedUse} />
+            <ApplicationSection section="applicant" title="Applicant">
+              <ApplicantFields {...fields} forSomeoneElse={forSomeoneElse} needsContact={needsContact} />
+            </ApplicationSection>
 
-          <LocationFields form={form} isReq={isReq} isAnnualLicense={isAnnualLicense} surveyNotice={surveyNotice}>
-            <ApplicantFields form={form} isReq={isReq} forSomeoneElse={forSomeoneElse} />
-          </LocationFields>
+            <ApplicationSection section="property" title="Property">
+              <LocationFields {...fields} showParcel={showProperty} surveyNotice={surveyNotice} />
+            </ApplicationSection>
 
-          {(!isAnnualLicense || PROPERTY_FIELDS.some(isReq)) && (
-            <>
-              <OwnerFields form={form} isReq={isReq} defaultName={initialContact.name} />
-              <ContractorSection
-                form={form}
-                isReq={isReq}
-                defaultName={initialContact.name}
-                seqRef={contractorSeqRef}
-                contractorsOn={contractorsOn}
+            {showProperty && (
+              <ApplicationSection section="owner" title="Owner and Contractor">
+                <OwnerFields {...fields} defaultName={initialContact.name} />
+                <ContractorSection {...fields} defaultName={initialContact.name} seqRef={contractorSeqRef} contractorsOn={contractorsOn} />
+              </ApplicationSection>
+            )}
+
+            <ApplicationSection section="project" title="Project">
+              <ProjectDetails {...fields} showValue={showProperty} selectedType={selectedType} />
+            </ApplicationSection>
+
+            <ApplicationSection section="documents" title="Supporting Documents">
+              <SupportingDocuments queuedDocs={form.queuedDocs} setQueuedDocs={form.setQueuedDocs} />
+            </ApplicationSection>
+
+            <ApplicationSection section="certification" title="Certification">
+              <label className="check">
+                <input type="checkbox" name="accepted_terms" required checked={form.acceptedTerms} onChange={(e) => form.setAcceptedTerms(e.target.checked)} />
+                <span>{certification(forSomeoneElse)}</span>
+              </label>
+            </ApplicationSection>
+
+            {!form.checking && (
+              <FormError
+                error={form.err}
+                fields={picksContractor ? { contractor_name: 'perm-contractor-select', contractor_license: 'perm-contractor-select' } : undefined}
               />
-            </>
+            )}
+            <SubmitSection form={form} unavailable={selectedType?.comes_with_purchase} onSaveDraft={() => saveOrSubmit(true)} />
+          </div>
+          </div>
+          {form.checking && (
+            <CheckAnswers
+              headingRef={headingRef}
+              sections={applicationAnswers(form, { labels, selectedType, selectedUse, showProperty, forSomeoneElse })}
+              form={form}
+              unavailable={selectedType?.comes_with_purchase}
+              onChange={change}
+              onSend={() => saveOrSubmit(false)}
+            />
           )}
-
-          <ProjectDetails form={form} isReq={isReq} isAnnualLicense={isAnnualLicense} selectedType={selectedType} />
-
-          <SupportingDocuments queuedDocs={form.queuedDocs} setQueuedDocs={form.setQueuedDocs} />
-
-          <SubmitSection
-            form={form}
-            forSomeoneElse={forSomeoneElse}
-            unavailable={selectedType?.comes_with_purchase}
-            onSaveDraft={() => saveOrSubmit(true)}
-          />
         </form>
       </div>
 
