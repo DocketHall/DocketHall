@@ -26,6 +26,7 @@ import sys
 import threading
 from typing import Any
 
+from ..untrusted_text import storable
 from .typesetting import minimal_env
 
 logger = logging.getLogger(__name__)
@@ -79,7 +80,7 @@ def _run(worker: str, job: str, data: bytes, seconds: float, options: dict[str, 
 def run_job(
     worker: str, job: str, data: bytes = b"", *, seconds: float | None = None, wait_for_slot: bool = True, **options: Any
 ) -> tuple[Any, bytes]:
-    """Do one job of a worker module: its answer, and the file it made if any. ``options`` must be plain JSON values.
+    """Do one job of a worker module: its answer, with text that can be saved, and the file it made if any. ``options`` must be plain JSON values.
 
     Raises ``PdfJobError`` when it was stopped by a limit, ``UnreadablePdfError`` when the file cannot be read,
     and ``ValueError`` when the document breaks a rule. Only a caller that holds an OCR slot may skip the wait.
@@ -105,7 +106,7 @@ def run_job(
     if "result" not in answer:
         logger.warning("PDF job %s failed (exit %s)", job, proc.returncode)
         raise PdfJobError(_LIMIT_DETAIL)
-    return answer["result"], made
+    return storable(answer["result"]), made
 
 
 def _count_batch(batch: list[bytes]) -> list[int | None]:

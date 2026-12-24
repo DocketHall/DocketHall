@@ -34,6 +34,7 @@ from .registry import is_public_card_enabled
 from .rows import Conn, Row
 from .slugs import slugify
 from .tool_call import ToolAction, ToolResult
+from .untrusted_text import storable_text
 
 # What the assistant may call the result of an inspection.
 INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
@@ -148,7 +149,7 @@ def extract_document_text(filename: str, content_type: str, data: bytes, max_cha
         root = ET.fromstring(xml_bytes)
         text = " ".join(t.strip() for t in root.itertext() if t and t.strip())
     elif lower.endswith((".txt", ".md", ".csv", ".json", ".html", ".xml")) or ctype.startswith("text/"):
-        text = data.decode("utf-8", errors="replace")
+        text = storable_text(data.decode("utf-8", errors="replace"))
     else:
         return (f"[Binary file {filename} ({ctype or 'unknown'}, {len(data)} bytes) cannot be extracted as plain text.]", False)
     text = text.strip()
