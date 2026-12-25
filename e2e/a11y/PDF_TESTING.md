@@ -262,7 +262,9 @@ switch in System Settings, and writing its setting or clicking by script left it
 **Tried by a person, not by these scripts** (2026-12-25, a real Mac with Full Keyboard Access on, one 3-page agenda
 packet from an earlier DocketHall version): in Google Chrome, Tab reached a link in the contents and Space went to its
 page. In Preview, Tab highlighted each page as a whole, then started over, and reached no link in well over 20 presses.
-Safari has not been tried with this setting. This is one file, and it counts toward no criterion.
+In Safari, Tab only went round Safari's top bar and never into the document. This is one file, and it counts toward no
+criterion. The advice to residents: on a Mac, use Google Chrome or Firefox to follow links in a PDF by keyboard
+(Firefox was tried only by the scripts, in Linux).
 
 | What happens | What to do |
 |---|---|
@@ -301,7 +303,7 @@ to layout or color, even though the fingerprint may not change.
 The tests do not cover these, and the statement must not claim them:
 
 - Orientation (1.3.4) on a real phone or tablet, and reflow (1.4.10) in a real viewer's reflow view.
-- The keyboard in Adobe Acrobat, Edge or a phone viewer, and Safari on a Mac with Full Keyboard Access on.
+- The keyboard in Adobe Acrobat, Edge or a phone viewer, and Firefox on a Mac.
 - A person who uses a screen reader, listening. Nobody has.
 - Windows screen readers, Adobe Acrobat, Firefox, and Google Chrome itself (Chrome for Testing was used).
 - Printing and mailing: whether text is large enough on paper, and addresses fit an envelope window.
