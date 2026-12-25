@@ -25,6 +25,7 @@ import { useViewFocus } from '../../../core/useViewFocus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useLoad } from '../../../core/useLoad.js';
 import type { DocumentTemplate } from '../types.js';
+import { useSpokenMessage } from '../../../core/useSpokenMessage.js';
 
 /** A template as the edit form holds it: the kind is whatever the list of choices answers. */
 type TemplateDraft = Omit<DocumentTemplate, 'doc_kind'> & { doc_kind: string };
@@ -36,6 +37,7 @@ export default function DocumentTemplatesCard() {
   const [newKind, setNewKind] = useState('resolution');
   const [newBody, setNewBody] = useState('');
   const [msg, setMsg] = useState('');
+  useSpokenMessage(msg);
   const [err, setErr] = useState<string | Error>('');
   const [createErr, setCreateErr] = useState<Error | null>(null);
   const editHeadingRef = useViewFocus(editing?.id);
@@ -76,7 +78,6 @@ export default function DocumentTemplatesCard() {
                       });
                       setEditing(null);
                       setMsg(`Saved "${editing.name}".`);
-                      announce(`Saved template ${editing.name}`);
                       await load();
                     } catch (error) {
                       // What a failed request or upload throws is an Error.
@@ -190,7 +191,7 @@ export default function DocumentTemplatesCard() {
         </form>
       </details>
       {loadErr && <LoadError message={loadErr} onRetry={load} />}
-      {msg && <div role="status" className="ok-msg">{msg}</div>}
+      {msg && <div className="ok-msg">{msg}</div>}
       {err && !editing && <div role="alert" className="error-msg">{typeof err === 'string' ? err : err.message}</div>}
     </div>
   );

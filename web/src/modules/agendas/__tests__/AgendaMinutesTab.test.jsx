@@ -296,6 +296,10 @@ describe('votes and unsaved notes', () => {
     ]));
   });
 
+  const spoken = () => document.getElementById('cd-announcer-polite');
+  // "Saved." is also in the screen reader region once the attendance is saved.
+  const onPage = { ignore: 'script, style, [data-announcer] > *' };
+
   it('saving one item keeps unsaved text in the others and confirms the save', async () => {
     render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);
     fill('Motion By', 'Lee', within(card('1. Item 1')));
@@ -303,10 +307,12 @@ describe('votes and unsaved notes', () => {
     fill(/Attendance/, 'Present: all');
     fireEvent.click(within(card('1. Item 1')).getByRole('button', { name: /^Save Item Minutes:/ }));
     expect(await within(card('1. Item 1')).findByText('Saved.')).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('Minutes saved for item 1'));
     expect(within(card('2. Item 2')).getByLabelText('Motion By')).toHaveValue('Patel');
     expect(screen.getByLabelText(/Attendance/)).toHaveValue('Present: all');
     fireEvent.click(screen.getByRole('button', { name: /Save Attendance/ }));
-    await waitFor(() => expect(screen.getAllByText('Saved.')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText('Saved.', onPage)).toHaveLength(2));
+    await waitFor(() => expect(spoken()).toHaveTextContent('Saved.'));
     expect(sent('PATCH')[1]).toEqual(['/api/agendas/10', { minutes_attendance: 'Present: all' }]);
   });
 

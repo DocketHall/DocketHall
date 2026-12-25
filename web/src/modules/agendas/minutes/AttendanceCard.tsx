@@ -116,7 +116,7 @@ export default function AttendanceCard({
             </BusyButton>
           )}
           {msg.text && !msg.isError && (
-            <span role="status" className="ok-msg flush">
+            <span className="ok-msg flush">
               {msg.text}
               {sentTargetInfo?.target_agenda_id && (
                 <>

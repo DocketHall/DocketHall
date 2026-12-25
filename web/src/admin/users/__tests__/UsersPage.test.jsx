@@ -238,7 +238,8 @@ describe('the users directory', () => {
     fireEvent.keyDown(email, { key: 'Enter' });
     expect(await screen.findByText('reed@oakridge.example')).toBeInTheDocument();
     expect(sentBody('PATCH', '/api/users/2')).toEqual({ email: 'reed@oakridge.example' });
-    expect(within(row(pat.username)).getByText('Unverified')).toBeInTheDocument();
+    // The typed address shows at once; the badge follows when the list has been read again.
+    await waitFor(() => expect(within(row(pat.username)).getByText('Unverified')).toBeInTheDocument());
   });
 
   it('reports a refused email change, keeps what was typed, and goes back to the old address on Escape', async () => {

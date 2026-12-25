@@ -145,6 +145,23 @@ describe('utility batches', () => {
     expect(mockToast).toHaveBeenCalledWith('Mailed 450 statement(s) via PostalCo', 'ok');
   });
 
+  it('speaks how far the mailing has got', async () => {
+    let finish;
+    serve({
+      'GET /api/utilities/batches': [batch],
+      'GET /api/utilities/batches/B1/mail-preview': preview,
+      'POST /api/utilities/batches/B1/mail': () => new Promise((resolve) => { finish = resolve; }),
+    });
+    show(<UtilityBillingWorkspace initialTab="batch" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Send via Mail Service for batch B1' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }));
+    const progress = 'Mailing batch B1: 0 of 450 sent…';
+    expect(await screen.findByText(progress, { selector: 'p' })).not.toHaveAttribute('role');
+    await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent(progress));
+    finish({ sent_count: 450, failed_count: 0, remaining_count: 0 });
+    await waitFor(() => expect(mockToast).toHaveBeenCalled());
+  });
+
   it('stops and reports what is left when letters fail', async () => {
     const unused = await mail([
       { sent_count: 190, failed_count: 10, remaining_count: 250 },

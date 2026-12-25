@@ -29,6 +29,10 @@ const serve = (routes) => serveApi(mockApi, routes);
 const calls = (method, path) => apiCalls(mockApi, method, path);
 const sentBody = (method, path) => sentBodies(mockApi, method, path).at(-1);
 
+// A success message is on the page and, a moment later, in the screen reader region too.
+const onPage = { ignore: 'script, style, [data-announcer] > *' };
+const spoken = () => document.getElementById('cd-announcer-polite');
+
 beforeEach(() => {
   mockApi.mockReset();
   window.history.replaceState(null, '', '/app');
@@ -104,14 +108,16 @@ describe('saving general settings', () => {
     type('Alert Link URL (optional)', 'https://oakridge.example/snow');
     type('Link Label (optional)', 'Details');
     save();
-    expect(await screen.findByText('General preferences saved.')).toBeInTheDocument();
+    expect(await screen.findByText('General preferences saved.', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('General preferences saved.'));
     expect(sentBody('PUT', '/api/branding')).toEqual({
       city_title: 'Oakridge Village', city_timezone: 'America/Denver', office_address: '1 Town Sq', office_phone: '651-555-0100', home_heading: 'Hello', alert_enabled: true, alert_level: 'warning',
       alert_title: 'Snow', alert_message: 'No parking on Elm St.', alert_link_url: 'https://oakridge.example/snow', alert_link_label: 'Details',
     });
     expect(onBrandingChange).toHaveBeenCalledWith(expect.objectContaining({ cityTitle: 'Oakridge Village' }));
     save();
-    expect(await screen.findByText('No changes to save.')).toBeInTheDocument();
+    expect(await screen.findByText('No changes to save.', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('No changes to save.'));
     expect(writes()).toHaveLength(1);
   });
 
@@ -123,7 +129,7 @@ describe('saving general settings', () => {
     type(/^Contact \/ Directory URL/, 'https://oakridge.example/staff');
     type('Contact / Directory Label (optional)', 'Staff');
     save();
-    await screen.findByText('General preferences saved.');
+    await screen.findByText('General preferences saved.', onPage);
     expect(sentBody('PUT', '/api/branding')).toEqual({
       footer_text: 'Open 8 to 4', city_website_url: 'https://oakridge.example/', city_website_label: 'Main site',
       directory_url: 'https://oakridge.example/staff', directory_label: 'Staff',
@@ -136,7 +142,7 @@ describe('saving general settings', () => {
     fireEvent.click(screen.getByLabelText('Show urgent alert banner on Public Portal'));
     type('Alert Message', '');
     save();
-    await screen.findByText('General preferences saved.');
+    await screen.findByText('General preferences saved.', onPage);
     expect(sentBody('PUT', '/api/branding')).toEqual({ alert_enabled: false, alert_message: '' });
   });
 
@@ -146,7 +152,7 @@ describe('saving general settings', () => {
     save();
     expect(await screen.findByRole('alert')).toHaveTextContent('Main city website URL must start with http:// or https://');
     expect(screen.getByLabelText('Main City Website URL (optional)')).toHaveValue('ftp://oakridge.example/');
-    expect(screen.queryByText('General preferences saved.')).not.toBeInTheDocument();
+    expect(screen.queryByText('General preferences saved.', onPage)).not.toBeInTheDocument();
   });
 
   it('can be edited after a failed load is tried again', async () => {
@@ -169,7 +175,7 @@ describe('saving general settings', () => {
     expect(await screen.findByDisplayValue('Changed by the assistant')).toBeInTheDocument();
     expect(screen.getByLabelText(/^City Title/)).toHaveValue('Half typed');
     save();
-    await screen.findByText('General preferences saved.');
+    await screen.findByText('General preferences saved.', onPage);
     expect(sentBody('PUT', '/api/branding')).toEqual({ city_title: 'Half typed' });
   });
 });
@@ -182,7 +188,7 @@ describe('cards on the public home page', () => {
     fireEvent.click(screen.getByLabelText('Blog & Community Updates'));
     fireEvent.click(screen.getByLabelText('City Code'));
     save();
-    await screen.findByText('General preferences saved.');
+    await screen.findByText('General preferences saved.', onPage);
     expect(sentBody('PUT', '/api/branding')).toEqual({ home_hidden_cards: ['codification'] });
   });
 
@@ -192,7 +198,7 @@ describe('cards on the public home page', () => {
     const cards = screen.getAllByRole('checkbox');
     for (const card of cards) expect(card).not.toBeChecked();
     save();
-    await screen.findByText('General preferences saved.');
+    await screen.findByText('General preferences saved.', onPage);
     expect(sentBody('PUT', '/api/branding').home_hidden_cards).toHaveLength(cards.length);
     press('Check All');
     for (const card of cards) expect(card).toBeChecked();
@@ -217,7 +223,7 @@ describe('the colour theme', () => {
     expect(siteColour('--cd-bg')).toBe('#f4f7f4');
     expect(writes()).toEqual([]);
     save();
-    await screen.findByText('General preferences saved.');
+    await screen.findByText('General preferences saved.', onPage);
     expect(sentBody('PUT', '/api/branding')).toEqual({ theme_primary: '#2d4a2d', theme_secondary: '#3a6647', theme_tint: '#e8f0e8', theme_bg: '#f4f7f4' });
   });
 
@@ -242,7 +248,7 @@ describe('the colour theme', () => {
     fireEvent.change(text, { target: { value: '#dddddd' } });
     expect(siteColour('--cd-bg')).toBe('#dddddd');
     save();
-    await screen.findByText('General preferences saved.');
+    await screen.findByText('General preferences saved.', onPage);
     expect(sentBody('PUT', '/api/branding')).toEqual({ theme_bg: '#dddddd' });
   });
 
@@ -271,7 +277,8 @@ describe('the logo and banner', () => {
     expect(screen.queryByAltText(alt)).not.toBeInTheDocument();
     routes[`POST ${path}`] = { city_title: 'Oakridge', [flag]: true };
     fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
-    expect(await screen.findByText(uploaded)).toBeInTheDocument();
+    expect(await screen.findByText(uploaded, onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent(uploaded));
     expect(screen.getByAltText(alt).getAttribute('src')).toMatch(new RegExp(`^${path}\\?t=`));
     const sent = calls('POST', path).at(-1)[1].body.get('file');
     expect(sent.name).toBe('picture.png');
@@ -290,7 +297,8 @@ describe('the logo and banner', () => {
     expect(screen.getByAltText(alt)).toBeInTheDocument();
     routes[`DELETE ${path}`] = { city_title: 'Oakridge', [flag]: false };
     press(remove);
-    expect(await screen.findByText(removed)).toBeInTheDocument();
+    expect(await screen.findByText(removed, onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent(removed));
     expect(screen.queryByAltText(alt)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: remove })).not.toBeInTheDocument();
   });
@@ -306,7 +314,7 @@ describe('the logo and banner', () => {
     const onBrandingChange = vi.fn();
     await openPage({}, { 'POST /api/branding/logo': { city_title: 'Oakridge', has_city_logo: true } }, { onBrandingChange });
     fireEvent.drop(screen.getByText(/^Drag & drop a city logo/), { dataTransfer: { files: [picture()] } });
-    expect(await screen.findByText('City logo uploaded.')).toBeInTheDocument();
+    expect(await screen.findByText('City logo uploaded.', onPage)).toBeInTheDocument();
     expect(onBrandingChange).toHaveBeenCalledWith(expect.objectContaining({ cityTitle: 'Oakridge', hasLogo: true }));
   });
 });

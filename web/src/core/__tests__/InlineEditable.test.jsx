@@ -12,6 +12,22 @@ describe('InlineEditable', () => {
     expect(screen.getByRole('textbox', { name: 'Video timestamp for Budget' })).toBeTruthy();
   });
 
+  it('shows the typed words while they are saved, then announces "Saved"', async () => {
+    let finish;
+    const onSave = () => new Promise((resolve) => { finish = resolve; });
+    render(<InlineEditable value="Paving" title="Click to edit title" onSave={onSave} />);
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Paving on Elm St' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(screen.getByRole('button')).toHaveTextContent('Paving on Elm St');
+    const spoken = document.getElementById('cd-announcer-polite');
+    expect(spoken).not.toHaveTextContent('Saved');
+    finish();
+    await waitFor(() => expect(spoken).toHaveTextContent('Saved'));
+    // This value never changes, so the typed words were only standing in.
+    expect(screen.getByRole('button')).toHaveTextContent(/^Paving$/);
+  });
+
   it('opens again with what was typed when it cannot be saved', async () => {
     const onSave = vi.fn().mockRejectedValueOnce(new Error('The server is busy')).mockResolvedValueOnce(undefined);
     render(<InlineEditable value="Paving" title="Click to edit title" onSave={onSave} />);

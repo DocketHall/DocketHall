@@ -55,6 +55,10 @@ beforeEach(() => {
 
 afterEach(() => { vi.useRealTimers(); });
 
+// A success message is on the page and, a moment later, in the screen reader region too.
+const onPage = { ignore: 'script, style, [data-announcer] > *' };
+const spoken = () => document.getElementById('cd-announcer-polite');
+
 describe('agenda preferences', () => {
   it('sends only what changed and keeps an unreadable meeting time', async () => {
     routes['PUT /api/agendas/preferences'] = ({ body }) => ({ ...routes['GET /api/agendas/preferences'](), ...JSON.parse(body) });
@@ -62,7 +66,8 @@ describe('agenda preferences', () => {
     fireEvent.change(await screen.findByLabelText('City Name'), { target: { value: 'Newville' } });
     expect(screen.getByText(/half past six/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Preferences' }));
-    await screen.findByText('Preferences saved.');
+    await screen.findByText('Preferences saved.', onPage);
+    await waitFor(() => expect(spoken()).toHaveTextContent('Preferences saved.'));
     expect(sent('PUT')).toEqual([['/api/agendas/preferences', { city_name: 'Newville' }]]);
   });
 
@@ -130,7 +135,8 @@ describe('changing agenda settings', () => {
   it('sends nothing when nothing changed', async () => {
     await open('cover', 'Save Preferences');
     save();
-    expect(await screen.findByText('No changes to save.')).toBeInTheDocument();
+    expect(await screen.findByText('No changes to save.', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('No changes to save.'));
     expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([]);
   });
 
@@ -144,13 +150,15 @@ describe('changing agenda settings', () => {
     fill('Page Footer / Accessibility & Legal Disclosures', 'Ask for aids');
     fill('Open-Meeting Posting Notice Window (hours, 0 disables)', '0');
     save();
-    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
+    expect(await screen.findByText('Preferences saved.', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('Preferences saved.'));
     expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{
       include_item_cover_sheets: false, include_page_numbers: true, meeting_location: 'Library', meeting_time: '19:30',
       other_notes: 'Three minutes each', footer_disclosures: 'Ask for aids', posting_notice_hours: 0,
     }]);
     save();
-    expect(await screen.findByText('No changes to save.')).toBeInTheDocument();
+    expect(await screen.findByText('No changes to save.', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('No changes to save.'));
   });
 
   it('says that a final category publishes the agenda', async () => {
@@ -179,7 +187,8 @@ describe('changing agenda settings', () => {
     expect(screen.getByLabelText('Final: new category')).not.toBeChecked();
     expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([]);
     save();
-    await screen.findByText('Preferences saved.');
+    await screen.findByText('Preferences saved.', onPage);
+    await waitFor(() => expect(spoken()).toHaveTextContent('Preferences saved.'));
     expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{
       bodies: ['Town Council', 'Parks Board'],
       sections: ['New Business', 'Closed Session'],
@@ -204,7 +213,7 @@ describe('changing agenda settings', () => {
     save();
     expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
     expect(button('Remove Closed Session')).toBeInTheDocument();
-    expect(screen.queryByText('Preferences saved.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Preferences saved.', onPage)).not.toBeInTheDocument();
   });
 
   describe('meeting templates', () => {
@@ -274,7 +283,8 @@ describe('changing agenda settings', () => {
       expect(screen.getByLabelText('Name (required)')).toHaveValue('Road ordinance');
       table[`PATCH ${DOC_TEMPLATES}/2`] = ({ body }) => { docTemplates = [docTemplates[0], { ...docTemplates[1], ...JSON.parse(body) }]; return docTemplates[1]; };
       fireEvent.click(button('Save Template'));
-      expect(await screen.findByText('Saved "Road ordinance".')).toBeInTheDocument();
+      expect(await screen.findByText('Saved "Road ordinance".')).not.toHaveAttribute('role');
+      await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Saved "Road ordinance".'));
       expect(await screen.findByRole('button', { name: 'Edit Road ordinance' })).toBeInTheDocument();
       expect(sentBodies(mockApi, 'PATCH', `${DOC_TEMPLATES}/2`)[1]).toEqual({ name: 'Road ordinance', doc_kind: 'memo', description: '', body_template: 'BE IT ORDAINED' });
     });
@@ -300,6 +310,8 @@ describe('changing agenda settings', () => {
       table[`POST ${DOC_TEMPLATES}`] = () => { docTemplates = [...docTemplates, { ...docTemplates[1], id: 3, name: 'Budget' }]; return docTemplates[2]; };
       fireEvent.click(screen.getByText('Create Template'));
       expect(await screen.findByRole('button', { name: 'Edit Budget' })).toBeInTheDocument();
+      expect(screen.getByText('Created document template.', { selector: '.ok-msg' })).not.toHaveAttribute('role');
+      await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Created document template.'));
       expect(sentBodies(mockApi, 'POST', DOC_TEMPLATES)[1]).toEqual({ name: 'Budget', doc_kind: 'memo', body_template: 'To: Council' });
       expect(screen.getByLabelText('Template Name (required)')).toHaveValue('');
     });

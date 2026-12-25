@@ -62,6 +62,45 @@ VOICEOVER_APP_PORT=8123 e2e/voiceover/run-in-vm.sh specs/11    # some of them; d
 
 The top of the script says how to set it up. Never turn VoiceOver on for this on your own Mac.
 
+### A full run, from the start
+
+Commit your changes first. Then, from the repository's top folder, make a throwaway copy of DocketHall with a new, empty
+database. Never use a city's copy: the tests save records and change settings. These settings are unsafe for a real
+site, so the copy listens on `127.0.0.1` only.
+
+```bash
+docker build -t vo-api ./api && docker build --no-cache -t vo-web ./web   # a reused build looks older than your commit
+docker network create vo-net
+docker run -d --name vo-db --network vo-net --network-alias db \
+  -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword postgres:16-alpine
+until docker exec vo-db pg_isready -h 127.0.0.1 -U civicdesk; do sleep 1; done
+docker run -d --name vo-api --network vo-net --network-alias api -e APP_BASE_URL=http://localhost:8123 \
+  -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
+  -e STORAGE_BACKEND=local -e COOKIE_SECURE=false -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e ALLOW_DEV_ENCRYPTION_KEY=true \
+  -e RATE_LIMIT_ENABLED=false vo-api
+docker run -d --name vo-web --network vo-net -p 127.0.0.1:8123:8080 vo-web
+until curl -sf localhost:8123/api/health; do sleep 2; done
+
+# The sample data
+jar=$(mktemp)
+curl -sf -c "$jar" -H 'X-Requested-With: fetch' -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin"}' localhost:8123/api/login
+curl -sf -b "$jar" -H 'X-Requested-With: fetch' -X POST localhost:8123/api/backup/seed-demo
+docker exec -i vo-db psql -q -v ON_ERROR_STOP=1 -U civicdesk -d civicdesk < e2e/a11y/sample.sql
+
+VOICEOVER_APP_PORT=8123 e2e/voiceover/run-in-vm.sh    # every test
+```
+
+Do not run other test suites at the same time: on a Mac with 16 GB of memory, both can time out. The run saves
+`e2e/voiceover/results.json`. Commit it. When you have finished, remove the copy:
+
+```bash
+docker rm -fv vo-web vo-api vo-db && docker network rm vo-net
+```
+
+A test that makes up a server's answer with `page.route` needs `test.use({ serviceWorkers: 'block' })`. Without it,
+the app's service worker can send the real request, which is then saved.
+
 | File | What it holds |
 |---|---|
 | `listening.js` | The checks. Each problem names its criterion and says what was heard. |

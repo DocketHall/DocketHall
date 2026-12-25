@@ -364,7 +364,10 @@ export const TASKS = [
   { id: 'asked-once', as: 'staff', criteria: ['3.3.7'], run: askedOnce, faults: [{ criterion: '3.3.7', name: 'contact details not filled in', run: (page) => askedOnce(page, { blank: true }) }] },
 ];
 function hideTranscript(page) {
-  return page.addInitScript(() => setInterval(() => { for (const el of document.querySelectorAll('main *')) if (el.childElementCount === 0 && /The map on the screen/.test(el.textContent)) el.textContent = ''; }, 20));
+  // As soon as the page changes, not on a timer: the check could read the words before the timer ran.
+  return page.addInitScript(() => new MutationObserver(() => {
+    for (const el of document.querySelectorAll('main *')) if (el.childElementCount === 0 && /The map on the screen/.test(el.textContent)) el.textContent = '';
+  }).observe(document, { childList: true, subtree: true, characterData: true }));
 }
 
 /** Pages made up to be inconsistent, for `comparePages`. */

@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { cancelWaitingMessages } from '../core/announce.js';
+import { dropHeldFocus } from '../core/holdFocus.js';
 
 // A spoken message waits over a second after the focus moves (core/announce.js).
 configure({ asyncUtilTimeout: 3000 });
@@ -19,6 +20,7 @@ if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'func
 afterEach(() => {
   cleanup();
   cancelWaitingMessages();
+  dropHeldFocus();
   // Spoken lines stay on the page for a few seconds, outside what cleanup() removes.
   document.querySelectorAll('[id^="cd-announcer-"]').forEach((region) => region.replaceChildren());
 });

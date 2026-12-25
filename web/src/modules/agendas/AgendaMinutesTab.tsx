@@ -20,7 +20,6 @@ import { api } from '../../core/api.js';
 import LoadError from '../../core/LoadError.jsx';
 import { trimmed } from './rollCall.js';
 import { useRecordEdits } from '../../core/recordForm.js';
-import { announce } from '../../core/announce.js';
 import AttendanceCard from './minutes/AttendanceCard.jsx';
 import ItemMinutesCard from './minutes/ItemMinutesCard.jsx';
 import OrdinanceHistory from './minutes/OrdinanceHistory.jsx';
@@ -32,6 +31,7 @@ import type { FormEvent } from 'react';
 import type { FieldValues } from '../../core/formFields.js';
 import type { UserPayload } from '../../core/types.js';
 import type { Agenda, FormMessage, UpdateAgenda } from './types.js';
+import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 
 interface AgendaMinutesTabProps {
   me?: UserPayload | null;
@@ -55,6 +55,7 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
   const [rosterErr, setRosterErr] = useState('');
   const [generating, setGenerating] = useState(false);
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
+  useSpokenMessage(msg);
   const history = useOrdinanceHistory();
   const approval = useSendForApproval({ agenda, setMsg });
   const pdf = useMinutesPdf({ me, agenda, onAgendaUpdated, onReload, setMsg });
@@ -85,7 +86,6 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
       if (Object.keys(typed).length) await saveMeta(typed);
       onAgendaUpdated?.(await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' }));
       setMsg({ text: 'Auto-generated draft minutes from motions and roll-call votes.', isError: false });
-      announce('Draft minutes generated');
     } catch (err) {
       // What a failed request or upload throws is an Error.
       setMsg({ text: (err as Error).message, isError: true, error: err });
@@ -105,7 +105,6 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
     try {
       await saveMeta(changed);
       setMsg({ text: 'Saved.', isError: false });
-      announce('Attendance and notes saved');
     } catch (err) {
       // What a failed request or upload throws is an Error.
       setMsg({ text: (err as Error).message, isError: true, error: err });

@@ -18,7 +18,6 @@
 import { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
-import { announce } from '../../../core/announce.js';
 import { usePdfUpload } from '../../../core/usePdfUpload.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { useToast } from '../../../core/toast.jsx';
@@ -51,7 +50,6 @@ export default function useMinutesPdf({ me, agenda, onAgendaUpdated, onReload, s
         onAgendaUpdated?.({ ...agenda, ...data });
       }
       setMsg({ text: `Uploaded pre-made minutes PDF (${file.name}).`, isError: false });
-      announce('Minutes PDF uploaded');
       warnUploadCheck(check, file, showToast);
     } catch (err) {
       // What a failed request or upload throws is an Error.

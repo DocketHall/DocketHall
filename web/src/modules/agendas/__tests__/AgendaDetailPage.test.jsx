@@ -305,6 +305,8 @@ describe('running an agenda from its page', () => {
     fireEvent.click(button('June Meeting. Click to edit meeting name'));
     fill('Meeting name', 'Special Meeting');
     fireEvent.keyDown(screen.getByLabelText('Meeting name'), { key: 'Enter' });
+    // The typed words show while saving. "Saved" comes once the server's answer is in.
+    await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Saved'));
     expect(await screen.findByRole('button', { name: 'Special Meeting. Click to edit meeting name' })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ title: 'Special Meeting' }]);
   });
@@ -549,6 +551,7 @@ describe('running an agenda from its page', () => {
       await open();
       fireEvent.click(button('Save Details'));
       expect(await screen.findByText('No changes to save.')).toBeInTheDocument();
+      await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('No changes to save'));
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([]);
     });
 
@@ -559,6 +562,7 @@ describe('running an agenda from its page', () => {
       fill(URL, ' https://example.org/june ');
       fireEvent.click(button('Save Details'));
       expect(await screen.findByText('Saved.')).toBeInTheDocument();
+      await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Meeting details saved'));
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{
         body: 'Planning Board', media_url: 'https://example.org/june', media_type: 'video', media_captions_confirmed: false,
       }]);

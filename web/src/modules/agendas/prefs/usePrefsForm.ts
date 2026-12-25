@@ -17,7 +17,6 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { api, toTimeInputValue } from '../../../core/api.js';
-import { announce } from '../../../core/announce.js';
 import type { FormEvent } from 'react';
 import type { AgendaCategory, AgendaPreferences, FormMessage } from '../types.js';
 
@@ -120,7 +119,6 @@ export default function usePrefsForm() {
     try {
       fillForm(await api('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed) }));
       setMsg({ text: 'Preferences saved.', isError: false });
-      announce('Preferences saved');
     } catch (err) {
       // What a failed request or upload throws is an Error.
       setMsg({ text: (err as Error).message, isError: true, error: err });

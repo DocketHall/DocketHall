@@ -17,7 +17,6 @@
 
 import { useState } from 'react';
 import { api, formatDateOnly } from '../../../core/api.js';
-import { announce } from '../../../core/announce.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import type { FormEvent } from 'react';
 import type { Agenda, AgendaSummary, FormMessage } from '../types.js';
@@ -91,7 +90,6 @@ export default function useSendForApproval({ agenda, setMsg }: SendSource) {
       setSendModalOpen(false);
       setSentTargetInfo(res);
       setMsg({ text: `Added "${res.item_title}" to "${res.target_agenda_title}".`, isError: false });
-      announce(`Added ${res.item_title} to ${res.target_agenda_title}`);
     } catch (err) {
       setSendErr((err as Error).message ? err as Error : 'Failed to send minutes to agenda');
     } finally {
