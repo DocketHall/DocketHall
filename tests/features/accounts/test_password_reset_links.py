@@ -139,3 +139,15 @@ def test_no_link_is_sent_for_a_site_address_the_visitor_made_up(api_client, sent
     password_routes.request_password_reset(password_routes.PasswordResetRequestIn(identifier=user["username"]), request_to(**headers))
     registration.register(registration.RegisterIn(first_name="Pat", email="new@example.com", password=NEW), Response(), request_to(**headers))
     assert not sent_emails
+
+
+def test_an_account_without_an_email_is_sent_nothing(api_client, sent_emails):
+    user = make_user(email="")
+    ask(user["username"])
+    assert sent_emails == []
+    assert sql("SELECT count(*) FROM password_reset_tokens WHERE user_id = %s", user["id"])[0] == 0
+
+
+def test_a_password_that_is_too_short_is_named_before_the_link_is_looked_at(api_client):
+    refused = use("no-such-link", "Short7!")
+    assert (refused.status_code, refused.json()["detail"]) == (400, "New password must be at least 8 characters")

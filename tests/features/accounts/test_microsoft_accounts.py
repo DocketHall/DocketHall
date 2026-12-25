@@ -20,6 +20,7 @@ import base64
 import hashlib
 import io
 import json
+import re
 import time
 import urllib.request
 from urllib.parse import parse_qs, urlsplit
@@ -379,3 +380,39 @@ def test_an_account_is_not_made_when_no_username_is_free(creating, anon_client, 
     monkeypatch.setattr(sso, "is_reserved_platform_username", lambda _name: True)
     refused(anon_client, creating.sign_in(anon_client, email="pat@example.com"), 409, "unique username")
     assert sql("SELECT count(*) FROM users WHERE LOWER(email) = %s", "pat@example.com")[0] == 0
+
+
+def test_turning_microsoft_sign_in_on_needs_a_client_id(admin_client):
+    res = admin_client.put("/api/integrations/o365", json={"enabled": True, "tenant_id": TENANT, "client_id": " ", "client_secret": "s"})
+    assert res.status_code == 400 and "Client ID" in res.json()["detail"]
+
+
+def test_a_linked_account_of_any_organization_still_needs_a_verified_email(admin_client, microsoft, anon_client):
+    make_user("admin_staff", sso_subject=f"{TENANT}:oid-1")
+    turn_on(admin_client, tenant_id="common")
+    refused(anon_client, microsoft.sign_in(anon_client, email="pat@example.com", xms_edov=False), 403, "Verified email claim")
+
+
+def test_after_ten_taken_usernames_a_random_one_is_made(creating, anon_client):
+    for name in ["pat", *(f"pat_{n}" for n in range(1, 10))]:
+        make_user(username=name)
+    creating.sign_in(anon_client, email="pat@example.com")
+    assert re.fullmatch(r"pat_[0-9a-f]{8}", signed_in_as(anon_client))
+
+
+@pytest.mark.parametrize(("password_just_typed", "answer"), [(True, 200), (False, 403)])
+def test_a_microsoft_sign_in_counts_as_confirmation_only_if_the_password_was_just_typed(
+    linking, anon_client, password_just_typed, answer
+):
+    user = make_user("admin", email_verified=True)
+    claims = {"auth_time": int(time.time())} if password_just_typed else {}
+    linking.sign_in(anon_client, email=user["email"], **claims)
+    assert signed_in_as(anon_client) == user["username"]
+    assert anon_client.put("/api/backup/policy", json={}).status_code == answer
+
+
+def test_signing_in_with_microsoft_is_noted_on_that_account_only(linking, anon_client):
+    other, user = make_user("admin_staff"), make_user("admin_staff", email_verified=True)
+    linking.sign_in(anon_client, email=user["email"])
+    assert user_field(user["id"], "last_login_at") is not None
+    assert user_field(other["id"], "last_login_at") is None
