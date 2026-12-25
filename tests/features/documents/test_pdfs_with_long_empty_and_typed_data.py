@@ -244,3 +244,40 @@ def test_a_long_tax_roll_is_printed_in_parts(admin_client, monkeypatch):
     assert "Part 2 of 2: accounts 3 to 3 of 3, totaling $10.00." in said
     assert "Accounts: 3" in said and "A-3" in said and "A-1" not in said
     assert admin_client.get("/api/utilities/tax-certification.pdf?part=3").status_code == 404
+
+
+def test_the_lines_typed_in_a_spreadsheet_cell_and_a_code_summary_are_kept():
+    from app.modules.agendas.agenda_pdf.doc_renderers import render_csv_body_html
+    from app.modules.codification.code_pdfs import build_full_code_pdf
+
+    assert "<td>12 Elm St<br/>Unit 4</td>" in render_csv_body_html(b'Name,Address\nPat,"12 Elm St\nUnit 4"\n')
+    section = {"id": 1, "section_number": "1", "title": "Signs", "summary": "Two kinds:\n- wall\n- yard", "body": "Text."}
+    chapter = {"id": 1, "code_prefix": "Ch. 9", "title": "Signs", "description": "", "sections": [section]}
+    assert _tags(build_full_code_pdf("Oakridge", [chapter], {}, "", lambda _: None)).count("LBody") == 2  # the two bullets; the contents are tagged as contents
+
+
+def test_a_wide_word_table_is_printed_in_parts_that_each_name_their_rows():
+    from app.modules.agendas.agenda_pdf.office_html import table_html
+
+    def cell(text, **spans):
+        return {"html": text, "colspan": 1, "rowspan": 1, **spans}
+
+    rows = [
+        [cell("Use", rowspan=2), cell("Zones", colspan=13)],
+        [cell(f"Z{n}") for n in range(1, 14)],
+        [cell("Shop"), *(cell("P") for _ in range(13))],
+    ]
+    html = table_html(rows, 2)
+    assert html.count("<table") == 3
+    assert html.count('<th scope="row">Shop</th>') == 3
+    assert "<caption>Columns 8 to 13 of 14</caption>" in html
+    assert html.count('colspan="6">Zones') == 2 and '<th scope="col">Zones</th>' in html
+
+
+def test_the_inspection_summary_says_when_the_read_limit_cut_it_short(admin_client, applicant_client, monkeypatch):
+    from app.modules.permits import reports
+
+    permit_with_status(admin_client, applicant_client, "issued")
+    monkeypatch.setattr(reports, "_MOST_INSPECTION_PERMITS", 1)
+    res = admin_client.get("/api/permits/reports/inspector.pdf?inspector=nobody-by-this-name")
+    assert "it reached that limit" in _words(res.content)

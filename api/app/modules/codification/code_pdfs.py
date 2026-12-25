@@ -29,6 +29,7 @@ from fastapi import HTTPException, Request
 from ...db import pool
 from ...env import settings as env_settings
 from ...mail import get_app_base_url
+from ...pdf.lists import typed_html
 from ...pdf.separate_process import page_counts
 from ...pdf.ua import divider, esc, render_pdf_ua
 from ...registry import is_public_card_enabled
@@ -120,10 +121,11 @@ def _append_pdf_toc_and_html(
                 _adopted_html(sec.get("ordinance_ref"), sec.get("effective_date"))
             )
         if sec.get("summary"):
-            body_parts.append(f"<p><strong>Summary:</strong> {esc(sec['summary'])}</p>")
+            body_parts.append(typed_html(sec["summary"], label="Summary"))
         body_txt = (sec.get("body") or "").strip()
         obj_key = sec_keys.get(sec["id"], "")
         has_children = bool(sec.get("children"))
+        size.where = label
         if body_txt:
             body_parts.extend(code_body_html(body_txt, size))
         elif obj_key:
@@ -162,7 +164,7 @@ def build_full_code_pdf(
             toc_parts.append(f'<li><a href="#ch-{ch["id"]}">{esc(label)}</a><span class="toc-page" data-to="#ch-{ch["id"]}"></span>')
             body_parts.append(f'<section class="page-break"><h1 id="ch-{ch["id"]}">{esc(label)}</h1>')
             if ch.get("description"):
-                body_parts.append(f"<p>{esc(ch['description'])}</p>")
+                body_parts.append(typed_html(ch["description"]))
             if ch.get("sections"):
                 _append_pdf_toc_and_html(
                     ch["sections"], 0, toc_parts, body_parts, sec_keys, base_url, linked_pages, size
@@ -172,6 +174,12 @@ def build_full_code_pdf(
             body_parts.append("</section>")
             toc_parts.append("</li>")
         toc_parts.append("</ul>")
+    if size.left_out:  # said before the contents, so that nobody takes the book for the whole code
+        website = f" at {esc(base_url)}" if base_url else ""
+        toc_parts.insert(1, (
+            "<p><strong>This PDF does not hold the whole City Code. Some tables are too large to print, in "
+            f"{esc('; '.join(size.left_out))}.</strong> Read them on the city website{website}.</p>"
+        ))
 
     return render_pdf_ua(
         heading_title,

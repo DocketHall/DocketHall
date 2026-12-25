@@ -44,6 +44,7 @@ _MAX_PPTX_SLIDES = 150
 _MAX_SPREADSHEET_SHEETS = 10
 _MAX_TABLE_ROWS = 1000
 _MAX_CELL_CHARS = 1000
+_MAX_CELL_LINES = 20  # past this the rest of a cell runs on as one line
 _MAX_TABLE_COLS = 60
 _MAX_TABLE_CELLS = 10_000  # per table, and per Word or PowerPoint file
 _MAX_WORKBOOK_CELLS = 20_000  # in all its sheets: a cell takes about 20 KB of memory to typeset
@@ -304,6 +305,14 @@ def render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
+def _cell_html(text: str) -> str:
+    """The text of a spreadsheet cell, keeping the lines typed in it."""
+    lines = text.strip().splitlines()
+    if len(lines) > _MAX_CELL_LINES:
+        lines[_MAX_CELL_LINES - 1:] = [" ".join(lines[_MAX_CELL_LINES - 1:])]
+    return "<br/>".join(escape_html(line) for line in lines)
+
+
 def _header_row_index(rows: list[list[str]]) -> int:
     """Skip report titles above a table: the header is the first row with most of its cells filled."""
     counts = [sum(1 for c in r if c.strip()) for r in rows[:20]]
@@ -325,7 +334,7 @@ def _render_table_html(
     max_cols = max(i + 1 for r in trimmed for i, c in enumerate(r) if c.strip())
     cells = [r[:max_cols] + [""] * max(0, max_cols - len(r)) for r in trimmed]
     start = _header_row_index(cells)
-    parts = [f"<p>{escape_html(' '.join(c for c in r if c.strip()))}</p>" for r in cells[:start]]
+    parts = [f"<p>{_cell_html(' '.join(c for c in r if c.strip()))}</p>" for r in cells[:start]]
     header, body = cells[start], cells[start + 1:]
     if max_cols <= _COLS_PER_TABLE:
         groups = [list(range(max_cols))]
@@ -334,17 +343,17 @@ def _render_table_html(
         groups = [[0, *range(i, min(i + step, max_cols))] for i in range(1, max_cols, step)]
     if not body:  # names over nothing would make an empty table
         names = ", ".join(c for c in header if c.strip())
-        parts.append(f"<p>{escape_html(names)}</p><p>(No rows are shown under these column names.)</p>")
+        parts.append(f"<p>{_cell_html(names)}</p><p>(No rows are shown under these column names.)</p>")
         groups = []
     for columns in groups:
         caption = (
             f"<caption>Columns {columns[1] + 1} to {columns[-1] + 1} of {max_cols}</caption>"
             if len(groups) > 1 else ""
         )
-        thead = "".join(f'<th scope="col">{escape_html(header[i])}</th>' for i in columns)
+        thead = "".join(f'<th scope="col">{_cell_html(header[i])}</th>' for i in columns)
         # A split table repeats the first column so that each part's rows have a name
         tbody = "".join("<tr>" + "".join(
-            f'<th scope="row">{escape_html(row[i])}</th>' if i == 0 and len(groups) > 1 else f"<td>{escape_html(row[i])}</td>"
+            f'<th scope="row">{_cell_html(row[i])}</th>' if i == 0 and len(groups) > 1 else f"<td>{_cell_html(row[i])}</td>"
             for i in columns) + "</tr>" for row in body)
         parts.append(
             f'<table class="att-table">{caption}<thead><tr>{thead}</tr></thead>'

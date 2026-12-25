@@ -33,6 +33,8 @@ MAX_TABLE_CELLS = 100_000  # in all the tables of one section
 # For one PDF, however many sections are in it. Pictures count towards its size too.
 MAX_DOCUMENT_CHARS = 100_000_000
 MAX_DOCUMENT_PICTURES = 1000
+# Each takes about 26 KB of memory to typeset, and the whole API has 1.5 GB. Tables past this are named, not printed.
+MAX_DOCUMENT_TABLE_CELLS = 30_000
 MAX_PICTURE_SECONDS = 120
 # A table with more columns than this is printed in parts.
 _COLUMNS_ON_A_PAGE = 10
@@ -153,6 +155,30 @@ class PrintedSize:
         self._pictures = 0
         self._picture_seconds = 0.0
         self._drawn: dict[tuple[str, str], str] = {}
+        self._cells = 0
+        self.where = ""  # the section being printed, when the PDF has more than one
+        self.left_out: dict[str, None] = {}  # the sections with a table that is not printed, in order
+
+    def table_note(self, lines: list[str], i: int) -> tuple[str, int] | None:
+        """None when the table at line ``i`` fits. Otherwise what to print in its place, and the line after it."""
+        heading = lines[i].strip()
+        columns = len(_split_md_table_row(heading))
+        end = _table_end(lines, i)
+        # A table printed in parts repeats its first column in each.
+        repeats = (columns - 2) // (_COLUMNS_PER_PART - 1) if columns > _COLUMNS_ON_A_PAGE else 0
+        cells = (columns + repeats) * (end - i - 1)
+        if columns <= MAX_TABLE_COLUMNS and self._cells + cells <= MAX_DOCUMENT_TABLE_CELLS:
+            self._cells += cells
+            return None
+        if self.where:
+            self.left_out[self.where] = None
+        logger.warning("Table left out of a City Code PDF: %d columns, %d cells", columns, cells)
+        note = (
+            f'<p><strong>Table not printed here, because it would make this PDF too big: the table that starts "'
+            f'{esc(heading[:60])}", with {columns:,} columns and {end - i - 2:,} rows.</strong> '
+            "Read it in the City Code on the city website.</p>"
+        )
+        return note, end
 
     def add(self, chars: int) -> None:
         self._chars += chars
@@ -190,6 +216,14 @@ def _too_big(why: str) -> RenderFailed:
     return RenderFailed(f"The document is too big to print: {why}")
 
 
+def _table_end(lines: list[str], i: int) -> int:
+    """The line after the table whose heading row is line ``i``."""
+    i += 2
+    while i < len(lines) and "|" in lines[i]:
+        i += 1
+    return i
+
+
 def _table_html(lines: list[str], i: int) -> tuple[str, int]:
     """The table whose heading row is line ``i``, and the line after it. Rows are as wide as the heading."""
     headers = _split_md_table_row(lines[i])
@@ -223,8 +257,6 @@ def _figure_html(url: str, alt: str) -> str:
 
 def code_body_html(body: str | None, size: PrintedSize | None = None) -> list[str]:
     """The text as HTML. Pass the same ``size`` for every section of one PDF."""
-    if problem := table_problem(body):  # saved before there was a limit
-        raise _too_big(problem)
     size = size or PrintedSize()
     out = _Pieces(size)
     lists = NestedLists(out)  # outline paragraphs; the legal numbering stays as typed
@@ -238,7 +270,7 @@ def code_body_html(body: str | None, size: PrintedSize | None = None) -> list[st
             continue
         if _starts_table(lines, i):
             lists.close()
-            table, i = _table_html(lines, i)
+            table, i = size.table_note(lines, i) or _table_html(lines, i)
             out.append(table)
             continue
         i += 1

@@ -813,13 +813,17 @@ def export_assessor_report_pdf(
     )
 
 
+_MOST_INSPECTION_PERMITS = 10_000  # the query below reads no more
+
+
 def _build_inspector_rows(  # noqa: C901
     conn: Conn,
     inspector: str,
     status: str,
     start_date: date | None,
     end_date: date | None,
-) -> list[dict]:
+) -> tuple[list[dict], bool]:
+    """The rows, and whether the read limit was reached, which the inspector filter would otherwise hide."""
     tz = city_timezone(conn)
     local_date = sql.SQL("(COALESCE(p.issued_at, p.created_at) AT TIME ZONE {})::date").format(sql.Literal(tz.key))
     insp_filter = inspector.strip()
@@ -888,7 +892,7 @@ def _build_inspector_rows(  # noqa: C901
             "latest_note": r["review_notes"] or "",
             "status": r["status"] or "",
         })
-    return out
+    return out, len(rows) >= _MOST_INSPECTION_PERMITS
 
 
 @router.get("/reports/inspector")
@@ -902,7 +906,7 @@ def get_inspector_report(
     sd = parse_optional_date(start_date, _BAD_DATE)
     ed = parse_optional_date(end_date, _BAD_DATE)
     with pool.connection() as conn:
-        rows = _build_inspector_rows(conn, inspector, status, sd, ed)
+        rows, _cut = _build_inspector_rows(conn, inspector, status, sd, ed)
     return {"rows": rows, "count": len(rows)}
 
 
@@ -917,7 +921,7 @@ def export_inspector_report_csv(
     sd = parse_optional_date(start_date, _BAD_DATE)
     ed = parse_optional_date(end_date, _BAD_DATE)
     with pool.connection() as conn:
-        rows = _build_inspector_rows(conn, inspector, status, sd, ed)
+        rows, _cut = _build_inspector_rows(conn, inspector, status, sd, ed)
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow([
@@ -966,7 +970,7 @@ def export_inspector_report_pdf(
     sd = parse_optional_date(start_date, _BAD_DATE)
     ed = parse_optional_date(end_date, _BAD_DATE)
     with pool.connection() as conn:
-        rows = _build_inspector_rows(conn, inspector, status, sd, ed)
+        rows, cut = _build_inspector_rows(conn, inspector, status, sd, ed)
     subtitle = f"Inspector: {inspector or 'All'} · Filter: {status} · Total: {len(rows)} (grouped by status & street)"
     pdf_bytes = render_landscape_table_pdf(
         "Active Building Inspection Summary",
@@ -980,6 +984,7 @@ def export_inspector_report_pdf(
             ]
             for r in rows
         ],
+        read_limit_reached=cut,
     )
     return Response(
         content=pdf_bytes,

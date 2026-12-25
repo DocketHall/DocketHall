@@ -170,7 +170,7 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
     if section:
         code_html = (
             f"<h2>Cited City Code — § {esc(section['section_number'])} {esc(section['title'])}</h2>"
-            f"<p>{esc(section['summary'] or 'See official Municipal Code for full section text.')}</p>"
+            f"{typed_html(section['summary'] or 'See official Municipal Code for full section text.')}"
         )
     action = c["nov_required_action"] or "Bring property into full compliance with the cited municipal code section prior to the reinspection date."
     body = (
