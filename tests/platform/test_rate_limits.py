@@ -534,3 +534,41 @@ class RateLimitsTests(unittest.TestCase):
             rate_limit.match_rate_limit_rule("PUT", "/api/my-account/profile"),
             ("/api/my-account/profile", 10, 300),
         )
+
+
+@pytest.mark.parametrize(("peer", "counted_as"), [
+    ("127.0.0.1", "198.51.100.7"), ("::1", "198.51.100.7"), ("203.0.113.9", "203.0.113.9"),
+])
+def test_with_no_proxies_listed_only_one_on_this_machine_is_believed(monkeypatch, peer, counted_as):
+    monkeypatch.delenv("TRUSTED_PROXIES", raising=False)
+    request = SimpleNamespace(client=SimpleNamespace(host=peer), headers={"x-forwarded-for": "198.51.100.7"})
+    assert rate_limit.get_client_ip(request) == counted_as
+
+
+def test_a_request_from_no_known_address_is_still_counted():
+    assert rate_limit.get_client_ip(SimpleNamespace(client=None, headers={})) == "unknown"
+
+
+def test_a_limit_says_how_many_requests_are_left():
+    limiter = rate_limit.SlidingWindowLimiter()
+    assert [limiter.check("lookups", "198.51.100.1", 3, 60)[1] for _ in range(4)] == [2, 1, 0, 0]
+
+
+def test_a_lockout_is_told_the_seconds_that_are_left(monkeypatch):
+    clock = SimpleNamespace(now=10_000.0, time=lambda: clock.now, monotonic=lambda: clock.now)
+    monkeypatch.setattr(rate_limit, "time", clock)
+    tracker = LoginAttemptTracker(max_failures=1, lockout_sec=300)
+    tracker.record_failure("pat", "198.51.100.1")
+    clock.now += 100
+    assert tracker.is_locked("pat", "198.51.100.1") == 201
+
+
+def test_with_shared_limits_each_address_of_the_app_is_counted_by_itself(shared_clock):
+    for rule in ("lookups", "uploads"):
+        assert rate_limit.rate_limiter.check(rule, "198.51.100.1", 1, 60)[0] is True, rule
+
+
+def test_with_shared_limits_one_persons_mistakes_are_not_counted_against_another(shared_clock):
+    tracker = LoginAttemptTracker(max_failures=2)
+    assert tracker.record_failure("pat", "198.51.100.1") == 0
+    assert tracker.record_failure("sam", "198.51.100.2") == 0

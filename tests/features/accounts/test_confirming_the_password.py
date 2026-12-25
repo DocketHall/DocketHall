@@ -120,3 +120,23 @@ def test_setting_up_two_factor_does_not_undo_turning_it_on_a_moment_earlier(api_
     [res] = while_changing("UPDATE users SET totp_enabled = TRUE WHERE id = %s", (user["id"],), lambda: client.post("/api/auth/totp/setup"))
     assert res.status_code == 409
     assert user_field(user["id"], "totp_enabled") is True
+
+
+def test_turning_on_two_factor_changes_only_ones_own_account(api_client):
+    from app.auth import two_factor as auth_two_factor
+
+    other, user = make_user("admin"), make_user("admin")
+    client = sign_in(user["username"])
+    secret = ok(client.post("/api/auth/totp/setup"))["secret"]
+    code = auth_two_factor._totp_code(secret, int(time.time()) // 30)
+    ok(client.post("/api/auth/totp/enable", json={"code": code, "password": PASSWORD}))
+    assert user_field(user["id"], "totp_enabled") is True
+    assert user_field(other["id"], "totp_enabled") is False
+
+
+@pytest.mark.parametrize("secret", ["GEZDGNBVGY3TQOJQGEZDGNBVGY", "gezdgnbvgy3tqojqgezdgnbvgy======"])
+def test_a_secret_shown_without_its_padding_gives_the_same_codes(secret):
+    """A 16-byte secret, which authenticator apps and server settings often hold without the trailing "="."""
+    from app.auth import two_factor as auth_two_factor
+
+    assert auth_two_factor._totp_code(secret, 1) == "970934"

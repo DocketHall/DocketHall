@@ -217,6 +217,9 @@ class MicrosoftSignInTests(unittest.TestCase):
             "",
             "https://evil.example/phish",
             "//evil.example/phish",
+            "///app",  # a browser reads this as another site named "app"
+            "/app/..\\..\\api/me",  # and each backslash as "/"
+            "/app/..%5C..%5Capi/me",
             "/\\evil.example",
             "/%5cevil.example",
             "/%5Cevil.example",

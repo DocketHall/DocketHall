@@ -158,3 +158,19 @@ def test_an_administrators_password_is_not_reset_by_another(admin_client):
     assert admin_client.post(f"/api/users/{other['id']}/reset-password").status_code == 403
     assert user_field(other["id"], "password_hash") == other["password_hash"]
     assert admin_client.post("/api/users/99999999/reset-password").status_code == 404
+
+
+def test_an_administrator_may_edit_but_not_disable_their_own_account(admin_client):
+    me = {"id": ok(admin_client.get("/api/me"))["id"]}
+    make_user("admin")  # so that they are not the last one
+    assert ok(edit(admin_client, me, title="Clerk"))["title"] == "Clerk"
+    refused = edit(admin_client, me, is_active=False)
+    assert refused.status_code == 400 and "your own account" in refused.json()["detail"]
+    assert user_field(me["id"], "is_active") is True
+
+
+def test_nobody_is_given_every_permission_by_name(admin_client):
+    """"*" stands for everything an administrator may do, and is no permission to hand out."""
+    user = make_user("admin_staff")
+    for res in (new_account(admin_client, permissions=["*"]), edit(admin_client, user, permissions=["*"])):
+        assert res.status_code == 400 and "Invalid permission" in res.json()["detail"]

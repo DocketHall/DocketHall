@@ -21,6 +21,7 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
+import pytest
 from app.auth import passwords as auth_passwords
 from app import users
 from fastapi import HTTPException
@@ -141,3 +142,11 @@ class PasswordsTests(unittest.TestCase):
 
 def test_stored_passwords_use_the_full_work_factor(production_password_rounds):
     assert production_password_rounds >= 600_000
+
+
+def test_a_password_may_be_1024_characters_and_no_longer():
+    longest = "x" * 1024
+    assert auth_passwords.verify_password(longest, auth_passwords.hash_password(longest))
+    with pytest.raises(HTTPException) as refused:
+        auth_passwords.hash_password(longest + "x")
+    assert refused.value.status_code == 400

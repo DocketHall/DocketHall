@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from tests.support.accounts import PASSWORD, browser, make_user, sign_in
+from tests.support.accounts import PASSWORD, browser, make_user, sign_in, while_changing
 from tests.support.payments import ok, sql
 
 MINUTE = timedelta(minutes=1)
@@ -236,3 +236,62 @@ def test_a_code_works_for_half_a_minute_either_side(api_client, monkeypatch, sec
     monkeypatch.setattr(two_factor, "datetime", Clock)
     res = browser().post("/api/login", json={"username": user["username"], "password": PASSWORD, "totp_code": code})
     assert res.status_code == (200 if accepted else 401), res.text
+
+
+# ------------------------------------------------------------------ used, ended and outdated
+
+
+def test_a_session_that_ends_while_it_is_being_extended_stays_ended(resident):
+    user, client = resident
+    [res] = while_changing(
+        "UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE user_id = %s", (user["id"],),
+        lambda: client.post("/api/session/extend"),
+    )
+    assert (res.status_code, res.json()["detail"]) == (401, "Session expired")
+
+
+def test_signing_out_ends_only_this_session(resident):
+    user, here = resident
+    elsewhere, neighbor = sign_in(user["username"]), sign_in(make_user()["username"])
+    ok(here.post("/api/logout"))
+    assert here.get("/api/me").status_code == 401
+    ok(elsewhere.get("/api/me"))
+    ok(neighbor.get("/api/me"))
+
+
+@pytest.mark.parametrize("kind", ["password_reset", "verification"])
+def test_an_emailed_link_is_used_up_once_and_never_after_its_end(api_client, kind):
+    from app.auth import session_queries
+    from app.db import pool
+
+    table, claim = {
+        "password_reset": ("password_reset_tokens", session_queries.claim_reset_token),
+        "verification": ("email_verification_tokens", session_queries.claim_verification_token),
+    }[kind]
+    user = make_user()
+    for token_hash, lasts in (("open", timedelta(hours=1)), ("ended", -MINUTE)):
+        sql(f"INSERT INTO {table} (token_hash, user_id, email, expires_at) VALUES (%s, %s, %s, now() + %s)",
+            token_hash, user["id"], user["email"], lasts)
+    with pool.connection() as conn:
+        assert [claim(conn, t) for t in ("ended", "open", "open")] == [False, True, False]
+
+
+def change_address(user_id):
+    """As when it is changed just as the link is opened, so the link has not been removed."""
+    sql("UPDATE users SET email = 'moved@example.com' WHERE id = %s", user_id)
+
+
+def test_a_verification_link_does_not_confirm_an_address_it_was_not_sent_to(newcomer):
+    client, user_id, token = newcomer
+    change_address(user_id)
+    refused = verify(client, token)
+    assert refused.status_code == 400 and "address has changed" in refused.json()["detail"]
+    assert not is_verified(client)
+
+
+def test_a_used_verification_link_is_called_invalid_even_after_the_address_changes(newcomer):
+    client, user_id, token = newcomer
+    ok(verify(client, token))
+    change_address(user_id)
+    refused = verify(client, token)
+    assert refused.status_code == 400 and "Invalid or expired" in refused.json()["detail"]

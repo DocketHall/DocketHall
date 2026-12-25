@@ -21,7 +21,7 @@ import time
 
 import pytest
 
-from tests.support.accounts import browser
+from tests.support.accounts import browser, make_user, sign_in
 from tests.support.payments import ok
 
 SECRET = base64.b32encode(b"a-support-secret-key").decode()
@@ -110,3 +110,29 @@ def test_codes_cannot_be_guessed_from_many_addresses(managed, second_factor, loc
         assert log_in(managed, totp_code="000000").status_code in (401, 429)
     monkeypatch.setattr(lockouts, "get_client_ip", lambda request: "192.0.2.1")
     assert log_in(managed, totp_code=code()).status_code == 429
+
+
+def test_other_people_still_sign_in_where_there_is_a_support_account(api_client, support_account):
+    user = make_user()
+    assert ok(sign_in(user["username"]).get("/api/me"))["username"] == user["username"]
+
+
+def test_a_support_session_token_with_anything_added_or_taken_away_is_refused(api_client, support_account):
+    from app.auth import platform_support
+
+    token = platform_support.issue_platform_token()
+    assert platform_support.verify_platform_token(token) is True
+    for changed in (f"{token}.x", token.rsplit(".", 1)[0], "ps.default", "ps."):
+        assert platform_support.verify_platform_token(changed) is False, changed
+
+
+def test_wrong_guesses_at_the_support_password_count_for_every_city(support_account):
+    from app.rate_limit import LoginAttemptTracker
+    from app.tenancy import tenant_context
+
+    tracker = LoginAttemptTracker(account_max_failures=3)
+    with tenant_context("oakridge", "tenant_oakridge"):
+        for n in range(3):
+            tracker.record_failure(support_account["username"], f"198.51.100.{n}")
+    with tenant_context("elmwood", "tenant_elmwood"):
+        assert tracker.is_locked(support_account["username"], "203.0.113.9") > 0

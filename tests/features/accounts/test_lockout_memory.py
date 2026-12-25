@@ -25,7 +25,7 @@ def test_request_counts_are_bounded():
     limiter = SlidingWindowLimiter()
     for i in range(LIMIT + 20):
         limiter.check("rule", f"client-{i}", 5, 60)
-    assert len(limiter._hits) <= LIMIT
+    assert len(limiter._hits) == LIMIT, "Only as many are forgotten as must be"
 
 
 def test_failed_sign_in_counts_are_bounded():
@@ -34,4 +34,4 @@ def test_failed_sign_in_counts_are_bounded():
     tracker = LoginAttemptTracker()
     for i in range(LIMIT + 20):
         tracker.record_failure(f"name-{i}", "203.0.113.5")
-    assert len(tracker._failures) <= LIMIT and len(tracker._account_failures) <= LIMIT
+    assert len(tracker._failures) == LIMIT and len(tracker._account_failures) == LIMIT, "A flood must not wipe every count"
