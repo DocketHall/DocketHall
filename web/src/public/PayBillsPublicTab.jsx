@@ -205,12 +205,12 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
 
   return (
     <div className="card">
-      <p className="muted cod-first">
+      <p className="muted flush-top">
         Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.
       </p>
-      {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg cod-block" role="status">{payMsg}</div>}
-      {payErr && <div className="error-msg cod-block" role="alert">{payErr}</div>}
-      <form onSubmit={lookup} className="form-stack cod-block-lg">
+      {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg gap-below" role="status">{payMsg}</div>}
+      {payErr && <div className="error-msg gap-below" role="alert">{payErr}</div>}
+      <form onSubmit={lookup} className="form-stack gap-below">
         <div className="field-row">
           <Field label="Account # or Reference / Citation #" hint="Printed on your bill or citation." required>
             <input name="q" maxLength={64} value={query} onChange={(e) => setQuery(e.target.value)} />

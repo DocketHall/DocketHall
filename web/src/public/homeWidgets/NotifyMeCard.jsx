@@ -95,14 +95,13 @@ export default function NotifyMeCard({ t = (k) => k, me = null }) {
         <ServiceIcon id="alerts" size={20} badge />
         <h2 className="card-title">{t('Public Email Alerts')}</h2>
       </div>
-      <div className="cod-notify-body">
-        <div className="cod-notify-copy">
+      <div>
           <p className="muted small-text gap-below flush-top">
             {t('Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.')}
           </p>
           <form onSubmit={handleSubscribe}>
-          <fieldset className="alert-topics">
-            <legend>{t('Alert topics')}<RequiredMark /></legend>
+          <fieldset className="home-fieldset cluster-section">
+            <legend className="subheading">{t('Alert topics')}<RequiredMark /></legend>
             {topics.map((tp, i) => (
               <label key={tp.id} className="check">
                 <input
@@ -115,8 +114,8 @@ export default function NotifyMeCard({ t = (k) => k, me = null }) {
               </label>
             ))}
           </fieldset>
-          <div className="cod-notify-form">
-            <div className="field cod-notify-field">
+          <div className="row column-narrow">
+            <div className="field field-md">
               <label htmlFor="notify-me-email">{t('Email address')} *</label>
               <input
                 id="notify-me-email"
@@ -135,8 +134,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }) {
           </div>
           <FormError error={error} fields={{ topics: 'notify-me-topics', email: 'notify-me-email' }} />
           </form>
-          <LiveStatus className="ok-msg gap-above-sm">{done}</LiveStatus>
-        </div>
+        <LiveStatus className="ok-msg gap-above-sm">{done}</LiveStatus>
       </div>
     </div>
   );

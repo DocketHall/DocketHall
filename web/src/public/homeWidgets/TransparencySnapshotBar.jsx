@@ -33,20 +33,20 @@ export default function TransparencySnapshotBar({ onSelectTab }) {
     <div className="card flush-bottom">
       <div className="between card-band wraps">
         <div>
-          <h2 className="cod-snapshot-heading">City Transparency Snapshot</h2>
-          <span className="muted small-text gap-left">Live public counts (YTD &amp; upcoming)</span>
+          <h2 className="card-title">City Transparency Snapshot</h2>
+          <span className="muted small-text">Live public counts (YTD &amp; upcoming)</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onSelectTab('transparency')}>
           Full Performance Dashboard <span aria-hidden="true">→</span>
         </button>
       </div>
-      <div className="cod-stat-grid">
+      <div className="cluster">
         {metrics.map((m) => (
           <button
             key={m.label}
             type="button"
             onClick={() => onSelectTab(m.tab)}
-            className="cod-pick"
+            className="item surface field-sm"
           >
             <div className="text-accent stat-value">{m.value}</div>
             <div className="muted small-text">{m.label}</div>
