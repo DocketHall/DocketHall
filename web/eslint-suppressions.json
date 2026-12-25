@@ -1,5 +1,5 @@
 {
-  "src/core/ConfirmDialog.jsx": {
+  "src/core/ConfirmDialog.tsx": {
     "complexity": {
       "count": 1
     }
