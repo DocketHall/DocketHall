@@ -1,20 +1,4 @@
 {
-  "src/modules/communications/PagesAndFormsPublicTabs.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/complaints/ComplaintLogPage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/public/PayBillsPublicTab.jsx": {
     "complexity": {
       "count": 1

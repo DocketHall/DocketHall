@@ -17,6 +17,8 @@
 
 /** The shapes of the data the communications API sends. */
 
+import type { CustomQuestion } from '../../core/componentTypes.js';
+
 /** One question of a form or poll. */
 export interface FormField {
   key?: string;
@@ -222,4 +224,23 @@ export interface QuickLink {
   url: string;
   sort_order: number;
   is_public: boolean;
+}
+
+/** An info page as the public site reads it. */
+export interface PublicPage extends CityPage {
+  slug?: string | null;
+  shows_test_results?: boolean;
+}
+
+export interface PollResults {
+  total_votes: number;
+  /** Both are keyed by the form's own field keys. */
+  tallies?: Record<string, Record<string, number>>;
+  labels?: Record<string, string>;
+}
+
+/** A form or poll as the public site reads it. */
+export interface PublicForm extends Pick<CityForm, 'id' | 'title' | 'form_kind' | 'description' | 'allow_anonymous' | 'show_poll_results'> {
+  fields: CustomQuestion[];
+  poll_results?: PollResults | null;
 }

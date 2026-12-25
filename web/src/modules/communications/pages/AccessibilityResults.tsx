@@ -20,13 +20,39 @@ import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import { publicJson } from '../../../public/publicJson.js';
 
-const sentence = (words) => words.charAt(0).toUpperCase() + words.slice(1);
-const TONES = { Passed: 'ok', 'Did not pass': 'danger', 'Not tested': 'warn' };
+interface PdfCriterion {
+  id: string;
+  title: string;
+  level: string;
+  new_in_2_2: boolean;
+  result: string;
+  note: string;
+}
 
-const Badge = ({ result }) => <span className={`badge nowrap ${TONES[result] || 'neutral'}`}>{result}</span>;
+interface Criterion extends PdfCriterion {
+  tested: string[];
+  places: number;
+}
+
+interface PdfTestResults {
+  tested_on: string;
+  kinds: string[];
+  criteria: PdfCriterion[];
+}
+
+/** What GET /api/pages/public/accessibility-results sends. */
+interface Results {
+  criteria: Criterion[];
+  pdf?: PdfTestResults;
+}
+
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+const TONES: Record<string, string> = { Passed: 'ok', 'Did not pass': 'danger', 'Not tested': 'warn' };
+
+const Badge = ({ result }: { result: string }) => <span className={`badge nowrap ${TONES[result] || 'neutral'}`}>{result}</span>;
 
 /** The PDFs that DocketHall makes are tested apart from its screens, so they have their own table. */
-function PdfResults({ pdf }) {
+function PdfResults({ pdf }: { pdf: PdfTestResults }) {
   return (
     <>
       <h3 id="pdf-accessibility-results">Test Results for the PDF Files This Software Makes</h3>
@@ -60,7 +86,7 @@ function PdfResults({ pdf }) {
 
 /** Every WCAG criterion, and how DocketHall did on it in its own tests. */
 export default function AccessibilityResults() {
-  const [results, setResults] = useState(/** @type {any} */ (null));
+  const [results, setResults] = useState<Results | null>(null);
   const [error, setError] = useState('');
   const [tries, setTries] = useState(0);
 
