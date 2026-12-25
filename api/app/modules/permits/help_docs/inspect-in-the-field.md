@@ -34,6 +34,7 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 
 - The result appears on the permit, and staff who follow activity are told.
 - The applicant is emailed when an inspection is scheduled by staff and when its result or time changes.
+- When a permit is denied or revoked, its scheduled inspections are cancelled and leave the list of visits. They stay on the permit's **Inspections** tab, and no separate email is sent about them. If the permit is reinstated, schedule them again.
 - When the latest inspection of every type has passed, an issued permit is ready to close.
 
 ## How to undo it
