@@ -70,7 +70,8 @@ tagged has none, run `gh workflow run ci.yml --ref <branch or tag>` while it is 
 1. Download the `saved-release` artifact from the CI run of the commit to be released: `gh run download <run-id> -n saved-release -D /tmp/saved-release`. It holds a small city with made-up records.
 2. Run `python3 scripts/supported_releases.py add v1.1.0 --saved /tmp/saved-release`. Add `--date` if it will not be released today.
 3. Commit `scripts/supported-releases.json` and `tests/releases/v1.1.0/` through a pull request. If a migration is merged in the meantime, start again from step 1.
-4. Once CI has passed on the merged commit's branch, tag it.
+4. Test accessibility: run `scripts/wcag-run.sh all` on the commit to be released, commit the results through a pull request, and check that `scripts/wcag-run.sh all --check` says every WCAG criterion passed. It takes seconds and ends with an error if anything fails or is out of date. If a change under `api/` or `web/` is merged in the meantime, run both again. [How it works and how long it takes](../e2e/a11y/RUNNING.md).
+5. Once CI has passed on the merged commit's branch, tag it.
 
 Bring the entry and files of a patch release made on a `release/*` branch to `main` as well. Never remove an entry younger than two years.
 
