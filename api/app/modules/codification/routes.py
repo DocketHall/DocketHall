@@ -34,6 +34,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user, require_permission
 from ...db import pool
+from ...pdf_accessibility.exemptions import moved_to_archive
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from ...storage import StoredFileResponse, safe_inline_media_type
 from . import bulk_actions, bulk_import, bulk_workers, code_pdfs, pictures, queries, section_text, services, url_discovery
@@ -80,6 +81,8 @@ def get_section_pdf(section_id: int, request: Request):
     """Section PDF: open to everyone once published, and to code managers while it is a draft."""
     section = code_pdfs.find_section(section_id, lambda: _manages_code(request))
     uploaded, made, disposition = None, b"", "inline"
+    if section.is_public and section.row["object_key"] and (moved := moved_to_archive("codification", section_id)):
+        return moved
     if section.row["object_key"]:
         uploaded = code_pdfs.open_uploaded_pdf(section.row["object_key"])
         media_type, disposition = safe_inline_media_type(uploaded.head, "application/pdf")

@@ -55,15 +55,15 @@ function NoticeSummary({ n }: { n: Notice }) {
   );
 }
 
-function NoticeLinks({ n, hasCompanion, isUpdating, isArchived }: {
+function NoticeLinks({ n, hasCompanion, isUpdating, archiveEntry }: {
   n: Notice;
   hasCompanion: boolean;
   isUpdating: boolean;
-  isArchived?: boolean;
+  archiveEntry?: string;
 }) {
   return (
     <>
-      {n.attachment_url && (
+      {n.attachment_url && !archiveEntry && (
         <a
           href={safeHttpUrl(n.attachment_url) || '#'}
           target="_blank"
@@ -74,8 +74,10 @@ function NoticeLinks({ n, hasCompanion, isUpdating, isArchived }: {
           <span aria-hidden="true"> ↗</span>
         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
       )}
-      {isArchived && (
-        <span className="badge neutral gap-left">Archived<span className="sr-only"> document: {n.title}</span></span>
+      {archiveEntry && (
+        <a href={archiveEntry} target="_blank" rel="noreferrer" className="btn sm gap-left">
+          Attachment in the document archive
+        <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
       )}
       {hasCompanion && (
         <a
@@ -100,12 +102,12 @@ interface NoticeCardProps {
   onToggle: (id: number | null) => void;
   companionIds: Set<number>;
   updatingIds: Set<number>;
-  isArchived?: boolean;
+  archiveEntry?: string;
   response: NoticeResponseState;
   me?: UserPayload | null;
 }
 
-export default function NoticeCard({ n, isOpen, onToggle, companionIds, updatingIds, isArchived, response, me }: NoticeCardProps) {
+export default function NoticeCard({ n, isOpen, onToggle, companionIds, updatingIds, archiveEntry, response, me }: NoticeCardProps) {
   const { respondId, toggleResponse } = response;
 
   return (
@@ -124,7 +126,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
           >
             {isOpen ? 'Hide Details' : 'Read Full Details'}
           </button>
-          <NoticeLinks n={n} hasCompanion={companionIds.has(n.id)} isUpdating={updatingIds.has(n.id)} isArchived={isArchived} />
+          <NoticeLinks n={n} hasCompanion={companionIds.has(n.id)} isUpdating={updatingIds.has(n.id)} archiveEntry={archiveEntry} />
           {(n.category === 'job' || n.category === 'bid') && (
             <button
               type="button"

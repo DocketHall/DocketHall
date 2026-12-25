@@ -31,4 +31,17 @@ MIGRATIONS = (
         "0003", "notice_attachment_size",
         "ALTER TABLE city_notices ADD COLUMN attachment_size_bytes BIGINT NOT NULL DEFAULT 0",
     ),
+    # When the file there now was stored (pdf_accessibility/exemptions.py). A file uploaded before this was recorded
+    # was stored no later than the last change to its notice.
+    Migration("0004", "when_attachments_were_stored", """
+        ALTER TABLE city_notices ADD COLUMN attachment_stored_at TIMESTAMPTZ;
+        UPDATE city_notices SET attachment_stored_at = updated_at WHERE attachment_key <> '';
+        CREATE FUNCTION city_notices_attachment_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            NEW.attachment_stored_at := now();
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER city_notices_attachment_stored_at BEFORE UPDATE OF attachment_key ON city_notices
+            FOR EACH ROW WHEN (NEW.attachment_key IS DISTINCT FROM OLD.attachment_key) EXECUTE FUNCTION city_notices_attachment_stored_at();
+    """),
 )

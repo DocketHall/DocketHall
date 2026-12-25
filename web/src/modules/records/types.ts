@@ -29,6 +29,7 @@ export interface RecordFile {
   web_page_url?: string;
   web_only?: boolean;
   archived?: boolean;
+  archive_url?: string;
 }
 
 export interface RepositoryRecord {

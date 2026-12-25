@@ -324,7 +324,7 @@ describe('PDF accessibility staff actions', () => {
       expect(first).toHaveTextContent('Warning: Bookmarks. None');
       expect(within(first).queryByText(/Language/)).not.toBeInTheDocument();
       expect(within(first).getByRole('link', { name: /^Original file/ })).toHaveAttribute('href', '/api/pdf/audit/record/1/original');
-      expect(second).toHaveTextContent('Exempt (archived)');
+      expect(second).toHaveTextContent('Exempt');
       expect(second).toHaveTextContent('Kept for history');
       const fix = within(second).getByRole('button', { name: 'Finalized (locked): Doc 2' });
       expect(fix).toHaveAttribute('aria-disabled', 'true');
@@ -470,7 +470,7 @@ describe('PDF accessibility staff actions', () => {
       choose('archived_exempt');
       save();
       expect(screen.getByText(/before the compliance date, Apr 26, 2027/)).toBeInTheDocument();
-      type(/^Date the document was created/, '2015-06-01');
+      type(/^Date of the document \(for a scan/, '2015-06-01');
       type(/^Reason or attorney note/, ' Kept for history ');
       type('Which exemption applies', 'preexisting_document');
       fireEvent.click(screen.getByLabelText(/^It was posted on the site/));

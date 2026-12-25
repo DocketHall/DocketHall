@@ -36,7 +36,7 @@ interface DocumentLinkProps {
 export interface AgendaView {
   companionKeys: Set<string>;
   updatingKeys: Set<string>;
-  archivedKeys?: Set<string>;
+  archivedEntries?: Map<string, string>;
   activeMedia: { id: number } | null;
   setActiveMedia: (media: AgendaSummary | null) => void;
   setMediaStartSec: (seconds: number) => void;
@@ -61,22 +61,29 @@ interface AgendaDocumentLinksProps {
   a: AgendaSummary;
   companionKeys: Set<string>;
   updatingKeys: Set<string>;
+  archivedEntries?: Map<string, string>;
 }
 
-function AgendaDocumentLinks({ a, companionKeys, updatingKeys }: AgendaDocumentLinksProps) {
+function AgendaDocumentLinks({ a, companionKeys, updatingKeys, archivedEntries }: AgendaDocumentLinksProps) {
   const sizes = a.pdf_sizes || {};
   const packet = `/api/agendas/public/${a.id}/packet.pdf`;
+  // An archived file is found only in the document archive, so the link leads to its entry there.
+  const oldPacket = archivedEntries?.get(`agenda_packet:${a.id}`);
+  const oldMinutes = archivedEntries?.get(`agenda_minutes:${a.id}`);
   return (
     <>
       <DocumentLink href={`${packet}?summary=1`} meeting={a.title} note={fileNote('.pdf', sizes.summary)}>Summary</DocumentLink>
-      <DocumentLink className="btn sm primary" href={packet} meeting={a.title} note={fileNote('.pdf', sizes.packet)}>Full Packet</DocumentLink>
+      {oldPacket
+        ? <DocumentLink href={oldPacket} meeting={a.title}>Full Packet in the document archive</DocumentLink>
+        : <DocumentLink className="btn sm primary" href={packet} meeting={a.title} note={fileNote('.pdf', sizes.packet)}>Full Packet</DocumentLink>}
       {companionKeys.has(`agenda_packet:${a.id}`) && (
         <DocumentLink href={`/api/pdf/public/companions/agenda_packet/${a.id}`} meeting={a.title}>Packet as Web Page</DocumentLink>
       )}
       {/* The server sends this as a file to save, so no tab is needed. */}
-      <a className="btn sm" href={`${packet}?download=1`}>Download Packet<span className="sr-only"> for {a.title}</span> {fileNote('.pdf', sizes.packet)}</a>
-      {a.minutes_status === 'approved' && (
-        <DocumentLink href={`/api/agendas/public/${a.id}/minutes.pdf`} meeting={a.title} note={fileNote('.pdf', sizes.minutes)}>Minutes</DocumentLink>
+      {!oldPacket && <a className="btn sm" href={`${packet}?download=1`}>Download Packet<span className="sr-only"> for {a.title}</span> {fileNote('.pdf', sizes.packet)}</a>}
+      {a.minutes_status === 'approved' && (oldMinutes
+        ? <DocumentLink href={oldMinutes} meeting={a.title}>Minutes in the document archive</DocumentLink>
+        : <DocumentLink href={`/api/agendas/public/${a.id}/minutes.pdf`} meeting={a.title} note={fileNote('.pdf', sizes.minutes)}>Minutes</DocumentLink>
       )}
       {companionKeys.has(`agenda_minutes:${a.id}`) && (
         <DocumentLink href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} meeting={a.title}>Minutes as Web Page</DocumentLink>
@@ -143,7 +150,7 @@ interface AgendaRowProps {
 }
 
 export default function AgendaRow({ a, view }: AgendaRowProps) {
-  const { companionKeys, updatingKeys, archivedKeys } = view;
+  const { companionKeys, updatingKeys, archivedEntries } = view;
 
   return (
     <tr>
@@ -152,9 +159,6 @@ export default function AgendaRow({ a, view }: AgendaRowProps) {
         {a.amended_at && (
           <> <span className="badge draft" title={`Amended ${formatDate(a.amended_at)}`}>Amended</span></>
         )}
-        {(archivedKeys?.has(`agenda_packet:${a.id}`) || archivedKeys?.has(`agenda_minutes:${a.id}`)) && (
-          <> <span className="badge neutral">Archived<span className="sr-only"> document</span></span></>
-        )}
       </td>
       <td>{a.body || '—'}</td>
       <td className="nowrap">{formatDateOnly(a.meeting_date, '—')}</td>
@@ -162,7 +166,7 @@ export default function AgendaRow({ a, view }: AgendaRowProps) {
       <td>{a.item_count}</td>
       <td>
         <div className="actions">
-          <AgendaDocumentLinks a={a} companionKeys={companionKeys} updatingKeys={updatingKeys} />
+          <AgendaDocumentLinks a={a} companionKeys={companionKeys} updatingKeys={updatingKeys} archivedEntries={archivedEntries} />
           <AgendaRowActions a={a} view={view} />
         </div>
       </td>

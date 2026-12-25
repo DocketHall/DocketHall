@@ -2,7 +2,7 @@
 
 import hashlib
 import shutil
-from datetime import date
+from datetime import date, timedelta
 
 import pymupdf
 import pytest
@@ -211,15 +211,41 @@ def test_replacing_a_file_forgets_the_kept_original(admin_client, notice):
 
 
 # ------------------------------------------------------------------ exemptions
-def test_a_file_added_after_the_compliance_date_is_not_exempt(admin_client, anon_client, notice):
-    sql("UPDATE city_notices SET created_at = '2030-01-02 12:00+00' WHERE id = %s", notice)
-    refused = exempt(admin_client, notice)
-    assert refused.status_code == 400 and "added here on January 2, 2030" in refused.json()["detail"]
-    listing = "/api/pdf/public/companions?source_type=notice"
-    assert ok(anon_client.get(listing))["archived"] == []
+def test_a_preexisting_document_must_have_been_posted_in_time(admin_client, notice):
+    preexisting = {
+        "exemption_type": "preexisting_document",
+        "conditions": {"posted_before_compliance_date": True, "not_in_current_use": True},
+    }
+    sql("UPDATE city_notices SET created_at = '2030-01-02 12:00+00', attachment_stored_at = NULL WHERE id = %s", notice)
+    refused = exempt(admin_client, notice, **preexisting)
+    assert refused.status_code == 400 and "added or replaced here on January 2, 2030" in refused.json()["detail"]
     sql("UPDATE city_notices SET created_at = '2020-01-02 12:00+00' WHERE id = %s", notice)
+    ok(exempt(admin_client, notice, **preexisting))
+
+
+def test_a_file_replaced_after_the_compliance_date_is_not_preexisting(admin_client, notice):
+    sql("UPDATE city_notices SET created_at = '2020-01-02 12:00+00' WHERE id = %s", notice)
+    attach(admin_client, notice, plain_pdf("A later file"))
+    stored_on = sql("SELECT attachment_stored_at::date FROM city_notices WHERE id = %s", notice)[0]
+    # The compliance date is moved back, so that the upload just made counts as late.
+    sql("UPDATE pdf_accessibility_settings SET compliance_date = %s WHERE id = 1", stored_on - timedelta(days=1))
+    refused = exempt(
+        admin_client, notice, exemption_type="preexisting_document",
+        conditions={"posted_before_compliance_date": True, "not_in_current_use": True},
+    )
+    assert refused.status_code == 400 and "not replaced on or after" in refused.json()["detail"]
+
+
+def test_a_new_scan_of_old_paper_is_archived_and_found_only_there(admin_client, anon_client, notice):
+    sql("UPDATE city_notices SET created_at = '2030-01-02 12:00+00' WHERE id = %s", notice)
     ok(exempt(admin_client, notice))
-    assert ok(anon_client.get(listing))["archived"] == [{"source_type": "notice", "source_id": notice}]
+    entry = f"/api/pdf/public/archive?format=html&document=notice:{notice}"
+    listed = ok(anon_client.get("/api/pdf/public/companions?source_type=notice"))
+    assert listed["archived"] == [{"source_type": "notice", "source_id": notice, "url": entry}]
+    moved = anon_client.get(f"/api/notices/public/{notice}/attachment", follow_redirects=False)
+    assert (moved.status_code, moved.headers["location"]) == (303, entry)
+    page = anon_client.get(entry).text
+    assert "<h2>Archived documents</h2>" in page and "Older documents posted" not in page
 
 
 def test_a_refused_exemption_names_the_fields(admin_client, notice):

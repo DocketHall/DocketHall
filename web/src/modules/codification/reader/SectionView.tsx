@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import SectionPdfLink from './SectionPdfLink.jsx';
 import React from 'react';
 import { formatDate, formatDateOnly } from '../../../core/api.js';
 import { StructuredCodeBody } from '../codeHelpers.jsx';
@@ -40,14 +41,7 @@ function NoExtractedText({ section: activeSection, companionIds }: { section: Tr
         Full codified text has not been extracted into HTML yet for Section {activeSection.section_number}.
       </p>
       <div className="actions">
-        <a
-          className="btn sm primary"
-          href={`/api/codification/sections/${activeSection.id}/pdf`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Open Official Section PDF
-        <span className="sr-only"> (opens in new tab)</span></a>
+        <SectionPdfLink sectionId={activeSection.id} sectionNumber={activeSection.section_number} className="btn sm primary">Open Official Section PDF</SectionPdfLink>
         {companionIds.has(activeSection.id) && (
           <a
             className="btn sm"

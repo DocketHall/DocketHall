@@ -28,7 +28,7 @@ from .listings import shown_notice
 from ....db import pool
 from ....images import strip_image_metadata
 from ....pdf.ua import is_placeholder_alt
-from ....pdf_accessibility import companions as pdf_companions
+from ....pdf_accessibility import companions as pdf_companions, exemptions
 from ....rows import require_row
 from ....storage import (
     StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, safe_inline_media_type,
@@ -122,7 +122,7 @@ def public_file(notice_id: int) -> PublicFile | str:
     if not row or not row["attachment_key"]:
         raise HTTPException(status_code=404, detail="Attachment not found")
     with pool.connection() as conn:
-        page = pdf_companions.web_only_url(conn, "notice", notice_id)
+        page = exemptions.archive_entry(conn, "notice", notice_id) or pdf_companions.web_only_url(conn, "notice", notice_id)
     if page:
         return page
     stored = open_stored_file(

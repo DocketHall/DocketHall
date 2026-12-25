@@ -100,7 +100,7 @@ STORED_PDFS = (
             title_sql="COALESCE(NULLIF(title, ''), NULLIF(filename, ''), 'Agenda Document')",
             filename_sql="COALESCE(filename, 'document.pdf')",
             listed_sql="(LOWER(filename) LIKE '%.pdf' OR content_type = 'application/pdf')",
-            has_digest=True,
+            has_digest=True, stored_column="file_stored_at",
         ),
         public_url=_document_url,
         opens_pdf_tools=True,
@@ -111,7 +111,8 @@ STORED_PDFS = (
     StoredPdfKind(
         "agenda_packet", "agendas", "agendas.manage", "Agendas", position=10,
         stored_in=StoredPdfTable(
-            "agendas", "uploaded_packet_key", title_sql=_meeting_paper_title("Packet"), filename_sql="'packet.pdf'"
+            "agendas", "uploaded_packet_key", title_sql=_meeting_paper_title("Packet"), filename_sql="'packet.pdf'",
+            stored_column="uploaded_packet_stored_at",
         ),
         public_url=_packet_url,
         opens_pdf_tools=True,
@@ -122,7 +123,8 @@ STORED_PDFS = (
     StoredPdfKind(
         "agenda_minutes", "agendas", "agendas.manage", "Agendas", position=10,
         stored_in=StoredPdfTable(
-            "agendas", "uploaded_minutes_key", title_sql=_meeting_paper_title("Minutes"), filename_sql="'minutes.pdf'"
+            "agendas", "uploaded_minutes_key", title_sql=_meeting_paper_title("Minutes"), filename_sql="'minutes.pdf'",
+            stored_column="uploaded_minutes_stored_at",
         ),
         public_url=_minutes_url,
         resident_facing=False,

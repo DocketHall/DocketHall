@@ -17,22 +17,15 @@
 
 import React from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
-import ArchivedBadge from './ArchivedBadge.jsx';
+import SectionPdfLink from './SectionPdfLink.jsx';
 import { useReaderAccount } from './readerAccount.js';
 import type { CopySectionLink, PageHeadingProps, TreeSection } from '../types.js';
 
-function SourceLinks({ parentId, companionIds }: { parentId: number | null; companionIds: Set<number> }) {
+function SourceLinks({ parentId, sectionNumber, companionIds }: { parentId: number | null; sectionNumber: string; companionIds: Set<number> }) {
   return (
     <>
       {parentId && (
-        <a
-          className="btn sm"
-          href={`/api/codification/sections/${parentId}/pdf`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Source PDF
-        <span className="sr-only"> (opens in new tab)</span></a>
+        <SectionPdfLink sectionId={parentId} sectionNumber={sectionNumber} className="btn sm">Source PDF</SectionPdfLink>
       )}
       {parentId && companionIds.has(parentId) && (
         <a
@@ -69,15 +62,7 @@ function SectionActions({ section: activeSection, copiedKey, copySectionLink, co
       <button type="button" className="btn sm" onClick={() => window.print()}>
         Print
       </button>
-      <a
-        className="btn sm primary"
-        href={`/api/codification/sections/${activeSection.id}/pdf`}
-        target="_blank"
-        rel="noreferrer"
-      >
-        Section PDF
-      <span className="sr-only"> (opens in new tab)</span></a>
-      <ArchivedBadge sectionId={activeSection.id} sectionNumber={activeSection.section_number} />
+      <SectionPdfLink sectionId={activeSection.id} sectionNumber={activeSection.section_number} className="btn sm primary">Section PDF</SectionPdfLink>
       <RequestAccessibleVersionButton
         documentTitle={`City Code Section ${activeSection.section_number}`}
         documentUrl={`/code?sec=${encodeURIComponent(activeSection.section_number)}`}
@@ -95,7 +80,7 @@ function SectionActions({ section: activeSection, copiedKey, copySectionLink, co
           Web page
         <span className="sr-only"> for Section {activeSection.section_number} (opens in new tab)</span></a>
       )}
-      <SourceLinks parentId={activeSection.parent_pdf_section_id} companionIds={companionIds} />
+      <SourceLinks parentId={activeSection.parent_pdf_section_id} sectionNumber={activeSection.section_number} companionIds={companionIds} />
     </div>
   );
 }

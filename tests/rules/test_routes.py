@@ -167,6 +167,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     # Accessibility help: city contact details, and the list of published documents marked exempt
     ("GET", "/api/pdf/public/accessibility-contact"),
     ("GET", "/api/pdf/public/archive"),
+    ("GET", "/api/pdf/public/archive/{source_type}/{source_id}/file"),
     ("GET", "/api/pdf/public/companions"),
     ("GET", "/api/pdf/public/companions/{source_type}/{source_id}"),
     ("POST", "/api/pdf/public/remediation-requests"),

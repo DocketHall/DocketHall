@@ -18,6 +18,7 @@ from ...module_parts import AlertTopic, Alerts, BackupTable, EmbeddedFiles, File
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
+from .migrations import MIGRATIONS
 from .queries import CODE_CITATIONS
 from .sample import add_sample
 from .stored_pdfs import STORED_PDFS
@@ -34,7 +35,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "chapter_id", "parent_id", "node_type", "section_number", "article", "title", "summary", "body",
             "ordinance_ref", "effective_date", "source_pdf_url", "object_key",
-            "sort_order", "is_published", "updated_at",
+            "sort_order", "is_published", "updated_at", "file_stored_at",
         ],
         set(),
         True,
@@ -59,6 +60,7 @@ MODULE = CivicModule(
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
     backup_tables=BACKUP_TABLES,
+    migrations=MIGRATIONS,
     permissions=[
         {"key": "codification.manage", "label": "Manage City Code Chapters, Sections & Amendments"},
     ],

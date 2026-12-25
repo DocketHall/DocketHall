@@ -19,6 +19,7 @@ from ...module_parts import (
     StoredFiles, StoredPdfKind, StoredPdfTable,
 )
 from ...registry import CivicModule
+from .migrations import MIGRATIONS
 from .queries import delete_old_requests
 from .documents import is_file_public
 from . import archive, deadlines, document_routes, pages, performance, request_routes, schema, tools
@@ -39,7 +40,7 @@ BACKUP_TABLES: list[BackupTable] = [
         "repository_files",
         [
             "id", "document_id", "title", "filename", "content_type",
-            "size_bytes", "sha256", "object_key", "uploaded_by", "created_at",
+            "size_bytes", "sha256", "object_key", "uploaded_by", "created_at", "file_stored_at",
         ],
         set(),
         True,
@@ -68,6 +69,7 @@ MODULE = CivicModule(
     routers=[request_routes.router, document_routes.router],
     tables=schema.TABLES,
     backup_tables=BACKUP_TABLES,
+    migrations=MIGRATIONS,
     retention=[RetentionRule("retention_foia_years", "foia_pruned", delete_old_requests)],
     permissions=[
         {"key": "records.manage", "label": "Manage Contracts, Resolutions & Public Documents"},
@@ -122,7 +124,7 @@ MODULE = CivicModule(
                     title_sql="COALESCE(NULLIF(title, ''), filename)",
                     filename_sql="filename",
                     listed_sql="LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
-                    has_digest=True,
+                    has_digest=True, stored_column="file_stored_at",
                 ),
                 public_url=lambda _conn, file_id: f"/api/records/public/files/{file_id}/download",
                 is_public=is_file_public,

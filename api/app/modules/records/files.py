@@ -28,7 +28,7 @@ from ...db import pool
 from ...env import settings as env_settings
 from ...pdf import check as pdf_check
 from ...pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
-from ...pdf_accessibility import companions as pdf_companions
+from ...pdf_accessibility import companions as pdf_companions, exemptions
 from ...rows import Row
 from ...storage import (
     ALLOWED_RECORDS_DOCUMENT_EXTS,
@@ -102,9 +102,9 @@ def send_public_file(file_id: int) -> Response:
         row = readable_file(conn, file_id, include_internal=False)
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-        page = pdf_companions.web_only_url(conn, "record", file_id)
+        page = exemptions.archive_entry(conn, "record", file_id) or pdf_companions.web_only_url(conn, "record", file_id)
     if page:
-        # The PDF has been retired in favour of a web page; staff still have it, and it is given on request
+        # Archived, or retired in favour of a web page; staff still have the PDF, and it is given on request
         return RedirectResponse(page, status_code=303, headers={"Cache-Control": "no-store"})
     return _send_file(row, "public, max-age=300")
 

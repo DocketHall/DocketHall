@@ -29,7 +29,7 @@ beforeEach(() => {
   codeOk = true;
   Element.prototype.scrollIntoView = vi.fn();
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-    if (String(url).startsWith('/api/pdf/')) return new Response(JSON.stringify({ items: [], archived: [{ source_type: 'codification', source_id: 12 }] }));
+    if (String(url).startsWith('/api/pdf/')) return new Response(JSON.stringify({ items: [], archived: [{ source_type: 'codification', source_id: 12, url: '/entry-12' }] }));
     return codeOk ? new Response(JSON.stringify({ chapters })) : new Response('{}', { status: 503 });
   });
 });
@@ -82,13 +82,15 @@ describe('public City Code reader', () => {
     expect(await screen.findByLabelText(/^Email/)).toHaveValue('pat@example.org');
   });
 
-  it('labels only a section whose PDF is archived', async () => {
+  it('leads to the document archive only for a section whose PDF is archived', async () => {
     window.history.replaceState(null, '', '/code?sec=102');
     render(<CodeLibraryViewer standalone />);
-    expect(await screen.findByText('Archived')).toHaveTextContent('Archived PDF of Section 102');
+    const [link] = await screen.findAllByRole('link', { name: /PDF in the document archive/ });
+    expect(link).toHaveTextContent('for Section 102');
+    expect(link).toHaveAttribute('href', '/entry-12');
     await goTo('/code?sec=101');
     await sectionHeading('101');
-    expect(screen.queryByText('Archived')).toBeNull();
+    expect(screen.queryByRole('link', { name: /in the document archive/ })).toBeNull();
   });
 
   it('says the code could not be loaded, and retries', async () => {

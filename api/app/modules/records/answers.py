@@ -34,6 +34,7 @@ class RecordFileOut(PublicAnswer):
     web_page_url: str | None = None
     web_only: bool | None = None
     archived: bool | None = None
+    archive_url: str | None = None
 
 
 class RecordOut(PublicAnswer):

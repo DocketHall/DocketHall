@@ -25,7 +25,7 @@ import SearchStatus from './reader/SearchStatus.jsx';
 import SectionView from './reader/SectionView.jsx';
 import TableOfContents from './reader/TableOfContents.jsx';
 import Toolbar from './reader/Toolbar.jsx';
-import { ArchivedSections } from './reader/ArchivedBadge.jsx';
+import { ArchivedSections } from './reader/SectionPdfLink.jsx';
 import { ReaderAccount } from './reader/readerAccount.js';
 import { useCodeTree, useCompanionIds } from './reader/useCodeData.js';
 import { useCodeNavigation } from './reader/useCodeNavigation.js';
@@ -78,7 +78,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   const { q, setQ, qRef, headingRef, setFocusRequest } = useReaderFocus();
   const cityTitle = (branding?.city_title || '').trim();
 
-  const { companionIds, archivedIds } = useCompanionIds();
+  const { companionIds, archivedEntries } = useCompanionIds();
   const {
     fullChapters,
     loading,
@@ -116,7 +116,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
 
   return (
     <ReaderAccount.Provider value={me}>
-    <ArchivedSections.Provider value={archivedIds}>
+    <ArchivedSections.Provider value={archivedEntries}>
     <div className="stack">
       {/* Top Toolbar */}
       <Toolbar

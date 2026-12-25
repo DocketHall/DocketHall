@@ -337,3 +337,7 @@ def publish() -> None:
         "public_records_requests SET status = 'fulfilled'", "complaint_documents SET is_confidential = FALSE",
     ):
         sql(f"UPDATE {change}")
+    # The archive serves a file only once it is archived web content.
+    sql("INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exemption_type) "
+        "SELECT source_type, source_id, 'archived_exempt', 'archived_web' FROM accessible_html_companions "
+        "ON CONFLICT (source_type, source_id) DO UPDATE SET triage_status = 'archived_exempt', exemption_type = 'archived_web'")

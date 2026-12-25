@@ -40,6 +40,7 @@ GET /api/codification/sections/{section_id}/pdf
 GET /api/complaints/documents/{doc_id}/download
 GET /api/gallery/public/photos/{photo_id}/image
 GET /api/notices/public/{notice_id}/attachment
+GET /api/pdf/public/archive/{source_type}/{source_id}/file
 GET /api/payments/public/bills/{reference_number}/receipt.pdf
 GET /api/public/performance.csv
 GET /api/public/share-card

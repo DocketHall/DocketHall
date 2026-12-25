@@ -38,11 +38,12 @@ SQL_TEXT_ALLOWLIST = {
     ("civic_time.py", "_default_timezone"): "a setting of the server, used only when it is a known time zone name",
     ("db.py", "_prepare_app_role_once"): "statements that Postgres made with format() and %I from its own list of tables",
     ("migrations.py", "apply"): "the text of a migration, which is a constant in a schema module",
-    ("module_parts.py", "added_at"): "the table and columns that a module declares in StoredPdfTable",
+    ("module_parts.py", "filename"): "the table and columns that a module declares in StoredPdfTable",
     ("module_parts.py", "files"): "the table and columns that a module declares in StoredFiles",
     ("module_parts.py", "find"): "the table and columns that a module declares in StoredFiles",
     ("module_parts.py", "key"): "the table and columns that a module declares in StoredFiles",
     ("module_parts.py", "replace"): "the table and columns that a module declares in StoredFiles",
+    ("module_parts.py", "stored_at"): "the table and columns that a module declares in StoredPdfTable",
     ("new_city.py", "<module>"): "the TABLES constants of the schema modules",
     ("new_city.py", "bring_up_to_date"): "the TABLES constant of a module's schema",
 }

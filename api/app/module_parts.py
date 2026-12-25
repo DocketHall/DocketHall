@@ -140,6 +140,8 @@ class StoredPdfTable:
     has_digest: bool = False
     # When the row was added, as SQL. NULL when that is not known.
     added_sql: str = "created_at"
+    # The column that says when a later file took the place of the first one, where a file can be replaced.
+    stored_column: str = ""
 
     def files(self, conn: Conn) -> list[Row]:
         """``id``, ``object_key``, ``label`` and ``filename`` of each file, newest first."""
@@ -156,14 +158,20 @@ class StoredPdfTable:
             (source_id,),
         ).fetchone()
 
-    def added_at(self, conn: Conn, source_id: int) -> datetime | None:
-        row = conn.execute(f"SELECT {self.added_sql} AS added_at FROM {self.table} WHERE id = %s", (source_id,)).fetchone()
-        return row["added_at"] if row else None
+    def stored_at(self, conn: Conn, source_id: int) -> datetime | None:
+        """When the file there now was stored, or when the row was added if it has had no other."""
+        when = f"COALESCE({self.stored_column}, {self.added_sql})" if self.stored_column else self.added_sql
+        row = conn.execute(f"SELECT {when} AS stored_at FROM {self.table} WHERE id = %s", (source_id,)).fetchone()
+        return row["stored_at"] if row else None
 
     def key(self, conn: Conn, source_id: int, lock: str = "") -> str:
         """The key of one file, or "". ``lock`` is empty, ``FOR SHARE`` or ``FOR UPDATE``."""
         row = conn.execute(f"SELECT {self.key_column} FROM {self.table} WHERE id = %s {lock}", (source_id,)).fetchone()
         return (row[0] or "") if row else ""
+
+    def filename(self, conn: Conn, source_id: int) -> str:
+        row = conn.execute(f"SELECT {self.filename_sql} AS filename FROM {self.table} WHERE id = %s", (source_id,)).fetchone()
+        return (row["filename"] or "") if row else ""
 
     def replace(self, conn: Conn, source_id: int, new_key: str, size: int, sha256: str) -> None:
         if self.has_digest:
@@ -181,6 +189,10 @@ def _never_locked(_conn: Conn, _source_id: int) -> bool:
 
 def _allow_changes(_conn: Conn, _source_id: int) -> None:
     return None
+
+
+def _may_be_exempt(_conn: Conn, _source_id: int) -> str:
+    return ""
 
 
 @dataclass(frozen=True)
@@ -206,6 +218,8 @@ class StoredPdfKind:
     is_locked: Callable[[Conn, int], bool] = _never_locked
     # Refuses a change to a locked file, and keeps it from being locked until the transaction ends.
     require_unlocked: Callable[[Conn, int], None] = _allow_changes
+    # Why this file can never be exempt from the accessibility rule, or "".
+    never_exempt: Callable[[Conn, int], str] = _may_be_exempt
     # Whether residents open it on its own, which makes fixing it more urgent.
     resident_facing: bool = True
     # Whether the title inside the file should match the one listed. Not when the app composes that one.

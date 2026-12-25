@@ -26,7 +26,7 @@ export function useAgendaList() {
   const [agendas, setAgendas] = useState<AgendaSummary[]>([]);
   const [companionKeys, setCompanionKeys] = useState(() => new Set<string>());
   const [updatingKeys, setUpdatingKeys] = useState(() => new Set<string>());
-  const [archivedKeys, setArchivedKeys] = useState(() => new Set<string>());
+  const [archivedEntries, setArchivedEntries] = useState(() => new Map<string, string>());
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState('');
   const [q, setQ] = useState('');
@@ -57,7 +57,9 @@ export function useAgendaList() {
         const keys = (list: { source_type: string; source_id: number }[] | undefined) => new Set((list || []).map((c) => `${c.source_type}:${c.source_id}`));
         setCompanionKeys(keys(d.items));
         setUpdatingKeys(keys(d.updating));
-        setArchivedKeys(keys(d.archived));
+        setArchivedEntries(new Map((d.archived || []).map(
+          (c: { source_type: string; source_id: number; url: string }) => [`${c.source_type}:${c.source_id}`, c.url],
+        )));
       })
       .catch(() => setCompanionKeys(new Set()));
   }, [loadAgendas]);
@@ -90,7 +92,7 @@ export function useAgendaList() {
   }, [agendas, q, bodyFilter, yearFilter]);
 
   return {
-    companionKeys, updatingKeys, archivedKeys, loading, loadErr, loadAgendas, q, setQ, bodyFilter, setBodyFilter,
+    companionKeys, updatingKeys, archivedEntries, loading, loadErr, loadAgendas, q, setQ, bodyFilter, setBodyFilter,
     yearFilter, setYearFilter, bodyOptions, yearOptions, filtered,
   };
 }

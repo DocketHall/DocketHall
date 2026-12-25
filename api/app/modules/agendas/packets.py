@@ -28,6 +28,7 @@ from ...auth.sessions import current_user
 from ...auth.roles import has_permission
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
+from ...pdf_accessibility.exemptions import moved_to_archive
 from ...storage import (
     StoredFile, StoredFileResponse, document_bucket, document_storage, open_stored_file,
     safe_inline_media_type, staged_object,
@@ -383,6 +384,8 @@ def generate_public_agenda_pdf(
         if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
         prefs = load_preferences(conn)
+    if not summary and agenda.get("uploaded_packet_key") and (moved := moved_to_archive("agenda_packet", agenda_id)):
+        return moved
     return _or_please_wait(
         request, lambda: _build_packet_response(agenda, prefs, agenda_id, summary, download, public_cache=True)
     )
@@ -402,6 +405,8 @@ def generate_public_minutes_pdf(
         if (agenda.get("minutes_status") or "draft") != "approved":
             raise HTTPException(status_code=403, detail="Minutes are not yet approved for public viewing")
         prefs = load_preferences(conn)
+    if agenda.get("uploaded_minutes_key") and (moved := moved_to_archive("agenda_minutes", agenda_id)):
+        return moved
     return _build_minutes_response(agenda, prefs, agenda_id, download, public_cache=True)
 
 
@@ -437,6 +442,8 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
             raise HTTPException(status_code=404, detail="Attachment not found")
     if not row or not (row["filename"] or "").lower().endswith(".pdf"):
         raise HTTPException(status_code=404, detail="Attachment not found")
+    if public and (moved := moved_to_archive("agenda_document", doc_id)):
+        return moved
     stored = _open_file(row["object_key"])
     media_type, disposition = safe_inline_media_type(stored.head, "application/pdf")
     name = _SAFE_NAME_RE.sub("_", os.path.basename(row["filename"])).strip("._") or f"attachment-{doc_id}.pdf"

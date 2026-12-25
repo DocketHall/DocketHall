@@ -73,10 +73,12 @@ describe('public agendas', () => {
     expect(await labels('April Meeting')).toEqual(['Choose a document', 'Full packet', 'Summary (agenda only)']);
   });
 
-  it('labels a meeting whose stored document is archived', async () => {
-    routes['/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes'] = () => jsonResponse({ items: [], updating: [], archived: [{ source_type: 'agenda_packet', source_id: 2 }] });
+  it('links to the archive for an archived packet', async () => {
+    routes['/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes'] = () => jsonResponse({ items: [], updating: [], archived: [{ source_type: 'agenda_packet', source_id: 2, url: '/entry-2' }] });
     render(<AgendasPublicTab />);
-    expect((await screen.findByText('Archived')).closest('tr')).toHaveTextContent('April Meeting');
+    const link = await screen.findByRole('link', { name: /Full Packet in the document archive/ });
+    expect(link).toHaveAttribute('href', '/entry-2');
+    expect(link.closest('tr')).toHaveTextContent('April Meeting');
   });
 
   it('lets the commenter see and change the public name before posting', async () => {
