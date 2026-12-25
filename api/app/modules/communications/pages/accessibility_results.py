@@ -93,8 +93,8 @@ def _pdf_judged(saved: dict[str, Any]) -> str:
             "list items in one file. A file could still pass when its tags were right and the viewer was at fault."
         )
     said.append(
-        "- Reflow was tested on a page made from each file's tags, not in a PDF viewer. The PDF viewers in web "
-        "browsers do not reflow text. No real phone was turned to test orientation."
+        "- Reflow was tested on a page made from each file's tags, not in any PDF viewer. No real phone was "
+        "turned to test orientation."
     )
     older = [row for row in saved["criteria"] if not row["new_in_2_2"]]
     none = [row["id"] for row in older if set(row["results"].values()) == {"Not tested"}]

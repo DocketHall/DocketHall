@@ -38,11 +38,12 @@ ASKED = ("judge", "voiceover", "orientation", "reflow", "reflow_judge")  # the w
 DONE_BY = {
     "judge": "An AI model read each sample and found no fault.",
     "voiceover": "An AI model read what VoiceOver said for each sample and found no fault.",
-    "orientation": "Scripts found nothing in the files that holds them to one way of holding the screen, and the PDF.js viewer, "
-    "in a phone-sized window, showed every page both ways. No real phone was turned.",
-    "reflow": "A script made a page 320 px wide from each file's tags and found no words or pictures lost, and nothing but "
-    "data tables to scroll sideways. The PDF viewers in web browsers do not reflow, and no viewer with a reflow view was tried.",
-    "reflow_judge": "An AI model compared that narrow page with the PDF's pages and found nothing lost.",
+    "orientation": "Scripts found no code, opening action, self-arranging form or 'turn your phone' wording in the files, and a "
+    "test page built with PDF.js, in a phone-sized Chromium window, showed every page both ways. No real phone was turned.",
+    "reflow": "A script made a page 320 px wide from each file's tags. It found no tagged words or pictures missing, no "
+    "untagged pictures, no untagged words but page numbers, and nothing but data tables to scroll sideways. This shows the "
+    "tags hold what reflow needs, not that any PDF viewer shows it: none was tried.",
+    "reflow_judge": "An AI model compared that narrow page with the PDF's pages and found nothing lost that a reader needs.",
 }
 # What each script check shows when it finds nothing
 FOUND_NOTHING = {

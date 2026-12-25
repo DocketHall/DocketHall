@@ -123,7 +123,7 @@ async function reflow(browser, folder, file, out) {
   const gone = made.tagged.filter((t) => !onPage.includes(flat(t).replace(/\s/g, '').toLowerCase()));
   faults.push(...gone.slice(0, 5).map((t) => `Tagged words that are not on the narrow page: ${flat(t).slice(0, 60)}`));
   // Words outside the tags are lost in reflow, unless they are page numbers or are said in the tags too.
-  const lost = made.loose.filter(({ words }) => !PAGE_NUMBER.test(flat(words)) && !onPage.includes(flat(words).replace(/\s/g, '').toLowerCase()));
+  const lost = made.loose.filter(({ words, picture }) => picture || (!PAGE_NUMBER.test(flat(words)) && !onPage.includes(flat(words).replace(/\s/g, '').toLowerCase())));
   faults.push(...lost.map(({ page: n, words }) => `Lost when reflowed (page ${n}, not in the tags): ${flat(words).slice(0, 100)}`));
   faults.push(...made.misplaced.map(({ page: n, alt }) => `Picture lost when reflowed (page ${n}): the box its tag declares is not where it is drawn: ${alt.slice(0, 60)}`));
   faults.push(...made.unknown.map((role) => `A tag this tool does not know: ${role}`));
