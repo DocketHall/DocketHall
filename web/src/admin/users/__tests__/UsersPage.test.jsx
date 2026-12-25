@@ -305,7 +305,7 @@ describe('what can be done to an account', () => {
     change();
     await waitFor(() => expect(select()).toHaveValue('read_only'));
     expect(sentBody('PATCH', '/api/users/2')).toEqual({ role: 'read_only' });
-    expect(within(row(pat.username)).getByText('Role preset only')).toBeInTheDocument();
+    await waitFor(() => expect(within(row(pat.username)).getByText('Role preset only')).toBeInTheDocument());
   });
 
   it('keeps the old user type when the change is refused', async () => {

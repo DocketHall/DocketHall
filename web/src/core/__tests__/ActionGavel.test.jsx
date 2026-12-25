@@ -54,7 +54,7 @@ describe('ActionGavel', () => {
     render(<ActionGavel me={{ id: 1, username: 'clerk', role: 'admin_staff' }} onNavigate={onNavigate} />);
 
     const trigger = await screen.findByRole('button', { name: /Action items, 2 pending/ });
-    expect(trigger).toHaveClass('has-pending');
+    expect(trigger).toHaveClass('danger');
     expect(screen.getByText('2')).toBeInTheDocument();
 
     fireEvent.click(trigger);
