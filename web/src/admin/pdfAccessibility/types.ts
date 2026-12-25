@@ -147,6 +147,8 @@ export interface Companion {
   source_page_count?: number;
   used_ocr?: boolean;
   published_at?: string | null;
+  updated_at?: string | null;
+  publication?: string;
   is_unedited_conversion?: boolean;
   conversion_warnings?: string[];
   gaps?: Gap[];
@@ -177,7 +179,7 @@ export interface Checklist {
   review_note: string;
 }
 
-/** The state of `usePreviewState` in useCompanionReview.js. */
+/** The state of `usePreviewState` in useCompanionReview.ts. */
 export interface PreviewState {
   htmlPreview: HtmlPreview | null;
   setHtmlPreview: (next: HtmlPreview | null | ((prev: HtmlPreview) => HtmlPreview)) => void;
@@ -186,6 +188,7 @@ export interface PreviewState {
   companion: Companion | null;
   setCompanion: (companion: Companion | null) => void;
   companionBusy: boolean;
+  setCompanionBusy: (busy: boolean) => void;
   splitView: boolean;
   setSplitView: (next: boolean | ((prev: boolean) => boolean)) => void;
   sourceUrl: string;
@@ -194,10 +197,10 @@ export interface PreviewState {
   saveError: unknown;
   approveError: unknown;
   checklist: Checklist;
-  setChecklist: (update: (prev: Checklist) => Checklist) => void;
+  setChecklist: (next: Checklist | ((prev: Checklist) => Checklist)) => void;
   checklistReady: boolean;
   resolvedGaps: string[];
-  setResolvedGaps: (update: (prev: string[]) => string[]) => void;
+  setResolvedGaps: (next: string[] | ((prev: string[]) => string[])) => void;
   publication: string;
   setPublication: (value: string) => void;
   keepReason: string;

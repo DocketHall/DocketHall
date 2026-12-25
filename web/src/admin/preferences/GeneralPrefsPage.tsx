@@ -28,18 +28,26 @@ import SystemUpdatesCard from './SystemUpdatesCard.jsx';
 import ThemeTab from './ThemeTab.jsx';
 import { useBrandingForm } from './useBrandingForm.js';
 import LoadError from '../../core/LoadError.jsx';
+import type { BrandingChange } from './types.js';
 
 const GENERAL_TABS = ['identity', 'homepage', 'theme'];
 const GENERAL_TABS_WITH_UPDATES = [...GENERAL_TABS, 'updates'];
+const PAGE_TITLES: Record<string, string> = { identity: 'Identity & Footer', homepage: 'Homepage Text & Alerts', theme: 'Color Theme', updates: 'System Updates' };
 
-export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', user = null }) {
+interface GeneralPrefsPageProps {
+  onBrandingChange?: (change: BrandingChange) => void;
+  initialTab?: string;
+  user?: { can_manage_infra?: boolean } | null;
+}
+
+export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', user = null }: GeneralPrefsPageProps) {
   const canManageInfra = user?.can_manage_infra !== false;
   const visibleTabs = canManageInfra ? GENERAL_TABS_WITH_UPDATES : GENERAL_TABS;
   const {
     saved, form, setForm, setField, loadError, loadBranding, saving, handleSave, msg, timezoneInUse, images,
   } = useBrandingForm(onBrandingChange);
   const [tab, setTab] = useUrlTab('preferences-general', visibleTabs, 'identity', initialTab);
-  usePageTitle({ identity: 'Identity & Footer', homepage: 'Homepage Text & Alerts', theme: 'Color Theme', updates: 'System Updates' }[tab]);
+  usePageTitle(PAGE_TITLES[tab]);
 
   return (
     <section id="section-preferences-general">

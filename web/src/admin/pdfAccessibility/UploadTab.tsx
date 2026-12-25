@@ -22,8 +22,12 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import UploadResult from './UploadResult.jsx';
+import type { UploadCheck as UploadCheckResult } from './types.js';
+import type { useUploadActions, useUploadState } from './useUpload.js';
 
-function UploadCheck({ uploadCheck }) {
+type UploadProps = ReturnType<typeof useUploadState> & ReturnType<typeof useUploadActions>;
+
+function UploadCheck({ uploadCheck }: { uploadCheck: UploadCheckResult }) {
   return (
     <>
       {uploadCheck && !uploadCheck.compliant && (
@@ -48,7 +52,9 @@ function UploadCheck({ uploadCheck }) {
   );
 }
 
-function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang, uploadOcr, setUploadOcr }) {
+type UploadOptionsProps = Pick<UploadProps, 'uploadTitle' | 'setUploadTitle' | 'uploadLang' | 'setUploadLang' | 'uploadOcr' | 'setUploadOcr'>;
+
+function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang, uploadOcr, setUploadOcr }: UploadOptionsProps) {
   return (
     <>
       <div className="row">
@@ -80,7 +86,7 @@ function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang,
   );
 }
 
-export default function UploadTab(props) {
+export default function UploadTab(props: UploadProps) {
   const {
     handleUploadHtml, handleUploadRemediate, handleFileSelected, uploadError, fileRef, uploadChecking, uploadCheck,
     uploadBusy, uploadResult,
@@ -113,7 +119,7 @@ export default function UploadTab(props) {
           </div>
         </form>
 
-      {uploadResult && <UploadResult {...props} />}
+      {uploadResult && <UploadResult {...props} uploadResult={uploadResult} />}
     </div>
   );
 }

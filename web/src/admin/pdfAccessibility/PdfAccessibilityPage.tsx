@@ -35,7 +35,6 @@ import { useCompanionReview, usePreviewState } from './useCompanionReview.js';
 import { usePolicySettings } from './usePolicySettings.js';
 import { useRequests } from './useRequests.js';
 import { useUploadActions, useUploadState } from './useUpload.js';
-import type { PreviewState } from './types.js';
 
 const TABS = ['audit', 'upload', 'requests', 'settings'];
 // Checking and fixing stored files, and the policy, need permission to manage city settings
@@ -54,8 +53,7 @@ function usePdfAccessibility(tab: string, canManageSettings: boolean) {
   const showToast = useToast();
   const [warnings, setWarnings] = useState<string[]>([]);
   const upload = useUploadState();
-  // useCompanionReview.js is still JavaScript, where a useState(null) reads as a value that is only ever null.
-  const preview = usePreviewState() as unknown as PreviewState;
+  const preview = usePreviewState();
   const audit = useAudit(setWarnings, canManageSettings);
   const { loadAudit, auditItems } = audit;
   const requests = useRequests({ loadAudit, showToast });
@@ -129,7 +127,7 @@ export default function PdfAccessibilityPage({ canManageSettings = false, canAns
       </div>
 
       {audit.exemptModal && <ExemptDialog {...audit} />}
-      {audit.reviewItem && <ReviewDialog {...audit} />}
+      {audit.reviewItem && <ReviewDialog {...audit} reviewItem={audit.reviewItem} />}
       {preview.htmlPreview && <PreviewDialog {...preview} htmlPreview={preview.htmlPreview} />}
     </section>
   );
