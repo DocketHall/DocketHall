@@ -25,6 +25,16 @@ Staff who manage notices, city code or records see **Check a File**.
 
 ## Steps
 
+### Judge what the checks cannot
+
+Automatic checks can find nothing in a file that a screen reader user still cannot follow. The results list what a person must judge:
+
+- Reading order: a screen reader reads things in an order that makes sense.
+- Headings: each real heading is marked as one, and nothing else is.
+- Picture descriptions: each says what its picture shows or does.
+- Links: each makes sense when heard alone.
+- Color and contrast: text is easy to read, and nothing depends on color alone.
+
 ### Find and fix files
 
 1. Open [**PDF Accessibility**](/app/pdf-accessibility).
@@ -34,12 +44,15 @@ Staff who manage notices, city code or records see **Check a File**.
    - A fix does not guess the document's language, and it does not make headings or bookmarks.
    - Text read from a scanned page can be wrong. Check names, amounts and dates.
    - A title that does not match the record can mean that the wrong file was attached.
+   - A scan that is sideways or upside down is not read. Turn it upright, then upload the file again.
+   - OCR reads English and Spanish. Text in another language, and handwriting, can come out wrong.
+   - A PDF with a digital signature or a password is not changed. Fix the original document instead.
 5. When you have checked a file yourself, select **Mark reviewed** and write what you checked. You cannot do this while a check fails.
 
 ### Publish a web version
 
 1. Select **Web version** beside the file. The PDF is converted, and nothing is published yet.
-2. Compare the text with the PDF and correct it. Automatic conversion makes mistakes, so an unchanged conversion cannot be approved. Add anything listed as not converted, and check the language.
+2. Compare the text with the PDF and correct it. Automatic conversion makes mistakes, so an unchanged conversion cannot be approved, and changes to spacing or styling do not count. Add anything listed as not converted, and replace any note such as "Image not copied: no description". Enter the language as a short code, such as en or es.
 3. Select **Save as Draft**.
 4. Under **What you checked**, select each check you made, and confirm each item that did not convert.
 5. Under **What residents get**, choose one:

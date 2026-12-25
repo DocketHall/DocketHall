@@ -20,7 +20,7 @@ from ...rows import Conn, Row
 from . import queries
 from .pictures import neutralise_placeholder_alts
 
-_DESCENDANT_FIELDS = ("section_number", "title", "body", "ordinance_ref", "effective_date", "depth")
+_DESCENDANT_FIELDS = ("section_number", "title", "body", "ordinance_ref", "effective_date", "depth", "id")
 
 
 def _section_node(row: Row, published_only: bool) -> dict:

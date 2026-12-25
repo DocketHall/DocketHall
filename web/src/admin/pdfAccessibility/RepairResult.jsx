@@ -26,6 +26,16 @@ function List({ title, lines }) {
   );
 }
 
+function Unchanged({ lines }) {
+  if (lines.length === 0) return <p>The file already has a title, and no page needed text recognition. It was not saved again.</p>;
+  return (
+    <>
+      <List title="What happened" lines={lines} />
+      <p>The file was not saved again.</p>
+    </>
+  );
+}
+
 /** What the last fix changed and what is still wrong. It stays until dismissed. */
 export default function RepairResult({ repairResult, setRepairResult }) {
   const left = repairResult?.remaining_problems || [];
@@ -38,7 +48,7 @@ export default function RepairResult({ repairResult, setRepairResult }) {
           </h3>
           {repairResult.changed
             ? <List title="What changed" lines={repairResult.actions_taken || []} />
-            : <p>The file already has a title, and no page needed text recognition. It was not saved again.</p>}
+            : <Unchanged lines={repairResult.actions_taken || []} />}
           {repairResult.web_version_withdrawn && <p>The web version is offline. Open it, save it for the new file, and approve it again.</p>}
           {repairResult.exemption_revoked && <p>The exemption was removed, because the file changed.</p>}
           {left.length > 0

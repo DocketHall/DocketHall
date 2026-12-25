@@ -55,7 +55,7 @@ from ..pdf.check_worker import format_page_list
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..pdf.separate_process import PdfJobError, UnreadablePdfError, run_job
-from .safe_html import sanitize_accessible_html
+from .safe_html import conversion_fingerprint
 from .status import (
     compliance_date,
     mark_companion_stale_if_changed,
@@ -90,7 +90,10 @@ def _described(pdf_bytes: bytes, verb: str) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="File is not a valid PDF document")
     about, _ = _run_repair_job("describe", pdf_bytes)
     if about["encrypted"]:
-        raise HTTPException(status_code=400, detail=f"Encrypted PDFs cannot be {verb} automatically")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Encrypted PDFs cannot be {verb} automatically. Save a copy without a password or restrictions and use that.",
+        )
     if about["pages"] > 500:
         raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
     return about
@@ -115,14 +118,17 @@ def _apply_ocr_text_layer(
     extracted = extract_pdf_document(
         pdf_bytes, enable_ocr=True, ocr_slot_held=True, language=language, with_words=True
     )
-    pages_data = extracted.get("pages_text") or []
+    unread = extracted.get("unread_pages") or []
+    # A page that OCR could not read may still have a page number; writing that again would not make it searchable
+    pages_data = ["" if n in unread else text for n, text in enumerate(extracted.get("pages_text") or [], 1)]
     words_by_page = extracted.get("ocr_words") or {}
     if warnings is not None and extracted.get("low_confidence_pages"):
         warnings.append(
             f"OCR was not sure of the text on page(s) {format_page_list(extracted['low_confidence_pages'])}. "
             "Compare them with the original."
         )
-    unread = extracted.get("unread_pages") or []
+    if warnings is not None:
+        warnings.extend(extracted.get("notes") or [])
     if not any((text or "").strip() for text in pages_data):
         return pdf_bytes, [], sorted(set(unread))
     pages, out = _run_repair_job(
@@ -136,13 +142,21 @@ def remediate_pdf_bytes(
     title: str = "",
     language: str = "",
     run_ocr: bool = True,
+    fallback_title: str = "",
 ) -> tuple[bytes, dict[str, Any], dict[str, Any], list[str]]:
     """Remediate PDF accessibility metadata, and optionally add an OCR text layer.
 
-    An empty ``language`` keeps what the document declares, and is never guessed. The bytes come back as they were when
-    there was nothing to change.
+    An empty ``language`` keeps what the document declares, and is never guessed. An empty ``title`` keeps the file's own,
+    and ``fallback_title`` is for a file without a usable one. The bytes come back as they were when there was nothing to
+    change. A digitally signed file is refused, because any change breaks its signature.
     """
     about = _described(pdf_bytes, "remediated")
+    if about.get("signed"):
+        raise HTTPException(
+            status_code=400,
+            detail="This PDF has a digital signature, and a change would break it, so it was not changed. "
+            "Fix the original document and sign it again.",
+        )
     before = pdf_check.check_pdf_compliance(pdf_bytes, filename=title or "document.pdf")
     working_bytes = pdf_bytes
     actions: list[str] = []
@@ -169,9 +183,13 @@ def remediate_pdf_bytes(
             logger.warning("OCR text-layer remediation failed", exc_info=True)
             actions.append("OCR could not be completed, so scanned pages still have no searchable text")
 
-    done, remediated_bytes = _run_repair_job("update_details", working_bytes, title=title or "", language=language or "")
+    done, remediated_bytes = _run_repair_job(
+        "update_details", working_bytes, title=title or "", language=language or "", fallback_title=fallback_title
+    )
     if not text_added and not done["actions"]:
         return pdf_bytes, before, before, actions
+    if len(remediated_bytes) > _MAX_PDF_BYTES:
+        raise HTTPException(status_code=413, detail="The repaired file would be over 50 MB, so the file was not changed")
     actions.extend(done["actions"])
     after = pdf_check.check_pdf_compliance(remediated_bytes, filename=done["title"])
     if not after.get("is_tagged"):
@@ -396,9 +414,10 @@ async def remediate_uploaded_pdf(
             remediated_bytes, before, after, actions = await run_in_threadpool(
                 remediate_pdf_bytes,
                 data,
-                title=title.strip() or base_name,
+                title=title.strip(),
                 language=language,
                 run_ocr=run_ocr,
+                fallback_title=base_name,
             )
             return {
                 "filename": f"{base_name}_updated.pdf",
@@ -1000,7 +1019,7 @@ def stored_pdf_accessible_html(
 
 def _remember_conversion(source_type: str, source_id: int, result: dict[str, Any]) -> None:
     """Keep what the conversion produced, so that approving it unread can be refused (companions.py)."""
-    made = hashlib.sha256(sanitize_accessible_html(result["html"]).encode("utf-8")).hexdigest()
+    made = conversion_fingerprint(result["html"])
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO pdf_conversions (source_type, source_id, html_sha256, source_sha256, used_ocr, warnings) "

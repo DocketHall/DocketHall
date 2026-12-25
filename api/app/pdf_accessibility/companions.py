@@ -63,7 +63,7 @@ from .remediate import (
     source_gaps,
     stored_pdf_kind,
 )
-from .safe_html import TAG_STRIP_RE, html_to_plain_text, sanitize_accessible_html
+from .safe_html import TAG_STRIP_RE, conversion_fingerprint, html_to_plain_text, sanitize_accessible_html
 from ..storage import document_bucket
 from .. import mail, registry
 from ..pdf import check as pdf_check
@@ -87,6 +87,10 @@ _VALID_TRIAGE_STATUSES = ("active", "archive_candidate", "archived_exempt")
 _VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
 _VALID_POLICIES = ("advisory", "strict")
 _MAX_HTML_BYTES = 1024 * 1024  # 1 MiB per companion
+# A language tag such as en, es or zh-Hant. A screen reader ignores a name such as "English".
+_LANGUAGE_RE = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*")
+# What the conversion writes where it could not carry something over, which a person has to replace
+_UNFINISHED_TEXT = ("Image not copied: no description", "The text on this page could not be read.")
 _VALID_PUBLICATIONS = ("alongside", "web_only")
 # What must each be confirmed before an exemption is recorded. The first two are 28 CFR 35.104
 # (archived web content), the last is 35.201 (preexisting documents). The date rule applies to both.
@@ -451,10 +455,12 @@ def _same_document(conn: Conn, source_type: str, source_id: int, sha256: str) ->
 
 
 def _is_unedited_conversion(conn: Conn, source_type: str, source_id: int, html_content: str) -> bool:
-    """Whether this is, byte for byte, what the automatic conversion produced."""
+    """Whether this reads the same as what the automatic conversion produced."""
+    # The first hash is what conversions recorded before they kept a fingerprint of the content
+    hashes = [hashlib.sha256(html_content.encode("utf-8")).hexdigest(), conversion_fingerprint(html_content)]
     return conn.execute(
-        "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND html_sha256 = %s",
-        (source_type, source_id, hashlib.sha256(html_content.encode("utf-8")).hexdigest()),
+        "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND html_sha256 = ANY(%s)",
+        (source_type, source_id, hashes),
     ).fetchone() is not None
 
 
@@ -463,8 +469,23 @@ def _require_edited(conn: Conn, companion: Row, source_type: str, source_id: int
         raise HTTPException(
             status_code=400,
             detail=(
-                "This web version is exactly what the automatic conversion produced. "
+                "This web version reads the same as what the automatic conversion produced. "
                 "Compare it with the PDF, correct it and save it before you approve it."
+            ),
+        )
+
+
+def _require_finished(companion: Row) -> None:
+    if not companion["title"].strip():
+        raise HTTPException(status_code=400, detail="The web version has no title. Save it with a title before you approve it.")
+    text = html_to_plain_text(companion["html_content"])
+    left = [phrase for phrase in _UNFINISHED_TEXT if phrase in text]
+    if left:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f'The web version still says "{left[0].rstrip(".")}". '
+                "Replace that with what the PDF shows, or remove it if it is only decoration, and save it."
             ),
         )
 
@@ -526,11 +547,12 @@ def upsert_companion_draft(
     require_not_demo_mode("Saving web versions")
     st = _validate_source_type(source_type)
     require_source_permission(user, st)
-    if not body.language.strip():
+    language = body.language.strip().replace("_", "-")
+    if not _LANGUAGE_RE.fullmatch(language):
         raise field_error("Enter the language of the document, for example en or es.", "language")
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
-    if not safe_html:
+    if not safe_html or not (html_to_plain_text(safe_html) or "<img " in safe_html):
         raise HTTPException(status_code=400, detail="The web version is empty once unsafe HTML is removed")
     if len(safe_html.encode("utf-8")) > _MAX_HTML_BYTES:
         raise HTTPException(status_code=413, detail="The web version is larger than 1 MB")
@@ -572,7 +594,7 @@ def upsert_companion_draft(
             f"RETURNING {_COMPANION_COLS}",
             (
                 st, source_id, source_key, source_hash,
-                int(body.source_page_count), body.title.strip(), body.language.strip(),
+                int(body.source_page_count), body.title.strip(), language,
                 safe_html, plain, method, bool(body.used_ocr or converted_with_ocr), body.ai_model.strip(),
                 Jsonb(notes), user["username"], Jsonb(gaps),
             ),
@@ -595,17 +617,26 @@ class _TableHeaderCheck(HTMLParser):
         super().__init__()
         self.tables: list[dict[str, Any]] = []
         self.missing = 0
+        self._in_header = False
 
-    def handle_starttag(self, tag, attrs):  # noqa: ARG002
+    def handle_starttag(self, tag, attrs):
+        if tag == "img" and self._in_header and dict(attrs).get("alt"):
+            self.tables[-1]["th"] = True
         if tag == "table":
             self.tables.append({"rows": [], "th": False})
         elif self.tables and tag == "tr":
             self.tables[-1]["rows"].append(0)
         elif self.tables and tag in ("td", "th") and self.tables[-1]["rows"]:
             self.tables[-1]["rows"][-1] += 1
-            self.tables[-1]["th"] = self.tables[-1]["th"] or tag == "th"
+            self._in_header = tag == "th"
+
+    def handle_data(self, data):
+        if self._in_header and data.strip():
+            self.tables[-1]["th"] = True  # an empty header cell names nothing
 
     def handle_endtag(self, tag):
+        if tag in ("th", "tr", "table"):
+            self._in_header = False
         if tag == "table" and self.tables:
             table = self.tables.pop()
             if not table["th"] and len(table["rows"]) >= 2 and max(table["rows"]) >= 2:
@@ -627,7 +658,7 @@ class CompanionApproveIn(BaseModel):
 
 
 @router.post("/companions/{source_type}/{source_id}/approve")
-def approve_companion(  # noqa: C901, PLR0912
+def approve_companion(  # noqa: C901, PLR0912, PLR0915
     source_type: str,
     source_id: int,
     body: CompanionApproveIn,
@@ -675,7 +706,7 @@ def approve_companion(  # noqa: C901, PLR0912
     with pool.connection() as conn:
         unchanged = _stored_source_key(conn, st, source_id, lock=True) == source_key
         existing = conn.execute(
-            "SELECT review_notes, source_sha256, updated_at, gaps, html_content FROM accessible_html_companions "
+            "SELECT title, review_notes, source_sha256, updated_at, gaps, html_content FROM accessible_html_companions "
             "WHERE source_type = %s AND source_id = %s FOR UPDATE",
             (st, source_id),
         ).fetchone()
@@ -695,6 +726,7 @@ def approve_companion(  # noqa: C901, PLR0912
                 detail="Someone saved a newer version while you were reviewing. Open it again and review the new text.",
             )
         _require_edited(conn, existing, st, source_id)
+        _require_finished(existing)
         open_gaps = [g for g in (existing["gaps"] or []) if g.get("id") not in set(body.resolved_gaps)]
         if open_gaps:
             raise HTTPException(
@@ -1245,6 +1277,10 @@ _BR_SPLIT_RE = re.compile(r"<br\s*/?>", re.I)
 _BULLET_MARKERS = frozenset({"▪", "•", "●", "■", "‣", "⁃"})
 _SUB_BULLET_MARKERS = frozenset({"o", "◦", "○", "▫", "□"})
 _P_TAG_RE = re.compile(r"<(/?)p(?=[\s>])[^<>]*>", re.I)
+# The page has its own h1 and main, and a link or heading with nothing in it has no name
+_EMPTY_ELEMENT_RE = re.compile(r"<(a|h[1-6])(?: [^<>]*)?>\s*</\1>", re.I)
+_OWN_TAG_RE = re.compile(r"<(/?)(h1|main)(?=[\s>])", re.I)
+_TABLE_RE = re.compile(r"<(/?)table(?=[\s>])[^<>]*>", re.I)
 
 
 def _norm_text(raw: str) -> str:
@@ -1407,7 +1443,24 @@ def _clean_companion_body_html(raw_body: str, page_title: str) -> str:
     m_h1 = _LEADING_H1_RE.match(body)
     if m_h1 and _norm_text(m_h1.group(1)) == _norm_text(page_title):
         body = body[m_h1.end():].strip()
-    return _rewrite_paragraphs(body)
+    body = _EMPTY_ELEMENT_RE.sub("", body)
+    body = _OWN_TAG_RE.sub(lambda m: f"<{m.group(1)}{'h2' if m.group(2).lower() == 'h1' else 'div'}", body)
+    return _scrollable_tables(_rewrite_paragraphs(body))
+
+
+def _scrollable_tables(body: str) -> str:
+    """A wide table scrolls by itself, with the keyboard too, so that the page fits a narrow screen."""
+    depth = 0
+
+    def wrap(tag: re.Match[str]) -> str:
+        nonlocal depth
+        if tag.group(1):
+            depth -= 1
+            return tag.group(0) if depth else f"{tag.group(0)}</div>"
+        depth += 1
+        return tag.group(0) if depth > 1 else f'<div class="table-scroll" tabindex="0">{tag.group(0)}'
+
+    return _TABLE_RE.sub(wrap, body)
 
 
 def _render_companion_html_page(payload: dict[str, Any]) -> str:
@@ -1429,32 +1482,33 @@ def _render_companion_html_page(payload: dict[str, Any]) -> str:
     archived_banner = ""
     if payload.get("is_archived_exempt"):
         label = html.escape(str(payload.get("archived_label") or "Archived reference document"))
-        archived_banner = f'<p class="banner" role="note"><strong>{label}</strong></p>'
+        archived_banner = f'<p class="banner" role="note" lang="en"><strong>{label}</strong></p>'
     return (
         f'<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>{title}</title>'
         '<style>'
-        'body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6;color:#0f172a;background:#f1f5f9;margin:0;padding:1.5rem 1rem;}'
-        'main{max-width:74ch;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:1.75rem 2rem;box-shadow:0 1px 3px rgba(15,23,42,.06);}'
+        'body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6;color:#0f172a;background:#f1f5f9;margin:0;padding:1.5rem 1rem;overflow-wrap:anywhere;}'
+        'main{max-width:74ch;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:1.75rem clamp(.75rem,5vw,2rem);box-shadow:0 1px 3px rgba(15,23,42,.06);}'
         '.skip{position:absolute;left:-9999px;}.skip:focus{position:static;display:inline-block;margin-bottom:.75rem;}'
         '.meta{color:#475569;font-size:.88rem;margin:.25rem 0 1.25rem;padding-bottom:.85rem;border-bottom:2px solid #e2e8f0;}'
         '.banner{background:#fffbeb;border-left:4px solid #d97706;padding:.6rem .85rem;border-radius:6px;margin:0 0 1rem;}'
         'section{margin:1rem 0;padding:1rem 1.25rem;border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;}'
         'section>h2:first-child,section>h3:first-child{margin-top:0;font-size:1.05rem;color:#334155;border-bottom:1px solid #e2e8f0;padding-bottom:.35rem;margin-bottom:.75rem;}'
+        '.table-scroll{overflow-x:auto;}pre{white-space:pre-wrap;}'
         'p{margin:.65rem 0;}'
         'ul,ol{margin:.5rem 0 .85rem 1.35rem;padding:0;}'
         'li{margin:.25rem 0;}'
         'ul ul{margin:.25rem 0 .35rem 1.25rem;}'
-        'table{border-collapse:collapse;width:100%;margin:1rem 0;}th,td{border:1px solid #cbd5e1;padding:.45rem .6rem;text-align:left;vertical-align:top;}'
+        'table{border-collapse:collapse;width:100%;margin:1rem 0;overflow-wrap:normal;}th,td{border:1px solid #cbd5e1;padding:.45rem .6rem;text-align:left;vertical-align:top;}'
         'th{background:#f1f5f9;}'
         'img{max-width:100%;height:auto;}figure{margin:1rem 0;}'
         'h1{margin:0;font-size:1.55rem;line-height:1.25;}h2{margin-top:1.35rem;}h3{margin-top:1.1rem;}'
         '@media print{body{background:#fff;padding:0;}main{border:0;box-shadow:none;padding:0;}}'
         '</style></head><body>'
-        '<a class="skip" href="#companion-content">Skip to main content</a>'
+        '<a class="skip" href="#companion-content" lang="en">Skip to main content</a>'
         f'<main id="companion-content"><h1>{title}</h1>'
-        f'<p class="meta">{kind} &middot; {meta_line}</p>'
+        f'<p class="meta" lang="en">{kind} &middot; {meta_line}</p>'
         f'{archived_banner}'
         f'<article>{safe_body}</article></main></body></html>'
     )
@@ -1475,7 +1529,7 @@ def _plain_public_page(title: str, body_html: str, language: str = "en-US") -> H
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             f"<title>{safe_title}</title>"
             "<style>body{font-family:system-ui,sans-serif;line-height:1.6;color:#0f172a;background:#fff;margin:0;padding:1.5rem 1rem;}"
-            "main{max-width:74ch;margin:0 auto;}</style></head>"
+            "main{max-width:74ch;margin:0 auto;overflow-wrap:anywhere;}</style></head>"
             f"<body><main><h1>{safe_title}</h1>{body_html}</main></body></html>"
         ),
         headers=_PUBLIC_PAGE_HEADERS,
