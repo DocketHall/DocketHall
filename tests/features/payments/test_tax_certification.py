@@ -82,3 +82,10 @@ def test_each_year_has_its_own_roll(admin_client):
     for made, other, year in ((before, now, 2030), (now, before, 2031)):
         exported = admin_client.get(f"/api/utilities/tax-certification.csv?year={year}").text
         assert made["account_number"] in exported and other["account_number"] not in exported
+
+
+def test_an_account_certified_for_a_year_is_not_listed_for_it_again(admin_client):
+    made = make_account(admin_client, parcel_id="PAR-1", previous_balance=80)
+    ok(admin_client.post(f"{CERTIFY}?year=2030"))
+    sql("UPDATE utility_accounts SET previous_balance = 5 WHERE id = %s", made["id"])
+    assert ok(admin_client.get("/api/utilities/tax-certification?year=2030"))["items"] == []

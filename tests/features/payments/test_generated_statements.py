@@ -233,3 +233,9 @@ def test_a_credit_larger_than_the_charges_is_kept(admin_client):
     refused = generate(admin_client, made, status=400, line_items_override=WATER)
     assert refused["detail"] == "Calculated total due cannot be negative"
     assert (account(made["id"])["previous_balance"], bills()) == (-50, 0)
+
+
+@pytest.mark.parametrize("given", ["service_period_from", "service_period_to"])
+def test_a_service_period_with_one_end_is_still_printed(admin_client, given):
+    bill = generate(admin_client, make_account(admin_client), line_items_override=WATER, **{given: "2026-09-01"})
+    assert "2026-09-01" in stored(bill)["statement_meta"]["service_period"]

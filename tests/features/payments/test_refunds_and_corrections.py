@@ -286,3 +286,80 @@ def test_a_change_that_moves_no_money_leaves_the_account_as_it_was(admin_client)
     res = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"notes": "Called the customer"})
     assert res.status_code == 200, res.text
     assert touched() == before
+
+
+def _pay(client, bill, amount, **over):
+    res = client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": amount, **over})
+    assert res.status_code == 200, res.text
+
+
+def _reopen(client, bill):
+    return client.post(f"/api/payments/bills/{bill['id']}/reopen", json={"reason": "Wrong bill"})
+
+
+def test_a_bill_is_refunded_by_what_was_paid_on_it_and_not_on_an_older_one(admin_client):
+    _create_bill(admin_client)  # older, nothing paid
+    bill = _create_bill(admin_client)
+    _pay(admin_client, bill, "100")
+    res = admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "100"})
+    assert res.status_code == 200, res.text
+
+
+def test_a_refund_of_a_bill_with_nothing_paid_says_so(admin_client):
+    res = admin_client.post(f"/api/payments/bills/{_create_bill(admin_client)['id']}/refund", json={"refund_amount": "10"})
+    assert res.status_code == 400 and res.json()["detail"] == "No recorded payments to refund", res.text
+
+
+def test_reopening_a_bill_that_does_not_exist_is_refused(admin_client):
+    assert _reopen(admin_client, {"id": 999999}).status_code == 404
+
+
+def test_reopening_voids_this_bills_payment_and_leaves_other_bills(admin_client, anon_client, stripe_on):
+    bill, online = _create_bill(admin_client), _create_bill(admin_client)
+    _pay(admin_client, bill, "100")
+    _send_webhook(anon_client, "bill", online["id"], 10000)  # the latest payment of all
+    res = _reopen(admin_client, bill)
+    assert res.status_code == 200, res.text
+    assert (res.json()["payment_status"], res.json()["amount_paid"]) == ("unpaid", "$0.00")
+    assert _transactions(admin_client, bill["id"]) == [("payment", 10000), ("void", 10000)]
+    assert _get_bill(admin_client, online["id"])["payment_status"] == "paid"
+
+
+def test_reopening_a_bill_paid_with_no_amount_on_record_writes_no_transaction(admin_client):
+    bill = _create_bill(admin_client)
+    with pool.connection() as conn:
+        conn.execute("UPDATE municipal_bills SET payment_status = 'paid' WHERE id = %s", (bill["id"],))
+    assert _reopen(admin_client, bill).status_code == 200
+    assert _transactions(admin_client, bill["id"]) == []
+    with pool.connection() as conn:
+        assert conn.execute("SELECT amount_paid_cents FROM municipal_bills WHERE id = %s", (bill["id"],)).fetchone()[0] is None
+
+
+def test_a_bill_that_earlier_payments_still_cover_is_not_reopened(admin_client):
+    bill = _create_bill(admin_client)
+    _pay(admin_client, bill, "60")
+    res = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"amount_due": "50"})
+    assert res.status_code == 200, res.text
+    _pay(admin_client, bill, "10", allow_overpayment=True)
+    refused = _reopen(admin_client, bill)
+    assert refused.status_code == 409 and "Earlier payments" in refused.json()["detail"], refused.text
+
+
+def _hold_payment(admin, anon) -> None:
+    """A payment Stripe took for a bill that had been waived."""
+    bill = _create_bill(admin)
+    assert admin.patch(f"/api/payments/bills/{bill['id']}", json={"payment_status": "waived"}).status_code == 200
+    _send_webhook(anon, "bill", bill["id"], 10000)
+
+
+def test_settling_one_held_payment_leaves_the_others_waiting(admin_client, anon_client, stripe_on):
+    for _ in range(2):
+        _hold_payment(admin_client, anon_client)
+    first, second = admin_client.get("/api/payments/unapplied").json()
+    url = f"/api/payments/unapplied/{first['id']}/resolve"
+    missing = admin_client.post(url, json={"action": "apply_to_bill", "reference_number": "NONE-1"})
+    assert missing.status_code == 404, missing.text
+    assert admin_client.post(url, json={"action": "refunded"}).status_code == 200
+    assert [p["id"] for p in admin_client.get("/api/payments/unapplied").json()] == [second["id"]]
+    bell = admin_client.get("/api/notifications/pending").json()["items"]
+    assert [i["key"] for i in bell if i["key"].startswith("payment-unapplied")] == [f"payment-unapplied-{second['id']}"]

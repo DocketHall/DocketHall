@@ -17,6 +17,8 @@
 
 import uuid
 
+import pytest
+
 from tests.support.payments import held, make_bill, make_reservation, ok, sql, uid
 
 
@@ -162,3 +164,37 @@ def test_no_payment_of_nothing_is_written_down(admin_client):
     sql("UPDATE municipal_bills SET payment_status = 'partial', amount_paid_cents = 10000 WHERE id = %s", bill["id"])
     assert _credit_what_is_owed(bill) == ("paid", 10000)
     assert _payments(bill) is None
+
+
+def _stored(bill):
+    return sql("SELECT payment_status, amount_paid_cents FROM municipal_bills WHERE id = %s", bill["id"])
+
+
+def test_a_captured_payment_is_credited_from_and_to_its_own_bill(admin_client):
+    older = make_bill(admin_client)
+    ok(admin_client.post(f"/api/payments/bills/{older['id']}/record-payment", json={"payment_amount": "30"}))
+    paid, untouched = make_bill(admin_client), make_bill(admin_client)
+    assert _settle("bill", paid["id"], _session(), 10000) == "applied"
+    assert [_stored(b) for b in (older, paid, untouched)] == [("partial", 3000), ("paid", 10000), ("unpaid", None)]
+
+
+@pytest.mark.parametrize(("old_status", "old_number", "new_number"), [
+    ("waived", "A-1", "A-1"),        # settled, not rolled over
+    ("rolled_over", "A-1", "B-2"),   # the open statement is another account's
+    ("rolled_over", "", ""),         # no account ties the two together
+])
+def test_money_for_a_bill_goes_only_to_the_statement_that_carries_it(admin_client, old_status, old_number, new_number):
+    old = make_bill(admin_client, bill_type="utility", account_number=old_number)
+    newer = make_bill(admin_client, bill_type="utility", account_number=new_number)
+    sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", old_status, old["id"])
+    assert _settle("bill", old["id"], _session(), 10000) == "unapplied"
+    assert _stored(newer) == ("unpaid", None)
+
+
+def test_money_for_a_waived_bill_does_not_follow_another_rolled_over_account(admin_client):
+    waived = make_bill(admin_client, bill_type="utility", account_number="A-1")
+    rolled_over, carries = (make_bill(admin_client, bill_type="utility", account_number="B-2") for _ in range(2))
+    for bill, status in ((waived, "waived"), (rolled_over, "rolled_over")):
+        sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
+    assert _settle("bill", waived["id"], _session(), 10000) == "unapplied"
+    assert _stored(carries) == ("unpaid", None)

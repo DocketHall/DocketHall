@@ -209,3 +209,25 @@ def test_demo_sites_take_no_payments(admin_client, stripe, monkeypatch):
     refused(checkout(admin_client, "bill", bill["id"]), 403, "demo")
     refused(admin_client.post("/api/payments/verify-session", json={"session_id": "cs_test_1"}), 403, "demo")
     assert not stripe
+
+
+def test_the_public_can_pay_a_bill_that_is_not_the_oldest(admin_client, anon_client, stripe):
+    make_bill(admin_client)
+    bill = make_bill(admin_client)
+    ok(checkout(anon_client, "bill", bill["id"], bill["reference_number"], verify="Payer"))
+
+
+def test_a_bill_whose_type_no_module_handles_cannot_be_paid(admin_client, stripe, monkeypatch):
+    from app.payments import bill_checkout
+
+    bill = make_bill(admin_client)
+    monkeypatch.setattr(bill_checkout, "find_bill_kind", lambda _bill_type: None)
+    refused(checkout(admin_client, "bill", bill["id"]), 404, "disabled")
+    assert not stripe
+
+
+def test_an_open_bill_with_nothing_owed_is_not_sent_to_stripe(admin_client, stripe):
+    bill = make_bill(admin_client)
+    sql("UPDATE municipal_bills SET amount_due_cents = 0 WHERE id = %s", bill["id"])
+    refused(checkout(admin_client, "bill", bill["id"]), 400, "No payable dollar amount")
+    assert not stripe
