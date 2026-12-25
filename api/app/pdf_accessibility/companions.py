@@ -20,7 +20,6 @@ from functools import lru_cache
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 import hashlib
 import html
-from html.parser import HTMLParser
 import logging
 import re
 from typing import Annotated, Any
@@ -63,7 +62,15 @@ from .remediate import (
     source_gaps,
     stored_pdf_kind,
 )
-from .safe_html import TAG_STRIP_RE, conversion_fingerprint, html_to_plain_text, sanitize_accessible_html
+from .safe_html import TAG_STRIP_RE, html_to_plain_text, sanitize_accessible_html
+from .web_versions import (
+    LANGUAGE_RE,
+    TableHeaderCheck,
+    is_unedited_conversion,
+    own_headings_and_links,
+    require_edited,
+    scrollable_tables,
+)
 from ..storage import document_bucket
 from .. import mail, registry
 from ..pdf import check as pdf_check
@@ -87,10 +94,6 @@ _VALID_TRIAGE_STATUSES = ("active", "archive_candidate", "archived_exempt")
 _VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
 _VALID_POLICIES = ("advisory", "strict")
 _MAX_HTML_BYTES = 1024 * 1024  # 1 MiB per companion
-# A language tag such as en, es or zh-Hant. A screen reader ignores a name such as "English".
-_LANGUAGE_RE = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*")
-# What the conversion writes where it could not carry something over, which a person has to replace
-_UNFINISHED_TEXT = ("Image not copied: no description", "The text on this page could not be read.")
 _VALID_PUBLICATIONS = ("alongside", "web_only")
 # What must each be confirmed before an exemption is recorded. The first two are 28 CFR 35.104
 # (archived web content), the last is 35.201 (preexisting documents). The date rule applies to both.
@@ -443,7 +446,7 @@ def _companion_view(conn: Conn, row: Row) -> dict[str, Any]:
     return {
         **_row_to_companion(row),
         "conversion_warnings": list(latest["warnings"]) if latest else [],
-        "is_unedited_conversion": _is_unedited_conversion(conn, st, sid, row["html_content"]),
+        "is_unedited_conversion": is_unedited_conversion(conn, st, sid, row["html_content"]),
         # Set by get_companion for a version that is out of date only because its PDF was repaired
         "repaired_source_sha256": "",
     }
@@ -452,42 +455,6 @@ def _companion_view(conn: Conn, row: Row) -> dict[str, Any]:
 def _same_document(conn: Conn, source_type: str, source_id: int, sha256: str) -> list[str]:
     """The hashes of this file and of those it was repaired from."""
     return [sha256, *(r["sha256"] for r in repaired_from(conn, source_type, source_id, sha256))]
-
-
-def _is_unedited_conversion(conn: Conn, source_type: str, source_id: int, html_content: str) -> bool:
-    """Whether this reads the same as what the automatic conversion produced."""
-    # The first hash is what conversions recorded before they kept a fingerprint of the content
-    hashes = [hashlib.sha256(html_content.encode("utf-8")).hexdigest(), conversion_fingerprint(html_content)]
-    return conn.execute(
-        "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND html_sha256 = ANY(%s)",
-        (source_type, source_id, hashes),
-    ).fetchone() is not None
-
-
-def _require_edited(conn: Conn, companion: Row, source_type: str, source_id: int) -> None:
-    if _is_unedited_conversion(conn, source_type, source_id, companion["html_content"]):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "This web version reads the same as what the automatic conversion produced. "
-                "Compare it with the PDF, correct it and save it before you approve it."
-            ),
-        )
-
-
-def _require_finished(companion: Row) -> None:
-    if not companion["title"].strip():
-        raise HTTPException(status_code=400, detail="The web version has no title. Save it with a title before you approve it.")
-    text = html_to_plain_text(companion["html_content"])
-    left = [phrase for phrase in _UNFINISHED_TEXT if phrase in text]
-    if left:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f'The web version still says "{left[0].rstrip(".")}". '
-                "Replace that with what the PDF shows, or remove it if it is only decoration, and save it."
-            ),
-        )
 
 
 class CompanionUpsertIn(BaseModel):
@@ -548,7 +515,7 @@ def upsert_companion_draft(
     st = _validate_source_type(source_type)
     require_source_permission(user, st)
     language = body.language.strip().replace("_", "-")
-    if not _LANGUAGE_RE.fullmatch(language):
+    if not LANGUAGE_RE.fullmatch(language):
         raise field_error("Enter the language of the document, for example en or es.", "language")
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
@@ -610,39 +577,6 @@ def _stored_gaps(source_type: str, source_id: int, object_key: str, sha256: str)
     return source_gaps(original or pdf_remediate.read_bounded_storage_pdf(document_bucket(), object_key))
 
 
-class _TableHeaderCheck(HTMLParser):
-    """Finds data tables (2 rows by 2 columns or more) with no header cell."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.tables: list[dict[str, Any]] = []
-        self.missing = 0
-        self._in_header = False
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "img" and self._in_header and dict(attrs).get("alt"):
-            self.tables[-1]["th"] = True
-        if tag == "table":
-            self.tables.append({"rows": [], "th": False})
-        elif self.tables and tag == "tr":
-            self.tables[-1]["rows"].append(0)
-        elif self.tables and tag in ("td", "th") and self.tables[-1]["rows"]:
-            self.tables[-1]["rows"][-1] += 1
-            self._in_header = tag == "th"
-
-    def handle_data(self, data):
-        if self._in_header and data.strip():
-            self.tables[-1]["th"] = True  # an empty header cell names nothing
-
-    def handle_endtag(self, tag):
-        if tag in ("th", "tr", "table"):
-            self._in_header = False
-        if tag == "table" and self.tables:
-            table = self.tables.pop()
-            if not table["th"] and len(table["rows"]) >= 2 and max(table["rows"]) >= 2:
-                self.missing += 1
-
-
 class CompanionApproveIn(BaseModel):
     numbers_dates_checked: bool = False
     headings_tables_order_checked: bool = False
@@ -658,7 +592,7 @@ class CompanionApproveIn(BaseModel):
 
 
 @router.post("/companions/{source_type}/{source_id}/approve")
-def approve_companion(  # noqa: C901, PLR0912, PLR0915
+def approve_companion(  # noqa: C901, PLR0912
     source_type: str,
     source_id: int,
     body: CompanionApproveIn,
@@ -725,8 +659,7 @@ def approve_companion(  # noqa: C901, PLR0912, PLR0915
                 status_code=409,
                 detail="Someone saved a newer version while you were reviewing. Open it again and review the new text.",
             )
-        _require_edited(conn, existing, st, source_id)
-        _require_finished(existing)
+        require_edited(conn, existing, st, source_id)
         open_gaps = [g for g in (existing["gaps"] or []) if g.get("id") not in set(body.resolved_gaps)]
         if open_gaps:
             raise HTTPException(
@@ -735,7 +668,7 @@ def approve_companion(  # noqa: C901, PLR0912, PLR0915
                 + " ".join(g.get("message", "") for g in open_gaps[:5])
                 + (f" (and {len(open_gaps) - 5} more)" if len(open_gaps) > 5 else ""),
             )
-        tables = _TableHeaderCheck()
+        tables = TableHeaderCheck()
         tables.feed(existing["html_content"] or "")
         if tables.missing:
             raise HTTPException(
@@ -1281,10 +1214,6 @@ _BR_SPLIT_RE = re.compile(r"<br\s*/?>", re.I)
 _BULLET_MARKERS = frozenset({"▪", "•", "●", "■", "‣", "⁃"})
 _SUB_BULLET_MARKERS = frozenset({"o", "◦", "○", "▫", "□"})
 _P_TAG_RE = re.compile(r"<(/?)p(?=[\s>])[^<>]*>", re.I)
-# The page has its own h1 and main, and a link or heading with nothing in it has no name
-_EMPTY_ELEMENT_RE = re.compile(r"<(a|h[1-6])(?: [^<>]*)?>\s*</\1>", re.I)
-_OWN_TAG_RE = re.compile(r"<(/?)(h1|main)(?=[\s>])", re.I)
-_TABLE_RE = re.compile(r"<(/?)table(?=[\s>])[^<>]*>", re.I)
 
 
 def _norm_text(raw: str) -> str:
@@ -1447,24 +1376,7 @@ def _clean_companion_body_html(raw_body: str, page_title: str) -> str:
     m_h1 = _LEADING_H1_RE.match(body)
     if m_h1 and _norm_text(m_h1.group(1)) == _norm_text(page_title):
         body = body[m_h1.end():].strip()
-    body = _EMPTY_ELEMENT_RE.sub("", body)
-    body = _OWN_TAG_RE.sub(lambda m: f"<{m.group(1)}{'h2' if m.group(2).lower() == 'h1' else 'div'}", body)
-    return _scrollable_tables(_rewrite_paragraphs(body))
-
-
-def _scrollable_tables(body: str) -> str:
-    """A wide table scrolls by itself, with the keyboard too, so that the page fits a narrow screen."""
-    depth = 0
-
-    def wrap(tag: re.Match[str]) -> str:
-        nonlocal depth
-        if tag.group(1):
-            depth -= 1
-            return tag.group(0) if depth else f"{tag.group(0)}</div>"
-        depth += 1
-        return tag.group(0) if depth > 1 else f'<div class="table-scroll" tabindex="0">{tag.group(0)}'
-
-    return _TABLE_RE.sub(wrap, body)
+    return scrollable_tables(_rewrite_paragraphs(own_headings_and_links(body)))
 
 
 def _render_companion_html_page(payload: dict[str, Any]) -> str:

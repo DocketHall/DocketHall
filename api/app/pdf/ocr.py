@@ -28,6 +28,7 @@ import tempfile
 import threading
 import time
 
+from .ocr_orientation import is_turned, looks_turned
 from .. import tenancy
 from ..env import settings as env_settings
 from ..tenancy import get_current_tenant_schema, tenant_context
@@ -160,8 +161,6 @@ _LOW_CONFIDENCE_PAGE = 70.0
 _UNSURE_WORD_CONFIDENCE = 60.0
 _WORDS_NAMED_IN_WARNING = 8
 _NOISE_WORD_CONFIDENCE = 30.0
-_CHECK_ORIENTATION_BELOW = 80.0  # a page read this badly may be lying on its side
-_MIN_ORIENTATION_CONFIDENCE = 2.0
 _MANY_WORDS_DROPPED = 0.2
 
 
@@ -272,24 +271,10 @@ def _parse_tsv(tsv: str) -> list[dict]:
     return words
 
 
-def _is_turned(png_path: str, timeout: float) -> bool:
-    """Whether the page image lies on its side or upside down, as far as tesseract can tell."""
-    try:
-        proc = subprocess.run(
-            ["tesseract", png_path, "stdout", "--psm", "0"],
-            capture_output=True, text=True, timeout=max(1.0, timeout), env=_build_tesseract_env(), check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    found = dict(re.findall(r"^(Rotate|Orientation confidence): ([\d.]+)", proc.stdout or "", re.MULTILINE))
-    return float(found.get("Rotate", 0)) != 0 and float(found.get("Orientation confidence", 0)) >= _MIN_ORIENTATION_CONFIDENCE
-
-
 def _ocr_single_image(
     png_path: str, timeout: int = 45, lang: str = "eng", words_out: list | None = None, found: set[str] | None = None
 ) -> str:
     """Run tesseract on one rendered page. The caller must already hold the document's OCR slot.
-
     ``words_out``, when given, receives the recognised words with their pixel boxes in reading order. ``found``
     receives "turned" for a page that is not upright, which then has no text, and "dropped" when many words were noise.
     """
@@ -312,15 +297,7 @@ def _ocr_single_image(
         return out
     read = _parse_tsv(out)
     words = [w for w in read if w["conf"] >= _NOISE_WORD_CONFIDENCE]
-    # Tesseract reads a turned page as nonsense, which must not be saved as its text
-    # Sideways lines can be read well but come out in the wrong order: their word boxes are tall
-    long_words = [w for w in words if len(w["text"]) >= 4]
-    doubtful = read and (
-        not words
-        or sum(w["conf"] for w in words) / len(words) < _CHECK_ORIENTATION_BELOW
-        or sum(w["y1"] - w["y0"] > w["x1"] - w["x0"] for w in long_words) * 2 > len(long_words)
-    )
-    if doubtful and _is_turned(png_path, timeout):
+    if looks_turned(read, words) and is_turned(png_path, timeout, _build_tesseract_env()):
         if found is not None:
             found.add("turned")
         return ""

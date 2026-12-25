@@ -32,7 +32,6 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg.errors import UndefinedTable
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
@@ -55,7 +54,7 @@ from ..pdf.check_worker import format_page_list
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..pdf.separate_process import PdfJobError, UnreadablePdfError, run_job
-from .safe_html import conversion_fingerprint
+from .web_versions import remember_conversion, unsure_word_warnings
 from .status import (
     compliance_date,
     mark_companion_stale_if_changed,
@@ -65,7 +64,6 @@ from .status import (
     what_a_change_withdraws,
 )
 from ..rows import Conn, Row
-from ..untrusted_text import storable_text
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -200,19 +198,6 @@ def remediate_pdf_bytes(
     return remediated_bytes, before, after, actions
 
 
-_MAX_UNSURE_WORDS_PER_PAGE = 40
-
-
-def _unsure_word_warnings(unsure: dict[int, list[str]]) -> list[str]:
-    """Every word that OCR may have misread, page by page. The general OCR warning names only the first few."""
-    lines = []
-    for page, words in sorted(unsure.items()):
-        named = list(dict.fromkeys(storable_text(w) for w in words))
-        more = f" and {len(named) - _MAX_UNSURE_WORDS_PER_PAGE} more" if len(named) > _MAX_UNSURE_WORDS_PER_PAGE else ""
-        lines.append(f"Page {page}: check these words against the PDF: {', '.join(named[:_MAX_UNSURE_WORDS_PER_PAGE])}{more}.")
-    return lines
-
-
 def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "", original: bytes | None = None) -> dict[str, Any]:
     """Convert a PDF into a draft web version: from its tags when it has them, page text otherwise.
 
@@ -246,7 +231,7 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "", original: bytes | 
         structured_pages.append({"page": pnum, "paragraphs": raw_paras})
         sections.append(f'<section aria-label="Page {pnum}">\n  <h2>Page {pnum}</h2>\n  {body_html}\n</section>')
 
-    warnings = list(extracted.get("warnings") or []) + _unsure_word_warnings(extracted.get("unsure_words") or {})
+    warnings = list(extracted.get("warnings") or []) + unsure_word_warnings(extracted.get("unsure_words") or {})
     tagged_body = ""
     gaps: list[dict[str, str]] = []
     try:
@@ -1013,17 +998,5 @@ def stored_pdf_accessible_html(
             _PDF_OCR_SEMAPHORE.release()
     finally:
         _TENANT_OCR_LIMITER.release(tenant_slug)
-    _remember_conversion(source_type, source_id, result)
+    remember_conversion(source_type, source_id, result)
     return result
-
-
-def _remember_conversion(source_type: str, source_id: int, result: dict[str, Any]) -> None:
-    """Keep what the conversion produced, so that approving it unread can be refused (companions.py)."""
-    made = conversion_fingerprint(result["html"])
-    with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO pdf_conversions (source_type, source_id, html_sha256, source_sha256, used_ocr, warnings) "
-            "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (source_type, source_id, html_sha256) DO UPDATE SET "
-            "source_sha256 = EXCLUDED.source_sha256, used_ocr = EXCLUDED.used_ocr, warnings = EXCLUDED.warnings, created_at = now()",
-            (source_type, source_id, made, result["source_sha256"], result["used_ocr"], Jsonb(result["warnings"])),
-        )
