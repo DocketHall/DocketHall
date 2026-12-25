@@ -59,7 +59,8 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
             f"${sold.price_cents / 100:.2f}", ptype["kind"], json.dumps(sold.answers), sold.expires_on,
         ),
     ))[0]
-    conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (f"PRM-{year}-{permit_id:04d}", permit_id))
+    number = f"PRM-{year}-{permit_id:04d}"
+    conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (number, permit_id))
     conn.execute(
         "INSERT INTO permit_fee_entries "
         "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
@@ -76,6 +77,9 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
         "VALUES (%s, 'Issued', %s, %s)",
         (permit_id, actor, f"Issued for a paid {sold.source.lower()}."),
+    )
+    record_audit(
+        actor, "permit.created", "permits", number, f"{number}: issued for a paid {sold.source.lower()}", conn=conn
     )
     return permit_id
 

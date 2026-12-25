@@ -14,10 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The audit log says which stored permit fields changed, and every change of status."""
+from datetime import date
+
 import pytest
 
 from app.db import pool
-from app.modules.permits.sold_permits import revoke_sold_permit
+from app.modules.permits.sold_permits import issue_sold_permit, revoke_sold_permit
+from app.offers import SoldPermit
 from app import stripe_api
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_permit, ok, sql, uid
 from tests.support.permits import make_contractor
@@ -134,3 +137,42 @@ def test_revoking_a_sold_permit_records_the_status(permit):
             revoke_sold_permit(conn, permit["id"], actor="pat", refund_cents=0, method="", reference="", source="Spot")
     assert summaries("permit.status_changed") == [f"{permit['permit_number']}: submitted -> revoked"]
     assert actors("permit.status_changed") == ["pat"]
+
+
+def test_a_sold_permit_is_recorded_when_it_is_issued(admin_client, permit):
+    kind = ok(admin_client.post("/api/permits/admin/types", json={"name": f"Slot {uid()}"}), 201)["id"]
+    sold = SoldPermit(
+        permit_type_id=kind, use_name="Rack", holder_name="Pat Doe", holder_email="pat@example.com", holder_phone="",
+        address="1 Pier Rd", description="Rack 1", accepted_terms=True, price_cents=4000, payment_method="cash",
+        payment_ref="", source="Spot", answers={}, expires_on=date(2031, 10, 31),
+    )
+    with pool.connection() as conn, conn.transaction():
+        permit_id = issue_sold_permit(conn, sold, actor="pat")
+    number = sql("SELECT permit_number FROM permits WHERE id = %s", permit_id)[0]
+    assert sql("SELECT permit_number FROM permits WHERE id = %s", permit["id"]) == (permit["permit_number"],)
+    assert summaries("permit.created") == [f"{number}: issued for a paid spot"]
+    assert actors("permit.created") == ["pat"]
+    assert sql("SELECT target_type, target_id FROM core_audit_log WHERE action = 'permit.created'") == ("permits", number)
+
+
+def test_a_workflow_step_is_recorded_only_when_it_changes_and_without_the_note(admin_client, applicant_client, permit):
+    url = f"/api/permits/{permit['id']}/workflow"
+    added = ok(admin_client.post(url, json={"step_name": "Plan check"}), 201)
+    step_id = added["workflow_steps"][-1]["id"]
+    step = f"{url}/{step_id}"
+    other_step = ok(admin_client.post(url, json={"step_name": "Final"}), 201)["workflow_steps"][-1]["id"]
+    elsewhere = make_permit(admin_client, applicant_client)
+    assert admin_client.patch(f"/api/permits/{elsewhere['id']}/workflow/{step_id}", json={"notes": "x"}).status_code == 404
+    for body in (
+        {"notes": "Secret worry"}, {"assigned_to": "admin"}, {"status": "in_progress"}, {"assigned_to": ""},
+    ):
+        ok(admin_client.patch(step, json=body))
+        ok(admin_client.patch(step, json=body))  # the same again changes nothing
+    assert summaries("permits.workflow_step_updated") == [
+        "Plan check -> pending; notes changed",
+        "Plan check -> pending; assigned to admin",
+        "Plan check -> in_progress",
+        "Plan check -> in_progress; assigned to (nobody)",
+    ]
+    assert sql("SELECT status, assigned_to, notes FROM permit_workflow_steps WHERE id = %s", other_step) == ("pending", "", "")
+    assert admin_client.patch(f"{url}/999999", json={"notes": "x"}).status_code == 404
