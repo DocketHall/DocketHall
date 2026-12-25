@@ -17,6 +17,7 @@
 """The app's limited database login belongs to the whole server, so sites with their own database can prepare it together."""
 
 import threading
+from types import SimpleNamespace
 
 import psycopg
 import pytest
@@ -62,6 +63,42 @@ def test_many_sites_can_start_at_the_same_time(monkeypatch):
     monkeypatch.setattr(db.time, "sleep", waits.append)
     db._prepare_app_role()
     assert len(waits) == 12 and len(set(waits)) > 1
+
+
+def test_the_login_is_tried_only_as_often_as_asked(monkeypatch):
+    from app import db
+
+    tried = []
+
+    def busy():
+        tried.append(True)
+        raise psycopg.errors.InternalError_("tuple concurrently updated")
+
+    monkeypatch.setattr(db, "_prepare_app_role_once", busy)
+    monkeypatch.setattr(db.time, "sleep", lambda _seconds: None)
+    with pytest.raises(psycopg.errors.InternalError_):
+        db._prepare_app_role(tries=3)
+    assert len(tried) == 3
+
+
+def test_waiting_for_a_database_that_never_comes_up_ends(monkeypatch):
+    from app import db
+
+    clock = [0.0]
+
+    def refuse(*_args, **_kwargs):
+        raise psycopg.OperationalError("connection refused")
+
+    def sleep(seconds):
+        clock[0] += seconds
+        assert clock[0] < 100, "it kept waiting past its limit"
+
+    monkeypatch.setattr(db, "conninfo", lambda: "")
+    monkeypatch.setattr(db.psycopg, "connect", refuse)
+    monkeypatch.setattr(db, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    with pytest.raises(psycopg.OperationalError):
+        db.wait_for_database(timeout_s=10)
+    assert clock[0] >= 10
 
 
 def test_the_app_stops_rather_than_run_with_full_rights(monkeypatch):

@@ -51,6 +51,108 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 413)
         self.assertEqual(ctx.exception.detail, "Too big")
 
+    def test_an_upload_is_read_up_to_its_limit_and_no_further(self):
+        import asyncio
+
+        from fastapi import UploadFile
+
+        from app.storage import read_upload_limited
+
+        def read(data: bytes) -> bytes:
+            return asyncio.run(read_upload_limited(UploadFile(io.BytesIO(data)), 10, "10 B"))
+
+        self.assertEqual(read(b"a" * 10), b"a" * 10)
+        with self.assertRaises(HTTPException) as ctx:
+            read(b"a" * 11)
+        self.assertEqual((ctx.exception.status_code, ctx.exception.detail), (413, "Uploaded file exceeds 10 B limit"))
+
+    def test_a_stored_file_at_its_limit_is_sent_and_one_over_it_is_not(self):
+        obj = MagicMock(size=10)
+        storage_mod.StoredFile(obj, 10, "Too big")
+        obj.close.assert_not_called()
+
+        obj = MagicMock(size=11)
+        with self.assertRaises(HTTPException) as ctx:
+            storage_mod.StoredFile(obj, 10, "Too big")
+        self.assertEqual((ctx.exception.status_code, ctx.exception.detail), (413, "Too big"))
+        obj.close.assert_called_once()
+
+    def test_a_download_says_its_length_only_when_storage_knows_it(self):
+        def headers(size):
+            stored = storage_mod.StoredFile(MagicMock(size=size), None, "")
+            return storage_mod.StoredFileResponse(stored, media_type="application/pdf", headers={}).headers
+
+        self.assertEqual(headers(5)["content-length"], "5")
+        self.assertNotIn("content-length", headers(None))
+
+    def test_a_bucket_that_links_out_of_the_store_is_refused(self):
+        with tempfile.TemporaryDirectory() as store, tempfile.TemporaryDirectory() as outside:
+            client = LocalStorageClient(store)
+            os.symlink(outside, os.path.join(store, "linked"))
+            with self.assertRaises(ValueError):
+                client.list_objects("linked")
+            with self.assertRaises(ValueError):
+                client.put_object("linked", "file.pdf", io.BytesIO(b"x"), length=1)
+            self.assertEqual(os.listdir(outside), [])
+
+    def test_s3_storage_needs_both_keys_unless_the_server_has_its_own_role(self):
+        with patch.dict(os.environ, {"S3_USE_IAM_ROLE": "false"}):
+            for keys in ({}, {"access_key": "a"}, {"secret_key": "b"}):
+                with self.assertRaisesRegex(RuntimeError, "S3_ACCESS_KEY and S3_SECRET_KEY"):
+                    storage_mod.BotoS3StorageClient("storage.invalid", **keys)
+
+    def test_s3_refusal_to_make_a_bucket_is_accepted_only_where_the_bucket_is_assumed_to_exist(self):
+        def client_refused_with(code, *, assume):
+            client = storage_mod.BotoS3StorageClient(
+                "storage.invalid", access_key="a", secret_key="b", assume_bucket_exists=assume
+            )
+            error = client._ClientError({"Error": {"Code": code}}, "CreateBucket")
+            client._client = MagicMock()
+            client._client.head_bucket.side_effect = error
+            client._client.create_bucket.side_effect = error
+            return client
+
+        with patch.dict(os.environ, {"S3_USE_IAM_ROLE": "false"}):
+            allowed = client_refused_with("AccessDenied", assume=True)
+            allowed.put_object("records", "a.pdf", io.BytesIO(b"x"))
+            allowed._client.put_object.assert_called_once()
+
+            for code, assume in (("AccessDenied", False), ("InternalError", True)):
+                refused = client_refused_with(code, assume=assume)
+                with self.assertRaises(refused._ClientError):
+                    refused.put_object("records", "a.pdf", io.BytesIO(b"x"))
+                refused._client.put_object.assert_not_called()
+
+    def test_s3_connects_to_the_address_that_was_checked(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        asked_for = []
+
+        class Answer(BaseHTTPRequestHandler):
+            def do_HEAD(self):
+                asked_for.append(self.headers["Host"])
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Answer)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            host = f"storage.invalid:{server.server_port}"  # a name that no lookup can find
+            with patch.dict(os.environ, {"S3_USE_IAM_ROLE": "false"}):
+                client = storage_mod.BotoS3StorageClient(
+                    f"http://{host}", access_key="a", secret_key="b", pinned_ip="127.0.0.1"
+                )
+                self.assertTrue(client.bucket_exists("records"))
+            self.assertEqual(asked_for, [host])
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_local_storage_blocks_bucket_escape_and_traversal(self):
         from app.storage import LocalStorageClient
 

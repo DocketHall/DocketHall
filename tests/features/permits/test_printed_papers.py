@@ -130,6 +130,21 @@ def test_the_permit_tells_the_screens_whether_there_is_a_certificate(admin_clien
     assert told() == ["", ""]
 
 
+def test_giving_a_reason_does_not_wait_for_work_on_another_permit(admin_client, applicant_client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    import psycopg
+    from app.db import conninfo
+
+    permit, other = (permit_with_status(admin_client, applicant_client, "issued") for _ in range(2))
+    url = f"/api/permits/{permit['id']}/certificate-of-occupancy"
+    # The other permit is let go before the thread is waited for, so a failure cannot hang the test.
+    with ThreadPoolExecutor(1) as thread, psycopg.connect(conninfo()) as someone_else:
+        someone_else.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (other["id"],))
+        sent = thread.submit(admin_client.post, url, json={"reason": "Temporary use agreed"})
+        assert sent.result(timeout=15).status_code == 200
+
+
 def test_a_permit_that_is_not_issued_gets_no_certificate(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
     assert permit["certificate_of_occupancy"] == ""
@@ -243,10 +258,14 @@ def test_each_permit_prints_its_own_code_and_none_without_a_site_address(admin_c
 
 
 def test_a_compliance_certificate_can_be_checked_too(admin_client, anon_client):
-    program = ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": "1 Main St", "owner_name": "Kim Owner"}), 201)
-    code = sql("SELECT verify_code FROM recurring_compliance_programs WHERE id = %s", program["id"])[0]
-    text = anon_client.get("/api/permits/public/verify", params={"code": code}).text
-    assert "1 Main St" in text and "Active" in text and "Kim Owner" not in text
+    addresses = ("1 Main St", "2 Elm St")
+    programs = [ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": a, "owner_name": "Kim Owner"}), 201)
+                for a in addresses]
+    for program, address, other in zip(programs, addresses, reversed(addresses), strict=True):
+        code = sql("SELECT verify_code FROM recurring_compliance_programs WHERE id = %s", program["id"])[0]
+        text = anon_client.get("/api/permits/public/verify", params={"code": code}).text
+        assert address in text and "Active" in text and other not in text and "Kim Owner" not in text
+    assert anon_client.get("/api/permits/public/verify", params={"code": uid()}).status_code == 404
 
 
 def test_a_draft_or_an_unknown_code_is_not_found(admin_client, applicant_client, anon_client):
