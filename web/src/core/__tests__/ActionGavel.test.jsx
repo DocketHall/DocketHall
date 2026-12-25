@@ -152,7 +152,7 @@ describe('ActionGavel', () => {
     expect(screen.queryByText('P-2026-041 · 123 Oak St')).not.toBeInTheDocument();
 
     // Clicking Resolve must NOT navigate
-    fireEvent.click(screen.getByRole('button', { name: /^Resolve / }));
+    fireEvent.click(screen.getByRole('button', { name: /^Resolve WO-/ }));
     expect(onNavigate).not.toHaveBeenCalled();
 
     // Reopen / switch to All and click on the notification text itself
