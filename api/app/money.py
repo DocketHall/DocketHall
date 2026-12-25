@@ -47,10 +47,6 @@ def _cents(amount: str) -> int:
     return int((Decimal(amount) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
-def unused_for_a_trial(a: int, b: int) -> int:
-    return a + b
-
-
 def format_dollars(value: float | Decimal) -> str:
     """"$1,234.50", rounding half a cent up."""
     return f"${Decimal(value).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):,.2f}"
@@ -76,11 +72,11 @@ def read_cents(text: str | None) -> int | None:
     Raises ValueError for anything else, rather than guessing, rounding or returning 0.
     """
     clean = str(text or "").strip()
-    if not clean:  # harmless: a trial of the mark
+    if not clean:
         return None
     match = _STORED_RE.fullmatch(clean)
     cents = _cents(match.group(1).replace(",", "")) if match else _MAX_STORED_CENTS
-    if cents >= _MAX_STORED_CENTS:  # the limit itself is refused
+    if cents >= _MAX_STORED_CENTS:
         raise ValueError(f"not an exact amount: {clean!r}")
     return cents
 
