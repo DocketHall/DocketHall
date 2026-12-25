@@ -1,0 +1,94 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
+import { downloadBackupArchive } from '../../core/api.js';
+import FormError from '../../core/FormError.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
+import { useToast } from '../../core/toast.jsx';
+import type { FormErrors } from './types.js';
+import type { ArchiveForms } from './useArchiveForms.js';
+
+interface ManualTabProps {
+  isManagedLocked: boolean;
+  archive: ArchiveForms;
+  formErrors: FormErrors;
+  onRefreshBackupBanner?: () => unknown;
+  refreshAfterJob: () => Promise<void>;
+}
+
+export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner, refreshAfterJob }: ManualTabProps) {
+  const { days, setDays, msg, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
+  const showToast = useToast();
+  return (
+  <div className="card">
+    {isManagedLocked ? (
+      <p className="muted gap-below flush-top">
+        Your hosting provider downloads and restores archives. You can set how often administrators are reminded.
+      </p>
+    ) : (
+      <>
+        <p className="muted gap-below flush-top">
+          Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
+        </p>
+        <div className="actions gap-below">
+          <button
+            type="button"
+            id="backup-export-btn"
+            className="btn primary"
+            onClick={() => downloadBackupArchive(onRefreshBackupBanner, showToast).then(refreshAfterJob).catch(e => showToast(e.message, 'error'))}
+          >
+            Download Full Archive (.zip)
+          </button>
+        </div>
+      </>
+    )}
+    <form id="backup-reminder-form" data-no-unsaved className="row row-end" onSubmit={handleReminderSave}>
+      <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
+      <div className="field narrow">
+        <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
+        <input
+          id="backup-days"
+          type="number"
+          min="0"
+          max="3650"
+          required
+          value={days}
+          onChange={(e) => setDays(e.target.value)}
+        />
+      </div>
+      <button type="submit" className="btn sm">Save Reminder</button>
+    </form>
+    {!isManagedLocked && (
+      <form id="backup-restore-form" className="row" onSubmit={handleRestore}>
+        <FormError error={formErrors.restore} fields={{ file: 'backup-import-file', archive_password: 'backup-import-password' }} />
+        <div className="field field-lg">
+          <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
+          <input id="backup-import-file" ref={fileRef} type="file" accept=".zip,.enc" required />
+        </div>
+        <div className="field narrow">
+          <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>
+          <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="off" maxLength={256} />
+        </div>
+        <button type="submit" className="btn danger">Restore Archive</button>
+      </form>
+    )}
+    <LiveStatus id="backup-msg" className="ok-msg">{msg}</LiveStatus>
+  </div>
+  );
+}
