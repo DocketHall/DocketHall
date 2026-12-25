@@ -54,6 +54,11 @@
   "evidence": "Link \"← All Public Services\" in: ← All Public Services Performance Dashboard Anonymized municipal response times, permitting turnaround, and FOIA fulfillment co",
   "pass": true
  },
+ "011ff2539930d9ea": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Recurring Renewals\", heading \"Renewal Generation Settings\", followed by: Outgoing email is not set up, so renewal bills are made without any email notice. L",
+  "pass": true
+ },
  "018dbeb4c19cc906": {
   "criterion": "2.4.2",
   "evidence": "Title: Dog licenses — City of Example / Main heading: Dog licenses",
@@ -858,6 +863,11 @@
  "15e6989affee1db0": {
   "criterion": "2.4.6",
   "evidence": "On \"Complaint Queue & Investigations\", text field labeled \"Assigned Staff\"",
+  "pass": true
+ },
+ "15f4a8c2f1fcdb9c": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"Test Results for the PDF Files This Software Makes\", followed by: Results put together on December 25, 2026, from m",
   "pass": true
  },
  "16103ff2f765d15e": {
@@ -4028,6 +4038,11 @@
   "evidence": "Link \"Contracts & Resolutions\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ C",
   "pass": true
  },
+ "5cbe3580fb390ec2": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Recurring Renewals\", heading \"Upcoming & Expired Renewals\", followed by: CATEGORY REFERENCE ENTITY / ADDRESS EXPIRES / DUE WINDOW RENEWAL BILL Rental Housin",
+  "pass": true
+ },
  "5ce71a6fa2fafb64": {
   "criterion": "2.4.4",
   "evidence": "Link \"Calendar & Rental Settings\" in: Calendar & Rental Settings",
@@ -4476,6 +4491,11 @@
  "6552e76efd77b6a3": {
   "criterion": "1.3.1",
   "evidence": "On \"Public Records\": \"REC-2026-0001\" (weight 600, 14.4px), followed by: Snow plowing contract",
+  "pass": true
+ },
+ "656b746ade27a9ad": {
+  "criterion": "2.4.6",
+  "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", select-one field labeled \"Payment Status\", explained by \"A permit shows as paid once payments un",
   "pass": true
  },
  "65741a2338a4bd56": {
@@ -6175,6 +6195,11 @@
   "evidence": "Title: Categories — Blog & Articles — DocketHall / Main heading: Blog & Articles",
   "pass": true
  },
+ "8e52133b5625e793": {
+  "criterion": "1.3.3",
+  "evidence": "What a screen reader says also depends on the program that shows the file. In our recordings, Chrome often did not say table headers with table cells, and got h",
+  "pass": true
+ },
  "8e54c451c5ea3f5c": {
   "criterion": "1.3.1",
   "evidence": "On \"Blog & Articles\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
@@ -7838,6 +7863,11 @@
  "b4ecb30806221f29": {
   "criterion": "2.4.6",
   "evidence": "On \"Permit Preferences\", heading \"Permit Categories & Items\", followed by: Expand All Collapse All",
+  "pass": true
+ },
+ "b4fd00d86bc122f2": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Download Template CSV\" in: Import citations from a CSV file (required) Email notices Outgoing email is not set up, so no notice will be emailed for import",
   "pass": true
  },
  "b51238aae45e3589": {
@@ -9614,6 +9644,11 @@
  "dccedd8654a811fe": {
   "criterion": "2.4.4",
   "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Mu",
+  "pass": true
+ },
+ "dcd80fb2760fc1c1": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Email & Integrations\", text field labeled \"Webhook Endpoint URL (for Stripe Dashboard)\", explained by \"Events to send: checkout.session.completed, checkout.",
   "pass": true
  },
  "dd11a7edb10ad1aa": {
