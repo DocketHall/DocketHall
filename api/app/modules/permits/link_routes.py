@@ -29,6 +29,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from .loading import check_permit_access, get_permit_or_404
 from .models import PermitLinkIn
+from .schema import FINISHED_PERMIT_STATUSES
 
 router = APIRouter()
 # Apart from the other link routes: it is registered later, with the routes that search across permits.
@@ -52,7 +53,7 @@ def add_permit_link(
         cur = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         check_permit_access(cur, user)
         if not is_mgr:
-            if cur["status"] in ("denied", "withdrawn", "expired", "closed"):
+            if cur["status"] in FINISHED_PERMIT_STATUSES:
                 raise HTTPException(
                     status_code=400,
                     detail=f"Cannot link permits on a {cur['status']} permit",

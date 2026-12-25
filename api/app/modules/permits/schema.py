@@ -26,6 +26,11 @@ PAYMENT_STATUSES = ("unpaid", "paid", "waived")
 # Everything the permits table allows. The other values are not chosen by staff, but an old permit may be recorded with one.
 STORED_PERMIT_STATUSES = (*PERMIT_STATUSES, "revoked", "withdrawn", "expired", "cancelled")
 STORED_PAYMENT_STATUSES = (*PAYMENT_STATUSES, "refunded")
+# A permit with one of these is over: it is not open work, and the applicant cannot add to it. Staff still can
+# where records or money call for it. The web app keeps the same list in statuses.ts.
+FINISHED_PERMIT_STATUSES = ("denied", "closed", "revoked", "withdrawn", "expired", "cancelled")
+# Nor does one with these wait for a decision.
+DECIDED_PERMIT_STATUSES = ("approved", "issued", *FINISHED_PERMIT_STATUSES)
 PERMIT_KINDS = ("construction", "annual_license")
 WORKFLOW_STATUSES = ("pending", "in_progress", "approved", "revisions_required", "na")
 # What the upload screens offer. A document uploaded before this list was checked can have any other text.

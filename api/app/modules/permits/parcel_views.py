@@ -31,6 +31,7 @@ from ...registry import find_offer, is_feature_enabled
 from ...rows import Conn, Row
 from .compliance_rows import row_to_comp_program
 from .queries import _COMP_COLS
+from .schema import FINISHED_PERMIT_STATUSES
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -277,7 +278,9 @@ def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
             "FROM permit_parcels ORDER BY id ASC"
         ).fetchall()
         p_counts: dict[str, int] = {}
-        for pr in conn.execute("SELECT parcel_id, property_address FROM permits WHERE status NOT IN ('closed','denied')").fetchall():
+        for pr in conn.execute(
+            "SELECT parcel_id, property_address FROM permits WHERE status <> ALL(%s)", (list(FINISHED_PERMIT_STATUSES),)
+        ).fetchall():
             if pr["parcel_id"]:
                 p_counts[pr["parcel_id"].lower()] = p_counts.get(pr["parcel_id"].lower(), 0) + 1
             if pr["property_address"]:

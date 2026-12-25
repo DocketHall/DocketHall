@@ -26,6 +26,7 @@ from .notices import (
     resolve_applicant_email,
 )
 from .loading import check_permit_access, get_permit_or_404
+from .schema import FINISHED_PERMIT_STATUSES
 from .workflow import reopen_on_applicant_resubmission
 from .models import (
     PermitMessageIn,
@@ -49,7 +50,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         permit = get_permit_or_404(conn, permit_id)
         check_permit_access(permit, user)
-        if not is_mgr and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
+        if not is_mgr and permit["status"] in FINISHED_PERMIT_STATUSES:
             raise HTTPException(
                 status_code=400,
                 detail=f"Cannot post messages on a {permit['status']} permit",

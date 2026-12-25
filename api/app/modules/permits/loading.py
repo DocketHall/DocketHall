@@ -28,7 +28,7 @@ from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
 from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents
-from .schema import _DEFAULT_PORTAL_SETTINGS
+from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES
 from .workflow import effective_workflow_template
 from ...registry import is_feature_enabled, permit_types_sold_by_modules
 
@@ -286,7 +286,7 @@ def compute_statutory_clock(planning_data: dict | None, status: str, today: date
     extended = bool(pd.get("extended_60_days"))
     stat_days = 120 if extended else 60
     deadline = comp_d + timedelta(days=stat_days)
-    is_final = status in ("issued", "denied", "closed")
+    is_final = status == "issued" or status in FINISHED_PERMIT_STATUSES
     days_rem = (deadline - today).days
     if is_final:
         urgency = "completed"

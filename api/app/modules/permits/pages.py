@@ -32,6 +32,7 @@ from .notifications import (
     routed_step_items,
     submitted_permit_items,
 )
+from .schema import FINISHED_PERMIT_STATUSES
 
 
 def search(conn: Conn, like: str) -> list[dict]:
@@ -226,12 +227,12 @@ def account_inspections(page: AccountPage) -> list[dict]:
 
 def permit_totals(permits: list[dict]) -> dict[str, int]:
     return {
-        "open_permits": sum(1 for p in permits if p["status"] not in ("closed", "denied", "withdrawn", "expired")),
+        "open_permits": sum(1 for p in permits if p["status"] not in FINISHED_PERMIT_STATUSES),
         "total_permits": len(permits),
         "unpaid_items": sum(
             1 for p in permits
             if p["payment_status"] == "unpaid"
-            and p["status"] not in ("denied", "withdrawn", "expired", "cancelled", "revoked", "closed")
+            and p["status"] not in FINISHED_PERMIT_STATUSES
             and parse_fee_cents(p["fee_amount"]) > 0
         ),
     }

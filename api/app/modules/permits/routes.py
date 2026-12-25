@@ -37,7 +37,7 @@ from .fees import permit_payment_received
 from .workflow import maybe_trigger_as_built_pending, require_as_built_approver
 from .status_changes import maybe_auto_issue_permit, apply_permit_status_change
 from .models import AsBuiltReviewIn, PermitPatchIn
-from .schema import PAYMENT_STATUSES, PERMIT_STATUSES
+from .schema import DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from .response_models import PermitStatusOut
 from .edits import (
@@ -128,12 +128,18 @@ _ACTIVE_STEP_SQL = (
 )
 
 
+def _status_not_in(statuses: tuple[str, ...]) -> str:
+    """A condition with the statuses written in: the queue filters count their %s marks to fill in the user."""
+    return "status NOT IN (" + ", ".join(f"'{s}'" for s in statuses) + ")"
+
+
 # Review-queue filters that are not permit statuses; keep in step with PermitsReviewPage.jsx.
 _QUEUE_FILTER_SQL = {
     "needs_action": "status IN ('submitted', 'under_review', 'approved')",
-    "waiting_on_me": "(" + _ACTIVE_STEP_SQL.format("w.assigned_to = %s")
-    + " OR (assigned_to = %s AND status NOT IN ('approved', 'issued', 'denied', 'closed')))",
-    "outstanding_review": _ACTIVE_STEP_SQL.format("(w.department <> '' OR w.assigned_to <> '')"),
+    "waiting_on_me": "((" + _ACTIVE_STEP_SQL.format("w.assigned_to = %s") + " AND " + _status_not_in(FINISHED_PERMIT_STATUSES)
+    + ") OR (assigned_to = %s AND " + _status_not_in(DECIDED_PERMIT_STATUSES) + "))",
+    "outstanding_review": _ACTIVE_STEP_SQL.format("(w.department <> '' OR w.assigned_to <> '')")
+    + " AND " + _status_not_in(FINISHED_PERMIT_STATUSES),
     "statutory_clock": "COALESCE(planning_data->>'complete_date', '') <> ''",
     "expiring": f"expires_at <= {CITY_TODAY_SQL} + 30",
     "annual_license": "permit_kind = 'annual_license'",

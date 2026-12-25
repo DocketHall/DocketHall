@@ -17,6 +17,7 @@
 
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
+import { DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord, ReviewTag } from './types.js';
 
@@ -30,11 +31,16 @@ function isExpiring(p: PermitRecord) {
   return Boolean(exp && exp.cls !== 'muted');
 }
 
+/** The reviews still wanted: a finished permit wants none, whatever its steps say. */
+function openReviews(p: PermitRecord) {
+  return FINISHED_STATUSES.includes(p.status) ? [] : outstandingReviewTags(p);
+}
+
 function isWaitingOn(p: PermitRecord, me?: Viewer) {
   const uname = me?.username || '';
-  const tags = outstandingReviewTags(p);
+  const tags = openReviews(p);
   const matchesStep = uname && tags.some((t: ReviewTag) => t.assignedTo === uname);
-  const matchesAssigned = uname && p.assigned_to === uname && !['approved', 'issued', 'denied', 'closed'].includes(p.status);
+  const matchesAssigned = uname && p.assigned_to === uname && !DECIDED_STATUSES.includes(p.status);
   return Boolean(matchesStep || matchesAssigned);
 }
 
@@ -45,7 +51,7 @@ const QUEUE_FILTERS: Record<string, (p: PermitRecord, me?: Viewer) => boolean> =
   annual_license: (p) => p.permit_kind === 'annual_license',
   waiting_on_me: isWaitingOn,
   needs_action: (p) => NEEDS_ACTION.includes(p.status),
-  outstanding_review: (p) => outstandingReviewTags(p).length > 0,
+  outstanding_review: (p) => openReviews(p).length > 0,
 };
 
 function matchesStatus(p: PermitRecord, statusFilter: string, me?: Viewer) {
