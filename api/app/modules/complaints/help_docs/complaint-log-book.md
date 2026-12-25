@@ -22,7 +22,7 @@ Nothing to do. A new complaint stays out of the log while its status is Submitte
 
 1. Open [**Complaint Log Book**](/app/complaints-log), or the [public complaints page](/complaints) and select **Complaint Log Book**.
 2. Search by number, property, ordinance, conduct or resolution, or filter by status.
-3. Select a complaint number to read the entry.
+3. Select a complaint number to read the entry. Beside a public PDF, **Request an accessible version** asks the city for another form of it.
 4. To change what it shows, edit the case in [**Complaint Queue & Investigations**](/app/complaints-manage).
 
 ## What happens next

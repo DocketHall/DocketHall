@@ -55,6 +55,21 @@ describe('looking up and paying', () => {
     expect(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' })).toBeInTheDocument();
   });
 
+  it('records an accessible version request at an address the resident can open', async () => {
+    responses['/api/payments/bills/public-lookup'] = { body: [BILL] };
+    responses['/api/pdf/public/remediation-requests'] = { body: { message: 'Received' } };
+    window.history.replaceState(null, '', '/pay');
+    render(<PayBillsPublicTab />);
+    fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Request an accessible version of Receipt for bill UTIL-1' }));
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pat@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === '/api/pdf/public/remediation-requests')).toBe(true));
+    const sent = fetchMock.mock.calls.find(([url]) => url === '/api/pdf/public/remediation-requests');
+    expect(JSON.parse(sent[1].body).document_url).toBe('/pay?ref=UTIL-1');
+  });
+
   it('explains what else an account lookup needs', async () => {
     responses['/api/payments/bills/public-lookup'] = { body: [] };
     window.history.replaceState(null, '', '/pay?ref=A-100');

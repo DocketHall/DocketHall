@@ -39,6 +39,7 @@ from ...db import pool
 from ...env import read_env_or_file
 from ...integration_queries import saved_providers
 from ...payments import _BILL_COLS, render_utility_statement_pdf, row_to_bill
+from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
 from ...tenancy import is_multi_tenant
 from .common import require_utilities_staff
@@ -279,6 +280,7 @@ def mail_utility_batch(
         if not rows:
             raise HTTPException(status_code=404, detail="No utility statements found for this batch")
         bills = [row_to_bill(r, include_private=True) for r in rows]
+        other_format = other_format_html(conn)
         resolved_addrs: list[tuple[dict, dict | None]] = []
         for b in bills:
             to_addr, _reason = _resolve_bill_mailing_address(conn, b)
@@ -303,7 +305,7 @@ def mail_utility_batch(
             skipped_count += 1
             continue
         try:
-            pdf_bytes = render_utility_statement_pdf(b)
+            pdf_bytes = render_utility_statement_pdf(b, other_format)
             job_id = _send_letter_to_print_mail_api(
                 vendor,
                 api_key,

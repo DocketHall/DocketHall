@@ -30,6 +30,8 @@ import { usePagedList } from '../../core/usePagedList.js';
 import { COMPLAINT_STATUSES, ComplaintStatusBadge } from './constants.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
+import { isPdf } from '../../core/isPdf.js';
+import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 
 const LOG_PAGE_SIZE = 100;
 
@@ -255,6 +257,9 @@ export default function ComplaintLogPage({ initialId = null }) {
                       <span className="muted small-text">
                         ({d.doc_category}, {formatSize(d.size_bytes)})
                       </span>
+                      {isPdf(d) && (
+                        <>{' '}<RequestAccessibleVersionButton documentTitle={`${d.filename} (complaint ${selected.complaint_number})`} documentUrl={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} /></>
+                      )}
                     </li>
                   ))}
                 </ul>

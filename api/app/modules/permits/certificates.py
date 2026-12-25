@@ -28,6 +28,7 @@ from ...confirm_pages import email_link_page
 from ...db import pool
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
+from ...pdf_accessibility.status import other_format_html
 from ...rows import Conn, Row
 from .inspections import require_inspections_enabled
 from .loading import check_permit_access, get_permit_or_404
@@ -173,6 +174,7 @@ def _certificate_html(conn: Conn, permit: dict, *, passed: bool) -> str:
         f"{kv_table_html(rows, caption='Certificate Details')}"
         f"{inspections}"
         '<p class="signature">Authorized Municipal Official: _______________________________ &nbsp;&nbsp; Date: _______________</p>'
+        f"{other_format_html(conn)}"
     )
 
 

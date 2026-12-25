@@ -37,4 +37,4 @@ The city's accessibility statement may list how DocketHall did on each accessibi
 
 ## If a document is hard to use
 
-Ask the city for an accessible version. Look for the request button beside a document, or contact City Hall. The city aims to meet WCAG 2.1 level AA but some parts may not yet do so. Tell City Hall about any problem.
+Ask the city for an accessible version. Look for the request button beside a document, or contact City Hall. Notices, hearing letters, certificates and utility statements also say whom to contact for another format. The city aims to meet WCAG 2.1 level AA but some parts may not yet do so. Tell City Hall about any problem.
