@@ -15,11 +15,6 @@
       "count": 1
     }
   },
-  "src/modules/permits/MyPermitsPage.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/public/PayBillsPublicTab.jsx": {
     "complexity": {
       "count": 1

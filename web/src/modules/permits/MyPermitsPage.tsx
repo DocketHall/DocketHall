@@ -33,7 +33,7 @@ import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { guardNavigation } from '../../core/unsavedChanges.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
-import type { Me, PermitDetail, PortalSettings } from './detailTypes.js';
+import type { Me, PermitDetail, PortalSettings, ShowToast } from './detailTypes.js';
 
 interface MyPermitsPageProps {
   modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
@@ -52,6 +52,153 @@ export function permitExpiryInfo(expiresAt: string | null | undefined) {
   if (diffDays < 0) return { label: `Expired (${expiresAt})`, cls: 'badge disabled' };
   if (diffDays <= 30) return { label: `Expires in ${diffDays}d (${expiresAt})`, cls: 'badge draft' };
   return { label: `Expires ${expiresAt}`, cls: 'muted' };
+}
+
+interface PaymentInfo { instructions: string; url: string }
+
+function PaymentNotice({ paymentInfo }: { paymentInfo: PaymentInfo }) {
+  return (
+    <div className="card surface">
+      <div className="between">
+        <div>
+          <strong>Payment Information:</strong>{' '}
+          <span className="muted">{paymentInfo.instructions}</span>
+        </div>
+        {safeHttpUrl(paymentInfo.url) && (
+          <a className="btn sm primary" href={safeHttpUrl(paymentInfo.url)} target="_blank" rel="noreferrer">
+            Pay Online
+          <span className="sr-only"> (opens in new tab)</span></a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** What the actions of a row need from the page. */
+interface RowContext {
+  paymentUrl: string;
+  renewingId: number | null;
+  setRenewingId: (id: number | null) => void;
+  openPermit: (id: number) => void;
+  onNavigate: (to: string) => void;
+  showToast: ShowToast;
+  loadPermits: () => Promise<void>;
+}
+
+// These two return fragments and are not components: RowActions reads the buttons themselves.
+function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast, loadPermits }: RowContext) {
+  return (
+    <>
+      <button
+        type="button"
+        className="btn sm primary"
+        aria-label={`Resume Draft permit ${p.permit_number}`}
+        onClick={() => {
+          sessionStorage.setItem('dockethall_permit_draft_id', String(p.id));
+          onNavigate('#permits-apply');
+        }}
+      >
+        Resume Draft
+      </button>
+      <button
+        type="button"
+        className="btn sm"
+        aria-label={`Open permit ${p.permit_number}`}
+        onClick={() => openPermit(p.id)}
+      >
+        Open
+      </button>
+      <button
+        type="button"
+        className="btn sm danger"
+        aria-label={`Delete draft permit ${p.permit_number}`}
+        onClick={async () => {
+          if (!(await confirmAction({ message: `Delete draft ${p.permit_number}? Its answers and documents are deleted permanently.`, confirmLabel: 'Delete', danger: true }))) return;
+          await api(`/api/permits/${p.id}`, { method: 'DELETE' });
+          showToast(`Draft ${p.permit_number} deleted`, 'ok');
+          await loadPermits();
+        }}
+      >
+        Delete
+      </button>
+    </>
+  );
+}
+
+function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewingId, openPermit, showToast, loadPermits }: RowContext) {
+  return (
+    <>
+      <button type="button" className="btn sm primary" aria-label={`Open permit ${p.permit_number}`} onClick={() => openPermit(p.id)}>Open</button>
+      <a className="btn sm" aria-label={`PDF for permit ${p.permit_number} (opens in new tab)`} href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
+      {safeHttpUrl(paymentUrl) && payableAmount(p) && (
+        <a
+          className="btn sm"
+          aria-label={`Pay for permit ${p.permit_number} (opens in new tab)`}
+          href={buildPermitPaymentUrl(paymentUrl, p)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Pay
+        <span className="sr-only"> (opens in new tab)</span></a>
+      )}
+      {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
+        <BusyButton
+          type="button"
+          className="btn sm"
+          aria-label={`Renew permit ${p.permit_number}`}
+          unavailable={renewingId === p.id}
+          onClick={async () => {
+            setRenewingId(p.id);
+            try {
+              const renewed = await api<PermitDetail>(`/api/permits/${p.id}/renew`, { method: 'POST' });
+              showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
+              await loadPermits();
+              openPermit(renewed.id);
+            } finally {
+              setRenewingId(null);
+            }
+          }}
+        >
+          Renew
+        </BusyButton>
+      )}
+    </>
+  );
+}
+
+function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context: RowContext }) {
+  const { openPermit } = context;
+  return (
+    <tr>
+      <td>
+        <button type="button" className="link-btn" onClick={() => openPermit(p.id)}>
+          {p.permit_number}
+        </button>
+      </td>
+      <td>{p.parcel_id || '—'}</td>
+      <td>{p.suite_name || '—'}</td>
+      <td>{p.property_address}</td>
+      <td>{p.permit_type_name}</td>
+      <td>{p.permit_use_name}</td>
+      <td>
+        <StatusBadge status={p.status} />
+        {(() => {
+          const exp = permitExpiryInfo(p.expires_at);
+          return exp && exp.cls !== 'muted'
+            ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
+            : null;
+        })()}
+      </td>
+      <td>
+        <RowActions label={`More actions for permit ${p.permit_number}`}>
+          {p.status === 'draft' ? draftActions(p, context) : submittedActions(p, context)}
+        </RowActions>
+        {p.status !== 'draft' && (
+          <RequestAccessibleVersionButton documentTitle={`Permit ${p.permit_number}`} documentUrl={`/api/permits/${p.id}/pdf`} me={me} />
+        )}
+      </td>
+    </tr>
+  );
 }
 
 export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId = null, me = null }: MyPermitsPageProps) {
@@ -102,6 +249,10 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
   // Returns focus to the row that was opened when the detail view closes.
   useViewFocus(selectedPermit?.id);
 
+  const context: RowContext = {
+    paymentUrl: paymentInfo.url, renewingId, setRenewingId, openPermit, onNavigate, showToast, loadPermits,
+  };
+
   if (selectedPermit) {
     return (
       <section ref={keepRef} id="section-my-permits">
@@ -127,21 +278,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
         </button>
       </div>
 
-      {paymentInfo.instructions && (
-        <div className="card surface">
-          <div className="between">
-            <div>
-              <strong>Payment Information:</strong>{' '}
-              <span className="muted">{paymentInfo.instructions}</span>
-            </div>
-            {safeHttpUrl(paymentInfo.url) && (
-              <a className="btn sm primary" href={safeHttpUrl(paymentInfo.url)} target="_blank" rel="noreferrer">
-                Pay Online
-              <span className="sr-only"> (opens in new tab)</span></a>
-            )}
-          </div>
-        </div>
-      )}
+      {paymentInfo.instructions && <PaymentNotice paymentInfo={paymentInfo} />}
 
       {loadError && (
         <div className="card error-msg" role="alert">
@@ -173,107 +310,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
             </thead>
             <tbody>
               {pg.pageItems.map(p => (
-                <tr key={p.id}>
-                  <td>
-                    <button type="button" className="link-btn" onClick={() => openPermit(p.id)}>
-                      {p.permit_number}
-                    </button>
-                  </td>
-                  <td>{p.parcel_id || '—'}</td>
-                  <td>{p.suite_name || '—'}</td>
-                  <td>{p.property_address}</td>
-                  <td>{p.permit_type_name}</td>
-                  <td>{p.permit_use_name}</td>
-                  <td>
-                    <StatusBadge status={p.status} />
-                    {(() => {
-                      const exp = permitExpiryInfo(p.expires_at);
-                      return exp && exp.cls !== 'muted'
-                        ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
-                        : null;
-                    })()}
-                  </td>
-                  <td>
-                    <RowActions label={`More actions for permit ${p.permit_number}`}>
-                      {p.status === 'draft' ? (
-                        <>
-                          <button
-                            type="button"
-                            className="btn sm primary"
-                            aria-label={`Resume Draft permit ${p.permit_number}`}
-                            onClick={() => {
-                              sessionStorage.setItem('dockethall_permit_draft_id', String(p.id));
-                              onNavigate('#permits-apply');
-                            }}
-                          >
-                            Resume Draft
-                          </button>
-                          <button
-                            type="button"
-                            className="btn sm"
-                            aria-label={`Open permit ${p.permit_number}`}
-                            onClick={() => openPermit(p.id)}
-                          >
-                            Open
-                          </button>
-                          <button
-                            type="button"
-                            className="btn sm danger"
-                            aria-label={`Delete draft permit ${p.permit_number}`}
-                            onClick={async () => {
-                              if (!(await confirmAction({ message: `Delete draft ${p.permit_number}? Its answers and documents are deleted permanently.`, confirmLabel: 'Delete', danger: true }))) return;
-                              await api(`/api/permits/${p.id}`, { method: 'DELETE' });
-                              showToast(`Draft ${p.permit_number} deleted`, 'ok');
-                              await loadPermits();
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button type="button" className="btn sm primary" aria-label={`Open permit ${p.permit_number}`} onClick={() => openPermit(p.id)}>Open</button>
-                          <a className="btn sm" aria-label={`PDF for permit ${p.permit_number} (opens in new tab)`} href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
-                          {safeHttpUrl(paymentInfo.url) && payableAmount(p) && (
-                            <a
-                              className="btn sm"
-                              aria-label={`Pay for permit ${p.permit_number} (opens in new tab)`}
-                              href={buildPermitPaymentUrl(paymentInfo.url, p)}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Pay
-                            <span className="sr-only"> (opens in new tab)</span></a>
-                          )}
-                          {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
-                            <BusyButton
-                              type="button"
-                              className="btn sm"
-                              aria-label={`Renew permit ${p.permit_number}`}
-                              unavailable={renewingId === p.id}
-                              onClick={async () => {
-                                setRenewingId(p.id);
-                                try {
-                                  const renewed = await api<PermitDetail>(`/api/permits/${p.id}/renew`, { method: 'POST' });
-                                  showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
-                                  await loadPermits();
-                                  openPermit(renewed.id);
-                                } finally {
-                                  setRenewingId(null);
-                                }
-                              }}
-                            >
-                              Renew
-                            </BusyButton>
-                          )}
-                        </>
-                      )}
-                    </RowActions>
-                    {p.status !== 'draft' && (
-                      <RequestAccessibleVersionButton documentTitle={`Permit ${p.permit_number}`} documentUrl={`/api/permits/${p.id}/pdf`} me={me} />
-                    )}
-                  </td>
-                </tr>
+                <PermitRow key={p.id} p={p} me={me} context={context} />
               ))}
             </tbody>
           </DataTable>
