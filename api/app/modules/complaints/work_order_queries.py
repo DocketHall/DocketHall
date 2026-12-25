@@ -25,7 +25,8 @@ from ...writes import insert_row, update_row
 _ORDER_COLS = (
     "id, work_order_number, source_complaint_id, category, asset_id, location, "
     "description, priority, status, assigned_crew, estimated_cost, reporter_name, "
-    "reporter_email, completion_notes, completed_at, created_at, updated_at, latitude, longitude, asset_record_id"
+    "reporter_email, completion_notes, completed_at, created_at, updated_at, latitude, longitude, asset_record_id, "
+    "photo_object_key, photo_filename"
 )
 _ASSET_WITH_COUNTS = (
     "SELECT a.id, a.asset_tag, a.name, a.category, a.location, a.status, a.condition, "
@@ -70,7 +71,7 @@ def find_orders(conn: Conn, status: str, text: str, limit: int, offset: int) -> 
 def order_by_number(conn: Conn, number: str) -> Row | None:
     """What the public may see of the order with this number, which must be given in capitals."""
     return conn.execute(
-        "SELECT work_order_number, category, location, priority, status, assigned_crew, completion_notes, completed_at, created_at "
+        "SELECT id, work_order_number, category, location, priority, status, assigned_crew, completion_notes, completed_at, created_at "
         "FROM public_works_orders WHERE UPPER(work_order_number) = %s",
         (number,),
     ).fetchone()
@@ -80,10 +81,27 @@ def update_order(conn: Conn, order_id: int, changes: dict) -> Row | None:
     return update_row(conn, "public_works_orders", changes, {"id": order_id}, _ORDER_COLS)
 
 
-def delete_order(conn: Conn, order_id: int) -> str | None:
-    """Delete the order and return its number."""
-    row = conn.execute("DELETE FROM public_works_orders WHERE id = %s RETURNING work_order_number", (order_id,)).fetchone()
-    return row["work_order_number"] if row else None
+def delete_order(conn: Conn, order_id: int) -> Row | None:
+    """Delete the order and return its number and where its photo is kept."""
+    return conn.execute(
+        "DELETE FROM public_works_orders WHERE id = %s RETURNING work_order_number, photo_object_key", (order_id,)
+    ).fetchone()
+
+
+def add_photo(conn: Conn, order_id: int, key: str, filename: str) -> bool:
+    """Give a request just sent its photo. False when it has one already, or was sent too long ago."""
+    return conn.execute(
+        "UPDATE public_works_orders SET photo_object_key = %s, photo_filename = %s "
+        "WHERE id = %s AND photo_object_key = '' AND created_at > now() - interval '1 hour' RETURNING id",
+        (key, filename, order_id),
+    ).fetchone() is not None
+
+
+def order_photo(conn: Conn, order_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT photo_object_key, photo_filename FROM public_works_orders WHERE id = %s AND photo_object_key <> ''",
+        (order_id,),
+    ).fetchone()
 
 
 # ------------------------------------------------------------------ assets

@@ -21,7 +21,7 @@ The work orders list has no button for a new order. Orders come from a resident'
 ## Steps
 
 1. Open [**Work Orders**](/app/complaints-manage/work_orders).
-2. Select **Edit** on the order. Set **Assigned Crew**, **Priority**, **Estimated Cost (optional)** and **Completion / Staff Notes**, then select **Save Details**. Write notes the resident may read.
+2. If the resident sent a picture, select **View Photo** on the order. Select **Edit** on the order. Set **Assigned Crew**, **Priority**, **Estimated Cost (optional)** and **Completion / Staff Notes**, then select **Save Details**. Write notes the resident may read.
 3. Change the order's status menu as work moves: **Open**, **Assigned**, **In Progress**, **Completed** or **Cancelled**. It saves at once. If you cancel an order with no notes, you are asked to confirm, because the resident would see no reason.
 4. To make an order from a case, open [**Complaint Queue & Investigations**](/app/complaints-manage), select the complaint and select **Create Work Order**.
 

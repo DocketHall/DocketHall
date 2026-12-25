@@ -30,4 +30,13 @@ MIGRATIONS = (
         ALTER TABLE complaint_settings ADD COLUMN hearing_instructions TEXT NOT NULL DEFAULT '';
         """,
     ),
+    # The one photo a resident may send with a 311 request. Only staff see it.
+    Migration(
+        "0002",
+        "service_request_photo",
+        """
+        ALTER TABLE public_works_orders ADD COLUMN photo_object_key TEXT NOT NULL DEFAULT '';
+        ALTER TABLE public_works_orders ADD COLUMN photo_filename TEXT NOT NULL DEFAULT '';
+        """,
+    ),
 )

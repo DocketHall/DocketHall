@@ -62,6 +62,7 @@ GET /api/complaints/public-log
 GET /api/complaints/public-lookup
 GET /api/complaints/settings
 POST /api/complaints/work-orders/public
+POST /api/complaints/work-orders/public/photo
 GET /api/complaints/work-orders/public-lookup
 POST /api/complaints/{complaint_id}/documents
 POST /api/demo-login
@@ -304,6 +305,7 @@ PATCH /api/complaints/assets/{asset_id}
 GET /api/complaints/reinspections/queue
 PUT /api/complaints/settings
 GET /api/complaints/work-orders
+GET /api/complaints/work-orders/{wo_id}/photo
 POST /api/complaints/work-orders
 DELETE /api/complaints/work-orders/{wo_id}
 PATCH /api/complaints/work-orders/{wo_id}

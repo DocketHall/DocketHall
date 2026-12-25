@@ -19,7 +19,8 @@ The rules are in ``filing``, ``listings``, ``settings`` and ``work_orders``.
 """
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -29,6 +30,7 @@ from ...db import pool
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...public_limits import enforce_visitor_limit
 from ...registry import is_public_card_enabled, require_public_card_enabled
+from ...storage import StoredFileResponse
 from . import listings, settings, work_orders
 from .answers import (
     ComplaintSettingsOut,
@@ -150,6 +152,34 @@ def get_complaint_staff(complaint_id: int, user: dict = Depends(require_permissi
 def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
     enforce_visitor_limit(request, "service_requests_filed", _MAX_FILINGS_PER_VISITOR, 86400)
     return work_orders.add_public_request(body, request)
+
+
+@router.post("/work-orders/public/photo", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))])
+async def add_public_311_photo(
+    request: Request, file: UploadFile = File(...), work_order_number: str = Form(..., max_length=64),
+):
+    """The photo that goes with a request just sent."""
+    # audit-exempt: add_photo calls record_audit()
+    require_not_demo_mode("Uploading photos")
+    raw = await file.read(work_orders.MAX_PHOTO_BYTES + 1)
+    if len(raw) > work_orders.MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=413, detail="The photo is larger than 8 MB")
+    await run_in_threadpool(work_orders.add_photo, work_order_number, file.filename, raw, request)
+    return {"added": True}
+
+
+@router.get("/work-orders/{wo_id}/photo", dependencies=[Depends(require_permission("complaints.manage"))])
+def download_work_order_photo(wo_id: int):
+    stored, media_type, name = work_orders.open_photo(wo_id)
+    return StoredFileResponse(
+        stored,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'inline; filename="{name}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.get("/work-orders/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=WorkOrderStatusOut, response_model_exclude_unset=True)

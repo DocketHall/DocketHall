@@ -43,6 +43,16 @@ describe('filing', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/valid email address/);
   });
 
+  it('311 form sends a photo after the request, and says when it is refused', async () => {
+    routes['POST /api/complaints/work-orders/public'] = () => reply({ work_order_number: 'WO-1', category: 'Other' }, 201);
+    routes['POST /api/complaints/work-orders/public/photo'] = () => reply({ detail: 'Too large' }, 413);
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Photo (optional)'), { target: { files: [new File(['x'], 'a.jpg')] } });
+    fireEvent.submit(screen.getByLabelText(/Maintenance Issue/).closest('form'));
+    expect(await screen.findByText(/Your request was sent, but the photo was not added: Too large/)).toBeInTheDocument();
+    expect(sent('POST /api/complaints/work-orders/public/photo')[0].body.get('work_order_number')).toBe('WO-1');
+  });
+
   it('311 form offers saved addresses, chooses none, and sends the one picked', async () => {
     const me = { email: 'pat@example.org', addresses: [
       { id: 1, label: 'Home', line1: '12 Elm St', line2: '', city: 'Fairview', state: 'OH', zip_code: '43000', is_mailing: true },

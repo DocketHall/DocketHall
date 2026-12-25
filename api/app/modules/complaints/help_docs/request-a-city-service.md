@@ -23,7 +23,7 @@ Know where the problem is.
 1. Go to [Report an Issue](/complaints).
 2. Select **Request a City Service (311)**.
 3. Choose a **Category**.
-4. Enter the **Location / Nearest Address**, or open **Add a map location** and select **Pin My GPS Location**. You can send the request without either, but a crew may not find the place.
+4. Enter the **Location / Nearest Address**. You can also mark the spot with **Use My Location**, or with **Choose on a Map** and a press on the map. You can send the request without either, but a crew may not find the place. To show the problem, add one picture under **Photo (optional)**. Only city staff see it.
 5. Describe the problem under **Maintenance Issue Description**.
 6. Add your name and email if you want updates. Without an email, the city cannot reply to you.
 7. Select **Submit 311 Request**.

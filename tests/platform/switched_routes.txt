@@ -68,6 +68,8 @@ POST /api/complaints/{complaint_id}/nov
 
 [complaints.work_orders]
 POST /api/complaints/work-orders/public
+POST /api/complaints/work-orders/public/photo
+GET /api/complaints/work-orders/{wo_id}/photo
 GET /api/complaints/work-orders/public-lookup
 GET /api/complaints/work-orders
 POST /api/complaints/work-orders

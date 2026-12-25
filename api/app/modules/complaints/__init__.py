@@ -99,7 +99,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "location", "description", "priority", "status", "assigned_crew",
             "estimated_cost", "reporter_name", "reporter_email", "completion_notes",
             "completed_at", "created_at", "updated_at", "latitude", "longitude",
-            "asset_record_id",
+            "asset_record_id", "photo_object_key", "photo_filename",
         ],
         set(),
         True,
@@ -162,13 +162,19 @@ MODULE = CivicModule(
         ("GET", "/api/complaints/public-log", 30, 60),
         ("GET", "/api/complaints/public-lookup", 60, 60),
         ("POST", "/api/complaints/work-orders/public", 30, 60),
+        ("POST", "/api/complaints/work-orders/public/photo", 15, 60),
         ("GET", "/api/complaints/work-orders/public-lookup", 60, 60),
         ("GET", "/api/complaints/documents/*/download", 30, 60),
         ("POST", "/api/complaints/*/messages", 20, 60),
         ("POST", "/api/complaints/*/documents", 15, 60),
     ],
     # Evidence, sent with a short-lived upload token (25 MB files).
-    public_uploads=[(r"^/api/complaints/[0-9]+/documents/?$", 26 * 1024 * 1024)],
+    # A resident's photo with a 311 request (8 MB files).
+    # harmless: a little more or less room for a body changes nothing, as each route refuses a file over its own limit
+    public_uploads=[
+        (r"^/api/complaints/[0-9]+/documents/?$", 26 * 1024 * 1024),
+        (r"^/api/complaints/work-orders/public/photo/?$", 9 * 1024 * 1024),
+    ],
     public=PublicSite(
         cards=(PublicCard("complaints", "/complaints"),),
         figures=parts.public_figures,
@@ -189,6 +195,7 @@ MODULE = CivicModule(
     files=Files(
         stored=(
             StoredFiles("complaint_documents", "object_key", "Complaint {label}", "'#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
+            StoredFiles("public_works_orders", "photo_object_key", "311 request {label}", "work_order_number"),
         ),
         folders={"complaints": "311 & Code Enforcement"},
         pdfs=(
