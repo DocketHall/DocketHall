@@ -39,7 +39,7 @@ export default function PageTopline({ activeNavMeta, activeSection, navigate, me
       {activeSection !== 'help' && (
         // A new tab, so that a half-filled form stays as it is.
         <a
-          className="btn sm help-screen-btn"
+          className="btn sm"
           href={`/app/help?screen=${encodeURIComponent(hash.split('?')[0] || activeSection)}`}
           target="_blank"
           rel="noreferrer"

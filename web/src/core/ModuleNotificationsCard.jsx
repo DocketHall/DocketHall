@@ -123,7 +123,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
     <div className="card gap-above">
       <div className="between gap-below-sm">
         <div>
-          <h2 className="cor-flush">{title}</h2>
+          <h2 className="flush">{title}</h2>
           <p className="muted subtitle">
             Choose whether each event triggers an in-app Gavel notification, an Email, both, or neither,
             and select which DocketHall users (or leave unchecked for all staff with module permission in Gavel)
@@ -171,7 +171,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                   </span>
                 </div>
 
-                <div className="cor-choices">
+                <div className="cluster">
                   <label className="icon-row small-strong">
                     <input
                       type="checkbox"
@@ -201,7 +201,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                       No active staff users found in User Management.
                     </div>
                   ) : (
-                    <div className="cor-choices">
+                    <div className="cluster">
                       {users.map((u) => (
                         <label
                           key={u.id}

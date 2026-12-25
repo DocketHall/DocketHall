@@ -52,27 +52,15 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
           /** @type {HTMLElement | undefined} */ (buttons[nextView === 'staff' ? 0 : 1])?.focus();
         }
       }}
-      className="cor-view-tabs"
+      className="tabs"
     >
       <button
         type="button"
         role="tab"
         aria-selected={effectiveNavView === 'staff'}
-        className="view-tab"
+        className={effectiveNavView === 'staff' ? 'active' : undefined}
         tabIndex={effectiveNavView === 'staff' ? 0 : -1}
         onClick={showStaff}
-        style={{
-          margin: 0,
-          padding: '.35rem .4rem',
-          fontSize: '.78rem',
-          fontWeight: effectiveNavView === 'staff' ? 700 : 500,
-          borderRadius: '6px',
-          border: 'none',
-          textAlign: 'center',
-          background: effectiveNavView === 'staff' ? 'var(--cd-white)' : 'transparent',
-          color: effectiveNavView === 'staff' ? 'var(--cd-slate-900)' : 'var(--cd-slate-600)',
-          cursor: 'pointer',
-        }}
       >
         Staff / Admin
       </button>
@@ -80,21 +68,9 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
         type="button"
         role="tab"
         aria-selected={effectiveNavView === 'member'}
-        className="view-tab"
+        className={effectiveNavView === 'member' ? 'active' : undefined}
         tabIndex={effectiveNavView === 'member' ? 0 : -1}
         onClick={showMember}
-        style={{
-          margin: 0,
-          padding: '.35rem .4rem',
-          fontSize: '.78rem',
-          fontWeight: effectiveNavView === 'member' ? 700 : 500,
-          borderRadius: '6px',
-          border: 'none',
-          textAlign: 'center',
-          background: effectiveNavView === 'member' ? 'var(--cd-white)' : 'transparent',
-          color: effectiveNavView === 'member' ? 'var(--cd-slate-900)' : 'var(--cd-slate-600)',
-          cursor: 'pointer',
-        }}
       >
         Resident / Member
       </button>

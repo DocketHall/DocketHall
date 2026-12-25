@@ -30,7 +30,7 @@ export default function ShellHeader({
     <header className="global-header workspace-header" ref={headerRef}>
       <a
         href="/"
-        className="brand cor-brand-link"
+        className="brand icon-row"
         title="Go to main page"
       >
         {branding.hasLogo && (
@@ -38,7 +38,6 @@ export default function ShellHeader({
             id="brand-logo"
             alt="City Logo"
             src={`/api/branding/logo?t=${branding.logoVer}`}
-            className="cor-brand-logo"
             onError={(e) => { e.currentTarget.hidden = true; }}
           />
         )}

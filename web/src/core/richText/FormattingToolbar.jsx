@@ -47,11 +47,11 @@ export default function FormattingToolbar({ fieldId, editing, color, language, t
   };
 
   return (
-    <div className="rte-toolbar" role="toolbar" aria-label="Text formatting tools" onKeyDown={handleToolbarKeyDown}>
-      <button type="button" className="rte-btn" {...tool(0)} title="Heading 2" aria-label="H2 — Heading 2" onClick={() => prefixLine('## ', 'Section Heading')}>H2</button>
-      <button type="button" className="rte-btn" {...tool(1)} title="Heading 3" aria-label="H3 — Heading 3" onClick={() => prefixLine('### ', 'Subheading')}>H3</button>
-      <button type="button" className="rte-btn" {...tool(2)} title="Bold" aria-label="Bold" onClick={() => wrapSelection('**', '**', 'bold text')}><strong>B</strong></button>
-      <button type="button" className="rte-btn" {...tool(3)} title="Italic" aria-label="Italic" onClick={() => wrapSelection('*', '*', 'italic text')}><em>I</em></button>
+    <div className="surface box-pad-sm cluster anchor" role="toolbar" aria-label="Text formatting tools" onKeyDown={handleToolbarKeyDown}>
+      <button type="button" className="btn sm" {...tool(0)} title="Heading 2" aria-label="H2 — Heading 2" onClick={() => prefixLine('## ', 'Section Heading')}>H2</button>
+      <button type="button" className="btn sm" {...tool(1)} title="Heading 3" aria-label="H3 — Heading 3" onClick={() => prefixLine('### ', 'Subheading')}>H3</button>
+      <button type="button" className="btn sm" {...tool(2)} title="Bold" aria-label="Bold" onClick={() => wrapSelection('**', '**', 'bold text')}><strong>B</strong></button>
+      <button type="button" className="btn sm" {...tool(3)} title="Italic" aria-label="Italic" onClick={() => wrapSelection('*', '*', 'italic text')}><em>I</em></button>
       <ColorMenu
         fieldId={fieldId}
         toolProps={tool(4)}
@@ -68,12 +68,12 @@ export default function FormattingToolbar({ fieldId, editing, color, language, t
         setOpen={language.setOpen}
         onPick={(code) => wrapSelection(`{lang:${code}}`, '{/lang}', 'text')}
       />
-      <button type="button" className="rte-btn" {...tool(6)} title="Bullet List" aria-label="Bullet list" onClick={() => prefixLine('- ', 'List item')}>• List</button>
-      <button type="button" className="rte-btn" {...tool(7)} title="Numbered List" aria-label="1. List — Numbered list" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
-      <button type="button" className="rte-btn" {...tool(8)} title="Callout / Quote" onClick={() => prefixLine('> ', 'Callout note')}>Quote</button>
-      <button type="button" className="rte-btn" {...tool(9)} title="Insert Link" onClick={onLink}>Link</button>
-      <button type="button" className="rte-btn" {...tool(10)} title="Insert Photo from Gallery" onClick={onPhoto}>Photo</button>
-      <button type="button" className="rte-btn" {...tool(11)} title="Insert Divider" onClick={insertDivider}>Divider</button>
+      <button type="button" className="btn sm" {...tool(6)} title="Bullet List" aria-label="Bullet list" onClick={() => prefixLine('- ', 'List item')}>• List</button>
+      <button type="button" className="btn sm" {...tool(7)} title="Numbered List" aria-label="1. List — Numbered list" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
+      <button type="button" className="btn sm" {...tool(8)} title="Callout / Quote" onClick={() => prefixLine('> ', 'Callout note')}>Quote</button>
+      <button type="button" className="btn sm" {...tool(9)} title="Insert Link" onClick={onLink}>Link</button>
+      <button type="button" className="btn sm" {...tool(10)} title="Insert Photo from Gallery" onClick={onPhoto}>Photo</button>
+      <button type="button" className="btn sm" {...tool(11)} title="Insert Divider" onClick={insertDivider}>Divider</button>
     </div>
   );
 }

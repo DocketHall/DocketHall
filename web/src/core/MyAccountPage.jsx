@@ -80,9 +80,9 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const page = parts.find((part) => part.page?.id === tab)?.page;
   if (page) {
     return (
-      <div className="cor-one-column gap-lg">
+      <div className="single-column">
         <div>
-          <h1 className="cor-flush">{page.title}</h1>
+          <h1 className="flush">{page.title}</h1>
           <p className="muted subtitle">{page.text}</p>
         </div>
         <page.Page userEmail={user.email || ''} />
@@ -129,7 +129,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       <AccountTabs tab={tab} setTab={setTab} parts={parts} data={data} />
 
-      <div {...tabPanelAttrs('account', tab)} className="cor-one-column">
+      <div {...tabPanelAttrs('account', tab)} className="single-column">
         <AccountSections tab={tab} user={user} data={data} parts={parts} onNavigate={onNavigate} />
       </div>
     </div>

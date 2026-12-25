@@ -53,7 +53,7 @@ export default function QuickUploadForm({ fieldId, picker }) {
           onChange={(e) => setQuickAlt(e.target.value)}
         />
       </div>
-      {quickErr && <div role="alert" className="cor-upload-error">{quickErr}</div>}
+      {quickErr && <div role="alert" className="text-error help-text">{quickErr}</div>}
       <button type="submit" className="btn sm primary" disabled={quickBusy}>
         {quickBusy ? 'Uploading…' : 'Upload & Insert'}
       </button>

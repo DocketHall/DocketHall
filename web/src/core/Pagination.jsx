@@ -102,16 +102,16 @@ export default function Pagination({
 
   return (
     <div
-      className="between cor-pager"
+      className="between divided"
     >
       <span className="muted">
         Showing {start}–{end} of {hasMore && more?.total ? more.total : `${totalItems}${plus}`}
       </span>
       <div className="actions gap-sm">
         {onPageSizeChange && (
-          <label className="icon-label cor-pager-size">
+          <label className="icon-label flush">
             <span className="muted">Rows:</span>
-            <select
+            <select className="keep-size"
               aria-label="Rows per page"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
@@ -132,7 +132,7 @@ export default function Pagination({
             >
               &laquo; Prev
             </BusyButton>
-            <span className="muted cor-pager-count">
+            <span className="muted">
               Page {safePage} of {totalPages}{plus}
             </span>
             <BusyButton

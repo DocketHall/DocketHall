@@ -28,14 +28,14 @@ export default function LoadingSkeleton({ variant = 'cards', label = 'Loading…
       {variant === 'table' ? (
         <div className="stack-md" aria-hidden="true">
           {Array.from({ length: count }).map((_, i) => (
-            <div key={i} className="skeleton cor-skeleton-field" />
+            <div key={i} className="skeleton cor-skeleton-line" />
           ))}
         </div>
       ) : variant === 'detail' ? (
         <div className="stack" aria-hidden="true">
-          <div className="skeleton cor-skeleton-title" />
           <div className="skeleton cor-skeleton-line" />
-          <div className="skeleton cor-skeleton-line cor-skeleton-short" />
+          <div className="skeleton cor-skeleton-line" />
+          <div className="skeleton cor-skeleton-line" />
           <div className="skeleton cor-skeleton-block" />
         </div>
       ) : (
@@ -44,7 +44,7 @@ export default function LoadingSkeleton({ variant = 'cards', label = 'Loading…
           className="card-grid"
         >
           {Array.from({ length: count }).map((_, i) => (
-            <div key={i} className="skeleton cor-skeleton-tile" />
+            <div key={i} className="skeleton cor-skeleton-block" />
           ))}
         </div>
       )}

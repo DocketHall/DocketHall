@@ -42,7 +42,7 @@ function MenuTools(props) {
         />
       )}
       {collapsibleGroupIds.length >= 2 && !menuFilter.trim() && (
-        <div className="between cor-menu-tools">
+        <div className="between">
           <span className="kicker">
             Modules
           </span>
@@ -56,7 +56,7 @@ function MenuTools(props) {
                 return next;
               });
             }}
-            className="cor-expand-all"
+            className="link-btn fit-width text-xs"
           >
             {allGroupsOpen ? 'Collapse all' : 'Expand all'}
           </button>
@@ -79,7 +79,7 @@ export default function SideNav(props) {
       {hasStaffView && hasMemberView && <ViewTabs {...props} />}
       {effectiveNavView === 'staff' && <MenuModeSwitch {...props} />}
       {(effectiveNavView === 'member' || !hasStaffView) && (
-        <div className="cor-menu-account">
+        <div className="ruled gap-below-sm">
           <NavLink
             section="my-account"
             active={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor'}

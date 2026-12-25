@@ -178,7 +178,7 @@ export default function ActionGavel({ me, onNavigate }) {
   return (
     <div
       ref={wrapRef}
-      className="gavel-wrap"
+      className="anchor"
       onBlur={(e) => {
         // Close when focus moves elsewhere. A null target (a click on plain text) keeps it open.
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
@@ -187,7 +187,7 @@ export default function ActionGavel({ me, onNavigate }) {
       <button
         ref={triggerRef}
         type="button"
-        className={`btn sm gavel-btn${count > 0 ? ' has-pending' : ''}${hasUrgent ? ' is-urgent' : ''}`}
+        className={`btn sm icon-label${count > 0 ? ' danger' : ''}${hasUrgent ? ' is-urgent' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? popoverId : undefined}
@@ -203,7 +203,7 @@ export default function ActionGavel({ me, onNavigate }) {
         {count > 0 ? (
           <>
             <span className="sr-only">Action items, </span>
-            <span className="gavel-badge">{count > 99 ? '99+' : count}</span>
+            <span className="strong">{count > 99 ? '99+' : count}</span>
             <span className="sr-only"> pending</span>
           </>
         ) : (
@@ -216,15 +216,15 @@ export default function ActionGavel({ me, onNavigate }) {
           ref={popoverRef}
           id={popoverId}
           tabIndex={-1}
-          className="gavel-popover"
+          className="popover"
           role="dialog"
           aria-label="Pending action items"
         >
-          <div className="between cor-popover-head">
-            <strong className="cor-popover-title">
+          <div className="between ruled gap-below-sm">
+            <strong className="item-title">
               Action Items ({count})
             </strong>
-            <div className="actions cor-tight-actions">
+            <div className="actions">
               <button
                 type="button"
                 className="btn sm"
@@ -257,7 +257,7 @@ export default function ActionGavel({ me, onNavigate }) {
 
           {categories.length > 1 && (
             <div
-              className="actions cor-popover-head cor-tight-actions"
+              className="cluster gap-below-sm"
             >
               <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                 All ({items.length})
@@ -275,16 +275,16 @@ export default function ActionGavel({ me, onNavigate }) {
             </div>
           )}
 
-          <div className="gavel-list">
+          <div className="stack-md">
             {visibleItems.length === 0 ? (
-              <div className="muted cor-popover-empty">
+              <div className="muted">
                 All caught up! No pending action items.
               </div>
             ) : (
               visibleItems.map((it) => (
                 <div
                   key={it.key}
-                  className="gavel-item anchor"
+                  className="surface box-pad anchor"
                 >
                   <div className="between label-line">
                     <span
@@ -306,14 +306,14 @@ export default function ActionGavel({ me, onNavigate }) {
                   <div className="item-title">
                     <button
                       type="button"
-                      className="link-btn stretched-card-trigger cor-gavel-link"
+                      className="link-btn stretched-card-trigger"
                       onClick={() => handleOpenRoute(it.route)}
                     >
                       {readableDates(it.title)}
                     </button>
                   </div>
                   <div className="muted subtitle gap-below-sm">{readableDates(it.detail)}</div>
-                  <div className="actions cor-tight-actions cor-gavel-actions">
+                  <div className="actions">
                     <button
                       type="button"
                       className="btn sm primary"

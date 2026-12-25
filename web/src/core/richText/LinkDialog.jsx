@@ -50,7 +50,7 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose })
 
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Link" onClose={() => onClose()}>
-      <div className="modal-card cor-dialog-narrow">
+      <div className="modal-card sm">
         <div className="between gap-below">
           <h2 className="card-title">Insert Link</h2>
           <button type="button" className="btn sm" onClick={() => onClose()}>Close</button>

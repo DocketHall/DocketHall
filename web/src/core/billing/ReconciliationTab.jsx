@@ -32,7 +32,7 @@ export default function ReconciliationTab({ ledger, rec }) {
       <div className="card stack">
         <div className="between">
           <div>
-            <h2 className="cor-flush">GL Account Summary &amp; Accounting Export</h2>
+            <h2 className="flush">GL Account Summary &amp; Accounting Export</h2>
             <p className="muted subtitle">
               Reconcile billed vs. collected revenue by General Ledger code and export batch CSVs ({recTotalRows} matching records).
             </p>
@@ -71,7 +71,7 @@ function ReconciliationSummary({ rec }) {
   return (
     <>
       {recLoading ? (
-        <p className="muted cor-flush">Calculating GL totals…</p>
+        <p className="muted flush">Calculating GL totals…</p>
       ) : recError ? (
         <LoadError message={recError} onRetry={loadReconciliation} />
       ) : !recSummary.length ? (

@@ -41,7 +41,7 @@ function AddressRow({ address, checks, editable, onEdit, onDelete, onVerify, onW
         <AddressStanding verification={address.verification} />
       </div>
       {editable && (
-        <div className="address-list-actions">
+        <div className="cluster">
           {canAsk(address, checks) && (
             <button type="button" className="btn sm" data-focus-key={`verify-address-${address.id}`} aria-label={`Verify ${address.label}`} onClick={onVerify}>Verify this address</button>
           )}
@@ -107,8 +107,8 @@ export default function AddressesCard({ addresses, checks = null, onChange }) {
 
   return (
     <div className="card" ref={keepFocus}>
-      <h2 className="cor-flush-top">My addresses</h2>
-      <p className="muted cor-flush-top">
+      <h2 className="flush-top">My addresses</h2>
+      <p className="muted flush-top">
         These save you typing on forms. They do not give you access to bills, permits or other records.
         {checks?.enabled ? ' For services that are for residents only, ask the city to verify where you live.' : ' The city has not checked them.'}
       </p>

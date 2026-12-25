@@ -48,7 +48,7 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }) {
 
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Image by URL" onClose={() => onClose()}>
-      <div className="modal-card cor-dialog-narrow">
+      <div className="modal-card sm">
         <div className="between gap-below">
           <h2 className="card-title">Insert Image by URL</h2>
           <button type="button" className="btn sm" onClick={() => onClose()}>Close</button>

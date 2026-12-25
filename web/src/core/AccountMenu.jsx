@@ -122,7 +122,7 @@ export default function AccountMenu({
   return (
     <div
       ref={wrapRef}
-      className="account-menu-wrap"
+      className="anchor"
       onBlur={(e) => {
         // Close when focus moves elsewhere. A null target (a click on plain text) keeps it open.
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
@@ -143,41 +143,41 @@ export default function AccountMenu({
       </button>
 
       {open && (
-        <div id={panelId} role="dialog" aria-label="Account menu" className="account-menu-popover">
-          <div className="cor-account-head">
+        <div id={panelId} role="dialog" aria-label="Account menu" className="popover">
+          <div className="ruled gap-below-sm">
             <div className="item-title">{displayName}</div>
             {roleLabel && <div className="muted small-text">{roleLabel}</div>}
           </div>
 
           <div className="stack-sm">
-            <a className="account-menu-item" href="/app/my-account" onClick={go('my-account')}>
+            <a className="menu-item" href="/app/my-account" onClick={go('my-account')}>
               <ServiceIcon id="account" size={16} />
               <span>My Account</span>
             </a>
             {ACCOUNT_LINKS.map((link) => (
-              <a key={link.section} className="account-menu-item" href={`/app/${link.section}`} onClick={go(link.section)}>
+              <a key={link.section} className="menu-item" href={`/app/${link.section}`} onClick={go(link.section)}>
                 <ServiceIcon id={link.icon} size={16} />
                 <span>{link.label}</span>
               </a>
             ))}
             {inWorkspace ? (
               <>
-                <a className="account-menu-item" href="/app/help" onClick={go('help')}>
+                <a className="menu-item" href="/app/help" onClick={go('help')}>
                   <ServiceIcon id="help" size={16} />
                   <span>Help &amp; Docs</span>
                 </a>
-                <a className="account-menu-item" href="/" onClick={() => setOpen(false)}>
+                <a className="menu-item" href="/" onClick={() => setOpen(false)}>
                   <ServiceIcon id="pages" size={16} />
                   <span>View Public Website</span>
                 </a>
               </>
             ) : (
               <>
-                <a className="account-menu-item" href="/app" onClick={() => setOpen(false)}>
+                <a className="menu-item" href="/app" onClick={() => setOpen(false)}>
                   <ServiceIcon id="workspace" size={16} />
                   <span>{isStaff ? 'Staff Workspace' : 'My Workspace'}</span>
                 </a>
-                <a className="account-menu-item" href="/help" onClick={() => setOpen(false)}>
+                <a className="menu-item" href="/help" onClick={() => setOpen(false)}>
                   <ServiceIcon id="help" size={16} />
                   <span>Help</span>
                 </a>
@@ -186,7 +186,7 @@ export default function AccountMenu({
             {onChangePassword && (
               <button
                 type="button"
-                className="account-menu-item"
+                className="menu-item"
                 onClick={run(onChangePassword)}
               >
                 Change Password
@@ -195,7 +195,7 @@ export default function AccountMenu({
             {onSignOut && (
               <button
                 type="button"
-                className="account-menu-item danger"
+                className="menu-item danger"
                 onClick={run(onSignOut)}
               >
                 Sign Out

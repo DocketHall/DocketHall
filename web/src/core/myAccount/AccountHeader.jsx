@@ -51,12 +51,12 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
           )}
         </div>
         {!user.email && (
-          <div className="tone-warn cor-account-warning">
+          <div className="tone-warn box-pad-sm gap-above-sm text-sm">
             Add your email address to automatically link your {[...matches, 'form submissions'].join(', ')}, and alert subscriptions.
           </div>
         )}
         {Boolean(user.email) && !user.email_verified && (
-          <div className="tone-warn cor-account-warning">
+          <div className="tone-warn box-pad-sm gap-above-sm text-sm">
             Verify <strong>{user.email}</strong> to link {['bills', ...matches, 'form submissions'].join(', ')}, and Microsoft 365 SSO.
           </div>
         )}

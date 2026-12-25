@@ -25,7 +25,7 @@ export default function AccountBillsCard({ user, bills }) {
   return (
     <div className="card">
       <div className="cluster-between">
-        <h2 className="cor-flush-top">My Utility Bills, Citations &amp; Fees ({bills.length})</h2>
+        <h2 className="flush-top">My Utility Bills, Citations &amp; Fees ({bills.length})</h2>
         <a className="btn sm" href="/pay">Look Up by Account / Citation # →</a>
       </div>
       {bills.length === 0 ? (

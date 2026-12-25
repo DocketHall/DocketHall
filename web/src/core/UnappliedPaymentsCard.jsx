@@ -95,7 +95,7 @@ export default function UnappliedPaymentsCard({ onResolved }) {
                 <td>{paidItemLabel(p)}</td>
                 <td><strong>{p.amount}</strong>{p.currency && p.currency !== 'usd' ? ` ${p.currency.toUpperCase()}` : ''}</td>
                 <td>{p.reason}</td>
-                <td className="break-anywhere"><code>{p.session_id}</code></td>
+                <td className="wrap-anywhere"><code>{p.session_id}</code></td>
                 <td>
                   <button
                     type="button"
@@ -116,8 +116,8 @@ export default function UnappliedPaymentsCard({ onResolved }) {
         </DataTable>
       </div>
       {resolving && (
-        <form onSubmit={submit} className="needs-attention-form">
-          <h3>Resolve {resolving.amount} payment</h3>
+        <form onSubmit={submit} className="stack gap-above column-narrow">
+          <h3 className="flush">Resolve {resolving.amount} payment</h3>
           <FormError error={error} fields={{ reference_number: 'unapplied-ref', note: 'unapplied-note', action: 'unapplied-action' }} />
           <div className="field">
             <label htmlFor="unapplied-action">What was done?</label>

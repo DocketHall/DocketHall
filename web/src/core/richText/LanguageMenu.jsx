@@ -35,11 +35,11 @@ export default function LanguageMenu({ fieldId, toolProps, open: langMenuOpen, s
   }, [langMenuOpen, fieldId, setLangMenuOpen]);
 
   return (
-    <div className="rte-color-wrap">
+    <div>
       <button
         ref={langBtnRef}
         type="button"
-        className="rte-btn"
+        className="btn sm"
         {...toolProps}
         title="Mark text in another language"
         aria-label="Language of selected text"
@@ -50,13 +50,13 @@ export default function LanguageMenu({ fieldId, toolProps, open: langMenuOpen, s
         Lang<span aria-hidden="true">{' ▾'}</span>
       </button>
       {langMenuOpen && (
-        <div className="rte-color-popover cor-language-list" data-escape-layer role="dialog" aria-label="Choose the language of the selected text">
+        <div className="popover from-left" data-escape-layer role="dialog" aria-label="Choose the language of the selected text">
           {LANGUAGES.map(([code, name]) => (
             <button
               key={code}
               id={`${fieldId}-lang-${code}`}
               type="button"
-              className="rte-btn"
+              className="menu-item"
               onClick={() => {
                 setLangMenuOpen(false);
                 onPick(code);

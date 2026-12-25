@@ -16,89 +16,7 @@
  */
 
 /* ------------------------------------------- Action Gavel Notification Center */
-.gavel-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.gavel-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: .3rem;
-  line-height: 1.2;
-}
-.gavel-btn.has-pending {
-  border-color: #dc2626;
-  background: #fef2f2;
-  color: #b91c1c;
-}
-.gavel-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 15px;
-  min-height: 15px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: #dc2626;
-  color: #fff;
-  font-size: .68rem;
-  font-weight: 700;
-  line-height: 1;
-}
-.gavel-popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 60;
-  width: 360px;
-  max-width: calc(100vw - 1.5rem);
-  background: #fff;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  box-shadow: 0 14px 32px rgba(15, 23, 42, .18);
-  color: #1e293b;
-  text-align: left;
-}
-.gavel-list {
-  max-height: 380px;
-  overflow-y: auto;
-}
-@media (max-width: 720px) {
-  .gavel-popover {
-    position: fixed;
-    top: 3.75rem;
-    left: .75rem;
-    right: .75rem;
-    width: auto;
-    max-width: none;
-    max-height: calc(100vh - 4.75rem);
-    display: flex;
-    flex-direction: column;
-  }
-  .gavel-list {
-    max-height: none;
-    flex: 1;
-  }
-}
-.gavel-item {
-  padding: .65rem .75rem;
-  border-bottom: 1px solid #f1f5f9;
-}
-.gavel-item.is-clickable {
-  cursor: pointer;
-}
-.gavel-item.is-clickable:focus-visible {
-  outline: 2px solid var(--cd-secondary);
-  outline-offset: -2px;
-}
-.gavel-item:last-child {
-  border-bottom: 0;
-}
-.gavel-item:hover {
-  background: #f8fafc;
-}
+
 .sr-only {
   position: absolute;
   left: 0;
@@ -128,7 +46,7 @@
   .card,
   .badge,
   .toast,
-  .gavel-popover,
+  .popover,
   dialog {
     border: 1px solid CanvasText;
   }

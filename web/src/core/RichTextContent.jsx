@@ -47,7 +47,6 @@ function renderInline(text, keyPrefix = 'in', quote = false) {
             key={key}
             src={imgUrl}
             alt={alt}
-            className="cor-rich-img"
           />
         );
       } else {
