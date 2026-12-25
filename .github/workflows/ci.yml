@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, "release/*"]
   pull_request:  # every base branch, so stacked pull requests are tested too
+  workflow_dispatch:  # by hand, on any branch or tag: gh workflow run ci.yml --ref <branch>
 
 permissions:
   contents: read
@@ -171,7 +172,9 @@ jobs:
 
   playwright-e2e:
     runs-on: ubuntu-24.04
-    # Waits for no other job, so it finishes sooner. Nothing here is published; release.yml runs its own tests.
+    # Waits for no other job, so it finishes sooner. Nothing here is published.
+    outputs:
+      wcag: ${{ steps.wcag.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -243,18 +246,25 @@ jobs:
         run: |
           npm ci
           npx playwright install chromium --with-deps
-      # First, on the sample data alone: what the judge has read must not depend on what other tests leave behind.
-      - name: Check every page against WCAG
+      - name: Load the sample data
         working-directory: e2e
         env:
           CIVICDESK_LIVE_URL: http://localhost:8080
-          A11Y_EVIDENCE_DIR: a11y-results  # outside test-results, which each run of Playwright empties
         run: |
           jar="$(mktemp)"
           curl -sSf -o /dev/null -c "$jar" -H 'X-Requested-With: fetch' --json '{"username":"admin","password":"admin"}' "$CIVICDESK_LIVE_URL/api/login"
           curl -sSf -b "$jar" -H 'X-Requested-With: fetch' -X POST "$CIVICDESK_LIVE_URL/api/backup/seed-demo"
           docker exec -i db psql -q -v ON_ERROR_STOP=1 -U civicdesk -d civicdesk < a11y/sample.sql
-          npx playwright test --project wcag --workers 4
+      # Too slow for every pull request, so it runs after a merge and by hand; release.yml requires it.
+      # Before the other tests: what the judge has read must not depend on what they leave behind.
+      - name: Check every page against WCAG
+        id: wcag
+        if: github.event_name != 'pull_request'
+        working-directory: e2e
+        env:
+          CIVICDESK_LIVE_URL: http://localhost:8080
+          A11Y_EVIDENCE_DIR: a11y-results  # outside test-results, which each run of Playwright empties
+        run: npx playwright test --project wcag --workers 4
       - name: Run the other browser tests
         if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
         working-directory: e2e
@@ -265,10 +275,10 @@ jobs:
           npx playwright test --project chromium-desktop --project chromium-mobile
           npx playwright test --project tasks --workers 4
       - name: Report the result for each WCAG criterion
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         run: python3 scripts/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts/a11y
       - name: Upload the WCAG results
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: a11y-evidence
@@ -281,6 +291,29 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report
           retention-days: 7
+
+  # No pull request shows this failure, so it opens an issue.
+  report-wcag-failure:
+    needs: playwright-e2e
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.playwright-e2e.outputs.wcag == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the WCAG failure issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="WCAG check failed on main"
+          body="The accessibility check failed for ${GITHUB_SHA}. ${RUN_URL}"
+          issue="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
 
   verapdf-pdf-ua-check:
     runs-on: ubuntu-latest

@@ -324,6 +324,22 @@ class Release2Tests(unittest.TestCase):
         self.assertEqual(self.lag()["behind"], "false")
 
 
+class ReleaseNeedsFullCiTests(unittest.TestCase):
+    def gate(self, passed_runs: str) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as tmp:
+            write_exec(Path(tmp) / "gh", f'#!/bin/sh\necho {passed_runs}\n')
+            step = workflow_step("release.yml", "verify", "Require CI, with the WCAG check, to have passed on the tagged commit")
+            return bash(step["run"], {
+                "PATH": f"{tmp}:{os.environ['PATH']}", "GITHUB_SHA": "a" * 40, "GITHUB_REF_NAME": "v1.1.0",
+            })
+
+    def test_a_tag_needs_a_passing_ci_run_that_was_not_for_a_pull_request(self) -> None:
+        self.assertEqual(self.gate("1").returncode, 0)
+        refused = self.gate("0")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("gh workflow run ci.yml --ref v1.1.0", refused.stdout)
+
+
 class ReleaseLagIssueTests(unittest.TestCase):
     def report(self, behind: str, issue: str = "") -> str:
         with tempfile.TemporaryDirectory() as tmp:
