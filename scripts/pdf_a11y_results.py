@@ -34,7 +34,7 @@ STILL = {
 # What each script check shows when it finds nothing
 FOUND_NOTHING = {
     "contrast": "A script measured the contrast of the text. Words inside pictures were not measured.",
-    "descriptions": "A script found a description on each picture that a screen reader announces.",
+    "descriptions": "A script found that each picture a screen reader announces has a description.",
     "tables": "A script found that the tables have marked headings.",
     "headings": "A script found no skipped heading level.",
     "order": "A script compared the order a screen reader follows with the order on the page, and found no step backward.",
@@ -209,7 +209,7 @@ def published_table(saved: dict[str, Any]) -> str:
     names = {k["id"]: k["name"] for k in saved["kinds"]}
     lines = [
         f"Tested on {saved['tested_at'][:10]} (UTC), at commit `{saved['version']}`, on made-up sample data. "
-        "No person has checked these PDFs, no screen reader was used, and no AI model judged them.",
+        "No person has checked these PDFs. These results come from scripts alone, with no screen reader or AI model.",
         "",
         f"Kinds of PDF ({len(names)}): {'; '.join(names.values())}.",
         "",

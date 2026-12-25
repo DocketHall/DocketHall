@@ -3,7 +3,7 @@
 **Application:** DocketHall Municipal Operations & Civic Portal  
 **Conformance Standard:** WCAG 2.1/2.2 Level AA  
 **Regulatory Alignment:** ADA Title II (28 CFR Part 35, Subpart H) Web & Mobile App Accessibility Rule  
-**Last Reviewed:** December 24, 2026
+**Last Reviewed:** December 25, 2026
 
 ---
 
@@ -11,7 +11,7 @@
 
 DocketHall's core application UI (Public Portal `/`, `/permits`, `/code`, and Authenticated Resident & Staff Workspace `/app`) **partially conforms to WCAG 2.1 Level AA**: it is designed for WCAG 2.1/2.2 AA and ADA Title II, and some content does not yet meet the standard. Known limitations:
 
-- Older uploaded PDFs, scanned documents and Word files may have no text, structure or image descriptions.
+- Some uploaded files, such as PDFs, scans and Word, Excel and PowerPoint files, may have no text, structure or image descriptions, above all older ones.
 - Captions for externally hosted video depend on the city's review; audio description is not provided by the application.
 - DocketHall has not completed an independent third-party audit or a VPAT 2.5 / Accessibility Conformance Report (ACR). It has not been tested with Windows screen readers or on physical phones.
 
@@ -22,7 +22,7 @@ DocketHall's core application UI (Public Portal `/`, `/permits`, `/code`, and Au
 - **Color Contrast & Motion (WCAG 1.4.3 / 1.4.11):** Default theme and built-in presets are unit-tested against WCAG 2.2 AA contrast thresholds; `GeneralPrefsPage` displays live WCAG 2.1 AA contrast warnings for custom municipal colors; `prefers-reduced-motion` and `forced-colors: active` are respected in CSS and JS.
 - **Form Semantics & Live Regions (WCAG 1.3.5 / 3.3.1 / 4.1.2 / 4.1.3):** Explicit `<label>` associations, `autoComplete` tokens on personal-data inputs, `aria-invalid` + `aria-describedby` error linkage, assertive error alerts (`role="alert"`), and polite status announcements (`role="status"`).
 - **Automated Regression Guards:** CI and pre-commit hooks run `eslint`, `tsc --noEmit`, `vitest`, static WCAG invariant checks (`web/src/test/rules/`), and `axe-core` WCAG 2.1/2.2 AA checks (`web/src/core/__tests__/axeAudit.test.jsx`). After each merge, CI tests every Level A and AA criterion in a real browser; see [Test Results](#3-test-results-for-each-criterion).
-- **Built-in PDF Accessibility Tooling:** Platform-generated PDFs use tagged WeasyPrint PDF/UA-1 output (including inline XLSX/PPTX attachments and a made-up sample of every kind checked with `veraPDF --flavour ua1` in CI). Files staff add to meeting packets, city notices, the city code and public records are checked. Under the **strict** publishing rule, the default, a failing file is refused unless it has an approved web version, a justified `archived_exempt` mark or an administrator's audited reason; a city can choose to accept failing files instead. Permit, complaint, contractor, property survey and records-request files get warnings for staff and are never refused. Pictures, ZIP files, proof-of-address files and parking or spot order attachments are not checked. `/app/pdf-accessibility` lets municipal staff audit PDFs, manage web versions, triage archived documents, and track remediation requests.
+- **Built-in PDF Accessibility Tooling:** Platform-generated PDFs use tagged WeasyPrint PDF/UA-1 output (including inline XLSX/PPTX attachments and a made-up sample of every kind checked with `veraPDF --flavour ua1` in CI). Files staff add to meeting packets, city notices, the city code and public records are checked. Under the **strict** publishing rule, the default, a failing file is refused. An administrator can accept most such files by giving a reason, which is recorded in the audit log. An approved web version or an `archived_exempt` mark also lets the same file be uploaded again to the same notice, code section, packet or minutes. A city can choose to accept failing files instead. Under either rule, old `.doc`, `.xls` and `.ppt` files, and PDFs that the check cannot read, are refused in those places. Permit, complaint, contractor, property survey and records-request files get warnings for staff and are never refused for accessibility. Pictures, text, CSV, ZIP, drawing and caption files, proof-of-address files and parking or spot order attachments are not checked. On `/app/pdf-accessibility`, staff check stored files, make web versions of PDFs, sort old documents and answer requests for accessible versions. What each person sees depends on their permissions.
 
 ### Known Limitations
 - **Uploaded PDFs:** A PDF that someone uploads does not become PDF/UA-1. A packet or the code book links to it and does not copy it in. It relies on an accessible export from the program that made it, or on an approved web version. DocketHall's test results do not cover it.
@@ -134,7 +134,7 @@ These are the results for the PDFs DocketHall makes itself, such as agendas, bil
 A criterion passes only when every way of testing it was used. Where only a script's part is done, the result is "Not tested". How each is tested is in `e2e/a11y/pdf_criteria.json`. Do not edit the tables by hand.
 
 <!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->
-Tested on 2026-12-25 (UTC), at commit `2dfc452e`, on made-up sample data. No person has checked these PDFs, no screen reader was used, and no AI model judged them.
+Tested on 2026-12-25 (UTC), at commit `d53b783d`, on made-up sample data. No person has checked these PDFs. These results come from scripts alone, with no screen reader or AI model.
 
 Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachments that DocketHall turns into PDFs; Resolutions, ordinances, proclamations and memos; The full city code; Single sections of the city code; Permit summaries; Permit receipts and fee statements; Certificates of occupancy; Certificates of compliance; Violation notices; Hearing letters to neighbors; Bill receipts; Utility statements; Inspector permit and fee reports; Assessor permit logs; Building inspection summaries; Delinquent utility tax rolls; Form submissions.
 
@@ -145,7 +145,7 @@ Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachment
 
 | Criterion | Level | Result | Notes |
 |---|---|---|---|
-| 1.1.1 Non-text Content | A | Not tested | A script found a description on each picture that a screen reader announces. Still needed: a review by an AI model. |
+| 1.1.1 Non-text Content | A | Not tested | A script found that each picture a screen reader announces has a description. Still needed: a review by an AI model. |
 | 1.2.1 Audio-only and Video-only (Prerecorded) | A | Does not apply | These PDFs have no audio or video. |
 | 1.2.2 Captions (Prerecorded) | A | Does not apply | These PDFs have no audio or video. |
 | 1.2.3 Audio Description or Media Alternative (Prerecorded) | A | Does not apply | These PDFs have no audio or video. |
