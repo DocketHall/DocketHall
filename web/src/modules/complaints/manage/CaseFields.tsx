@@ -128,7 +128,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
           >
             <option value={0}>— Select Municipal Code Section (optional) —</option>
             {codeSections.map((sec) => (
-              <option key={sec.id} value={sec.id}>{sec.label}</option>
+              <option key={sec.id} value={sec.id}>{sec.optionLabel}</option>
             ))}
           </select>
         </label>

@@ -19,6 +19,25 @@ import { useEffect, useState } from 'react';
 import { publicOptionalData } from '../../../core/publicRequest.js';
 import type { CodeSection } from '../types.js';
 
+/** A section as the public City Code sends it, with the sections under it. */
+type PublicSection = Pick<CodeSection, 'id' | 'section_number' | 'title' | 'summary'> & { children?: PublicSection[] };
+
+/**
+ * The sections in reading order, each followed by those under it. A subsection numbered only "(a)" takes its
+ * parent's number, so that the label saved on a case still says which section it is.
+ */
+function inReadingOrder(sections: PublicSection[], parent = ''): CodeSection[] {
+  return sections.flatMap((sec) => {
+    const number = String(sec.section_number);
+    const full = parent && number.startsWith('(') ? `${parent}${number}` : number;
+    const label = `§ ${full} — ${sec.title}`;
+    // Non-breaking spaces, because a list of options drops ordinary ones at the start.
+    const optionLabel = parent ? `\u00a0\u00a0\u00a0\u00a0${label} (under § ${parent})` : label;
+    const own = { id: sec.id, section_number: sec.section_number, title: sec.title, summary: sec.summary || '', label, optionLabel };
+    return [own, ...inReadingOrder(sec.children || [], full)];
+  });
+}
+
 /** City code sections a case can be linked to. */
 export function useCodeSections() {
   const [codeSections, setCodeSections] = useState<CodeSection[]>([]);
@@ -26,20 +45,8 @@ export function useCodeSections() {
 
   useEffect(() => {
     publicOptionalData('/api/codification/public', null)
-      .then((d: { chapters?: { sections?: Omit<CodeSection, 'label'>[] }[] } | null) => {
-        const list: CodeSection[] = [];
-        for (const ch of d?.chapters || []) {
-          for (const sec of ch.sections || []) {
-            list.push({
-              id: sec.id,
-              section_number: sec.section_number,
-              title: sec.title,
-              summary: sec.summary || '',
-              label: `§ ${sec.section_number} — ${sec.title}`,
-            });
-          }
-        }
-        setCodeSections(list);
+      .then((d: { chapters?: { sections?: PublicSection[] }[] } | null) => {
+        setCodeSections((d?.chapters || []).flatMap((ch) => inReadingOrder(ch.sections || [])));
       })
       .catch(() => setCodeSectionsFailed(true));
   }, []);
