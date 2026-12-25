@@ -46,6 +46,11 @@ def _display_date(value: str) -> str:
         return str(value or "")
 
 
+def _no_dash(amount: object) -> str:
+    """No adjustment is stored as a dash, which a screen reader says as "em dash"."""
+    return "None" if amount in (None, "", "—") else str(amount)
+
+
 def _statement_mark(bill: dict) -> str:
     """The bookmark of one statement: the utility and the account."""
     meta = bill.get("statement_meta") or {}
@@ -90,11 +95,12 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
     bal_rows = [
         ("Previous Balance", meta.get("previous_balance_display") or "$0.00"),
         ("Payments", meta.get("payments_display") or "$0.00"),
-        ("Adjustments", meta.get("adjustments_display") or "—"),
+        ("Adjustments", _no_dash(meta.get("adjustments_display"))),
     ]
     meters_html = ""
+    total_used = meta.get("total_consumption_display")
     meters = meta.get("meter_readings") or []
-    if meters or meta.get("total_consumption_display"):
+    if meters:
         m_rows = [
             [
                 m_row.get("meter_id") or "",
@@ -106,18 +112,20 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
             ]
             for m_row in meters
         ]
-        if meta.get("total_consumption_display"):
-            m_rows.append(["Total", "", "", "", "", meta["total_consumption_display"]])
+        if total_used:
+            m_rows.append(["Total", "", "", "", "", total_used])
         meters_html = (
             "<h2>Meter Reading Details</h2>"
             + data_table_html(["Meter ID", "Prev Date", "Cur Date", "Prev Read", "Cur Read", "Consumption"], m_rows)
         )
+    elif total_used:  # a table holding only a total would be all blank cells
+        meters_html = f"<h2>Meter Reading Details</h2><p>Total consumption: {esc(total_used)}. No meter readings are listed.</p>"
     items = bill.get("line_items") or [{"label": bill.get("description") or "Municipal Charge", "amount": bill.get("amount_due")}]
     c_rows = [[str(it.get("label") or "Charge"), str(it.get("amount") or "")] for it in items]
     c_rows.append(["Total Due", str(bill.get("amount_due") or "$0.00")])
     after_due = ""
-    if meta.get("after_due_date_amount"):
-        due_str = _display_date(bill.get("due_date") or meta.get("due_date") or "")
+    due_str = _display_date(bill.get("due_date") or meta.get("due_date") or "")
+    if due_str and meta.get("after_due_date_amount"):  # without a due date, a bill is never late
         penalty = meta.get("late_fee_label") or f"{meta.get('late_penalty_pct') or 5}% late payment penalty"
         after_due = (
             f'<p class="small">Amount Due if paid after Due Date of {esc(due_str)} '
@@ -128,12 +136,20 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         esc(x) for x in (meta.get("remit_to_name"), meta.get("remit_to_address_line1"), meta.get("remit_to_address_line2")) if x
     )
     payable = f'<p class="small"><strong>PLEASE MAKE CHECKS PAYABLE TO: {esc(meta["payable_to"])}</strong></p>' if meta.get("payable_to") else ""
-    who = f"<strong>Customer:</strong> {esc(cust_name)} · " if cust_name else ""
+    stub_facts = [
+        f"<strong>{label}:</strong> {esc(value)}" for label, value in (
+            ("Customer", cust_name),
+            ("Account #", bill.get("account_number") or ""),
+            ("Due Date", _display_date(bill.get("due_date") or "")),
+            ("Total Due", bill.get("amount_due") or "$0.00"),
+        ) if value
+    ]
     return (
         f"<section{cls}>"
         '<div style="display:flex;justify-content:space-between;gap:12pt;margin-bottom:8pt;">'
-        f'<div><h1 data-mark="{esc(_statement_mark(bill))}" style="bookmark-label: attr(data-mark);">'
-        f'{esc(meta.get("utility_name") or "Municipal Utility Billing")}</h1><p class="small">{addr_lines}</p></div>'
+        f'<div><p class="utility">{esc(meta.get("utility_name") or "Municipal Utility Billing")}</p>'
+        f'<h1 data-mark="{esc(_statement_mark(bill))}" style="bookmark-label: attr(data-mark);">Utility Statement</h1>'
+        f'<p class="small">{addr_lines}</p></div>'
         f'<div style="text-align:right;font-size:8pt;">{phones}</div>'
         "</div>"
         "<h2>Account &amp; Billing Information</h2>"
@@ -149,8 +165,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         '<h2 style="border:none;font-size:10.5pt;color:#0f172a;">Payment Remittance Stub — Return This Portion With Payment</h2>'
         f"{payable}"
         f"{f'<p class=\"small\"><strong>Remit To:</strong><br/>{remit}</p>' if remit else ''}"
-        f'<p class="small">{who}<strong>Account #:</strong> {esc(bill.get("account_number") or "")} · '
-        f'<strong>Due Date:</strong> {esc(_display_date(bill.get("due_date") or ""))} · <strong>Total Due:</strong> {esc(bill.get("amount_due") or "$0.00")}</p>'
+        f'<p class="small">{" · ".join(stub_facts)}</p>'
         "</div>"
         "</section>"
     )
@@ -158,7 +173,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
 
 # Close enough set that an ordinary statement is one page, as a mailed letter should be, and the stub is never split.
 _STATEMENT_CSS = (
-    "h1 { overflow-wrap: anywhere; } h2 { margin: 7pt 0 2pt; } table { margin: 3pt 0 4pt; } th, td { padding: 1.5pt 6pt; line-height: 1.25; } "
+    ".utility { font-size: 13pt; font-weight: bold; margin: 0; overflow-wrap: anywhere; } h1 { font-size: 11pt; margin: 0 0 3pt; } h2 { margin: 7pt 0 2pt; } table { margin: 3pt 0 4pt; } th, td { padding: 1.5pt 6pt; line-height: 1.25; } "
     ".box { margin: 3pt 0; padding: 4pt 8pt; } "
     ".stub { border-top: 1pt dashed #64748b; margin-top: 8pt; padding-top: 5pt; break-inside: avoid; }"
 )
@@ -229,13 +244,15 @@ def render_bill_pdf(bill: dict, letterhead: str = "", other_format: str = "") ->
     if bill.get("amount_paid"):
         rows.append(["Amount Paid", str(bill["amount_paid"])])
 
+    # Not a receipt until the city has the money.
+    heading = "Billing Receipt" if bill["payment_status"] in ("paid", "refunded") else "Bill"
     body = (
-        f"{letterhead}<h1>Billing Receipt</h1>"
+        f"{letterhead}<h1>{heading}</h1>"
         f"{kv_table_html(details, caption='Billing Details')}"
         "<h2>Itemized Charges</h2>"
         f"{data_table_html(['Description', 'Amount'], rows)}"
     )
-    return render_pdf_ua(f"Billing Receipt — {bill['reference_number']}", body)
+    return render_pdf_ua(f"{heading} — {bill['reference_number']}", body)
 
 
 @router.get("/bills/{bill_id}/receipt.pdf")

@@ -33,7 +33,7 @@ from ...rows import Conn, Row
 from .inspections import require_inspections_enabled
 from .loading import check_permit_access, get_permit_or_404
 from .models import CertificateOverrideIn
-from .printed import day_text, local_day_text
+from .printed import contractor_text, day_text, local_day_text, pair_text
 
 router = APIRouter()
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -138,29 +138,29 @@ def _certificate_html(conn: Conn, permit: dict, *, passed: bool) -> str:
     tz = city_timezone(conn)
     issued_on = day_text(city_today(conn)) if passed else local_day_text(permit["certificate_override_at"], tz)
     rows = [
-        ("Property Address", permit["property_address"] or "—"),
-        ("Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"),
-        ("Applicant", permit["applicant_name"] or "—"),
+        ("Property Address", permit["property_address"] or "Not recorded"),
+        ("Parcel ID / Owner", pair_text(permit["parcel_id"], permit["owner_name"], ("Parcel ID", "Owner"))),
+        ("Applicant", permit["applicant_name"] or "Not recorded"),
         ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
-        ("Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"),
-        ("Permit Issued", local_day_text(permit["issued_at"], tz) or "—"),
+        ("Contractor", contractor_text(permit["contractor_name"], permit["contractor_license"])),
+        ("Permit Issued", local_day_text(permit["issued_at"], tz) or "Not recorded"),
         ("Certificate Date", issued_on),
     ]
 
     def when(i: dict) -> str:
-        return local_day_text(i["completed_at"], tz) or day_text(i["scheduled_date"]) or "—"
+        return local_day_text(i["completed_at"], tz) or day_text(i["scheduled_date"]) or "Not recorded"
 
     if passed:
         title, text = "Certificate of Occupancy & Completion", _PASSED_TEXT
         inspections = "<h2>Completed &amp; Passed Inspections</h2>" + data_table_html(
             ["Inspection Type", "Date", "Inspector", "Notes"],
-            [[i["inspection_type"], when(i), i["inspector"] or "—", i["notes"] or "Passed"]
+            [[i["inspection_type"], when(i), i["inspector"] or "Not recorded", i["notes"] or "Passed"]
              for i in permit["inspections"] if i["result"] == "passed"],
         )
     else:
         title, text = "Certificate of Occupancy", _OVERRIDE_TEXT
         latest = [
-            [i["inspection_type"], when(i), i["inspector"] or "—", (i["result"] or "—").capitalize()]
+            [i["inspection_type"], when(i), i["inspector"] or "Not recorded", (i["result"] or "Not recorded").capitalize()]
             for i in _latest_inspections(permit)
         ]
         inspections = "<h2>Latest Inspection Results</h2>" + (

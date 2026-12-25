@@ -132,7 +132,7 @@ def test_the_pdf_keeps_zeros_and_line_breaks_and_gives_the_time_in_the_city(admi
     pages = PdfReader(io.BytesIO(admin_client.get(f"/api/forms/submissions/{made['id']}/pdf").content)).pages
     text = "\n".join(page.extract_text() for page in pages)
     assert "Submitted February 10, 2026 at 9:05 PM" in text
-    assert "Count 0" in text and "Name —" in text
+    assert "Count 0" in text and "Name No answer" in text
     assert "Long\nago" in text
 
 

@@ -358,8 +358,8 @@ def get_permit_receipt_pdf(
     check_permit_access(permit, user)
 
     meta_rows = [
-        ("Applicant", permit["applicant_name"] or "—"),
-        ("Property Address", permit["property_address"] or "—"),
+        ("Applicant", permit["applicant_name"] or "Not recorded"),
+        ("Property Address", permit["property_address"] or "Not recorded"),
         ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
         ("Overall Payment Status", payment_text(permit)),
     ]
@@ -372,10 +372,10 @@ def get_permit_receipt_pdf(
         tz = city_timezone()
         t_rows = [
             [
-                local_day_text(e.get("created_at"), tz) or "—",
+                local_day_text(e.get("created_at"), tz) or "Not recorded",
                 e["entry_type"].replace("_", " ").title(),
                 e["description"],
-                " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "—",
+                " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "None",
                 f"${e['amount_cents'] / 100:,.2f}",
             ]
             for e in entries

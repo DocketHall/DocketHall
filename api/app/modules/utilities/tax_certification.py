@@ -194,10 +194,10 @@ def export_tax_certification_pdf(
     total_sum = sum(it["total_certified"] for it in items)
     rows = [
         [
-            it["parcel_id"] or "—",
-            it["service_address"] or "—",
+            it["parcel_id"] or "Not recorded",
+            it["service_address"] or "Not recorded",
             it["account_number"],
-            it["customer_name"],
+            it["customer_name"] or "Not recorded",
             f"${it['utility_balance']:,.2f}",
             f"${it['admin_fee']:,.2f}",
             f"${it['total_certified']:,.2f}",
@@ -206,8 +206,8 @@ def export_tax_certification_pdf(
     ]
     headers = ["Parcel ID", "Service Address", "Account #", "Customer / Owner", "Balance", "Admin Fee", "Total"]
     body = (
-        f"<h1>{esc(util_name)}</h1>"
-        f"<h2>Year-End Delinquent Utility Assessment Roll — {'Certified to Property Taxes' if is_certified else 'Pending Certification'} ({yr})</h2>"
+        f'<p style="font-size:13pt;font-weight:bold;margin:0 0 2pt;">{esc(util_name)}</p>'
+        f"<h1>Year-End Delinquent Utility Assessment Roll — {'Certified to Property Taxes' if is_certified else 'Pending Certification'} ({yr})</h1>"
         f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
     )
     if rows:

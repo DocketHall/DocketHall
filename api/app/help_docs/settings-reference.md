@@ -84,7 +84,7 @@ Screen: [**PDF Accessibility**](/app/pdf-accessibility), tab **Policy & SLA**.
 | Publishing guardrail for untagged PDFs | Strict | Strict blocks files that fail the checks; advisory only warns |
 | Remediation request turnaround SLA (business days) | 5 (1 to 30) | Time allowed for a resident's request. Weekends and federal holidays do not count |
 | Compliance date | April 26, 2027 | From when your documents must be accessible. April 26, 2028 may apply: the ADA rule gives that date to governments with fewer than 50,000 people and to special district governments. Ask your city attorney |
-| Accessibility contact | Blank | Printed on violation notices, hearing letters, certificates and utility statements, to say how to get another format. Nothing is printed until there is a phone number or email |
+| Accessibility contact | Blank | Printed on violation notices, hearing letters, certificates and utility statements, to say how to get another format. Until there is a phone number or email, they give City Hall's phone number. With neither, nothing is printed |
 
 ## Resident addresses
 

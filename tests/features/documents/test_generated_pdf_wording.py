@@ -26,11 +26,17 @@ def test_a_statement_title_names_the_utility_the_period_and_which_one():
     assert title(render_utility_batch_pdf([bill("A-1"), bill("A-2", "February 2027")])) == "Oakridge Water statements, 2 accounts"
 
 
-def test_a_bill_receipt_names_the_city(admin_client):
+def test_an_unpaid_bill_names_the_city_and_is_not_called_a_receipt(admin_client):
     ok(admin_client.put("/api/branding", json={"city_title": "City of Oakridge"}))
     bill = make_bill(admin_client)
-    text = pdf_text(admin_client.get(f"/api/payments/bills/{bill['id']}/receipt.pdf").content)
-    assert text.startswith("CityofOakridge") and "BillingReceipt" in text and "DocketHall" not in text
+    url = f"/api/payments/bills/{bill['id']}/receipt.pdf"
+    pdf = admin_client.get(url).content
+    text = pdf_text(pdf)
+    assert text.startswith("CityofOakridge") and "BillingReceipt" not in text and "DocketHall" not in text
+    assert title(pdf) == f"Bill — {bill['reference_number']}"
+    ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": bill["amount_due"].lstrip("$")}))
+    pdf = admin_client.get(url).content
+    assert "BillingReceipt" in pdf_text(pdf) and title(pdf) == f"Billing Receipt — {bill['reference_number']}"
 
 
 def test_the_subject_of_a_resolution_is_part_of_its_main_heading():

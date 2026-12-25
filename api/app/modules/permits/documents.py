@@ -74,7 +74,7 @@ _COMP_COLS = (
 
 from .certificates import verify_url
 from .compliance import qr_verification_html
-from .printed import after_dash, answer_text, code_words, day_text, moment_text, payment_text
+from .printed import after_dash, answer_text, code_words, contractor_text, day_text, moment_text, pair_text, payment_text
 from ... import storage
 from ...pdf.letterhead import letterhead_html
 from ...pdf.lists import typed_html
@@ -700,18 +700,18 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     rows = [
         ("Permit Type", permit["permit_type_name"]),
         ("Permit Use", permit["permit_use_name"]),
-        ("Project Name", permit.get("project_name") or "—"),
+        ("Project Name", permit.get("project_name") or "Not given"),
         ("Applicant", permit["applicant_name"]),
-        ("Email / Phone", f"{permit['applicant_email'] or '—'} / {permit['applicant_phone'] or '—'}"),
+        ("Email / Phone", pair_text(permit["applicant_email"], permit["applicant_phone"], ("Email", "Phone"), "not given")),
         ("Property Address", permit["property_address"]),
-        ("Building / Suite", f"{permit['building_name'] or '—'} / {permit['suite_name'] or '—'}"),
-        ("Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"),
-        ("Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"),
-        ("Estimated Value", permit["estimated_value"] or "—"),
+        ("Building / Suite", pair_text(permit["building_name"], permit["suite_name"], ("Building", "Suite"), "none listed")),
+        ("Parcel ID / Owner", pair_text(permit["parcel_id"], permit["owner_name"], ("Parcel ID", "Owner"))),
+        ("Contractor", contractor_text(permit["contractor_name"], permit["contractor_license"])),
+        ("Estimated Value", permit["estimated_value"] or "Not given"),
         ("Fee / Payment", f"{permit['fee_amount'] or 'TBD'} ({payment_text(permit)})"),
-        ("Submitted", moment_text(permit["created_at"], tz) or "—"),
-        ("Issued", moment_text(permit["issued_at"], tz) or "—"),
-        ("Closed", moment_text(permit["closed_at"], tz) or "—"),
+        ("Submitted", moment_text(permit["created_at"], tz) or "Not recorded"),
+        ("Issued", moment_text(permit["issued_at"], tz) or "Not issued"),
+        ("Closed", moment_text(permit["closed_at"], tz) or "Not closed"),
     ]
     parts = [
         letterhead,
@@ -739,7 +739,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                 ftype = fdef.get("type") or "text"
                 val = custom_data.get(k)
                 if ftype == "yes_no_explain" and isinstance(val, dict):
-                    ans = str(val.get("answer") or "—").upper()
+                    ans = str(val.get("answer") or "").upper() or "Not given"
                     exp = str(val.get("explanation") or "").strip()
                     parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc(ans)}</p>")
                     if exp:

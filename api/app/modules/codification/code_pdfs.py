@@ -30,7 +30,7 @@ from ...db import pool
 from ...env import settings as env_settings
 from ...mail import get_app_base_url
 from ...pdf.separate_process import page_counts
-from ...pdf.ua import esc, render_pdf_ua
+from ...pdf.ua import divider, esc, render_pdf_ua
 from ...registry import is_public_card_enabled
 from ...render_limits import render_gate
 from ...rows import Row
@@ -90,6 +90,12 @@ def _linked_page_counts(
     return dict(zip(counted, counts, strict=True))
 
 
+def _adopted_html(ordinance: object, effective: object) -> str:
+    """The ordinance and the day it took effect, leaving out whichever is not recorded."""
+    said = [f"{label}: {esc(value)}" for label, value in (("Ordinance", ordinance), ("Effective", effective)) if value]
+    return f'<p class="meta"><em>{divider().join(said)}</em></p>'
+
+
 def _append_pdf_toc_and_html(
     nodes: list[dict],
     depth: int,
@@ -111,7 +117,7 @@ def _append_pdf_toc_and_html(
         body_parts.append(f'<{htag} id="sec-{sec["id"]}">{esc(label)}</{htag}>')
         if sec.get("ordinance_ref") or sec.get("effective_date"):
             body_parts.append(
-                f'<p class="meta"><em>Ordinance: {esc(sec.get("ordinance_ref") or "—")} | Effective: {esc(sec.get("effective_date") or "—")}</em></p>'
+                _adopted_html(sec.get("ordinance_ref"), sec.get("effective_date"))
             )
         if sec.get("summary"):
             body_parts.append(f"<p><strong>Summary:</strong> {esc(sec['summary'])}</p>")
@@ -170,7 +176,7 @@ def build_full_code_pdf(
     return render_pdf_ua(
         heading_title,
         "".join(toc_parts) + "".join(body_parts),
-        extra_css='.toc-page::after { content: " (page " target-counter(attr(data-to url), page) ")"; }',
+        extra_css='.toc, .toc ul { list-style-type: none; } .toc-page::after { content: " (page " target-counter(attr(data-to url), page) ")"; }',
     )
 
 
@@ -292,7 +298,7 @@ def _build_section_pdf(section: SectionText) -> bytes:
         f"<h1>Section {esc(row['section_number'] or '')} — {esc(row['title'] or '')}</h1>",
     ]
     if row["ordinance_ref"] or row["effective_date"]:
-        parts.append(f'<p class="meta">Ordinance: {esc(row["ordinance_ref"] or "—")} | Effective: {esc(row["effective_date"] or "—")}</p>')
+        parts.append(_adopted_html(row["ordinance_ref"], row["effective_date"]))
     if (row["body"] or "").strip():
         parts.extend(code_body_html(row["body"], size))
     elif not section.below:
@@ -302,7 +308,7 @@ def _build_section_pdf(section: SectionText) -> bytes:
         htag = f"h{min(6, c_depth + 1)}"
         parts.append(f"<{htag}>Sec. {esc(c_num)} — {esc(c_title)}</{htag}>")
         if c_ord or c_eff:
-            parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
+            parts.append(_adopted_html(c_ord, c_eff))
         if (c_body or "").strip():
             parts.extend(code_body_html(c_body, size))
         elif c_id in files:
