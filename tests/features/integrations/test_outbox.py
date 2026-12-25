@@ -126,6 +126,63 @@ def test_the_body_of_an_expired_message_is_cleared(admin_client, mail):
     assert message["can_retry"] is False
 
 
+def test_no_more_messages_are_taken_than_asked_for(mail):
+    from app import outbox
+    from app.tenancy import tenant_context
+
+    for subject in ("one", "two", "three"):
+        queue(subject)
+    with tenant_context("default", "public"):
+        assert outbox.dispatch_due(2) == 2
+    assert (len(mail), rows()) == (2, 1)
+
+
+def test_the_reason_is_kept_when_email_was_turned_off_while_a_message_waited(mail):
+    queue()
+    sql("UPDATE core_integrations SET enabled = FALSE WHERE provider = 'gmail_smtp'")
+    assert deliver() == 1
+    assert sql("SELECT last_error FROM core_outbox")[0] == "Outgoing email is turned off or incomplete"
+    assert mail == []
+
+
+def test_a_waiting_alert_is_not_sent_to_someone_who_has_unsubscribed(mail):
+    from app import subscriptions
+
+    sql("INSERT INTO public_subscriptions (email, topic, token) VALUES ('pat@example.com', 'agendas', 't')")
+    subscriptions.notify_topic_subscribers("agendas", "Meeting", "Tonight")
+    assert rows() == 1
+    sql("UPDATE public_subscriptions SET is_active = FALSE")
+    assert deliver() == 1
+    assert (mail, rows()) == ([], 0)
+
+
+def test_a_text_message_is_dropped_when_there_is_no_longer_a_service_to_take_it(api_client, monkeypatch):
+    from app import outbox
+    from app.db import pool
+
+    monkeypatch.delenv("SMS_WEBHOOK_URL", raising=False)
+    with pool.connection() as conn:
+        outbox.enqueue(conn, "sms", {"to": "555-0100", "body": "Tonight"}, label="sms", recipient="555-0100")
+    assert deliver() == 1
+    assert rows() == 0
+
+
+def test_a_message_that_is_still_waiting_cannot_be_sent_again(admin_client, mail):
+    mail.down = True
+    queue()
+    assert deliver() == 1
+    message, = ok(admin_client.get(URL))["messages"]
+    assert admin_client.post(f"{URL}/{message['id']}/retry").status_code == 404
+    assert sql("SELECT status, attempts FROM core_outbox") == ("pending", 1)
+
+
+def test_a_failed_message_that_has_expired_cannot_be_sent_again(admin_client, mail):
+    queue()
+    # Expired, and the dispatcher has not yet cleared its body.
+    message = sql("UPDATE core_outbox SET status = 'failed', expires_at = now() RETURNING id")[0]
+    assert admin_client.post(f"{URL}/{message}/retry").status_code == 404
+
+
 def test_two_dispatchers_send_each_message_once(mail, monkeypatch):
     from app import mail_server
 

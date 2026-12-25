@@ -94,6 +94,42 @@ def test_backups_go_to_the_kind_of_storage_that_was_chosen(admin_client, network
     assert ok(admin_client.put("/api/backup/policy", json={"target_type": "elsewhere"}))["policy"]["target_type"] == "local_s3"
 
 
+def test_other_settings_can_be_saved_while_the_saved_address_is_unusable(admin_client, network):
+    """An address is checked when it is changed, so a name that stops working does not lock the rest of the policy."""
+    network("93.184.216.34")
+    ok(admin_client.put("/api/backup/policy", json=OUTSIDE))
+    network("10.0.0.5")
+    saved = ok(admin_client.put("/api/backup/policy", json={"retain_backups_count": 5}))["policy"]
+    assert (saved["retain_backups_count"], saved["s3_endpoint"]) == (5, OUTSIDE["s3_endpoint"])
+
+
+class _NewBucket:
+    """Storage that says the bucket is not there, and answers a request to make it with `refusal`."""
+
+    def __init__(self, refusal):
+        self.refusal = refusal
+
+    def bucket_exists(self, _bucket):
+        return False
+
+    def make_bucket(self, _bucket):
+        raise OSError(self.refusal)
+
+
+@pytest.mark.parametrize("refusal", ["AccessDenied", "403 Forbidden"])
+def test_a_key_that_may_not_make_buckets_can_still_be_used(refusal):
+    from app.backup.offsite import _ensure_offsite_bucket
+
+    _ensure_offsite_bucket(_NewBucket(refusal), "city-backups")
+
+
+def test_any_other_failure_to_make_the_bucket_is_reported():
+    from app.backup.offsite import _ensure_offsite_bucket
+
+    with pytest.raises(OSError, match="InvalidBucketName"):
+        _ensure_offsite_bucket(_NewBucket("InvalidBucketName"), "city-backups")
+
+
 def test_the_settings_of_another_service_are_not_the_backup_policy(admin_client):
     sql("DELETE FROM core_integrations")
     sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('another_service', TRUE, '{\"retain_backups_count\": 1}')")

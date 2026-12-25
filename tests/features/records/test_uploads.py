@@ -110,3 +110,21 @@ def test_a_file_survives_a_deletion_that_fails(admin_client, record_file, monkey
         admin_client.delete(f"/api/records/{record}/files/{file_id}")
     assert key in stored()
     assert admin_client.get(f"/api/records/files/{file_id}/download").content == b"text"
+
+
+def test_a_file_for_a_record_deleted_during_the_upload_is_not_kept(admin_client, monkeypatch):
+    from app.modules.records import files
+
+    gone, _other = (ok(admin_client.post("/api/records", json={"title": title}), 201)["id"] for title in ("Lease", "Deed"))
+    check = files.validate_document_upload
+
+    def delete_first(*args, **kwargs):
+        sql("DELETE FROM repository_documents WHERE id = %s", gone)
+        return check(*args, **kwargs)
+
+    monkeypatch.setattr(files, "validate_document_upload", delete_first)
+    before = stored()
+    res = admin_client.post(f"/api/records/{gone}/files", files={"file": ("p.txt", b"text", "text/plain")})
+    assert (res.status_code, res.json()["detail"]) == (404, "Repository record not found")
+    assert stored() == before
+    assert sql("SELECT count(*) FROM repository_files")[0] == 0
