@@ -260,7 +260,7 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
         notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
         if notes_changed:
             email_changes.append("Review Notes updated")
-        if status_change and next_status == "closed" and body.override_unpaid_balance and int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0) > 0:
+        if status_change and status_change["balance_overridden"]:
             changes.append("Closed with Unpaid Balance Override")
             email_changes.append("Closed with unpaid balance override")
         if next_status == "issued":

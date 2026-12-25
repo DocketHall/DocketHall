@@ -41,3 +41,34 @@ def test_a_gate_override_that_overrode_nothing_is_not_recorded(admin_client, app
     held, _ = held_permit(admin_client, applicant_client, escrow_cents=50000)
     patch(admin_client, held, "approved", override_gates=True)  # the gates are on issuance only
     assert audits("permits.gates_override") == []
+
+
+def closable_permit(admin, applicant, fee):
+    permit = make_permit(admin, applicant, fee=fee)
+    patch(admin, permit, "issued")
+    return permit
+
+
+def activity(permit):
+    return sql("SELECT string_agg(action, ', ') FROM permit_activity_log WHERE permit_id = %s", permit["id"])[0]
+
+
+def test_the_audit_log_names_who_closed_a_permit_with_money_owing(admin_client, applicant_client):
+    permit = closable_permit(admin_client, applicant_client, "$100.00")
+    patch(clerk("permits.manage"), permit, "closed", override_unpaid_balance=True)
+    (who, *what), = audits("permits.balance_override")
+    assert who.startswith("clerk_") and what == ["permits.balance_override", "permits", str(permit["id"])]
+    assert summaries("permits.balance_override") == [
+        f"Closed {permit['permit_number']} although a balance of $100.00 was unpaid"
+    ]
+    assert "Closed with Unpaid Balance Override" in activity(permit)
+
+
+def test_a_balance_override_with_nothing_owing_is_not_recorded(admin_client, applicant_client):
+    free = closable_permit(admin_client, applicant_client, "")
+    patch(admin_client, free, "closed", override_unpaid_balance=True)
+    # Marked paid by the same request that closes it, so nothing is owed by then.
+    paid = closable_permit(admin_client, applicant_client, "$100.00")
+    patch(admin_client, paid, "closed", override_unpaid_balance=True, payment_status="paid")
+    assert audits("permits.balance_override") == []
+    assert "Override" not in activity(paid)

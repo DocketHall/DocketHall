@@ -54,7 +54,7 @@ def _closing_overrides(permit: dict, override_unpaid_balance: bool) -> list[tupl
             status_code=400,
             detail=f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or check the override option to close.",
         )
-    return []
+    return [("permits.balance_override", f"a balance of ${bal_cents / 100:,.2f} was unpaid")]
 
 
 def _prerequisite_and_escrow_overrides(permit: dict, override_gates: bool) -> list[tuple[str, str]]:
@@ -210,6 +210,7 @@ def apply_permit_status_change(
         "previous_status": previous,
         "status": new_status,
         "changed": changed,
+        "balance_overridden": any(action == "permits.balance_override" for action, _ in overridden),
         "applicant_email": resolve_applicant_email(conn, permit),
         # Applicants see the review notes on the permit; the email carries them when they need to act on them.
         "applicant_note": notes or (permit["review_notes"] if new_status in ("needs_info", "denied") else "") or "",

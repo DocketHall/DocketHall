@@ -25,7 +25,7 @@ Screen: [**Permit Review Queue**](/app/permits-review).
 | Denied | Refused | None |
 | Closed | Work finished | May be renewed |
 
-Issuing can be held by an unissued prerequisite permit, an unpaid escrow deposit or a contractor requirement. Closing can be held by an unpaid balance or a missing As-Built drawing. Staff with permission can override these. When an override lets a permit be issued despite an unissued prerequisite, an unpaid escrow deposit or a failed contractor compliance check, the audit log records who did it and what was wrong. Payment is tracked separately as unpaid, paid or waived.
+Issuing can be held by an unissued prerequisite permit, an unpaid escrow deposit or a contractor requirement. Closing can be held by an unpaid balance or a missing As-Built drawing. Staff with permission can override these. When an override lets a permit be issued despite an unissued prerequisite, an unpaid escrow deposit or a failed contractor compliance check, or closed with a balance unpaid, the audit log records who did it and what was wrong. Payment is tracked separately as unpaid, paid or waived.
 
 ## Complaints and code cases
 
