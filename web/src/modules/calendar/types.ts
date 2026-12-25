@@ -107,8 +107,6 @@ export interface ReservationLookup {
   fee_amount: string;
   payment_status: string;
   status: string;
-  /** The lookup does not send this today. */
-  staff_notes?: string;
 }
 
 export interface Program {

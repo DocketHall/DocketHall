@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
 import { resolve } from 'path';
 import resolveRenamedToTypeScript from './build-tools/resolveRenamedToTypeScript.js';
 
@@ -49,11 +50,9 @@ function trackPublicChunksPlugin() {
 export default defineConfig({
   plugins: [
     resolveRenamedToTypeScript(),
-    react({
-      babel: {
-        plugins: ['babel-plugin-react-compiler'],
-      },
-    }),
+    react(),
+    // The React Compiler. plugin-react 6 ignores a `babel` option, so it runs as its own step.
+    babel({ presets: [reactCompilerPreset()] }),
     trackPublicChunksPlugin(),
   ],
   build: {

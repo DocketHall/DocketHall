@@ -52,7 +52,6 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
           <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
           <StatusBadge status={resLookupRes.status} />{' '}
           <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
-          {resLookupRes.staff_notes && <div className="muted help-text">Staff note: {resLookupRes.staff_notes}</div>}
           {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
             && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (
             <div className="gap-above-sm">

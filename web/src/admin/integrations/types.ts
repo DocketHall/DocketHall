@@ -124,7 +124,6 @@ export interface Webhook {
   id: number;
   name: string;
   target_url: string;
-  url?: string; // the server does not send it, but the Delete button's name falls back to it
   secret_preview: string;
   events: string[];
   enabled: boolean;
