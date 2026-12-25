@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, type RefCallback, type ComponentProps, type ComponentType, type FormEvent } from 'react';
 import { useFeature } from '../../core/features.js';
 import { hasPermission } from '../../core/api.js';
 import { loadKnownContact } from '../../core/contactPrefill.js';
@@ -43,9 +43,14 @@ import { useApplicationFields } from './apply/useApplicationFields.js';
 import { useLoadApplication } from './apply/useLoadApplication.js';
 import { useSaveApplication } from './apply/useSaveApplication.js';
 import { useSurveyNotice } from './apply/useSurveyNotice.js';
+import type { UserPayload } from '../../core/types.js';
+import type { CatalogType, CatalogUse } from './types.js';
+
+// LocationFields is JavaScript, and its default makes TypeScript think `me` can only be null.
+const Location = LocationFields as ComponentType<Omit<ComponentProps<typeof LocationFields>, 'me'> & { me?: UserPayload | null }>;
 
 /** The chosen type and use, and what the type requires. */
-function useSelection(catalog, typeId, useId) {
+function useSelection(catalog: { types?: CatalogType[]; uses?: CatalogUse[] }, typeId: number | string, useId: number | string) {
   const selectedType = useMemo(
     () => (catalog.types || []).find(t => String(t.id) === String(typeId)) || null,
     [catalog.types, typeId],
@@ -55,7 +60,7 @@ function useSelection(catalog, typeId, useId) {
     () => new Set(selectedType?.required_fields || (isAnnualLicense ? [] : ['property_address'])),
     [selectedType, isAnnualLicense],
   );
-  const isReq = (f) => reqFields.has(f);
+  const isReq = (f: string) => reqFields.has(f);
 
   const availableUses = useMemo(
     () => (catalog.uses || []).filter(u => String(u.permit_type_id) === String(typeId)),
@@ -72,8 +77,15 @@ function useSelection(catalog, typeId, useId) {
 // Parcel, owner and value: an annual license asks for them only when its type requires one.
 const PROPERTY_FIELDS = ['parcel_id', 'owner_name', 'estimated_value', 'contractor_name', 'contractor_license'];
 
-export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate, me = null }) {
-  const keepRef = useKeepFocus();
+interface PermitApplyPageProps {
+  initialTypeId?: number | null;
+  initialUseId?: number | null;
+  onNavigate?: (section: string) => void;
+  me?: UserPayload | null;
+}
+
+export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate, me = null }: PermitApplyPageProps) {
+  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
   // Staff enter applications for other people, so nothing of their own is filled in.
   const forSomeoneElse = hasPermission(me, 'permits.manage');
   const initialContact = useMemo(
@@ -91,14 +103,14 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const { selectedType, selectedUse, availableUses, isAnnualLicense, isReq } = useSelection(catalog, form.typeId, form.useId);
   const saveOrSubmit = useSaveApplication({ form, selectedUse, forSomeoneElse, showToast, onNavigate });
   // The email of the applicant's own account is a way to reply.
-  const needsContact = Boolean(me) && !forSomeoneElse && !me.email;
+  const needsContact = Boolean(me) && !forSomeoneElse && !me?.email;
   const { headingRef, check, change } = useAnswerCheck({ form, needsContact });
   const showProperty = !isAnnualLicense || PROPERTY_FIELDS.some(isReq);
   const labels = applicationLabels(isAnnualLicense);
   const fields = { form, isReq, labels, isAnnualLicense };
   const picksContractor = form.registeredContractors.length > 0 && !form.manualContractor;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!form.checking && !form.submitting) check();
   };
@@ -132,7 +144,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             </ApplicationSection>
 
             <ApplicationSection section="property" title="Property">
-              <LocationFields {...fields} me={forSomeoneElse ? null : me} showParcel={showProperty} surveyNotice={surveyNotice} />
+              <Location {...fields} me={forSomeoneElse ? null : me} showParcel={showProperty} surveyNotice={surveyNotice} />
             </ApplicationSection>
 
             {showProperty && (

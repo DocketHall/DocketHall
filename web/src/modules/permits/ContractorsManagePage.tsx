@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { RefCallback } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
@@ -23,12 +24,13 @@ import { useContractors } from './contractors/useContractors.js';
 import ContractorForm from './contractors/ContractorForm.jsx';
 import ContractorDirectory from './contractors/ContractorDirectory.jsx';
 
-export default function ContractorsManagePage({ initialTab = '' }) {
-  const keepRef = useKeepFocus();
+export default function ContractorsManagePage({ initialTab = '' }: { initialTab?: string }) {
+  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
   const vm = useContractors(initialTab);
   const { items, tab, setTab, editId, form, showToast, compliantCount, nonCompliantCount, expiringCount } = vm;
 
-  usePageTitle(editId ? `Editing: ${form.business_name}` : { directory: 'Registered Contractors', add: 'Register Contractor' }[tab]);
+  const tabTitles: Record<string, string> = { directory: 'Registered Contractors', add: 'Register Contractor' };
+  usePageTitle(editId ? `Editing: ${form.business_name}` : tabTitles[tab]);
 
   return (
     <section ref={keepRef} id="section-contractors">
@@ -48,10 +50,10 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             className="btn sm"
             onClick={async () => {
               try {
-                const res = await api('/api/permits/contractors/send-reminders', { method: 'POST' });
+                const res = await api<{ sent_count: number; skipped_count?: number }>('/api/permits/contractors/send-reminders', { method: 'POST' });
                 showToast(`Sent ${res.sent_count} reminder(s)${res.skipped_count ? ` (${res.skipped_count} missing email)` : ''}`, 'ok');
               } catch (err) {
-                showToast(err.message, 'error');
+                showToast((err as Error).message, 'error'); // api() rejects with an Error
               }
             }}
           >

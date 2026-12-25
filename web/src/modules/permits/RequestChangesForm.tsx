@@ -20,13 +20,21 @@ import { api } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
+import type { PermitRecord, WorkflowStep } from './types.js';
 
 /** Tells the applicant what to change and moves the permit to Needs Info. */
-export default function RequestChangesForm({ permit, step = null, onUpdated, onClose }) {
+interface RequestChangesFormProps {
+  permit: Pick<PermitRecord, 'id'>;
+  step?: Pick<WorkflowStep, 'id'> | null;
+  onUpdated: (permit: PermitRecord) => void;
+  onClose: () => void;
+}
+
+export default function RequestChangesForm({ permit, step = null, onUpdated, onClose }: RequestChangesFormProps) {
   const id = useId();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<unknown>(null);
   const showToast = useToast();
 
   return (
@@ -40,11 +48,11 @@ export default function RequestChangesForm({ permit, step = null, onUpdated, onC
         setError(null);
         try {
           const updated = step
-            ? await api(`/api/permits/${permit.id}/workflow/${step.id}`, {
+            ? await api<PermitRecord>(`/api/permits/${permit.id}/workflow/${step.id}`, {
               method: 'PATCH',
               body: JSON.stringify({ status: 'revisions_required', applicant_message: text }),
             })
-            : await api(`/api/permits/${permit.id}`, {
+            : await api<PermitRecord>(`/api/permits/${permit.id}`, {
               method: 'PATCH',
               body: JSON.stringify({ status: 'needs_info', review_notes: text }),
             });

@@ -21,11 +21,18 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl } from '../../core/useUrlTab.js';
+import type { PermitRecord } from './types.js';
 
 /** Shows an applicant what the city asked them to change, and lets them edit and send it back. */
-export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocuments }) {
+interface ApplicantChangesPanelProps {
+  permit: Pick<PermitRecord, 'id' | 'review_notes'>;
+  onUpdated: (permit: PermitRecord) => void;
+  onOpenDocuments: () => void;
+}
+
+export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocuments }: ApplicantChangesPanelProps) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<unknown>(null);
   const showToast = useToast();
   return (
     <section className="card box-warn" aria-label="Changes needed">
@@ -54,7 +61,7 @@ export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocumen
             setBusy(true);
             setError(null);
             try {
-              onUpdated(await api(`/api/permits/${permit.id}/resubmit`, { method: 'POST' }));
+              onUpdated(await api<PermitRecord>(`/api/permits/${permit.id}/resubmit`, { method: 'POST' }));
               showToast('Sent back to the city for review', 'ok');
             } catch (err) {
               setError(err);

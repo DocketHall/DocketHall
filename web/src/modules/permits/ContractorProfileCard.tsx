@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -24,8 +24,9 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import ContractorProfileFields from './ContractorProfileFields.jsx';
 import ContractorRegistrationStatus from './ContractorRegistrationStatus.jsx';
+import type { ContractorProfileForm, ContractorRegistration } from './types.js';
 
-const EMPTY_PROFILE = {
+const EMPTY_PROFILE: ContractorProfileForm = {
   license_number: '',
   business_name: '',
   license_type: 'General Contractor',
@@ -41,16 +42,19 @@ const EMPTY_PROFILE = {
   bond_expires_at: '',
 };
 
-export default function ContractorProfileCard({ userEmail = '' }) {
+type MineResponse = { contractor?: ContractorRegistration | null } | null;
+
+export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: string }) {
   const showToast = useToast();
-  const [saveError, setSaveError] = useState(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  const [contractor, setContractor] = useState(null);
+  const [contractor, setContractor] = useState<ContractorRegistration | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploadingCoi, setUploadingCoi] = useState(false);
 
   const record = useRecordForm(contractor?.id ?? null, {
-    ...Object.fromEntries(Object.entries(EMPTY_PROFILE).map(([k, empty]) => [k, contractor?.[k] || empty])),
+    ...Object.fromEntries((Object.entries(EMPTY_PROFILE) as [keyof ContractorProfileForm, string][]).map( // EMPTY_PROFILE's own keys
+      ([k, empty]) => [k, contractor?.[k] || empty])),
     email: contractor?.email || userEmail || '',
   });
   const { form, setForm } = record;
@@ -58,11 +62,11 @@ export default function ContractorProfileCard({ userEmail = '' }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api('/api/permits/contractors/mine');
+      const res = await api<MineResponse>('/api/permits/contractors/mine');
       const c = res?.contractor || null;
       setContractor(c);
     } catch (err) {
-      showToast(err.message || 'Could not load contractor registration', 'error');
+      showToast((err as Error).message || 'Could not load contractor registration', 'error');
     } finally {
       setLoading(false);
     }
@@ -72,14 +76,14 @@ export default function ContractorProfileCard({ userEmail = '' }) {
     load();
   }, [load]);
 
-  const handleSave = async (e) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaveError(null);
     setSaving(true);
     try {
       const res = contractor
-        ? await api('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()) })
-        : await api('/api/permits/contractors/mine', { method: 'POST', body: JSON.stringify(form) });
+        ? await api<MineResponse>('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()) })
+        : await api<MineResponse>('/api/permits/contractors/mine', { method: 'POST', body: JSON.stringify(form) });
       const next = res?.contractor || null;
       record.markSaved();
       setContractor(next);
@@ -96,8 +100,8 @@ export default function ContractorProfileCard({ userEmail = '' }) {
     }
   };
 
-  const [coiError, setCoiError] = useState(null);
-  const handleCoiUpload = async (e) => {
+  const [coiError, setCoiError] = useState<unknown>(null);
+  const handleCoiUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !contractor) return;
@@ -106,7 +110,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await api('/api/permits/contractors/mine/coi', { method: 'POST', body: fd });
+      const res = await api<MineResponse>('/api/permits/contractors/mine/coi', { method: 'POST', body: fd });
       const next = res?.contractor || null;
       setContractor(next);
       showToast('Certificate of Insurance uploaded and sent for staff verification', 'ok');

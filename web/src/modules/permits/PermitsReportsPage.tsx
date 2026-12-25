@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { RefCallback } from 'react';
 import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -25,8 +26,8 @@ import InspectorFeeReport from './reports/InspectorFeeReport.jsx';
 import AssessorLog from './reports/AssessorLog.jsx';
 import InspectionSummary from './reports/InspectionSummary.jsx';
 
-export default function PermitsReportsPage({ onNavigate }) {
-  const keepRef = useKeepFocus();
+export default function PermitsReportsPage({ onNavigate }: { onNavigate?: (section: string) => void }) {
+  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
   const vm = usePermitReports();
   const { data, loading, loadError, load, showToast } = vm;
 
@@ -64,10 +65,10 @@ export default function PermitsReportsPage({ onNavigate }) {
             className="btn sm"
             onClick={async () => {
               try {
-                const res = await api('/api/permits/reports/send-daily-digest', { method: 'POST' });
+                const res = await api<{ sent?: boolean }>('/api/permits/reports/send-daily-digest', { method: 'POST' });
                 showToast(res.sent ? 'Daily compliance digest sent to staff recipients' : 'No overdue/expiring items to report', 'ok');
               } catch (err) {
-                showToast(err.message, 'error');
+                showToast((err as Error).message, 'error'); // api() rejects with an Error
               }
             }}
           >

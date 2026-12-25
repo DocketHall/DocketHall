@@ -15,29 +15,36 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import { api, todayIso } from '../../core/api.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import FormError from '../../core/FormError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
+import type { ComplianceProgram } from './types.js';
 
-const RESULT_EFFECTS = {
+const RESULT_EFFECTS: Record<string, string> = {
   passed: 'Moves the next due date forward by one cycle and issues a compliance certificate.',
   conditional: 'Sets a follow-up inspection 30 days out. No new certificate is issued.',
   failed: 'Marks the program non-compliant and sets a re-inspection 30 days out.',
 };
 
-export default function RecordInspectionDialog({ program, onClose, onSaved }) {
+interface RecordInspectionDialogProps {
+  program: Pick<ComplianceProgram, 'id' | 'program_type' | 'property_address' | 'inspector'>;
+  onClose: () => void;
+  onSaved: (result: string) => unknown;
+}
+
+export default function RecordInspectionDialog({ program, onClose, onSaved }: RecordInspectionDialogProps) {
   const [form, setForm] = useState({ result: '', inspected_date: todayIso(), inspector: program.inspector || '', notes: '' });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const set = (key) => (e) => {
+  const [error, setError] = useState<unknown>(null);
+  const set = (key: string) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { value } = e.target;
     setForm((f) => ({ ...f, [key]: value }));
   };
 
-  const submit = async (e) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);

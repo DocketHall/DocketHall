@@ -24,8 +24,15 @@ import { useInspectionActions } from './inspector/useInspectionActions.js';
 import InspectorHeader from './inspector/InspectorHeader.jsx';
 import QueueView from './inspector/QueueView.jsx';
 import InspectionDetail from './inspector/InspectionDetail.jsx';
+import type { UserPayload } from '../../core/types.js';
 
-export default function FieldInspectorPage({ me, initialTab = '', initialInspectionId = null }) {
+interface FieldInspectorPageProps {
+  me?: UserPayload | null;
+  initialTab?: string;
+  initialInspectionId?: number | null;
+}
+
+export default function FieldInspectorPage({ me, initialTab = '', initialInspectionId = null }: FieldInspectorPageProps) {
   const state = useInspectorState({ me, initialTab, initialInspectionId });
   const loaded = useQueueLoading(useFieldPhotoQueue(state));
   const vm = useInspectionActions(useActiveInspection(useInspectionSync(loaded)));

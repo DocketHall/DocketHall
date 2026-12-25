@@ -17,9 +17,24 @@
 
 import React from 'react';
 import { NEEDS_ACTION } from './permitQueueFilter.js';
+import type { UserPayload } from '../../core/types.js';
+import type { PermitRecord } from './types.js';
 
 /** Search, status filter, export link and the fee totals of what is shown. */
-export default function PermitQueueFilters({ search, setSearch, statusFilter, setStatusFilter, me, loaded, permits, filtered, feeTotals, exportUrl }) {
+interface PermitQueueFiltersProps {
+  search: string;
+  setSearch: (search: string) => void;
+  statusFilter: string;
+  setStatusFilter: (status: string) => void;
+  me?: UserPayload | null;
+  loaded?: boolean;
+  permits: PermitRecord[];
+  filtered: PermitRecord[];
+  feeTotals: { total: string; paid: string; unpaid: string };
+  exportUrl: string;
+}
+
+export default function PermitQueueFilters({ search, setSearch, statusFilter, setStatusFilter, me, loaded, permits, filtered, feeTotals, exportUrl }: PermitQueueFiltersProps) {
   return (
     <div className="card">
       <div className="row">

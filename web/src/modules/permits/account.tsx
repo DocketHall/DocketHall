@@ -20,16 +20,32 @@ import { hasPayableFee } from '../../core/money.js';
 // The same rules checkout applies, so everything listed as unpaid can be paid.
 const CLOSED_STATUSES = ['denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed'];
 
+interface AccountPermit {
+  id: number;
+  permit_number: string;
+  permit_type_name: string;
+  status: string;
+  payment_status: string;
+  property_address?: string | null;
+  fee_amount?: string | null;
+}
+
+interface AccountData {
+  counts: { open_permits?: number; total_permits?: number; upcoming_inspections?: number };
+  inspections?: unknown[];
+  permits?: AccountPermit[];
+}
+
 /** What this module adds to My Account. See core/myAccount/accountParts.js. */
 export default {
   order: 10,
-  tiles: ({ counts, inspections = [] }) => [
+  tiles: ({ counts, inspections = [] }: AccountData) => [
     { label: 'Open Permits', value: counts.open_permits, detail: `${counts.total_permits ?? 0} total`, to: 'my-permits' },
     { label: 'Upcoming Inspections', value: counts.upcoming_inspections, detail: `${inspections.length} total`, to: 'my-permits' },
   ],
-  links: ({ permits = [] }) => [{ label: `My Permits (${permits.length}) →`, to: 'my-permits' }],
+  links: ({ permits = [] }: Pick<AccountData, 'permits'>) => [{ label: `My Permits (${permits.length}) →`, to: 'my-permits' }],
   manages: 'permit applications',
-  unpaid: ({ permits = [] }) => permits
+  unpaid: ({ permits = [] }: Pick<AccountData, 'permits'>) => permits
     .filter((p) => p.payment_status === 'unpaid' && !CLOSED_STATUSES.includes(p.status) && hasPayableFee(p.fee_amount))
     .map((p) => ({
       key: `permit-${p.id}`,

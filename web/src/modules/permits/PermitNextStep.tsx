@@ -21,11 +21,14 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
 import RequestChangesForm from './RequestChangesForm.jsx';
+import type { PermitRecord } from './types.js';
 
 const OPEN = ['pending', 'in_progress', 'revisions_required'];
 
 /** The one thing staff should do next on a permit, or null when nothing is waiting on them. */
-export function nextStep(permit) {
+type NextStepPermit = Pick<PermitRecord, 'status' | 'workflow_steps' | 'fee_summary'>;
+
+export function nextStep(permit: NextStepPermit) {
   const open = (permit.workflow_steps || []).filter((s) => OPEN.includes(s.status));
   const step = open.find((s) => s.status === 'in_progress') || open[0] || null;
   const dueCents = Number(permit.fee_summary?.balance_due_cents || 0) + Number(permit.fee_summary?.escrow_due_cents || 0);
@@ -38,16 +41,22 @@ export function nextStep(permit) {
 }
 
 /** Staff panel at the top of a permit with the next action. */
-export default function PermitNextStep({ permit, onUpdated, onOpenFees }) {
+interface PermitNextStepProps {
+  permit: NextStepPermit & Pick<PermitRecord, 'id' | 'review_notes'>;
+  onUpdated: (permit: PermitRecord) => void;
+  onOpenFees: () => void;
+}
+
+export default function PermitNextStep({ permit, onUpdated, onOpenFees }: PermitNextStepProps) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<unknown>(null);
   const showToast = useToast();
   const next = nextStep(permit);
   if (!next) return null;
 
-  const patch = (path, body) => api(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
-  const run = async (work, done) => {
+  const patch = (path: string, body: { status: string }) => api<PermitRecord>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
+  const run = async (work: () => Promise<void>, done: string) => {
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -60,12 +69,13 @@ export default function PermitNextStep({ permit, onUpdated, onOpenFees }) {
       setBusy(false);
     }
   };
-  const approveStep = async () => onUpdated(await patch(`/workflow/${next.step.id}`, { status: 'approved' }));
+  // Only offered when there is a step: a review has one, and approve() checks.
+  const approveStep = async () => onUpdated(await patch(`/workflow/${next.step!.id}`, { status: 'approved' }));
   const approve = async () => {
     if (next.step) await approveStep();
     onUpdated(await patch('', { status: 'approved' }));
   };
-  const setStatus = async (status) => onUpdated(await patch('', { status }));
+  const setStatus = async (status: string) => onUpdated(await patch('', { status }));
 
   const who = next.step ? (next.step.assigned_to || next.step.department || 'unassigned') : '';
   const text = {
@@ -88,7 +98,7 @@ export default function PermitNextStep({ permit, onUpdated, onOpenFees }) {
           )}
           {next.kind === 'approve' && (
             <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(approve, 'Application approved')}>
-              {next.dueCents > 0 ? 'Approve and Request Payment' : 'Approve Application'}
+              {next.dueCents! > 0 ? 'Approve and Request Payment' : 'Approve Application'}
             </BusyButton>
           )}
           {next.kind === 'payment' && (
