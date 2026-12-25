@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import heapq
 import logging
 from collections import defaultdict, deque
 import ipaddress
@@ -169,8 +170,10 @@ SHARED_SCHEMA = """
 CREATE UNLOGGED TABLE IF NOT EXISTS public.rate_limit_hits (
     rule_key   TEXT NOT NULL,
     client_ip  TEXT NOT NULL,
-    hit_at     DOUBLE PRECISION NOT NULL
+    hit_at     DOUBLE PRECISION NOT NULL,
+    expires_at DOUBLE PRECISION
 );
+ALTER TABLE public.rate_limit_hits ADD COLUMN IF NOT EXISTS expires_at DOUBLE PRECISION;
 CREATE INDEX IF NOT EXISTS rate_limit_hits_lookup_idx
     ON public.rate_limit_hits (rule_key, client_ip, hit_at);
 
@@ -181,6 +184,10 @@ CREATE UNLOGGED TABLE IF NOT EXISTS public.login_lockout_state (
     updated_at   DOUBLE PRECISION NOT NULL DEFAULT 0
 );
 """
+
+
+# How long a row that does not say when it expires is kept: at least as long as the longest limit.
+_UNDATED_HIT_SECONDS = 86400
 
 
 def ensure_shared_schema() -> None:
@@ -290,10 +297,12 @@ class SlidingWindowLimiter:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+        self._windows: dict[tuple[str, str], int] = {}
 
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
+            self._windows.clear()
         if is_shared_rate_limiting_enabled():
             try:
                 with raw_connection() as conn:
@@ -303,15 +312,23 @@ class SlidingWindowLimiter:
             except Exception:
                 logger.warning("Could not clear shared rate limits", exc_info=True)
 
-    def _evict_if_needed(self, cutoff: float) -> None:
+    def _evict_if_needed(self, now: float) -> None:
         if len(self._hits) < self.MAX_KEYS:
             return
-        stale = [key for key, q in self._hits.items() if not q or q[-1] <= cutoff]
+
+        def expires(key: tuple[str, str]) -> float:
+            q = self._hits[key]
+            return q[-1] + self._windows.get(key, 0) if q else 0.0
+
+        stale = [key for key in self._hits if expires(key) <= now]
+        excess = len(self._hits) - len(stale) - self.MAX_KEYS + 1
+        if excess > 0:
+            # All still count, so forget those with the least time left.
+            gone = set(stale)
+            stale += heapq.nsmallest(excess, (key for key in self._hits if key not in gone), key=expires)
         for key in stale:
             del self._hits[key]
-        if len(self._hits) >= self.MAX_KEYS:
-            for key in list(self._hits.keys())[: len(self._hits) - self.MAX_KEYS + 1]:
-                del self._hits[key]
+            self._windows.pop(key, None)
 
     def _check_shared(self, rule_key: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int, int] | None:
         try:
@@ -321,8 +338,9 @@ class SlidingWindowLimiter:
                 conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{rule_key}:{client_ip}",))
                 if int(now * 10) % 50 == 0:
                     conn.execute(
-                        "DELETE FROM public.rate_limit_hits WHERE hit_at < %s",
-                        (now - 3600,),
+                        "DELETE FROM public.rate_limit_hits "
+                        "WHERE expires_at < %s OR (expires_at IS NULL AND hit_at < %s)",
+                        (now, now - _UNDATED_HIT_SECONDS),
                     )
                 conn.execute(
                     "DELETE FROM public.rate_limit_hits WHERE rule_key = %s AND client_ip = %s AND hit_at <= %s",
@@ -338,8 +356,8 @@ class SlidingWindowLimiter:
                     retry_after = max(1, int(window_sec - (now - oldest)) + 1)
                     return False, 0, retry_after
                 conn.execute(
-                    "INSERT INTO public.rate_limit_hits (rule_key, client_ip, hit_at) VALUES (%s, %s, %s)",
-                    (rule_key, client_ip, now),
+                    "INSERT INTO public.rate_limit_hits (rule_key, client_ip, hit_at, expires_at) VALUES (%s, %s, %s, %s)",
+                    (rule_key, client_ip, now, now + window_sec),
                 )
                 return True, max(0, limit - len(rows) - 1), 0
         except Exception:
@@ -357,8 +375,9 @@ class SlidingWindowLimiter:
         k = (rule_key, client_ip)
         with self._lock:
             if k not in self._hits:
-                self._evict_if_needed(cutoff)
+                self._evict_if_needed(now)
             q = self._hits[k]
+            self._windows[k] = window_sec
             while q and q[0] <= cutoff:
                 q.popleft()
             if len(q) >= limit:
