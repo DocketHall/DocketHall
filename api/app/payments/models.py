@@ -159,6 +159,8 @@ class BillingAutomationOut(Answer):
     percent_fee: float
     delinquency_notice_days: int | None
     send_emails: bool
+    # The types of bills that follow their module's rule instead, as staff call them.
+    own_rules: list[str]
 
 
 class GlSummaryOut(Answer):

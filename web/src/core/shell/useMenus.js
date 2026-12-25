@@ -45,8 +45,9 @@ export function useMenus({ me, modulesMeta, navView, openSubmenus }) {
   const canManageSettings = hasPermission(me, 'settings.manage');
   const canCheckPdfs = canManageSettings || PDF_PERMISSIONS.some((p) => hasPermission(me, p));
   const canVerifyAddresses = hasPermission(me, 'residents.verify');
+  const canManageBilling = hasPermission(me, 'billing.manage');
   const canManageBlog = hasPermission(me, 'blog.manage');
-  const hasAdminMenu = isAdmin || canCheckPdfs || canVerifyAddresses;
+  const hasAdminMenu = isAdmin || canCheckPdfs || canVerifyAddresses || canManageBilling;
   const hasStaffView = staffModuleMenus.length > 0 || hasAdminMenu || canManageBlog;
   const hasMemberView = memberModuleMenus.length > 0;
   const effectiveNavView = (hasStaffView && hasMemberView)
@@ -65,7 +66,8 @@ export function useMenus({ me, modulesMeta, navView, openSubmenus }) {
   const allGroupsOpen = collapsibleGroupIds.length > 0 && collapsibleGroupIds.every(id => !!openSubmenus[id]);
 
   return {
-    staffModuleMenus, memberModuleMenus, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, canManageBlog, hasAdminMenu,
+    staffModuleMenus, memberModuleMenus, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, canManageBilling, canManageBlog,
+    hasAdminMenu,
     hasStaffView, hasMemberView, effectiveNavView, moduleMenus, collapsibleGroupIds, allGroupsOpen,
   };
 }

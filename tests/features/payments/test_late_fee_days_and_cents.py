@@ -112,23 +112,24 @@ def test_a_percentage_is_of_what_is_still_owed_and_the_lines_add_up(admin_client
 
 
 def test_one_fee_however_often_and_however_late_the_fees_are_run(admin_client, monkeypatch):
+    ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15, "late_fee_grace_days": 0}))
     made = make_account(admin_client)
     bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date="2026-01-10")
     for day in ("2026-01-12", "2026-01-13", "2026-02-20", "2027-01-12"):
         set_clock(monkeypatch, f"{day}T18:00:00+00:00")
-        daily(admin_client, flat_fee="15", percent_fee=5)
+        daily(admin_client)
         ok(admin_client.post(UTILITIES))
         assert (cents(bill), account(made["id"])["previous_balance"]) == (11500, 115), day
 
 
 def test_two_runs_at_the_same_moment_charge_one_fee(admin_client):
+    ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15, "late_fee_grace_days": 0}))
     made = make_account(admin_client)
     bills = [make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date="2026-01-10") for _ in range(4)]
     before = account(made["id"])["previous_balance"]
-    daily_run = {"flat_fee": "15"}
     with ThreadPoolExecutor(2) as threads:
-        done = sum(threads.map(lambda _: daily(admin_client, **daily_run), range(2)))
-    daily(admin_client, **daily_run)  # a bill the other run had locked is left for the next one
+        done = sum(threads.map(lambda _: daily(admin_client), range(2)))
+    daily(admin_client)  # a bill the other run had locked is left for the next one
     assert done <= 4
     assert [cents(b) for b in bills] == [11500] * 4
     assert account(made["id"])["previous_balance"] == before + 60

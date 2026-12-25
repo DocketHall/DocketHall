@@ -953,7 +953,9 @@ def check_public_ai_audit() -> list[str]:
 
 # 25. Scheduled/background jobs must check is_demo_mode() (and is_module_enabled() when module-scoped)
 _JOB_CHECKS = (
-    ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, True),
+    # This job asks _kinds_charged_daily() which modules are on (checked below), as its preview does.
+    ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, False),
+    ("payments/late_fees.py", "_kinds_charged_daily", False, True),
     ("modules/permits/compliance.py", "run_daily_compliance_digest", True, True),
     ("modules/permits/renewals.py", "run_recurring_renewals", True, True),
     ("modules/communications/notices/publishing.py", "run_scheduled_publishing", True, True),
@@ -975,6 +977,9 @@ def check_scheduled_jobs() -> list[str]:
             findings.append(f"api/app/{rel_path}: {fn_name}() must check is_demo_mode()")
         if req_mod and "is_module_enabled(" not in fn_seg:
             findings.append(f"api/app/{rel_path}: {fn_name}() must check is_module_enabled()")
+    late_fees = _find_function(_app_source("payments/late_fees.py"), "run_daily_late_fees_and_delinquency")
+    if late_fees and "_kinds_charged_daily()" not in late_fees:
+        findings.append("api/app/payments/late_fees.py: run_daily_late_fees_and_delinquency() must charge only _kinds_charged_daily()")
     return findings
 
 

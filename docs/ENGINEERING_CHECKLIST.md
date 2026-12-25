@@ -78,7 +78,7 @@ Do this before the large refactors, so that finished work stays finished.
   - [x] `isStaffRole` (`core/api.js:27`)
 - [x] Remove code used only by tests, and test the real path instead: `_verify_pending_action`, `get_google_cloud_api_key`, `post_commit_delete`.
 - [x] Decide on each endpoint the web app does not call: add a screen, document it as a supported API, or remove it. **[Check]** Decided 2026-12-22: routes the web app never called are removed unless a user should be able to do that thing; the kept ones below still need a screen.
-  - [x] Billing `automation-settings`, read and update (`payments/bills.py:1122`) Kept: they drive the daily late-fee job. Needs a Billing settings screen.
+  - [x] Billing `automation-settings`, read and update (`payments/bills.py:1122`) Kept: they drive the daily late-fee job. Set on the Automatic Late Fees page.
   - [x] Bill `transactions` (`payments/bills.py:1280`) Kept: the payment history of a bill. Needs a place on the Billing ledger.
   - [x] Utility `generate-bill` and `calculate` (`utilities.py:740`) Kept: billing one account without building a CSV file. Needs a screen.
   - [x] PDF `verapdf` upload (`pdf/check.py`) Kept: the only full PDF/UA check of an uploaded file. Needs a button on PDF Accessibility.
