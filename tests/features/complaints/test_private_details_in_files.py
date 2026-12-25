@@ -237,3 +237,11 @@ def test_a_file_that_grows_too_much_is_refused(monkeypatch):
     with pytest.raises(HTTPException) as refused:
         _clean()
     assert (refused.value.status_code, "could not be removed" in refused.value.detail) == (400, True)
+
+
+def test_the_worker_is_told_where_libraries_are_and_no_passwords(monkeypatch):
+    given = []
+    monkeypatch.setattr(document_privacy, "run_limited", lambda args, *_, env, **__: given.append(env) or subprocess.CompletedProcess(args, 0, b"clean", b""))
+    monkeypatch.setattr(document_privacy.os, "environ", {"PATH": "/bin", "LANG": "C", "DB_PASSWORD": "secret"})
+    assert document_privacy._in_worker("pdf", b"file") == b"clean"
+    assert given == [{"PATH": "/bin", "LANG": "C"}]
