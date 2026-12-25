@@ -1,0 +1,238 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useState } from 'react';
+import { useFeature } from '../../../core/features.js';
+import { api } from '../../../core/api.js';
+import { useToast } from '../../../core/toast.jsx';
+import { useRecordForm } from '../../../core/recordForm.js';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
+import HearingFields from './HearingFields.jsx';
+import PlanningFacts from './PlanningFacts.jsx';
+import StatutoryClock from './StatutoryClock.jsx';
+import type { AbuttingOwner, PermitDetail, RecordForm } from '../detailTypes.js';
+
+const TEXT_FIELDS = [
+  'complete_date', 'extension_notice_date', 'zoning_district', 'neighbor_notice_sent_date', 'planning_commission_date', 'public_hearing_date',
+  'council_hearing_date', 'hearing_time', 'hearing_place', 'hearing_comments_to', 'conditions_of_approval',
+] as const;
+
+export type PlanForm = Record<(typeof TEXT_FIELDS)[number], string> & {
+  extended_60_days: boolean;
+  abutting_owners: AbuttingOwner[];
+};
+
+function buildPlanForm(permit: PermitDetail): PlanForm {
+  const saved = permit.planning_data || {};
+  return {
+    // fromEntries forgets the names; every one of TEXT_FIELDS is there.
+    ...Object.fromEntries(TEXT_FIELDS.map((key) => [key, saved[key] || ''])) as Record<(typeof TEXT_FIELDS)[number], string>,
+    extended_60_days: Boolean(saved.extended_60_days),
+    abutting_owners: Array.isArray(saved.abutting_owners) ? saved.abutting_owners : [],
+  };
+}
+
+export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
+  permit: PermitDetail; isManager?: boolean; onUpdated: (permit: PermitDetail) => void;
+}) {
+  const plan: RecordForm<PlanForm> = useRecordForm(permit.id, buildPlanForm(permit));
+  const { form: planForm, setForm: setPlanForm } = plan;
+  const [planError, setPlanError] = useState<unknown>(null);
+  const [newAbutting, setNewAbutting] = useState({ name: '', address: '', parcel_id: '' });
+  const [busy, setBusy] = useState(false);
+  const showToast = useToast();
+  const backlogOn = useFeature('agendas', 'backlog');
+
+  return (
+    <div className="card">
+      <div className="between section-heading">
+        <h2>Planning &amp; Zoning Case Tracking</h2>
+        {isManager && backlogOn && (
+          <BusyButton
+            type="button"
+            className="btn sm"
+            busy={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const updated = await api<PermitDetail>(`/api/permits/${permit.id}/push-to-agenda`, { method: 'POST' });
+                onUpdated(updated);
+                showToast('Hearing item added to Agenda Backlog', 'ok');
+              } catch (err) {
+                showToast((err as Error).message, 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {permit.planning_data?.agenda_backlog_id
+              ? `In Agenda Backlog (#${permit.planning_data.agenda_backlog_id}) — Push Again`
+              : 'Send Hearing to Agenda Backlog'}
+          </BusyButton>
+        )}
+      </div>
+
+      <StatutoryClock clock={permit.statutory_clock} isManager={isManager} />
+
+      {isManager ? (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setPlanError(null);
+            setBusy(true);
+            try {
+              const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                  planning_data: {
+                    ...planForm,
+                    agenda_backlog_id: permit.planning_data?.agenda_backlog_id || undefined,
+                  },
+                }),
+              });
+              plan.markSaved();
+              onUpdated(updated);
+              showToast('Planning & Zoning details saved', 'ok');
+            } catch (err) {
+              setPlanError(err);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <FormError error={planError} fields={{ complete_date: 'permitplanningtab-application-complete-date-st', zoning_district: 'permitplanningtab-zoning-district', neighbor_notice_sent_date: 'permitplanningtab-abutting-neighbor-notice-sen', planning_commission_date: 'permitplanningtab-planning-commission-date', public_hearing_date: 'permitplanningtab-public-hearing-date', council_hearing_date: 'permitplanningtab-city-council-action-date', extension_notice_date: 'permitplanningtab-extension-notice-date', hearing_time: 'permitplanningtab-hearing-time', conditions_of_approval: 'permitplanningtab-conditions-of-approval-findi', name: 'permitplanningtab-owner-name', address: 'permitplanningtab-mailing-address', parcel_id: 'permitplanningtab-parcel-id' }} />
+          <div className="row form-row">
+            <div className="field field-grow">
+              <label htmlFor="permitplanningtab-application-complete-date-st">Application Complete Date (Starts 60-Day Clock)</label>
+              <input id="permitplanningtab-application-complete-date-st" type="date" value={planForm.complete_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, complete_date: value })); }} />
+            </div>
+            <div className="field field-grow">
+              <label htmlFor="permitplanningtab-zoning-district">Zoning District</label>
+              <input id="permitplanningtab-zoning-district" placeholder="e.g. R-1 Shoreland Residential" value={planForm.zoning_district} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, zoning_district: value })); }} />
+            </div>
+            <div className="field field-grow">
+              <label htmlFor="permitplanningtab-abutting-neighbor-notice-sen">Abutting Neighbor Notice Sent</label>
+              <input id="permitplanningtab-abutting-neighbor-notice-sen" type="date" value={planForm.neighbor_notice_sent_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, neighbor_notice_sent_date: value })); }} />
+            </div>
+          </div>
+
+          <div className="row form-row">
+            <div className="field field-grow">
+              <label htmlFor="permitplanningtab-planning-commission-date">Planning Commission Date</label>
+              <input id="permitplanningtab-planning-commission-date" type="date" value={planForm.planning_commission_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, planning_commission_date: value })); }} />
+            </div>
+            <div className="field field-grow">
+              <label htmlFor="permitplanningtab-public-hearing-date">Public Hearing Date</label>
+              <input id="permitplanningtab-public-hearing-date" type="date" value={planForm.public_hearing_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, public_hearing_date: value })); }} />
+            </div>
+            <div className="field field-grow">
+              <label htmlFor="permitplanningtab-city-council-action-date">City Council Action Date</label>
+              <input id="permitplanningtab-city-council-action-date" type="date" value={planForm.council_hearing_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, council_hearing_date: value })); }} />
+            </div>
+          </div>
+
+          <HearingFields planForm={planForm} setPlanForm={setPlanForm} />
+
+          <div className="cluster-section">
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={planForm.extended_60_days}
+                onChange={(e) => { const { checked } = e.target; setPlanForm((f) => ({ ...f, extended_60_days: checked })); }}
+              />
+              <span>60-Day Statutory Extension Notice Sent (120-Day Total)</span>
+            </label>
+            {planForm.extended_60_days && (
+              <div className="field field-short">
+                <label htmlFor="permitplanningtab-extension-notice-date">Extension Notice Date</label>
+                <input id="permitplanningtab-extension-notice-date" type="date" value={planForm.extension_notice_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, extension_notice_date: value })); }} />
+              </div>
+            )}
+          </div>
+
+          <div className="field form-row">
+            <label htmlFor="permitplanningtab-conditions-of-approval-findi">Conditions of Approval / Findings</label>
+            <textarea id="permitplanningtab-conditions-of-approval-findi"
+              rows={3}
+              placeholder="Record conditions attached to Variance, CUP, or Site Plan approval..."
+              value={planForm.conditions_of_approval}
+              onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, conditions_of_approval: value })); }}
+            />
+          </div>
+
+          <div className="subpanel">
+            <div className="between card-heading">
+              <h3 className="plain-heading">Abutting Property Owners ({(planForm.abutting_owners || []).length})</h3>
+              {(permit.planning_data?.abutting_owners || []).length > 0 && (
+                <a className="btn sm" href={`/api/permits/${permit.id}/neighbor-notices-pdf`} target="_blank" rel="noreferrer">
+                  Download Neighbor Notice Letters PDF
+                <span className="sr-only"> (opens in new tab)</span></a>
+              )}
+            </div>
+            {(planForm.abutting_owners || []).length > 0 && (
+              <div className="stack-sm gap-below-sm">
+                {planForm.abutting_owners.map((ow, idx) => (
+                  <div key={idx} className="between panel box-pad-sm">
+                    <span><strong>{ow.name || 'Owner'}</strong> · {ow.address} {ow.parcel_id ? `(${ow.parcel_id})` : ''}</span>
+                    <button
+                      type="button"
+                      className="btn sm danger"
+                      aria-label={`Remove abutting owner ${ow.name || ow.address || idx + 1}`}
+                      onClick={() => setPlanForm((f) => ({ ...f, abutting_owners: f.abutting_owners.filter((_, j) => j !== idx) }))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="row">
+              <div className="field field-grow">
+                <label htmlFor="permitplanningtab-owner-name">Owner Name</label>
+                <input id="permitplanningtab-owner-name" placeholder="Neighbor name" value={newAbutting.name} onChange={(e) => { const { value } = e.target; setNewAbutting((a) => ({ ...a, name: value })); }} />
+              </div>
+              <div className="field field-wide">
+                <label htmlFor="permitplanningtab-mailing-address">Mailing Address</label>
+                <input id="permitplanningtab-mailing-address" placeholder="Street, City, State ZIP" value={newAbutting.address} onChange={(e) => { const { value } = e.target; setNewAbutting((a) => ({ ...a, address: value })); }} />
+              </div>
+              <div className="field field-grow">
+                <label htmlFor="permitplanningtab-parcel-id">Parcel ID</label>
+                <input id="permitplanningtab-parcel-id" placeholder="Optional" value={newAbutting.parcel_id} onChange={(e) => { const { value } = e.target; setNewAbutting((a) => ({ ...a, parcel_id: value })); }} />
+              </div>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  if (!newAbutting.name.trim() && !newAbutting.address.trim()) return;
+                  setPlanForm((f) => ({ ...f, abutting_owners: [...(f.abutting_owners || []), { ...newAbutting }] }));
+                  setNewAbutting({ name: '', address: '', parcel_id: '' });
+                }}
+              >
+                + Add Neighbor
+              </button>
+            </div>
+          </div>
+
+          <BusyButton type="submit" className="btn primary" busy={busy}>Save Planning &amp; Zoning</BusyButton>
+        </form>
+      ) : (
+        <PlanningFacts plan={planForm} />
+      )}
+    </div>
+  );
+}

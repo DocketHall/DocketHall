@@ -124,7 +124,7 @@ def as_pdf(sub_id: int) -> tuple[bytes, str]:
         "<h2>Submitted Responses</h2>"
         f"{kv_table_html(response_rows) if response_rows else '<p>No responses recorded.</p>'}"
     )
-    pdf = render_pdf_ua(f"{row['title']} — Submission #{sub_id}", body, extra_css="td { white-space: pre-line; }")
+    pdf = render_pdf_ua(f"{row['title']} — Submission #{sub_id}", body)
     return pdf, row["title"]
 
 

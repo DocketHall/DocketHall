@@ -161,6 +161,8 @@ def build_full_code_pdf(
                 _append_pdf_toc_and_html(
                     ch["sections"], 0, toc_parts, body_parts, sec_keys, base_url, linked_pages, size
                 )
+            else:
+                body_parts.append("<p><em>No published sections.</em></p>")
             body_parts.append("</section>")
             toc_parts.append("</li>")
         toc_parts.append("</ul>")

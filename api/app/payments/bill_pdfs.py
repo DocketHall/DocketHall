@@ -128,6 +128,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         esc(x) for x in (meta.get("remit_to_name"), meta.get("remit_to_address_line1"), meta.get("remit_to_address_line2")) if x
     )
     payable = f'<p class="small"><strong>PLEASE MAKE CHECKS PAYABLE TO: {esc(meta["payable_to"])}</strong></p>' if meta.get("payable_to") else ""
+    who = f"<strong>Customer:</strong> {esc(cust_name)} · " if cust_name else ""
     return (
         f"<section{cls}>"
         '<div style="display:flex;justify-content:space-between;gap:12pt;margin-bottom:8pt;">'
@@ -136,7 +137,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         f'<div style="text-align:right;font-size:8pt;">{phones}</div>'
         "</div>"
         "<h2>Account &amp; Billing Information</h2>"
-        f'<p><strong>Customer:</strong><br/>{cust_block}</p>'
+        f"{f'<p><strong>Customer:</strong><br/>{cust_block}</p>' if cust_block else ''}"
         f"{kv_table_html(details)}"
         "<h2>Account Balance Summary</h2>"
         f"{data_table_html(['Description', 'Amount'], bal_rows)}"
@@ -144,15 +145,23 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         "<h2>Current Charges</h2>"
         f"{data_table_html(['Charge Description', 'Amount'], c_rows)}"
         f"{after_due}{promo}{other_format}"
-        '<div style="border-top:1pt dashed #64748b;margin-top:14pt;padding-top:8pt;">'
+        '<div class="stub">'
         '<h2 style="border:none;font-size:10.5pt;color:#0f172a;">Payment Remittance Stub — Return This Portion With Payment</h2>'
         f"{payable}"
-        f'<p class="small"><strong>Remit To:</strong><br/>{remit}</p>'
-        f'<p class="small"><strong>Customer:</strong> {esc(cust_name)} · <strong>Account #:</strong> {esc(bill.get("account_number") or "")} · '
+        f"{f'<p class=\"small\"><strong>Remit To:</strong><br/>{remit}</p>' if remit else ''}"
+        f'<p class="small">{who}<strong>Account #:</strong> {esc(bill.get("account_number") or "")} · '
         f'<strong>Due Date:</strong> {esc(_display_date(bill.get("due_date") or ""))} · <strong>Total Due:</strong> {esc(bill.get("amount_due") or "$0.00")}</p>'
         "</div>"
         "</section>"
     )
+
+
+# Close enough set that an ordinary statement is one page, as a mailed letter should be, and the stub is never split.
+_STATEMENT_CSS = (
+    "h1 { overflow-wrap: anywhere; } h2 { margin: 7pt 0 2pt; } table { margin: 3pt 0 4pt; } th, td { padding: 1.5pt 6pt; line-height: 1.25; } "
+    ".box { margin: 3pt 0; padding: 4pt 8pt; } "
+    ".stub { border-top: 1pt dashed #64748b; margin-top: 8pt; padding-top: 5pt; break-inside: avoid; }"
+)
 
 
 def render_utility_statement_pdf(bill: dict, other_format: str = "") -> bytes:
@@ -167,7 +176,7 @@ def render_utility_batch_pdf(bills: list[dict], other_format: str = "") -> bytes
         _utility_statement_section_html(bill, page_break=(idx > 0), other_format=other_format)
         for idx, bill in enumerate(bills)
     )
-    return render_pdf_ua(_statements_title(bills), body, margin="0.5in")
+    return render_pdf_ua(_statements_title(bills), body, margin="0.5in", extra_css=_STATEMENT_CSS)
 
 
 def _statement_period(bill: dict) -> str:

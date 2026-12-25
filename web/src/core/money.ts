@@ -1,0 +1,49 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// The browser's copy of `parse_fee_cents` in api/app/money.py, so that payment is offered only
+// where the server will take it. Both are tested against tests/fixtures/fee_texts.json.
+const NUM = '(?:[0-9]+(?:\\.[0-9]{1,2})?|\\.[0-9]{1,2})';
+const END = '(?![0-9]|\\.[0-9])';
+const DOLLAR = new RegExp(`\\$\\s*(${NUM})${END}`);
+const LEADING = new RegExp(`^(${NUM})${END}`);
+const LATER = new RegExp(`^(${NUM})(?:\\s*deposit)?$`, 'i');
+const NEGATIVE = /(?:^\s*-\s*\$?\s*\.?[0-9]|-\s*\$\s*\.?[0-9])/;
+
+/** The cents a fee text such as "$50.00 + $100.00 deposit" asks for; 0 when none. */
+export function feeCents(text: string | null | undefined) {
+  let total = 0;
+  const segments = String(text || '').replace(/,/g, '').split('+');
+  for (const [index, raw] of segments.entries()) {
+    const segment = raw.trim();
+    if (NEGATIVE.test(segment)) return 0;
+    const match = segment.match(DOLLAR) || segment.match(index === 0 ? LEADING : LATER);
+    if (match) total += Math.round(Number(match[1]) * 100);
+  }
+  return total;
+}
+
+/** True when a fee text asks for a payment. */
+export function hasPayableFee(text: string | null | undefined) {
+  return feeCents(text) > 0;
+}
+
+/** "$1,234.50" from a dollar amount. */
+export function formatMoney(amount: number | string | null | undefined) {
+  const n = Number(amount) || 0;
+  return `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}

@@ -16,7 +16,7 @@ const BANNED_UI_PATTERNS = [
 const ALLOWLISTED_FILES = new Set([
   'IntegrationsPage.jsx',
   'BackupRestorePage.jsx',
-  'SetupWizardModal.jsx',
+  'SetupWizardModal.tsx',
 ]);
 
 describe('Plain-language UI jargon check', () => {

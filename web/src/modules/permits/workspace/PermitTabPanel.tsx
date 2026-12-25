@@ -1,0 +1,54 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import PermitDocumentsTab from '../tabs/PermitDocumentsTab.jsx';
+import PermitFeesTab from '../tabs/PermitFeesTab.jsx';
+import PermitInspectionsTab from '../tabs/PermitInspectionsTab.jsx';
+import PermitPlanningTab from '../tabs/PermitPlanningTab.jsx';
+import PermitWorkflowTab from '../tabs/PermitWorkflowTab.jsx';
+import type { ReactNode } from 'react';
+import type { Me, PermitDetail, StaffUser } from '../detailTypes.js';
+
+/** The open tab. The overview is passed in, as it is built from the workspace's own state. */
+export default function PermitTabPanel({ tab, permit, me, isManager, inspectionsEnabled, staffUsers, onUpdated, children }: {
+  tab: string; permit: PermitDetail; me?: Me | null; isManager?: boolean; inspectionsEnabled?: boolean;
+  staffUsers?: StaffUser[]; onUpdated: (permit: PermitDetail) => void; children?: ReactNode;
+}) {
+  return (
+    <>
+      {tab === 'overview' && children}
+
+      {tab === 'planning' && <PermitPlanningTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
+
+      {tab === 'fees' && <PermitFeesTab permit={permit} me={me} isManager={isManager} onUpdated={onUpdated} />}
+
+      {tab === 'workflow' && (
+        <PermitWorkflowTab
+          permit={permit}
+          isManager={isManager}
+          staffUsers={staffUsers}
+          onUpdated={onUpdated}
+        />
+      )}
+
+      {inspectionsEnabled && tab === 'inspections' && <PermitInspectionsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
+
+      {tab === 'documents' && <PermitDocumentsTab permit={permit} me={me} isManager={isManager} onUpdated={onUpdated} />}
+    </>
+  );
+}
