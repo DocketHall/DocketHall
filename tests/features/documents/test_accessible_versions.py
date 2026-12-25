@@ -24,7 +24,7 @@ import shutil
 import unittest
 import uuid
 import zipfile
-from datetime import datetime
+from datetime import date, datetime
 from unittest.mock import patch
 
 import pymupdf
@@ -368,6 +368,25 @@ def test_request_emails_confirmation_and_result(admin_client, anon_client, monke
     assert next(row for row in listed if row["id"] == phone["id"])["requester_phone"] == "555-0100"
     assert anon_client.post(url, json={"document_title": "Budget"}).status_code == 400
     assert anon_client.post(url, json={"document_title": "Budget", "requester_email": "nope"}).status_code == 400
+
+
+def test_staff_see_the_due_day_of_the_city_not_of_the_database(admin_client, anon_client):
+    res = anon_client.post(
+        "/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_phone": "555-0100"}
+    ).json()
+    assert f"({res['sla_target_days']} business days," in res["message"]
+    listed = admin_client.get("/api/pdf/remediation-requests").json()["items"]
+    row = next(r for r in listed if r["id"] == res["id"])
+    # Due at the end of the day in the city, which is already the next day in UTC.
+    due = date.fromisoformat(row["due_date"])
+    assert f"{due:%A, %B} {due.day}, {due.year}" in res["message"]
+    assert row["due_date"] == res["due_date"]
+    done = admin_client.patch(f"/api/pdf/remediation-requests/{res['id']}", json={"status": "in_progress"}).json()
+    assert done["due_date"] == res["due_date"]
+
+
+def test_compliance_date_starts_as_april_2027(admin_client):
+    assert admin_client.get("/api/pdf/settings").json()["compliance_date"] == "2027-04-26"
 
 
 # ------------------------------------------------------------------ DOC-22

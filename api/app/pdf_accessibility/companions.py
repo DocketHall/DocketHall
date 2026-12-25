@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 import hashlib
 import html
 from html.parser import HTMLParser
@@ -925,7 +925,8 @@ class RemediationRequestUpdateIn(BaseModel):
     resolution_note: str = Field("", max_length=1000)
 
 
-def _row_to_req(r: Row) -> dict[str, Any]:
+def _row_to_req(r: Row, tz: tzinfo) -> dict[str, Any]:
+    """A request as staff see it. ``due_date`` is the day in the city's time zone, not the database's."""
     return {
         "id": r["id"],
         "source_type": r["source_type"],
@@ -938,6 +939,7 @@ def _row_to_req(r: Row) -> dict[str, Any]:
         "status": r["status"],
         "sla_target_days": int(r["sla_target_days"] or 5),
         "due_at": r["due_at"].isoformat() if r["due_at"] else None,
+        "due_date": r["due_at"].astimezone(tz).date().isoformat() if r["due_at"] else "",
         "resolution_note": r["resolution_note"],
         "resolved_by": r["resolved_by"],
         "resolved_at": r["resolved_at"].isoformat() if r["resolved_at"] else None,
@@ -1001,7 +1003,8 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
         settings = _get_pdf_settings_row(conn)
         contact = get_accessibility_contact(conn)
         sla_days = max(1, min(30, int(settings["remediation_sla_days"] or 5)))
-        due = add_business_days(datetime.now(city_timezone(conn)), sla_days)
+        tz = city_timezone(conn)
+        due = add_business_days(datetime.now(tz), sla_days)
         recent = 0
         if email:
             recent = returned_row(conn.execute(
@@ -1029,6 +1032,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
             ),
         ))
         due_text = f"{due:%A, %B} {due.day}, {due.year}"
+        days_text = f"{sla_days} business day{'' if sla_days == 1 else 's'}"
         emailed = False
         if email and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY:
             # Nothing the sender typed is repeated, so the form cannot be used to send someone else a message
@@ -1036,21 +1040,20 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
                 email,
                 f"We received your accessibility request #{row['id']}",
                 f"We received your request for an accessible version of a document. Request number: {row['id']}.\n\n"
-                f"We aim to answer by {due_text} ({sla_days} business days, not counting federal holidays)."
+                f"We aim to answer by {due_text} ({days_text}, not counting federal holidays)."
                 + (f"\n\nQuestions: {_contact_line(contact)}" if _is_reachable(contact) else ""),
                 conn=conn,
             )
 
     message = (
         f"Accessibility request #{row['id']} received. "
-        f"We aim to answer by {due_text} ({sla_days} business day(s), not counting federal holidays)."
+        f"We aim to answer by {due_text} ({days_text}, not counting federal holidays)."
     )
     return {
-        **_row_to_req(row),
+        **_row_to_req(row, tz),
         "message": message,
         "reply_possible": True,
         "confirmation_emailed": emailed,
-        "due_date": due.date().isoformat(),
     }
 
 
@@ -1084,7 +1087,8 @@ def list_remediation_requests(
                 "due_at ASC NULLS LAST, created_at DESC, id DESC LIMIT %s OFFSET %s",
                 (limit + 1, offset),
             ).fetchall()
-    return {"items": [_row_to_req(r) for r in cut_page(response, rows, limit, offset)]}
+        tz = city_timezone(conn)
+    return {"items": [_row_to_req(r, tz) for r in cut_page(response, rows, limit, offset)]}
 
 
 @router.patch("/remediation-requests/{request_id}")
@@ -1115,7 +1119,7 @@ def update_remediation_request(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Remediation request not found")
-        result = _row_to_req(row)
+        result = _row_to_req(row, city_timezone(conn))
         result["result_emailed"] = False
         if is_done and previous and previous["status"] != new_status and result["requester_email"]:
             outcome = "is ready" if new_status == "fulfilled" else "could not be completed as requested"
