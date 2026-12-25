@@ -2668,6 +2668,11 @@
   "evidence": "On \"File a Code Complaint\", group \"About you\", tel field labeled \"Phone (Private)\"",
   "pass": true
  },
+ "3ed5afad00a3a578": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Assets & Preventive Maintenance\": \"0\" (weight 700, 20px), followed by: PM Due / Overdue 0",
+  "pass": true
+ },
  "3ee4be8eb7d61b0c": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", heading \"Recent Deliveries (0)\", followed by: No webhook deliveries recorded yet.",
@@ -6210,6 +6215,11 @@
   "evidence": "On \"Email & Integrations\", select-one field labeled \"AI Model\"",
   "pass": true
  },
+ "9064f4cd10af2360": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Complaint Queue & Investigations\": \"0\" (weight 700, 20px), followed by: Avg. Resolution —",
+  "pass": true
+ },
  "90733c3cea0a0eac": {
   "criterion": "2.4.6",
   "evidence": "On \"Finalized Agendas\", search field labeled \"Search\"",
@@ -8443,6 +8453,11 @@
  "c8a41134ce441346": {
   "criterion": "2.4.4",
   "evidence": "Link \"City Permitting\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Code",
+  "pass": true
+ },
+ "c8d102ed9f631fbc": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Complaint Queue & Investigations\": \"admin\" (weight 700, 14.4px), followed by: Dec 24, 2026, 7:43 PM",
   "pass": true
  },
  "c8eaf3a01cc44722": {
@@ -10816,6 +10831,11 @@
  "fe6309195ee05f9e": {
   "criterion": "2.4.6",
   "evidence": "On \"Performance Dashboard\", heading \"311 & Code Response Time by Category\", followed by: No resolved 311/code cases recorded yet.",
+  "pass": true
+ },
+ "fe7fb658c28144cf": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Assets & Preventive Maintenance\": \"0\" (weight 700, 20px), followed by: ",
   "pass": true
  },
  "fe96cefd03a89be5": {

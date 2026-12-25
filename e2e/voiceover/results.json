@@ -1,0 +1,341 @@
+{
+  "tested": "2026-12-25T02:18:18Z",
+  "macOS": "26.6.2",
+  "browser": "WebKit 27.2",
+  "commit": "8982be9d",
+  "appBuilt": "Fri, 25 Dec 2026 01:43:08 GMT",
+  "evidence": {
+    "fault-voiceover-2.4.1_skip_link_that_goes_nowhere": {
+      "criterion": "2.4.1",
+      "fault": "skip link that goes nowhere",
+      "way": "screen reader",
+      "caught": true,
+      "heard": [
+        "link Home banner",
+        "You are currently on a link. To click this link, press Control -Option -Space.",
+        "link Skip to main content",
+        "You are currently on a link, inside of web content. To click this link, press Control -Option -Space. To exit this web area, press Control -Option -Shift -Up Arrow.",
+        "banner",
+        "You are currently on a banner, inside of web content.",
+        "link Skip to main content",
+        "You are currently on a link, inside of web content. To click this link, press Control -Option -Space. To exit this web area, press Control -Option -Shift -Up Arrow.",
+        "Save draft button main",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Email me unchecked checkbox",
+        "You are currently on a checkbox. To select or deselect this checkbox, press Control -Option -Space.",
+        "checked Email me checkbox",
+        "Bills selected tab, 1 of 1 Accounts tab group",
+        "You are currently on a selected tab, 1 of 1.",
+        "Details collapsed button main",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Details expanded button",
+        "Details expanded button",
+        "2026 Year collapsed pop up button",
+        "You are currently on a pop up button. To display a list of options, press Control -Option -Space.",
+        "Send button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Your request was sent"
+      ]
+    },
+    "fault-voiceover-4.1.2_button_without_a_name": {
+      "criterion": "4.1.2",
+      "fault": "button without a name",
+      "way": "screen reader",
+      "caught": true,
+      "heard": [
+        "link Home banner",
+        "You are currently on a link. To click this link, press Control -Option -Space.",
+        "link Skip to main content",
+        "You are currently on a link, inside of web content. To click this link, press Control -Option -Space. To exit this web area, press Control -Option -Shift -Up Arrow.",
+        "main",
+        "You are currently on a heading level 1.",
+        "button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "heading level 1 Dog licenses",
+        "You are currently on a heading level 1.",
+        "button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Email me unchecked checkbox",
+        "You are currently on a checkbox. To select or deselect this checkbox, press Control -Option -Space.",
+        "checked Email me checkbox",
+        "Bills selected tab, 1 of 1 Accounts tab group",
+        "You are currently on a selected tab, 1 of 1.",
+        "Details collapsed button main",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Details expanded button",
+        "Details expanded button",
+        "2026 Year collapsed pop up button",
+        "You are currently on a pop up button. To display a list of options, press Control -Option -Space.",
+        "Send button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Your request was sent"
+      ]
+    },
+    "fault-voiceover-4.1.2_checkbox_that_never_says_it_was_checked": {
+      "criterion": "4.1.2",
+      "fault": "checkbox that never says it was checked",
+      "way": "screen reader",
+      "caught": true,
+      "heard": [
+        "link Home banner",
+        "You are currently on a link. To click this link, press Control -Option -Space.",
+        "link Skip to main content",
+        "You are currently on a link, inside of web content. To click this link, press Control -Option -Space. To exit this web area, press Control -Option -Shift -Up Arrow.",
+        "main",
+        "You are currently on a heading level 1.",
+        "Save draft button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "heading level 1 Dog licenses",
+        "You are currently on a heading level 1.",
+        "Save draft button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Email me unchecked checkbox",
+        "You are currently on a checkbox. To select or deselect this checkbox, press Control -Option -Space.",
+        "Bills selected tab, 1 of 1 Accounts tab group",
+        "You are currently on a selected tab, 1 of 1.",
+        "Details collapsed button main",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Details expanded button",
+        "Details expanded button",
+        "2026 Year collapsed pop up button",
+        "You are currently on a pop up button. To display a list of options, press Control -Option -Space.",
+        "Send button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Your request was sent"
+      ]
+    },
+    "fault-voiceover-4.1.2_chosen_tab_that_does_not_say_so": {
+      "criterion": "4.1.2",
+      "fault": "chosen tab that does not say so",
+      "way": "screen reader",
+      "caught": true,
+      "heard": [
+        "link Home banner",
+        "You are currently on a link. To click this link, press Control -Option -Space.",
+        "link Skip to main content",
+        "You are currently on a link, inside of web content. To click this link, press Control -Option -Space. To exit this web area, press Control -Option -Shift -Up Arrow.",
+        "main",
+        "You are currently on a heading level 1.",
+        "Save draft button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "heading level 1 Dog licenses",
+        "You are currently on a heading level 1.",
+        "Save draft button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Email me unchecked checkbox",
+        "You are currently on a checkbox. To select or deselect this checkbox, press Control -Option -Space.",
+        "checked Email me checkbox",
+        "Bills tab, 1 of 1 Accounts tab group",
+        "You are currently on a tab, 1 of 1. To select this option, press Control -Option -Space.",
+        "Details collapsed button main",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Details expanded button",
+        "Details expanded button",
+        "2026 Year collapsed pop up button",
+        "You are currently on a pop up button. To display a list of options, press Control -Option -Space.",
+        "Send button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Your request was sent"
+      ]
+    },
+    "fault-voiceover-4.1.2_button_that_does_not_say_it_opened_something": {
+      "criterion": "4.1.2",
+      "fault": "button that does not say it opened something",
+      "way": "screen reader",
+      "caught": true,
+      "heard": [
+        "link Home banner",
+        "You are currently on a link. To click this link, press Control -Option -Space.",
+        "link Skip to main content",
+        "You are currently on a link, inside of web content. To click this link, press Control -Option -Space. To exit this web area, press Control -Option -Shift -Up Arrow.",
+        "main",
+        "You are currently on a heading level 1.",
+        "Save draft button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "heading level 1 Dog licenses",
+        "You are currently on a heading level 1.",
+        "Save draft button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Email me unchecked checkbox",
+        "You are currently on a checkbox. To select or deselect this checkbox, press Control -Option -Space.",
+        "checked Email me checkbox",
+        "Bills selected tab, 1 of 1 Accounts tab group",
+        "You are currently on a selected tab, 1 of 1.",
+        "Details button main",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "2026 Year collapsed pop up button",
+        "You are currently on a pop up button. To display a list of options, press Control -Option -Space.",
+        "Send button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Your request was sent"
+      ]
+    },
+    "fault-voiceover-4.1.3_message_in_no_live_region": {
+      "criterion": "4.1.3",
+      "fault": "message in no live region",
+      "way": "screen reader",
+      "caught": true,
+      "heard": [
+        "link Home banner",
+        "You are currently on a link. To click this link, press Control -Option -Space.",
+        "link Skip to main content",
+        "You are currently on a link, inside of web content. To click this link, press Control -Option -Space. To exit this web area, press Control -Option -Shift -Up Arrow.",
+        "main",
+        "You are currently on a heading level 1.",
+        "Save draft button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "heading level 1 Dog licenses",
+        "You are currently on a heading level 1.",
+        "Save draft button",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Email me unchecked checkbox",
+        "You are currently on a checkbox. To select or deselect this checkbox, press Control -Option -Space.",
+        "checked Email me checkbox",
+        "Bills selected tab, 1 of 1 Accounts tab group",
+        "You are currently on a selected tab, 1 of 1.",
+        "Details collapsed button main",
+        "You are currently on a button. To click this button, press Control -Option -Space.",
+        "Details expanded button",
+        "Details expanded button",
+        "2026 Year collapsed pop up button",
+        "You are currently on a pop up button. To display a list of options, press Control -Option -Space.",
+        "Send button",
+        "You are currently on a button. To click this button, press Control -Option -Space."
+      ]
+    },
+    "voiceover-signing_in_the_dialog_its_fields_and_a_wrong_password": {
+      "state": "signing in: the dialog, its fields and a wrong password",
+      "criteria": [
+        "4.1.2",
+        "4.1.3"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-a_records_request_the_missing_subject_the_confirmation_and_the_number": {
+      "state": "a records request: the missing subject, the confirmation and the number",
+      "criteria": [
+        "4.1.2",
+        "4.1.3"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-asking_for_an_accessible_version_the_request_number_while_its_window_is_still_open": {
+      "state": "asking for an accessible version: the request number, while its window is still open",
+      "criteria": [
+        "4.1.2",
+        "4.1.3"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-a_311_request_the_missing_description_and_the_number": {
+      "state": "a 311 request: the missing description and the number",
+      "criteria": [
+        "4.1.2",
+        "4.1.3"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-a_code_complaint_the_missing_description_and_the_number": {
+      "state": "a code complaint: the missing description and the number",
+      "criteria": [
+        "4.1.2",
+        "4.1.3"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-searching_records_says_how_many_were_found": {
+      "state": "searching records says how many were found",
+      "criteria": [
+        "4.1.2",
+        "4.1.3"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-skip_link_home_page": {
+      "state": "skip link: home page",
+      "criteria": [
+        "2.4.1"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-skip_link_records_page": {
+      "state": "skip link: records page",
+      "criteria": [
+        "2.4.1"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-skip_link_city_code": {
+      "state": "skip link: city code",
+      "criteria": [
+        "2.4.1"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-skip_link_staff_users_page": {
+      "state": "skip link: staff users page",
+      "criteria": [
+        "2.4.1"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-skip_link_staff_modules_page": {
+      "state": "skip link: staff modules page",
+      "criteria": [
+        "2.4.1"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-home_page_a_button_that_opens_the_search": {
+      "state": "home page: a button that opens the search",
+      "criteria": [
+        "4.1.2"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-complaints_page_the_chosen_form_and_a_checkbox": {
+      "state": "complaints page: the chosen form and a checkbox",
+      "criteria": [
+        "4.1.2"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-records_page_a_menu_of_choices": {
+      "state": "records page: a menu of choices",
+      "criteria": [
+        "4.1.2"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-staff_users_page_tabs_a_menu_of_choices_a_part_that_opens_and_a_checkbox": {
+      "state": "staff users page: tabs, a menu of choices, a part that opens and a checkbox",
+      "criteria": [
+        "4.1.2"
+      ],
+      "problems": [],
+      "waiting": []
+    },
+    "voiceover-staff_modules_page_a_button_that_opens_a_list_its_checkboxes_and_a_dialog": {
+      "state": "staff modules page: a button that opens a list, its checkboxes and a dialog",
+      "criteria": [
+        "4.1.2"
+      ],
+      "problems": [],
+      "waiting": []
+    }
+  }
+}
