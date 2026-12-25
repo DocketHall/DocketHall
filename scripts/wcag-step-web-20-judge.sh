@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # does: Has fresh AI judges read the words and pictures that nobody has judged yet
 # needs: node claude
-# time: 5 minutes for up to 360 new items
+# time: under a minute for a few new items; 10 minutes for all (estimate)
 source scripts/wcag-lib.sh
 results="$WCAG_WORK/web-results"
 # shellcheck disable=SC2329  # judge_round calls these two
