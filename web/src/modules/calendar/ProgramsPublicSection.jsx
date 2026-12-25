@@ -17,17 +17,19 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
-import { formatDateOnly, formatDate } from '../../core/api.js';
-import StatusBadge from '../../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { hasPayableFee } from '../../core/money.js';
 import { contactMissing } from './public/contactMissing.js';
 import { confirmPayment } from '../../core/billPayments.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
 import { replaceUrl } from '../../core/router.js';
-import LiveStatus from '../../core/LiveStatus.jsx';
+import ProgramSectionHeading from './public/ProgramSectionHeading.jsx';
+import ProgramCard from './public/ProgramCard.jsx';
+import ProgramRegistrationForm from './public/ProgramRegistrationForm.jsx';
+import ProgramStatusLookup from './public/ProgramStatusLookup.jsx';
+import RegistrationMessage from './public/RegistrationMessage.jsx';
+import { confirmedText, holdText, pendingConfirmation } from './public/programRegistrationText.js';
+import useProgramStatusLookup from './public/useProgramStatusLookup.js';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -38,33 +40,6 @@ const EMPTY_REG = {
   emergency_contact: '',
   notes: '',
 };
-
-// What a registrant must do before a held spot is released.
-function holdText(reg) {
-  if (reg?.status === 'waitlisted' && reg.confirmation_emailed) return 'Open the link we emailed you within 1 day to keep your turn.';
-  if (!reg?.hold_expires_at) return '';
-  const until = formatDate(reg.hold_expires_at);
-  if (hasPayableFee(reg.fee_amount) && reg.confirmation_emailed) {
-    return `Your spot is held until ${until}. Open the link we emailed you to get more time to pay, or pay the fee now.`;
-  }
-  if (hasPayableFee(reg.fee_amount)) return `Your spot is held until ${until}. Pay the fee online or at City Hall to keep it.`;
-  if (reg.confirmation_emailed) return `Your spot is held until ${until}. Open the link we emailed you to confirm it.`;
-  return `Your spot is held until ${until}. Confirm it from the link in your email, or contact the city.`;
-}
-
-// What the emailed link did.
-function confirmedText(d) {
-  if (d.status === 'waitlisted') return `${d.registration_number}: your turn on the waitlist for ${d.program_title} is confirmed. We will email you when a spot opens.`;
-  if (d.hold_expires_at) return `${d.registration_number}: your spot in ${d.program_title} is held until ${formatDate(d.hold_expires_at)}. Pay the fee online or at City Hall to keep it.`;
-  return `${d.registration_number}: your spot in ${d.program_title} is confirmed.`;
-}
-
-function pendingConfirmation() {
-  const params = new URLSearchParams(window.location.search);
-  const token = params.get('confirm_registration') || '';
-  const programId = Number(params.get('program'));
-  return token && Number.isInteger(programId) && programId > 0 ? { token, programId } : null;
-}
 
 /** With a programId, the page of that one program: its form is open and no others are listed. */
 export default function ProgramsPublicSection({ me = null, stripeEnabled = false, programId = null }) {
@@ -98,10 +73,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const msgRef = useRef(null);
   useEffect(() => { if (regMsg?.takeFocus) msgRef.current?.focus(); }, [regMsg]);
 
-  const [lookupNum, setLookupNum] = useState('');
-  const [lookupRes, setLookupRes] = useState(null);
-  const [lookupErr, setLookupErr] = useState('');
-  const [lookupBusy, setLookupBusy] = useState(false);
+  const { lookupNum, setLookupNum, lookupRes, lookupErr, lookupBusy, checkStatus } = useProgramStatusLookup();
 
   const loadPrograms = useCallback(async () => {
     try {
@@ -128,6 +100,12 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const shown = single ? programs.filter((p) => p.id === programId) : programs;
 
   if (!single && !programs.length && !lastReg && !loadError && !toConfirm && !regMsg) return null;
+
+  function openForm(p) {
+    setSelectedProg(p);
+    setRegMsg(null);
+    requestAnimationFrame(() => document.getElementById('prog-reg-form-heading')?.focus?.());
+  }
 
   async function confirmSpot() {
     setConfirming(true);
@@ -208,12 +186,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
 
   return (
     <div className="card gap-above">
-      <h2>{single ? 'Registration' : <>Parks &amp; Recreation Programs</>}</h2>
-      {!single && (
-        <p className="muted">
-          Register online for classes, youth sports, camps, and community activities.
-        </p>
-      )}
+      <ProgramSectionHeading single={single} />
 
       {toConfirm && (
         <div className="gap-below">
@@ -225,32 +198,14 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       )}
 
       {regMsg && !regMsg.field && (
-        <div
-          ref={msgRef}
-          tabIndex={-1}
-          role={regMsg.isError ? 'alert' : 'status'}
-          style={{
-            marginBottom: '.75rem',
-            padding: '.65rem .85rem',
-            borderRadius: '8px',
-            border: `1px solid ${regMsg.isError ? 'var(--cd-red-600)' : 'var(--cd-green-600)'}`,
-            background: regMsg.isError ? 'var(--cd-red-50)' : 'var(--cd-green-50)',
-            color: regMsg.isError ? 'var(--cd-red-800)' : 'var(--cd-green-800)',
-            fontSize: '.9rem',
-          }}
-        >
-          <div>{regMsg.text}</div>
-          {!regMsg.isError && canPay(lastReg) && (
-            <button
-              type="button"
-              className="btn sm primary gap-above-sm"
-              aria-disabled={paying || undefined}
-              onClick={() => { if (!paying) startPayment(lastReg); }}
-            >
-              {paying ? 'Redirecting…' : `Pay Registration Fee (${lastReg.fee_amount})`}
-            </button>
-          )}
-        </div>
+        <RegistrationMessage
+          msgRef={msgRef}
+          regMsg={regMsg}
+          lastReg={lastReg}
+          showPay={!regMsg.isError && canPay(lastReg)}
+          paying={paying}
+          startPayment={startPayment}
+        />
       )}
 
       {loadError && (
@@ -261,154 +216,35 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       )}
 
       <div className="list-grid">
-        {shown.map((p) => {
-          const spotsText = p.capacity > 0
-            ? (p.is_full ? 'Full (Waitlist open)' : `${p.spots_remaining} of ${p.capacity} spots left`)
-            : 'Open enrollment';
-          return (
-            <div
-              key={p.id}
-              className="card stack flush"
-            >
-              <div>
-                <div className="head-row">
-                  <strong>{single ? 'Details' : p.title}</strong>
-                  <span className="badge">{p.category}</span>
-                </div>
-                <div className="muted help-text">
-                  {formatDateOnly(p.start_date)}{p.end_date ? ` – ${formatDateOnly(p.end_date)}` : ''}
-                  {p.schedule_summary ? ` · ${p.schedule_summary}` : ''}
-                </div>
-                {(p.location || p.age_group || p.instructor) && (
-                  <div className="muted help-text">
-                    {[p.age_group, p.location, p.instructor ? `Instructor: ${p.instructor}` : ''].filter(Boolean).join(' · ')}
-                  </div>
-                )}
-                {!single && p.description && <p className="subtitle">{p.description}</p>}
-              </div>
-              <div className="between card-actions">
-                <div className="small-text">
-                  <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
-                </div>
-                {p.status === 'open' ? (!(single && selectedProg) && (
-                  <button
-                    type="button"
-                    className="btn sm primary"
-                    onClick={() => {
-                      setSelectedProg(p);
-                      setRegMsg(null);
-                      requestAnimationFrame(() => document.getElementById('prog-reg-form-heading')?.focus?.());
-                    }}
-                  >
-                    {p.is_full ? 'Join Waitlist' : 'Register'}
-                    {' '}<span className="sr-only">for {p.title}</span>
-                  </button>
-                )) : (
-                  <span className="badge neutral">Closed</span>
-                )}
-              </div>
-            </div>
-          );
-        })}
+        {shown.map((p) => (
+          <ProgramCard key={p.id} program={p} single={single} formOpen={Boolean(selectedProg)} onRegister={openForm} />
+        ))}
       </div>
 
       {selectedProg && (
-        <form onSubmit={submitRegistration} className="form-stack gap-above">
-          <div className="between">
-            <h3 id="prog-reg-form-heading" tabIndex={-1}>
-              {selectedProg.is_full ? 'Join Waitlist' : 'Register'}: {selectedProg.title} ({selectedProg.fee_amount})
-            </h3>
-            {!single && <button type="button" className="btn sm" onClick={() => setSelectedProg(null)}>Cancel</button>}
-          </div>
-          <fieldset className="form-section">
-            <legend>Who is taking part</legend>
-            <div className="field-row">
-              <Field label="Participant Name" required>
-                <input name="participant_name" autoComplete="name" maxLength={160} value={regForm.participant_name} onChange={setReg} />
-              </Field>
-              <Field label="Participant Age (optional)">
-                <input name="participant_age" maxLength={40} value={regForm.participant_age} onChange={setReg} />
-              </Field>
-            </div>
-            <Field label="Parent / Guardian (if youth)">
-              <input name="guardian_name" maxLength={160} value={regForm.guardian_name} onChange={setReg} />
-            </Field>
-            <Field label="Emergency Contact (optional)" hint="A name and a phone number.">
-              <input name="emergency_contact" maxLength={200} value={regForm.emergency_contact} onChange={setReg} />
-            </Field>
-            <Field label="Notes / Allergies (optional)">
-              <textarea name="notes" rows={2} maxLength={2000} value={regForm.notes} onChange={setReg} />
-            </Field>
-          </fieldset>
-          <fieldset className="form-section">
-            <legend>How to reach you</legend>
-            <p className="field-hint">Give an email address or a phone number, so staff can answer you.</p>
-            <div className="field-row">
-              <Field label="Contact Email">
-                <input name="contact_email" type="email" autoComplete="email" maxLength={254} value={regForm.contact_email} onChange={setReg} />
-              </Field>
-              <Field label="Contact Phone">
-                <input name="contact_phone" type="tel" autoComplete="tel" maxLength={60} value={regForm.contact_phone} onChange={setReg} />
-              </Field>
-            </div>
-          </fieldset>
-          <FormError error={regMsg?.field ? (regMsg.error || regMsg.text) : null} />
-          <div className="form-actions">
-            <BusyButton type="submit" className="btn primary" busy={submitting}>
-              {submitting ? 'Submitting…' : (selectedProg.is_full ? 'Submit Waitlist Request' : 'Complete Registration')}
-            </BusyButton>
-          </div>
-        </form>
+        <ProgramRegistrationForm
+          program={selectedProg}
+          single={single}
+          regForm={regForm}
+          setReg={setReg}
+          regMsg={regMsg}
+          submitting={submitting}
+          submitRegistration={submitRegistration}
+          onCancel={() => setSelectedProg(null)}
+        />
       )}
 
-      <div className="divided column-narrow">
-        <h3 className="panel-title">Check Program Registration Status</h3>
-        <form
-          className="form-stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setLookupErr('');
-            setLookupRes(null);
-            setLookupBusy(true);
-            try {
-              setLookupRes(await publicJson(
-                `/api/calendar/programs/registrations/public-lookup?registration_number=${encodeURIComponent(lookupNum.trim())}`,
-                {},
-                'Registration not found',
-              ));
-            } catch (ex) {
-              setLookupErr(ex.message);
-            } finally {
-              setLookupBusy(false);
-            }
-          }}
-        >
-          <Field label="Registration number" required hint="For example: REG-2026-0001.">
-            <input value={lookupNum} onChange={(e) => setLookupNum(e.target.value)} />
-          </Field>
-          <div className="form-actions">
-            <BusyButton type="submit" className="btn" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
-          </div>
-        </form>
-        {lookupErr && <div className="error-msg" role="alert">{lookupErr}</div>}
-        <LiveStatus className="surface box-pad small-text gap-above-sm">
-          {lookupRes && (
-            <>
-            <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
-            <StatusBadge status={lookupRes.status} />{' '}
-            <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
-            {lookupRes.hold_expires_at && <div className="help-text">{holdText(lookupRes)}</div>}
-            {canPay(lookupRes) && (
-              <div className="gap-above-sm">
-                <button type="button" className="btn sm primary" aria-disabled={paying || undefined} onClick={() => { if (!paying) startPayment(lookupRes); }}>
-                  {paying ? 'Redirecting…' : `Pay Registration Fee Online (${lookupRes.fee_amount})`}
-                </button>
-              </div>
-            )}
-            </>
-          )}
-        </LiveStatus>
-      </div>
+      <ProgramStatusLookup
+        lookupNum={lookupNum}
+        setLookupNum={setLookupNum}
+        lookupRes={lookupRes}
+        lookupErr={lookupErr}
+        lookupBusy={lookupBusy}
+        checkStatus={checkStatus}
+        showPay={canPay(lookupRes)}
+        paying={paying}
+        startPayment={startPayment}
+      />
     </div>
   );
 }
