@@ -45,6 +45,10 @@ def generate_samples(out_dir: pathlib.Path) -> list[pathlib.Path]:
             f"{BASE_URL}/api/permits/public/verify?code=sample",
         ),
         "utility_statement.pdf": render_utility_batch_pdf([fixtures.SAMPLE_UTILITY_BILL]),
+        "agenda_packet_without_cover_sheets.pdf": build_agenda_packet_pdf(
+            agenda, files.__getitem__, preferences={**prefs, "include_item_cover_sheets": False}
+        ),
+        "agenda_minutes_draft.pdf": build_minutes_pdf({**agenda, "minutes_status": "draft"}, files.__getitem__, preferences=prefs),
     }
     item = agenda["items"][0]
     for doc in item["documents"]:
@@ -52,6 +56,8 @@ def generate_samples(out_dir: pathlib.Path) -> list[pathlib.Path]:
             samples[f"attachment_{doc['doc_type'].lower()}.pdf"] = render_single_document_pdf(
                 item, doc, files[doc["object_key"]]
             )
+    photo = {**item["documents"][-1], "title": "Trail photo", "filename": "trail.jpg", "doc_type": "JPG"}
+    samples["attachment_jpg.pdf"] = render_single_document_pdf(item, photo, fixtures.jpg_bytes())
 
     written: list[pathlib.Path] = []
     for filename, data in samples.items():

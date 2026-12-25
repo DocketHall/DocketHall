@@ -1,6 +1,6 @@
 """Made-up agenda, attachments, code book and certificate for exercising the real PDF builders.
 
-Used by scripts/generate_pdf_ua_samples.py and tests/test_generated_pdf_structure.py.
+Used by scripts/generate_pdf_ua_samples.py and tests/features/documents/test_tagging.py.
 """
 from __future__ import annotations
 
@@ -25,6 +25,12 @@ AGENDA_IMAGE_ALT = "Map of the proposed trail from City Hall to the lake"
 def png_bytes() -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", (120, 80), "#2563eb").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def jpg_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (120, 80), "#2563eb").save(buf, format="JPEG")
     return buf.getvalue()
 
 
