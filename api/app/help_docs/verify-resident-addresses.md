@@ -38,7 +38,7 @@ To check an address:
 ## What happens next
 
 - The resident gets an email, if the account has an address for it.
-- The file is deleted as soon as you decide, or when the resident withdraws the request. DocketHall keeps who decided, when, and the kind of proof.
+- The file is deleted as soon as you decide, or when the resident withdraws the request. DocketHall keeps who decided, when, and the kind of proof. If storage cannot delete the file at once, DocketHall keeps trying, and an administrator sees it under **Files Waiting to Be Deleted** on the **Storage & Files** tab of [**Backup & Restore**](/app/preferences-backup).
 - The approval is for that person at that address. It ends on its date, or when they change or delete the address.
 - Residents can renew in the last 60 days. The old approval counts while you look.
 - A change to who counts applies at once, also to people already verified.

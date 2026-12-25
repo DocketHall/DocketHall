@@ -33,7 +33,7 @@ interface ManualTabProps {
 }
 
 export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner, refreshAfterJob }: ManualTabProps) {
-  const { days, setDays, msg, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
+  const { days, setDays, msg, missing, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
   const showToast = useToast();
   return (
   <div className="card">
@@ -89,6 +89,15 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
       </form>
     )}
     <LiveStatus id="backup-msg" className="ok-msg">{msg}</LiveStatus>
+    {missing.length > 0 && (
+      <div className="error-msg gap-below" role="alert">
+        <strong>This archive was made without some stored files.</strong> Records that use them now point to missing files.
+        Keep the old system and its backups until you have the files.
+        <ul>
+          {missing.map((warning) => <li key={warning}>{warning}</li>)}
+        </ul>
+      </div>
+    )}
   </div>
   );
 }

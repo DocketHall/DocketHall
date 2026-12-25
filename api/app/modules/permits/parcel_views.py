@@ -117,20 +117,21 @@ def _code_cases_at(conn: Conn, user: dict, address_re: str) -> list[dict]:
     cases = find_offer(CodeCases) if address_re and has_permission(user, "complaints.manage") else None
     if cases:
         try:
-            for case in cases.at_address(conn, address_re):
-                code_cases.append({
-                    "id": case.id,
-                    "complaint_number": case.complaint_number,
-                    "subject_property_address": case.subject_property_address,
-                    "ordinance_section": case.ordinance_section,
-                    "status": case.status,
-                    "enforcement_stage": case.enforcement_stage or "intake",
-                    "nov_compliance_deadline": case.nov_compliance_deadline,
-                    "reinspection_date": case.reinspection_date,
-                    "citation_amount": format_cents(case.citation_amount_cents),
-                    "conduct_description": case.conduct_description,
-                    "created_at": case.created_at.isoformat(),
-                })
+            with conn.transaction():
+                for case in cases.at_address(conn, address_re):
+                    code_cases.append({
+                        "id": case.id,
+                        "complaint_number": case.complaint_number,
+                        "subject_property_address": case.subject_property_address,
+                        "ordinance_section": case.ordinance_section,
+                        "status": case.status,
+                        "enforcement_stage": case.enforcement_stage or "intake",
+                        "nov_compliance_deadline": case.nov_compliance_deadline,
+                        "reinspection_date": case.reinspection_date,
+                        "citation_amount": format_cents(case.citation_amount_cents),
+                        "conduct_description": case.conduct_description,
+                        "created_at": case.created_at.isoformat(),
+                    })
         except Exception:
             logger.warning("Could not read related complaints", exc_info=True)
     return code_cases

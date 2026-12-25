@@ -16,7 +16,6 @@
 """A packet or minutes PDF made elsewhere, uploaded to be served instead of the one made here."""
 import hashlib
 import io
-import logging
 import os
 import uuid
 from typing import Literal
@@ -35,8 +34,6 @@ from .helpers import final_category_names, get_staff_user, is_council_finalized,
 from .schema import _SAFE_NAME_RE, extract_pdf_text
 from . import pdf_sizes
 
-
-logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -169,16 +166,9 @@ def _upload_standalone_agenda_pdf(
 
     remove_storage_objects(originals)
     if old_key and old_key != new_key:
-        _remove_old_pdf(old_key)
+        remove_storage_objects([old_key])
     record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note)
     return {cfg["has_field"]: True, cfg["name_field"]: orig_name, "upload_check": check}
-
-
-def _remove_old_pdf(object_key: str) -> None:
-    try:
-        document_storage().remove_object(document_bucket(), object_key)
-    except Exception:
-        logger.warning("Failed removing old agenda PDF object", exc_info=True)
 
 
 def _clear_standalone_agenda_pdf(
@@ -213,7 +203,7 @@ def _clear_standalone_agenda_pdf(
 
     remove_storage_objects(originals)
     if old_key:
-        _remove_old_pdf(old_key)
+        remove_storage_objects([old_key])
     record_audit(user["username"], f"agenda.{cfg['revert_event']}", "agendas", agenda_id, cfg["revert_note"])
     return {cfg["has_field"]: False, cfg["name_field"]: ""}
 

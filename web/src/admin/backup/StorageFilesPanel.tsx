@@ -23,7 +23,8 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { formatBytes } from './storageFiles.jsx';
 import StorageSummaryCards from './StorageSummaryCards.jsx';
 import StorageFilesTable from './StorageFilesTable.jsx';
-import type { StorageItem, StorageSummary, StorageListing, PurgePreview, PurgeResult } from './types.js';
+import WaitingRemovals from './WaitingRemovals.jsx';
+import type { StorageItem, StorageSummary, StorageListing, PurgePreview, PurgeResult, WaitingRemoval } from './types.js';
 
 export default function StorageFilesPanel() {
   const showToast = useToast();
@@ -34,6 +35,7 @@ export default function StorageFilesPanel() {
   const [graceHours, setGraceHours] = useState(24);
   const [summary, setSummary] = useState<StorageSummary | null>(null);
   const [items, setItems] = useState<StorageItem[]>([]);
+  const [waiting, setWaiting] = useState<WaitingRemoval[]>([]);
   const [deletingKey, setDeletingKey] = useState('');
   const [purging, setPurging] = useState(false);
 
@@ -49,6 +51,7 @@ export default function StorageFilesPanel() {
       const res = await api<StorageListing>(`/api/backup/storage?${params.toString()}`);
       setSummary(res.summary || null);
       setItems(res.items || []);
+      setWaiting(res.waiting_removals || []);
     } catch (err) {
       setError((err as Error).message || 'Failed to inspect object storage');
     } finally {
@@ -116,6 +119,7 @@ export default function StorageFilesPanel() {
 
   return (
     <div className="stack-lg">
+      <WaitingRemovals waiting={waiting} />
       <div className="card">
         <div className="between gap-below">
           <div>

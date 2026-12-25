@@ -16,10 +16,13 @@
 
 """Pictures in the city code are named only in its text, so cleanup and backups have to look for them there."""
 
+import io
+import json
 import zipfile
 
 import pytest
 
+from tests.support.backup import download_archive, rebuild, restore
 from tests.support.platform import another_city, store
 
 NAME = "0123456789ab.png"
@@ -59,3 +62,25 @@ def test_pictures_of_the_code_are_kept_and_backed_up(api_client, monkeypatch, se
             check(*city)
     else:
         check("default", "public")
+
+
+def test_a_backup_says_when_a_folder_of_pictures_cannot_be_listed(admin_client, monkeypatch):
+    from app import storage
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("listing failed")
+
+    monkeypatch.setattr(storage.TenantStorage, "list_objects", refuse)
+    archive = download_archive(admin_client)
+    with zipfile.ZipFile(io.BytesIO(archive)) as saved:
+        warnings = json.loads(saved.read("manifest.json"))["warnings"]
+    assert any("codification/images" in w and "listing failed" in w for w in warnings)
+    assert "could not be listed" in admin_client.get("/api/backup/policy").json()["policy"]["last_backup_warning"]
+
+
+def test_a_restore_says_what_the_archive_was_made_without(admin_client):
+    warning = "Missing storage object records/gone.pdf: not found"
+    archive = rebuild(download_archive(admin_client), manifest=lambda m: m.update(warnings=[warning]))
+    res = restore(admin_client, archive)
+    assert res.status_code == 200, res.text
+    assert res.json()["warnings"] == [warning]

@@ -33,6 +33,15 @@ describe('purge choices', () => {
   });
 });
 
+it('lists the files that are still waiting to be deleted', async () => {
+  stubFetch({ '/api/backup/storage': { summary: {}, items: [], waiting_removals: [
+    { key: 'address-proofs/a.pdf', queued_at: '2030-01-02T03:04:05+00:00', attempts: 2, last_error: 'OSError: storage down' },
+  ] } });
+  render(<StorageFilesPanel />);
+  expect(await screen.findByRole('heading', { name: 'Files Waiting to Be Deleted' })).toBeInTheDocument();
+  expect(screen.getByText('address-proofs/a.pdf')).toBeInTheDocument();
+});
+
 describe('purging', () => {
   let fetchSpy;
 

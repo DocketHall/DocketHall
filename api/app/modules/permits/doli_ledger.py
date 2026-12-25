@@ -99,7 +99,8 @@ def normalize_ledger_config(raw: dict | None) -> dict:
 
 def _load_ledger_config(conn: Conn) -> dict:
     try:
-        row = conn.execute("SELECT ledger_config FROM permit_portal_settings WHERE id = 1").fetchone()
+        with conn.transaction():
+            row = conn.execute("SELECT ledger_config FROM permit_portal_settings WHERE id = 1").fetchone()
         return normalize_ledger_config(row["ledger_config"] if row else None)
     except Exception:
         logger.warning("Could not read the ledger settings; using the defaults", exc_info=True)

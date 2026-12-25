@@ -24,7 +24,7 @@ BACKUP_FORMAT = "dockethall-backup-v2"
 # Core table definitions in foreign-key dependency order.
 # (table_name, columns, jsonb_columns, has_serial_id)
 # Tables added by a migration, so a restore accepts an archive without them.
-_OPTIONAL_CORE_TABLES: set[str] = {"user_addresses", "address_verifications", "residency_settings"}
+_OPTIONAL_CORE_TABLES: set[str] = {"user_addresses", "address_verifications", "residency_settings", "storage_removals"}
 
 # Left out of an archive without accounts, and kept as they are when one is restored.
 _ACCOUNT_TABLES = {"users", "user_addresses", "address_verifications"}
@@ -247,6 +247,12 @@ _CORE_TABLES: list[BackupTable] = [
         ],
         set(),
         True,
+    ),
+    (
+        "storage_removals",
+        ["object_key", "queued_at", "attempts", "next_attempt_at", "last_error"],
+        set(),
+        False,
     ),
     (
         "schema_migrations",

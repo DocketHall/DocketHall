@@ -197,15 +197,24 @@ def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
     return out
 
 
-def _add_embedded_file_keys(storage_client, bucket: str, object_keys: list[str]) -> None:
-    """Files that are named in text, such as pictures in the city code, are found by their folder."""
+_NOT_LISTED = "Could not list the stored files in "
+
+
+def _add_embedded_file_keys(storage_client, bucket: str, object_keys: list[str]) -> list[str]:
+    """Files that are named in text, such as pictures in the city code, are found by their folder.
+
+    Returns a warning for each folder that could not be listed, as its files are then left out.
+    """
+    warnings: list[str] = []
     for folder in (f for m in get_all_registered_modules() if m.files.embedded for f in m.files.embedded.folders):
         try:
             for obj in storage_client.list_objects(bucket, prefix=tenant_object_key(folder), recursive=True):
                 if key := getattr(obj, "object_name", ""):
                     object_keys.append(key)
-        except Exception:
+        except Exception as exc:
             logger.warning("The files in %s could not be listed for the backup", folder, exc_info=True)
+            warnings.append(f"{_NOT_LISTED}{folder}: {exc}")
+    return warnings
 
 
 def _export_key_problem(key: str, current_slug: str) -> str | None:
@@ -232,12 +241,11 @@ def _write_stored_files(
 ) -> tuple[dict[str, str], list[str]]:
     """Copy the stored files in. Returns their SHA-256 sums and what could not be included."""
     file_checksums: dict[str, str] = {}
-    warnings: list[str] = []
     seen_keys: set[str] = set()
     current_slug = get_current_tenant_slug()
     storage_client = document_storage()
     bucket = document_bucket()
-    _add_embedded_file_keys(storage_client, bucket, object_keys)
+    warnings = _add_embedded_file_keys(storage_client, bucket, object_keys)
     for key in object_keys:
         if key in seen_keys:
             continue
@@ -351,8 +359,11 @@ def restore_problems(zip_path: str) -> list[str]:
                     f"{info.filename} is {info.file_size // mib} MB, over the "
                     f"{zip_reading.MAX_IMPORT_TABLE_JSON_BYTES // mib} MB limit for one table."
                 )
-    skipped = len(manifest.get("warnings") or [])
-    if skipped:
+    warnings = manifest.get("warnings") or []
+    unlisted = sum(1 for w in warnings if str(w).startswith(_NOT_LISTED))
+    if unlisted:
+        problems.append(f"{unlisted} folder(s) of stored files could not be listed, so their files may be missing; manifest.json names them.")
+    if skipped := len(warnings) - unlisted:
         problems.append(f"{skipped} stored file(s) could not be included; manifest.json lists them.")
     return problems
 

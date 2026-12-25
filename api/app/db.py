@@ -30,7 +30,7 @@ import psycopg
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
-from .rows import Conn, named_rows
+from .rows import Conn, Row, named_rows
 
 from .env import settings as env_settings
 from .tenant_state import get_current_tenant_schema
@@ -150,8 +150,27 @@ def conninfo() -> str:
     )
 
 
+class FailedTransactionError(RuntimeError):
+    """A database error was caught and the work went on, so the database could save none of it."""
+
+    def __init__(self) -> None:
+        super().__init__("Nothing was saved: an earlier database error was caught without a savepoint")
+
+
+class _Connection(psycopg.Connection[Row]):
+    """The pool's connection. A ``transaction()`` block that could not save raises, rather than ending quietly."""
+
+    @contextmanager
+    def transaction(self, savepoint_name: str | None = None, force_rollback: bool = False) -> Iterator[psycopg.Transaction]:
+        with super().transaction(savepoint_name, force_rollback) as tx:
+            yield tx
+            if not force_rollback and self.info.transaction_status == psycopg.pq.TransactionStatus.INERROR:
+                raise FailedTransactionError
+
+
 _raw_pool: ConnectionPool[Conn] = ConnectionPool(
     _pool_conninfo,
+    connection_class=_Connection,
     min_size=env_settings.db_pool_min_size,
     max_size=env_settings.db_pool_max_size,
     timeout=env_settings.db_pool_timeout,
@@ -181,6 +200,18 @@ def advisory_lock(lock_id: int) -> Iterator[bool]:
         yield bool(row and row[0])
 
 
+@contextmanager
+def separate_connection() -> Iterator[Conn]:
+    """A connection outside the pool, to the active city, for a note that must stay even if the caller's work is undone.
+
+    It connects each time, so it is only for what rarely happens.
+    """
+    schema = get_current_tenant_schema()
+    with Conn.connect(_pool_conninfo(), autocommit=True, connect_timeout=5, row_factory=named_rows) as conn:
+        conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
+        yield conn
+
+
 @dataclass
 class _Held:
     """A connection in use. A background job copies this record from the request that starts it, but has its own thread."""
@@ -201,6 +232,8 @@ def _end_transaction(conn: Conn, *, failed: bool) -> None:
             tx_status = conn.info.transaction_status
             if failed or tx_status == psycopg.pq.TransactionStatus.INERROR:
                 conn.rollback()
+                if not failed:
+                    raise FailedTransactionError  # it must not look like a save
             elif tx_status == psycopg.pq.TransactionStatus.INTRANS:
                 conn.commit()
     except Exception:

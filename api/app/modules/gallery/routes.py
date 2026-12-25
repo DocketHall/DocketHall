@@ -16,7 +16,6 @@
 """Photo Gallery module: albums, captions/credits, alt text, display schedules, likes, and slideshow."""
 from __future__ import annotations
 
-import logging
 from datetime import datetime, UTC
 import io
 import os
@@ -38,13 +37,11 @@ from ...images import detect_safe_image_type, strip_image_metadata
 from ...civic_time import CITY_TODAY_SQL
 from ...db import pool
 from ...slugs import slugify
-from ...storage import document_bucket, document_storage, staged_object
+from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
 from ...tenancy import tenant_object_key
 from ...paging import cut_page
 from ...rows import Conn, returned_row
 from .records import ALBUM_COLS, ALBUM_COLS_A, MAX_IMAGE_BYTES, PHOTO_COLS, SAFE_FILE_RE, album_dict, photo_dict
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
@@ -193,11 +190,7 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
         row = conn.execute("DELETE FROM photo_albums WHERE id = %s RETURNING title", (album_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Album not found")
-    for k in keys:
-        try:
-            document_storage().remove_object(document_bucket(), k)
-        except Exception:
-            logger.warning("Could not delete a stored photo", exc_info=True)
+    remove_storage_objects(keys)
     record_audit(user["username"], "gallery.album_deleted", "photo_albums", album_id, f"Deleted album '{row[0]}'")
     return {"deleted": True, "id": album_id}
 
@@ -387,10 +380,6 @@ def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery
             "UPDATE photo_albums SET cover_photo_id = NULL WHERE id = %s AND cover_photo_id = %s",
             (row["album_id"], photo_id),
         )
-    if row["object_key"]:
-        try:
-            document_storage().remove_object(document_bucket(), row["object_key"])
-        except Exception:
-            logger.warning("Could not delete a stored photo", exc_info=True)
+    remove_storage_objects([row["object_key"]])
     record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row['title']}'")
     return {"deleted": True, "id": photo_id}

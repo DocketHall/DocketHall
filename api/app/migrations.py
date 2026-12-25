@@ -287,6 +287,20 @@ MIGRATIONS: tuple[Migration, ...] = (
             CHECK (kind IN ('dispute', 'refund', 'refund_failed'));
         """,
     ),
+    Migration(
+        "0011",
+        "storage_removals",
+        # Files that could not be deleted when their records were, to be tried again (storage/removals.py).
+        """
+        CREATE TABLE storage_removals (
+            object_key      TEXT PRIMARY KEY,
+            queued_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+            attempts        INTEGER NOT NULL DEFAULT 0,
+            next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            last_error      TEXT NOT NULL DEFAULT ''
+        );
+        """,
+    ),
 )
 
 

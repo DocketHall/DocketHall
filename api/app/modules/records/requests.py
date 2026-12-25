@@ -15,7 +15,6 @@
 
 """Requests for public records: when one is due, who is told, and what its status allows."""
 from datetime import timedelta
-import logging
 import secrets
 import uuid
 
@@ -29,12 +28,10 @@ from ...db import pool
 from ...field_errors import field_error
 from ...rows import Conn, Row
 from ...sla import get_sla_target_days
-from ...storage import document_bucket, document_storage
+from ...storage import remove_storage_objects
 from .queries import change_request, delete_request_row, insert_request, lock_request, number_request
 from .documents import optional_iso_date
 from .models import FoiaRequestIn, FoiaRequestPatch
-
-logger = logging.getLogger(__name__)
 
 FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
 
@@ -137,9 +134,5 @@ def remove_request(req_id: int, user: dict) -> None:
         row = delete_request_row(conn, req_id)
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
-    if row["fulfillment_object_key"]:
-        try:
-            document_storage().remove_object(document_bucket(), row["fulfillment_object_key"])
-        except Exception:
-            logger.warning("Records notification or storage cleanup failed", exc_info=True)
+    remove_storage_objects([row["fulfillment_object_key"]])
     record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}")

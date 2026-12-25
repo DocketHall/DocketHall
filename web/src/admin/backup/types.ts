@@ -106,6 +106,15 @@ export interface StorageItem {
 export interface StorageListing {
   summary: StorageSummary;
   items: StorageItem[];
+  waiting_removals?: WaitingRemoval[];
+}
+
+/** A file that could not be deleted with its record, and is being tried again. */
+export interface WaitingRemoval {
+  key: string;
+  queued_at: string;
+  attempts: number;
+  last_error: string;
 }
 
 /** `POST /api/backup/storage/purge-orphans` when only counting. */
@@ -148,4 +157,5 @@ export interface RestoreResult {
   includes_users: boolean;
   row_counts: Record<string, number>;
   restored_files: number;
+  warnings?: string[];
 }
