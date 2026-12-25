@@ -15,7 +15,7 @@
       "count": 1
     }
   },
-  "src/modules/permits/MyPermitsPage.jsx": {
+  "src/modules/permits/MyPermitsPage.tsx": {
     "max-lines-per-function": {
       "count": 1
     }

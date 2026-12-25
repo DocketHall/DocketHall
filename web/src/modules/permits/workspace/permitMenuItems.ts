@@ -28,7 +28,7 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
   isManager?: boolean;
   askConfirm: (options: { title: string; message: string; promptLabel: string; confirmLabel: string; danger: boolean }) => Promise<unknown>;
   onUpdated: (permit: PermitDetail) => void;
-  onDeleted: (permit: PermitDetail) => void;
+  onDeleted?: (permit: PermitDetail) => void;
   showToast: ShowToast;
 }) {
   return [
@@ -100,7 +100,7 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
         try {
           await api(`/api/permits/${permit.id}`, { method: 'DELETE' });
           showToast(`Deleted ${permit.permit_number}`, 'ok');
-          onDeleted(permit);
+          onDeleted!(permit); // the entry is hidden without it
         } catch (err) {
           showToast((err as Error).message, 'error');
         }

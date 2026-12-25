@@ -33,8 +33,16 @@ import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { guardNavigation } from '../../core/unsavedChanges.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
+import type { Me, PermitDetail, PortalSettings } from './detailTypes.js';
 
-export function permitExpiryInfo(expiresAt) {
+interface MyPermitsPageProps {
+  modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
+  onNavigate: (to: string) => void;
+  initialId?: number | null;
+  me?: Me | null;
+}
+
+export function permitExpiryInfo(expiresAt: string | null | undefined) {
   if (!expiresAt) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -46,14 +54,14 @@ export function permitExpiryInfo(expiresAt) {
   return { label: `Expires ${expiresAt}`, cls: 'muted' };
 }
 
-export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId = null, me = null }) {
+export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId = null, me = null }: MyPermitsPageProps) {
   const keepRef = useKeepFocus();
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
-  const [permits, setPermits] = useState([]);
+  const [permits, setPermits] = useState<PermitDetail[]>([]);
   const pg = usePagination(permits, 25);
   const [selectedId, setSelectedId] = useState(initialId || null);
-  const [renewingId, setRenewingId] = useState(null);
+  const [renewingId, setRenewingId] = useState<number | null>(null);
   const [paymentInfo, setPaymentInfo] = useState({ instructions: '', url: '' });
   const showToast = useToast();
 
@@ -61,15 +69,16 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
     setSelectedId(initialId || null);
   }, [initialId]);
 
-  const openPermit = useCallback((id) => {
+  const openPermit = useCallback((id: number | null) => {
     setSelectedId(id || null);
     onNavigate?.(id ? `my-permits/${id}` : 'my-permits');
   }, [onNavigate]);
 
   const loadPermits = useCallback(async () => {
     const [list, cat] = await Promise.all([
-      fetchAllPages('/api/permits/mine', { firstPageBare: true }),
-      api('/api/permits/public/catalog').catch(() => ({ settings: {} })),
+      fetchAllPages<PermitDetail>('/api/permits/mine', { firstPageBare: true }),
+      api<{ settings?: Partial<PortalSettings> }>('/api/permits/public/catalog')
+        .catch((): { settings: Partial<PortalSettings> } => ({ settings: {} })),
     ]);
     setPermits(Array.isArray(list) ? list : []);
     setPaymentInfo({
@@ -245,7 +254,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                               onClick={async () => {
                                 setRenewingId(p.id);
                                 try {
-                                  const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
+                                  const renewed = await api<PermitDetail>(`/api/permits/${p.id}/renew`, { method: 'POST' });
                                   showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
                                   await loadPermits();
                                   openPermit(renewed.id);

@@ -24,13 +24,13 @@ import { pushAppUrl } from '../../core/useUrlTab.js';
 import type { PermitRecord } from './types.js';
 
 /** Shows an applicant what the city asked them to change, and lets them edit and send it back. */
-interface ApplicantChangesPanelProps {
+interface ApplicantChangesPanelProps<P> {
   permit: Pick<PermitRecord, 'id' | 'review_notes'>;
-  onUpdated: (permit: PermitRecord) => void;
+  onUpdated: (permit: P) => void;
   onOpenDocuments: () => void;
 }
 
-export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocuments }: ApplicantChangesPanelProps) {
+export default function ApplicantChangesPanel<P = PermitRecord>({ permit, onUpdated, onOpenDocuments }: ApplicantChangesPanelProps<P>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const showToast = useToast();
@@ -61,7 +61,7 @@ export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocumen
             setBusy(true);
             setError(null);
             try {
-              onUpdated(await api<PermitRecord>(`/api/permits/${permit.id}/resubmit`, { method: 'POST' }));
+              onUpdated(await api<P>(`/api/permits/${permit.id}/resubmit`, { method: 'POST' }));
               showToast('Sent back to the city for review', 'ok');
             } catch (err) {
               setError(err);
