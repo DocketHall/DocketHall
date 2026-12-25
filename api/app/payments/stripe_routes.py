@@ -316,6 +316,14 @@ def _settle_captured_payment(
     return "applied"
 
 
+def _is_held_for_staff(session_id: str) -> bool:
+    """Whether this payment was kept aside and has not been put on a bill since."""
+    with pool.connection() as conn:
+        return conn.execute(
+            "SELECT 1 FROM unapplied_payments WHERE session_id = %s AND resolution <> 'apply_to_bill'", (session_id,)
+        ).fetchone() is not None
+
+
 @router.post("/checkout", response_model=CheckoutOut, response_model_exclude_unset=True)
 def create_checkout_session(
     body: CheckoutIn,
@@ -382,14 +390,17 @@ def verify_checkout_session(body: VerifySessionIn):
     item_type = str(meta.get("item_type") or "")
     item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
     is_ours = payable_kind(item_type) is not None and item_id > 0
+    credited = False
     if paid and is_ours:
         raw_total = session.get("amount_total")
         if raw_total is None or int(raw_total) <= 0:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-        _settle_captured_payment(
+        outcome = _settle_captured_payment(
             item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}"
         )
-    return {"paid": paid and is_ours, "item_type": item_type, "item_id": item_id}
+        # "duplicate" says only that the webhook got here first, not what it could do with the money.
+        credited = outcome == "applied" or (outcome == "duplicate" and not _is_held_for_staff(sid))
+    return {"paid": paid and is_ours, "credited": credited, "item_type": item_type, "item_id": item_id}
 
 
 def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:

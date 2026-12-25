@@ -220,8 +220,30 @@ def test_payer_confirmation_records_a_payment_that_cannot_be_credited(admin_clie
     for _ in range(2):  # a reload must not fail or record it twice
         res = anon_client.post("/api/payments/verify-session", json={"session_id": session_id})
         assert res.status_code == 200, res.text
-        assert res.json()["paid"] is True
+        assert (res.json()["paid"], res.json()["credited"]) == (True, False)
     assert len(_held(admin_client, session_id)) == 1
+
+
+def test_the_payer_is_told_when_the_webhook_could_not_credit_their_payment(admin_client, anon_client, stripe_on, monkeypatch):
+    bill, owed = _create_bill(admin_client), _create_bill(admin_client)
+    admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"payment_status": "waived"})
+    session_id, _ = _send_webhook(anon_client, "bill", bill["id"], 10000)
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *_a, **_k: {
+        "payment_status": "paid", "currency": "usd", "amount_total": 10000,
+        "metadata": {"tenant_slug": "default", "item_type": "bill", "item_id": str(bill["id"])},
+    })
+
+    def confirmed():
+        res = anon_client.post("/api/payments/verify-session", json={"session_id": session_id})
+        assert res.status_code == 200, res.text
+        return res.json()["paid"], res.json()["credited"]
+
+    assert confirmed() == (True, False)
+    [held] = _held(admin_client, session_id)
+    res = admin_client.post(f"/api/payments/unapplied/{held['id']}/resolve",
+                            json={"action": "apply_to_bill", "reference_number": owed["reference_number"]})
+    assert res.status_code == 200, res.text
+    assert confirmed() == (True, True)
 
 
 def test_confirmation_after_the_webhook_recorded_a_partial_payment(admin_client, anon_client, stripe_on, monkeypatch):
@@ -232,7 +254,7 @@ def test_confirmation_after_the_webhook_recorded_a_partial_payment(admin_client,
         "metadata": {"tenant_slug": "default", "item_type": "bill", "item_id": str(bill["id"])},
     })
     res = anon_client.post("/api/payments/verify-session", json={"session_id": session_id})
-    assert (res.status_code, res.json()["paid"]) == (200, True)
+    assert (res.status_code, res.json()["paid"], res.json()["credited"]) == (200, True, True)
     assert _transactions(admin_client, bill["id"]) == [("payment", 4000)]
 
 

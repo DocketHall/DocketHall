@@ -168,6 +168,78 @@ def test_resaving_a_complaint_keeps_late_fees_and_hearing_adjustments(admin_clie
     assert _citation(complaint)[1] == 2500
 
 
+def _case_with_fine(admin_client, fine="50") -> tuple[str, str]:
+    """A case with a fine: its address for changes, and its number."""
+    case = ok(admin_client.post("/api/complaints", json={
+        "subject_property_address": "12 Elm St", "subject_person_name": "Vi Olator", "conduct_description": "Tall grass",
+        "complainant_name": "Pat Neighbor",
+    }))
+    url = f"/api/complaints/{case['id']}"
+    ok(admin_client.patch(url, json={"citation_amount": fine}))
+    return url, case["complaint_number"]
+
+
+def _billed(complaint: str) -> list[tuple[str, int]]:
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT payment_status, amount_due_cents FROM municipal_bills WHERE account_number = %s ORDER BY id", (complaint,)
+        ).fetchall()
+    return [tuple(r) for r in rows]
+
+
+def _fine_on(url: str) -> int | None:
+    return sql("SELECT citation_amount_cents FROM complaints WHERE id = %s", url.rsplit("/", 1)[1])[0]
+
+
+def test_a_case_is_not_saved_when_its_fine_cannot_be_billed(admin_client, monkeypatch):
+    url, complaint = _case_with_fine(admin_client)
+    saved = _fine_on(url)
+
+    def fail(*_args):
+        raise RuntimeError("lock timeout")
+
+    monkeypatch.setattr("app.modules.citations.bills.locked_citation_of_complaint", fail)
+    with pytest.raises(RuntimeError, match="lock timeout"):
+        admin_client.patch(url, json={"citation_amount": "75"})
+    assert _fine_on(url) == saved
+    assert _billed(complaint) == [("unpaid", 5000)]
+
+
+@pytest.mark.parametrize("cleared", ["", "0"])
+def test_clearing_a_fine_waives_its_unpaid_bill_and_a_new_fine_is_billed_again(admin_client, cleared):
+    url, complaint = _case_with_fine(admin_client)
+    ok(admin_client.patch(url, json={"citation_amount": "20"}))
+    assert _billed(complaint) == [("unpaid", 2000)]
+    ok(admin_client.patch(url, json={"citation_amount": cleared}))
+    assert _billed(complaint) == [("waived", 2000)]
+    ok(admin_client.patch(url, json={"citation_amount": "30"}))
+    assert _billed(complaint) == [("waived", 2000), ("unpaid", 3000)]
+
+
+@pytest.mark.parametrize("paid,status", [("10.00", "partly paid"), ("50.00", "paid")])
+@pytest.mark.parametrize("fine", ["", "20", "75"])
+def test_a_fine_with_money_on_its_bill_cannot_be_changed_from_the_case(admin_client, paid, status, fine):
+    url, complaint = _case_with_fine(admin_client)
+    saved = _fine_on(url)
+    bill_id = _citation(complaint)[0]
+    ok(admin_client.post(f"/api/payments/bills/{bill_id}/record-payment", json={"payment_amount": paid}))
+    res = admin_client.patch(url, json={"citation_amount": fine, "internal_notes": "Lowered"})
+    assert res.status_code == 409, res.text
+    assert f"is {status}, so the fine cannot be changed here" in res.text
+    assert _fine_on(url) == saved
+    assert [amount for _, amount in _billed(complaint)] == [5000]
+    # The same fine again changes nothing on the bill, so the rest of the case can still be saved.
+    ok(admin_client.patch(url, json={"citation_amount": "50", "internal_notes": "Visited"}))
+
+
+def test_a_fine_whose_bill_staff_waived_can_be_cleared_but_not_changed(admin_client):
+    url, complaint = _case_with_fine(admin_client)
+    ok(admin_client.patch(f"/api/payments/bills/{_citation(complaint)[0]}", json={"payment_status": "waived"}))
+    assert admin_client.patch(url, json={"citation_amount": "75"}).status_code == 409
+    ok(admin_client.patch(url, json={"citation_amount": ""}))
+    assert _billed(complaint) == [("waived", 5000)]
+
+
 def test_citation_receipt_is_not_a_utility_statement(monkeypatch):
     from app.payments import bill_pdfs as pdf
 

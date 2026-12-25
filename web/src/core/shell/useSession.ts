@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { api } from '../api.js';
 import { replaceUrl } from '../router.js';
+import { PAYMENT_NOT_APPLIED } from '../paymentMessages.js';
 
 // Confirm a Stripe payment once, whichever section the resident returns to.
 type Toast = (message: string, kind?: string) => unknown;
@@ -30,10 +31,13 @@ function usePaymentConfirmation(showToast: Toast) {
     if (params.get('payment') !== 'success' || !sid) return;
     api('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
       .then((res) => {
-        showToast(
-          res?.paid ? 'Payment received. Thank you!' : 'Your payment is still processing. This page will show it as paid once it clears.',
-          res?.paid ? 'ok' : 'info',
-        );
+        if (res?.paid && res.credited === false) showToast(PAYMENT_NOT_APPLIED, 'error');
+        else {
+          showToast(
+            res?.paid ? 'Payment received. Thank you!' : 'Your payment is still processing. This page will show it as paid once it clears.',
+            res?.paid ? 'ok' : 'info',
+          );
+        }
         window.dispatchEvent(new CustomEvent('dockethall:payment-verified', { detail: res }));
         const rest = new URLSearchParams(location.search);
         rest.delete('payment');

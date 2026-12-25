@@ -185,6 +185,15 @@ def _stripe_refund(session_id: str, booking_id: int, amount_cents: int) -> str:
         # A retry after a lost response must not refund twice.
         idempotency_key=f"spot-refund-{tenancy.get_current_tenant_slug() or 'default'}-{booking_id}",
     )
+    # Stripe can accept the request and still not send the money. A later failure arrives by webhook (payments/reversals.py).
+    if refund.get("status") in ("failed", "canceled"):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Stripe could not refund the card, so nothing was changed. "
+                "To free the spot, choose Cancel only, and repay the buyer another way."
+            ),
+        )
     return str(refund.get("id") or "")
 
 

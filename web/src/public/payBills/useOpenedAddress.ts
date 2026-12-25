@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { publicData, publicRequest } from '../../core/publicRequest.js';
 import { replaceUrl } from '../../core/router.js';
+import { PAYMENT_NOT_APPLIED } from '../../core/paymentMessages.js';
 
 /**
  * Loads the payment settings, confirms a return from the payment page, and opens the bill named in the address.
@@ -52,9 +53,12 @@ export function useOpenedAddress({ openNamedBill, setPayMsg, setPayErr }: {
           return r.json();
         })
         .then((res) => {
-          setPayMsg(res?.paid
-            ? 'Payment received. Thank you!'
-            : 'Your payment is still processing. Your balance will update once it clears.');
+          if (res?.paid && res.credited === false) setPayErr(PAYMENT_NOT_APPLIED);
+          else {
+            setPayMsg(res?.paid
+              ? 'Payment received. Thank you!'
+              : 'Your payment is still processing. Your balance will update once it clears.');
+          }
           const rest = new URLSearchParams(window.location.search);
           rest.delete('payment');
           rest.delete('session_id');

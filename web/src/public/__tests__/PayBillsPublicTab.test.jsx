@@ -163,6 +163,7 @@ describe('looking up and paying', () => {
   it.each([
     [{ body: { paid: true } }, 'Payment received. Thank you!', ''],
     [{ body: { paid: false } }, /still processing/, ''],
+    [{ body: { paid: true, credited: false } }, /could not be applied\. Do not pay again/, ''],
     [{ ok: false }, /could not confirm your payment yet/, '&payment=success&session_id=cs_1'],
   ])('reports the result of returning from checkout', async (response, message, kept) => {
     responses['/api/payments/verify-session'] = response;

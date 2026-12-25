@@ -41,6 +41,7 @@ Before you pay, select **Release these spots** or **Cancel this reservation**, i
 
 ## If something goes wrong
 
+- "The city has your money, but your payment could not be applied": the card was charged, but what you were paying for could no longer take it, for example because it was cancelled meanwhile. Do not pay again. Contact City Hall.
 - Your time ran out: what you typed is kept while the page stays open. Spots that are still free stay selected, so hold them again.
 - **Give me more time** is unavailable: spots can be held without payment for two hours at most.
 - "Enter an email address: paying later depends on a link that we email to you": add an email address.

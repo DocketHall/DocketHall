@@ -22,6 +22,17 @@ function Warning({ showToast }) {
   return <><SessionBanners headerHeight={0} {...session} /><main ref={mainRef} tabIndex={-1} /></>;
 }
 
+describe('returning from the payment page', () => {
+  it('says when the city has the money but could not apply it', async () => {
+    window.history.replaceState(null, '', '/app?payment=success&session_id=cs_1');
+    mockApi.mockResolvedValue({ paid: true, credited: false });
+    const showToast = vi.fn();
+    render(<Warning showToast={showToast} />);
+    await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringContaining('could not be applied'), 'error'));
+    window.history.replaceState(null, '', '/');
+  });
+});
+
 describe('the session warning', () => {
   it('goes away when more time is given', async () => {
     mockApi.mockResolvedValue({ session_expires_at: inMinutes(480) });

@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""Online payments that Stripe reports as disputed, or as refunded outside DocketHall.
+"""Online payments that Stripe reports as disputed or refunded outside DocketHall, and refunds that failed.
 
 They are listed for staff. Nothing is reversed by itself: a dispute may be won, and only staff know whether a bill is
 owed again or a permit still stands.
@@ -101,7 +101,10 @@ def _refund_settles_held_payment(conn: Conn, session_id: str, refund: dict) -> b
 
 
 def _flag(conn: Conn, kind: str, session: dict, stripe_id: str, amount_cents: int, currency: str, reason: str) -> None:
-    """List a reversal for staff, once however often Stripe reports it."""
+    """List a reversal for staff, once however often Stripe reports it.
+
+    A refund listed earlier that has since failed is listed again as failed.
+    """
     item_type, item_id = _credited_item(conn, session)
     payable = payable_kind(item_type)
     item = payable.describe(conn, item_id) if payable else None
@@ -109,28 +112,35 @@ def _flag(conn: Conn, kind: str, session: dict, stripe_id: str, amount_cents: in
     added = conn.execute(
         "INSERT INTO payment_reversals "
         "(stripe_id, kind, session_id, item_type, item_id, bill_type, reference_number, amount_cents, currency, reason) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (stripe_id) DO NOTHING RETURNING id",
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (stripe_id) DO UPDATE "
+        "SET kind = EXCLUDED.kind, reason = EXCLUDED.reason, status = 'open', created_at = now() "
+        "WHERE EXCLUDED.kind = 'refund_failed' AND payment_reversals.kind <> 'refund_failed' RETURNING id",
         (
             stripe_id, kind, session["id"], item_type, item_id, bill["bill_type"] if bill else "",
             item.reference if item else "", amount_cents, currency, reason,
         ),
     ).fetchone()
     if added:
-        what = "disputed with the card company" if kind == "dispute" else "refunded in Stripe"
+        what = {"dispute": "disputed with the card company", "refund": "refunded in Stripe", "refund_failed": "refund failed"}[kind]
         record_audit(
             "stripe", f"payment.{kind}_reported", item_type, str(item_id),
             f"${amount_cents / 100:.2f} {what} ({stripe_id})", conn=conn,
         )
 
 
+# A canceled refund arrives as an update. Older Stripe API versions name it after the charge.
+_REFUND_EVENTS = ("refund.failed", "refund.updated", "charge.refund.updated")
+
+
 def record_reversals(event_type: str, obj: dict, secret_key: str) -> None:
-    """Flag the payment that a verified ``charge.dispute.created`` or ``charge.refunded`` event is about, and ignore others.
+    """Flag the payment that a verified dispute, refund or failed refund event is about, and ignore others.
 
     The event does not say what was paid for, so Stripe is asked. If it cannot answer, the error makes Stripe send the
     event again later.
     """
     payment_intent = str(obj.get("payment_intent") or "")
-    if event_type not in ("charge.dispute.created", "charge.refunded") or not _PAYMENT_INTENT_RE.fullmatch(payment_intent):
+    failed = event_type in _REFUND_EVENTS and obj.get("status") in ("failed", "canceled")
+    if not (failed or event_type in ("charge.dispute.created", "charge.refunded")) or not _PAYMENT_INTENT_RE.fullmatch(payment_intent):
         return
     session = _checkout_session(payment_intent, secret_key)
     if not session:
@@ -141,6 +151,15 @@ def record_reversals(event_type: str, obj: dict, secret_key: str) -> None:
             _flag(
                 conn, "dispute", session, str(obj["id"]), int(obj.get("amount") or 0), str(obj.get("currency") or ""),
                 str(obj.get("reason") or "").replace("_", " "),
+            )
+        return
+    if failed:
+        # Refunds started here count too: DocketHall recorded those as given back.
+        why = str(obj.get("failure_reason") or obj.get("status") or "").replace("_", " ")
+        with pool.connection() as conn, conn.transaction():
+            _flag(
+                conn, "refund_failed", session, str(obj["id"]), int(obj.get("amount") or 0),
+                str(obj.get("currency") or ""), why,
             )
         return
     refunds = _refunds_made_in_stripe(payment_intent, secret_key)
@@ -155,7 +174,7 @@ def record_reversals(event_type: str, obj: dict, secret_key: str) -> None:
 
 @router.get("/reversals", response_model=list[PaymentReversalOut], response_model_exclude_unset=True)
 def list_payment_reversals(user: dict = Depends(require_billing_staff)):
-    """Disputed payments and refunds made in Stripe that staff have not dealt with yet."""
+    """Disputes, refunds made in Stripe and failed refunds that staff have not dealt with yet."""
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT id, stripe_id, kind, item_type, item_id, bill_type, reference_number, amount_cents, currency, reason, created_at "

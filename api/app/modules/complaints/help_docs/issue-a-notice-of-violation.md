@@ -33,15 +33,17 @@ A complaint exists. Have the date of the violation, what the city saw, what must
 
 - The case becomes **Notice of Violation**. Staff chosen for this notice type are emailed. The person who complained is not told by this step, but is emailed about later status changes made with **Save Case**.
 - The notice details and required action appear in the public log book. The observed violation is printed on the notice but not shown there.
-- Saving a fine creates or updates a citation bill, found under [citation billing](/app/citations-manage). A new bill is made out to the person named on the case. Check that it is there.
+- Saving a fine creates or updates a citation bill, found under [citation billing](/app/citations-manage). A new bill is made out to the person named on the case. Check that it is there. If the bill cannot be made, the case is not saved.
+- A changed fine changes the bill while nothing has been paid on it. Clearing the fine, or entering 0, waives that bill. Once a bill is partly paid, paid, waived by staff or refunded, a different fine is refused.
 - The printed notice names the city, who hears appeals, the last day to ask for a hearing and how to ask. The last day is counted from the day the notice was issued. Set these terms in [**311 & Code Preferences**](/app/preferences-complaints). A notice keeps the number of days it was issued with.
 
 ## How to undo it
 
-There is no button to withdraw a notice. You can change the **Status** and **Enforcement Stage** and explain in **Final Resolution**, but the notice details stay on the record. Clearing the fine field does not cancel the bill; change the citation bill itself.
+There is no button to withdraw a notice. You can change the **Status** and **Enforcement Stage** and explain in **Final Resolution**, but the notice details stay on the record.
 
 ## If something goes wrong
 
+- "so the fine cannot be changed here": refund or adjust the bill in the [**Citations Ledger**](/app/citations-manage), or ask someone who manages citations to do it. Then save the case.
 - **NOV / Citation PDF** is missing: the notice is not issued yet, or it was issued before the app asked what the city saw. For an older notice, fill in **Observed Violation (printed on the notice)** on the case and select **Save Case**.
 - What the notice says is wrong: issue a new notice. The days to ask for a hearing then start again.
 - "The violation cannot be in the future" or "Compliance deadline cannot be in the past": correct the date.

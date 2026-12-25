@@ -63,7 +63,7 @@ export default function StripeSecretFields({ stripe }: { stripe: StripeSettings 
           <label htmlFor="stripe-webhook-url">Webhook Endpoint URL (for Stripe Dashboard)</label>
           <input id="stripe-webhook-url" readOnly aria-describedby="stripe-webhook-events" value={`${window.location.origin}/api/payments/webhook`} />
           <small id="stripe-webhook-events" className="muted">
-            Events to send: checkout.session.completed, checkout.session.async_payment_succeeded, charge.dispute.created, charge.refunded
+            Events to send: checkout.session.completed, checkout.session.async_payment_succeeded, charge.dispute.created, charge.refunded, refund.failed, refund.updated
           </small>
         </div>
       </div>

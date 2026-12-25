@@ -203,6 +203,7 @@ class CheckoutOut(PublicAnswer):
 
 class VerifySessionOut(PublicAnswer):
     paid: bool
+    credited: bool
     item_type: str | None
     item_id: int
 
