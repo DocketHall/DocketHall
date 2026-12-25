@@ -18,6 +18,7 @@
 
 import pytest
 
+from tests.support.payments import sql
 from tests.support.platform import another_city
 
 
@@ -52,6 +53,15 @@ def test_only_a_name_directly_under_the_shared_address_finds_a_city(api_client, 
             assert resolve_tenant_for_request(host) != city, host
         monkeypatch.setenv("TENANT_BASE_DOMAIN", "")
         assert resolve_tenant_for_request("oakridge.cities.example.com") != city
+
+
+@pytest.mark.parametrize(("status", "answers"), [("active", True), ("suspended", False)])
+def test_a_citys_own_domain_answers_only_while_the_city_is_active(api_client, monkeypatch, status, answers):
+    from app.tenancy import resolve_tenant_for_request
+
+    with another_city(monkeypatch) as city:
+        sql("UPDATE public.platform_tenants SET custom_domain = 'oakridge.example.gov', status = %s WHERE slug = 'oakridge'", status)
+        assert (resolve_tenant_for_request("oakridge.example.gov") == city) is answers
 
 
 def test_the_city_header_counts_only_when_the_server_allows_it(api_client, monkeypatch):
