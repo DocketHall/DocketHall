@@ -293,16 +293,18 @@ class _TenantAwarePool:
                 exc_occurred = True
                 raise
             finally:
-                _end_transaction(conn, failed=exc_occurred)
-                if schema != "public":
-                    try:
-                        conn.execute("SET search_path TO public")
-                        if not conn.autocommit:
-                            conn.commit()
-                    except Exception:
-                        logger.warning("Failed resetting tenant search_path; closing connection", exc_info=True)
-                        with suppress(Exception):
-                            conn.close()
+                try:
+                    _end_transaction(conn, failed=exc_occurred)
+                finally:  # also when the work is refused, as the connection goes back to the pool
+                    if schema != "public" and not conn.closed:
+                        try:
+                            conn.execute("SET search_path TO public")
+                            if not conn.autocommit:
+                                conn.commit()
+                        except Exception:
+                            logger.warning("Failed resetting tenant search_path; closing connection", exc_info=True)
+                            with suppress(Exception):
+                                conn.close()
 
     def get_stats(self) -> dict[str, int]:
         return _raw_pool.get_stats()
