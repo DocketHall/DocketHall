@@ -151,7 +151,7 @@ class EmailTests(unittest.TestCase):
                 )
 
     def test_delimiter_and_quote_emails_rejected_consistently(self):
-        from app.sign_in import routes as auth_routes
+        from app.sign_in import registration
         from app import subscriptions
         from app.integrations.email_lists import parse_and_validate_email_list
         from app.modules.communications.blog.rules import validate_comment_input
@@ -179,8 +179,8 @@ class EmailTests(unittest.TestCase):
                 )
             self.assertEqual(c3.exception.status_code, 400)
             with self.assertRaises(HTTPException) as c4:
-                auth_routes.register(
-                    auth_routes.RegisterIn(first_name="Pat", username="validuser", password="password123", email=bad),
+                registration.register(
+                    registration.RegisterIn(first_name="Pat", username="validuser", password="password123", email=bad),
                     Response(),
                 )
             self.assertEqual(c4.exception.status_code, 400)

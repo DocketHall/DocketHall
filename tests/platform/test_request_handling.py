@@ -190,7 +190,7 @@ class RequestHandlingTests(unittest.TestCase):
             WorkOrderIn(description="fix", latitude=99.0)
 
     def test_bounded_models_and_email_validation(self):
-        from app.sign_in.routes import DemoLoginIn
+        from app.sign_in.session_routes import DemoLoginIn
         from app.backup.offsite import BackupPolicyIn
         from app.modules.reservations.models import PublicReservationIn
         from app.modules.codification.url_discovery import DiscoverUrlsIn

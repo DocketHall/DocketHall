@@ -28,7 +28,7 @@ from app.auth import (
     passwords as auth_passwords,
     two_factor as auth_two_factor,
 )
-from app.sign_in import routes as auth_routes
+from app.sign_in import attempts, session_routes
 from fastapi import HTTPException
 from tests.support.rows import row
 
@@ -142,10 +142,11 @@ class TwoFactorTests(unittest.TestCase):
             yield conn_missing
 
         with (
-            patch.object(auth_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_missing)})()),
+            patch.object(session_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_missing)})()),
+            patch.object(attempts, "pool", type("_P", (), {"connection": staticmethod(_ctx_missing)})()),
             self.assertRaises(HTTPException) as ctx_req,
         ):
-            auth_routes.reauthenticate_session(auth_routes.ReauthIn(password="CorrectHorse1!"), req, resp, user)
+            session_routes.reauthenticate_session(session_routes.ReauthIn(password="CorrectHorse1!"), req, resp, user)
         self.assertEqual(ctx_req.exception.status_code, 401)
         self.assertEqual((ctx_req.exception.headers or {}).get("X-TOTP-Required"), "true")
 
@@ -157,11 +158,12 @@ class TwoFactorTests(unittest.TestCase):
             yield conn_ok
 
         with (
-            patch.object(auth_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_ok)})()),
-            patch.object(auth_routes, "verify_totp_step", return_value=999999),
+            patch.object(session_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_ok)})()),
+            patch.object(attempts, "pool", type("_P", (), {"connection": staticmethod(_ctx_ok)})()),
+            patch.object(attempts, "verify_totp_step", return_value=999999),
             patch("app.audit.record_audit"),
         ):
-            res = auth_routes.reauthenticate_session(auth_routes.ReauthIn(password="CorrectHorse1!", totp_code="123456"), req, resp, user)
+            res = session_routes.reauthenticate_session(session_routes.ReauthIn(password="CorrectHorse1!", totp_code="123456"), req, resp, user)
         self.assertTrue(res["reauthenticated"])
         self.assertTrue(any("totp_last_step" in q for q, _ in conn_ok.executed))
         self.assertTrue(any("reauthenticated_at" in q for q, _ in conn_ok.executed))

@@ -132,16 +132,16 @@ def test_a_password_reset_link_does_nothing_after_thirty_minutes(reset_link):
 
 def test_a_reset_link_that_expires_while_it_is_used_is_refused(reset_link, monkeypatch):
     """Hashing the new password is slow, so the link is checked again afterwards."""
-    from app.sign_in import routes
+    from app.sign_in import password_routes
 
     user, token = reset_link
-    hash_password = routes.hash_password
+    hash_password = password_routes.hash_password
 
     def slowly(password):
         let_pass("password_reset_tokens", user["id"], 31 * MINUTE)
         return hash_password(password)
 
-    monkeypatch.setattr(routes, "hash_password", slowly)
+    monkeypatch.setattr(password_routes, "hash_password", slowly)
     assert use_reset(token).status_code == 400
     sign_in(user["username"], PASSWORD)
 
