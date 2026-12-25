@@ -58,6 +58,5 @@ export function changedSettings(before: BrandingForm | null, after: BrandingForm
   const textKeys: string[] = TEXT_KEYS;
   // The text settings are the ones that hold strings.
   const trimmed = Object.entries(after).map(([key, value]) => [key, textKeys.includes(key) ? (value as string).trim() : value]);
-  // changedFields reads `original?.[key]`, so null is handled; its JSDoc-less signature does not say so.
-  return changedFields(Object.fromEntries(trimmed), before as BrandingForm);
+  return changedFields(Object.fromEntries(trimmed), before);
 }

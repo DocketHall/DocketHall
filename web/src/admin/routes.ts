@@ -33,7 +33,7 @@ const SlaEscalationPage = React.lazy(() => import('./deadlines/SlaEscalationPage
 const LateFeesPage = React.lazy(() => import('./lateFees/LateFeesPage.jsx'));
 const PdfAccessibilityPage = React.lazy(() => import('./pdfAccessibility/PdfAccessibilityPage.jsx'));
 
-/** What the shell hands `findAdminPage`: its route context (core/CoreShell.jsx). */
+/** What the shell hands `findAdminPage`: its route context (core/CoreShell.tsx). */
 interface AdminRouteContext {
   me: UserPayload & { can_manage_infra?: boolean };
   isAdmin?: boolean;

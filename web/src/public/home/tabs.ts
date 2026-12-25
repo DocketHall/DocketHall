@@ -27,7 +27,7 @@ export const findTab = (tabId: string) => PUBLIC_TABS.find((t) => t.id === tabId
 /** The address of a public page, or of one thing on it. */
 export function publicPath(tabId: string, slug = '') {
   if (tabId === 'overview') return '/';
-  // Any other page is supplied by a module's PublicPage.jsx and lives under /services/.
+  // Any other page is supplied by a module's PublicPage.tsx and lives under /services/.
   const base = findTab(tabId) || Object.hasOwn(SHARED_PAGES, tabId) ? `/${tabId}` : `/services/${tabId}`;
   return slug ? `${base}/${encodeURIComponent(slug)}` : base;
 }

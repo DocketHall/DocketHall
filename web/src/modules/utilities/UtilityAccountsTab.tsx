@@ -95,7 +95,6 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
   return (
     <div className="stack-lg">
       <PageHeader
-        headingRef={undefined}
         title="Accounts & Transfers"
         subtitle="Manage customer accounts tied to water meters and parcels, approve new resident applications, and transfer meters when properties change hands."
         actions={(

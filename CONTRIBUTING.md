@@ -41,7 +41,7 @@ Browser tests are in `e2e/`. Specs numbered 20 to 29 each finish a staff task; t
 
 ## Naming and code rules
 
-- The web app is moving to TypeScript: see [docs/TYPESCRIPT.md](docs/TYPESCRIPT.md). Write new web files as `.ts` or `.tsx`.
+- The web app is written in TypeScript: see [docs/TYPESCRIPT.md](docs/TYPESCRIPT.md). Write web files as `.ts` or `.tsx`; only tests may be JavaScript.
 
 - Name files for their subject, not `helpers`, `utils`, `mod` or `X_and_Y`. Name a test for the behavior, never for a review or ticket.
 - No star imports, and no imports of another feature's private (`_name`) functions.

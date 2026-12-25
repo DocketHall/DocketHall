@@ -28,8 +28,6 @@ import type { RefObject } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, AgendaDoc, AgendaItem, UpdateAgenda } from '../types.js';
 
-// PdfComplianceButton is still JavaScript, where the default of `me` makes null look like its only value.
-
 interface DocumentRowProps {
   me?: UserPayload | null;
   agenda: Agenda;
@@ -192,7 +190,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           </select>
         )}
         <a className="btn sm" aria-label={`View PDF: ${d.title} (opens in new tab)`} href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF<span className="sr-only"> (opens in new tab)</span></a>
-        <PdfComplianceButton me={me as null | undefined} style={undefined} url={`/api/agendas/${agenda.id}/documents/${d.id}/compliance`} title={d.title || d.filename} label="Check PDF" />
+        <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/documents/${d.id}/compliance`} title={d.title || d.filename} label="Check PDF" />
         {d.doc_type !== 'PDF' && (
           <a className="btn sm" aria-label={`Original: ${d.title} (opens in new tab)`} href={`/api/agendas/${agenda.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">Original<span className="sr-only"> (opens in new tab)</span></a>
         )}

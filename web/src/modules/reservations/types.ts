@@ -63,7 +63,7 @@ export interface RentalCard {
 
 export type RentalPage = ComponentType<{ me?: Visitor; slug: string; stripeEnabled: boolean; paymentChecks: number }>;
 
-/** What a module adds to the Reservations & Rentals page, the default export of src/modules/<module id>/reserve.jsx. */
+/** What a module adds to the Reservations & Rentals page, the default export of src/modules/<module id>/reserve.tsx. */
 export interface ModuleRental {
   heading: string;
   url: string;
