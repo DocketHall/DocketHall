@@ -5,6 +5,77 @@
    "date": "2026-12-24",
    "answers": 2210,
    "note": "Given to AI agents by hand, before rounds were saved here. That count includes the examples of exam.js."
+  },
+  {
+   "judge": "Claude Opus 5.6",
+   "date": "2026-12-25",
+   "answers": 22,
+   "exam": [
+    {
+     "batch": "batch1",
+     "criterion": "1.1.1",
+     "faulty": 2,
+     "missed": [],
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch1",
+     "criterion": "1.3.1",
+     "faulty": 1,
+     "missed": [],
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch1",
+     "criterion": "1.3.3",
+     "faulty": 1,
+     "missed": [],
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch1",
+     "criterion": "1.4.5",
+     "faulty": 1,
+     "missed": [],
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch1",
+     "criterion": "2.4.2",
+     "faulty": 1,
+     "missed": [],
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch1",
+     "criterion": "2.4.4",
+     "faulty": 1,
+     "missed": [],
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch1",
+     "criterion": "2.4.6",
+     "faulty": 2,
+     "missed": [],
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch1",
+     "criterion": "3.3.3",
+     "faulty": 1,
+     "missed": [],
+     "good_refused": [],
+     "counts": true
+    }
+   ]
   }
  ]
 }
