@@ -26,7 +26,7 @@ import { ApiError, formatApiError, validationError } from '../../core/http.js';
 import { publicRequest } from '../../core/publicRequest.js';
 import type { BillPayload } from '../../core/types.js';
 
-/** A citation, as `/api/payments/public/bills` answers. */
+/** A citation, as the public bill lookup answers. */
 type Citation = BillPayload & { description?: string };
 
 /** What the person says, by the name of its field. */
