@@ -58,9 +58,9 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says \"Attendance & Roll Call\" as plain text, says \"MEETING MINUTES (APPROVED)\" and the council name are headings, and gives Official Clerk Attestation level 3 instead of 2; Preview and Safari read the headings right.",
-    "1.3.2": "Chrome runs separate lines together and says the page footer before the QR code.",
-    "4.1.2": "Chrome makes the plain web address a link; the file has no links."
+    "1.3.1": "Chrome says 'Attendance & Roll Call' as plain text inside a paragraph, says the plain lines 'MEETING MINUTES (APPROVED)' and 'Exampleville — City Council' are level 3 headings, and gives 'Official Clerk Attestation' level 3 instead of 2; Preview and Safari say these right.",
+    "1.3.2": "Chrome says the page footer 'Page 1 of 1' before the QR code picture.",
+    "4.1.2": "Chrome makes a link of the printed web address, which is plain text in the file."
    }
   },
   "6dce7a4c697ebd37": {
@@ -179,9 +179,9 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Preview says \"level 1\" for every contents link, though 1.1 to 1.7 are nested one level down in the tags.",
-    "1.3.2": "Chrome says the page 4 bullet after the list text and says page footers before the pictures on pages 4, 5 and 9; in Safari the second list on page 4 is said only as \"content list\" because the recording did not go into it.",
-    "4.1.2": "Chrome also makes a link of the plain-text web address on page 3, and says both links there are headings."
+    "1.3.1": "Chrome guesses headings: it gives wrong levels and calls plain text, table captions, links and some page footers headings. On page 4 it runs the paragraph and both lists together as one heading, with the bullet said afterward. Chrome does not say the column or row header with a cell when moving through tables, only its position. Preview and Safari say every contents link is level 1, though the list is nested.",
+    "1.3.2": "Chrome says the bullet on page 4 after the list text, and says the page footer before the picture on pages 4, 5 and 9.",
+    "4.1.2": "Chrome also makes a link of the plain web address on page 3, and calls both links there headings."
    }
   },
   "606ac7a56d30482c": {
@@ -300,8 +300,8 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says \"Exampleville — City Council\" and \"Lake Street variance.\" are headings, and says the list of attachments as one run of text, not a list.",
-    "1.3.2": "Chrome says the seven bullets together after the list text, apart from their items."
+    "1.3.1": "Chrome says Exampleville — City Council and Lake Street variance. are headings, and does not say the attachments are a list; Preview and Safari say these right.",
+    "1.3.2": "Chrome says the seven bullets together after the text of the seven items."
    }
   },
   "82609f7ee5947dc5": {
@@ -465,10 +465,7 @@
     "3.1.2": {
      "pass": true
     }
-   }
-  },
-  "319c7a17eea979f3": {
-   "sample": "attachment_docx_not_shown.pdf",
+   },
    "voiceover": {
     "1.3.1": {
      "pass": true
@@ -829,7 +826,7 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Preview's next-table key stops at the first table, though the read-through reaches the second and says its headers."
+    "1.3.1": "Preview's next-table key did not reach the second table, though the read-through did."
    }
   },
   "be44321efe898b4c": {
@@ -890,8 +887,8 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome does not say the column or row header with a table cell, says the letterhead \"City of Oakridge\" is a heading, and gives wrong heading levels (the level 1 title as level 2, the level 2 heading as level 3).",
-    "4.1.2": "Chrome makes a link of the plain-text email address; the file has no links."
+    "1.3.1": "Chrome says the city name is a heading, and says the level 1 title is level 2 and the level 2 heading is level 3. Chrome does not say the column or row header with a cell when moving through tables, only its position.",
+    "4.1.2": "Chrome makes a link of the plain email address, which is not a link in the file."
    }
   },
   "e25f5862ee7aa7f4": {
@@ -1068,9 +1065,8 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome gives wrong heading levels and says the headings Sec. 101.1.1 and Sec. 102 as plain text, and does not say the column header with a cell. Chrome does not say the outer list or the innermost list is a list. Preview and Safari say \"level 1\" for every table of contents entry, though the tags nest them.",
-    "1.3.2": "Safari's read-through goes from \"a. First case.\" to the table without saying \"b. Second case.\", \"(1) Detail.\" and its continuation; Preview and Chrome say them in order.",
-    "4.1.2": "Chrome makes a link of the plain-text web address on page 2, which is not a link in the file."
+    "1.3.1": "Chrome gives wrong heading levels, says Sec. 101.1.1 and Sec. 102 as plain text, leaves item 1 out of the list, and does not say column headers with cells; Preview and Safari say these right.",
+    "4.1.2": "Chrome also makes a link of the plain web address on page 2."
    }
   },
   "bfaec5289ca44196": {
@@ -1131,11 +1127,11 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome finds no headings and no lists and says all the text as one run; Preview and Safari say them right.",
-    "1.3.2": "Chrome's first read-through could not get into the page; its second try said the text in order as one run."
+    "1.3.1": "Chrome says no headings or lists and runs all the text together as one item; Preview and Safari say them.",
+    "1.3.2": "Chrome's first try reached only an empty frame; its second try reached the text, in order."
    }
   },
-  "85ebc4529419a323": {
+  "bc3e05415c2f500f": {
    "sample": "compliance_certificate.pdf",
    "judge": {
     "1.1.1": {
@@ -1193,12 +1189,12 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome does not say the column or row header with a table cell, says the letterhead name and address are headings, and says \"Official Verification\" is level 3, not 2.",
-    "1.3.2": "Chrome says the page footer before the QR code.",
-    "4.1.2": "Chrome makes a link of the plain-text verification address; the file has no links."
+    "1.3.1": "Chrome says the city name and address are headings, and says the level 2 heading \"Official Verification\" is level 3. Chrome does not say the column or row header with a cell when moving through tables, only its position.",
+    "1.3.2": "Chrome says the page footer before the QR code picture.",
+    "4.1.2": "Chrome makes a link of the plain verification web address, which is not a link in the file."
    }
   },
-  "bf01f8c399a8225f": {
+  "a119029448d0798c": {
    "sample": "compliance_certificate_without_passing.pdf",
    "judge": {
     "1.1.1": {
@@ -1314,7 +1310,7 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Preview's next-table key stops at the first table, though the read-through reaches the second and says its headers."
+    "1.3.1": "Preview's next-table key did not reach the second table, though the read-through did."
    }
   },
   "abee3defa731560a": {
@@ -1607,7 +1603,7 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome does not say the column or row header with a table cell, and says the letterhead name and address are headings."
+    "1.3.1": "Chrome says the city name and address are headings. Chrome does not say the column or row header with a cell when moving through tables, only its position."
    }
   },
   "aeeaad37745a498b": {
@@ -1668,9 +1664,9 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says the city name and address are headings, gives Official Verification level 3 instead of 2, does not join row names to values in moves down a column, and does not announce lists; Preview and Safari read these right.",
-    "1.3.2": "Chrome says each bullet after its text, and the page footer before the QR code.",
-    "4.1.2": "Chrome makes the plain web address a link; the file has no links."
+    "1.3.1": "Chrome says the letterhead lines 'City of Oakridge' and the address are headings, gives 'Official Verification' level 3 instead of 2, does not say the lists are lists, and says the table caption as text before the table; Preview and Safari say these right.",
+    "1.3.2": "Chrome says each bullet after its list item, and the page footer before the QR code picture; Preview and Safari keep the order.",
+    "4.1.2": "Chrome makes a link of the printed web address, which is plain text in the file."
    }
   },
   "018b64d1b05bde13": {
@@ -1963,8 +1959,7 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome says \"CITY OF OAKRIDGE\", the meeting date and the signature labels are headings, and splits the level 1 heading into a level 2 and a level 3.",
-    "1.3.2": "Chrome runs the two signature labels together as \"Mayor Attest: City Clerk\"."
+    "1.3.1": "Chrome guesses headings: it says CITY OF OAKRIDGE, the meeting date and the signature labels are level 5 headings, and splits the one level 1 heading into a level 2 and a level 3."
    }
   },
   "258e3254733f1645": {
@@ -2141,8 +2136,8 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome guesses headings: it says \"Municipal Utility Billing\" and \"Customer:\" are headings, and gives Utility Statement level 3 and the remittance stub level 3 in place of levels 1 and 2. Chrome does not say the column header with a cell.",
-    "4.1.2": "Chrome makes a link of the plain-text email address, which is not a link in the file."
+    "1.3.1": "Chrome gives wrong heading levels, says Municipal Utility Billing and Customer: are headings, and does not say column headers with cells; Preview and Safari say these right.",
+    "4.1.2": "Chrome makes a link of the plain email address; the file has no links."
    }
   },
   "5d352f73e72c04b5": {
@@ -2203,7 +2198,7 @@
     }
    },
    "viewer_limits": {
-    "1.3.1": "Chrome does not say the column or row header with a table cell, says \"City Utilities\" is a heading, and gives wrong levels for \"Utility Statement\" (3, not 1) and the remittance stub heading (3, not 2)."
+    "1.3.1": "Chrome says \"City Utilities\" is a heading, and says the level 1 title and the level 2 payment stub heading are level 3. Chrome does not say the column or row header with a cell when moving through tables, only its position."
    }
   },
   "4c0492f133a1632d": {

@@ -34,8 +34,8 @@
 [next] heading level 2 Official Verification
 [next] Compliance Certificate CMP-2026-0001 — 1 Main St
 [next] Authorized Official:
-[next] Verify: https://oakridge.example.gov/api/permits/public/verify?code=a74ca0af7c7c4dc7adad85d7399051b7
-[next] QR code: verify Compliance Certificate CMP-2026-0001 — 1 Main St at https://oakridge.example.gov/api/permits/public/verify?code=a74ca0af7c7c4dc7adad85d7399051b7 image
+[next] Verify: https://oakridge.example.gov/api/permits/public/verify?code=e7bd9fad91b447c182bbe0afd26fa0bf
+[next] QR code to verify this certificate online image
 [next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
 === title: window chooser ===
 [open] Preview compliance underscore certificate underscore without underscore passing.pdf – 1 page window document group has keyboard focus
@@ -46,8 +46,8 @@
 [rotor] Heading menu / On item 1: Certificate of Compliance — RENTAL HOUSING
 [adown] 2: Official Verification
 [aright] Link menu / No items in Link menu
-[aright] Image menu / On item QR code: verify Compliance Certificate CMP-2026-0001 — 1 Main St at https://oakridge.example.gov/api/permits/public/verify?code=a74ca0af7c7c4dc7adad85d7399051b7
-[adown] QR code: verify Compliance Certificate CMP-2026-0001 — 1 Main St at https://oakridge.example.gov/api/permits/public/verify?code=a74ca0af7c7c4dc7adad85d7399051b7
+[aright] Image menu / On item QR code to verify this certificate online
+[adown] QR code to verify this certificate online
 [aright] Table menu / On item on page 0
 [adown] on page 0
 [aright] Text Field menu / No items in Text Field menu
@@ -56,48 +56,6 @@
 (rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
 [esc] Closing Heading menu / heading level 1 Certificate of Compliance — RENTAL HOUSING
 === table moves ===
-[open] Preview compliance underscore certificate underscore without underscore passing.pdf – 1 page window document group has keyboard focus
 --- table 1 ---
-[t] Compliance Program Details table
-[in] In Compliance Program Details table No selection.column 1 of 2Program Type
-[down] Property Address column 1, row 2
-[down] Parcel ID slash Units column 1, row 3
-[down] Property Owner column 1, row 4
-[down] Local Agent column 1, row 5
-[down] Last Inspection column 1, row 6
-[down] Inspector column 1, row 7
-[down] Next Inspection Due column 1, row 8
-[down] Status column 1, row 9
-[next] column 2 of 2Active
-[moveUp] Next Inspection DueNo date set
-[moveUp] InspectorNot recorded
-[moveUp] Last InspectionNot yet inspected
-[moveUp] Local AgentNone listed
-[moveUp] Property OwnerKim Owner
-[moveUp] Parcel ID / UnitsNot recorded slash 1 unit(s)
-[moveUp] Property Address1 Main St
-[moveUp] Program TypeRental Housing
-[moveUp] Rental Housing column 2, row 1
-[next] column 1 of 2Property Address
-[down] Parcel ID slash Units column 1, row 3
-[down] Property Owner column 1, row 4
-[down] Local Agent column 1, row 5
-[down] Last Inspection column 1, row 6
-[down] Inspector column 1, row 7
-[down] Next Inspection Due column 1, row 8
-[down] Status column 1, row 9
-[prev] column 2 of 2No date set
-[prev] column 1 of 2Next Inspection Due
-[prev] column 2 of 2Not recorded
-[moveUp] Last InspectionNot yet inspected
-[moveUp] Local AgentNone listed
-[moveUp] Property OwnerKim Owner
-[moveUp] Parcel ID / UnitsNot recorded slash 1 unit(s)
-[moveUp] Property Address1 Main St
-[moveUp] Program TypeRental Housing
-[moveUp] Rental Housing column 2, row 1
-[out] Out of Compliance Program Details table
---- table 2 ---
-[t] Last table Compliance Program Details table
 (no further table found)
 === end ===

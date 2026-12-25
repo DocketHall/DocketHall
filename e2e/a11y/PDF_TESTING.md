@@ -84,6 +84,10 @@ judge failed is printed and recorded, but does not drop anything. A sample fails
 Read each failure before you act on it: fix the PDF, or if the judge is wrong, say why and judge that sample again
 with a new agent. Never edit an answer.
 
+When a judge misses a planted fault, move that batch's `answers.json` out of the folder, give the same folder and words
+to a new agent, and score again. Say in the commit message that a judge was dropped, and what it missed. If a second
+judge misses the same fault, stop: the instructions or the record need work, and the criterion stays "Not tested".
+
 The answers are saved in `e2e/a11y/pdf_answers.json`, with who judged, when, and how the judge did on the planted
 files. Each answer is tied to a fingerprint of what the sample says (its words, tags and colors, without numbers,
 codes and line breaks). A sample that changed has no answer until it is judged again.
@@ -122,6 +126,19 @@ name it in `VOICEOVER_VM` and give `run-pdf-in-vm.sh` the files. One file, or si
 e2e/voiceover/run-pdf-in-vm.sh Preview read+title+lists+tables /tmp/try "$WORK/samples/memo.pdf"
 e2e/voiceover/run-pdf-in-vm.sh Safari 'do:next*3,in,h' /tmp/try "$WORK/samples/memo.pdf"
 ```
+
+To record only the files that changed, keep the recording folder. Make a folder that holds its `samples/` with the
+changed files copied over them, delete those files' notes, and run the script on that folder. The report shows
+the kinds of the changed files as "Not tested" until then.
+
+```bash
+mkdir -p "$WORK/again" && cp "$WORK/recording/samples/"*.pdf "$WORK/again/"
+cp "$WORK/samples/memo.pdf" "$WORK/again/"
+rm -f "$WORK/recording/"{preview,safari,chrome,chrome/table-moves}/memo.txt
+caffeinate -is e2e/voiceover/pdf/record.sh "$WORK/again" "$WORK/recording"
+```
+
+Then do all of step 5 again.
 
 Keep the whole recording folder: the judge is shown the very files VoiceOver read, from its `samples/`. Running
 step 1 again does not change them.
