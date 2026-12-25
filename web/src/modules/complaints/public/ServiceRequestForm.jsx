@@ -89,9 +89,9 @@ export default function ServiceRequestForm({ service, me = null }) {
             value={woForm.location}
             onChange={(location) => setWoForm((f) => ({ ...f, location }))}
           />
-          <details className="form-more" open={Boolean(woForm.latitude || woForm.longitude) || undefined}>
-            <summary>Add a map location</summary>
-            <div className="form-more-body">
+          <details open={Boolean(woForm.latitude || woForm.longitude) || undefined}>
+            <summary className="disclosure text-link">Add a map location</summary>
+            <div className="stack gap-above">
               <p className="field-hint">Use this when there is no street address, such as a spot on a trail. Your device will ask before it shares where you are.</p>
               <div className="form-actions">
                 <button type="button" className="btn" onClick={pinLocation}>Pin My GPS Location</button>

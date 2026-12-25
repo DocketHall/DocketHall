@@ -156,7 +156,7 @@ export default function CitationsContestsTab() {
           Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
         </p>
       </div>
-      <div className="card cmp-panel">
+      <div className="card stack">
         <div className="cluster-between">
           <h2 className="flush">Hearing Queue</h2>
           <div className="cluster">
@@ -231,7 +231,7 @@ export default function CitationsContestsTab() {
       </div>
 
       {reviewing && (
-        <div className="card cmp-panel cmp-panel-active">
+        <div className="card stack box-info">
           <div className="between">
             <h2 ref={reviewHeadingRef} tabIndex={-1} className="large-text flush-bottom">
               Hearing Review: {reviewing.reference_number} ({reviewing.payer_name})

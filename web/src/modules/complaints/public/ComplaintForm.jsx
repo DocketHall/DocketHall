@@ -70,9 +70,9 @@ function LocationFields({ filing }) {
   const { compLat, setCompLat, compLng, setCompLng, pinComplaintLocation } = filing;
 
   return (
-    <details className="form-more" open={Boolean(compLat || compLng) || undefined}>
-      <summary>Add a map location (optional)</summary>
-      <div className="form-more-body">
+    <details open={Boolean(compLat || compLng) || undefined}>
+      <summary className="disclosure text-link">Add a map location (optional)</summary>
+      <div className="stack gap-above">
         <p className="field-hint">Use this when there is no street address, such as a spot in a park. Your device will ask before it shares where you are.</p>
         <div className="form-actions">
           <button type="button" className="btn" onClick={pinComplaintLocation}>Pin My GPS Location</button>
@@ -98,7 +98,7 @@ function ComplainantFields({ filing, me }) {
   const noReply = isAnonymous || (!complainantEmail.trim() && !complainantPhone.trim());
 
   return (
-    <fieldset className="form-section boxed">
+    <fieldset className="form-section">
       <legend>About you</legend>
       <p className="field-hint">Confidential: your details are never shown in the public log.</p>
       <label className="check">

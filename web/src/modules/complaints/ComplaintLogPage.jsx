@@ -89,7 +89,7 @@ export default function ComplaintLogPage({ initialId = null }) {
 
       <div className="card cluster-tight">
         <input aria-label="Search complaint #, property, ordinance, conduct, resolution"
-          className="input cmp-search"
+          className="input field-lg"
           placeholder="Search complaint #, property, ordinance, conduct, resolution..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -147,8 +147,8 @@ export default function ComplaintLogPage({ initialId = null }) {
                     <td className="nowrap">
                       {formatDate(c.created_at)}
                     </td>
-                    <td className="cmp-cell-capital">
-                      {c.intake_channel}
+                    <td>
+                      <span className="badge neutral">{c.intake_channel}</span>
                     </td>
                     <td>
                       {c.subject_property_address || c.subject_person_name || '—'}
@@ -206,7 +206,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
 
             {selected.investigation_report && (
-              <div className="cmp-section">
+              <div className="divided">
                 <div className="muted small-text">
                   Written Investigation Report
                 </div>
@@ -238,7 +238,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             )}
 
             {(selected.documents || []).length > 0 && (
-              <div className="cmp-section">
+              <div className="divided">
                 <div className="muted small-text gap-below-sm">
                   Public Documents
                 </div>
