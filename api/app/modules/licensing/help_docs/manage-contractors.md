@@ -18,7 +18,9 @@ You need two permissions: **Manage Contractors, Compliance Programs & Renewals**
 
 Have the license number, business name, expiration dates and certificate of insurance.
 
-To add many contractors at once, an administrator can send a spreadsheet (CSV file) to the contractor import. It has no screen. Its template has an `insurance_expires_at` column for the insurance expiry date, written as YYYY-MM-DD. It may be left blank, and a blank cell keeps the date already stored.
+To add many contractors at once, an administrator can send a spreadsheet (CSV file) to the contractor import. It has no screen. Its template has an `insurance_expires_at` column for the insurance expiry date, written as YYYY-MM-DD. It may be left blank.
+
+A row whose license number is already on file updates that contractor. A blank cell, or a column the file does not have, keeps what is already stored; `license_number` and `business_name` are always required. In the `status` column write `active`, `pending`, `suspended` or `expired`. A row with any other word is reported and left out, and nothing about that contractor changes. A new contractor with no status is added as active, and one with no license type as a General Contractor.
 
 ## Steps
 

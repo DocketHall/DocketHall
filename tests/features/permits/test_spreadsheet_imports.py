@@ -89,6 +89,44 @@ def test_a_bad_insurance_date_is_reported_and_the_row_left_out(admin_client):
     assert sql("SELECT array_agg(license_number) FROM contractor_licenses")[0] == ["L-2"]
 
 
+def _contractor(license_number):
+    return sql(
+        "SELECT status, license_type, contact_name, email, phone, address FROM contractor_licenses WHERE license_number = %s",
+        license_number,
+    )
+
+
+FULL_HEADER = "license_number,business_name,status,license_type,contact_name,email,phone,address"
+
+
+@pytest.mark.parametrize("status", ["pending", "suspended", "expired"])
+def test_importing_a_contractor_again_with_blanks_keeps_what_is_stored(admin_client, status):
+    _import_contractors(admin_client, FULL_HEADER, f"L-1,Oakridge Builders,{status},Electrical,Sam Lee,sam@example.com,555-0100,1 Elm St")
+    stored = [status, "Electrical", "Sam Lee", "sam@example.com", "555-0100", "1 Elm St"]
+    _import_contractors(admin_client, FULL_HEADER, "L-1,Oakridge Builders,,,,,,")
+    assert list(_contractor("L-1")) == stored
+    _import_contractors(admin_client, "license_number,business_name", "l-1,Oakridge Builders")
+    assert list(_contractor("L-1")) == stored
+    _import_contractors(admin_client, FULL_HEADER, "L-1,Oakridge Builders,Active,Plumbing,Pat,pat@example.com,555-0199,2 Elm St")
+    assert list(_contractor("L-1")) == ["active", "Plumbing", "Pat", "pat@example.com", "555-0199", "2 Elm St"]
+
+
+def test_an_unknown_status_is_reported_and_the_row_changes_nothing(admin_client):
+    _import_contractors(admin_client, FULL_HEADER, "L-1,Oakridge Builders,suspended,Electrical,Sam Lee,sam@example.com,555-0100,1 Elm St")
+    before = list(_contractor("L-1"))
+    answer = _import_contractors(
+        admin_client, FULL_HEADER,
+        "L-1,New Name,revoked,Plumbing,Pat,pat@example.com,555-0199,2 Elm St",
+        "L-2,Pat Homes,actve,,,,,",
+        "L-3,Elm Homes,,,,,,",
+    )
+    assert (answer["imported"], answer["skipped"]) == (1, 2)
+    assert [e.split(",")[0] for e in answer["errors"]] == ["Row 2: invalid status 'revoked'", "Row 3: invalid status 'actve'"]
+    assert list(_contractor("L-1")) == before
+    assert _contractor("L-2") is None
+    assert list(_contractor("L-3")) == ["active", "General Contractor", "", "", "", ""]
+
+
 def test_the_contractor_template_imports_an_insured_contractor(admin_client):
     template = admin_client.get("/api/permits/contractors/import-template.csv").text
     assert ok(admin_client.post("/api/permits/contractors/import-csv", files={"file": ("t.csv", template, "text/csv")}))["imported"] == 1
