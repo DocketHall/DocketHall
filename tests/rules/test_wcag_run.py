@@ -252,3 +252,11 @@ def test_the_pdf_document_counts_planted_faults_and_says_what_is_partly_tested()
     missed = {**EXAM[0], "batch": "batch2", "missed": ["title-poor"], "counts": False}
     text = pdf_wcag_report.build(saved, [rule], {"judge": {"exam": [*EXAM, missed]}}, 2, "")
     assert "| 2.4.2 Page Titled | A | Partly tested | by script, by reading it (AI judge) | 2 of 3 | Not tested: Bills. |" in text
+
+
+@pytest.mark.parametrize("name", ["e2e/pdf-keys/drive.py", "e2e/pdf-keys/viewers.py", "e2e/pdf-keys/planted.py"])
+def test_a_change_to_the_keyboard_test_makes_the_pdf_results_old(released, name):
+    write(released, name, "changed")
+    commit(released)
+    assert "The PDF results came from commit" in problems(released, "pdf")
+    assert problems(released, "web") == ""
