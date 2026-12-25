@@ -23,7 +23,7 @@ from .auth.sessions import REAUTH_TTL_SECONDS, require_admin, require_admin_rece
 from .auth.passwords import hash_password
 from .auth.session_queries import drop_verification_tokens, save_oidc_state, start_session, take_oidc_state
 from .integration_queries import delete_provider, save_provider
-from .user_queries import drop_reset_tokens, end_sessions
+from .user_queries import drop_reset_tokens, end_sessions, has_temporary_password, retire_password
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .mail import get_app_base_url
@@ -466,6 +466,13 @@ def _start_o365_session(conn: Conn, user_id: int, claims: dict) -> str:
     return start_session(conn, user_id, signed_in_ago=0 if _is_fresh_o365_auth(claims) else REAUTH_TTL_SECONDS + 60)
 
 
+def _retire_temporary_password(conn: Conn, user_id: int) -> None:
+    """Someone who signs in with Microsoft never types a temporary password, so it stops working instead."""
+    if has_temporary_password(conn, user_id):
+        retire_password(conn, user_id, hash_password(secrets.token_urlsafe(32)))
+        end_sessions(conn, user_id)
+
+
 @router.get("/api/auth/o365/callback")
 def o365_login_callback(
     request: Request,
@@ -493,6 +500,7 @@ def o365_login_callback(
             raise HTTPException(status_code=403, detail="Account is disabled")
         if _has_totp(conn, row["id"]):
             return _o365_redirect("/?sso_error=totp_required")
+        _retire_temporary_password(conn, row["id"])
         session_token = _start_o365_session(conn, row["id"], claims)
         conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row["id"],))
         record_audit(row["username"], "auth.login_o365", "user", str(row["id"]), f"Microsoft 365 SSO login ({who.email})", conn=conn)

@@ -70,7 +70,7 @@ function PasswordFields({ me, curPw, setCurPw, newPw, setNewPw, confirmPw, setCo
   );
 }
 
-/** With `onFirstChange` it cannot be closed: the server refuses everything until a first password is replaced. */
+/** With `onFirstChange` it cannot be closed: the server refuses everything until a first or temporary password is replaced. */
 export default function PasswordDialog(props: PasswordDialogProps) {
   const { me, onFirstChange, setMe, setPwOpen, curPw, setCurPw, newPw, setNewPw, confirmPw, setConfirmPw, pwMsg, setPwMsg } = props;
 
@@ -109,7 +109,7 @@ export default function PasswordDialog(props: PasswordDialogProps) {
         <h2 id="pw-dialog-title">{onFirstChange ? 'Choose Your Own Password' : 'Change Password'}</h2>
         {close && <button type="button" className="btn sm" aria-label="Close dialog" onClick={close}><span aria-hidden="true">✕</span></button>}
       </div>
-      {onFirstChange && <p>The password you signed in with was only for the first time. Choose your own to continue.</p>}
+      {onFirstChange && <p>The password you signed in with is temporary. Choose your own to continue.</p>}
       <form onSubmit={submit}>
         <PasswordFields {...props} />
         {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role={pwMsg.isError ? 'alert' : 'status'}>{pwMsg.text}</div>}

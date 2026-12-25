@@ -52,6 +52,13 @@ def sign_in(username, password=PASSWORD, **extra):
     return client
 
 
+def choose_own_password(client, username, temporary):
+    """Sign in with the password an administrator was shown, and replace it, as the person must before anything else."""
+    ok(client.post("/api/login", json={"username": username, "password": temporary}))
+    ok(client.post("/api/change-password", json={"current_password": temporary, "new_password": PASSWORD}))
+    return client
+
+
 def user_field(user_id, column):
     return sql(f"SELECT {column} FROM users WHERE id = %s", user_id)[0]
 

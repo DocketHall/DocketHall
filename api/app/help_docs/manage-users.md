@@ -31,13 +31,13 @@ An administrator.
 
 ## What happens next
 
-If email is set up, the person gets a message to verify their address. They sign in and should change the password with **Change Password** in the account menu.
+If email is set up, the person gets a message to verify their address. When they first sign in with the temporary password, DocketHall shows **Choose Your Own Password**. They cannot do anything else until they have. Someone who signs in with Microsoft 365 instead is not asked, and the temporary password stops working.
 
 To change access later, use **Edit Grants** in the list and choose a **Position**, or pick another type in the **User Type** column and press **Change**. Permissions included in the person's role are already checked. If you have changed permissions by hand, choosing a **Position** replaces them, and DocketHall asks first. Changing the type removes extra permissions.
 
 The Actions menu in each row offers these:
 
-- **Reset Password**: signs the person out and shows a new temporary password once.
+- **Reset Password**: signs the person out and shows a new temporary password once. They choose their own at the next sign-in.
 - **Disable**: signs the person out at once and blocks sign-in. **Enable** reverses it.
 - **Send Verification Email**: sends the message again.
 
