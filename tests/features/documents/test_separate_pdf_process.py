@@ -83,6 +83,11 @@ def test_a_job_that_needs_too_much_memory_is_stopped(monkeypatch):
         run_text(text_pdf())
 
 
+def test_an_answer_fits_up_to_both_limits(monkeypatch):
+    monkeypatch.setattr(document_worker, "MAX_TEXT_BYTES", 10)
+    assert [document_worker._fits(*sizes, 15) for sizes in ((10, 5), (11, 0), (10, 6))] == [True, False, False]
+
+
 def test_an_answer_that_is_too_long_is_not_sent(monkeypatch):
     monkeypatch.setattr(separate_process, "_ANSWER_BYTES", 100)
     with pytest.raises(separate_process.PdfJobError):

@@ -206,6 +206,10 @@ def _answer(jobs: dict[str, Job]) -> tuple[dict[str, Any], bytes]:
     return {"result": result}, made
 
 
+def _fits(line_bytes: int, file_bytes: int, most_bytes: int) -> bool:
+    return line_bytes <= MAX_TEXT_BYTES and line_bytes + file_bytes <= most_bytes
+
+
 def serve(jobs: dict[str, Job]) -> None:
     """Do one job. Arguments: CPU seconds, memory bytes, and the most bytes to answer with.
 
@@ -218,7 +222,7 @@ def serve(jobs: dict[str, Job]) -> None:
     os.dup2(2, 1)
     answer, made = _answer(jobs)
     line = json.dumps(answer).encode("ascii")
-    if len(line) > MAX_TEXT_BYTES or len(line) + len(made) > answer_bytes:
+    if not _fits(len(line), len(made), answer_bytes):
         line, made = b'{"too_complex": true}', b""
     with out:
         out.write(line + b"\n")
