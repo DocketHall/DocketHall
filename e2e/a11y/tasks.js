@@ -353,7 +353,7 @@ export const TASKS = [
   {
     id: 'keyboard-task', as: 'public', criteria: ['2.1.1', '2.4.3', '3.3.4', '4.1.3'], run: keyboardTask,
     faults: [
-      { criterion: '2.1.1', name: 'a button Tab does not reach', plant: (page) => page.addInitScript(() => setInterval(() => { for (const b of document.querySelectorAll('button')) if (b.innerText === 'Submit Request') b.tabIndex = -1; }, 20)) },
+      { criterion: '2.1.1', name: 'a button Tab does not reach', plant: skipSubmitButton },
       { criterion: '4.1.3', name: 'an answer nobody is told', plant: (page) => page.addInitScript(() => {
         const focus = HTMLElement.prototype.focus;
         HTMLElement.prototype.focus = function (options) { if (this.tagName !== 'H3') focus.call(this, options); };
@@ -363,6 +363,12 @@ export const TASKS = [
   },
   { id: 'asked-once', as: 'staff', criteria: ['3.3.7'], run: askedOnce, faults: [{ criterion: '3.3.7', name: 'contact details not filled in', run: (page) => askedOnce(page, { blank: true }) }] },
 ];
+function skipSubmitButton(page) {
+  // At once when the page changes, not on a timer: Tab could reach the button before the timer ran.
+  return page.addInitScript(() => new MutationObserver(() => {
+    for (const b of document.querySelectorAll('button')) if (b.textContent.trim() === 'Submit Request' && b.tabIndex !== -1) b.tabIndex = -1;
+  }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['tabindex'] }));
+}
 function hideTranscript(page) {
   // As soon as the page changes, not on a timer: the check could read the words before the timer ran.
   return page.addInitScript(() => new MutationObserver(() => {
