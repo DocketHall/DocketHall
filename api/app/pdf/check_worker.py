@@ -634,9 +634,10 @@ def _form_label_checks(root: Any) -> list[dict[str, str]]:
         elif not str(field.get("/TU") or "").strip():
             missing_tu += 1
     label = "Interactive Form Field Tooltips (WCAG 4.1.2)"
-    if missing_tu == 0:
-        return [_check("forms", label, "pass", "All inspected PDF form fields include accessible /TU tooltips.")]
-    return [_check("forms", label, "fail", f"{missing_tu} PDF form field(s) are missing accessible /TU tooltip labels.")]
+    if missing_tu:
+        return [_check("forms", label, "fail", f"{missing_tu} PDF form field(s) are missing accessible /TU tooltip labels.")]
+    status, detail = ("warn", "There are too many form fields to check every one.") if stack else ("pass", "All PDF form fields include accessible /TU tooltips.")
+    return [_check("forms", label, status, detail)]
 
 
 def _with_strict_result(report: dict[str, Any]) -> dict[str, Any]:
