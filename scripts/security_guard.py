@@ -86,7 +86,7 @@ URLOPEN_ALLOWLIST = {
 # Modules allowed to open a request without the SSRF checks, because the host is a fixed vendor.
 VENDOR_HOST_ALLOWLIST = {
     "ai_assistant/providers.py",
-    "integrations.py",
+    "integrations/google_cloud.py",
     "stripe_api.py",
     "sso.py",
     "updates.py",
@@ -680,7 +680,10 @@ def check_demo_mode_dependency(source: Source) -> list[str]:
 # The function a route returns (`return add_notice(...)`, in the same file) counts as part of the route.
 _AUDIT_REQUIRED_FILES = {
     "users.py",
-    "integrations.py",
+    "integrations/google_cloud.py",
+    "integrations/notification_routing.py",
+    "integrations/print_mail.py",
+    "integrations/smtp_settings.py",
     "webhooks.py",
     "updates.py",
     "registry.py",
@@ -690,8 +693,8 @@ _AUDIT_REQUIRED_FILES = {
     "backup/storage_admin.py",
 }
 _AUDIT_ALLOWLIST = {
-    ("integrations.py", "validate_google_cloud_key"),
-    ("integrations.py", "test_email_config"),
+    ("integrations/google_cloud.py", "validate_google_cloud_key"),
+    ("integrations/smtp_settings.py", "test_email_config"),
 }
 _STAFF_AUTH_RE = re.compile(
     r"\b(?:require_admin|require_infra_admin|require_staff|require_ai_user|require_billing_staff|require_utilities_staff|require_pdf_tools|require_document_staff)\b"
