@@ -25,6 +25,9 @@ the results list them under `items`. Give them to an AI agent that has not seen 
 `exam.js`, and add its answers to `answers.json`. Use the sample data only (`POST /api/backup/seed-demo` on an empty
 database, then `sample.sql`), so that no city's data gets into this repository.
 
+CI runs these after each merge into `main` or a `release/*` branch, not on pull requests. A failure on `main` opens an
+issue. To check a branch before merging it, run `gh workflow run ci.yml --ref <branch>`.
+
 A criterion passes only when every page is clean and every fault planted for it was caught. With no evidence it is "Not tested".
 
 ## VoiceOver

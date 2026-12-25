@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read  # to look up the tagged commit's CI run
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
@@ -50,6 +51,20 @@ jobs:
           if ! release_tag_ok "$GITHUB_REF_NAME" \
             || [ "$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")" != "$GITHUB_SHA" ]; then
             echo "::error::${GITHUB_REF_NAME} is not a tag signed with release key ${RELEASE_KEY_FINGERPRINT}; nothing is published."
+            exit 1
+          fi
+
+      # Pull requests skip the WCAG check, so a release needs a CI run that was not for one.
+      - name: Require CI, with the WCAG check, to have passed on the tagged commit
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          passed="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --limit 100 \
+            --json event --jq 'map(select(.event != "pull_request")) | length')"
+          if [ "$passed" = "0" ]; then
+            echo "::error::No full CI run has passed on ${GITHUB_SHA}. Wait for it, or run: gh workflow run ci.yml --ref ${GITHUB_REF_NAME}. Then re-run this job."
             exit 1
           fi
 
