@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { hasPayableFee } from '../../core/money.js';
-import { FINISHED_STATUSES } from './statuses.js';
+import { payableAmount } from '../../core/paymentUrl.js';
+import { UNPAYABLE_STATUSES } from './statuses.js';
 
 
 interface AccountPermit {
@@ -28,6 +28,7 @@ interface AccountPermit {
   payment_status: string;
   property_address: string;
   fee_amount: string;
+  fee_summary?: { fees_assessed_cents: number; balance_due_cents: number };
   created_at: string;
   updated_at: string;
 }
@@ -49,14 +50,14 @@ export default {
   manages: 'permit applications',
   // The same rules checkout applies, so everything listed as unpaid can be paid.
   unpaid: ({ permits = [] }: Pick<AccountData, 'permits'>) => permits
-    .filter((p) => p.payment_status === 'unpaid' && !FINISHED_STATUSES.includes(p.status) && hasPayableFee(p.fee_amount))
+    .filter((p) => p.payment_status === 'unpaid' && !UNPAYABLE_STATUSES.includes(p.status) && payableAmount(p))
     .map((p) => ({
       key: `permit-${p.id}`,
       item_type: 'permit',
       item_id: p.id,
       label: `Permit ${p.permit_number}`,
       detail: `${p.permit_type_name}${p.property_address ? ` — ${p.property_address}` : ''}`,
-      fee_amount: p.fee_amount,
+      fee_amount: payableAmount(p),
       view: { label: 'View Permit', to: `my-permits/${p.id}` },
     })),
 };

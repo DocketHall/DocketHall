@@ -19,6 +19,7 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
+import { UNPAYABLE_STATUSES } from '../statuses.js';
 import type { FeeSummary, PermitDetail } from '../detailTypes.js';
 
 const fmtUsd = (c: number | undefined) => `$${(c! / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -34,7 +35,8 @@ interface Payment {
 }
 
 function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, startPermitCheckout, setTab }: Payment & { balance: number }) {
-  if (balance > 0 && paymentsEnabled) {
+  const online = !UNPAYABLE_STATUSES.includes(permit.status);
+  if (balance > 0 && online && paymentsEnabled) {
     return (
       <BusyButton
         type="button"
@@ -50,7 +52,7 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
       </BusyButton>
     );
   }
-  if (balance > 0 && externalPayUrl) {
+  if (balance > 0 && online && externalPayUrl) {
     return (
       <a
         href={buildPermitPaymentUrl(externalPayUrl, permit)}

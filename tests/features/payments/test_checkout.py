@@ -163,8 +163,16 @@ def test_a_partly_paid_permit_is_charged_the_rest(admin_client, applicant_client
     assert stripe[0]["line_items[0][price_data][unit_amount]"] == "7000"
 
 
-@pytest.mark.parametrize("status", ["denied", "withdrawn", "expired", "cancelled", "revoked", "closed"])
-def test_a_finished_permit_cannot_be_paid(admin_client, applicant_client, stripe, status):
+@pytest.mark.parametrize("status", ["denied", "withdrawn", "expired", "closed"])
+def test_a_finished_permit_can_still_be_paid(admin_client, applicant_client, stripe, status):
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET status = %s WHERE id = %s", status, permit["id"])
+    ok(checkout(applicant_client, "permit", permit["id"]))
+    assert stripe[0]["line_items[0][price_data][unit_amount]"] == "10000"
+
+
+@pytest.mark.parametrize("status", ["cancelled", "revoked"])
+def test_a_revoked_permit_cannot_be_paid_online(admin_client, applicant_client, stripe, status):
     permit = make_permit(admin_client, applicant_client)
     sql("UPDATE permits SET status = %s WHERE id = %s", status, permit["id"])
     refused(checkout(applicant_client, "permit", permit["id"]), 400, status)

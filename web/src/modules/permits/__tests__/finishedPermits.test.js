@@ -21,8 +21,11 @@ import { describe, expect, it } from 'vitest';
 import account from '../account.jsx';
 import { filterPermits } from '../permitQueueFilter.js';
 import ApplicantStatus from '../workspace/ApplicantStatus.jsx';
+import FeeStrip from '../workspace/FeeStrip.jsx';
 
 const FINISHED = ['denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled'];
+const PAYABLE = ['denied', 'closed', 'withdrawn', 'expired'];
+const UNPAYABLE = ['revoked', 'cancelled'];
 
 const permit = (status, id = 1) => ({
   id,
@@ -41,12 +44,29 @@ describe('finished permits', () => {
     expect(filterPermits(permits, queue, '', { username: 'clerk' }).map((p) => p.status)).toEqual(['submitted']);
   });
 
-  it('are not listed as unpaid in My Account', () => {
-    expect(account.unpaid({ permits }).map((row) => row.item_id)).toEqual([1]);
+  it('are listed as unpaid in My Account unless checkout refuses them', () => {
+    const rows = account.unpaid({ permits: [...permits, permit('draft', 99)] });
+    expect(rows.map((row) => permits[row.item_id - 1].status)).toEqual(['submitted', ...PAYABLE]);
   });
 
-  it.each(FINISHED)('offer no online payment when %s', (status) => {
-    render(React.createElement(ApplicantStatus, { permit: permit(status), paymentsEnabled: true, amountDue: '$100.00' }));
-    expect(screen.queryByRole('button', { name: /Pay Fee Online/ })).toBeNull();
+  it('show in My Account what is left after a part payment', () => {
+    const paid = { ...permit('closed'), fee_summary: { fees_assessed_cents: 10000, balance_due_cents: 4000 } };
+    expect(account.unpaid({ permits: [paid] }).map((row) => row.fee_amount)).toEqual(['$40.00']);
+  });
+
+  const pay = (status) => ({ permit: permit(status), paymentsEnabled: true, amountDue: '$100.00' });
+  const strip = (status) => ({ ...pay(status), permit: { ...permit(status), fee_summary: { balance_due_cents: 10000 } } });
+
+  it.each(PAYABLE)('still offer online payment when %s', (status) => {
+    render(React.createElement(ApplicantStatus, pay(status)));
+    render(React.createElement(FeeStrip, strip(status)));
+    expect(screen.getByRole('button', { name: /Pay Fee Online/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Pay Now/ })).toBeTruthy();
+  });
+
+  it.each(UNPAYABLE)('offer no online payment when %s', (status) => {
+    render(React.createElement(ApplicantStatus, pay(status)));
+    render(React.createElement(FeeStrip, strip(status)));
+    expect(screen.queryByRole('button', { name: /Pay (Fee Online|Now)/ })).toBeNull();
   });
 });
