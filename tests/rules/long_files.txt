@@ -4,6 +4,5 @@ api/app/modules/permits/compliance.py 955
 api/app/modules/permits/contractor_routes.py 895
 api/app/modules/permits/documents.py 801
 api/app/modules/permits/reports.py 1002
-api/app/pdf/check_worker.py 953
 api/app/registry.py 601
 api/app/sso.py 670

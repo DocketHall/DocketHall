@@ -5,6 +5,5 @@
   "api/app/modules/permits/documents.py": 2,
   "api/app/modules/permits/reports.py": 4,
   "api/app/modules/utilities/mailing.py": 2,
-  "api/app/payments/late_fees.py": 2,
-  "api/app/pdf/check_worker.py": 2
+  "api/app/payments/late_fees.py": 2
 }

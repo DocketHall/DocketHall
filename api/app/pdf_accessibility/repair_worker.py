@@ -28,21 +28,19 @@ import pymupdf as fitz
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
-from ..pdf.check_worker import (
+from ..pdf.check_report import is_placeholder_alt, is_placeholder_title
+from ..pdf.check_tags import (
     LOOSE,
     NOT_IN_TREE,
     TAGGED,
     analyze_structure,
     drawings,
-    image_only_pages,
-    is_placeholder_alt,
-    is_placeholder_title,
     left_out_of_tree,
     marks_on,
-    recognised_pages,
     redraw,
     table_needs_headers,
 )
+from ..pdf.check_worker import image_only_pages, recognised_pages
 from ..pdf.document_worker import serve
 
 logger = logging.getLogger("pdf_repair_worker")
