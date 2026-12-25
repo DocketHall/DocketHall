@@ -2769,7 +2769,7 @@
   "voiceover": {
    "judge": "Claude Opus 5.6",
    "date": "2026-12-25",
-   "heard": "VoiceOver on macOS 26.6.2 (Preview for every sample, and Safari and Chrome for the public ones)",
+   "heard": "VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too)",
    "exam": [
     {
      "batch": "batch1",
