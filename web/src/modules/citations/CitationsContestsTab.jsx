@@ -17,18 +17,15 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
-import DataTable from '../../core/DataTable.jsx';
-import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import EmptyState from '../../core/EmptyState.jsx';
 import { amountToCents, centsToAmount, remainingCents } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
-import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
+import CitationHearingQueue from './CitationHearingQueue.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
+import CitationHearingReview from './CitationHearingReview.jsx';
 
 const CITATION_NOTIFICATION_EVENTS = [
   {
@@ -156,144 +153,31 @@ export default function CitationsContestsTab() {
           Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
         </p>
       </div>
-      <div className="card stack">
-        <div className="cluster-between">
-          <h2 className="flush">Hearing Queue</h2>
-          <div className="cluster">
-            <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter contested citations">
-              <option value="contested">Pending Hearing / Contested</option>
-              <option value="resolved">Resolved (Upheld / Dismissed)</option>
-              <option value="all">All Dispute Activity</option>
-            </select>
-            <BusyButton type="button" className="btn sm" onClick={() => loadCitations()} busy={loading}>
-              Refresh
-            </BusyButton>
-          </div>
-        </div>
-
-        {loadError ? (
-          <div className="error-msg" role="alert">
-            {loadError} <button type="button" className="btn sm" onClick={() => loadCitations()}>Try again</button>
-          </div>
-        ) : loading ? (
-          <LoadingSkeleton variant="table" label="Loading contested citations…" />
-        ) : citations.length === 0 ? (
-          <EmptyState>No citations match this filter.</EmptyState>
-        ) : (
-          <div role="region" aria-label="Hearing Queue" tabIndex={0} className="scroll-x">
-            <DataTable aria-label="Hearing Queue">
-              <thead>
-                <tr>
-                  <th scope="col" align="left">Citation #</th>
-                  <th scope="col" align="left">Recipient</th>
-                  <th scope="col" align="left">Violation</th>
-                  <th scope="col" align="right">Fine</th>
-                  <th scope="col" align="left">Hearing Status</th>
-                  <th scope="col" align="left">Contest Reason / Notes</th>
-                  <th scope="col" align="right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {citations.map((c) => (
-                  <tr key={c.id}>
-                    <td><code>{c.reference_number}</code></td>
-                    <td>
-                      <div>{c.payer_name || '—'}</div>
-                      {c.payer_email && <div className="muted small-text">{c.payer_email}</div>}
-                    </td>
-                    <td>{c.description || '—'}</td>
-                    <td align="right">${centsToAmount(amountToCents(c.amount_due))}</td>
-                    <td>
-                      <span className={`badge ${c.dispute_status === 'dismissed' ? 'published' : 'draft'}`}>
-                        {c.dispute_status}
-                      </span>
-                    </td>
-                    <td className="excerpt keep-lines">
-                      {c.dispute_notes || '—'}
-                    </td>
-                    <td align="right">
-                      <button type="button" className="btn sm" aria-label={`Review / Resolve citation ${c.reference_number}`} onClick={() => openReview(c)}>
-                        Review / Resolve
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
-        {hasMore && !loading && !loadError && (
-          <p className="flush">
-            Showing the newest {citations.length}.{' '}
-            <button type="button" className="btn sm" onClick={() => loadCitations(citations.length)}>Load older citations</button>
-          </p>
-        )}
-      </div>
+      <CitationHearingQueue
+        filter={filter}
+        setFilter={setFilter}
+        loadCitations={loadCitations}
+        loading={loading}
+        loadError={loadError}
+        citations={citations}
+        openReview={openReview}
+        hasMore={hasMore}
+      />
 
       {reviewing && (
-        <div className="card stack box-info">
-          <div className="between">
-            <h2 ref={reviewHeadingRef} tabIndex={-1} className="large-text flush-bottom">
-              Hearing Review: {reviewing.reference_number} ({reviewing.payer_name})
-            </h2>
-            <button type="button" className="btn sm" onClick={() => setReviewing(null)}>
-              Close
-            </button>
-          </div>
-          <FormError error={resolveError} fields={{ amount_due: 'contest-amount', dispute_notes: 'contest-notes' }} />
-          <label>
-            Adjusted Fine Amount ($)
-            <input
-              id="contest-amount"
-              type="number"
-              step="0.01"
-              value={adjustedAmount}
-              onChange={(e) => setAdjustedAmount(e.target.value)}
-            />
-          </label>
-          {reviewing.dispute_status === 'contested' && reviewing.dispute_notes && (
-            <p className="flush keep-lines">
-              <strong>Resident&rsquo;s reason:</strong> {reviewing.dispute_notes}
-            </p>
-          )}
-          {(reviewing.dispute_contact_email || reviewing.dispute_contact_phone) && (
-            <p className="flush">
-              <strong>Reply to:</strong>{' '}
-              {reviewing.dispute_contact_email && <a href={`mailto:${reviewing.dispute_contact_email}`}>{reviewing.dispute_contact_email}</a>}
-              {reviewing.dispute_contact_email && reviewing.dispute_contact_phone && ' or '}
-              {reviewing.dispute_contact_phone}
-            </p>
-          )}
-          <label>
-            Hearing Decision &amp; Notes
-            <textarea
-              id="contest-notes"
-              rows={3}
-              maxLength={decisionLimit(reviewing)}
-              value={resolutionNotes}
-              onChange={(e) => setResolutionNotes(e.target.value)}
-              placeholder="Record hearing findings, reduced fine rationale, or dismissal reason..."
-            />
-          </label>
-          <div className="cluster">
-            <BusyButton
-              type="button"
-              className="btn primary sm"
-              busy={saving}
-              onClick={() => resolveContest('upheld')}
-            >
-              {saving ? 'Saving…' : 'Uphold Citation'}
-            </BusyButton>
-            <BusyButton
-              type="button"
-              className="btn sm"
-              busy={saving}
-              onClick={() => resolveContest('dismissed')}
-            >
-              Dismiss &amp; Waive Citation
-            </BusyButton>
-          </div>
-        </div>
+        <CitationHearingReview
+          reviewHeadingRef={reviewHeadingRef}
+          reviewing={reviewing}
+          setReviewing={setReviewing}
+          resolveError={resolveError}
+          adjustedAmount={adjustedAmount}
+          setAdjustedAmount={setAdjustedAmount}
+          decisionLimit={decisionLimit}
+          resolutionNotes={resolutionNotes}
+          setResolutionNotes={setResolutionNotes}
+          saving={saving}
+          resolveContest={resolveContest}
+        />
       )}
 
       <ModuleNotificationsCard
