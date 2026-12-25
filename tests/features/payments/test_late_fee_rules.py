@@ -201,6 +201,28 @@ def test_demo_sites_send_no_late_fee_emails(admin_client, sent, monkeypatch):
     ok(admin_client.post(f"{UTILITIES}?dry_run=true"))
 
 
+def test_a_demo_site_can_try_late_fees_that_email_nobody(admin_client, sent, monkeypatch):
+    bill = overdue(admin_client)
+    monkeypatch.setenv("DEMO_MODE", "true")
+    fee = {"bill_type": "citation", "flat_fee": "10"}
+    assert ok(admin_client.post(BILLS, json={**fee, "send_emails": True, "dry_run": True}))["applied"] == 1
+    assert ok(admin_client.post(BILLS, json=fee))["applied"] == 1
+    assert (due(bill), sent) == ("$110.00", [])
+
+
+def test_utility_late_fees_cannot_be_charged_by_hand_or_daily_while_the_city_has_them_off(admin_client, sent):
+    from app import payments
+
+    water, citation = overdue(admin_client, "utility"), overdue(admin_client)
+    ok(admin_client.patch("/api/modules/admin/utilities", json={"features": {"late_fees": False}}))
+    for dry_run in (True, False):
+        assert admin_client.post(BILLS, json={"bill_type": "utility", "dry_run": dry_run}).status_code == 404
+        assert admin_client.post(UTILITIES, params={"dry_run": dry_run}).status_code == 404
+    automatic(admin_client)
+    payments.run_daily_late_fees_and_delinquency()
+    assert (due(water), due(citation)) == ("$100.00", "$115.00")
+
+
 @pytest.mark.parametrize("percent", [-1, 50.1])
 def test_an_impossible_percentage_is_refused(admin_client, percent):
     bill = overdue(admin_client)

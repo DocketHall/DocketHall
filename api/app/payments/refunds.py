@@ -238,9 +238,11 @@ def resolve_unapplied_payment(
             if not bill:
                 raise HTTPException(status_code=404, detail="No bill has that reference number")
             require_bill_type_permission(user, bill["bill_type"])
-            apply_bill_payment(
+            credited = apply_bill_payment(
                 conn, bill["id"], held["amount_cents"], "stripe", held["session_id"], user["username"], allow_overpayment=body.allow_overpayment
             )
+            if not credited:  # deleted at the same moment
+                raise HTTPException(status_code=404, detail="No bill has that reference number")
             note = f"Applied to {bill['reference_number']}. {note}".strip()
         conn.execute(
             "UPDATE unapplied_payments SET status = 'resolved', resolution = %s, resolution_note = %s, "

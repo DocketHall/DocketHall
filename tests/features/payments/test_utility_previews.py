@@ -43,6 +43,16 @@ def test_a_preview_uses_the_saved_rates_and_bills_nobody(admin_client):
     assert sql("SELECT count(*) FROM municipal_bills") == bills
 
 
+@pytest.mark.parametrize(("typed", "total"), [
+    ({"previous_balance": 10.006}, "$10.01"),
+    ({"previous_balance": 20, "payments": 10.006}, "$9.99"),
+    ({"previous_balance": 20, "adjustments": 10.006}, "$30.01"),
+])
+def test_amounts_typed_with_a_third_decimal_are_rounded_to_the_nearest_cent(admin_client, typed, total):
+    ok(admin_client.put("/api/utilities/settings", json=RATES))
+    assert _preview(admin_client, **typed)["total_due_display"] == total
+
+
 @pytest.mark.parametrize("usage", [{"water_consumption": -1}, {"sewer_consumption": -1}, {"payments": 10_000_001}])
 def test_impossible_usage_is_refused(admin_client, usage):
     assert admin_client.post("/api/utilities/calculate", json=usage).status_code == 422

@@ -22,7 +22,7 @@ import pytest
 from app import stripe_api
 from app.payments import reversals
 
-from tests.support.payments import event, held, make_account, make_bill, make_reservation, ok, sql
+from tests.support.payments import event, held, make_account, make_bill, make_reservation, meanwhile, ok, sql
 
 
 @pytest.fixture(autouse=True)
@@ -73,6 +73,20 @@ def test_a_held_payment_can_be_handled_once(admin_client, anon_client, monkeypat
     ok(admin_client.post(url, json=wish))
     assert admin_client.post(url, json=wish).status_code == 409
     assert sql("SELECT amount_paid_cents FROM municipal_bills WHERE id = %s", target["id"]) == (10000,)
+
+
+def test_a_held_payment_stays_open_when_its_bill_is_deleted_at_the_same_moment(admin_client, anon_client, monkeypatch):
+    waived, target = make_bill(admin_client), make_bill(admin_client)
+    ok(admin_client.patch(f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"}))
+    paid = event("bill", waived["id"], 10000)["data"]["object"]
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *a, **k: paid)
+    ok(anon_client.post("/api/payments/verify-session", json={"session_id": paid["id"]}))
+    payment, = held(admin_client, paid["id"])
+    res = meanwhile("DELETE FROM municipal_bills WHERE id = %s", (target["id"],), lambda: admin_client.post(
+        f"/api/payments/unapplied/{payment['id']}/resolve",
+        json={"action": "apply_to_bill", "reference_number": target["reference_number"]}))
+    assert res.status_code == 404
+    assert len(held(admin_client, paid["id"])) == 1
 
 
 @pytest.mark.parametrize("change", ["payment_status = 'waived'", "payment_status = 'partial'", "amount_paid_cents = 100", "payment_status = 'refunded'"])
@@ -128,3 +142,9 @@ def test_an_oversized_mail_notice_is_refused(anon_client, monkeypatch):
     # Sent in pieces, without saying how long it is.
     assert anon_client.post("/api/utilities/mail-webhook", content=iter([b"x" * 60, b"x" * 60])).status_code == 413
     assert anon_client.post("/api/utilities/mail-webhook", content=b"x" * 100).status_code != 413
+
+
+@pytest.mark.parametrize(("item_type", "item_id"), [("tshirt", 1), ("bill", 0)])
+def test_a_payment_for_something_the_city_does_not_sell_is_not_listed_for_staff(admin_client, anon_client, monkeypatch, item_type, item_id):
+    assert ok(_confirm(anon_client, monkeypatch, item_type, item_id, 10000))["paid"] is False
+    assert ok(admin_client.get("/api/payments/unapplied")) == []

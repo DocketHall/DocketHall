@@ -219,3 +219,20 @@ def test_full_refund_reopens_the_debt_unless_staff_cancel_it(admin_client):
     cancelled = admin_client.post(f"{url}/refund", json={"refund_amount": "100", "cancel_debt": True})
     assert cancelled.json()["payment_status"] == "refunded"
     assert _balance(number) == 0.0
+
+
+def test_returning_an_overpayment_leaves_the_bill_paid(admin_client):
+    url = f"/api/payments/bills/{_create_bill(admin_client)['id']}"
+    admin_client.post(f"{url}/record-payment", json={"payment_amount": "120", "allow_overpayment": True})
+    returned = admin_client.post(f"{url}/refund", json={"refund_amount": "20"}).json()
+    assert (returned["payment_status"], returned["amount_paid"]) == ("paid", "$100.00")
+
+
+def test_reopening_a_waived_bill_keeps_what_was_paid_before(admin_client):
+    bill = _create_bill(admin_client)
+    url = f"/api/payments/bills/{bill['id']}"
+    admin_client.post(f"{url}/record-payment", json={"payment_amount": "40"})
+    assert admin_client.patch(url, json={"payment_status": "waived"}).status_code == 200
+    reopened = admin_client.post(f"{url}/reopen", json={"reason": "Waived in error"}).json()
+    assert (reopened["payment_status"], reopened["amount_paid"]) == ("partial", "$40.00")
+    assert _transactions(admin_client, bill["id"]) == [("payment", 4000)]
