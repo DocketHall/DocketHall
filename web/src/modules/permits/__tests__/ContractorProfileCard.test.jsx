@@ -81,3 +81,13 @@ it('offers the address of the account in place of another one', async () => {
     { method: 'PATCH', body: JSON.stringify({ email: 'sam@oakridge.example' }) },
   ));
 });
+
+it.each(['suspended', 'revoked'])('offers no save or upload for a %s registration, and says why', async (status) => {
+  mockApi.mockReset();
+  mockApi.mockResolvedValue({ contractor: { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900', status } });
+  render(<ContractorProfileCard />);
+  expect(await screen.findByText(new RegExp(`Your registration is ${status}, so it cannot be changed`))).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save Registration Updates' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Upload/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Business Name (required)')).toBeDisabled();
+});
