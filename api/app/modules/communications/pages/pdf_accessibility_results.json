@@ -1,6 +1,6 @@
 {
- "tested_at": "2026-12-25T05:19:00Z",
- "version": "dafd318e",
+ "tested_at": "2026-12-25T05:21:46Z",
+ "version": "2dfc452e",
  "kinds": [
   {
    "id": "agenda_packet",
@@ -111,7 +111,7 @@
     "tax_roll": "Not tested",
     "form": "Not tested"
    },
-   "note": "A script found a description on each picture that is marked for screen readers. Still needed: a review by an AI model."
+   "note": "A script found a description on each picture that a screen reader announces. Still needed: a review by an AI model."
   },
   {
    "id": "1.2.1",
@@ -401,7 +401,7 @@
     "tax_roll": "Does not apply",
     "form": "Does not apply"
    },
-   "note": "These PDFs have no form fields or blanks to type into."
+   "note": "These PDFs have no form fields or blanks for typing."
   },
   {
    "id": "1.4.1",
@@ -1155,7 +1155,7 @@
     "tax_roll": "Does not apply",
     "form": "Does not apply"
    },
-   "note": "These PDFs have no form fields or blanks to type into."
+   "note": "These PDFs have no form fields or blanks for typing."
   },
   {
    "id": "2.5.4",
@@ -1329,7 +1329,7 @@
     "tax_roll": "Does not apply",
     "form": "Does not apply"
    },
-   "note": "These PDFs have no form fields or blanks to type into."
+   "note": "These PDFs have no form fields or blanks for typing."
   },
   {
    "id": "3.2.2",
@@ -1358,7 +1358,7 @@
     "tax_roll": "Does not apply",
     "form": "Does not apply"
    },
-   "note": "These PDFs have no form fields or blanks to type into."
+   "note": "These PDFs have no form fields or blanks for typing."
   },
   {
    "id": "3.2.3",
@@ -1474,7 +1474,7 @@
     "tax_roll": "Does not apply",
     "form": "Does not apply"
    },
-   "note": "These PDFs have no form fields or blanks to type into."
+   "note": "These PDFs have no form fields or blanks for typing."
   },
   {
    "id": "3.3.2",
@@ -1503,7 +1503,7 @@
     "tax_roll": "Does not apply",
     "form": "Does not apply"
    },
-   "note": "These PDFs have no form fields or blanks to type into."
+   "note": "These PDFs have no form fields or blanks for typing."
   },
   {
    "id": "3.3.3",
@@ -1532,7 +1532,7 @@
     "tax_roll": "Does not apply",
     "form": "Does not apply"
    },
-   "note": "These PDFs have no form fields or blanks to type into."
+   "note": "These PDFs have no form fields or blanks for typing."
   },
   {
    "id": "3.3.4",
@@ -1561,7 +1561,7 @@
     "tax_roll": "Does not apply",
     "form": "Does not apply"
    },
-   "note": "These PDFs have no form fields or blanks to type into."
+   "note": "These PDFs have no form fields or blanks for typing."
   },
   {
    "id": "3.3.7",
@@ -1590,7 +1590,7 @@
     "tax_roll": "Does not apply",
     "form": "Does not apply"
    },
-   "note": "These PDFs have no form fields or blanks to type into."
+   "note": "These PDFs have no form fields or blanks for typing."
   },
   {
    "id": "3.3.8",
