@@ -8,6 +8,7 @@
  */
 
 import React, { useState } from 'react';
+import type { FormEvent } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -30,13 +31,17 @@ const EMPTY_ACCT = {
 };
 
 /** Opens a utility account. It stays mounted while closed, so what was typed is still there. */
-export default function UtilityNewAccountForm({ open, setShowNew, load }) {
+export default function UtilityNewAccountForm({ open, setShowNew, load }: {
+  open: boolean;
+  setShowNew: (open: boolean) => void;
+  load: () => unknown;
+}) {
   const showToast = useToast();
   const [form, setForm] = useState(EMPTY_ACCT);
   const [saving, setSaving] = useState(false);
 
-  const [createError, setCreateError] = useState(null);
-  const handleCreate = async (e) => {
+  const [createError, setCreateError] = useState<unknown>(null);
+  const handleCreate = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setCreateError(null);
     setSaving(true);

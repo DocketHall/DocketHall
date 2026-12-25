@@ -16,7 +16,6 @@
  */
 
 import React, { Suspense, lazy } from 'react';
-import type { ComponentType } from 'react';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModulePage from './ModulePage.jsx';
@@ -50,10 +49,7 @@ export interface HomeContentProps {
 }
 
 const HelpPublicTab = lazy(() => import('../HelpPublicTab.jsx'));
-// Still JavaScript, where the `me = null` default reads as the only value `me` can have.
-const PayBillsPublicTab = lazy(() => import('../PayBillsPublicTab.jsx') as Promise<{
-  default: ComponentType<{ me?: PublicUser | null; publicFeatures?: PublicFeatures }>;
-}>);
+const PayBillsPublicTab = lazy(() => import('../PayBillsPublicTab.jsx'));
 const TransparencyPublicTab = lazy(() => import('../transparency/TransparencyPublicTab.jsx'));
 
 /** The page for an address: a module's own, or one that belongs to no module. */

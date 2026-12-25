@@ -9,7 +9,7 @@
 const PER_FILE = 200;
 
 /** The PDFs that together hold every statement of a batch, each named by the statements in it. */
-export default function statementParts(url, count) {
+export default function statementParts(url: string, count: number) {
   if (!url || !(count > PER_FILE)) return [{ href: url || '#', range: '' }];
   return Array.from({ length: Math.ceil(count / PER_FILE) }, (_, part) => ({
     href: `${url}?limit=${PER_FILE}&offset=${part * PER_FILE}`,

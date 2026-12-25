@@ -17,6 +17,7 @@
 
 /** The utility billing data this module reads. */
 
+import type { ImportError } from '../../core/componentTypes.js';
 import type { BillPayload } from '../../core/types.js';
 
 /** What a failed request throws: api and publicFetch throw an Error. The casts in catch blocks rely on it. */
@@ -99,7 +100,7 @@ export interface CsvBatchResult {
   batch_id: string;
   created_count: number;
   pdf_url?: string;
-  errors?: { row?: number; error?: string }[];
+  errors?: ImportError[];
 }
 
 export interface TaxRollEntry {
