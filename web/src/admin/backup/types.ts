@@ -38,17 +38,34 @@ export interface BackupPolicy {
   has_archive_password: boolean;
   last_offsite_backup_at: string | null;
   last_retention_run_at: string | null;
+  last_offsite_key?: string;
   last_offsite_error?: string;
   last_offsite_error_at?: string;
   last_backup_warning?: string;
+}
+
+/** The policy as the server sends it: without the secrets, and with the counts as numbers. */
+export interface SavedBackupPolicy
+  extends Omit<BackupPolicy, 's3_secret_key' | 'archive_password' | 'archive_password_confirm'> {
+  retain_backups_count: number;
+  retention_complaints_years: number;
+  retention_foia_years: number;
+  retention_audit_years: number;
+  last_offsite_key: string;
+}
+
+/** `GET /api/backup/policy`. */
+export interface PolicyAnswer {
+  policy: SavedBackupPolicy;
+  snapshots: Snapshot[];
 }
 
 export type SetPolicy = (update: (prev: BackupPolicy) => BackupPolicy) => void;
 
 export interface Snapshot {
   object_key: string;
-  size_bytes?: number;
-  last_modified?: string;
+  size_bytes: number;
+  last_modified: string | null;
 }
 
 /** The forms that show their own errors. */
@@ -58,8 +75,10 @@ export type FormErrors = Partial<Record<BackupForm, unknown>>;
 
 export type SetFormError = (form: BackupForm, error: unknown) => void;
 
+/** `/api/backup/readiness`. */
 export interface Readiness {
-  checks?: { id: string; label: string; done: boolean; route: string }[];
+  checks: { id: string; label: string; done: boolean; route: string }[];
+  counts: Record<string, number>;
 }
 
 export interface StorageSummary {
@@ -71,6 +90,7 @@ export interface StorageSummary {
   orphaned_bytes: number;
   recent_count: number;
   recent_bytes: number;
+  grace_hours: number;
 }
 
 export interface StorageItem {
@@ -78,6 +98,54 @@ export interface StorageItem {
   module: string;
   size_bytes: number;
   last_modified: string | null;
-  status: string;
-  references?: string[];
+  status: 'orphaned' | 'recent' | 'referenced';
+  references: string[];
+}
+
+/** `GET /api/backup/storage`. */
+export interface StorageListing {
+  summary: StorageSummary;
+  items: StorageItem[];
+}
+
+/** `POST /api/backup/storage/purge-orphans` when only counting. */
+export interface PurgePreview {
+  dry_run: true;
+  count: number;
+  total_bytes: number;
+  keys: string[];
+}
+
+/** The same when deleting. */
+export interface PurgeResult {
+  dry_run: false;
+  deleted_count: number;
+  freed_bytes: number;
+  failed_count: number;
+}
+
+/** `POST /api/backup/run-offsite`. */
+export interface OffsiteRun {
+  ran: true;
+  object_key: string;
+  size_bytes: number;
+  pruned_snapshots: number;
+  warning: string;
+}
+
+/** `POST /api/backup/run-retention`. */
+export interface RetentionRun {
+  ran: true;
+  complaints_pruned: number;
+  foia_pruned: number;
+  audit_pruned: number;
+}
+
+/** `POST /api/backup/import`. */
+export interface RestoreResult {
+  status: 'restored';
+  restored_by: string;
+  includes_users: boolean;
+  row_counts: Record<string, number>;
+  restored_files: number;
 }

@@ -54,8 +54,8 @@ function SelectCell({ it, rowKey, selected, toggleSelected }: RowProps) {
 
 function TriageCell({ it, rowKey, triageBusyKey, saveTriage }: RowProps) {
   const stored = it.triage_status || 'active';
-  const [choice, setChoice] = useState(stored);
-  const [shownFor, setShownFor] = useState(stored);
+  const [choice, setChoice] = useState<string>(stored);
+  const [shownFor, setShownFor] = useState<string>(stored);
   if (shownFor !== stored) { // saved, here or by a bulk change
     setShownFor(stored);
     setChoice(stored);

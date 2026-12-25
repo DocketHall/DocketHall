@@ -22,7 +22,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { fieldMessage } from './fieldMessage.js';
 import type { ShowToast } from '../../core/toast.jsx';
-import type { AiConfig, StatusLine } from './types.js';
+import type { AiConfig, AiKeys, AiSaved, StatusLine } from './types.js';
 
 /** What the form lacks before it can be sent, or null. */
 function geminiProblem({ geminiModel, geminiCfg, geminiKey, metaKey, geminiDailyCap }: {
@@ -46,7 +46,7 @@ function geminiProblem({ geminiModel, geminiCfg, geminiKey, metaKey, geminiDaily
   return null;
 }
 
-const savedConfig = (prev: AiConfig | null, res: AiConfig): AiConfig => ({
+const savedConfig = (prev: AiConfig | null, res: AiSaved): AiConfig => ({
   ...(prev || {}),
   configured: !!res.configured,
   gemini_configured: res.gemini_configured ?? prev?.gemini_configured,
@@ -57,7 +57,7 @@ const savedConfig = (prev: AiConfig | null, res: AiConfig): AiConfig => ({
   external_search_urls: res.external_search_urls || [],
 });
 
-const clearedConfig = (prev: AiConfig | null, res: AiConfig): AiConfig => ({
+const clearedConfig = (prev: AiConfig | null, res: AiKeys): AiConfig => ({
   ...(prev || {}),
   configured: !!res.configured,
   gemini_configured: !!res.gemini_configured,
@@ -113,7 +113,7 @@ export function useGeminiSettings(showToast: ShowToast) {
       };
       if (geminiKey.trim()) payload.api_key = geminiKey.trim();
       if (metaKey.trim()) payload.meta_api_key = metaKey.trim();
-      const res = await api<AiConfig>('/api/ai/config', {
+      const res = await api<AiSaved>('/api/ai/config', {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
@@ -137,7 +137,7 @@ export function useGeminiSettings(showToast: ShowToast) {
     setGeminiMsg({ text: '', isError: false });
     setGeminiError(null);
     try {
-      const res = await api<AiConfig>('/api/ai/config', { method: 'DELETE' });
+      const res = await api<AiSaved>('/api/ai/config', { method: 'DELETE' });
       setGeminiCfg((prev) => clearedConfig(prev, res));
       setGeminiKey('');
       setMetaKey('');

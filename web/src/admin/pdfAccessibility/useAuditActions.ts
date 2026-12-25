@@ -22,7 +22,7 @@ import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { EMPTY_EXEMPTION, TRIAGE_LABELS } from './constants.js';
 import type { useAudit } from './useAudit.js';
-import type { AuditItem, Exemption, RepairReport } from './types.js';
+import type { AuditItem, Exemption, RepairReport, RepairAnswer } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 
 interface ActionContext {
@@ -151,7 +151,7 @@ function useRepair({ loadAudit, showToast }: ActionContext) {
     setRemediatingKey(keyOf(item));
     setRepairResult(null);
     try {
-      const res = await api<RepairReport>('/api/pdf/audit/remediate', {
+      const res = await api<RepairAnswer>('/api/pdf/audit/remediate', {
         method: 'POST',
         body: JSON.stringify({
           source_type: item.source_type, source_id: item.source_id, title: item.title, run_ocr: true, confirm_withdrawal: lost.length > 0,

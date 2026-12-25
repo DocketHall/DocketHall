@@ -38,7 +38,7 @@ interface RequestProps {
 }
 
 function Decision({ request, onDone }: RequestProps) {
-  const [kind, setKind] = useState(request.proof_kind);
+  const [kind, setKind] = useState<string>(request.proof_kind);
   const [declining, setDeclining] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);

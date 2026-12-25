@@ -87,7 +87,7 @@ export default function SlaAlertsCard({
                   )}
                 </td>
                 <td data-label="Actions">
-                  <button type="button" className="btn sm" aria-label={`Open ${a.title || a.label || a.reference || 'overdue item'}`} onClick={() => onNavigate?.(a.link_hash)}>
+                  <button type="button" className="btn sm" aria-label={`Open ${a.title || a.reference || 'overdue item'}`} onClick={() => onNavigate?.(a.link_hash)}>
                     Open
                   </button>
                 </td>

@@ -22,20 +22,15 @@ import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import LoadError from '../../core/LoadError.jsx';
-import type { OutboxMessage } from './types.js';
+import type { Outbox, OutboxMessage } from './types.js';
 
 const KINDS = { email: 'Email', sms: 'Text message', webhook: 'Webhook' };
-
-interface Outbox {
-  messages?: OutboxMessage[];
-  waiting?: number;
-}
 
 /** Email, text and webhook messages that could not be sent, with a way to try again. */
 export default function UnsentMessagesCard() {
   const showToast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [data, setData] = useState<Outbox>({});
+  const [data, setData] = useState<Partial<Outbox>>({});
   const [retrying, setRetrying] = useState<number | null>(null);
   const messages = data.messages || [];
 

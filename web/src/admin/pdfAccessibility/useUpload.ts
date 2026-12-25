@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
-import type { HtmlPreview, UploadCheck, UploadRemediation } from './types.js';
+import type { HtmlPreview, UploadCheck, UploadRemediation, ConvertedDocument } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 
 const noFile = () => validationError([{ loc: ['body', 'file'], msg: 'Select a PDF file first.' }]);
@@ -126,7 +126,7 @@ export function useUploadActions(upload: ReturnType<typeof useUploadState>, { pr
       const fd = new FormData();
       fd.append('file', f);
       fd.append('title', uploadTitle.trim());
-      const res = await api<HtmlPreview>('/api/pdf/accessible-html', { method: 'POST', body: fd });
+      const res = await api<ConvertedDocument>('/api/pdf/accessible-html', { method: 'POST', body: fd });
       setPreviewTarget(null);
       setCompanion(null);
       setSplitView(Boolean(uploadBlobUrl));

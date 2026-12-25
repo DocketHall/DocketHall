@@ -42,7 +42,7 @@ export function useReadiness() {
   const seedDemo = async () => {
     setSeedingDemo(true);
     try {
-      const res = await api<{ seeded?: Record<string, number> }>('/api/backup/seed-demo', { method: 'POST' });
+      const res = await api<{ seeded: Record<string, number> }>('/api/backup/seed-demo', { method: 'POST' });
       const total = Object.values(res.seeded || {}).reduce((a, b) => a + b, 0);
       showToast(total > 0 ? `Loaded ${total} sample item group(s)` : 'Sample data already present (nothing overwritten)', 'ok');
       await loadReadiness();

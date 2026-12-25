@@ -19,51 +19,83 @@
 
 export interface Check {
   id: string;
-  status: string;
+  status: 'pass' | 'warn' | 'fail';
   label: string;
-  detail?: string;
+  detail: string;
 }
 
+export type ReportSummary = 'Needs human review' | 'Needs Attention' | 'Non-Compliant';
+
+/**
+ * What the automatic checks say about one file (api/app/pdf/check_report.py). A file that could not be
+ * read or checked has no `is_tagged`, `detail` or `needs_human_review`.
+ */
 export interface Report {
-  summary?: string;
-  checks?: Check[];
+  filename: string;
+  page_count: number;
+  compliant: boolean;
+  summary: ReportSummary;
+  score: number;
+  checks: Check[];
+  is_tagged?: boolean;
+  detail?: string;
+  needs_human_review?: boolean;
+  strict_compliant?: boolean;
+  strict_blockers?: string[];
 }
 
-export interface AuditItem {
+export type TriageStatus = 'active' | 'archive_candidate' | 'archived_exempt';
+
+export type WebVersionStatus = 'draft' | 'approved' | 'stale' | 'archived';
+
+/** One stored file in `/api/pdf/audit`: its report and what is known about the document. */
+export interface AuditItem extends Report {
   source_type: string;
   source_id: number;
   title: string;
-  filename: string;
   module: string;
-  summary: string;
-  checks?: Check[];
-  companion_status?: string;
-  triage_status?: string;
-  exempt_reason?: string;
-  check_only?: boolean;
-  is_finalized?: boolean;
-  is_pdf?: boolean;
-  is_tagged?: boolean;
-  has_original?: boolean;
-  human_review?: { reviewed_by: string; note?: string } | null;
+  object_key: string;
+  check_only: boolean;
+  triage_status: TriageStatus;
+  exempt_reason: string;
+  archived_label: string;
+  companion_status: WebVersionStatus | null;
+  companion_reviewed_by: string;
+  companion_reviewed_at: string | null;
+  is_finalized: boolean;
+  priority_score: number;
+  is_pdf: boolean;
+  has_original: boolean;
+  human_review: { reviewed_by: string; reviewed_at: string; note: string } | null;
 }
 
 export interface AuditTotals {
-  total?: number;
-  scanned?: number;
-  needs_review?: number;
-  human_reviewed?: number;
-  needs_attention?: number;
-  non_compliant?: number;
-  active_needing_attention?: number;
-  companions_approved?: number;
-  companions_stale?: number;
-  archived_exempt?: number;
-  average_score?: number;
-  open_requests?: number;
-  total_available?: number;
-  has_more?: boolean;
-  next_offset?: number;
+  total: number;
+  scanned: number;
+  needs_review: number;
+  human_reviewed: number;
+  needs_attention: number;
+  non_compliant: number;
+  active_needing_attention: number;
+  companions_approved: number;
+  companions_stale: number;
+  archived_exempt: number;
+  /** Null when no file was checked. */
+  average_score: number | null;
+  open_requests: number;
+  total_available: number;
+  has_more: boolean;
+  next_offset: number | null;
+  /** A limit on bytes or time ended the scan early. */
+  truncated: boolean;
+}
+
+/** `/api/pdf/audit`. */
+export interface AuditAnswer {
+  items: AuditItem[];
+  summary: AuditTotals;
+  warnings: string[];
+  compliance_date: string;
 }
 
 export type ExemptionType = 'archived_web' | 'preexisting_document';
@@ -74,60 +106,91 @@ export interface Exemption {
   conditions: Record<string, boolean>;
 }
 
-export interface RepairReport {
-  title: string;
-  changed?: boolean;
-  actions_taken?: string[];
-  remaining_problems?: string[];
-  web_version_withdrawn?: boolean;
-  exemption_revoked?: boolean;
+/** `POST /api/pdf/audit/remediate`. */
+export interface RepairAnswer {
+  source_type: string;
+  source_id: number;
+  is_tagged: boolean;
+  remediation_scope: string;
+  remaining_problems: string[];
+  before: Report;
+  after: Report;
+  actions_taken: string[];
+  object_key: string;
+  changed: boolean;
+  original_kept: boolean;
+  web_version_withdrawn: boolean;
+  exemption_revoked: boolean;
 }
 
+/** A repair's answer with the title of the file, which the screen adds. */
+export interface RepairReport extends RepairAnswer {
+  title: string;
+}
+
+export type RequestStatus = 'open' | 'in_progress' | 'fulfilled' | 'declined';
+
+/** A resident's request as staff see it (api/app/pdf_accessibility/remediation_requests.py). */
 export interface RemediationRequest {
   id: number;
-  status: string;
+  source_type: string;
+  source_id: number | null;
+  status: RequestStatus;
   document_title: string;
-  document_url?: string;
-  notes?: string;
-  resolution_note?: string;
-  requester_name?: string;
-  requester_email?: string;
-  requester_phone?: string;
+  document_url: string;
+  notes: string;
+  resolution_note: string;
+  resolved_by: string;
+  resolved_at: string | null;
+  requester_name: string;
+  requester_email: string;
+  requester_phone: string;
   sla_target_days: number;
-  due_date?: string;
+  due_at: string | null;
+  /** The day in the city's time zone, or "". */
+  due_date: string;
+  created_at: string;
+  updated_at: string;
+  /** Sent with the list only, not with the answer to a change. */
   web_version_url?: string;
+}
+
+/** `PATCH /api/pdf/remediation-requests/{id}`. */
+export interface UpdatedRemediationRequest extends RemediationRequest {
+  result_emailed: boolean;
 }
 
 /** The publishing policy and contact details (`/api/pdf/settings`). */
 export interface PolicySettings {
-  publish_policy?: string;
-  remediation_sla_days?: number;
-  compliance_date?: string;
-  contact_name?: string;
-  contact_title?: string;
-  contact_phone?: string;
-  contact_email?: string;
-  remediation_target?: string;
-  warnings?: string[];
+  publish_policy: 'advisory' | 'strict';
+  remediation_sla_days: number;
+  updated_by: string;
+  updated_at: string | null;
+  compliance_date: string;
+  contact_name: string;
+  contact_title: string;
+  contact_phone: string;
+  contact_email: string;
+  remediation_target: string;
+  response_business_days: number;
+  warnings: string[];
 }
 
-/** What the upload-time check says about a chosen file. */
-export interface UploadCheck {
-  compliant?: boolean;
-  summary?: string;
-  is_tagged?: boolean;
+/** What the upload-time check says about a chosen file (`/api/pdf/check`). */
+export interface UploadCheck extends Report {
+  problems: string[];
 }
 
-/** An uploaded file after its metadata and text layer were fixed. */
+/** An uploaded file after its metadata and text layer were fixed (`/api/pdf/remediate`). */
 export interface UploadRemediation {
-  before?: Report;
-  after?: Report;
-  actions_taken?: string[];
-  remaining_problems?: string[];
-  remediation_scope?: string;
-  is_tagged?: boolean;
-  pdf_base64?: string;
-  filename?: string;
+  filename: string;
+  is_tagged: boolean;
+  remediation_scope: string;
+  remaining_problems: string[];
+  before: Report;
+  after: Report;
+  actions_taken: string[];
+  pdf_base64: string;
 }
 
 /** Something the conversion left out. */
@@ -136,39 +199,61 @@ export interface Gap {
   message: string;
 }
 
-/** A saved web version. */
+/** A saved web version (api/app/pdf_accessibility/web_version_routes.py, `_companion_view`). */
 export interface Companion {
-  status: string;
+  id: number;
+  source_type: string;
+  source_id: number;
+  source_object_key: string;
+  source_sha256: string;
+  source_page_count: number;
   title: string;
-  language?: string;
+  language: string;
   html_content: string;
-  source_sha256?: string;
-  repaired_source_sha256?: string;
-  source_page_count?: number;
-  used_ocr?: boolean;
-  published_at?: string | null;
-  updated_at?: string | null;
-  publication?: string;
-  is_unedited_conversion?: boolean;
-  conversion_warnings?: string[];
-  gaps?: Gap[];
+  plain_text: string;
+  generation_method: 'ocr_deterministic' | 'ai_draft' | 'manual';
+  used_ocr: boolean;
+  ai_model: string;
+  review_notes: string[];
+  status: WebVersionStatus;
+  reviewed_by: string;
+  reviewed_at: string | null;
+  published_at: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  publication: 'alongside' | 'web_only';
+  keep_pdf_reason: string;
+  gaps: Gap[];
+  conversion_warnings: string[];
+  is_unedited_conversion: boolean;
+  /** "" unless the version is out of date only because its PDF was repaired. */
+  repaired_source_sha256: string;
 }
 
-/** What the preview dialog shows: a saved web version, or a conversion that is not saved. */
-export interface HtmlPreview {
+/** A conversion that is not saved (`/api/pdf/accessible-html` and `/api/pdf/audit/{type}/{id}/html`). */
+export interface ConvertedDocument {
+  title: string;
+  page_count: number;
+  language: string;
+  source_sha256: string;
+  unread_pages: number[];
+  warnings: string[];
+  gaps: Gap[];
+  from_tags: boolean;
+  used_ocr: boolean;
+  html: string;
+  pages: { page: number; paragraphs: string[] }[];
+}
+
+/**
+ * What the preview dialog shows: a conversion, or a saved web version, which fills in only some of the
+ * same fields.
+ */
+export interface HtmlPreview extends Partial<ConvertedDocument> {
   saved?: boolean;
   editing?: boolean;
-  from_tags?: boolean;
-  title?: string;
-  page_count?: number;
-  used_ocr?: boolean;
-  html?: string;
   loaded_html?: string;
-  warnings?: string[];
-  language?: string;
-  source_sha256?: string;
-  gaps?: Gap[];
-  pages?: { page: number; paragraphs?: string[] }[];
 }
 
 export interface Checklist {

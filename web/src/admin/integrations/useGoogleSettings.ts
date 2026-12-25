@@ -87,7 +87,7 @@ export function useGoogleSettings(showToast: ShowToast) {
     setGoogleError(null);
     setBusy(true);
     try {
-      const res = await api<{ config?: GoogleConfig; valid: boolean; message: string }>('/api/integrations/google-cloud/validate', {
+      const res = await api<{ config: GoogleConfig; valid: boolean; message: string }>('/api/integrations/google-cloud/validate', {
         method: 'POST',
         body: JSON.stringify({ api_key: apiKey.trim() || null }),
       });

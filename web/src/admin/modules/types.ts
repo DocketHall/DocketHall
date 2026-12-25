@@ -15,17 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { ModuleStatusPayload } from '../../core/types.js';
-
 export interface ModuleFeature {
   key: string;
   label: string;
-  description?: string;
+  description: string;
+  default: boolean;
   enabled: boolean;
 }
 
-/** A module as `/api/modules/admin` sends it (api/app/registry.py). */
-export interface AdminModule extends ModuleStatusPayload {
+/** A module as `/api/modules/admin` sends it (api/app/registry_routes.py). */
+export interface AdminModule {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  permissions: { key: string; label: string }[];
   features: ModuleFeature[];
 }
 

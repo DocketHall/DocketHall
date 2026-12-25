@@ -22,15 +22,10 @@ import { validationError } from '../../core/http.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { DEFAULT_POLICY, NUMBER_FIELDS, OFFSITE_FIELDS, RETENTION_FIELDS } from './policy.js';
-import type { BackupPolicy, SetFormError, Snapshot } from './types.js';
+import type { BackupPolicy, PolicyAnswer, SetFormError, Snapshot } from './types.js';
 
 /** The saved fields, or the ones being sent. */
 type SavedPolicy = Partial<Record<keyof BackupPolicy, unknown>>;
-
-interface PolicyAnswer {
-  policy?: Partial<BackupPolicy>;
-  snapshots?: Snapshot[];
-}
 
 /**
  * The offsite and retention settings, which share one record on the server.

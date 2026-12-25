@@ -23,7 +23,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { validationError } from '../../core/http.js';
 import { EMPTY_CHECKLIST, WEB_ONLY_TYPES } from './constants.js';
 import { isEdited, riskTokensOf, savedPreview } from './previewContent.js';
-import type { AuditItem, Companion, HtmlPreview, PreviewState } from './types.js';
+import type { AuditItem, Companion, HtmlPreview, PreviewState, ConvertedDocument } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 
 /** What the preview dialog shows, and the choices made in it. */
@@ -98,7 +98,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
     try {
       // A conversion is asked for only of a stored file.
       const { source_type, source_id } = item as AuditItem;
-      const res = await api<HtmlPreview>(`/api/pdf/audit/${source_type}/${source_id}/html`);
+      const res = await api<ConvertedDocument>(`/api/pdf/audit/${source_type}/${source_id}/html`);
       setSaveError(null);
       setHtmlPreview({ ...res, loaded_html: res.html });
     } catch (err) {

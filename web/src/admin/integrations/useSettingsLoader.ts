@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
-import type { AiConfig, EmailConfig, GoogleConfig, O365Config, SubscriberData } from './types.js';
+import type { AiConfig, AiStatus, EmailConfig, GoogleConfig, O365Config, SubscriberData } from './types.js';
 
 export type SettingsSection = 'google' | 'email' | 'subscribers' | 'gemini' | 'o365';
 
@@ -25,7 +25,7 @@ interface SavedSections {
   google?: GoogleConfig;
   email?: EmailConfig;
   subscribers?: SubscriberData;
-  gemini?: AiConfig;
+  gemini?: AiStatus;
   o365?: O365Config;
 }
 

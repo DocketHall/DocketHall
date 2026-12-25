@@ -35,18 +35,18 @@ const CATEGORY_LABELS: Partial<Record<string, string>> = {
 /** One entry of `/api/audit` (api/app/audit_routes.py). */
 interface AuditEvent {
   id: number;
-  actor_username: string | null;
+  actor_username: string;
   action: string;
   target_type: string;
-  target_id: string | null;
-  summary: string | null;
-  created_at: string | null;
+  target_id: string;
+  summary: string;
+  created_at: string;
 }
 
 interface AuditPage {
-  items?: AuditEvent[];
-  target_types?: string[];
-  has_more?: boolean;
+  items: AuditEvent[];
+  target_types: string[];
+  has_more: boolean;
 }
 
 function categoryLabel(type: string) {

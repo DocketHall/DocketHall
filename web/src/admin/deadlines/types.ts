@@ -25,13 +25,15 @@ export interface SlaRule {
   escalation_email: string;
   auto_escalate: boolean;
   enabled: boolean;
+  updated_by: string;
+  updated_at: string;
 }
 
 export interface SlaSummary {
   total: number;
   overdue: number;
   warning: number;
-  by_rule?: Record<string, { overdue: number; warning: number }>;
+  by_rule: Record<string, { overdue: number; warning: number }>;
 }
 
 export interface SlaAlert {
@@ -42,9 +44,25 @@ export interface SlaAlert {
   title: string;
   detail: string;
   status: string;
+  assigned_to: string;
   due_date: string;
   days_remaining: number;
   severity: 'overdue' | 'warning';
   link_hash: string;
-  label?: string;
+}
+
+/** `/api/sla/alerts`. */
+export interface SlaAlerts {
+  summary: SlaSummary;
+  alerts: SlaAlert[];
+}
+
+/** `POST /api/sla/run-digest`. */
+export interface DigestRun {
+  sent: boolean;
+  recipient_count: number;
+  overdue_count: number;
+  warning_count: number;
+  emailed_rules: string[];
+  summary: string[];
 }

@@ -18,7 +18,7 @@
 import { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
-import type { BrandingChange, BrandingSettings, StatusLine } from './types.js';
+import type { BrandingChange, StoredSiteSettings, StatusLine } from './types.js';
 
 /** The city logo and hero banner, which are saved as soon as they are chosen. */
 export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
@@ -39,7 +39,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const data = await api<BrandingSettings>('/api/branding/logo', { method: 'POST', body: fd });
+      const data = await api<StoredSiteSettings>('/api/branding/logo', { method: 'POST', body: fd });
       const ver = Date.now();
       setHasLogo(!!data.has_city_logo);
       setLogoVer(ver);
@@ -57,7 +57,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const data = await api<BrandingSettings>('/api/branding/hero', { method: 'POST', body: fd });
+      const data = await api<StoredSiteSettings>('/api/branding/hero', { method: 'POST', body: fd });
       const ver = Date.now();
       setHasHero(!!data.has_hero_image);
       setHeroVer(ver);
@@ -72,7 +72,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
     if (!(await confirmAction({ message: 'Remove the hero banner image? You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
     setMsg({ text: '', isError: false });
     try {
-      const saved = await api<BrandingSettings>('/api/branding/hero', { method: 'DELETE' });
+      const saved = await api<StoredSiteSettings>('/api/branding/hero', { method: 'DELETE' });
       setHasHero(!!saved.has_hero_image);
       setHeroVer(Date.now());
       setHeroLoadErr(false);
@@ -86,7 +86,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
     if (!(await confirmAction({ message: 'Remove the city logo? You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
     setMsg({ text: '', isError: false });
     try {
-      const saved = await api<BrandingSettings>('/api/branding/logo', { method: 'DELETE' });
+      const saved = await api<StoredSiteSettings>('/api/branding/logo', { method: 'DELETE' });
       const ver = Date.now();
       setHasLogo(!!saved.has_city_logo);
       setLogoVer(ver);

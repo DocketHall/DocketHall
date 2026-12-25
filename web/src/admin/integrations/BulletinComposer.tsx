@@ -47,7 +47,7 @@ export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
     setMsg('');
     setError(null);
     try {
-      const res = await api<{ recipient_count: number }>('/api/subscriptions/bulletin', {
+      const res = await api<{ queued: true; recipient_count: number }>('/api/subscriptions/bulletin', {
         method: 'POST',
         body: JSON.stringify({
           topic,

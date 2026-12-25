@@ -23,7 +23,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { formatBytes } from './storageFiles.jsx';
 import StorageSummaryCards from './StorageSummaryCards.jsx';
 import StorageFilesTable from './StorageFilesTable.jsx';
-import type { StorageItem, StorageSummary } from './types.js';
+import type { StorageItem, StorageSummary, StorageListing, PurgePreview, PurgeResult } from './types.js';
 
 export default function StorageFilesPanel() {
   const showToast = useToast();
@@ -46,7 +46,7 @@ export default function StorageFilesPanel() {
         grace_hours: String(graceHours),
       });
       if (search.trim()) params.set('q', search.trim());
-      const res = await api<{ summary?: StorageSummary; items?: StorageItem[] }>(`/api/backup/storage?${params.toString()}`);
+      const res = await api<StorageListing>(`/api/backup/storage?${params.toString()}`);
       setSummary(res.summary || null);
       setItems(res.items || []);
     } catch (err) {
@@ -81,7 +81,7 @@ export default function StorageFilesPanel() {
   async function handlePurgeOrphans() {
     setPurging(true);
     try {
-      const preview = await api<{ count: number; total_bytes: number }>('/api/backup/storage/purge-orphans', {
+      const preview = await api<PurgePreview>('/api/backup/storage/purge-orphans', {
         method: 'POST',
         body: JSON.stringify({ grace_hours: Number(graceHours), dry_run: true }),
       });
@@ -93,7 +93,7 @@ export default function StorageFilesPanel() {
         `Permanently delete ${preview.count} orphaned file(s) totaling ${formatBytes(preview.total_bytes)}?`
       );
       if (!ok) return;
-      const res = await api<{ deleted_count: number; freed_bytes: number }>('/api/backup/storage/purge-orphans', {
+      const res = await api<PurgeResult>('/api/backup/storage/purge-orphans', {
         method: 'POST',
         body: JSON.stringify({ grace_hours: Number(graceHours), dry_run: false }),
       });

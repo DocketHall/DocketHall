@@ -17,22 +17,18 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
-import type { AuditItem, AuditTotals } from './types.js';
+import type { AuditItem, AuditTotals, AuditAnswer } from './types.js';
 
 const SUMMED_COUNTS = [
   'total', 'scanned', 'needs_review', 'human_reviewed', 'needs_attention', 'non_compliant',
   'active_needing_attention', 'companions_approved', 'companions_stale', 'archived_exempt',
 ] as const;
 
-interface AuditAnswer {
-  items?: AuditItem[];
-  summary?: AuditTotals;
-  warnings?: string[];
-  compliance_date?: string;
-}
+/** The totals on screen. Nothing is shown until the first answer. */
+type ShownTotals = Partial<AuditTotals>;
 
 /** Add one more page of audit results to the totals shown so far. */
-function addSummaries(prev: AuditTotals | null, next: AuditTotals): AuditTotals {
+function addSummaries(prev: ShownTotals | null, next: ShownTotals): ShownTotals {
   if (!prev) return next;
   const out = { ...next };
   for (const k of SUMMED_COUNTS) out[k] = (prev[k] || 0) + (next[k] || 0);
@@ -49,12 +45,12 @@ export function useAudit(setWarnings: (warnings: string[]) => void, allowed: boo
   const [triageFilter, setTriageFilter] = useState('all');
   const [loadingAudit, setLoadingAudit] = useState(allowed);
   const [auditErr, setAuditErr] = useState('');
-  const [auditSummary, setAuditSummary] = useState<AuditTotals | null>(null);
+  const [auditSummary, setAuditSummary] = useState<ShownTotals | null>(null);
   const [auditItems, setAuditItems] = useState<AuditItem[]>([]);
   const [complianceDate, setComplianceDate] = useState('');
 
   const auditSeqRef = useRef(0);
-  const loadAudit = useCallback(async (offset = 0) => {
+  const loadAudit = useCallback(async (offset: number | null = 0) => {
     if (!allowed) return;
     const seq = ++auditSeqRef.current;
     setLoadingAudit(true);
@@ -62,7 +58,7 @@ export function useAudit(setWarnings: (warnings: string[]) => void, allowed: boo
     try {
       const qs = new URLSearchParams({ module: moduleFilter, status: statusFilter, triage: triageFilter });
       if (offset) qs.set('offset', String(offset));
-      const res = await api<AuditAnswer>(`/api/pdf/audit?${qs.toString()}`);
+      const res = await api<Partial<AuditAnswer>>(`/api/pdf/audit?${qs.toString()}`);
       if (seq !== auditSeqRef.current) return;
       setWarnings(res.warnings || []);
       setComplianceDate(res.compliance_date || '');
