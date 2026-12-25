@@ -133,6 +133,8 @@ These are the results for the PDFs DocketHall makes itself, such as agendas, bil
 
 A criterion passes only when every way of testing it was used, for every kind of PDF, and found no fault. Three ways are used: scripts, an AI model that reads each sample's pages and tags, and the same model reading what the VoiceOver screen reader said, which was recorded. No person checks these PDFs or the model's answers. The model's answers count only when it also caught the faults planted among the samples. How each criterion is tested is in `e2e/a11y/pdf_criteria.json`, and how to repeat it all is in [`e2e/a11y/PDF_TESTING.md`](../e2e/a11y/PDF_TESTING.md). Do not edit the tables by hand.
 
+**How well a file is read also depends on the viewer.** VoiceOver was recorded with every sample in Preview, and with the kinds that residents and applicants receive in Safari and Chrome too (Chrome for Testing). A result here is about the file: where one viewer read something wrong that another read right from the same file, it was counted against the viewer. That happened above all in Chrome, which did not say column or row headers with table cells, called lines headings that are not, and missed lists, and in one section of the city code found no headings at all. Preview and Safari name the window after the file, not the document's title, and Safari offers no list of headings or links for a PDF.
+
 <!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->
 Tested on 2026-12-25 (UTC), at commit `d53b783d`, on made-up sample data. No person has checked these PDFs. These results come from scripts alone, with no screen reader or AI model.
 
