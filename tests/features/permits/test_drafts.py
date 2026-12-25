@@ -81,13 +81,3 @@ def test_applicants_can_remove_their_own_file_from_a_draft(admin_client, applica
     assert [d["id"] for d in ok(applicant_client.delete(f"{url}/{mine}"))["documents"]] == [citys]
     assert applicant_client.delete(f"{url}/{citys}").status_code == 403
     assert sent == []  # the city has not received the application
-
-
-@pytest.mark.parametrize(("status", "carried"), [("unpaid", 0), ("paid", 1)])
-def test_only_a_payment_for_this_draft_is_carried_over(admin_client, applicant_client, draft, status, carried):
-    someone_elses = make_permit(admin_client, applicant_client)
-    sql("UPDATE permits SET payment_status = 'paid' WHERE id = %s", someone_elses["id"])
-    sql("UPDATE permits SET payment_status = %s, fee_amount = '$100.00' WHERE id = %s", status, draft["id"])
-    ok(applicant_client.post(f"/api/permits/{draft['id']}/submit", json={"accepted_terms": True}))
-    seen = ok(admin_client.get(f"/api/permits/{draft['id']}"))
-    assert [e["action"] for e in seen["activity_log"]].count("Payment Carried Over") == carried

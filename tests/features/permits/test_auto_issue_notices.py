@@ -48,7 +48,8 @@ def pay(how, permit, admin, anon):
         ok(admin.post(f"/api/permits/{permit['id']}/fees",
                       json={"entry_type": "payment", "description": "Check", "amount_dollars": 40}), 201)
     elif how == "marked paid":
-        ok(admin.patch(f"/api/permits/{permit['id']}", json={"payment_status": "paid"}))
+        fee = permit["fee_entries"][0]["id"]
+        ok(admin.patch(f"/api/permits/{permit['id']}/fees/{fee}", json={"status": "paid", "amount_paid_dollars": 40}))
     else:
         paid = event("permit", permit["id"], 4000, session_id=f"cs_test_{permit['id']}")
         ok(deliver(anon, paid))

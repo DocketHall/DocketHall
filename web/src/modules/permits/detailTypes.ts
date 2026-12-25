@@ -235,6 +235,10 @@ export interface FeeEntry {
   status: 'unpaid' | 'paid' | 'waived';
   invoice_ref: string;
   paid_at: string | null;
+  /** On a payment, the fee line it was recorded against. */
+  paid_fee_id?: number | null;
+  /** On an unpaid fee line, what is still owed on it. */
+  owed_cents?: number;
   created_at: string;
 }
 

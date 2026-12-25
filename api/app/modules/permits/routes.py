@@ -35,12 +35,13 @@ from .loading import _PERMIT_COLS, get_permit_or_404, hydrate_permits
 from .notices import resolve_applicant_email
 from .fees import permit_payment_received
 from .workflow import maybe_trigger_as_built_pending, require_as_built_approver
-from .status_changes import maybe_auto_issue_permit, apply_permit_status_change
+from .status_changes import apply_permit_status_change
 from .models import AsBuiltReviewIn, PermitPatchIn
 from .schema import DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from .response_models import PermitStatusOut
 from .edits import (
+    without_paid_status,
     audited_changes,
     confirm_parcel,
     describe_decision_changes,
@@ -246,6 +247,7 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
         cur = get_permit_or_404(conn, permit_id)
         applicant_email = resolve_applicant_email(conn, cur)
         next_status = body.status if body.status is not None else cur["status"]
+        body = without_paid_status(body, cur)
         save_permit_fields(conn, permit_id, body, cur, user)
         saved = get_permit_or_404(conn, permit_id)  # before the status change, which has its own audit entry
         status_change = None
@@ -273,9 +275,6 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
             email_changes.append("Closed with unpaid balance override")
         if next_status == "issued":
             maybe_trigger_as_built_pending(conn, permit_id)
-        if body.payment_status == "paid" and maybe_auto_issue_permit(conn, permit_id, user["username"]):
-            changes.append("Auto-Issued on Payment")
-            email_changes.append("Status: Auto-Issued upon payment confirmation")
         log_permit_activity(conn, permit_id, body, user, changes, notes_changed)
         edited = audited_changes(changes, status_changed=bool(status_change), notes_changed=notes_changed)
         if edited:
@@ -304,7 +303,7 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
         if not is_mgr:
             if cur_row["applicant_user_id"] != user["id"] or cur_row["status"] != "draft":
                 raise HTTPException(status_code=403, detail="You can only delete your own draft permits")
-            if permit_payment_received(conn, {"id": permit_id, "payment_status": cur_row["payment_status"]}):
+            if permit_payment_received(conn, permit_id):
                 raise HTTPException(status_code=409, detail="A payment is recorded on this application. Contact the city to cancel it.")
         keys = [
             r["object_key"]

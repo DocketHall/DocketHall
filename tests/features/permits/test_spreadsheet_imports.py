@@ -165,7 +165,40 @@ def test_a_draft_cannot_be_imported(admin_client):
 
 def test_blank_cells_in_a_past_permit_have_defaults(admin_client):
     assert _import_permits(admin_client, "OLD-1,Pat,,,")["imported"] == 1
-    assert _old_permit("OLD-1") == ("closed", "paid", "construction", True)
+    assert _old_permit("OLD-1") == ("closed", "unpaid", "construction", True)
+
+
+def _import_fees(admin, *rows):
+    text = "\n".join(["permit_number,applicant_name,fee_amount,payment_status", *rows])
+    return ok(admin.post("/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
+
+
+def _money(number):
+    return sql(
+        "SELECT p.payment_status, array_agg(e.entry_type || ':' || e.amount_cents ORDER BY e.id) FILTER (WHERE e.id IS NOT NULL) "
+        "FROM permits p LEFT JOIN permit_fee_entries e ON e.permit_id = p.id WHERE p.permit_number = %s GROUP BY p.id",
+        number,
+    )
+
+
+@pytest.mark.parametrize("word", ["paid", ""])
+def test_a_paid_past_permit_records_the_payment_of_its_fee(admin_client, word):
+    assert _import_fees(admin_client, f'OLD-1,Pat,"$1,150.50",{word}', "OLD-2,Sam,$10.00,unpaid")["imported"] == 2
+    assert tuple(_money("OLD-1")) == ("paid", ["fee:115050", "payment:115050"])
+    assert tuple(_money("OLD-2")) == ("unpaid", None)
+
+
+@pytest.mark.parametrize("fee, word", [("", "paid"), ("$150 + $100/hr", "paid"), ("$150 + $100/hr", "")])
+def test_a_paid_past_permit_without_one_plain_fee_is_left_out(admin_client, fee, word):
+    answer = _import_fees(admin_client, f"OLD-1,Pat,{fee},{word}")
+    assert answer["imported"] == 0
+    assert "needs the amount paid" in answer["errors"][0]
+    assert _money("OLD-1") is None
+
+
+def test_a_past_permit_with_a_zero_fee_is_not_called_paid(admin_client):
+    assert _import_fees(admin_client, "OLD-1,Pat,$0.00,paid")["imported"] == 1
+    assert tuple(_money("OLD-1")) == ("unpaid", None)
 
 
 def test_an_unknown_word_in_a_past_permit_is_reported_and_the_row_left_out(admin_client):

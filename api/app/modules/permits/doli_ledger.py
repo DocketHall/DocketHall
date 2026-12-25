@@ -204,15 +204,8 @@ def _ledger_row(r: Row, entries: list[_Fee], cfg: dict, tz: ZoneInfo) -> dict:
     ledger = compute_permit_ledger_cents(with_quoted_fee(
         [{"entry_type": e[0], "amount_cents": e[2], "status": e[4]} for e in entries], fee_amt, pay_st,
     ))
-    # Staff can mark a permit paid without recording a payment entry.
-    marked_paid = (pay_st or "").lower() == "paid" and not any(e[0] in ("payment", "refund") for e in entries)
-    is_paid = marked_paid or (ledger["payments_cents"] > 0 and ledger["balance_due_cents"] == 0)
-    if sums.paid_cents > 0:
-        paid = round(sums.paid_cents / 100.0, 2)
-    elif marked_paid:
-        paid = round(city_fee + plan_ck + surcharge, 2)
-    else:
-        paid = 0.0
+    is_paid = ledger["payments_cents"] > 0 and ledger["balance_due_cents"] == 0
+    paid = round(max(0, sums.paid_cents) / 100.0, 2)
 
     return {
         "permit_number": r["permit_number"],

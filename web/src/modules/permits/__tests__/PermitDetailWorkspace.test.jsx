@@ -90,6 +90,16 @@ describe('permit workspace', () => {
     await act(async () => {});
   });
 
+  it('offers Paid only while the permit is already paid', async () => {
+    const { rerender } = render(show(permit));
+    expect(screen.queryByRole('option', { name: 'Paid' })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Waived' })).toBeInTheDocument();
+    rerender(show({ ...permit, id: 43, payment_status: 'paid' }));
+    expect(screen.getByRole('option', { name: 'Paid' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Payment Status')).toHaveValue('paid');
+    await act(async () => {});
+  });
+
   it('sends only the fields that were changed', async () => {
     serve({ 'PATCH /api/permits/42': permit });
     render(show(permit));

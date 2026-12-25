@@ -107,19 +107,6 @@ def test_a_permit_left_without_fees_owes_nothing_and_others_keep_theirs(admin_cl
     assert _permit(admin_client, other)["fee_amount"] == "$50.00"
 
 
-def test_a_draft_is_not_taken_for_paid_because_another_permit_is(admin_client):
-    from app.db import pool
-    from app.modules.permits.fees import carry_draft_payment
-
-    paid, unpaid = _priced_permit(admin_client), _priced_permit(admin_client)
-    sql("UPDATE permits SET payment_status = 'paid' WHERE id = %s", paid)
-    sql("DELETE FROM permit_fee_entries WHERE permit_id = %s", unpaid)
-    sql("UPDATE permits SET fee_amount = '$100.00', payment_status = 'unpaid' WHERE id = %s", unpaid)
-    with pool.connection() as conn, conn.transaction():
-        assert carry_draft_payment(conn, unpaid, "admin", replaces_quote=False) is False
-    assert sql("SELECT count(*) FROM permit_fee_entries WHERE permit_id = %s", unpaid) == (0,)
-
-
 def _entries(admin, pid, entry_type) -> list[dict]:
     return [e for e in _permit(admin, pid)["fee_entries"] if e["entry_type"] == entry_type]
 
@@ -202,35 +189,8 @@ def test_all_that_was_received_can_be_refunded(admin_client):
 
 
 def _mark_paid(admin, pid, entry) -> dict:
-    return ok(admin.patch(f"/api/permits/{pid}/fees/{entry['id']}", json={"status": "paid"}))
-
-
-def test_marking_a_fee_paid_records_only_the_payment_that_is_missing(admin_client):
-    other, pid = _priced_permit(admin_client), _priced_permit(admin_client)
-    _add_entry(admin_client, other, "payment", 500)
-    _add_entry(admin_client, pid, "fee", 60)
-    _add_entry(admin_client, pid, "payment", 10)
-    first = _entries(admin_client, pid, "fee")[0]  # $50.00
-    _mark_paid(admin_client, pid, first)
-    payments = _entries(admin_client, pid, "payment")
-    assert [p["amount_cents"] for p in payments] == [1000, 4000]
-    assert payments[1]["description"] == f"Payment for {first['description']}"
-
-
-def test_marking_a_fee_paid_that_payments_already_cover_records_none(admin_client):
-    pid = _priced_permit(admin_client)
-    _add_entry(admin_client, pid, "fee", 60)
-    _add_entry(admin_client, pid, "payment", 50)
-    _mark_paid(admin_client, pid, _entries(admin_client, pid, "fee")[0])
-    assert [p["amount_cents"] for p in _entries(admin_client, pid, "payment")] == [5000]
-
-
-def test_a_note_on_a_fee_marked_paid_long_ago_records_no_payment(admin_client):
-    pid = _priced_permit(admin_client)
-    sql("UPDATE permit_fee_entries SET status = 'paid' WHERE permit_id = %s", pid)
-    [fee] = _entries(admin_client, pid, "fee")
-    ok(admin_client.patch(f"/api/permits/{pid}/fees/{fee['id']}", json={"notes": "Receipt on file"}))
-    assert _entries(admin_client, pid, "payment") == []
+    body = {"status": "paid", "amount_paid_dollars": entry["owed_cents"] / 100}
+    return ok(admin.patch(f"/api/permits/{pid}/fees/{entry['id']}", json=body))
 
 
 def test_marking_the_fee_paid_issues_a_permit_that_issues_on_payment(admin_client):
@@ -249,13 +209,14 @@ def _calculate(admin, pid) -> dict:
     return ok(admin.post(f"/api/permits/{pid}/fees/calculate", json={"valuation_dollars": 10000, "add_to_ledger": True}))
 
 
-def test_a_new_calculation_keeps_the_money_of_the_fees_it_replaces(admin_client):
+def test_a_new_calculation_keeps_the_money_paid_toward_the_fees_it_replaces(admin_client):
     other, pid = _priced_permit(admin_client), _priced_permit(admin_client)
     _add_entry(admin_client, other, "payment", 40)
-    _add_entry(admin_client, pid, "payment", 20)
-    sql("UPDATE permit_fee_entries SET status = 'paid' WHERE permit_id = %s", pid)  # marked paid, $20.00 of it on record
-    _calculate(admin_client, pid)
-    assert [p["amount_cents"] for p in _entries(admin_client, pid, "payment")] == [2000, 3000]
+    [fee] = _entries(admin_client, pid, "fee")
+    ok(admin_client.patch(f"/api/permits/{pid}/fees/{fee['id']}", json={"status": "paid", "amount_paid_dollars": 20}))
+    permit = _calculate(admin_client, pid)
+    assert [p["amount_cents"] for p in _entries(admin_client, pid, "payment")] == [2000]
+    assert permit["fee_summary"]["payments_cents"] == 2000
 
 
 def test_a_new_calculation_records_no_payment_when_nothing_was_paid(admin_client):

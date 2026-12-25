@@ -39,7 +39,7 @@ def entry(permit, kind, cents, paid_at):
 
 @pytest.fixture()
 def permits(admin_client, applicant_client):
-    """One with nothing paid, one partly paid and refunded, and one marked as paid without an entry."""
+    """One with nothing paid, one partly paid and refunded, and one paid in full."""
     ok(admin_client.put("/api/branding", json={"city_timezone": "America/Chicago"}))
     unpaid, partly, marked = (make_permit(admin_client, applicant_client, fee) for fee in ("$100.00", "$80.00", "$30.00"))
     sql("UPDATE permits SET parcel_id = 'P-1' WHERE id = %s", unpaid["id"])
@@ -47,7 +47,8 @@ def permits(admin_client, applicant_client):
     sql("UPDATE permits SET created_at = '2026-01-10 12:00+00' WHERE id = %s", unpaid["id"])
     entry(partly, "payment", 5000, "2026-02-02 05:30+00")  # still February 1 in Chicago
     entry(partly, "refund", 1000, None)
-    sql("UPDATE permits SET payment_status = 'paid', updated_at = '2026-03-05 12:00+00' WHERE id = %s", marked["id"])
+    entry(marked, "payment", 3000, "2026-03-05 12:00+00")
+    sql("UPDATE permits SET payment_status = 'paid' WHERE id = %s", marked["id"])
     return [p["permit_number"] for p in (unpaid, partly, marked)]
 
 

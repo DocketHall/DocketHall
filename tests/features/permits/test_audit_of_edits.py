@@ -86,7 +86,8 @@ def test_issuing_on_a_payment_staff_record_is_recorded_once(admin_client, applic
         ok(admin_client.post(f"/api/permits/{permit['id']}/fees",
                              json={"entry_type": "payment", "description": "Check", "amount_dollars": 40}), 201)
     else:
-        edit(admin_client, permit, payment_status="paid")
+        fee = permit["fee_entries"][0]["id"]
+        ok(admin_client.patch(f"/api/permits/{permit['id']}/fees/{fee}", json={"status": "paid", "amount_paid_dollars": 40}))
     assert summaries("permit.status_changed") == [
         f"{permit['permit_number']}: submitted -> issued (automatically, on payment)"
     ]

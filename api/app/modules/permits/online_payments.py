@@ -24,7 +24,7 @@ from ...payable import UNDERPAID, Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
 from ...rows import Conn
 from . import status_changes
-from .fees import compute_permit_ledger_cents, record_marked_paid_money
+from .fees import compute_permit_ledger_cents
 from .schema import UNPAYABLE_PERMIT_STATUSES
 
 
@@ -61,13 +61,12 @@ def _record_full_permit_payment(
             "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'paid', now())",
             (item_id, bal_cents),
         )
-    if recorded_cents > 0:
-        conn.execute(
-            "INSERT INTO permit_fee_entries "
-            "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-            "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
-            (item_id, recorded_cents, session_id),
-        )
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
+        "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
+        (item_id, recorded_cents, session_id),
+    )
     conn.execute(
         "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
         "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
@@ -127,11 +126,10 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
     ).fetchone()
     if not prev:
         return None
-    record_marked_paid_money(conn, item_id, "stripe")
     bal_cents = permit_balance_cents(conn, item_id, prev[0])
-    if paid_amount_cents is not None and paid_amount_cents <= 0:
-        raise HTTPException(status_code=400, detail=UNDERPAID)
     recorded_cents = paid_amount_cents if paid_amount_cents is not None else bal_cents
+    if recorded_cents <= 0:  # never mark a permit paid with no money to record
+        raise HTTPException(status_code=400, detail=UNDERPAID)
     fully_paid = recorded_cents >= bal_cents
     has_fee_entries = bool(
         conn.execute(
