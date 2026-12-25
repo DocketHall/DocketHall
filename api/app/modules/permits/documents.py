@@ -74,7 +74,7 @@ _COMP_COLS = (
 
 from .certificates import verify_url
 from .compliance import qr_verification_html
-from .printed import after_dash, answer_text, day_text, moment_text, payment_text
+from .printed import after_dash, answer_text, code_words, day_text, moment_text, payment_text
 from ... import storage
 from ...pdf.letterhead import letterhead_html
 from ...pdf.lists import typed_html
@@ -762,7 +762,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     if permit.get("linked_permits"):
         li = "".join(
             f"<li>[{'Prerequisite' if lp['direction'] == 'prerequisite' else ('Enables' if lp['direction'] == 'enables' else 'Related')}] "
-            f"{esc(lp['permit_number'])} — {esc(lp['permit_type_name'])} ({esc(lp['status'])})</li>"
+            f"{esc(lp['permit_number'])} — {esc(lp['permit_type_name'])} ({esc(code_words(lp['status']))})</li>"
             for lp in permit["linked_permits"]
         )
         parts.append(f"<h2>Linked / Project Permits</h2><ul>{li}</ul>")
@@ -770,14 +770,14 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         parts.append(f"<h2>Staff Review Notes</h2>{typed_html(permit['review_notes'])}")
     if permit.get("workflow_steps"):
         li = "".join(
-            f"<li>{esc(w['step_name'] or '')} ({esc(w['department'] or 'General')}): {esc(w['status'] or '')}"
+            f"<li>{esc(w['step_name'] or '')} ({esc(w['department'] or 'General')}): {esc(code_words(w['status']))}"
             f"{' — ' + after_dash(w['notes']) if w['notes'] else ''}</li>"
             for w in permit["workflow_steps"]
         )
         parts.append(f"<h2>Workflow Reviews</h2><ul>{li}</ul>")
     if permit.get("inspections"):
         li = "".join(
-            f"<li>{esc(ins['inspection_type'] or '')} ({esc(day_text(ins['scheduled_date']) or 'unscheduled')}): {esc(ins['result'] or '')}"
+            f"<li>{esc(ins['inspection_type'] or '')} ({esc(day_text(ins['scheduled_date']) or 'unscheduled')}): {esc(code_words(ins['result']))}"
             f"{' — ' + after_dash(ins['notes']) if ins['notes'] else ''}</li>"
             for ins in permit["inspections"]
         )

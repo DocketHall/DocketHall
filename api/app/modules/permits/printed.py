@@ -80,3 +80,8 @@ def answer_text(answer: object) -> str:
 def after_dash(notes: str) -> str:
     """Notes that end a line of a list: a typed list of their own goes under it."""
     return typed_html(notes) if has_typed_list(notes) else esc_lines(notes)
+
+
+def code_words(code: object) -> str:
+    """A stored status or result as words: "in_progress" prints as "in progress". Screen readers say the underscore."""
+    return str(code or "").replace("_", " ")
