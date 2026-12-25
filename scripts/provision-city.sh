@@ -96,6 +96,7 @@ fi
 
 # Persist isolated stack configuration on VPS hosts so future upgrades/redeploys
 # preserve this city's settings without inheriting /etc/civicdesk/upgrade.env.
+FIREWALL_FAILED=false
 if [ "$STACK_NAME" != "civicdesk" ] && [ -d /etc/civicdesk ] && [ -w /etc/civicdesk ]; then
   STACKS_DIR="/etc/civicdesk/stacks"
   STACK_ENV_FILE="${STACKS_DIR}/${STACK_NAME}.env"
@@ -126,7 +127,7 @@ if [ "$STACK_NAME" != "civicdesk" ] && [ -d /etc/civicdesk ] && [ -w /etc/civicd
   )
   export CIVICDESK_ENV_FILE="$STACK_ENV_FILE"
   if [ -x /usr/local/sbin/dockethall-firewall.sh ]; then
-    /usr/local/sbin/dockethall-firewall.sh || true
+    /usr/local/sbin/dockethall-firewall.sh || FIREWALL_FAILED=true
   fi
   # The nightly job must cover this city too (older installers scheduled only the primary stack).
   if [ -w /etc/cron.d/civicdesk ]; then
@@ -138,3 +139,11 @@ fi
 
 echo "==> Provisioning CivicDesk stack '${STACK_NAME}' on port ${CIVICDESK_PORT} (subnet ${FRONTEND_SUBNET})"
 ./scripts/deploy.sh
+
+if [ "$FIREWALL_FAILED" = "true" ]; then
+  echo >&2
+  echo "WARNING: '${STACK_NAME}' is deployed, but THE FIREWALL RULES FAILED." >&2
+  echo "         Port ${CIVICDESK_PORT}, and possibly other cities' ports, may be open from outside." >&2
+  echo "         Run /usr/local/sbin/dockethall-firewall.sh as root to see why, and block them until it succeeds." >&2
+  exit 1
+fi

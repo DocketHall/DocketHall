@@ -32,6 +32,11 @@
 #   RESTIC_REPOSITORY      restic repo (e.g. s3:s3.us-west-004.backblazeb2.com/bucket/civicdesk)
 #   RESTIC_PRUNE           Run restic forget --prune after backup (default: true)
 #   BACKUP_RCLONE_REMOTE   Optional rclone destination for snapshot mode
+#   BACKUP_DOCUMENTS_ELSEWHERE
+#                          For an external S3 provider only: set to true once you back
+#                          up the documents there; this backup then holds no documents
+#
+# The backup fails when it cannot include the documents.
 set -euo pipefail
 umask 077
 
@@ -53,28 +58,69 @@ if [ -z "$DB_CID" ]; then
   echo "ERROR: No running container found for ${STACK_NAME}_db" >&2
   exit 1
 fi
-if [ -z "$SEAWEEDFS_CID" ] && [ -z "$API_CID" ]; then
-  echo "ERROR: Neither ${STACK_NAME}_seaweedfs nor ${STACK_NAME}_api is running" >&2
+# Where the documents are, from the service's settings: these can be read even
+# while its container is down or on another node.
+if ! API_ENV="$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' "${STACK_NAME}_api")"; then
+  echo "ERROR: Could not read the settings of ${STACK_NAME}_api, so where its documents are is unknown." >&2
   exit 1
 fi
+api_setting() { printf '%s\n' "$API_ENV" | sed -n "s/^$1=//p" | head -n 1; }
+# As the app decides it: "local", or else S3 at S3_ENDPOINT (SeaweedFS when empty).
+BACKEND="$(api_setting STORAGE_BACKEND | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+ENDPOINT="$(api_setting S3_ENDPOINT | tr -d '[:space:]')"
+ENDPOINT_HOST="${ENDPOINT#*://}"
+ENDPOINT_HOST="${ENDPOINT_HOST%%[:/]*}"
+
+case "$BACKEND" in
+  local)
+    DOCUMENTS=local
+    if [ -z "$API_CID" ]; then
+      echo "ERROR: Documents are stored by ${STACK_NAME}_api, which is not running on this node. No backup was made." >&2
+      exit 1
+    fi
+    ;;
+  *)
+    case "$ENDPOINT_HOST" in
+      ""|seaweedfs|tasks.seaweedfs|"${STACK_NAME}_seaweedfs")
+        DOCUMENTS=seaweedfs
+        if [ -z "$SEAWEEDFS_CID" ]; then
+          echo "ERROR: Documents are stored in ${STACK_NAME}_seaweedfs, which is not running on this node. No backup was made." >&2
+          exit 1
+        fi
+        ;;
+      *)
+        DOCUMENTS=external
+        if [ "${BACKUP_DOCUMENTS_ELSEWHERE:-false}" != "true" ]; then
+          echo "ERROR: Documents are stored at ${ENDPOINT_HOST}, which this script cannot copy. No backup was made." >&2
+          echo "       Back up the documents with that provider, then set BACKUP_DOCUMENTS_ELSEWHERE=true" >&2
+          echo "       to back up the database alone." >&2
+          exit 1
+        fi
+        echo "WARNING: This backup will NOT hold the documents, which are stored at ${ENDPOINT_HOST}." >&2
+        ;;
+    esac
+    ;;
+esac
 
 stage_storage_dir() {
   local target="$1"
-  local backend=""
-  if [ -n "$API_CID" ]; then
-    backend="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$API_CID" 2>/dev/null | sed -n 's/^STORAGE_BACKEND=//p' | head -n 1 || true)"
-  fi
-  if [ "$backend" = "local" ] && [ -n "$API_CID" ]; then
-    echo "==> Copying local storage (${STACK_NAME}_api:/data/records)"
-    docker cp "${API_CID}:/data/records" "$target"
-  elif [ -n "$SEAWEEDFS_CID" ]; then
-    echo "==> Copying SeaweedFS data (${STACK_NAME}_seaweedfs)"
-    docker cp "${SEAWEEDFS_CID}:/data" "$target"
-  else
-    echo "==> Copying local storage (${STACK_NAME}_api:/data/records)"
-    docker cp "${API_CID}:/data/records" "$target"
-  fi
+  case "$DOCUMENTS" in
+    local)
+      echo "==> Copying local storage (${STACK_NAME}_api:/data/records)"
+      docker cp "${API_CID}:/data/records" "$target"
+      ;;
+    seaweedfs)
+      echo "==> Copying SeaweedFS data (${STACK_NAME}_seaweedfs)"
+      docker cp "${SEAWEEDFS_CID}:/data" "$target"
+      ;;
+    external)
+      mkdir -p "$target"
+      echo "The documents are not in this backup. They are stored at ${ENDPOINT_HOST}." > "${target}/DOCUMENTS-NOT-INCLUDED.txt"
+      ;;
+  esac
 }
+DONE_NOTE=""
+if [ "$DOCUMENTS" = "external" ]; then DONE_NOTE=" (database only: the documents are NOT in it)"; fi
 
 if [ -n "$RESTIC_REPOSITORY" ]; then
   if ! command -v restic >/dev/null 2>&1; then
@@ -129,7 +175,7 @@ if [ -n "$RESTIC_REPOSITORY" ]; then
     echo "==> Pruning snapshots (keep ${BACKUP_RETENTION_DAYS} daily)"
     restic forget --tag "$STACK_NAME" --keep-daily "$BACKUP_RETENTION_DAYS" --prune
   fi
-  echo "==> Incremental backup complete"
+  echo "==> Incremental backup complete${DONE_NOTE}"
   exit 0
 fi
 
@@ -189,7 +235,7 @@ if [ -n "${BACKUP_GPG_PASSPHRASE:-}" ]; then
   chmod 600 "${DEST}/backup.tar.gpg"
   rm -f "${DEST}/postgres.dump" "${DEST}/storage_data.tar.gz" "${DEST}/SHA256SUMS" "${DEST}/secrets_encryption_key.key"
 fi
-echo "==> Snapshot saved to ${DEST}"
+echo "==> Snapshot saved to ${DEST}${DONE_NOTE}"
 
 if [ -n "$BACKUP_RCLONE_REMOTE" ]; then
   if ! command -v rclone >/dev/null 2>&1; then
