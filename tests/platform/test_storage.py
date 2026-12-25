@@ -387,3 +387,8 @@ class Storage2Tests(unittest.TestCase):
                 self.ts.list_objects("records", prefix="tenants/riverview/")
             default_listed = [o.object_name for o in self.ts.list_objects("records", prefix="")]
             self.assertEqual(default_listed, ["docs/default.pdf"])
+
+
+def test_asking_an_s3_file_for_no_bytes_gives_none():
+    stored_file = storage_mod.S3ObjectResponse(io.BytesIO(b"abc"))
+    assert (stored_file.read(0), stored_file.read()) == (b"", b"abc")

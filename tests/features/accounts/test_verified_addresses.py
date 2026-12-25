@@ -383,3 +383,26 @@ def test_a_backup_brings_approvals_and_rules_back(resident, clerk, admin_client,
 
 def clerk_name(client) -> str:
     return sql("SELECT username FROM users WHERE role = 'non_admin_staff' ORDER BY id DESC")[0]
+
+
+def test_an_approval_still_counts_on_its_last_day(resident, clerk):
+    from app.civic_time import city_today
+    from app.db import pool
+
+    home = add(resident)
+    ask(resident, home)
+    approve(clerk)
+    with pool.connection() as conn:
+        last_day = city_today(conn)
+    sql("UPDATE address_verifications SET expires_on = %s WHERE user_id = %s", last_day, resident.user["id"])
+    now = standing(resident, home)
+    assert (now["state"], now["is_resident"]) == ("verified", True)
+
+
+def test_waiting_requests_come_a_page_at_a_time(resident, clerk):
+    for number in (1, 2, 3):
+        ask(resident, add(resident, line1=f"{number} Oak Street"))
+    first = clerk.get(f"{RESIDENCY}/requests", params={"limit": 2})
+    assert (len(ok(first)["requests"]), first.headers["x-has-more"]) == (2, "true")
+    rest = clerk.get(f"{RESIDENCY}/requests", params={"limit": 2, "offset": 2})
+    assert (len(ok(rest)["requests"]), rest.headers["x-has-more"]) == (1, "false")

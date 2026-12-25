@@ -283,3 +283,8 @@ def test_two_addresses_saved_at_once_leave_one_mailing_address(resident):
         answers = list(threads.map(lambda n: resident.post(ADDRESSES, json={**HOME, "label": f"No. {n}", "is_mailing": True}), range(4)))
     assert [res.status_code for res in answers] == [201] * 4
     assert sum(a["is_mailing"] for a in saved(resident)) == 1
+
+
+def test_saving_a_profile_with_your_own_email_address_is_not_refused(api_client):
+    client = sign_in(make_user(email="pat.lee@example.com")["username"])
+    ok(client.put(PROFILE, json={"email": "pat.lee@example.com", "first_name": "Sam"}))

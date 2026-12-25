@@ -18,7 +18,9 @@
 from __future__ import annotations
 
 import unittest
+from datetime import date
 
+import pytest
 from pydantic import ValidationError
 
 
@@ -135,3 +137,11 @@ class PlanningDataTests(unittest.TestCase):
                 LocationIn(name="City Hall", latitude=bad)
             with self.assertRaises(ValidationError):
                 LateFeeIn(bill_type="citation", percent_fee=bad)
+
+
+@pytest.mark.parametrize(("status", "urgency"), [("issued", "completed"), ("denied", "completed"), ("closed", "completed"), ("submitted", "ok")])
+def test_the_decision_clock_stops_once_a_permit_is_decided(status, urgency):
+    from app.modules.permits.loading import compute_statutory_clock
+
+    clock = compute_statutory_clock({"complete_date": "2026-03-02"}, status, date(2026, 3, 3))
+    assert clock["urgency"] == urgency
