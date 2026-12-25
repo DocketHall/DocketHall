@@ -19,6 +19,8 @@ import sys
 import tempfile
 from typing import Any
 
+import pdf_wcag_report
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRITERIA = ROOT / "e2e/a11y/criteria.json"
 PDF_CRITERIA = ROOT / "e2e/a11y/pdf_criteria.json"
@@ -294,12 +296,13 @@ def published_table(saved: dict[str, Any]) -> str:
 
 
 def run(samples: pathlib.Path, out: pathlib.Path, sha: str, now_iso: str, publish: bool) -> None:
-    kinds, _ = load_criteria()
+    kinds, criteria = load_criteria()
     kept = json.loads(ANSWERS.read_text(encoding="utf-8")) if ANSWERS.exists() else {"answers": {}, "rounds": {}}
     found = check_samples(samples, kinds)
     saved = to_publish(found, sha, now_iso, judged_samples(samples, kinds, kept["answers"]), kept["rounds"])
     out.mkdir(parents=True, exist_ok=True)
-    (out / "PDF_WCAG_RESULTS.md").write_text(published_table(saved) + "\n", encoding="utf-8")
+    text = pdf_wcag_report.build(saved, criteria, kept["rounds"], len(list(samples.glob("*.pdf"))), STATEMENT.read_text(encoding="utf-8"))
+    (out / "PDF_WCAG_RESULTS.md").write_text(text, encoding="utf-8")
     print(f"Wrote {out / 'PDF_WCAG_RESULTS.md'}")
     if publish:
         PUBLISHED.write_text(json.dumps(saved, indent=1) + "\n", encoding="utf-8")

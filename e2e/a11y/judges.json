@@ -1,0 +1,10 @@
+{
+ "rounds": [
+  {
+   "judge": "Claude Opus 5.6",
+   "date": "2026-12-24",
+   "answers": 2210,
+   "note": "Given to AI agents by hand, before rounds were saved here. That count includes the examples of exam.js."
+  }
+ ]
+}

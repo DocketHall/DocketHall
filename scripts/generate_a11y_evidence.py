@@ -25,8 +25,6 @@ RESULTS = ("Passed", "Partly tested", "Did not pass", "Does not apply", "Not tes
 
 # The ways to test, by the names criteria.json uses, and the kind of evidence file each one saves
 WAYS = {"page": "in a browser", "judge": "by reading it (AI judge)", "screen reader": "with VoiceOver"}
-# The model that gave the answers in e2e/a11y/answers.json. Change it here when another one judges.
-JUDGE = "Claude Opus 5.6"
 FILES = {"page": "state-", "judge": "judge-", "screen reader": "voiceover-"}
 
 
@@ -54,6 +52,8 @@ def _load_json_dir(input_dir: pathlib.Path) -> dict[str, Any]:
 E2E = pathlib.Path(__file__).resolve().parent.parent / "e2e"
 CRITERIA = E2E / "a11y" / "criteria.json"
 VOICEOVER = E2E / "voiceover" / "results.json"  # from e2e/voiceover/run-in-vm.sh, because VoiceOver cannot run in CI
+# Who gave the answers in e2e/a11y/answers.json. e2e/a11y/judging.js adds each round.
+JUDGE = " and ".join(dict.fromkeys(r["judge"] for r in json.loads((E2E / "a11y" / "judges.json").read_text(encoding="utf-8"))["rounds"]))
 # What DocketHall shows to residents, and the project's own statement.
 PUBLISHED = E2E.parent / "api/app/modules/communications/pages/accessibility_results.json"
 STATEMENT = E2E.parent / "docs/ACCESSIBILITY_STATEMENT.md"
