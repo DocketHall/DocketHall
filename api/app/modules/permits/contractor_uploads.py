@@ -109,6 +109,7 @@ async def store_contractor_document(
 
     def _persist() -> dict:
         with pool.connection() as conn:
+            # harmless: the locked check below refuses an unknown registration with the same answer
             exists = conn.execute("SELECT id FROM contractor_licenses WHERE id = %s", (contractor_id,)).fetchone()
             if not exists:
                 raise HTTPException(status_code=404, detail="Contractor license not found")

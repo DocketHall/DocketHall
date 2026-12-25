@@ -82,6 +82,7 @@ async def upload_document(
     def _store_document() -> dict:
         with pool.connection() as conn:
             require_agenda_not_finalized(conn, agenda_id)
+            # harmless: the locked check below refuses an item of another agenda before anything is saved
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
                 (item_id, agenda_id),
@@ -163,6 +164,7 @@ def create_text_document(
 
     with pool.connection() as conn:
         require_agenda_not_finalized(conn, agenda_id)
+        # harmless: the locked check below refuses an item of another agenda with the same answer
         if not conn.execute(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
@@ -234,8 +236,10 @@ def generate_document_from_template(
             "SELECT meeting_date FROM agendas WHERE id = %s",
             (agenda_id,),
         ).fetchone()
+        # harmless: require_agenda_not_finalized has already refused an agenda that does not exist
         if not ag_row:
             raise HTTPException(status_code=404, detail="Agenda not found")
+        # harmless: the locked check below refuses an item of another agenda with the same answer
         if not conn.execute(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
@@ -326,6 +330,7 @@ def delete_document(
     require_not_demo_mode("Deleting agenda documents")
     with pool.connection() as conn, conn.transaction():
         require_agenda_not_finalized(conn, agenda_id)
+        # harmless: only takes a lock; the delete below checks the item and its agenda itself
         conn.execute(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
             (item_id, agenda_id),
