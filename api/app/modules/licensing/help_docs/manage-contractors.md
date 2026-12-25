@@ -43,7 +43,9 @@ A row whose license number is already on file updates that contractor. A blank c
 
 ## How to undo it
 
-Edit the record again, or set **Status** to **Suspended**. To take a registration away, set **Status** to **Revoked**; setting it back to **Active** restores it. A contractor who is suspended or revoked is **Blocked** and cannot change the registration online. **Delete** (in the row's ⋯ menu) and **Remove** on a file cannot be undone. Sent reminders cannot be recalled.
+Edit the record again, or set **Status** to **Suspended**. To take a registration away, set **Status** to **Revoked**; setting it back to **Active** restores it. A contractor who is suspended or revoked is **Blocked** and cannot change the registration online.
+
+Revoking also waives the contractor's open registration renewal bills, and no new ones are made. Money already paid stays recorded: a partly paid bill is waived for the rest only, and a refund is up to you, under [**License & Other Fees**](/app/license-fees). Setting the status to anything else opens the bills that revoking waived, so the contractor owes them again. Suspending leaves bills as they are. **Delete** (in the row's ⋯ menu) and **Remove** on a file cannot be undone. Sent reminders cannot be recalled.
 
 ## If something goes wrong
 

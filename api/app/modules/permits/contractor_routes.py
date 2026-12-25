@@ -41,6 +41,7 @@ from .contractors import (
     row_to_contractor,
 )
 from .licensing_staff import require_licensing_staff
+from .revocation import follow_contractor_status
 from .models import CONTRACTOR_STATUSES, ContractorIn, ContractorPatch
 
 router = APIRouter()
@@ -274,6 +275,7 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
             ))
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="Contractor license number already exists") from None
+        follow_contractor_status(conn, contractor_id, new_status or cur["status"], actor=user["username"])
         record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), contractor_update_summary(contractor_id, cur["status"], row["status"]), conn=conn)
     return row_to_contractor(row, city_today())
 

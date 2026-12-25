@@ -39,6 +39,7 @@ from .models import (
 )
 from .fees import quoted_fee_for_submission
 from .licensing_staff import require_licensing_staff
+from .revocation import follow_contractor_status
 from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES
 from .workflow import seed_permit_workflow_steps
 
@@ -228,6 +229,8 @@ def _save_contractor_row(
             existing["id"],
         ),
     ))
+    if st:
+        follow_contractor_status(conn, existing["id"], st, actor=username)
     if any(saved[column] != existing[column] for column in _IMPORTED_CONTRACTOR_COLS):
         record_audit(
             username, "permits.contractor_update", "contractor_licenses", str(existing["id"]),

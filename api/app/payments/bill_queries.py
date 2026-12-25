@@ -149,6 +149,32 @@ def waive_fine(conn: Conn, bill_id: int) -> None:
     )
 
 
+def waive_for_revocation(conn: Conn, reference_start: str) -> list[Row]:
+    """Stop collecting on the open bills whose reference starts this way. Money already received stays recorded.
+
+    Each is marked, so that ``restore_revocation_waivers`` can tell it from one that staff waived.
+    """
+    return conn.execute(
+        "UPDATE municipal_bills SET payment_status = 'waived', "
+        "statement_meta = statement_meta || '{\"waived_on_revocation\": true}'::jsonb, updated_at = now() "
+        "WHERE reference_number LIKE %s AND payment_status IN ('unpaid', 'partial') "
+        "RETURNING id, reference_number, COALESCE(amount_paid_cents, 0) AS paid_cents",
+        (reference_start + "%",),
+    ).fetchall()
+
+
+def restore_revocation_waivers(conn: Conn, reference_start: str) -> list[Row]:
+    """Open again the bills that ``waive_for_revocation`` waived."""
+    return conn.execute(
+        "UPDATE municipal_bills SET "
+        "payment_status = CASE WHEN amount_paid_cents > 0 THEN 'partial' ELSE 'unpaid' END, "
+        "statement_meta = statement_meta - 'waived_on_revocation', updated_at = now() "
+        "WHERE reference_number LIKE %s AND payment_status = 'waived' AND statement_meta ? 'waived_on_revocation' "
+        "RETURNING id, reference_number",
+        (reference_start + "%",),
+    ).fetchall()
+
+
 def contest_bill(
     conn: Conn, bill_type: str, reference_number: str, reason: str, *, contact_email: str, contact_phone: str
 ) -> Row | None:

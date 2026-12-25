@@ -157,7 +157,9 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billi
         row = returned_row(conn.execute(
             sql.SQL(
                 "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
-                "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, updated_at = now() "
+                "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, updated_at = now(), "
+                # Waived again later, it is staff's own waiver, which reinstating a contractor must not undo.
+                "statement_meta = statement_meta - 'waived_on_revocation' "
                 "WHERE id = %s RETURNING {}"
             ).format(sql.SQL(_BILL_COLS)),
             (next_status, paid_cents if paid_cents or r["amount_paid_cents"] is not None else None, next_status, bill_id),
