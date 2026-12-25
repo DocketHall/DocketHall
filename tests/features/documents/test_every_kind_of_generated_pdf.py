@@ -11,9 +11,9 @@ from tests.support.pdf_samples import SITE, BuildersRun, app_folder, every_sampl
 from tests.support.pdf_structure import structure_problems
 
 # Calling one of these makes a PDF, so a function that does is a builder and needs a sample.
-RENDERERS = {"render_pdf_ua", "html_to_pdf_bytes", "_render_landscape_table_pdf", "typeset", "write_pdf"}
+RENDERERS = {"render_pdf_ua", "html_to_pdf_bytes", "render_landscape_table_pdf", "typeset", "write_pdf"}
 # These only pass a builder's page along.
-PLUMBING = {"render_pdf_ua", "html_to_pdf_bytes", "_render_landscape_table_pdf", "typeset", "_typeset"}
+PLUMBING = {"render_pdf_ua", "html_to_pdf_bytes", "render_landscape_table_pdf", "typeset", "_typeset"}
 
 
 def builders(folder: Path) -> set[tuple[str, str]]:

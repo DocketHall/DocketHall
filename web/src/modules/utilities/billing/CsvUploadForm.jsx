@@ -9,6 +9,7 @@
 
 import ImportErrors from '../../../core/ImportErrors.jsx';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
+import statementParts from './statementParts.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 
@@ -41,9 +42,12 @@ export default function CsvUploadForm({ vm }) {
             <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
           </div>
           <div className="actions">
-            <a className="btn sm primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
-              Download Combined Statements PDF ({batchResult.created_count} pages)
-            <span className="sr-only"> (opens in new tab)</span></a>
+            {statementParts(safeHttpUrl(batchResult.pdf_url), batchResult.created_count).map(({ href, range }) => (
+              <a key={href} className="btn sm primary" href={href} target="_blank" rel="noreferrer">
+                Download Combined Statements PDF ({range ? `statements ${range}` : `${batchResult.created_count} statements`})
+                <span className="sr-only"> (opens in new tab)</span>
+              </a>
+            ))}
             <BusyButton
               type="button"
               className="btn sm"
