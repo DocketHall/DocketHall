@@ -2,6 +2,9 @@
 
 These test each WCAG 2.2 Level A and AA criterion in a real browser. The report says which ones are tested so far.
 
+**To run everything, or to see whether a commit may be released, use `scripts/wcag-run.sh`.** [`RUNNING.md`](RUNNING.md) explains
+it. The rest of this page says what each part does.
+
 | File | What it holds |
 |---|---|
 | `states.js` | Every page and dialog the checks open. A test fails when a menu leads to a page that is not listed. |
@@ -11,6 +14,7 @@ These test each WCAG 2.2 Level A and AA criterion in a real browser. The report 
 | `tasks.js` | Whole tasks, such as signing in. |
 | `judge.js` | Gathers what only a reader can judge, such as whether a link says where it goes. |
 | `answers.json` | The AI judge's answers. A test run looks them up and asks nobody. |
+| `judging.js` | Puts new words before an AI judge with `web_judge_prompt.md`, and keeps the answers that count. `judges.json` says who judged. |
 | `exam.js` | Examples with known answers, mixed in with what the judge reads. |
 | `faults.js` | Small pages with one planted fault each. Every criterion a check covers needs at least one. |
 | `criteria.json` | The 55 criteria, and the ways each one `needs` to be tested: `page`, `judge` or `screen reader`. |
@@ -25,8 +29,8 @@ and appear on a city's accessibility statement, and it writes the tables in `doc
 that did not pass needs a `failure` in `criteria.json`: what that means for a person using the site, and any way around it.
 
 Words that nobody has judged yet do not fail a test. The report then says "Partly tested" and the `judge-*.json` files in
-the results list them under `items`. Give them to an AI agent that has not seen this folder, together with the examples in
-`exam.js`, and add its answers to `answers.json`. Use the sample data only (`POST /api/backup/seed-demo` on an empty
+the results list them under `items`. `scripts/wcag-run.sh web` puts them before a new AI judge, together with the examples in
+`exam.js`, and adds its answers to `answers.json`. Use the sample data only (`POST /api/backup/seed-demo` on an empty
 database, then `sample.sql`), so that no city's data gets into this repository.
 
 CI runs these after each merge into `main` or a `release/*` branch, not on pull requests. A failure on `main` opens an
