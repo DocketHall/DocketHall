@@ -74,11 +74,11 @@ _COMP_COLS = (
 
 from .certificates import verify_url
 from .compliance import qr_verification_html
-from .printed import day_text, moment_text, payment_text
+from .printed import after_dash, answer_text, day_text, moment_text, payment_text
 from ... import storage
 from ...pdf.letterhead import letterhead_html
-from ...pdf.lists import has_typed_list, typed_html
-from ...pdf.ua import data_table_html, esc, esc_lines, kv_table_html, render_pdf_ua
+from ...pdf.lists import typed_html
+from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...rows import Conn, returned_row
 
 @router.get("/{permit_id}")
@@ -684,16 +684,6 @@ def delete_permit_document(
     return updated
 
 
-def _answer_text(answer: object) -> str:
-    """An answer as it is printed. Zero is an answer; nothing gives a dash."""
-    return "—" if answer is None or answer == "" else str(answer)
-
-
-def _after_dash(notes: str) -> str:
-    """Notes that end a line of a list: a typed list of their own goes under it."""
-    return typed_html(notes) if has_typed_list(notes) else esc_lines(notes)
-
-
 @router.get("/{permit_id}/pdf")
 def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     permit_id: int,
@@ -762,13 +752,13 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                         rv = entry if isinstance(entry, dict) else {}
                         t_rows.append([
                             str(rname),
-                            _answer_text(rv.get("existing")),
-                            _answer_text(rv.get("proposed")),
-                            _answer_text(rv.get("change")),
+                            answer_text(rv.get("existing")),
+                            answer_text(rv.get("proposed")),
+                            answer_text(rv.get("change")),
                         ])
                     parts.append(f"<h3>{esc(lbl)}</h3>" + data_table_html(["Surface", "Existing (sq ft)", "Proposed (sq ft)", "Change (sq ft)"], t_rows))
                 else:
-                    parts.append(typed_html(_answer_text(val), label=lbl))
+                    parts.append(typed_html(answer_text(val), label=lbl))
     if permit.get("linked_permits"):
         li = "".join(
             f"<li>[{'Prerequisite' if lp['direction'] == 'prerequisite' else ('Enables' if lp['direction'] == 'enables' else 'Related')}] "
@@ -781,14 +771,14 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     if permit.get("workflow_steps"):
         li = "".join(
             f"<li>{esc(w['step_name'] or '')} ({esc(w['department'] or 'General')}): {esc(w['status'] or '')}"
-            f"{' — ' + _after_dash(w['notes']) if w['notes'] else ''}</li>"
+            f"{' — ' + after_dash(w['notes']) if w['notes'] else ''}</li>"
             for w in permit["workflow_steps"]
         )
         parts.append(f"<h2>Workflow Reviews</h2><ul>{li}</ul>")
     if permit.get("inspections"):
         li = "".join(
             f"<li>{esc(ins['inspection_type'] or '')} ({esc(day_text(ins['scheduled_date']) or 'unscheduled')}): {esc(ins['result'] or '')}"
-            f"{' — ' + _after_dash(ins['notes']) if ins['notes'] else ''}</li>"
+            f"{' — ' + after_dash(ins['notes']) if ins['notes'] else ''}</li>"
             for ins in permit["inspections"]
         )
         parts.append(f"<h2>Inspections</h2><ul>{li}</ul>")

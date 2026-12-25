@@ -19,6 +19,9 @@ from __future__ import annotations
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
+from ...pdf.lists import has_typed_list, typed_html
+from ...pdf.ua import esc_lines
+
 
 def day_text(value: str | date | None) -> str:
     """December 24, 2026, for a day or for text that holds one. Other text is returned as it is; nothing gives ""."""
@@ -67,3 +70,13 @@ def payment_text(permit: dict) -> str:
     if summary["waivers_cents"] or permit["payment_status"] == "waived":
         return "Waived"
     return "No fee recorded"
+
+
+def answer_text(answer: object) -> str:
+    """An answer as it is printed. Zero is an answer; nothing gives a dash."""
+    return "—" if answer is None or answer == "" else str(answer)
+
+
+def after_dash(notes: str) -> str:
+    """Notes that end a line of a list: a typed list of their own goes under it."""
+    return typed_html(notes) if has_typed_list(notes) else esc_lines(notes)

@@ -45,8 +45,8 @@ from .fees import with_quoted_fee, compute_permit_ledger_cents
 
 
 from .compliance import build_operational_report
-from ...pdf.ua import data_table_html, esc, render_pdf_ua
 from ...rows import Conn
+from .report_pdf import render_landscape_table_pdf
 
 router = APIRouter()
 
@@ -575,7 +575,7 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
         f"{rep['period_label']} · Permits: {len(rep['rows'])} · "
         f"Total Inspector Fees: ${t['total_inspector_fees']:,.2f}"
     )
-    pdf_bytes = _render_landscape_table_pdf(
+    pdf_bytes = render_landscape_table_pdf(
         f"{rep['city_title']} — Building Inspector Permit & Fee Report",
         subtitle,
         headers,
@@ -755,32 +755,6 @@ def export_assessor_report_csv(
     )
 
 
-# A PDF that takes over four minutes to make is not made at all. This many long rows takes a minute or two.
-_MAX_PDF_REPORT_ROWS = 2000
-
-
-def _render_landscape_table_pdf(
-    title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], *, totals: list[str] | None = None
-) -> bytes:
-    note = ""
-    if len(data_rows) > _MAX_PDF_REPORT_ROWS:
-        note = (
-            f"<p><strong>Only the first {_MAX_PDF_REPORT_ROWS:,} of {len(data_rows):,} permits are listed here. "
-            "Download the CSV file to see all of them. The totals count all of them.</strong></p>"
-        )
-    rows = data_rows[:_MAX_PDF_REPORT_ROWS]
-    if rows and totals:
-        rows.append(totals)
-    body = (
-        f"<h1>{esc(title)}</h1>"
-        f'<p class="subtitle">{esc(subtitle)}</p>'
-        f"{note}"
-        f"{data_table_html(headers, rows) if rows else '<p>No matching permits.</p>'}"
-    )
-    css = ".data-table th, .data-table td { padding: 3pt; font-size: 8pt; }"
-    return render_pdf_ua(title, body, landscape=True, margin="0.4in", extra_css=css)
-
-
 @router.get("/reports/assessor.pdf")
 def export_assessor_report_pdf(
     date_field: Literal["issued", "closed", "filed"] = "issued",
@@ -818,7 +792,7 @@ def export_assessor_report_pdf(
     ]
     if pdf_rows:
         pdf_rows.append(["Total", "", "", "", "", "", "", "", f"${total_val:,.2f}", "", ""])
-    pdf_bytes = _render_landscape_table_pdf(
+    pdf_bytes = render_landscape_table_pdf(
         f"{city_title} Permit Log for {period_label}",
         subtitle,
         [
@@ -994,7 +968,7 @@ def export_inspector_report_pdf(
     with pool.connection() as conn:
         rows = _build_inspector_rows(conn, inspector, status, sd, ed)
     subtitle = f"Inspector: {inspector or 'All'} · Filter: {status} · Total: {len(rows)} (grouped by status & street)"
-    pdf_bytes = _render_landscape_table_pdf(
+    pdf_bytes = render_landscape_table_pdf(
         "Active Building Inspection Summary",
         subtitle,
         ["Permit #", "Address", "Applicant / Contractor", "Permit Type", "Scope", "Issued", "Pending Inspections", "As-Built", "Staff Note"],

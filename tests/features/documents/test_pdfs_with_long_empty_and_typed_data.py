@@ -37,11 +37,11 @@ def _tags(pdf: bytes) -> list[str]:
 
 
 def _report(rows, **kwargs) -> bytes:
-    from app.modules.permits.reports import _render_landscape_table_pdf
+    from app.modules.permits.report_pdf import render_landscape_table_pdf
 
     headers = ["Permit #", "Permit Type", "Name", "License #", "Project Address", "Issued", "Valuation", "City Fee",
                "75%", "Plan Ck.", "75%", "Surcharge", "Paid", "Finaled"]
-    return _render_landscape_table_pdf("Permit report", "2026", headers, rows, **kwargs)
+    return render_landscape_table_pdf("Permit report", "2026", headers, rows, **kwargs)
 
 
 ROW = ["BP-2026-00001", "Residential Building Permit", "owner@" + "a" * 60 + ".example", "BC123456",
@@ -56,9 +56,9 @@ def test_a_wide_report_keeps_every_column_on_the_page():
 
 
 def test_a_long_report_says_what_it_leaves_out(monkeypatch):
-    from app.modules.permits import reports
+    from app.modules.permits import report_pdf
 
-    monkeypatch.setattr(reports, "_MAX_PDF_REPORT_ROWS", 2)
+    monkeypatch.setattr(report_pdf, "_MAX_PDF_REPORT_ROWS", 2)
     pdf = _report([["BP-1"] * 14, ["BP-2"] * 14, ["BP-3"] * 14], totals=["Totals", *[""] * 13])
     said = _words(pdf)
     assert "Only the first 2 of 3 permits are listed here" in said
