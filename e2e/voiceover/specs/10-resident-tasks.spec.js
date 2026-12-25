@@ -1,5 +1,5 @@
 import { evidenceFor, test, expect } from '../fixture.js';
-import { missing, press } from '../listening.js';
+import { FOR_A_MESSAGE, missing, press } from '../listening.js';
 
 /** What a resident hears while doing a whole task with the keyboard. */
 test.describe('resident tasks', evidenceFor('4.1.2', '4.1.3'), () => {
@@ -22,7 +22,7 @@ test.describe('resident tasks', evidenceFor('4.1.2', '4.1.3'), () => {
       await page.route('**/api/login', (route) => route.fulfill({ status: 401, json: { detail: `Try ${round} did not match` } }));
       await dialog.getByLabel('Password').fill('wrong');
       await speech.during(() => dialog.getByLabel('Password').focus());
-      report(missing('4.1.3', await speech.during(() => page.keyboard.press('Enter')), new RegExp(`Try ${round} did not match`)));
+      report(missing('4.1.3', await speech.during(() => page.keyboard.press('Enter'), FOR_A_MESSAGE), new RegExp(`Try ${round} did not match`)));
     }
   });
 
@@ -30,14 +30,14 @@ test.describe('resident tasks', evidenceFor('4.1.2', '4.1.3'), () => {
     await open(page, voiceOver, '/records', '+ Request Public Record');
     const submit = page.getByRole('button', { name: 'Submit Request' });
     report(missing('4.1.2', await speech.during(press(page, submit)), /Records Subject/i));
-    // A quick server answers while the confirmation is still closing, when a message is easily lost.
+    // A quick server answers while the confirmation is still closing, when what comes next is easily lost.
     let round = 0;
     await page.route('**/api/records/requests/public', (route) => (round > 1
       ? route.fulfill({ status: 201, json: { request_number: `PRR-${round}`, due_date: '2027-01-03', status: 'Received' } }) : route.continue()));
     for (round = 1; round <= 4; round++) {
       await page.getByLabel('Records Subject').fill('2025 road paving contracts');
       report(missing('4.1.2', await speech.during(press(page, submit)), /Send this records request/i, /cannot reply/i));
-      report(missing('4.1.3', await speech.during(press(page, page.getByRole('button', { name: 'Send Request' }))), round === 1 ? /Your request number is/i : new RegExp(`number is PRR-${round}`)));
+      report(missing('4.1.3', await speech.during(press(page, page.getByRole('button', { name: 'Send Request' })), FOR_A_MESSAGE), round === 1 ? /Your request number is\W+PRR-\d{4}/i : new RegExp(`number is\\W+PRR-${round}`)));
     }
   });
 
@@ -45,7 +45,7 @@ test.describe('resident tasks', evidenceFor('4.1.2', '4.1.3'), () => {
     await open(page, voiceOver, '/pages/accessibility-statement', 'Request an accessible version');
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Email').fill('resident@example.com');
-    report(missing('4.1.3', await speech.during(press(page, dialog.getByRole('button', { name: 'Submit Request' }))), /request number \d+ received/i, /We aim to answer by/i));
+    report(missing('4.1.3', await speech.during(press(page, dialog.getByRole('button', { name: 'Submit Request' })), FOR_A_MESSAGE), /request number \d+ received/i, /We aim to answer by/i));
   });
 
   test('a 311 request: the missing description and the number', async ({ page, voiceOver, speech, report }) => {
@@ -54,7 +54,7 @@ test.describe('resident tasks', evidenceFor('4.1.2', '4.1.3'), () => {
     report(missing('4.1.2', await speech.during(press(page, submit)), /Maintenance Issue Description/i));
     await page.getByLabel('Maintenance Issue Description').fill('Deep pothole');
     await page.getByLabel('Location / Nearest Address').fill('12 Test Street');
-    report(missing('4.1.3', await speech.during(press(page, submit)), /Your work order number is/i));
+    report(missing('4.1.3', await speech.during(press(page, submit), FOR_A_MESSAGE), /Your work order number is\W+WO-\d{4}/i));
   });
 
   test('a code complaint: the missing description and the number', async ({ page, voiceOver, speech, report }) => {
@@ -62,13 +62,13 @@ test.describe('resident tasks', evidenceFor('4.1.2', '4.1.3'), () => {
     const submit = page.getByRole('button', { name: 'Submit Complaint' });
     report(missing('4.1.2', await speech.during(press(page, submit)), /Specific Conduct Complained About/i));
     await page.getByLabel('Specific Conduct Complained About').fill('Brush piled on the sidewalk');
-    report(missing('4.1.3', await speech.during(press(page, submit)), /Complaint .* filed/i));
+    report(missing('4.1.3', await speech.during(press(page, submit), FOR_A_MESSAGE), /Complaint\W+CMP-\d{4}.* filed/i));
   });
 
   test('searching records says how many were found', async ({ page, voiceOver, speech, report }) => {
     await open(page, voiceOver, '/records');
     const search = page.getByLabel('Search public records');
     report(missing('4.1.2', await speech.during(() => search.focus()), /Search public records/i));
-    report(missing('4.1.3', await speech.during(() => page.keyboard.type('zzz')), /No |0 /i));
+    report(missing('4.1.3', await speech.during(() => page.keyboard.type('zzz'), FOR_A_MESSAGE), /No |0 /i));
   });
 });
