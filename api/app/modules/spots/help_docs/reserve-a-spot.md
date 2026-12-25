@@ -16,7 +16,7 @@ Anyone. No account is needed, unless the page says that the spots are for reside
 
 ## Before you start
 
-Have your email, any details the city asks for, and any required document (PDF or photo, 8 MB or smaller).
+Have your email, any details the city asks for, and any required document (PDF or photo, 8 MB or smaller). The page names the document before you hold a spot.
 
 ## Steps
 
