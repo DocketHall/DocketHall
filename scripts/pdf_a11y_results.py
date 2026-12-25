@@ -31,11 +31,18 @@ RESULTS = ("Passed", "Did not pass", "Does not apply", "Not tested")
 STILL = {
     "judge": "a review by an AI model", "voiceover": "a test with the VoiceOver screen reader",
     "person": "a try in a viewer or on a device that the tests do not have",
+    "orientation": "a test with a screen held both ways", "reflow": "a test in a narrow window",
+    "reflow_judge": "a review of the narrow page by an AI model",
 }
-ASKED = ("judge", "voiceover")  # the ways whose answers are kept in pdf_answers.json
+ASKED = ("judge", "voiceover", "orientation", "reflow", "reflow_judge")  # the ways whose answers are kept in pdf_answers.json
 DONE_BY = {
     "judge": "An AI model read each sample and found no fault.",
     "voiceover": "An AI model read what VoiceOver said for each sample and found no fault.",
+    "orientation": "Scripts found nothing in the files that holds them to one way of holding the screen, and the PDF.js viewer, "
+    "in a phone-sized window, showed every page both ways. No real phone was turned.",
+    "reflow": "A script made a page 320 px wide from each file's tags and found no words or pictures lost, and nothing but "
+    "data tables to scroll sideways. The PDF viewers in web browsers do not reflow, and no viewer with a reflow view was tried.",
+    "reflow_judge": "An AI model compared that narrow page with the PDF's pages and found nothing lost.",
 }
 # What each script check shows when it finds nothing
 FOUND_NOTHING = {
