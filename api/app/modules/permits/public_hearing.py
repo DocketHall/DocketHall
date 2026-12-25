@@ -50,6 +50,12 @@ _LETTER_PAGES = (
 )
 
 
+def _property_words(address: object, district: object) -> str:
+    """The end of the letter's first sentence, saying in words what is not recorded."""
+    where = f"the property located at <strong>{esc(address)}</strong>" if address else "a property whose address is not recorded"
+    return f"{where} (Zoning District: {esc(district)})." if district else f"{where}. The zoning district is not recorded."
+
+
 def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str, other_format: str, *, first: bool) -> str:
     pd = permit["planning_data"]
     parcel = f" (Parcel: {esc(owner['parcel_id'])})" if owner.get("parcel_id") else ""
@@ -63,12 +69,11 @@ def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str
         f"{esc(owner.get('address') or '')}{parcel}</p>"
         f"<p>Dear {esc(owner.get('name') or 'Neighbor')},</p>"
         f"<p>Please take notice that an application (<strong>{esc(permit['permit_number'])}</strong> — "
-        f"{esc(permit['permit_type_name'])}: {esc(permit['permit_use_name'])}) has been filed for the property located at "
-        f"<strong>{esc(permit['property_address'] or '—')}</strong> "
-        f"(Zoning District: {esc(pd.get('zoning_district') or '—')}).</p>"
+        f"{esc(permit['permit_type_name'])}: {esc(permit['permit_use_name'])}) has been filed for "
+        f"{_property_words(permit['property_address'], pd.get('zoning_district'))}</p>"
         f"<p><strong>Hearing:</strong> {esc(when)}<br/>"
         f"<strong>Place:</strong> {esc_lines(pd['hearing_place'])}<br/>"
-        f"<strong>Applicant:</strong> {esc(permit['applicant_name'] or '—')}</p>"
+        f"<strong>Applicant:</strong> {esc(permit['applicant_name'] or 'Not recorded')}</p>"
         "<p>All interested residents and abutting property owners are invited to attend and be heard, "
         "or to send written comments before the hearing.</p>"
         f"<p><strong>Send written comments to:</strong><br/>{esc_lines(comments_to)}</p>"
@@ -112,7 +117,7 @@ def get_neighbor_notices_pdf(
         )
     letters = [_hearing_letter(permit, owner, letterhead, comments_to, other_format, first=idx == 0) for idx, owner in enumerate(owners)]
 
-    r_rows = [[ow.get("name") or "—", ow.get("address") or "—", ow.get("parcel_id") or "—"] for ow in owners]
+    r_rows = [[ow.get(key) or "Not recorded" for key in ("name", "address", "parcel_id")] for ow in owners]
     roster = (
         '<section class="page-break new-numbering">'
         "<h1>Abutting Property Owners Mailing Roster</h1>"
@@ -151,8 +156,8 @@ def agenda_text(permit: dict) -> tuple[str, str]:
     title = f"Public Hearing: {permit['permit_number']} — {permit['permit_type_name']} ({permit['property_address'] or permit['applicant_name']})"
     desc_parts = [
         f"Applicant: {permit['applicant_name']}",
-        f"Property: {permit['property_address'] or '—'} (Parcel: {permit['parcel_id'] or '—'})",
-        f"Zoning District: {pd.get('zoning_district') or '—'}",
+        f"Property: {permit['property_address'] or 'Not recorded'} (Parcel: {permit['parcel_id'] or 'not recorded'})",
+        f"Zoning District: {pd.get('zoning_district') or 'Not recorded'}",
         f"Request: {permit['permit_use_name']}",
     ]
     if pd.get("conditions_of_approval"):

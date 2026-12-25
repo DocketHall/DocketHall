@@ -22,12 +22,12 @@ from collections.abc import Callable
 from ....env import settings as env_settings
 from ....pdf.lists import has_typed_list, typed_html
 from ....pdf.separate_process import page_counts
-from ....pdf.ua import blank, qr_img_html
+from ....pdf.ua import blank, divider, qr_img_html
 
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 9
+PDF_RENDERER_VERSION = 11
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -384,7 +384,7 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
             if item.get("minutes_vote"):
                 action_parts.append(f"<strong>Vote:</strong> {escape_html(item['minutes_vote'])}")
             if action_parts:
-                parts.append(f'<p class="item-meta">{" &nbsp;|&nbsp; ".join(action_parts)}</p>')
+                parts.append(f'<p class="item-meta">{divider().join(action_parts)}</p>')
             if item.get("minutes_notes"):
                 parts.append(typed_html(item["minutes_notes"], cls="item-meta"))
             elif not action_parts:
@@ -454,7 +454,7 @@ def render_legislative_document_pdf(
     if effective_date.strip():
         meta_bits.append(f"Effective Date: {escape_html(effective_date.strip())}")
     meta_html = (
-        f'<p style="color:#475569;font-size:9.5pt;margin:4pt 0 14pt;">{" &nbsp;|&nbsp; ".join(meta_bits)}</p>'
+        f'<p style="color:#475569;font-size:9.5pt;margin:4pt 0 14pt;">{divider().join(meta_bits)}</p>'
         if meta_bits
         else ""
     )
@@ -498,7 +498,7 @@ def render_legislative_document_pdf(
 
     hdr_align = "left" if (doc_kind or "").lower() == "memo" else "center"
     if meta_bits and hdr_align == "center":
-        meta_html = f'<p style="color:#475569;font-size:9.5pt;margin:4pt 0 14pt;text-align:center;">{" &nbsp;|&nbsp; ".join(meta_bits)}</p>'
+        meta_html = f'<p style="color:#475569;font-size:9.5pt;margin:4pt 0 14pt;text-align:center;">{divider().join(meta_bits)}</p>'
     parts = [
         f'<p style="text-transform:uppercase;letter-spacing:1.2px;font-size:9.5pt;color:#1e3a8a;font-weight:700;margin:0 0 4pt;text-align:{hdr_align};">{city_esc}</p>',
         # One heading: the subject names the document, and starts no section of its own.

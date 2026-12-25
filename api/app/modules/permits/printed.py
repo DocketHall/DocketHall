@@ -73,8 +73,37 @@ def payment_text(permit: dict) -> str:
 
 
 def answer_text(answer: object) -> str:
-    """An answer as it is printed. Zero is an answer; nothing gives a dash."""
-    return "—" if answer is None or answer == "" else str(answer)
+    """An answer as it is printed. Zero is an answer; nothing is said in words, as a screen reader says a dash as "em dash"."""
+    return "Not given" if answer is None or answer == "" else str(answer)
+
+
+def pair_text(first: object, second: object, names: tuple[str, str], lacking: str = "not recorded") -> str:
+    """Two facts under one label, such as a parcel and its owner. A missing one is named, to be clear when heard."""
+    if not first and not second:
+        return lacking.capitalize()
+    return f"{first or f'{names[0]} {lacking}'} / {second or f'{names[1]} {lacking}'}"
+
+
+def contractor_text(name: object, license_number: object) -> str:
+    """The contractor and their license."""
+    if not name and not license_number:
+        return "None listed"
+    licensed = f"License: {license_number}" if license_number else "license number not recorded"
+    return f"{name or 'Name not recorded'} ({licensed})"
+
+
+def agent_text(name: object, phone: object) -> str:
+    """A property's local agent and their phone number."""
+    if not name and not phone:
+        return "None listed"
+    return f"{name or 'Name not recorded'} ({phone or 'phone not recorded'})"
+
+
+def last_inspection_text(day: str, result: str) -> str:
+    """The day and result of a compliance program's last inspection."""
+    if day:
+        return f"{day} ({result.title()})"
+    return "Not yet inspected" if result == "pending" else f"{result.title()} (date not recorded)"
 
 
 def after_dash(notes: str) -> str:

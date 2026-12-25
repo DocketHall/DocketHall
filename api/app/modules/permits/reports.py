@@ -517,11 +517,11 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
         headers.append("Valuation")
     headers.append("City Fee")
     if cfg["include_city_fee_split"]:
-        headers.append(f"{cfg['city_fee_split'] * 100:g}%")
+        headers.append(f"City Fee ({cfg['city_fee_split'] * 100:g}%)")
     if cfg["include_plan_check"]:
         headers.append("Plan Ck.")
         if cfg["include_plan_check_split"]:
-            headers.append(f"{cfg['plan_check_split'] * 100:g}%")
+            headers.append(f"Plan Ck. ({cfg['plan_check_split'] * 100:g}%)")
     if cfg["include_surcharge"]:
         headers.append("Surcharge")
     if cfg["include_paid"]:
@@ -547,7 +547,7 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
         if cfg["include_surcharge"]:
             line.append(f"${r['surcharge']:,.2f}")
         if cfg["include_paid"]:
-            line.append(r["paid_mark"])
+            line.append("Yes" if r["is_paid"] else "Partly" if r["paid"] else "No" if r["city_fee"] + r["plan_check_fee"] + r["surcharge"] else "No charge")
         if cfg["include_date_finaled"]:
             line.append(_fmt_mdy(r["date_finaled"]))
         data_rows.append(line)

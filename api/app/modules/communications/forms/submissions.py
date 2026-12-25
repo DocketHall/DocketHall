@@ -87,10 +87,11 @@ def as_csv(form_id: int) -> tuple[bytes, str, int]:
 
 def _printed(answer: Any) -> str:
     if not isinstance(answer, dict):
-        # Only a missing answer is a dash: 0 is an answer.
-        return "—" if answer is None or answer == "" else str(answer)
+        # Only a missing answer says so: 0 is an answer.
+        return "No answer" if answer is None or answer == "" else str(answer)
     if "answer" in answer:
-        return f"{str(answer.get('answer') or '—').upper()} — {answer.get('explanation') or ''}".strip(" —")
+        said = str(answer.get("answer") or "").upper() or "No answer"
+        return f"{said} — {answer.get('explanation') or ''}".strip(" —")
     return json.dumps(answer)
 
 
@@ -111,8 +112,8 @@ def as_pdf(sub_id: int) -> tuple[bytes, str]:
     labels = {q["key"]: q.get("label") or q["key"] for q in questions_on(row) if isinstance(q, dict) and q.get("key")}
     meta_rows = [
         ("Submitter", row["submitter_name"] or "Anonymous"),
-        ("Email", row["submitter_email"] or "—"),
-        ("Submitted", _in_words(row["created_at"], zone) if row["created_at"] else "—"),
+        ("Email", row["submitter_email"] or "Not given"),
+        ("Submitted", _in_words(row["created_at"], zone) if row["created_at"] else "Not recorded"),
     ]
     # Questions in the order of the form, then answers to those it no longer has.
     ordered_keys = [k for k in labels if k in answers] + [k for k in answers if k not in labels]

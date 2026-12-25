@@ -55,7 +55,7 @@ from .loading import compute_statutory_clock
 from .fees import compute_permit_ledger_cents
 from .queries import _COMP_COLS
 from .certificates import verify_url
-from .printed import day_text
+from .printed import agent_text, day_text, last_inspection_text
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import blank, esc, kv_table_html, qr_img_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
@@ -281,7 +281,7 @@ def qr_verification_html(label: str, verify_url: str) -> str:
 
     qr_img = qr_img_html(verify_url, f"QR code: verify {label} at {verify_url}")
     return (
-        '<div style="margin-top:16pt;background:#f8fafc;border:0.5pt solid #cbd5e1;padding:6pt 8pt;'
+        '<div style="margin:16pt 0 8pt;background:#f8fafc;border:0.5pt solid #cbd5e1;padding:6pt 8pt;'
         'display:flex;justify-content:space-between;align-items:center;gap:12pt;">'
         '<div style="font-size:8.5pt;">'
         '<h2 style="margin:0;border:none;padding:0;font-size:8.5pt;color:inherit;">Official Verification</h2>'
@@ -310,12 +310,12 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, other_form
     tbl_rows = [
         ("Program Type", p["program_type"]),
         ("Property Address", p["property_address"]),
-        ("Parcel ID / Units", f"{p['parcel_id'] or '—'} / {p['unit_count']} unit(s)"),
-        ("Property Owner", p["owner_name"] or "—"),
-        ("Local Agent", f"{p['local_agent_name'] or '—'} ({p['local_agent_phone'] or '—'})"),
-        ("Last Inspection", f"{day_text(p['last_inspected_date']) or '—'} ({p['last_result'].title()})"),
-        ("Inspector", p["inspector"] or "—"),
-        ("Next Inspection Due", day_text(p["next_inspection_date"]) or "—"),
+        ("Parcel ID / Units", f"{p['parcel_id'] or 'Not recorded'} / {p['unit_count']} unit(s)"),
+        ("Property Owner", p["owner_name"] or "Not recorded"),
+        ("Local Agent", agent_text(p["local_agent_name"], p["local_agent_phone"])),
+        ("Last Inspection", last_inspection_text(day_text(p["last_inspected_date"]), p["last_result"])),
+        ("Inspector", p["inspector"] or "Not recorded"),
+        ("Next Inspection Due", day_text(p["next_inspection_date"]) or "No date set"),
         ("Status", p["status"].replace("_", " ").title()),
     ]
     verify_label = f"Compliance Certificate {cert_num} — {p['property_address']}"

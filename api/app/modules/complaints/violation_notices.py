@@ -157,12 +157,12 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
     fined = bool(row["citation_amount_cents"])
     title = "Administrative Citation & Notice of Violation" if fined else "Notice of Municipal Code Violation"
     facts = [
-        ("Property / Location", c["subject_property_address"] or "—"),
-        ("Subject / Owner", c["subject_person_name"] or "—"),
-        ("Ordinance Cited", c["ordinance_section"] or "—"),
+        ("Property / Location", c["subject_property_address"] or "Not recorded"),
+        ("Subject / Owner", c["subject_person_name"] or "Not recorded"),
+        ("Ordinance Cited", c["ordinance_section"] or "None cited"),
         ("Date of Violation", _in_words(c["nov_violation_datetime"]) or "Not recorded"),
-        ("Compliance Deadline", _in_words(c["nov_compliance_deadline"]) or "—"),
-        ("Next Reinspection", _in_words(c["reinspection_date"]) or "—"),
+        ("Compliance Deadline", _in_words(c["nov_compliance_deadline"]) or "None set"),
+        ("Next Reinspection", _in_words(c["reinspection_date"]) or "None scheduled"),
         ("Administrative Citation", c["citation_amount"] if fined else "None assessed"),
         ("Issuing Official", c["nov_issuing_official"] or "City Code Enforcement"),
     ]

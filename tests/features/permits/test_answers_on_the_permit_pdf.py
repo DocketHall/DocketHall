@@ -48,13 +48,13 @@ def test_each_answer_stands_with_its_question_in_the_order_of_the_form(printed):
         wetland={"answer": "yes", "explanation": "Creek behind\nthe <shed>"}, why="Dogs & deer", height="6",
     )
     assert "Fenceheight:6Reason:Dogs&deerNearawetland:YESCreekbehindthe<shed>Hardsurfaces" in text
-    assert "Garage400——Patio100250150" in text
+    assert "Garage400NotgivenNotgivenPatio100250150" in text
 
 
 def test_a_zero_is_an_answer_and_an_empty_box_is_not(printed):
     text = printed(height=0, why="", surfaces={"Garage": {"existing": 0, "proposed": "0", "change": ""}})
-    assert "Fenceheight:0Reason:—" in text
-    assert "Garage00—Patio———" in text
+    assert "Fenceheight:0Reason:Notgiven" in text
+    assert "Garage00NotgivenPatioNotgivenNotgivenNotgiven" in text
 
 
 def test_an_application_without_answers_has_no_part_for_them(printed):

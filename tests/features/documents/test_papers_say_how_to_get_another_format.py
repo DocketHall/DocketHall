@@ -41,6 +41,13 @@ def test_no_line_is_printed_while_the_city_has_no_phone_or_email(admin_client, a
     assert not [name for name, pdf in found.items() if "anotherformat" in pdf_text(pdf)]
 
 
+def test_without_an_accessibility_contact_the_line_gives_city_halls_phone(admin_client, applicant_client):
+    ok(admin_client.put("/api/branding", json={"office_phone": "651-555-0100"}))
+    found = _papers(admin_client, applicant_client)
+    line = "Togetthisinanotherformat,suchaslargeprint,contactCityHall:651-555-0100."
+    assert {name for name, pdf in found.items() if line in pdf_text(pdf)} == MAILED
+
+
 def test_statements_sent_to_the_mail_service_say_it_too(admin_client, monkeypatch):
     office(admin_client)
     import_batch(admin_client, rows=1)

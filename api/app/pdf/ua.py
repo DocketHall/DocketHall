@@ -118,6 +118,11 @@ def blank(width: str) -> str:
     return f'<span style="display: inline-block; width: {width}; border-bottom: 0.75pt solid #000;">&#160;</span>'
 
 
+def divider() -> str:
+    """A rule between two facts on one line. A screen reader passes over it; it reads "|" as "vertical line"."""
+    return ' <span style="display: inline-block; width: 0; height: 0.9em; vertical-align: -0.15em; margin: 0 5pt; border-left: 0.75pt solid #94a3b8;">&#160;</span> '
+
+
 def data_table_html(
     headers: Sequence[str],
     rows: Iterable[Sequence[object]],

@@ -30,6 +30,7 @@ from PIL import Image as PILImage
 from ....pdf.check_worker import slide_parts
 from ....pdf.lists import typed_html
 from ....pdf.typesetting import typeset
+from ....pdf.ua import divider
 from ..office_files import MAX_PART_BYTES, check_unpacked_size
 from .office_html import Budget, docx_html
 from .pptx_html import pptx_slide_html
@@ -206,6 +207,7 @@ def html_to_pdf_bytes(
     .att-table p {{ margin: 0; }}
     .att-table tbody th {{ font-weight: normal; }}
     .att-table caption {{ text-align: left; font-weight: bold; }}
+    .toc, .toc ul {{ list-style-type: none; }}
     .toc-page::after {{ content: " (page " target-counter(attr(data-to url), page) ")"; }}
     .draft-watermark {{
       position: fixed;
@@ -265,7 +267,7 @@ def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> s
         meta_parts.append(f"<strong>Location:</strong> {escape_html(prefs['meeting_location'])}")
     if agenda.get("finalized_at"):
         meta_parts.append(f"<strong>Finalized:</strong> {escape_html(agenda.get('finalized_date') or agenda['finalized_at'][:10])}")
-    parts.append(f'<p class="meta">{" &nbsp;|&nbsp; ".join(meta_parts) if meta_parts else "Agenda Packet"}</p>')
+    parts.append(f'<p class="meta">{divider().join(meta_parts) if meta_parts else "Agenda Packet"}</p>')
     if prefs.get("other_notes"):
         parts.append(f'<p class="notes">{esc_multiline(prefs["other_notes"])}</p>')
     return "\n".join(p for p in parts if p)

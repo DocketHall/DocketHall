@@ -23,6 +23,7 @@ from ..auth import roles as auth_roles
 from ..pdf.ua import esc
 from ..registry import find_stored_pdf_kind, get_all_registered_modules, stored_pdf_kinds
 from ..rows import Conn, returned_row
+from ..site_settings.queries import load_site_settings
 
 
 DEFAULT_COMPLIANCE_DATE = date(2027, 4, 26)
@@ -110,11 +111,18 @@ def contact_line(contact: dict[str, Any]) -> str:
 
 
 def other_format_html(conn: Conn) -> str:
-    """The line on a mailed paper that says how to get another format, or nothing while there is no phone or email."""
+    """The line on a mailed paper that says how to get another format.
+
+    Without an accessibility contact it gives City Hall's phone number; with neither, nothing is printed.
+    """
     contact = get_accessibility_contact(conn)
-    if not (contact["contact_phone"] or contact["contact_email"]):
+    if contact["contact_phone"] or contact["contact_email"]:
+        who = contact_line(contact)
+    elif phone := load_site_settings(conn)["office_phone"].strip():
+        who = f"City Hall: {phone}"
+    else:
         return ""
-    return f"<p>To get this in another format, such as large print, contact {esc(contact_line(contact))}.</p>"
+    return f"<p>To get this in another format, such as large print, contact {esc(who)}.</p>"
 
 
 def setup_warnings(conn: Conn) -> list[str]:

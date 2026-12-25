@@ -24,7 +24,7 @@ A complaint exists. Have the date of the violation, what the city saw, what must
 2. Fill in the property, subject and ordinance details you have. To cite the city code, pick it in **Link City Code Section (§)**. Select **Save Case**.
 3. Select **Issue Notice of Violation**.
 4. Enter the issuing official, violation date and time, and compliance deadline. In **Observed Violation (required)**, say what the city saw, in your own words. Do not copy the complaint: its words can reveal who complained. Enter the required action. Select **Confirm & Issue Notice of Violation**.
-5. Select **NOV / Citation PDF**, which appears once the notice is issued. Read it, and deliver it the way your city requires. The app does not send it to the property owner. It ends with how to get another format, once the city has set an accessibility contact.
+5. Select **NOV / Citation PDF**, which appears once the notice is issued. Read it, and deliver it the way your city requires. The app does not send it to the property owner. It ends with how to get another format, from the accessibility contact or, without one, City Hall's phone number.
 6. After the follow-up visit, open **Field Inspections & Reinspections** and log **In Compliance**, **Still Non-Compliant**, **Deadline Extended** or **Scheduled Reinspection**. For compliance, you can check **Resolve case**.
 7. To set a fine, enter **Citation / Fine Amount** and select **Save Case**.
 8. If a hearing is asked for, set **Status** to **Hearing Requested**, enter **Council / Board Meeting Date** and save. After the meeting, record the outcome in **Final Resolution**.

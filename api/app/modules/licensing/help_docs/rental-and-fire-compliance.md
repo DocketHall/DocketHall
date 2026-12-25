@@ -23,7 +23,7 @@ Know the address, the owner or local agent, and how often your city inspects thi
 1. Open [**Rental & Fire Compliance**](/app/compliance-programs).
 2. Select **+ Register Property**, choose **Program Type**, fill in the address and contacts, set **Cycle (Months)** and **Next Inspection Due**, and select **Add Program**.
 3. After a visit, select **Record Inspection**, choose **Result**, enter the date and inspector, and select **Save Result**.
-4. Open the **Cert** PDF link to print the certificate for a property that has passed. It ends with how to get another format, once the city has set an accessibility contact. If it has not passed, only an administrator can issue one: they select **Issue Certificate Anyway** in the row's ⋯ menu and give a reason.
+4. Open the **Cert** PDF link to print the certificate for a property that has passed. It ends with how to get another format, from the accessibility contact or, without one, City Hall's phone number. If it has not passed, only an administrator can issue one: they select **Issue Certificate Anyway** in the row's ⋯ menu and give a reason.
 5. To remind local agents, select **Send 30-Day Reminders**.
 
 ## What happens next
