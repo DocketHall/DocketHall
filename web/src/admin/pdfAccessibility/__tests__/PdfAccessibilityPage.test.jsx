@@ -690,6 +690,22 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByLabelText('Keep both public')).toBeChecked();
     });
 
+    it('lists the notes kept with a version, and no heading when there are none', async () => {
+      const heading = { name: 'Notes kept with this web version' };
+      const review_notes = ['Check the totals', 'Reviewer note: read aloud'];
+      await openPage({ [`GET ${SAVED}`]: saved({ review_notes }) });
+      await open();
+      const notes = screen.getByRole('region', heading);
+      expect(within(notes).getAllByRole('listitem').map((li) => li.textContent)).toEqual(review_notes);
+      press('Edit');
+      expect(screen.getByRole('region', heading)).toBeInTheDocument();
+      press('Close');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      answers[`GET ${SAVED}`] = saved({ review_notes: [] });
+      await open();
+      expect(screen.queryByRole('heading', heading)).not.toBeInTheDocument();
+    });
+
     it('shows the PDF beside the web version', async () => {
       await openPage({ [`GET ${SAVED}`]: saved(), 'GET /api/pdf/audit/record/1/file': refuse('Gone', 404) });
       await open();

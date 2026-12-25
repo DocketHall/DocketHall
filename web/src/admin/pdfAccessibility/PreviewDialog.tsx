@@ -81,6 +81,20 @@ function Unconverted({ gaps }: { gaps?: Gap[] }) {
   );
 }
 
+/** The notes stored with the saved version: from its draft and from each approval. Only staff are sent them. */
+function VersionNotes({ htmlPreview, companion, previewTarget }: PreviewProps) {
+  const notes = companion?.review_notes;
+  // A new conversion of the PDF is not the version the notes are about
+  if (!previewTarget || !notes?.length || !(htmlPreview.saved || htmlPreview.editing)) return null;
+  return (
+    <section className="gap-above small-text" aria-labelledby="pdf-version-notes-title">
+      <h3 id="pdf-version-notes-title" className="subheading flush-top">Notes kept with this web version</h3>
+      <p className="muted flush">Oldest first. Some may be about earlier text. Residents do not see these notes.</p>
+      <ul className="note-list">{notes.map((note, i) => <li key={i}>{note}</li>)}</ul>
+    </section>
+  );
+}
+
 export default function PreviewDialog(props: PreviewProps) {
   const { htmlPreview, setHtmlPreview, previewTarget, companion, splitView, leaveEditor, saveError } = props;
   const signable = previewTarget && htmlPreview.saved && companion && !['approved', 'stale'].includes(companion.status)
@@ -108,6 +122,7 @@ export default function PreviewDialog(props: PreviewProps) {
           </>
         )}
         <PreviewPanes {...props} />
+        <VersionNotes {...props} />
 
         {signable && <SignOff {...props} />}
       </div>
