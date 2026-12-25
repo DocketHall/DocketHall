@@ -59,6 +59,10 @@ export default function PermitQueueFilters({ search, setSearch, statusFilter, se
             <option value="issued">Issued</option>
             <option value="denied">Denied</option>
             <option value="closed">Closed</option>
+            <option value="revoked">Revoked</option>
+            <option value="withdrawn">Withdrawn</option>
+            <option value="expired">Expired</option>
+            <option value="cancelled">Cancelled</option>
           </select>
         </div>
         <a className="btn" href={exportUrl} download="permits_export.csv">Export CSV</a>
