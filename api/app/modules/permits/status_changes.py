@@ -101,6 +101,19 @@ def _compliance_overrides(conn: Conn, permit: dict, override_compliance: bool) -
     return [("permits.compliance_override", f"the contractor failed the compliance check: {'; '.join(comp['issues'])}")]
 
 
+def _document_overrides(permit: dict, override_gates: bool) -> list[tuple[str, str]]:
+    """Raise when required documents are missing; otherwise what was overridden."""
+    missing = ", ".join(permit["missing_documents"])
+    if not missing:
+        return []
+    if not override_gates:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Required documents are missing: {missing}. Add them, or override the check and give a reason.",
+        )
+    return [("permits.gates_override", f"required documents were missing: {missing}")]
+
+
 def _enforce_status_gates(
     conn: Conn,
     permit: dict,
@@ -116,15 +129,18 @@ def _enforce_status_gates(
     """
     if new_status == "closed":
         return _closing_overrides(permit, override_unpaid_balance)
-    if new_status != "issued":
+    if new_status not in ("approved", "issued"):
         return []
+    documents = _document_overrides(permit, override_gates)
+    if new_status == "approved":
+        return documents
     gates = _prerequisite_and_escrow_overrides(permit, override_gates)
-    return gates + _compliance_overrides(conn, permit, override_compliance)
+    return documents + gates + _compliance_overrides(conn, permit, override_compliance)
 
 
 def _reason_for_override(new_status: str, overridden: list[tuple[str, str]], override_reason: str | None) -> str:
-    """Why staff issued past what held the permit. "" when nothing held it, or when it is being closed."""
-    if new_status != "issued" or not overridden:
+    """Why staff approved or issued past what held the permit. "" when nothing held it, or when it is being closed."""
+    if new_status not in ("approved", "issued") or not overridden:
         return ""
     reason = (override_reason or "").strip()
     if not reason:
@@ -136,7 +152,7 @@ def _record_overrides(
     conn: Conn, permit: dict, new_status: str, overridden: list[tuple[str, str]], reason: str, username: str
 ) -> None:
     """The audit log says what was overridden. The permit's activity log, which only staff see, says why."""
-    done = "Closed" if new_status == "closed" else "Issued"
+    done = new_status.title()
     because = f". Reason: {reason}" if reason else ""
     for action, what in overridden:
         record_audit(
@@ -150,7 +166,7 @@ def _record_overrides(
     if reason:
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-            (permit["id"], "Issued With Override", username, f"{reason} (Overrode: {'; '.join(what for _, what in overridden)})"),
+            (permit["id"], f"{done} With Override", username, f"{reason} (Overrode: {'; '.join(what for _, what in overridden)})"),
         )
 
 
@@ -170,7 +186,7 @@ def apply_permit_status_change(
 ) -> dict:
     """Change a permit's status under the same rules everywhere.
 
-    Issuing past anything that holds the permit needs `override_reason`.
+    Approving or issuing past anything that holds the permit needs `override_reason`.
     Run inside a transaction. Raises HTTPException (400 or 404) when the change is not allowed.
     Nothing is emailed here: pass the returned dict to `notify_permit_status_change` after commit.
     """

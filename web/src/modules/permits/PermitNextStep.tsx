@@ -26,7 +26,7 @@ import type { PermitRecord } from './types.js';
 const OPEN = ['pending', 'in_progress', 'revisions_required'];
 
 /** The one thing staff should do next on a permit, or null when nothing is waiting on them. */
-type NextStepPermit = Pick<PermitRecord, 'status' | 'workflow_steps' | 'fee_summary'>;
+type NextStepPermit = Pick<PermitRecord, 'status' | 'workflow_steps' | 'fee_summary' | 'missing_documents'>;
 
 export function nextStep(permit: NextStepPermit) {
   const open = (permit.workflow_steps || []).filter((s) => OPEN.includes(s.status));
@@ -38,6 +38,26 @@ export function nextStep(permit: NextStepPermit) {
   if (permit.status === 'needs_info') return { kind: 'waiting' };
   if (permit.status === 'approved') return dueCents > 0 ? { kind: 'payment', dueCents } : { kind: 'issue' };
   return null;
+}
+
+/** Approving or issuing with documents missing is refused here. An override, with its reason, is given under Review. */
+function documentHold(kind: string, missing: string[] = []) {
+  const held = missing.length > 0 && ['approve', 'issue'].includes(kind);
+  return { held, note: held ? ` Missing required documents: ${missing.join(', ')}. Add them, or override the check under Review and give a reason.` : '' };
+}
+
+/** What the panel says is next. */
+function nextStepText(next: NonNullable<ReturnType<typeof nextStep>>, held: boolean) {
+  const who = next.step ? (next.step.assigned_to || next.step.department || 'unassigned') : '';
+  return {
+    review: `Review: ${next.step?.step_name} (${who}). ${next.open} steps are still open.`,
+    approve: next.step
+      ? `Last review step: ${next.step.step_name} (${who}).`
+      : 'All review steps are finished.',
+    waiting: 'Waiting for the applicant to make the requested changes.',
+    payment: `Approved. ${formatMoney((next.dueCents || 0) / 100)} must be paid before the permit is issued.`,
+    issue: held ? 'Approved, with nothing left to pay.' : 'Approved, with nothing left to pay. Ready to issue.',
+  }[next.kind];
 }
 
 /** Staff panel at the top of a permit with the next action. */
@@ -77,26 +97,21 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
   };
   const setStatus = async (status: string) => onUpdated(await patch('', { status }));
 
-  const who = next.step ? (next.step.assigned_to || next.step.department || 'unassigned') : '';
-  const text = {
-    review: `Review: ${next.step?.step_name} (${who}). ${next.open} steps are still open.`,
-    approve: next.step
-      ? `Last review step: ${next.step.step_name} (${who}).`
-      : 'All review steps are finished.',
-    waiting: 'Waiting for the applicant to make the requested changes.',
-    payment: `Approved. ${formatMoney((next.dueCents || 0) / 100)} must be paid before the permit is issued.`,
-    issue: 'Approved, with nothing left to pay. Ready to issue.',
-  }[next.kind];
+  const { held, note } = documentHold(next.kind, permit.missing_documents);
+  const text = nextStepText(next, held);
 
   return (
     <section className="card box-info" aria-label="Next step">
       <div className="between wraps">
-        <div><strong>Next step:</strong> {text}</div>
+        <div>
+          <strong>Next step:</strong> {text}
+          {note}
+        </div>
         <div className="actions">
           {next.kind === 'review' && (
             <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(approveStep, 'Step approved')}>Approve This Step</BusyButton>
           )}
-          {next.kind === 'approve' && (
+          {next.kind === 'approve' && !held && (
             <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(approve, 'Application approved')}>
               {next.dueCents! > 0 ? 'Approve and Request Payment' : 'Approve Application'}
             </BusyButton>
@@ -104,7 +119,7 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
           {next.kind === 'payment' && (
             <button type="button" className="btn sm primary" onClick={onOpenFees}>Record Payment</button>
           )}
-          {next.kind === 'issue' && (
+          {next.kind === 'issue' && !held && (
             <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(() => setStatus('issued'), 'Permit issued')}>Issue Permit</BusyButton>
           )}
           {next.kind === 'waiting' && (

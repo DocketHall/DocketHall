@@ -45,18 +45,26 @@ function feeIssues({ permit, fee, feeChanged, payStatus, amountDue }: Decision) 
  * Whether the server holds back issuing, so that overriding it needs a reason. An unpaid fee and unfinished
  * steps only warn on this screen.
  */
-export function overrideNeedsReason(permit: PermitDetail, contractorCheck?: ContractorCheck | null) {
-  return (permit.unmet_prerequisites || []).length > 0
+export function overrideNeedsReason(permit: PermitDetail, status: string, contractorCheck?: ContractorCheck | null) {
+  const documentsMissing = (permit.missing_documents || []).length > 0;
+  if (status === 'approved') return documentsMissing;
+  return documentsMissing
+    || (permit.unmet_prerequisites || []).length > 0
     || Number(permit.fee_summary?.escrow_due_cents || 0) > 0
     || Boolean(contractorCheck?.matched && !contractorCheck.compliant);
 }
 
-/** What still stands between this permit and being issued. */
+/** What still stands between this permit and being approved or issued. */
 export function issuanceIssuesFor({ permit, status, fee, feeChanged, payStatus, amountDue, contractorCheck }: Decision & {
   status: string; contractorCheck?: ContractorCheck | null;
 }) {
-  if (status !== 'issued' || permit.status === 'issued') return [];
+  if (!['approved', 'issued'].includes(status) || permit.status === status) return [];
   const issues: string[] = [];
+  if ((permit.missing_documents || []).length > 0) {
+    issues.push(`Required documents are missing: ${permit.missing_documents.join(', ')}`);
+  }
+  // Only documents hold approval.
+  if (status === 'approved') return issues;
   if ((permit.unmet_prerequisites || []).length > 0) {
     issues.push(`Unmet prerequisite permit(s): ${permit.unmet_prerequisites.map((p) => p.permit_number).join(', ')}`);
   }

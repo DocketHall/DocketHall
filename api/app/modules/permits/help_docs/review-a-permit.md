@@ -26,7 +26,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 3. To assign it, select **Request Review**, pick one or more staff members, add a message if you like and select **Send & Notify**. You can also add steps under **Workflow & Messages** with **Add Step**.
 4. When a review step is done, select **Approve This Step** in the **Next step** box, or set the step's status in the workflow table.
 5. If something is wrong, select **Ask Applicant for Changes** (or **Revisions Required** on a step), say what must change and select **Send Request**. The permit becomes **Needs Info**.
-6. When the review is finished, select **Approve Application** or **Approve and Request Payment**.
+6. When the review is finished, select **Approve Application** or **Approve and Request Payment**. Neither is offered while a required document is missing.
 7. When money is due, record it first under **Fees & Escrow**. The permit shows as paid once the recorded payments cover the fee. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 8. Select **Issue Permit**.
 9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)** and select **Save Review**.
@@ -58,7 +58,8 @@ Set **Status** back and select **Save Review**. Email already sent cannot be rec
 
 ## If something goes wrong
 
-- **Issuance Readiness Check** lists what is in the way: a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to. When a prerequisite permit, contractor compliance or escrow holds the permit, you must also fill in **Reason for Override**. Staff can read it in the permit's activity log and the audit log. Applicants cannot.
+- **Issuance Readiness Check** lists what is in the way: a missing required document, a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to. When a missing document, a prerequisite permit, contractor compliance or escrow holds the permit, you must also fill in **Reason for Override**. Staff can read it in the permit's activity log and the audit log. Applicants cannot.
+- **Approval Readiness Check** lists the required documents still missing. Add them under **Documents**, or check **Override readiness checks and approve anyway** and fill in **Reason for Override**. Issuing the permit later asks again.
 - "Balance due of $… remains unpaid": record the payment, or check **Override unpaid balance and close permit anyway**.
 - "Waiting on approved As-Built drawing.": it must be approved before closing.
 - A colleague cannot open the permit: the **Missing Permit Permission** warning means an administrator must give them access.

@@ -115,18 +115,18 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
   );
 }
 
-function ReadinessCheck({ issues, overrideChecks, setOverrideChecks }: {
-  issues: string[]; overrideChecks: boolean; setOverrideChecks: (override: boolean) => void;
+function ReadinessCheck({ issues, approving, overrideChecks, setOverrideChecks }: {
+  issues: string[]; approving: boolean; overrideChecks: boolean; setOverrideChecks: (override: boolean) => void;
 }) {
   return (
     <div role="alert" className="notice warning">
-      <strong>Issuance Readiness Check:</strong>
+      <strong>{approving ? 'Approval' : 'Issuance'} Readiness Check:</strong>
       <ul className="indented-list">
         {issues.map((iss, idx) => <li key={idx}>{iss}</li>)}
       </ul>
       <label className="check-label">
         <input type="checkbox" checked={overrideChecks} onChange={(e) => setOverrideChecks(e.target.checked)} />
-        <span>Override readiness &amp; compliance checks and issue anyway</span>
+        <span>{approving ? 'Override readiness checks and approve anyway' : 'Override readiness & compliance checks and issue anyway'}</span>
       </label>
     </div>
   );
@@ -194,8 +194,9 @@ const REASON_MISSING = 'Enter a reason for overriding the issuance checks.';
 
 /** Whether to ask why. The server's word counts too, in case this screen did not know what holds the permit. */
 function asksForReason({ permit, review, reviewError, contractorCheck, overrideChecks }: Review) {
-  if (!overrideChecks || review.form.status !== 'issued' || permit.status === 'issued') return false;
-  return overrideNeedsReason(permit, contractorCheck) || errorFields(reviewError).some((f) => f.name === 'override_reason');
+  const { status } = review.form;
+  if (!overrideChecks || !['approved', 'issued'].includes(status) || permit.status === status) return false;
+  return overrideNeedsReason(permit, status, contractorCheck) || errorFields(reviewError).some((f) => f.name === 'override_reason');
 }
 
 async function saveReview(props: Review) {
@@ -259,7 +260,7 @@ export default function ReviewForm(props: Review) {
       <StatusAndReviewers permit={permit} status={status} setReview={setReview} outstandingTags={outstandingTags} setSendReviewOpen={setSendReviewOpen} />
       <FeeAndDates form={review.form} savedPayStatus={permit.payment_status} setReview={setReview} />
       {issuanceIssues.length > 0 && (
-        <ReadinessCheck issues={issuanceIssues} overrideChecks={overrideChecks} setOverrideChecks={setOverrideChecks} />
+        <ReadinessCheck issues={issuanceIssues} approving={status === 'approved'} overrideChecks={overrideChecks} setOverrideChecks={setOverrideChecks} />
       )}
       {asksForReason(props) && <OverrideReason reason={overrideReason} setReason={setOverrideReason} />}
       {unpaidClose && (

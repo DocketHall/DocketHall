@@ -36,6 +36,19 @@ describe('staff next step', () => {
     ]));
   });
 
+  it.each([
+    ['under_review', [step(2, 'in_progress')], 'Approve Application'],
+    ['approved', [], 'Issue Permit'],
+  ])('offers neither approval nor issue of a %s permit while documents are missing', (status, steps, button) => {
+    const at = { id: 5, status, workflow_steps: steps, missing_documents: ['Design Plans', 'Land Survey / Photos'] };
+    const { rerender } = render(<PermitNextStep permit={at} onUpdated={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: button })).toBeNull();
+    expect(screen.getByText(/Missing required documents: Design Plans, Land Survey \/ Photos\./)).toBeInTheDocument();
+    rerender(<PermitNextStep permit={{ ...at, missing_documents: [] }} onUpdated={vi.fn()} />);
+    expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    expect(screen.queryByText(/Missing required documents/)).toBeNull();
+  });
+
   it('asks the applicant for changes with a message', async () => {
     render(<PermitNextStep permit={{ id: 5, status: 'submitted', workflow_steps: [step(1, 'in_progress')] }} onUpdated={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ask Applicant for Changes' }));

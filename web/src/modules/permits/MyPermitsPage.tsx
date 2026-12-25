@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../../core/api.js';
+import { api, formatMoney } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
@@ -174,6 +174,23 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
   );
 }
 
+/** Statuses in which a missing document still holds the application. */
+const AWAITING_DOCUMENTS = ['draft', 'submitted', 'under_review', 'needs_info', 'approved'];
+
+/** What the applicant still owes the city, in documents and money. */
+function Outstanding({ p }: { p: PermitDetail }) {
+  const missing = AWAITING_DOCUMENTS.includes(p.status) ? p.missing_documents || [] : [];
+  const cents = UNPAYABLE_STATUSES.includes(p.status)
+    ? 0
+    : Number(p.fee_summary?.balance_due_cents || 0) + Number(p.fee_summary?.escrow_due_cents || 0);
+  return (
+    <>
+      {missing.length > 0 && <div className="gap-above-sm small-text">Missing documents: {missing.join(', ')}</div>}
+      {cents > 0 && <div className="gap-above-sm small-text">Amount due: {formatMoney(cents / 100)}</div>}
+    </>
+  );
+}
+
 function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context: RowContext }) {
   const { openPermit } = context;
   return (
@@ -196,6 +213,7 @@ function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context
             ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
             : null;
         })()}
+        <Outstanding p={p} />
         {isRenewable(p) && renewalBlocked(p, me) && <div className="gap-above-sm muted small-text">To renew, contact City Hall.</div>}
       </td>
       <td>
