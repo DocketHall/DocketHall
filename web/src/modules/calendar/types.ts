@@ -33,9 +33,10 @@ export interface Facility {
 /** A time a facility is taken. */
 export interface BookedSlot {
   facility_id: number;
+  /** Only in the public calendar, not with the list of facilities. */
   facility_name?: string;
   event_date: string;
-  rental_mode: string;
+  rental_mode: 'full_day' | 'hourly';
   start_time: string;
   end_time: string;
 }
@@ -43,10 +44,12 @@ export interface BookedSlot {
 /** A meeting, event or reservation on the public calendar. */
 export interface CalendarItem {
   uid: string;
-  kind: string;
+  kind: 'meeting' | 'event' | 'reservation';
   title: string;
   event_date: string;
+  /** A reservation sends "All Day", or its hours as "start-end". */
   start_time: string;
+  /** Only an event has one. */
   end_time?: string;
   location: string;
   category: string;
@@ -73,7 +76,7 @@ export interface CalendarEvent {
   description: string;
   is_public: boolean;
   created_by: string;
-  created_at: string | null;
+  created_at: string;
 }
 
 /** A facility reservation as staff see it. */
@@ -83,7 +86,7 @@ export interface Reservation {
   facility_id: number;
   facility_name: string;
   event_date: string;
-  rental_mode: string;
+  rental_mode: 'full_day' | 'hourly';
   start_time: string;
   end_time: string;
   event_title: string;
@@ -92,10 +95,21 @@ export interface Reservation {
   requester_phone: string;
   notes: string;
   fee_amount: string;
-  payment_status: string;
-  status: string;
+  payment_status: 'unpaid' | 'paid' | 'waived';
+  status: 'unconfirmed' | 'pending' | 'approved' | 'declined' | 'cancelled';
   staff_notes: string;
-  contact_verified?: boolean;
+  reviewed_by: string;
+  created_at: string;
+  updated_at: string;
+  contact_verified: boolean;
+}
+
+/** The body of a change to a reservation. The server takes only the values that `Reservation` lists. */
+export interface ReservationChange {
+  status?: string;
+  payment_status?: string;
+  fee_amount?: string;
+  staff_notes?: string;
 }
 
 /** What looking a reservation up by its number answers. */
@@ -104,9 +118,13 @@ export interface ReservationLookup {
   reservation_number: string;
   facility_name: string;
   event_date: string;
+  rental_mode: 'full_day' | 'hourly';
+  start_time: string;
+  end_time: string;
+  event_title: string;
   fee_amount: string;
-  payment_status: string;
-  status: string;
+  payment_status: 'unpaid' | 'paid' | 'waived';
+  status: 'unconfirmed' | 'pending' | 'approved' | 'declined' | 'cancelled';
 }
 
 export interface Program {
@@ -124,33 +142,48 @@ export interface Program {
   capacity: number;
   fee_amount: string;
   is_public: boolean;
-  status: string;
+  status: 'open' | 'closed' | 'cancelled';
+  created_at: string;
+  updated_at: string;
   enrolled_count: number;
   waitlist_count: number;
   spots_remaining: number | null;
   is_full: boolean;
   /** Not sent: a program's name is its title. */
-  name?: string;
+  name?: never;
 }
+
+type RegistrationStatus = 'confirmed' | 'waitlisted' | 'cancelled' | 'declined';
+type PaymentStatus = 'unpaid' | 'paid' | 'waived';
 
 /** A registration as the public is told of it: just made, confirmed or looked up. */
 export interface PublicRegistration {
   id: number;
   registration_number: string;
   program_id: number;
-  status: string;
+  status: RegistrationStatus;
   program_title: string;
   hold_expires_at: string | null;
+  /** Only when just made, as are the other details of the participant. */
   participant_name?: string;
-  fee_amount?: string;
-  payment_status?: string;
+  participant_age?: string;
+  guardian_name?: string;
+  notes?: string;
   confirmation_emailed?: boolean;
+  /** When just made or looked up, not in the answer to an emailed link. So are the four after it. */
+  fee_amount?: string;
+  payment_status?: PaymentStatus;
+  schedule_summary?: string;
+  start_date?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
-/** A registration on a program's roster. */
+/** A registration on a program's roster, or as staff just changed it. */
 export interface RosterRegistration {
   id: number;
   registration_number: string;
+  program_id: number;
   participant_name: string;
   participant_age: string;
   guardian_name: string;
@@ -158,10 +191,24 @@ export interface RosterRegistration {
   contact_phone: string;
   emergency_contact: string;
   notes: string;
-  status: string;
+  status: RegistrationStatus;
   fee_amount: string;
-  payment_status: string;
-  hold_expires_at?: string | null;
+  payment_status: PaymentStatus;
+  staff_notes: string;
+  created_at: string;
+  updated_at: string;
+  /** These three are '' in the answer to a change. */
+  program_title: string;
+  schedule_summary: string;
+  start_date: string;
+  hold_expires_at: string | null;
+}
+
+/** The body of a change to a registration. The server takes only the values that `RosterRegistration` lists. */
+export interface RegistrationChange {
+  status?: string;
+  payment_status?: string;
+  staff_notes?: string;
 }
 
 export type ShowToast = (message: string, type?: string) => void;

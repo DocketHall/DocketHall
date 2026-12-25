@@ -20,7 +20,7 @@
 export interface SpotField {
   key: string;
   label: string;
-  type: string;
+  type: 'text' | 'select';
   options: string[];
   required: boolean;
 }
@@ -77,14 +77,14 @@ export interface DiagramGroup<S extends DiagramSpot = DiagramSpot> {
 }
 
 export interface MapLook {
-  scene_above?: string;
-  scene_below?: string;
-  group_style?: string;
+  scene_above?: '' | 'lake' | 'road';
+  scene_below?: '' | 'lake' | 'road';
+  group_style?: '' | 'rack';
 }
 
 export interface PublicSpot extends DiagramSpot {
   price_cents: number;
-  state: string;
+  state: 'open' | 'taken' | 'unavailable';
 }
 
 export interface PublicSpotMap extends Required<MapLook> {
@@ -118,16 +118,19 @@ export interface PublicSpotBooking {
   spot_label: string;
   map_name: string;
   price_cents: number;
-  status: string;
+  status: 'held' | 'confirmed' | 'expired' | 'cancelled';
   tag_number: string;
 }
+
+type OrderStatus = 'held' | 'confirmed' | 'expired' | 'cancelled' | 'awaiting_payment';
+type OrderPaymentStatus = 'unpaid' | 'paid' | 'partial_refund' | 'refunded';
 
 /** A buyer's own order. */
 export interface PublicSpotOrder {
   id: number;
   order_number: string;
-  status: string;
-  payment_status: string;
+  status: OrderStatus;
+  payment_status: OrderPaymentStatus;
   total_cents: number;
   hold_expires_at: string;
   hold_seconds_left: number;
@@ -162,8 +165,8 @@ export interface StaffSpotOrder {
   buyer_phone: string;
   buyer_address: string;
   total_cents: number;
-  status: string;
-  payment_status: string;
+  status: OrderStatus;
+  payment_status: OrderPaymentStatus;
   payment_method: string;
   payment_ref: string;
   has_attachment: boolean;

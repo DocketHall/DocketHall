@@ -22,7 +22,7 @@ import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useToast } from '../../../core/toast.jsx';
-import type { Program, RosterRegistration } from '../types.js';
+import type { Program, RegistrationChange, RosterRegistration } from '../types.js';
 
 /** One program's participants, and changes to their status and payment. */
 export default function useProgramRoster(loadPrograms: () => Promise<void>) {
@@ -59,7 +59,7 @@ export default function useProgramRoster(loadPrograms: () => Promise<void>) {
     loadRoster(p.id);
   }
 
-  async function updateRegistration(reg: RosterRegistration, patch: Partial<RosterRegistration>) {
+  async function updateRegistration(reg: RosterRegistration, patch: RegistrationChange) {
     if (busyRegId) return;
     const restore = holdFocus();
     setBusyRegId(reg.id);

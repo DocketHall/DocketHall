@@ -24,7 +24,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import type { FormEvent } from 'react';
-import type { AgendaItem, Speaker } from './types.js';
+import type { AgendaItem, Speaker, StaffSpeaker } from './types.js';
 
 interface SpeakerQueuePanelProps {
   agendaId: number;
@@ -34,7 +34,7 @@ interface SpeakerQueuePanelProps {
 
 export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker }: SpeakerQueuePanelProps) {
   const showToast = useToast();
-  const [speakers, setSpeakers] = useState<Speaker[]>([]);
+  const [speakers, setSpeakers] = useState<StaffSpeaker[]>([]);
   const [walkinName, setWalkinName] = useState('');
   const [walkinItemId, setWalkinItemId] = useState('');
   const [adding, setAdding] = useState(false);

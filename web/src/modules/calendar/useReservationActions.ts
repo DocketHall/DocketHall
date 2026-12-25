@@ -18,13 +18,13 @@
 import { useState } from 'react';
 import { api } from '../../core/api.js';
 import { holdFocus } from '../../core/holdFocus.js';
-import type { Reservation, ShowToast } from './types.js';
+import type { Reservation, ReservationChange, ShowToast } from './types.js';
 
 /** Change a reservation in place, one at a time. */
 export function useReservationActions({ loadAll, showToast }: { loadAll: () => Promise<void>; showToast: ShowToast }) {
   const [busyResId, setBusyResId] = useState<number | null>(null);
 
-  async function patchReservation(r: Reservation, patch: Partial<Reservation>, message: string) {
+  async function patchReservation(r: Reservation, patch: ReservationChange, message: string) {
     if (busyResId) return;
     const restore = holdFocus();
     setBusyResId(r.id);

@@ -43,12 +43,13 @@ export interface AccountReservation {
   facility_name: string;
   event_title: string;
   event_date: string;
-  rental_mode: string;
+  rental_mode: 'full_day' | 'hourly';
   start_time: string;
   end_time: string;
-  status: string;
+  status: 'unconfirmed' | 'pending' | 'approved' | 'declined' | 'cancelled';
   fee_amount: string;
-  payment_status: string;
+  payment_status: 'unpaid' | 'paid' | 'waived';
+  created_at: string;
 }
 
 export type Visitor = ComponentProps<typeof CalendarPublicTab>['me'];

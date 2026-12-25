@@ -26,9 +26,12 @@ import { holdFocus } from '../../../core/holdFocus.js';
 import { useLoad } from '../../../core/useLoad.js';
 import type { DocumentTemplate } from '../types.js';
 
+/** A template as the edit form holds it: the kind is whatever the list of choices answers. */
+type TemplateDraft = Omit<DocumentTemplate, 'doc_kind'> & { doc_kind: string };
+
 export default function DocumentTemplatesCard() {
   const [docTemplates, setDocTemplates] = useState<DocumentTemplate[]>([]);
-  const [editing, setEditing] = useState<DocumentTemplate | null>(null);
+  const [editing, setEditing] = useState<TemplateDraft | null>(null);
   const [newName, setNewName] = useState('');
   const [newKind, setNewKind] = useState('resolution');
   const [newBody, setNewBody] = useState('');
