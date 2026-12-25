@@ -90,7 +90,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("SESSION_SECRET_FILE:", stack)
 
         upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
-        self.assertIn("O_NOFOLLOW", upgrade)
+        self.assertIn('rm -rf -- "$REQUEST_FILE"', upgrade)
         self.assertIn("/var/log/civicdesk", upgrade)
         self.assertIn("CIVICDESK_VERIFY_GIT_SIG", upgrade)
 
