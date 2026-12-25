@@ -10,6 +10,5 @@
   "api/app/pdf_accessibility/companions.py": 2,
   "api/app/pdf_accessibility/remediate.py": 1,
   "api/app/pdf_accessibility/repair_worker.py": 2,
-  "api/app/pdf_accessibility/safe_html.py": 1,
-  "web/src/public/PayBillsPublicTab.jsx": 2
+  "api/app/pdf_accessibility/safe_html.py": 1
 }

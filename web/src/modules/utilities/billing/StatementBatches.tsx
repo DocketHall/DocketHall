@@ -13,8 +13,13 @@ import { safeHttpUrl } from '../../../core/safeUrl.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import statementParts from './statementParts.js';
+import type { StatementBatch } from '../types.js';
 
-export default function StatementBatches({ batches, mailingBatchId, handleMailBatch }) {
+export default function StatementBatches({ batches, mailingBatchId, handleMailBatch }: {
+  batches: StatementBatch[];
+  mailingBatchId: string;
+  handleMailBatch: (batchId: string) => void;
+}) {
   return (
     <div className="card stack-md">
       <h2 className="card-title">Recent Statement Batches</h2>

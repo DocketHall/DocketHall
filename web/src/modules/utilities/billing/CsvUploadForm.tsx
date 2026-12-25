@@ -12,8 +12,9 @@ import { safeHttpUrl } from '../../../core/safeUrl.js';
 import statementParts from './statementParts.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import type { UtilityViewModel } from './useUtilityActions.js';
 
-export default function CsvUploadForm({ vm }) {
+export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
   const { handleCsvUpload, uploadError, csvInputRef, uploadingCsv, batchResult, mailingBatchId, handleMailBatch } = vm;
   return (
     <form onSubmit={handleCsvUpload} className="card stack">
