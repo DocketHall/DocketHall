@@ -69,8 +69,7 @@ function ContactFields({ settings, setSettings }) {
           />
         </div>
       ))}
-      <Field
-        label="Compliance date"
+      <Field label="Compliance date"
         hint="April 26, 2027 is used unless you change it. April 26, 2028 may apply to your city: the ADA rule gives that date to governments with fewer than 50,000 people and to special district governments. Ask your city attorney."
       >
         <input
