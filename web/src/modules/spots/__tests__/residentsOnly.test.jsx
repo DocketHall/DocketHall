@@ -29,9 +29,9 @@ const PERIOD = {
 const LAYOUT = { id: 3, name: 'Harbor', description: '', groups: [{ id: 1, label: 'North', pos_row: 1, pos_col: 1, spots: [{ id: 11, label: '1', row: 1, col: 1, price_cents: 4000, state: 'open' }] }] };
 const person = (verification) => ({ id: 1, email: 'pat@example.com', addresses: [{ id: 5, verification }] });
 
-function show(me) {
+function show(me, period = PERIOD) {
   vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
-    ok: true, status: 200, json: () => Promise.resolve(url.endsWith('/public') ? { periods: [PERIOD] } : LAYOUT),
+    ok: true, status: 200, json: () => Promise.resolve(url.endsWith('/public') ? { periods: [period] } : LAYOUT),
   })));
   render(<SpotsPublicSection me={me} stripeEnabled />);
 }
@@ -49,6 +49,13 @@ it.each([
   expect(screen.getByText(/Each household can have 2 spots/)).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeDisabled());
   expect(screen.queryByText(/Online payment is not available/)).not.toBeInTheDocument();
+});
+
+it('names the document that is needed before anything is held', async () => {
+  show(null, { ...PERIOD, residents_only: false, attachment_required: true, attachment_label: 'Proof of residency' });
+  expect(await screen.findByText('Have this ready before you hold a spot:')).toBeInTheDocument();
+  expect(document.body).toHaveTextContent('Proof of residency (PDF or photo, 8 MB or smaller)');
+  expect(screen.queryByRole('button', { name: /^Hold for/ })).not.toBeInTheDocument();
 });
 
 it('sells to a resident', async () => {

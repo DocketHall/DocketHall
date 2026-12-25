@@ -99,6 +99,12 @@ export default function SpotPickStep({
     <>
       <h3 ref={headingRef}>Choose your spots</h3>
       {period.residents_only && <ResidentsOnlyNote me={me} limit={period.household_limit} />}
+      {period.attachment_required && (
+        <p>
+          <strong>Have this ready before you hold a spot:</strong> {period.attachment_label || 'a required document'} (PDF or photo,
+          8 MB or smaller). You add it while the spot is held, and cannot finish without it.
+        </p>
+      )}
       <SpotPicker
         periods={periods} period={period} mapId={mapId} layout={layout} layoutError={layoutError} onRetry={loadLayout}
         picked={picked} canBuy={canBuy} canPay={canPay} onToggle={toggle} onMap={setMapId}
