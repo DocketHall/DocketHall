@@ -23,8 +23,8 @@ import { recurrenceLabel } from '../backlog/agendaRules.js';
 
 export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismissed, assignBacklogItem }) {
   return (
-    <div className="card box-warn agd-block">
-      <div className="between agd-group">
+    <div className="card box-warn gap-below">
+      <div className="between gap-below">
         <strong className="text-warn">
           {backlogMatches.length} scheduled / backlog item(s) ready for this agenda
         </strong>
@@ -41,7 +41,7 @@ export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismi
           if (it.section) parts.push(it.section);
           if (docCnt) parts.push(`${docCnt} doc(s)`);
           return (
-            <div key={it.id} className="between agd-line-item agd-suggestion">
+            <div key={it.id} className="between box-pad-sm panel">
               <div>
                 <strong>{it.title}</strong>
                 {parts.length > 0 && <span className="muted"> — {parts.join(' · ')}</span>}

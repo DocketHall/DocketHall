@@ -127,7 +127,7 @@ export default function ItemCard({
         }));
       }}
     >
-      <div className="item-header" style={collapsed ? { marginBottom: 0 } : undefined}>
+      <div className="head-row wraps" style={collapsed ? { marginBottom: 0 } : undefined}>
         <ItemHeading
           agenda={agenda}
           item={item}

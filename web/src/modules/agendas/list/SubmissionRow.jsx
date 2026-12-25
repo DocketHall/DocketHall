@@ -98,7 +98,7 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
         <div className="strong">{sub.title}</div>
         {meta.length > 0 && <div className="muted small-text">{meta.join(' · ')}</div>}
         {subDocs.length > 0 && (
-          <ul className="agd-list" aria-label={`Attachments for ${sub.title}`}>
+          <ul className="indented-list small-text" aria-label={`Attachments for ${sub.title}`}>
             {subDocs.map(d => (
               <li key={d.id}>
                 <SubmissionFileLink submissionId={sub.id} file={d} />
@@ -117,14 +117,14 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
           </span>
         ) : (
           <>
-            <select aria-label={`Assign agenda for ${sub.title}`} className="agd-cell-select" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+            <select aria-label={`Assign agenda for ${sub.title}`} className="min-lg" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
                 <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}</option>
               ))}
               <option value="__new__">+ Create new council agenda…</option>
             </select>
             {selAgenda === '__new__' && (
-              <div className="agd-follow inline-group">
+              <div className="gap-above-sm inline-group">
                 <label className="labelled-field">
                   <span>New agenda title</span>
                   <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />

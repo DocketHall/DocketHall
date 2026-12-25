@@ -97,8 +97,8 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
   const hasTemplate = templates.length > 0;
   return (
     <section id="section-agendas">
-      <div className="between agd-group">
-        <h1 className="agd-flush">{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
+      <div className="between gap-below">
+        <h1 className="flush">{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
         <div className="actions">
           <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
             Boards &amp; Templates
@@ -174,7 +174,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
 
       {loaded && tab === 'agendas' && (
       <div className="card">
-        <p className="muted agd-intro small-text">Changing an agenda&rsquo;s category saves at once.</p>
+        <p className="muted flush-top small-text">Changing an agenda&rsquo;s category saves at once.</p>
         <AgendaFilterBar filters={filters} agendas={agendas} categories={categories} />
 
         {filters.groupedSections.map(sec => (
