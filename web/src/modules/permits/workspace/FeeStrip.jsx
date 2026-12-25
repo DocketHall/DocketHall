@@ -30,11 +30,11 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
         type="button"
         busy={busy}
         onClick={startPermitCheckout}
-        className="fee-chip due"
+        className="box-warn box-pad-sm small-text clickable"
       >
         <span className="muted">Balance Due: </span>
         <strong>{fmtUsd(balance)}</strong>
-        <span className="fee-chip-action">
+        <span className="strong gap-left">
           {busy ? 'Redirecting…' : '· Pay Now →'}
         </span>
       </BusyButton>
@@ -46,11 +46,11 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
         href={buildPermitPaymentUrl(externalPayUrl, permit)}
         target="_blank"
         rel="noreferrer"
-        className="fee-chip due"
+        className="box-warn box-pad-sm small-text clickable"
       >
           <span className="muted">Balance Due: </span>
           <strong>{fmtUsd(balance)}</strong>
-          <span className="fee-chip-action">· Pay Online →</span>
+          <span className="strong gap-left">· Pay Online →</span>
         <span className="sr-only"> (opens in new tab)</span></a>
     );
   }
@@ -59,16 +59,16 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
       <button
         type="button"
         onClick={() => setTab('fees')}
-        className="fee-chip due"
+        className="box-warn box-pad-sm small-text clickable"
       >
         <span className="muted">Balance Due: </span>
         <strong>{fmtUsd(balance)}</strong>
-        <span className="fee-chip-action">· View Fees →</span>
+        <span className="strong gap-left">· View Fees →</span>
       </button>
     );
   }
   return (
-    <div className="fee-chip settled">
+    <div className="box-success box-pad-sm small-text">
       <span className="muted">Balance Due: </span>
       <strong>{fmtUsd(balance)}</strong>
     </div>
@@ -82,17 +82,17 @@ export default function FeeStrip({ permit, ...pay }) {
   const paid = Number(fs.payments_cents || 0) + Number(fs.waivers_cents || 0);
   const balance = Number(fs.balance_due_cents || 0);
   return (
-    <div className="fee-strip">
-      <div className="fee-chip">
+    <div className="cluster gap-below">
+      <div className="surface box-pad-sm small-text">
         <span className="muted">Total Assessed: </span>
         <strong>{assessed > 0 ? fmtUsd(assessed) : (permit.fee_amount || '$0.00')}</strong>
       </div>
-      <div className="fee-chip">
+      <div className="surface box-pad-sm small-text">
         <span className="muted">Total Paid: </span>
         <strong>{fmtUsd(paid)}</strong>
       </div>
       {Number(fs.escrow_due_cents || 0) > 0 && (
-        <div className="fee-chip due">
+        <div className="box-warn box-pad-sm small-text">
           <span className="muted">Refundable Escrow Due: </span>
           <strong>{fmtUsd(fs.escrow_due_cents)}</strong>
         </div>

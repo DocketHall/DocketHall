@@ -68,7 +68,7 @@ export default function CommentForm({
         tabIndex={-1}
         autoComplete="off"
         aria-hidden="true"
-        className="com-honeypot"
+        className="sr-only"
         value={cWebsite}
         onChange={(e) => setCWebsite(e.target.value)}
       />

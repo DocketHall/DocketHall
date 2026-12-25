@@ -72,7 +72,7 @@ export default function SendForReviewForm({
 }) {
   return (
     <form
-      className="card send-review"
+      className="box-info box-pad gap-below"
       onSubmit={async (e) => {
         e.preventDefault();
         setSendError(null);
@@ -96,7 +96,7 @@ export default function SendForReviewForm({
       }}
     >
       <FormError error={sendError} />
-      <div className="between">
+      <div className="between gap-below-sm">
         <strong>Send Permit for Staff Review</strong>
         <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
       </div>

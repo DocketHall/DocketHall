@@ -24,7 +24,7 @@ import BracketRow from './BracketRow.jsx';
 export default function ValuationBracketsCard({ vm }) {
   const { handleSaveBrackets, settingsError, settings, setSettings } = vm;
   return (
-    <div className="card bracket-card">
+    <div className="card">
       <form onSubmit={handleSaveBrackets}>
         <FormError error={settingsError} />
         <div className="between section-heading">
@@ -59,7 +59,7 @@ export default function ValuationBracketsCard({ vm }) {
             </button>
           </div>
         </div>
-        <div className="table-scroll bracket-table" role="region" aria-label="Valuation fee brackets" tabIndex={0}>
+        <div className="table-scroll gap-below" role="region" aria-label="Valuation fee brackets" tabIndex={0}>
           <DataTable aria-label="Valuation fee brackets">
             <caption className="sr-only">Valuation fee brackets</caption>
             <thead>

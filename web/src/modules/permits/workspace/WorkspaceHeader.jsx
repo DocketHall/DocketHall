@@ -27,10 +27,10 @@ export default function WorkspaceHeader({
 }) {
   const { askConfirm, confirmDialog } = useConfirmDialog();
   return (
-    <div className="between permit-heading">
-      <div className="permit-title">
+    <div className="between gap-below">
+      <div className="cluster-center">
         <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Permits</button>
-        <h1 ref={headingRef} tabIndex={-1}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
+        <h1 className="flush large-text" ref={headingRef} tabIndex={-1}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
         <StatusBadge status={permit.status} />
         {outstandingTags.map((t) => (
           <span

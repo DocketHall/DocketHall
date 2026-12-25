@@ -52,7 +52,7 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
             placeholder={features.resources !== false ? 'Search contacts, businesses, resources, or FAQs…' : 'Search contacts or FAQs…'}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="com-search-wide"
+            className="field-lg"
           />
         </div>
 

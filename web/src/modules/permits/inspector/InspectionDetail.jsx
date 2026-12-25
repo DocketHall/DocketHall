@@ -66,14 +66,14 @@ export default function InspectionDetail({ vm }) {
             type="text"
             value={signedBy}
             onChange={(e) => setSignedBy(e.target.value)}
-            className="prm-note-input"
+            className="narrow"
           />
         </div>
         <SignaturePad value={signatureData} onChange={setSignatureData} />
       </div>
 
       <FormError error={formError} />
-      <div className="prm-result-row">
+      <div className="row divided">
         <div>
           <label htmlFor="field-result" className="subheading">Inspection Result</label>
           <select
@@ -81,7 +81,7 @@ export default function InspectionDetail({ vm }) {
             name="result"
             value={result}
             onChange={(e) => setResult(e.target.value)}
-            className="prm-result-select"
+            className="keep-size"
           >
             <option value="scheduled">Not finished yet</option>
             <option value="passed">Passed</option>

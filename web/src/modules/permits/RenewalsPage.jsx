@@ -96,7 +96,7 @@ export default function RenewalsPage() {
 
   return (
     <section ref={keepRef} id="section-renewals">
-      <div className="between prm-page-head">
+      <div className="between gap-below">
         <div>
           <h1 className="flush">Recurring Renewals</h1>
           <p className="muted subtitle">
@@ -111,20 +111,20 @@ export default function RenewalsPage() {
         </div>
       </div>
 
-      <div className="prm-stats">
-        <div className="card flush">
+      <div className="cluster gap-below">
+        <div className="card flush grow min-xs">
           <div className="muted small-text">Total Upcoming ({days}d)</div>
           <div className="stat-value-lg">{s.total}</div>
         </div>
-        <div className="card flush">
+        <div className="card flush grow min-xs">
           <div className="muted small-text">Annual Licenses</div>
           <div className="stat-value-lg">{s.business_licenses}</div>
         </div>
-        <div className="card flush">
+        <div className="card flush grow min-xs">
           <div className="muted small-text">Rental / Fire Inspections</div>
           <div className="stat-value-lg">{s.compliance_programs}</div>
         </div>
-        <div className="card flush">
+        <div className="card flush grow min-xs">
           <div className="muted small-text">Contractor Registrations</div>
           <div className="stat-value-lg">{s.contractors}</div>
         </div>
@@ -133,7 +133,7 @@ export default function RenewalsPage() {
       <div className="card">
         <h2 className="flush-top">Renewal Generation Settings</h2>
         <FormError error={generateError} />
-        <div className="prm-settings-grid">
+        <div className="card-grid align-end">
           <div>
             <label htmlFor="renewalspage-lookahead-window" className="muted hint-label">Lookahead Window</label>
             <select id="renewalspage-lookahead-window" className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>

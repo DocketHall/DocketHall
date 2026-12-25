@@ -20,8 +20,8 @@ import { formatDate } from '../../../../core/api.js';
 
 export default function PostCard({ p, canEdit, onEdit, onRead }) {
   return (
-    <div className="card com-post-card">
-      <div>
+    <div className="card stack flush-bottom">
+      <div className="grow">
         {p.has_image && (
           <img
             src={`${p.image_url}?v=${p.updated_at || ''}`}
@@ -53,7 +53,7 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
         )}
       </div>
 
-      <div className="between com-card-foot">
+      <div className="between divided">
         <span className="muted small-text">
           {p.effective_comment_policy === 'disabled'
             ? 'Comments disabled'

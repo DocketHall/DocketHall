@@ -83,7 +83,7 @@ function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote,
     }
   };
   return (
-    <div className="row as-built-note">
+    <div className="row inline-row">
       <FormError error={reviewError} />
       <label className="labelled-field">
         <span>Optional review note</span>
@@ -101,7 +101,7 @@ function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote,
 
 export default function AsBuiltCard({ permit, isManager, busy, setBusy, onUpdated, showToast, asBuiltNote, setAsBuiltNote }) {
   return (
-    <div className={`card as-built-card${permit.as_built_status === 'approved' ? ' approved' : ''}`}>
+    <div className={`${permit.as_built_status === 'approved' ? 'box-success' : 'surface'} box-pad gap-below`}>
       <div className="between">
         <div>
           <strong>As-Built Drawing Verification:</strong>{' '}
@@ -114,7 +114,7 @@ export default function AsBuiltCard({ permit, isManager, busy, setBusy, onUpdate
             </span>
           )}
           {permit.as_built_requirements_text && (
-            <div className="muted as-built-requirements">
+            <div className="muted gap-above-sm">
               <strong>Requirements:</strong> {permit.as_built_requirements_text}
             </div>
           )}

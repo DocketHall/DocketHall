@@ -28,7 +28,7 @@ export default function ContractorDirectory({ vm }) {
         <div className="cluster">
           <label className="labelled-field">
             <span>Search license #, business, contact</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} className="prm-directory-search" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)}  />
           </label>
           <label className="labelled-field">
             <span>Status Filter</span>
