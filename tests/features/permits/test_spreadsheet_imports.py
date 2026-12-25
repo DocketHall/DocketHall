@@ -145,13 +145,22 @@ def _old_permit(number):
 
 @pytest.mark.parametrize(
     "status",
-    ["draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed",
+    ["submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed",
      "revoked", "withdrawn", "expired", "cancelled"],
 )
 def test_a_past_permit_keeps_the_status_in_the_spreadsheet(admin_client, status):
     assert _import_permits(admin_client, f"OLD-1,Pat,{status.upper()},refunded,annual_license")["imported"] == 1
     # Only an issued or closed permit is given an issue date.
     assert _old_permit("OLD-1") == (status, "refunded", "annual_license", status in ("issued", "closed"))
+
+
+def test_a_draft_cannot_be_imported(admin_client):
+    answer = _import_permits(admin_client, "OLD-1,Pat,Draft,,", "OLD-2,Pat,,,")
+    assert (answer["imported"], answer["skipped"]) == (1, 1)
+    assert answer["errors"] == [
+        "Row 2: status 'draft' cannot be imported: a draft is an application its applicant has not finished"
+    ]
+    assert _old_permit("OLD-1") is None
 
 
 def test_blank_cells_in_a_past_permit_have_defaults(admin_client):
