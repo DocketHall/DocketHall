@@ -227,13 +227,13 @@ _held: ContextVar[_Held | None] = ContextVar("held_connection", default=None)
 
 def _end_transaction(conn: Conn, *, failed: bool) -> None:
     """Save or undo what a piece of work left open."""
+    lost = False
     try:
         if not conn.autocommit:
             tx_status = conn.info.transaction_status
             if failed or tx_status == psycopg.pq.TransactionStatus.INERROR:
                 conn.rollback()
-                if not failed:
-                    raise FailedTransactionError  # it must not look like a save
+                lost = not failed
             elif tx_status == psycopg.pq.TransactionStatus.INTRANS:
                 conn.commit()
     except Exception:
@@ -242,6 +242,8 @@ def _end_transaction(conn: Conn, *, failed: bool) -> None:
             conn.close()
         if not failed:
             raise  # a commit that failed must not look like a save
+    if lost:
+        raise FailedTransactionError  # nor may work that the database had already given up
 
 
 class _TenantAwarePool:
