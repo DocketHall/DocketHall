@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # does: Checks every page in a browser, with the planted faults, on a new throwaway copy
 # needs: docker node
-# time: 15 to 25 minutes
+# time: 20 minutes
 source scripts/wcag-lib.sh
 trap '[ -n "$WCAG_DRY_RUN" ] || remove_copy' EXIT
 results="$WCAG_WORK/web-results"

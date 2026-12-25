@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # does: Has fresh AI judges compare the reflowed page with the PDF, for samples that changed since they were last judged
 # needs: docker claude
-# time: 5 minutes (estimate)
+# time: under a minute for one sample; 3 for all (estimate)
 source scripts/wcag-lib.sh
 make() {
   local again=() option

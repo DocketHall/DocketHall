@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # does: Turns every PDF in a phone-sized browser window, and reflows it from its tags, with planted faults
 # needs: docker node
-# time: 5 minutes (estimate)
+# time: 2 minutes
 source scripts/wcag-lib.sh
 run npm --prefix e2e ci --no-audit --no-fund
 (cd e2e && run npx playwright install chromium)
