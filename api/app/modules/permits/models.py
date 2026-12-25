@@ -288,7 +288,7 @@ class PermitPatchIn(BaseModel):
         return validate_jsonb_payload(v)
 
 
-CONTRACTOR_STATUSES = ("active", "pending", "suspended", "expired")
+CONTRACTOR_STATUSES = ("active", "pending", "suspended", "expired", "revoked")
 
 
 class ContractorIn(BaseModel):

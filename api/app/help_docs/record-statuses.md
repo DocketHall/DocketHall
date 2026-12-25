@@ -83,7 +83,7 @@ Screen: [**FOIA / Public Records**](/app/records-repo/foia). Submitted, then in 
 | --- | --- |
 | Reservations | Pending, approved, declined, cancelled |
 | Contracts and documents | Active, pending, expired, archived, superseded |
-| Contractors | Active, pending, suspended, expired |
+| Contractors | Active, pending, suspended, expired, revoked |
 | Assets | Operational, needs maintenance, out of service, retired |
 | Blog comments | Pending, approved, rejected |
 | Accessibility requests | Open, in progress, fulfilled, declined |

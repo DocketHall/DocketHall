@@ -281,3 +281,30 @@ class ContractorsTests(unittest.TestCase):
             "notes", "documents",
         ):
             self.assertNotIn(private_key, c)
+
+
+def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch):
+    from app import rate_limit
+    from app.modules.permits import reminder_routes
+
+    monkeypatch.setattr(rate_limit, "is_rate_limiting_enabled", lambda: False)
+    monkeypatch.setattr(reminder_routes, "send_direct_email", lambda *args, **kwargs: None)
+
+    def reminded():
+        return admin_client.post("/api/permits/contractors/send-reminders").json()["recipients"]
+
+    made = admin_client.post(
+        "/api/permits/contractors",
+        json={"license_number": "L-REV", "business_name": "Elm Homes", "email": "elm@example.com", "status": "revoked"},
+    )
+    assert made.status_code == 201, made.text
+    url = f"/api/permits/contractors/{made.json()['id']}"
+    assert made.json()["compliant"] is False
+    assert "License status is 'revoked'" in made.json()["compliance_issues"]
+    assert reminded() == []
+    assert admin_client.get("/api/permits/contractors/registered").json() == []
+
+    restored = admin_client.patch(url, json={"status": "active"})
+    assert restored.json()["status"] == "active", restored.text
+    assert reminded() == ["elm@example.com"]  # still without insurance
+    assert admin_client.patch(url, json={"status": "Revoked"}).json()["status"] == "revoked"

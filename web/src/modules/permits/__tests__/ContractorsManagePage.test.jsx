@@ -202,6 +202,23 @@ describe('the contractor directory', () => {
   });
 });
 
+describe('a revoked registration', () => {
+  it('can be filtered for, shown in the edit form and set to another status', async () => {
+    const revoked = { ...sams, status: 'revoked', compliance_issues: ["License status is 'revoked'"] };
+    serve({ [LIST]: [revoked], [`${LIST}?status=revoked`]: [revoked], [`PATCH ${LIST}/2`]: { ...revoked, status: 'active' } });
+    show();
+    await rowOf('Sam Electric');
+    type('Status Filter', 'revoked');
+    await waitFor(() => expect(apiCalls(mockApi, 'GET', `${LIST}?status=revoked`).length).toBeGreaterThan(0));
+    await rowOf('Sam Electric');
+    click('Edit contractor Sam Electric');
+    expect(screen.getByLabelText('Status')).toHaveValue('revoked');
+    type('Status', 'active');
+    click('Save License');
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${LIST}/2`)).toEqual([expect.objectContaining({ status: 'active' })]));
+  });
+});
+
 describe('renewal reminders', () => {
   it('reports how many were sent and how many contractors have no email', async () => {
     serve({ [`POST ${LIST}/send-reminders`]: { sent_count: 3, skipped_count: 2, recipients: [] } });

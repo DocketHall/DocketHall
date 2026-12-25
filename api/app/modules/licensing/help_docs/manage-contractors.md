@@ -20,7 +20,7 @@ Have the license number, business name, expiration dates and certificate of insu
 
 To add many contractors at once, an administrator can send a spreadsheet (CSV file) to the contractor import. It has no screen. Its template has an `insurance_expires_at` column for the insurance expiry date, written as YYYY-MM-DD. It may be left blank.
 
-A row whose license number is already on file updates that contractor. A blank cell, or a column the file does not have, keeps what is already stored; `license_number` and `business_name` are always required. In the `status` column write `active`, `pending`, `suspended` or `expired`. A row with any other word is reported and left out, and nothing about that contractor changes. A new contractor with no status is added as active, and one with no license type as a General Contractor.
+A row whose license number is already on file updates that contractor. A blank cell, or a column the file does not have, keeps what is already stored; `license_number` and `business_name` are always required. In the `status` column write `active`, `pending`, `suspended`, `expired` or `revoked`. A row with any other word is reported and left out, and nothing about that contractor changes. A new contractor with no status is added as active, and one with no license type as a General Contractor.
 
 ## Steps
 
@@ -38,12 +38,12 @@ A row whose license number is already on file updates that contractor. A blank c
 - A permit for a blocked contractor cannot be issued unless staff override the check.
 - On a permit, a contractor who is not blocked shows as **Licensed & Insured**.
 - A contractor’s certificate counts as the **Certificate of Insurance** that a permit asks for, unless the insurance date has passed.
-- Reminders are emailed to contractors with an email address who are blocked, including those with no insurance on record, or have a date within 30 days. Registrations with the status **Pending** get none until you review them.
+- Reminders are emailed to contractors with an email address who are blocked, including those with no insurance on record, or have a date within 30 days. Registrations with the status **Pending** get none until you review them, and those with the status **Revoked** get none.
 - A contractor who changes their license details online may go back to **Pending** for you to check.
 
 ## How to undo it
 
-Edit the record again, or set **Status** to **Suspended**. **Delete** (in the row's ⋯ menu) and **Remove** on a file cannot be undone. Sent reminders cannot be recalled.
+Edit the record again, or set **Status** to **Suspended**. To take a registration away, set **Status** to **Revoked**; setting it back to **Active** restores it. A contractor who is suspended or revoked is **Blocked** and cannot change the registration online. **Delete** (in the row's ⋯ menu) and **Remove** on a file cannot be undone. Sent reminders cannot be recalled.
 
 ## If something goes wrong
 

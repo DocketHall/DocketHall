@@ -421,6 +421,7 @@ def test_other_actions_run_through_the_normal_routes(run):
     lic = run("add_contractor_license", business_name="Bo Builders", license_number=f"L-{tag}")
     assert lic["ok"] and run("add_contractor_license", business_name="Bo", license_number=f"L-{tag}")["ok"] is False
     assert run("update_contractor_license", license_number=f"L-{tag}", status="suspended")["status"] == "suspended"
+    assert run("update_contractor_license", license_number=f"L-{tag}", status="revoked")["status"] == "revoked"
     insured = run("add_contractor_license", business_name="Ins", license_number=f"I-{tag}", insurance_expires_at="2099-12-31")
     assert _sql("SELECT insurance_expires_at::text FROM contractor_licenses WHERE id = %s", (insured["contractor_id"],)) == [("2099-12-31",)]
     refused = run("add_contractor_license", business_name="Ins", license_number=f"J-{tag}", insurance_expires_at="next June")
