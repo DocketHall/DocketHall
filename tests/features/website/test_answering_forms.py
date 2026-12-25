@@ -227,6 +227,9 @@ STAY = [{"key": "from", "label": "Leaving", "type": "date"}, {"key": "to", "labe
 
 def test_a_date_can_be_held_to_an_earlier_one(admin_client, anon_client):
     form = make_form(admin_client, *STAY)
+    # The public form is told the rule, to show it before anything is sent.
+    listed = next(f for f in ok(anon_client.get("/api/forms/public")) if f["id"] == form)
+    assert {f["key"]: f.get("not_before") for f in listed["fields"]} == {"from": None, "to": "from"}
     refused(anon_client, form, {"from": "2030-06-10", "to": "2030-06-09"}, "'Back' cannot be before 'Leaving'", ["responses", "to"])
     refused(anon_client, form, {"from": "2030-06-10", "to": "June"}, "Enter a valid date", ["responses", "to"])
     for to in ("2030-06-10", "2030-07-01", "", None):

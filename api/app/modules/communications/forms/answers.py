@@ -34,6 +34,7 @@ class FormFieldOut(PublicAnswer):
     help_text: str | None = None
     options: list[str] | None = None
     rows: list[str] | None = None
+    not_before: str | None = None
 
 
 class PollResultsOut(PublicAnswer):
