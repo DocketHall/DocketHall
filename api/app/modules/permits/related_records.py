@@ -27,6 +27,14 @@ _ANOTHER_APPLICANTS_PERMIT = {
 }
 
 
+def revoked_renewals(conn: Conn, ids: list[int]) -> set[int]:
+    """Those of these permits that have a renewal that was revoked."""
+    rows = conn.execute(
+        "SELECT renewed_from_id FROM permits WHERE renewed_from_id = ANY(%s) AND status = 'revoked'", (ids,)
+    ).fetchall()
+    return {r["renewed_from_id"] for r in rows}
+
+
 def links_by_permit(conn: Conn, ids: list[int], include_internal: bool, owners: set[int]) -> dict[int, list[dict]]:
     link_rows = conn.execute(
         "SELECT l.id, l.source_permit_id, l.target_permit_id, l.link_type, l.notes, "

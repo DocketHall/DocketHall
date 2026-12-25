@@ -30,7 +30,7 @@ from ...civic_time import city_today
 from ...offers import PermitSales, SoldPermit
 from ...registry import permit_types_sold_by_modules
 from ...rows import Conn, Row, returned_row
-from .revocation import cancel_scheduled_inspections
+from .revocation import cancel_scheduled_inspections, waive_bill_of_renewed_license
 
 
 def refuse_if_sold_by_module(conn: Conn, permit_type_id: int | None) -> None:
@@ -96,6 +96,7 @@ def revoke_sold_permit(
         return
     conn.execute("UPDATE permits SET status = 'revoked', updated_at = now() WHERE id = %s", (permit_id,))
     cancel_scheduled_inspections(conn, permit_id, actor=actor, permit_status="revoked")
+    waive_bill_of_renewed_license(conn, permit_id, actor=actor)
     if found["status"] != "revoked":
         record_audit(
             actor, "permit.status_changed", "permits", found["permit_number"],

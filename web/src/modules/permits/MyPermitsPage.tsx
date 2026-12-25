@@ -34,6 +34,7 @@ import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { guardNavigation } from '../../core/unsavedChanges.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
+import { hasPermission } from '../../core/roles.js';
 import type { Me, PermitDetail, PortalSettings, ShowToast } from './detailTypes.js';
 
 interface MyPermitsPageProps {
@@ -84,7 +85,13 @@ interface RowContext {
   onNavigate: (to: string) => void;
   showToast: ShowToast;
   loadPermits: () => Promise<void>;
+  me?: Me | null;
 }
+
+const isRenewable = (p: PermitDetail) => Boolean(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed');
+
+/** After a revoked renewal the server refuses the applicant, so only staff are offered another one. */
+const renewalBlocked = (p: PermitDetail, me?: Me | null) => Boolean(p.renewal_revoked) && !hasPermission(me, 'permits.manage');
 
 // These two return fragments and are not components: RowActions reads the buttons themselves.
 function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast, loadPermits }: RowContext) {
@@ -126,7 +133,7 @@ function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast, load
   );
 }
 
-function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewingId, openPermit, showToast, loadPermits }: RowContext) {
+function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewingId, openPermit, showToast, loadPermits, me }: RowContext) {
   return (
     <>
       <button type="button" className="btn sm primary" aria-label={`Open permit ${p.permit_number}`} onClick={() => openPermit(p.id)}>Open</button>
@@ -142,7 +149,7 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
           Pay
         <span className="sr-only"> (opens in new tab)</span></a>
       )}
-      {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
+      {isRenewable(p) && !renewalBlocked(p, me) && (
         <BusyButton
           type="button"
           className="btn sm"
@@ -189,6 +196,7 @@ function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context
             ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
             : null;
         })()}
+        {isRenewable(p) && renewalBlocked(p, me) && <div className="gap-above-sm muted small-text">To renew, contact City Hall.</div>}
       </td>
       <td>
         <RowActions label={`More actions for permit ${p.permit_number}`}>
@@ -251,7 +259,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
   useViewFocus(selectedPermit?.id);
 
   const context: RowContext = {
-    paymentUrl: paymentInfo.url, renewingId, setRenewingId, openPermit, onNavigate, showToast, loadPermits,
+    paymentUrl: paymentInfo.url, renewingId, setRenewingId, openPermit, onNavigate, showToast, loadPermits, me,
   };
 
   if (selectedPermit) {

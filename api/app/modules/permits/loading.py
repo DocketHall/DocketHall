@@ -229,6 +229,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     watchers = related.watchers_by_permit(conn, ids) if include_internal else {}
     type_meta = related.type_settings_by_id(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
     checklists = related.checklists_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
+    renewal_revoked = related.revoked_renewals(conn, ids)
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
     today = city_today(conn)
@@ -250,6 +251,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
         inspections = insp_by_permit.get(r["id"], [])
         out.append({
             **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today),
+            "renewal_revoked": r["id"] in renewal_revoked,
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
             "documents": documents,
