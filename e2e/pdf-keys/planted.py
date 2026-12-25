@@ -24,6 +24,7 @@ PLANTED = {
     "planted-trap": ("2.1.2",),       # a second field that hands the focus back to the first
     "planted-held": ("2.1.2",),       # a field that takes the focus back each time it loses it
     "planted-order": ("2.4.3",),      # Tab goes back and forth on the page
+    "planted-back": ("2.4.3",),       # Tab is right, and Shift+Tab goes wrong
     "planted-unsized": ("2.4.7",),    # a link with no size, so its focus mark cannot be seen
     "planted-offpage": ("2.4.11", "2.4.7"),   # a focused link outside the page
 }
@@ -107,6 +108,29 @@ def make(sample: pathlib.Path, out: pathlib.Path) -> None:
     _links(w).extend(refs)
     w._root_object[NameObject("/AcroForm")] = DictionaryObject({NameObject("/Fields"): ArrayObject(list(refs))})
     _write(w, out, "planted-trap")
+
+    # Tab is right and Shift+Tab is wrong: a field between two links lets the focus pass once, and the second time
+    # it is left, on the way back, sends it to a field after the last link
+    w = _copy(sample)
+    fields = ArrayObject()
+    script = ('if (event.target.value == "seen") this.getField("end").setFocus(); '
+              'else event.target.value = "seen";')
+    for field_name, x, text in (("turn", 420, script), ("end", 480, "")):
+        field = DictionaryObject({
+            NameObject("/Type"): NameObject("/Annot"), NameObject("/Subtype"): NameObject("/Widget"),
+            NameObject("/FT"): NameObject("/Tx"), NameObject("/T"): TextStringObject(field_name),
+            NameObject("/Rect"): ArrayObject([FloatObject(v) for v in (x, 300, x + 50, 320)]),
+            NameObject("/F"): NumberObject(4), NameObject("/DA"): TextStringObject("/Helv 8 Tf 0 g"),
+            NameObject("/P"): w.pages[0].indirect_reference,
+        })
+        if text:
+            field[NameObject("/AA")] = DictionaryObject({NameObject("/Bl"): DictionaryObject({
+                NameObject("/S"): NameObject("/JavaScript"), NameObject("/JS"): TextStringObject(text)})})
+        fields.append(w._add_object(field))
+    _links(w).insert(2, fields[0])
+    _links(w).append(fields[1])
+    w._root_object[NameObject("/AcroForm")] = DictionaryObject({NameObject("/Fields"): ArrayObject(list(fields))})
+    _write(w, out, "planted-back")
 
     shutil.copy(sample, out / "planted-cropped.pdf")  # drive.py cuts the pages of this one
 
