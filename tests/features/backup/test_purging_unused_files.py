@@ -16,12 +16,16 @@
 """Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
 """Purging deletes only files that nothing uses and that are old enough."""
 
+import json
 import os
 import time
 
+import pytest
+from fastapi import HTTPException
+
 from tests.support.agendas import make_agenda
 from tests.support.payments import ok, sql
-from tests.support.platform import store, stored
+from tests.support.platform import another_city, store, stored
 from tests.support.website import picture
 
 
@@ -85,3 +89,77 @@ def test_saved_agenda_pdfs_are_in_use_while_their_agenda_exists(admin_client):
     assert ok(admin_client.delete(url, params={"key": gone}))["was_referenced"] is False
     assert {kept, other} <= stored() and gone not in stored()
     assert ok(admin_client.delete(url, params={"key": kept, "force": True}))["was_referenced"] is True
+
+
+def _listed(admin, **asked):
+    return ok(admin.get("/api/backup/storage", params={"grace_hours": 0, **asked}))["items"]
+
+
+@pytest.mark.parametrize("prefix", ["vault", "vault/"])
+def test_backups_in_the_chosen_folder_are_in_use(admin_client, prefix):
+    sql("DELETE FROM core_integrations")
+    for provider, folder in (("another_service", "elsewhere/"), ("offsite_backup_policy", prefix)):
+        sql("INSERT INTO core_integrations (provider, enabled, config) VALUES (%s, FALSE, %s::jsonb)",
+            provider, json.dumps({"s3_prefix": folder}))
+    store("vault/default/old.zip", b"backup")
+    (item,) = _listed(admin_client)
+    assert item["references"] == ["Offsite backup snapshot"]
+
+
+def test_each_file_is_listed_under_the_part_of_the_site_that_made_it(admin_client):
+    for key in ("branding/seal.png", "backups/default/a.zip", "loose.txt"):
+        store(key, b"x")
+    assert {i["key"]: i["module"] for i in _listed(admin_client)} == {
+        "branding/seal.png": "Site Branding", "backups/default/a.zip": "Offsite Backups", "loose.txt": "Other"}
+
+
+@pytest.mark.parametrize(("words", "key"), [
+    ("ZEBRA", "agendas/9999/Zebra.txt"),
+    ("site brand", "branding/seal.png"),
+    ("snapshot", "backups/default/a.zip"),
+])
+def test_files_are_found_by_name_owner_or_use(admin_client, words, key):
+    for name in ("agendas/9999/Zebra.txt", "branding/seal.png", "backups/default/a.zip"):
+        store(name, b"x")
+    assert [i["key"] for i in _listed(admin_client, q=words)] == [key]
+
+
+def test_files_unused_for_one_hour_may_be_purged(admin_client, test_storage_dir):
+    store("agendas/9999/old.txt", b"unused")
+    _age(test_storage_dir, "old.txt", 3)
+    done = ok(admin_client.post("/api/backup/storage/purge-orphans", json={"grace_hours": 1, "dry_run": False}))
+    assert done["deleted_count"] == 1
+
+
+def test_a_file_with_a_space_in_its_name_can_be_deleted(admin_client):
+    key = "agendas/9999/council minutes.txt"
+    store(key, b"unused")
+    ok(admin_client.delete("/api/backup/storage/object", params={"key": key}))
+    assert stored() == set()
+
+
+@pytest.mark.parametrize(("key", "status"), [
+    (" ", 400), ("agendas//old.txt", 400), ("agendas/../old.txt", 400), ("tenants/oakridge/agendas/old.txt", 403),
+])
+def test_a_key_that_is_not_one_of_this_citys_files_is_refused(admin_client, key, status):
+    res = admin_client.delete("/api/backup/storage/object", params={"key": key})
+    assert res.status_code == status, res.text
+
+
+def test_another_city_sees_its_own_files_and_backups(api_client, monkeypatch):
+    from app import tenancy
+    from app.backup import storage_admin
+
+    with another_city(monkeypatch) as (slug, schema), tenancy.tenant_context(slug, schema):
+        store(f"backups/{slug}/old.zip", b"backup")
+        store("agendas/9999/old.txt", b"unused")
+        _, items = storage_admin._scan_storage(0)
+        assert {i["key"]: i["status"] for i in items} == {
+            f"tenants/{slug}/backups/{slug}/old.zip": "referenced",
+            f"tenants/{slug}/agendas/9999/old.txt": "orphaned",
+        }
+        own = f"tenants/{slug}/agendas/9999/old.txt"
+        assert storage_admin._validate_tenant_key(own) == own
+        with pytest.raises(HTTPException) as refused:
+            storage_admin._validate_tenant_key("agendas/9999/old.txt")
+        assert refused.value.status_code == 403

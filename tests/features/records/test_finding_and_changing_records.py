@@ -20,7 +20,7 @@ from datetime import date, timedelta
 import pytest
 
 from tests.support.payments import ok, sql
-from tests.support.website import audits, stored
+from tests.support.website import audits, read_stored, stored
 
 
 def make(admin, title, **over) -> int:
@@ -166,3 +166,68 @@ def test_a_file_is_readable_while_its_record_is(admin_client, over, public):
         assert readable_file(conn, number, include_internal=True)["filename"] == "p.txt"
         assert (readable_file(conn, number, include_internal=False) is not None) == public
         assert readable_file(conn, 99999999, include_internal=True) is None
+
+
+def attach(admin, record, text) -> int:
+    """Add a file holding this text. Returns the file's number."""
+    res = admin.post(f"/api/records/{record}/files", files={"file": (f"{text}.txt", text.encode(), "text/plain")})
+    return ok(res, 201)["files"][-1]["id"]
+
+
+def files_of(admin, record) -> list[int]:
+    return [f["id"] for f in ok(admin.get(f"/api/records/{record}"))["files"]]
+
+
+def test_each_record_and_its_files_stand_alone(admin_client):
+    lease, deed = make(admin_client, "Lease"), make(admin_client, "Deed")
+    lease_file, deed_file = attach(admin_client, lease, "lease"), attach(admin_client, deed, "deed")
+    second = attach(admin_client, deed, "survey")
+    assert ok(admin_client.get(f"/api/records/{deed}"))["title"] == "Deed"
+
+    assert admin_client.delete(f"/api/records/{lease}/files/{deed_file}").status_code == 404
+    ok(admin_client.delete(f"/api/records/{deed}/files/{deed_file}"))
+    assert files_of(admin_client, deed) == [second]
+
+    ok(admin_client.delete(f"/api/records/{deed}"))
+    assert files_of(admin_client, lease) == [lease_file]
+    assert [read_stored(key) for key in stored()] == [b"lease"]
+
+
+def test_residents_get_the_file_they_asked_for(admin_client, anon_client):
+    from app.db import pool
+    from app.modules.records.documents import is_file_public
+
+    public = [attach(admin_client, make(admin_client, name, is_public=True), name) for name in ("first", "second")]
+    private = attach(admin_client, make(admin_client, "private"), "private")
+    url = "/api/records/public/files"
+    assert anon_client.get(f"{url}/{public[1]}/download").content == b"second"
+    assert anon_client.get(f"{url}/{private}/download").status_code == 404
+    with pool.connection() as conn:
+        assert [is_file_public(conn, number) for number in (*public, private)] == [True, True, False]
+
+
+def test_work_on_one_request_leaves_the_others_alone(admin_client, anon_client):
+    url = "/api/records/requests"
+    made = {}
+    for name in ("first", "second"):
+        number = ok(anon_client.post(f"{url}/public", json={"requester_name": "Pat", "subject": name}), 201)["request_number"]
+        made[name] = (sql("SELECT id FROM public_records_requests WHERE subject = %s", name)[0], number)
+
+    def upload(name, text):
+        ok(admin_client.post(f"{url}/{made[name][0]}/fulfillment-file", files={"file": ("p.txt", text, "text/plain")}))
+
+    def packet(name):
+        return admin_client.get(f"{url}/{made[name][0]}/fulfillment-file").content
+
+    upload("first", b"first")
+    upload("second", b"second")
+    assert packet("second") == b"second"
+    found = ok(anon_client.get(f"{url}/public-lookup", params={"request_number": made["second"][1]}))
+    assert found["subject"] == "second"
+
+    upload("second", b"replacement")
+    assert (packet("first"), packet("second")) == (b"first", b"replacement")
+
+    ok(admin_client.delete(f"{url}/{made['second'][0]}"))
+    assert [r["subject"] for r in ok(admin_client.get(url))] == ["first"]
+    assert packet("first") == b"first"

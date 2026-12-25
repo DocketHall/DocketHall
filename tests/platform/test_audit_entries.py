@@ -84,3 +84,13 @@ def test_the_log_can_be_searched_by_any_of_its_columns(admin_client, word):
     found = ok(admin_client.get("/api/audit", params={"q": word.upper()}))["items"]
     assert [e["action"] for e in found] == ["lamp.replaced"]
 
+
+def test_an_entry_is_dropped_with_the_change_it_describes(api_client):
+    import psycopg
+    from app.audit import record_audit
+    from app.db import conninfo
+
+    with psycopg.connect(conninfo()) as conn:  # nothing done on it yet
+        record_audit("clerk-9", "lamp.replaced", "street_lamp", "LAMP-42", "Now a bright one", conn=conn)
+        conn.rollback()
+    assert entries("lamp.") == []

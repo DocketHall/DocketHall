@@ -263,3 +263,24 @@ def test_a_file_that_cannot_be_deleted_does_not_stop_the_others(monkeypatch):
     run_daily_jobs()
     assert left("public_records_requests") == set()
     assert set(stored()) == {"records/b.pdf"}
+
+
+def test_an_unfinished_complaint_keeps_its_files_however_old_it_is(admin_client):
+    keep_for(**ALL)
+    case = file_complaint(admin_client, "")
+    ok(attach(admin_client, case))
+    sql("UPDATE complaints SET updated_at = now() - interval '20 years' WHERE id = %s", case["id"])
+    files = stored()
+    run_daily_jobs()
+    assert case["id"] in left("complaints")
+    assert stored() == files
+
+
+def test_a_demo_site_deletes_nothing_however_old(monkeypatch):
+    from app.backup.offsite import run_retention_policies
+
+    keep_for(**ALL)
+    rows = everything_old()
+    monkeypatch.setenv("DEMO_MODE", "true")
+    assert run_retention_policies(force=True) == {"ran": False, "reason": "demo_mode"}
+    assert is_kept(rows) == [True, True, True]

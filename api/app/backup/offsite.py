@@ -336,7 +336,7 @@ def _ran_recently(cfg: dict) -> bool:
         min_gap = timedelta(days=6, hours=23) if cfg.get("schedule_frequency") == "weekly" else timedelta(hours=23)
         return datetime.now(UTC) - last_dt < min_gap
     except Exception:
-        logger.warning("Demo seed step failed", exc_info=True)
+        logger.warning("Could not read when the last offsite backup ran", exc_info=True)
     return False
 
 

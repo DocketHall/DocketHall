@@ -23,6 +23,7 @@ import pytest
 
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_reservation, ok, sql
+from tests.support.platform import while_changing
 
 URL = "/api/calendar"
 PUBLIC = f"{URL}/reservations/public"
@@ -324,3 +325,53 @@ def test_a_search_hides_what_the_list_hides(admin_client):
     assert found("", "unconfirmed") == [made["unconfirmed"]["id"]]
     sql("UPDATE facility_reservations SET confirm_expires_at = now() - interval '1 hour' WHERE status = 'unconfirmed'")
     assert found("", "unconfirmed") == []
+
+
+# ------------------------------------------------------------------ one facility is not another
+
+
+def add_hall(admin, name) -> int:
+    return ok(admin.post(f"{URL}/facilities", json={"name": name}), 201)["id"]
+
+
+def facility_of(made) -> int:
+    return sql("SELECT facility_id FROM facility_reservations WHERE id = %s", made["id"])[0]
+
+
+def test_deleting_a_facility_looks_only_at_its_own_reservations(admin_client):
+    paid = make_reservation(payment_status="paid")
+    unpaid = make_reservation()
+    ok(admin_client.delete(f"{URL}/facilities/{facility_of(unpaid)}"))
+    assert [f["id"] for f in ok(admin_client.get(f"{URL}/facilities"))] == [facility_of(paid)]
+
+
+def test_deleting_a_reservation_looks_only_at_that_one(admin_client):
+    paid = make_reservation(payment_status="paid")
+    unpaid = make_reservation()
+    ok(admin_client.delete(f"{URL}/reservations/{unpaid['id']}"))
+    assert sql("SELECT array_agg(id) FROM facility_reservations")[0] == [paid["id"]]
+
+
+def test_a_booking_at_one_facility_leaves_the_day_open_at_another(admin_client, hall):
+    ok(ask(admin_client, hall), 201)
+    sql("UPDATE facility_reservations SET status = 'approved'")
+    ok(ask(admin_client, add_hall(admin_client, "Annex"), requester_phone="555-0199"), 201)
+
+
+def test_only_this_facilitys_waiting_requests_count_against_it(admin_client, anon_client, hall):
+    for facility, status, first in ((hall, "approved", 100), (add_hall(admin_client, "Annex"), "pending", 200)):
+        sql("INSERT INTO facility_reservations (facility_id, reservation_number, event_date, requester_name, status) "
+            "SELECT %s, 'RES-' || n, CURRENT_DATE + n, 'Kim', %s FROM generate_series(%s::int, %s::int) n",
+            facility, status, first, first + 24)
+    ok(ask(anon_client, hall), 201)
+
+
+def test_approval_waits_for_another_booking_of_the_same_facility(admin_client, hall):
+    make_reservation()  # another facility, saved first
+    made = ok(ask(admin_client, hall), 201)
+    res, = while_changing(
+        "WITH held AS (SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE) "
+        "INSERT INTO facility_reservations (facility_id, reservation_number, event_date, requester_name, status) "
+        "SELECT id, 'RES-HELD', %s, 'Kim', 'approved' FROM held",
+        (hall, day()), lambda: change(admin_client, made, status="approved"))
+    assert refusal(res)[0] == 409

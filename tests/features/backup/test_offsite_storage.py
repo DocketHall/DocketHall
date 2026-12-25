@@ -162,3 +162,47 @@ def test_the_storage_key_stays_encrypted_and_usable(admin_client, monkeypatch):
     assert res.status_code == 502
     assert SECRET not in res.text and "10.0.0.7" not in res.text
     check()
+
+
+def test_how_often_backups_run_is_daily_or_weekly(admin_client):
+    def saved(how_often):
+        return ok(admin_client.put("/api/backup/policy", json={"schedule_frequency": how_often}))["policy"]["schedule_frequency"]
+
+    assert (saved("weekly"), saved("hourly")) == ("weekly", "daily")
+
+
+def test_only_outside_storage_must_use_tls(admin_client, monkeypatch):
+    monkeypatch.delenv("ALLOW_PRIVATE_S3_ENDPOINT", raising=False)
+    refused = admin_client.put("/api/backup/policy", json={"target_type": "s3_compatible", "s3_secure": False})
+    assert (refused.status_code, refused.json()["detail"]) == (400, "Public S3-compatible backups require TLS (s3_secure=true)")
+    ok(admin_client.put("/api/backup/policy", json={"target_type": "local_s3", "s3_secure": False}))
+
+
+def test_an_archive_password_has_at_least_twelve_characters(admin_client):
+    assert admin_client.put("/api/backup/policy", json={"archive_password": "x" * 11}).status_code == 400
+    ok(admin_client.put("/api/backup/policy", json={"archive_password": "x" * 12}))
+
+
+def test_a_bucket_that_is_already_there_is_not_made_again():
+    from app.backup.offsite import _ensure_offsite_bucket
+
+    class Bucket(_NewBucket):
+        def bucket_exists(self, _bucket):
+            return True
+
+    _ensure_offsite_bucket(Bucket("BucketAlreadyOwnedByYou"), "city-backups")
+
+
+def test_a_failed_backup_gives_the_code_the_storage_service_gave(admin_client, monkeypatch):
+    from app.backup import offsite
+
+    class Refused(Exception):
+        response = {"Error": {"Code": "NoSuchBucket"}}
+
+    def fail(**_):
+        raise Refused
+
+    monkeypatch.setattr(offsite, "build_backup_zip", fail)
+    res = admin_client.post("/api/backup/run-offsite")
+    assert res.status_code == 502 and "(NoSuchBucket)" in res.json()["detail"]
+    assert "(NoSuchBucket)" in ok(admin_client.get("/api/backup/policy"))["policy"]["last_offsite_error"]
