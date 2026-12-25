@@ -23,3 +23,20 @@ describe('a contractor’s certificate of insurance on a permit', () => {
     expect(screen.getByRole('link', { name: /COI on File/ })).toHaveAttribute('href', '/api/permits/contractors/7/coi/download');
   });
 });
+
+describe('a compliant contractor’s standing on a permit', () => {
+  const standing = (insured) => render(
+    <ApplicantSummary permit={permit} contractorCheck={{ ...contractorCheck, contractor: { id: 7, insured } }} confirmParcel={() => {}} />,
+  );
+
+  it('says insured when there is insurance on record', () => {
+    standing(true);
+    expect(screen.getByText('Licensed & Insured')).toBeInTheDocument();
+  });
+
+  it('claims only the license when there is none', () => {
+    standing(false);
+    expect(screen.getByText('Licensed')).toBeInTheDocument();
+    expect(screen.queryByText(/Insured/)).toBeNull();
+  });
+});

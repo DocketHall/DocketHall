@@ -17,6 +17,35 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
+import pytest
+from app.modules.permits.contractors import row_to_contractor
+
+_TODAY = date(2026, 6, 15)
+
+
+@pytest.mark.parametrize(
+    ("expires", "certificate", "insured"),
+    [
+        (None, "", False),
+        (None, "coi/1.pdf", True),
+        (_TODAY, "", True),
+        (_TODAY - timedelta(days=1), "", False),
+        (_TODAY - timedelta(days=1), "coi/1.pdf", False),
+    ],
+)
+def test_a_contractor_is_insured_only_with_a_current_date_or_a_certificate(expires, certificate, insured):
+    registration = dict.fromkeys(
+        (
+            "id", "license_number", "business_name", "license_type", "contact_name", "email", "phone", "address",
+            "license_expires_at", "insurance_carrier", "insurance_policy_no", "bond_amount", "bond_expires_at",
+            "notes", "coi_filename", "coi_content_type", "coi_size_bytes", "created_at", "updated_at",
+        )
+    ) | {"status": "active", "insurance_expires_at": expires, "coi_object_key": certificate}
+
+    assert row_to_contractor(registration, _TODAY)["insured"] is insured
+
 
 
 def test_contractor_registration_coi_upload_link_and_download(admin_client, applicant_client):
@@ -64,6 +93,7 @@ def test_contractor_registration_coi_upload_link_and_download(admin_client, appl
     assert chk.status_code == 200, chk.text
     assert chk.json()["matched"] is True
     assert chk.json()["contractor"]["coi_on_file"] is True
+    assert chk.json()["contractor"]["insured"] is True
 
     dl = admin_client.get(f"/api/permits/contractors/{cid}/documents/{doc2_id}/download")
     assert dl.status_code == 200
