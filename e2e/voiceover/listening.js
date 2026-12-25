@@ -14,6 +14,9 @@ export const press = (page, target, key = 'Enter') => async () => {
   await page.keyboard.press(key);
 };
 
+/** For `speech.during`, when a message is due: the app lets VoiceOver finish announcing the focus first, so it can come late. */
+export const FOR_A_MESSAGE = { quiet: 3000 };
+
 /** Each of these must be said, whatever else is. */
 export const missing = (criterion, said, ...wanted) => wanted
   .filter((words) => !words.test(said.join(' | ')))
