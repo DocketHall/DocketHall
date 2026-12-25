@@ -61,6 +61,14 @@ def heard_with(before: str, macos: str, samples: int, in_all: int) -> str:
     return f"VoiceOver on macOS {versions} (all {samples} samples in Preview, and {in_all} of them in Safari and Chrome for Testing too)"
 
 
+def refused(marks: dict[str, str], answers: dict[str, Any], way: str, explained: set[str]) -> list[str]:
+    """What a judge said no to in today's samples, but for criteria whose failure pdf_criteria.json already explains."""
+    return [
+        f"{name} {criterion}: {verdict['why']}" for name, mark in sorted(marks.items())
+        for criterion, verdict in sorted(answers.get(mark, {}).get(way, {}).items()) if not verdict["pass"] and criterion not in explained
+    ]
+
+
 def fingerprints(folder: pathlib.Path) -> dict[str, str]:
     import pdf_judge_materials as materials
 
@@ -162,7 +170,7 @@ def score(bundle: pathlib.Path, samples: pathlib.Path, way: str, judge: str, day
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("needed", "pick", "to-record", "bundle-heard", "bundle-reflow", "score"))
+    parser.add_argument("command", choices=("needed", "refused", "pick", "to-record", "bundle-heard", "bundle-reflow", "score"))
     parser.add_argument("samples", type=pathlib.Path)
     parser.add_argument("--way", choices=tuple(WAYS), required=True)
     parser.add_argument("--out", type=pathlib.Path)
@@ -176,6 +184,13 @@ def main() -> int:
     if args.command == "score":
         return score(args.out, args.samples, args.way, args.judge, args.date, args.macos)
     marks = fingerprints(args.samples)
+    if args.command == "refused":
+        explained = {c["id"] for c in results.load_criteria()[1] if c.get("failure")}
+        wrong = refused(marks, load_answers()["answers"], args.way, explained)
+        if wrong:
+            print("A judge said no. Fix the PDF, commit and run this again, or use --again with the sample if the judge is wrong:")
+            print("\n".join(f"  {line}" for line in wrong))
+        return 1 if wrong else 0
     names = lacking(marks, load_answers()["answers"], args.way, tuple(args.again.split()), args.fresh)
     print("\n".join(names))
     if not names or args.command == "needed":

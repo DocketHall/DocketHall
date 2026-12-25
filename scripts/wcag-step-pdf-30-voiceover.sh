@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # does: Records what VoiceOver says for the PDF samples that changed since they were last recorded
 # needs: docker vm
-# time: 5 hours for every sample; 5 to 15 minutes for one (estimate)
+# time: 15 minutes for one sample in three apps; 5 hours for every sample (estimate)
 source scripts/wcag-lib.sh
 again=()
 while read -r option; do again+=("$option"); done < <(which_ones)

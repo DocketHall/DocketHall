@@ -221,6 +221,13 @@ def test_only_samples_without_an_answer_for_every_criterion_need_a_judge():
     assert pdf_changed.lacking(marks, answers, "judge", fresh=True) == ["bill.pdf", "memo.pdf"]
 
 
+def test_a_no_is_listed_until_the_sample_changes_or_the_failure_is_explained():
+    no = {"m1": {"sample": "memo.pdf", "judge": {**YES, "2.4.2": {"pass": False, "why": "It says Untitled."}}}}
+    assert pdf_changed.refused({"memo.pdf": "m1"}, no, "judge", set()) == ["memo.pdf 2.4.2: It says Untitled."]
+    assert pdf_changed.refused({"memo.pdf": "m1"}, no, "judge", {"2.4.2"}) == []
+    assert pdf_changed.refused({"memo.pdf": "changed"}, no, "judge", set()) == []
+
+
 def test_a_new_round_adds_to_the_old_one_and_drops_samples_that_are_gone():
     found = {"answers": {"new": {"sample": "bill.pdf", "judge": YES}, "aside": {"sample": "x.pdf", "judge": YES}}, "exam": EXAM}
     merged = pdf_changed.merge(saved_answers(), found, "judge", "Claude Opus 6", "2027-01-02", {"m1", "new", "aside"}, {"new"})

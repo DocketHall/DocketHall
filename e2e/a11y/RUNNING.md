@@ -48,13 +48,13 @@ These times were measured on 2026-12-25, unless they are called estimates.
 
 | Step | How long | What is used again |
 |---|---|---|
-| `web-10-browser` | 19 minutes, 14 of them the 430 tests | Nothing: every page is checked |
+| `web-10-browser` | 13 to 19 minutes for 430 tests | Nothing: every page is checked |
 | `web-20-judge` | 18 seconds for 22 new items. About 10 minutes for all 2,200 (estimate) | Answers for words that did not change |
-| `web-30-voiceover` | About 35 minutes (estimate) | The whole run, when nothing in `api/`, `web/` or `e2e/voiceover/` changed. Otherwise all of it runs |
+| `web-30-voiceover` | 34 minutes for 42 tests | The whole run, when nothing in `api/`, `web/` or `e2e/voiceover/` changed. Otherwise all of it runs |
 | `web-90-publish` | Seconds | |
 | `pdf-10-samples` | 1 to 2 minutes; 7 on a busy Mac | Nothing: every sample is made and checked |
 | `pdf-20-judge` | 2 to 3 minutes for up to 14 samples; about 5 for all 41 (estimate) | Answers for samples that did not change |
-| `pdf-30-voiceover` | About 5 hours for all 41 samples; 5 to 25 minutes for one (estimates) | Recordings of samples that did not change |
+| `pdf-30-voiceover` | 15 minutes for one that is heard in three apps. About 5 hours for all 41 (estimate) | Recordings of samples that did not change |
 | `pdf-40-heard` | 1 minute for one sample; about 5 for all (estimate) | Answers for samples that did not change |
 | `pdf-50-layout` | 2 minutes | Nothing: every sample is turned and reflowed |
 | `pdf-60-reflow-judge` | Under a minute for one sample; about 3 for all (estimate) | Answers for samples that did not change |
@@ -62,7 +62,7 @@ These times were measured on 2026-12-25, unless they are called estimates.
 
 A full run, with `--fresh`, takes about 6 and a half hours (estimate), most of it the recording of the PDFs. A run before a
 release with a few changed pages and no changed PDF takes about 1 hour (estimate), more than half of it VoiceOver on the
-web pages. That run and the recordings are estimated from earlier runs by hand. `$WCAG_WORK/times.txt` keeps how
+web pages. The recordings are estimated from an earlier run by hand. `$WCAG_WORK/times.txt` keeps how
 long each step took.
 
 Useful options, for any part:
@@ -109,7 +109,7 @@ through Claude Code without a screen (`claude -p`), and says first how many. A j
 The answers for the web are in `answers.json`, and each round, with the judge and how it did on the examples, in
 `judges.json`. Those for the PDFs are both in `pdf_answers.json`. A judge is not asked again about what it answered already.
 
-**When a judge says no,** read why. Mostly the page or PDF is at fault: fix it. If the judge is wrong, use `--again` with
+**When a judge says no,** the run stops there. Read why. Mostly the page or PDF is at fault: fix it. If the judge is wrong, use `--again` with
 that item and say why in the commit. Never edit an answer: `--check` notices.
 
 **Without Claude Code,** `--no-ai` stops with the folders ready and prints the words to give a new agent or a person for

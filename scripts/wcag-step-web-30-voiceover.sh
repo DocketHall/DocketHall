@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # does: Uses the web pages with VoiceOver in the virtual machine, on a new throwaway copy
 # needs: docker node vm
-# time: 35 minutes (estimate)
+# time: 35 minutes
 source scripts/wcag-lib.sh
 gate="scripts/wcag_gate.py"
 if [ -z "$WCAG_FRESH" ] && "$WCAG_PYTHON" "$gate" current voiceover; then
