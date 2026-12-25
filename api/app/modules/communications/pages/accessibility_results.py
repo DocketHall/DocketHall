@@ -77,19 +77,29 @@ def _pdf_rows() -> list[dict[str, Any]]:
 
 
 def _pdf_judged(saved: dict[str, Any]) -> str:
-    """Who and what judged the PDFs. No person did, and the statement says so."""
+    """Who and what judged the PDFs, and what was left out. No person tested them, and the statement says so."""
     if not saved.get("judge"):
         return "- No person has checked these PDFs. These results come from the script alone, with no screen reader or AI model."
-    heard = f", and what was recorded from {saved['voiceover']}" if saved.get("voiceover") else ". No screen reader was used"
-    viewers = (
-        "\n- What a screen reader says also depends on the program that shows the file. In our recordings Chrome, above "
-        "all, did not say table headers with table cells and got headings and lists wrong, where other viewers read the "
-        "same files right."
-    ) if saved.get("voiceover") else ""
-    return (
+    said = [
         f"- No person has checked these PDFs. Scripts checked them, and an AI model, {saved['judge']}, judged their "
-        f"pages and tags{heard}. No person has checked its answers.{viewers}"
-    )
+        "pages and tags" + (", and a written record of what the VoiceOver screen reader said. That record may be from "
+                            "an earlier version of the software. No person listened." if saved.get("voiceover") else
+                            ". No screen reader was used.") + " No person has checked the model's answers.",
+    ]
+    if saved.get("voiceover"):
+        said.append(
+            "- What a screen reader says also depends on the program that shows the file. In our recordings, Chrome "
+            "often did not say table headers with table cells, and got headings and lists wrong. Safari skipped two "
+            "list items in one file. A file could still pass when its tags were right and the viewer was at fault."
+        )
+    older = [row for row in saved["criteria"] if not row["new_in_2_2"]]
+    none = [row["id"] for row in older if set(row["results"].values()) == {"Not tested"}]
+    part = [row["id"] for row in older if "Not tested" in row["results"].values() and row["id"] not in none]
+    if none or part:
+        gaps = [f"Not tested for any kind of PDF: {', '.join(none)}."] if none else []
+        gaps += [f"Not tested for some kinds: {', '.join(part)}."] if part else []
+        said.append(f"- {' '.join(gaps)} Windows screen readers and Adobe Acrobat were not tested.")
+    return "\n".join(said)
 
 
 def _pdf_summary(conn: Conn) -> str:
@@ -97,7 +107,7 @@ def _pdf_summary(conn: Conn) -> str:
     older = [r for r in _pdf_rows() if not r["new_in_2_2"]]
     return "\n\n".join((
         "**The PDF files this software makes**, such as agenda packets, bill receipts and permit summaries, were "
-        f"tested separately on {_tested_on(conn, saved)}: {len(saved['kinds'])} kinds of PDF, "
+        f"tested separately, with results put together on {_tested_on(conn, saved)}: {len(saved['kinds'])} kinds of PDF, "
         f"filled with made-up sample data. WCAG 2.1 has {len(older)} Level A and AA criteria: {_counts(older)}.",
         f"{_pdf_judged(saved)}\n"
         "- The results do not cover files that the city or anyone else uploads, or what is in them. We tested how "
