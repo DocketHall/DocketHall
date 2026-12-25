@@ -44,7 +44,7 @@ from .mail import get_app_base_url
 from .storage import remove_storage_objects
 from . import mail, rate_limit, residency, tenancy
 from .paging import PAGE_SIZE, Limit, Offset, cut_page
-from .rows import Row, require_row, returned_row
+from .rows import Conn, Row, require_row, returned_row
 
 
 def _validate_permissions(perms: list[str]) -> list[str]:
@@ -155,10 +155,16 @@ def list_positions(_: dict = Depends(require_admin)):
     }
 
 
-@router.post("", status_code=201)
-def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # type: ignore[assignment]  # noqa: C901
-    # FastAPI only injects a parameter annotated as plain Request; None is for direct calls.
-    require_not_demo_mode("Creating user accounts")
+def _name_conflict(exc: UniqueViolation) -> HTTPException:
+    """The answer when the database finds the username or email address taken."""
+    constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
+    if "email" in constraint.lower() or "email" in str(exc).lower():
+        return HTTPException(status_code=409, detail="Email address is already registered")
+    return HTTPException(status_code=409, detail="Username already exists")
+
+
+def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
+    """The username and email address of an account that an administrator adds."""
     clean_email = checked_email(body.email)
     username = body.username.strip() or clean_email
     if not username:
@@ -174,6 +180,33 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
         )
     if is_reserved_platform_username(username):
         raise HTTPException(status_code=400, detail="Username is reserved")
+    return username, clean_email
+
+
+def _insert_user(conn: Conn, body: CreateUserIn, username: str, email: str, permissions: list[str], password: str) -> Row:
+    return returned_row(conn.execute(
+        "INSERT INTO users (username, email, first_name, last_name, title, password_hash, role, permissions, email_verified) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE) "
+        "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
+        "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name",
+        (
+            username,
+            email,
+            body.first_name.strip(),
+            body.last_name.strip(),
+            body.title.strip(),
+            hash_password(password),
+            body.role,
+            Jsonb(permissions),
+        ),
+    ))
+
+
+@router.post("", status_code=201)
+def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # type: ignore[assignment]
+    # FastAPI only injects a parameter annotated as plain Request; None is for direct calls.
+    require_not_demo_mode("Creating user accounts")
+    username, clean_email = _new_account_names(body)
     clean_perms = _validate_permissions(body.permissions)
     password = generate_password()
 
@@ -188,31 +221,13 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
                 ).fetchone()
                 if dup:
                     raise HTTPException(status_code=409, detail="Email address is already registered")
-            row = returned_row(conn.execute(
-                "INSERT INTO users (username, email, first_name, last_name, title, password_hash, role, permissions, email_verified) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE) "
-                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
-                "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name",
-                (
-                    username,
-                    clean_email,
-                    body.first_name.strip(),
-                    body.last_name.strip(),
-                    body.title.strip(),
-                    hash_password(password),
-                    body.role,
-                    Jsonb(clean_perms),
-                ),
-            ))
+            row = _insert_user(conn, body, username, clean_email, clean_perms, password)
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, row["id"], username, clean_email, base_url)
             if pending_verify_email:
                 mail.send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
-        constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
-        if "email" in constraint.lower() or "email" in str(exc).lower():
-            raise HTTPException(status_code=409, detail="Email address is already registered") from exc
-        raise HTTPException(status_code=409, detail="Username already exists") from exc
+        raise _name_conflict(exc) from exc
 
     user = _row_to_user(row)
     user["generated_password"] = password
@@ -220,67 +235,90 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
     return user
 
 
-@router.patch("/{user_id}")
-def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):  # noqa: C901, PLR0912, PLR0915
-    require_not_demo_mode("Updating user accounts")
-    if body.is_active is None and body.role is None and body.email is None and body.first_name is None and body.last_name is None and body.title is None and body.permissions is None:
+def _require_possible_change(user_id: int, body: UpdateUserIn, admin: dict) -> None:
+    sent = (body.is_active, body.role, body.email, body.first_name, body.last_name, body.title, body.permissions)
+    if all(value is None for value in sent):
         raise HTTPException(status_code=400, detail="No fields to update")
-    if user_id == admin["id"]:
-        if body.is_active is False:
-            raise HTTPException(status_code=400, detail="Cannot disable your own account")
-        if body.role is not None:
-            raise HTTPException(status_code=400, detail="Cannot change your own role")
+    if user_id != admin["id"]:
+        return
+    if body.is_active is False:
+        raise HTTPException(status_code=400, detail="Cannot disable your own account")
+    if body.role is not None:
+        raise HTTPException(status_code=400, detail="Cannot change your own role")
+
+
+def _lock_account_to_change(conn: Conn, user_id: int, body: UpdateUserIn) -> Row:
+    """The account, locked. Refuses a change that an administrator's account may not have."""
+    # Lock every administrator before the target, so two of them disabling each other wait in line.
+    active_admins = conn.execute(
+        "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
+    ).fetchall() if body.is_active is False else []
+    existing = conn.execute(
+        "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE", (user_id,)
+    ).fetchone()
+    if not existing:
+        raise HTTPException(status_code=404, detail="User not found")
+    if existing["role"] == "admin" and body.role is not None:
+        raise HTTPException(status_code=400, detail="Cannot change admin role")
+    if existing["role"] == "admin" and body.is_active is False and not any(r[0] != user_id for r in active_admins):
+        raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
+    return existing
+
+
+def _takes_new_address(conn: Conn, existing: Row, user_id: int, admin_id: int, new_email: str) -> bool:
+    """Whether the address changes. Refuses one that is taken or that this administrator may not set."""
+    if new_email:
+        dup = conn.execute(
+            "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> '' AND id <> %s",
+            (new_email, user_id),
+        ).fetchone()
+        if dup:
+            raise HTTPException(status_code=409, detail="Email address is already registered")
+    if new_email.lower() == (existing["email"] or "").strip().lower():
+        return False
+    if existing["role"] == "admin" and user_id != admin_id:
+        # A new address could be used to reset the password, which reset_password() refuses.
+        raise HTTPException(
+            status_code=403, detail="Only the administrator can change their own email address"
+        )
+    return True
+
+
+def _new_permissions(body: UpdateUserIn, current_role: str) -> Jsonb | None:
+    """What to save, or None to keep them. A new role starts without extra permissions."""
+    if body.permissions is not None:
+        return Jsonb(_validate_permissions(body.permissions))
+    if body.role is not None and body.role != current_role:
+        return Jsonb([])
+    return None
+
+
+def _account_changes(body: UpdateUserIn, current_role: str, new_email: str | None) -> dict:
+    """The columns that were sent."""
+    permissions = _new_permissions(body, current_role)
+    sent = {
+        "is_active": body.is_active,
+        "role": body.role,
+        "email": new_email,
+        "title": body.title.strip() if body.title is not None else None,
+        "permissions": permissions,
+        "first_name": body.first_name.strip() if body.first_name is not None else None,
+        "last_name": body.last_name.strip() if body.last_name is not None else None,
+    }
+    return {name: value for name, value in sent.items() if value is not None}
+
+
+@router.patch("/{user_id}")
+def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
+    require_not_demo_mode("Updating user accounts")
+    _require_possible_change(user_id, body, admin)
 
     try:
         with pool.connection() as conn, conn.transaction():
-            # Lock every administrator before the target, so two of them disabling each other wait in line.
-            active_admins = conn.execute(
-                "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
-            ).fetchall() if body.is_active is False else []
-            existing = conn.execute(
-                "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE", (user_id,)
-            ).fetchone()
-            if not existing:
-                raise HTTPException(status_code=404, detail="User not found")
-            if existing["role"] == "admin" and body.role is not None:
-                raise HTTPException(status_code=400, detail="Cannot change admin role")
-            if existing["role"] == "admin" and body.is_active is False and not any(r[0] != user_id for r in active_admins):
-                raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
-
+            existing = _lock_account_to_change(conn, user_id, body)
             new_email = checked_email(body.email) if body.email is not None else None
-            email_changed = False
-            if new_email is not None:
-                if new_email:
-                    dup = conn.execute(
-                        "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> '' AND id <> %s",
-                        (new_email, user_id),
-                    ).fetchone()
-                    if dup:
-                        raise HTTPException(status_code=409, detail="Email address is already registered")
-                if new_email.lower() != (existing["email"] or "").strip().lower():
-                    email_changed = True
-                    if existing["role"] == "admin" and user_id != admin["id"]:
-                        # A new address could be used to reset the password, which reset_password() refuses.
-                        raise HTTPException(
-                            status_code=403, detail="Only the administrator can change their own email address"
-                        )
-
-            if body.permissions is not None:
-                perms_param = Jsonb(_validate_permissions(body.permissions))
-            elif body.role is not None and body.role != existing["role"]:
-                perms_param = Jsonb([])
-            else:
-                perms_param = None
-            sent = {
-                "is_active": body.is_active,
-                "role": body.role,
-                "email": new_email,
-                "title": body.title.strip() if body.title is not None else None,
-                "permissions": perms_param,
-                "first_name": body.first_name.strip() if body.first_name is not None else None,
-                "last_name": body.last_name.strip() if body.last_name is not None else None,
-            }
-            changes = {name: value for name, value in sent.items() if value is not None}
+            email_changed = new_email is not None and _takes_new_address(conn, existing, user_id, admin["id"], new_email)
+            changes = _account_changes(body, existing["role"], new_email)
             if email_changed:
                 changes["email_verified"] = False
             row = user_queries.update_user(
@@ -295,10 +333,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             if body.is_active is False:
                 user_queries.end_sessions(conn, user_id)
     except UniqueViolation as exc:
-        constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
-        if "email" in constraint.lower() or "email" in str(exc).lower():
-            raise HTTPException(status_code=409, detail="Email address is already registered") from exc
-        raise HTTPException(status_code=409, detail="Username already exists") from exc
+        raise _name_conflict(exc) from exc
     updated = _row_to_user(require_row(row))  # locked above
     record_audit(admin["username"], "user.updated", "users", user_id, f"Updated user '{updated['username']}' (role={updated['role']}, active={updated['is_active']})")
     return updated

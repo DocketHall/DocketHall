@@ -76,7 +76,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.ai_assistant.models import AiPendingActionIn
         from app.modules.communications.blog.helpers import PostIn
         from app.modules.communications.forms import FormSubmitIn
-        from app.integrations import ModuleNotificationsIn
+        from app.integrations.notification_routing import ModuleNotificationsIn
         from app.modules.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn
         from app.modules.permits.workflow_routes import PermitWatchersIn
         from app.registry import ModuleToggleIn

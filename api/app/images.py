@@ -38,12 +38,57 @@ MAX_IMAGE_PIXELS = 25_000_000
 MAX_IMAGE_DIMENSION = 10_000
 
 
-def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes:  # noqa: C901, PLR0912
+# How each kind of file is written again, by extension.
+_SAVE_AS: dict[str, dict] = {
+    "jpg": {"format": "JPEG", "quality": 90, "optimize": True},
+    "jpeg": {"format": "JPEG", "quality": 90, "optimize": True},
+    "png": {"format": "PNG", "optimize": True},
+    "webp": {"format": "WEBP", "quality": 90},
+    "gif": {"format": "GIF"},
+}
+
+
+def _require_allowed_size(width: int, height: int) -> None:
+    if (
+        width <= 0
+        or height <= 0
+        or width > MAX_IMAGE_DIMENSION
+        or height > MAX_IMAGE_DIMENSION
+        or (width * height) > MAX_IMAGE_PIXELS
+    ):
+        raise ValueError("Image dimensions exceed maximum allowed size")
+
+
+def _written_again(img, ext: str) -> bytes:
+    """The picture without its metadata. Raises ValueError for one that cannot be written again."""
+    # Imported here: slow to load.
+    from PIL import ImageOps
+
+    _require_allowed_size(*img.size)
+    if getattr(img, "is_animated", False):
+        raise ValueError("Animated images are not permitted")
+    transposed = ImageOps.exif_transpose(img)
+    # Pillow writes JPEG and GIF comments back out from here unless they are removed.
+    transposed.info.pop("comment", None)
+    out = io.BytesIO()
+    options = _SAVE_AS.get(ext.lower().lstrip("."))
+    if options is None:
+        raise ValueError("Unsupported image format")
+    if options["format"] == "JPEG" and transposed.mode not in ("RGB", "L"):
+        transposed = transposed.convert("RGB")
+    transposed.save(out, **options)
+    stripped = out.getvalue()
+    if not stripped:
+        raise ValueError("Failed to re-encode uploaded image")
+    return stripped
+
+
+def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes:
     """Strip EXIF/GPS/camera metadata and embedded comments from uploaded images while preserving orientation."""
 
     try:
         # Imported here: slow to load.
-        from PIL import Image, ImageOps
+        from PIL import Image
     except ImportError:
         if strict:
             raise ValueError("Image sanitization library unavailable") from None
@@ -51,44 +96,7 @@ def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes
     Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
     try:
         with Image.open(io.BytesIO(raw)) as img:
-            w, h = img.size
-            if (
-                w <= 0
-                or h <= 0
-                or w > MAX_IMAGE_DIMENSION
-                or h > MAX_IMAGE_DIMENSION
-                or (w * h) > MAX_IMAGE_PIXELS
-            ):
-                raise ValueError("Image dimensions exceed maximum allowed size")
-            if getattr(img, "is_animated", False):
-                if strict:
-                    raise ValueError("Animated images are not permitted")
-                return raw
-            transposed = ImageOps.exif_transpose(img)
-            # Pillow writes JPEG and GIF comments back out from here unless they are removed.
-            transposed.info.pop("comment", None)
-            out = io.BytesIO()
-            fmt_ext = ext.lower().lstrip(".")
-            if fmt_ext in ("jpg", "jpeg"):
-                if transposed.mode not in ("RGB", "L"):
-                    transposed = transposed.convert("RGB")
-                transposed.save(out, format="JPEG", quality=90, optimize=True)
-            elif fmt_ext == "png":
-                transposed.save(out, format="PNG", optimize=True)
-            elif fmt_ext == "webp":
-                transposed.save(out, format="WEBP", quality=90)
-            elif fmt_ext == "gif":
-                transposed.save(out, format="GIF")
-            else:
-                if strict:
-                    raise ValueError("Unsupported image format")
-                return raw
-            stripped = out.getvalue()
-            if not stripped:
-                if strict:
-                    raise ValueError("Failed to re-encode uploaded image")
-                return raw
-            return stripped
+            return _written_again(img, ext)
     except ValueError:
         if strict:
             raise

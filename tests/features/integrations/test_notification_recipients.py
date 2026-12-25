@@ -71,7 +71,7 @@ def test_a_test_message_is_logged_whether_it_arrives_or_not(admin_client, sent, 
 
 
 def test_checking_a_google_key_is_logged(admin_client, monkeypatch):
-    monkeypatch.setattr("app.integrations._validate_google_api_key", lambda key: (False, "Rejected"))
+    monkeypatch.setattr("app.integrations.google_cloud._validate_google_api_key", lambda key: (False, "Rejected"))
     assert ok(admin_client.post("/api/integrations/google-cloud/validate", json={"api_key": "k"}))["valid"] is False
     assert audits("integrations.") == [("admin", "integrations.google_cloud_validated", "core_integrations", "google_cloud")]
 

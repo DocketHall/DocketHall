@@ -21,51 +21,67 @@ from ..env import settings as env_settings
 from .. import external_search
 
 
-def resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = False) -> tuple[str, str | None]:  # noqa: C901, PLR0912
+def _as_ip(value) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """The address a string names, an IPv4 one for a mapped IPv6 one, or None when it is not an address."""
+    try:
+        ip = ipaddress.ip_address(value)
+    except ValueError:
+        return None
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        return ip.ipv4_mapped
+    return ip
+
+
+def _is_local(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified
+
+
+def _private_endpoint_host(endpoint: str) -> str:
+    """The host of an endpoint that may be on a private network, but not on this machine or the metadata service."""
+    parsed = urlparse(endpoint if "://" in endpoint else f"https://{endpoint}")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("S3 endpoint must not contain embedded credentials")
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host in ("localhost", "localhost.localdomain", "metadata.google.internal") or host.endswith(".localhost"):
+        raise ValueError("S3 endpoint cannot target localhost or metadata hosts")
+    return host
+
+
+def _resolve_private_host(host: str) -> str | None:
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise ValueError(f"Could not resolve S3 endpoint host: {host}") from exc
+    pinned_ip: str | None = None
+    for info in infos:
+        ip = _as_ip(info[4][0])
+        if ip is None:
+            continue
+        if _is_local(ip):
+            raise ValueError("S3 endpoint resolves to a loopback or link-local IP")
+        if pinned_ip is None:
+            pinned_ip = str(ip)
+    return pinned_ip
+
+
+def _private_endpoint_ip(endpoint: str) -> str | None:
+    host = _private_endpoint_host(endpoint)
+    ip = _as_ip(host)
+    if ip is None:
+        return _resolve_private_host(host)
+    if _is_local(ip):
+        raise ValueError("S3 endpoint cannot target loopback or link-local IPs")
+    return str(ip)
+
+
+def resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = False) -> tuple[str, str | None]:
     s3_ep = (raw_endpoint or "").strip()
     if not s3_ep:
         return "", None
-    allow_private = env_settings.allow_private_s3_endpoint
-    if allow_private:
-        ep_parsed = urlparse(s3_ep if "://" in s3_ep else f"https://{s3_ep}")
-        if ep_parsed.username is not None or ep_parsed.password is not None:
-            raise ValueError("S3 endpoint must not contain embedded credentials")
-        ep_host = (ep_parsed.hostname or "").strip().lower()
-        if not ep_host or ep_host in ("localhost", "localhost.localdomain", "metadata.google.internal") or ep_host.endswith(".localhost"):
-            raise ValueError("S3 endpoint cannot target localhost or metadata hosts")
-        pinned_ip: str | None = None
-        try:
-            ip = ipaddress.ip_address(ep_host)
-            if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-                ip = ip.ipv4_mapped
-            if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-                raise ValueError("S3 endpoint cannot target loopback or link-local IPs")
-            pinned_ip = str(ip)
-        except ValueError as exc:
-            if "cannot target" in str(exc):
-                raise
-            try:
-                infos = socket.getaddrinfo(ep_host, None, type=socket.SOCK_STREAM)
-            except OSError as exc:
-                raise ValueError(f"Could not resolve S3 endpoint host: {ep_host}") from exc
-            for info in infos:
-                try:
-                    rip = ipaddress.ip_address(info[4][0])
-                    if isinstance(rip, ipaddress.IPv6Address) and rip.ipv4_mapped:
-                        rip = rip.ipv4_mapped
-                    if rip.is_loopback or rip.is_link_local or rip.is_multicast or rip.is_unspecified:
-                        raise ValueError("S3 endpoint resolves to a loopback or link-local IP")
-                    if pinned_ip is None:
-                        pinned_ip = str(rip)
-                except ValueError as iexc:
-                    if "resolves to" in str(iexc):
-                        raise
-                    continue
-        return s3_ep, pinned_ip
+    if env_settings.allow_private_s3_endpoint:
+        return s3_ep, _private_endpoint_ip(s3_ep)
     if require_https and s3_ep.lower().startswith("http://"):
         raise ValueError("Public S3 endpoints must use HTTPS (set ALLOW_PRIVATE_S3_ENDPOINT=true for local HTTP)")
-    orig_ep = s3_ep
-    if "://" not in s3_ep:
-        s3_ep = f"https://{s3_ep}"
-    _, pinned_ip = external_search.resolve_public_url(s3_ep, resolve_dns=True)
-    return orig_ep, pinned_ip
+    url = s3_ep if "://" in s3_ep else f"https://{s3_ep}"
+    _, pinned_ip = external_search.resolve_public_url(url, resolve_dns=True)
+    return s3_ep, pinned_ip

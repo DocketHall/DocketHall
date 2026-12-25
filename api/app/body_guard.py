@@ -43,7 +43,7 @@ _MIB = 1024 * 1024
 BODY_BYTES = 1 * _MIB
 # A signed-in user's body on a route that takes a file.
 UPLOAD_BODY_BYTES = 100 * _MIB
-# The archive limit in backup/archive.py plus multipart overhead.
+# The archive limit in backup/zip_reading.py plus multipart overhead.
 BACKUP_IMPORT_BODY_BYTES = 513 * _MIB
 # Screens where staff save more text than BODY_BYTES. The routes limit the text in characters, which can
 # take several bytes each.
@@ -160,78 +160,93 @@ class BodyGuardMiddleware:
         if not staff:
             self._active_residents -= 1
 
-    async def __call__(self, scope, receive, send) -> None:  # noqa: C901, PLR0915
+    async def __call__(self, scope, receive, send) -> None:
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
             await self.app(scope, receive, send)
             return
 
-        request = Request(scope)
-        multipart = _is_multipart(request)
-        public_limit = registry.public_upload_limit(scope["path"]) if multipart else None
-        limit = public_limit or BODY_BYTES
-        large = LARGE_UPLOAD_BYTES if multipart else LARGE_BODY_BYTES
-        client = f"ip:{client_rate_key(rate_limit.get_client_ip(request))}"
-        user: dict | None = None
-        checked_user = staff = False
-        slot: str | None = None
-
-        async def admit(size: int) -> None:
-            """Raise unless a body of `size` bytes is allowed; called again as an unsized body grows."""
-            nonlocal limit, client, user, checked_user, staff, slot
-            if size > min(limit, large) and not checked_user:
-                checked_user = True
-                user = await run_in_threadpool(auth_sessions.current_user, request)
-                if user:
-                    staff = _is_staff(user)
-                    limit = max(limit, self._signed_in_limit(scope, user, multipart))
-                    if user.get("id"):
-                        client = f"user:{tenancy.get_current_tenant_slug() or 'default'}:{user['id']}"
-            if size > limit:
-                if multipart and not user and not public_limit:
-                    raise HTTPException(status_code=401, detail="Not authenticated")
-                raise HTTPException(
-                    status_code=413, detail="File is too large" if public_limit else "The request is too large"
-                )
-            if size > large and slot is None:
-                self._take_slot(client, staff)
-                slot = client
-
-        received = 0
-        waited = 0.0
-        complete = False
-
-        async def guarded_receive():
-            nonlocal received, waited, complete
-            if complete:  # What is left to wait for is the visitor leaving.
-                return await receive()
-            allowed = TRANSFER_GRACE_SECONDS + received / MIN_BYTES_PER_SECOND - waited
-            started = time.monotonic()
-            try:
-                with anyio.fail_after(max(allowed, 0) if slot is not None else None):
-                    message = await receive()
-            except TimeoutError as exc:
-                raise HTTPException(
-                    status_code=408, detail="The upload was too slow. Please try again on a faster connection.",
-                    headers={"Connection": "close"},
-                ) from exc
-            waited += time.monotonic() - started
-            complete = not message.get("more_body", False)
-            if message["type"] == "http.request":
-                received += len(message.get("body") or b"")
-                await admit(received)
-            return message
-
+        body = _IncomingBody(self, scope, receive)
         try:
-            declared = request.headers.get("content-length") or "0"
+            declared = body.request.headers.get("content-length") or "0"
             try:
-                await admit(int(declared) if declared.isdigit() else 0)
+                await body.admit(int(declared) if declared.isdigit() else 0)
             except HTTPException as exc:
                 response = JSONResponse(
                     status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers
                 )
                 await response(scope, receive, send)
                 return
-            await self.app(scope, guarded_receive, send)
+            await self.app(scope, body.receive, send)
         finally:
-            if slot is not None:
-                self._release_slot(slot, staff)
+            body.release()
+
+
+class _IncomingBody:
+    """The body of one request: how large it may be, and how much of it has arrived."""
+
+    def __init__(self, guard: BodyGuardMiddleware, scope, receive) -> None:
+        self.guard = guard
+        self.scope = scope
+        self._receive = receive
+        self.request = Request(scope)
+        self.multipart = _is_multipart(self.request)
+        self.public_limit = registry.public_upload_limit(scope["path"]) if self.multipart else None
+        self.limit = self.public_limit or BODY_BYTES
+        self.large = LARGE_UPLOAD_BYTES if self.multipart else LARGE_BODY_BYTES
+        self.client = f"ip:{client_rate_key(rate_limit.get_client_ip(self.request))}"
+        self.user: dict | None = None
+        self.checked_user = False
+        self.staff = False
+        self.slot: str | None = None
+        self.received = 0
+        self.waited = 0.0
+        self.complete = False
+
+    async def _raise_limit_for_user(self) -> None:
+        """Someone signed in may send more. Asked once, and only when it matters."""
+        self.checked_user = True
+        self.user = await run_in_threadpool(auth_sessions.current_user, self.request)
+        if not self.user:
+            return
+        self.staff = _is_staff(self.user)
+        self.limit = max(self.limit, self.guard._signed_in_limit(self.scope, self.user, self.multipart))
+        if self.user.get("id"):
+            self.client = f"user:{tenancy.get_current_tenant_slug() or 'default'}:{self.user['id']}"
+
+    async def admit(self, size: int) -> None:
+        """Raise unless a body of `size` bytes is allowed; called again as an unsized body grows."""
+        if size > min(self.limit, self.large) and not self.checked_user:
+            await self._raise_limit_for_user()
+        if size > self.limit:
+            if self.multipart and not self.user and not self.public_limit:
+                raise HTTPException(status_code=401, detail="Not authenticated")
+            raise HTTPException(
+                status_code=413, detail="File is too large" if self.public_limit else "The request is too large"
+            )
+        if size > self.large and self.slot is None:
+            self.guard._take_slot(self.client, self.staff)
+            self.slot = self.client
+
+    async def receive(self):
+        if self.complete:  # What is left to wait for is the visitor leaving.
+            return await self._receive()
+        allowed = TRANSFER_GRACE_SECONDS + self.received / MIN_BYTES_PER_SECOND - self.waited
+        started = time.monotonic()
+        try:
+            with anyio.fail_after(max(allowed, 0) if self.slot is not None else None):
+                message = await self._receive()
+        except TimeoutError as exc:
+            raise HTTPException(
+                status_code=408, detail="The upload was too slow. Please try again on a faster connection.",
+                headers={"Connection": "close"},
+            ) from exc
+        self.waited += time.monotonic() - started
+        self.complete = not message.get("more_body", False)
+        if message["type"] == "http.request":
+            self.received += len(message.get("body") or b"")
+            await self.admit(self.received)
+        return message
+
+    def release(self) -> None:
+        if self.slot is not None:
+            self.guard._release_slot(self.slot, self.staff)

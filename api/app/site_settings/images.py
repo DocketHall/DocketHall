@@ -38,97 +38,115 @@ MAX_LOGO_BYTES = 5 * 1024 * 1024
 _LOGO_MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
 
 
-async def upload_preferences_logo(file: UploadFile, _: dict):  # noqa: C901, PLR0915
+def _image_format(raw: bytes) -> str:
+    """What kind of picture the upload really is."""
+    try:
+        with PILImage.open(io.BytesIO(raw)) as im:
+            fmt = (im.format or "").upper()
+            w, h = im.size
+            if (
+                w <= 0
+                or h <= 0
+                or w > MAX_IMAGE_DIMENSION
+                or h > MAX_IMAGE_DIMENSION
+                or (w * h) > MAX_IMAGE_PIXELS
+            ):
+                raise HTTPException(status_code=400, detail="Image dimensions exceed maximum allowed size")
+            im.verify()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Uploaded file is not a valid image") from exc
+    return fmt
+
+
+def _without_metadata(raw: bytes, ext: str) -> bytes:
+    try:
+        return strip_image_metadata(raw, ext, strict=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _as_png(raw: bytes) -> bytes:
+    try:
+        with PILImage.open(io.BytesIO(raw)) as im:
+            if getattr(im, "is_animated", False):
+                raise HTTPException(status_code=400, detail="Animated images are not permitted")
+            buf = io.BytesIO()
+            im.convert("RGBA").save(buf, format="PNG")
+            return buf.getvalue()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Invalid or unsupported image file") from exc
+
+
+def _logo_file(raw: bytes) -> tuple[bytes, str, str]:
+    """What to store for an uploaded logo: the bytes, extension and content type. PDFs take only PNG and JPEG."""
+    fmt = _image_format(raw)
+    if fmt == "JPEG":
+        return _without_metadata(raw, "jpg"), "jpg", "image/jpeg"
+    if fmt == "PNG":
+        return _without_metadata(raw, "png"), "png", "image/png"
+    if fmt in ("GIF", "WEBP", "BMP", "TIFF"):
+        return _as_png(raw), "png", "image/png"
+    raise HTTPException(status_code=400, detail="Unsupported image format; use PNG or JPEG")
+
+
+def _hero_file(raw: bytes) -> tuple[bytes, str, str]:
+    """What to store for an uploaded banner: the bytes, extension and content type."""
+    fmt = _image_format(raw)
+    if fmt in ("JPEG", "PNG", "WEBP"):
+        ext = "jpg" if fmt == "JPEG" else fmt.lower()
+        content_type = "image/jpeg" if fmt == "JPEG" else f"image/{ext}"
+        return _without_metadata(raw, ext), ext, content_type
+    if fmt in ("GIF", "BMP", "TIFF"):
+        return _as_png(raw), "png", "image/png"
+    raise HTTPException(status_code=400, detail="Unsupported image format; use WebP, PNG, or JPEG")
+
+
+def _store_logo(out_bytes: bytes, ext: str, content_type: str, user: dict) -> dict:
+    new_key = tenant_object_key(f"preferences/city_logo_{uuid.uuid4().hex[:12]}.{ext}")
+    with staged_object(  # noqa: SIM117
+        document_storage(),
+        document_bucket(),
+        new_key,
+        io.BytesIO(out_bytes),
+        length=len(out_bytes),
+        content_type=content_type,
+    ):
+        with pool.connection() as conn, conn.transaction():
+            old_row = conn.execute(
+                "SELECT city_logo_key FROM site_settings WHERE id = 1 FOR UPDATE"
+            ).fetchone()
+            old_key = old_row["city_logo_key"] if old_row else ""
+            conn.execute(
+                "UPDATE site_settings SET city_logo_key = %s, updated_at = now() WHERE id = 1",
+                (new_key,),
+            )
+            actor = user.get("username", "") if isinstance(user, dict) else ""
+            if actor:
+                record_audit(
+                    actor,
+                    "branding.logo_upload",
+                    "preferences",
+                    "1",
+                    "Uploaded city logo",
+                    conn=conn,
+                )
+            prefs = load_site_settings(conn)
+
+    if old_key and old_key != new_key:
+        remove_storage_objects([old_key])
+    return prefs
+
+
+async def upload_preferences_logo(file: UploadFile, _: dict):
     require_not_demo_mode("Uploading city logo")
     raw = await read_upload_limited(file, MAX_LOGO_BYTES, "5 MB")
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded logo file is empty")
-
-    def _process_and_store_logo() -> dict:  # noqa: C901, PLR0912, PLR0915
-        try:
-            with PILImage.open(io.BytesIO(raw)) as im:
-                fmt = (im.format or "").upper()
-                w, h = im.size
-                if (
-                    w <= 0
-                    or h <= 0
-                    or w > MAX_IMAGE_DIMENSION
-                    or h > MAX_IMAGE_DIMENSION
-                    or (w * h) > MAX_IMAGE_PIXELS
-                ):
-                    raise HTTPException(status_code=400, detail="Image dimensions exceed maximum allowed size")
-                im.verify()
-        except HTTPException:
-            raise
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail="Uploaded file is not a valid image") from exc
-
-        if fmt == "JPEG":
-            ext = "jpg"
-            content_type = "image/jpeg"
-            try:
-                out_bytes = strip_image_metadata(raw, ext, strict=True)
-            except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
-        elif fmt == "PNG":
-            ext = "png"
-            content_type = "image/png"
-            try:
-                out_bytes = strip_image_metadata(raw, ext, strict=True)
-            except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
-        elif fmt in ("GIF", "WEBP", "BMP", "TIFF"):
-            try:
-                with PILImage.open(io.BytesIO(raw)) as im:
-                    if getattr(im, "is_animated", False):
-                        raise HTTPException(status_code=400, detail="Animated images are not permitted")
-                    buf = io.BytesIO()
-                    im.convert("RGBA").save(buf, format="PNG")
-                    out_bytes = buf.getvalue()
-            except HTTPException:
-                raise
-            except Exception as exc:
-                raise HTTPException(status_code=400, detail="Invalid or unsupported image file") from exc
-            ext = "png"
-            content_type = "image/png"
-        else:
-            raise HTTPException(status_code=400, detail="Unsupported image format; use PNG or JPEG")
-
-        new_key = tenant_object_key(f"preferences/city_logo_{uuid.uuid4().hex[:12]}.{ext}")
-        with staged_object(  # noqa: SIM117
-            document_storage(),
-            document_bucket(),
-            new_key,
-            io.BytesIO(out_bytes),
-            length=len(out_bytes),
-            content_type=content_type,
-        ):
-            with pool.connection() as conn, conn.transaction():
-                old_row = conn.execute(
-                    "SELECT city_logo_key FROM site_settings WHERE id = 1 FOR UPDATE"
-                ).fetchone()
-                old_key = old_row["city_logo_key"] if old_row else ""
-                conn.execute(
-                    "UPDATE site_settings SET city_logo_key = %s, updated_at = now() WHERE id = 1",
-                    (new_key,),
-                )
-                actor = _.get("username", "") if isinstance(_, dict) else ""
-                if actor:
-                    record_audit(
-                        actor,
-                        "branding.logo_upload",
-                        "preferences",
-                        "1",
-                        "Uploaded city logo",
-                        conn=conn,
-                    )
-                prefs = load_site_settings(conn)
-
-        if old_key and old_key != new_key:
-            remove_storage_objects([old_key])
-        return prefs
-
-    return await run_in_threadpool(_process_and_store_logo)
+    return await run_in_threadpool(lambda: _store_logo(*_logo_file(raw), _))
 
 
 def get_preferences_logo():
@@ -189,7 +207,43 @@ _HERO_MEDIA = {
 }
 
 
-async def upload_preferences_hero(  # noqa: C901, PLR0915
+def _store_hero(out_bytes: bytes, ext: str, content_type: str, user: dict) -> dict:
+    new_key = tenant_object_key(f"preferences/hero_banner_{uuid.uuid4().hex[:12]}.{ext}")
+    with staged_object(  # noqa: SIM117
+        document_storage(),
+        document_bucket(),
+        new_key,
+        io.BytesIO(out_bytes),
+        length=len(out_bytes),
+        content_type=content_type,
+    ):
+        with pool.connection() as conn, conn.transaction():
+            old_row = conn.execute(
+                "SELECT hero_image_key FROM site_settings WHERE id = 1 FOR UPDATE"
+            ).fetchone()
+            old_key = old_row["hero_image_key"] if old_row else ""
+            conn.execute(
+                "UPDATE site_settings SET hero_image_key = %s, updated_at = now() WHERE id = 1",
+                (new_key,),
+            )
+            actor = user.get("username", "") if isinstance(user, dict) else ""
+            if actor:
+                record_audit(
+                    actor,
+                    "branding.hero_upload",
+                    "preferences",
+                    "1",
+                    "Uploaded hero banner",
+                    conn=conn,
+                )
+            prefs = load_site_settings(conn)
+
+    if old_key and old_key != new_key:
+        remove_storage_objects([old_key])
+    return prefs
+
+
+async def upload_preferences_hero(
     file: UploadFile,
     _: dict,
 ):
@@ -197,84 +251,7 @@ async def upload_preferences_hero(  # noqa: C901, PLR0915
     raw = await read_upload_limited(file, 10 * 1024 * 1024, "10 MB")
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded hero image file is empty")
-
-    def _process_and_store_hero() -> dict:  # noqa: C901
-        try:
-            with PILImage.open(io.BytesIO(raw)) as im:
-                fmt = (im.format or "").upper()
-                w, h = im.size
-                if (
-                    w <= 0
-                    or h <= 0
-                    or w > MAX_IMAGE_DIMENSION
-                    or h > MAX_IMAGE_DIMENSION
-                    or (w * h) > MAX_IMAGE_PIXELS
-                ):
-                    raise HTTPException(status_code=400, detail="Image dimensions exceed maximum allowed size")
-                im.verify()
-        except HTTPException:
-            raise
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail="Uploaded file is not a valid image") from exc
-
-        if fmt in ("JPEG", "PNG", "WEBP"):
-            ext = "jpg" if fmt == "JPEG" else fmt.lower()
-            content_type = "image/jpeg" if fmt == "JPEG" else f"image/{ext}"
-            try:
-                out_bytes = strip_image_metadata(raw, ext, strict=True)
-            except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
-        elif fmt in ("GIF", "BMP", "TIFF"):
-            try:
-                with PILImage.open(io.BytesIO(raw)) as im:
-                    if getattr(im, "is_animated", False):
-                        raise HTTPException(status_code=400, detail="Animated images are not permitted")
-                    buf = io.BytesIO()
-                    im.convert("RGBA").save(buf, format="PNG")
-                    out_bytes = buf.getvalue()
-            except HTTPException:
-                raise
-            except Exception as exc:
-                raise HTTPException(status_code=400, detail="Invalid or unsupported image file") from exc
-            ext, content_type = "png", "image/png"
-        else:
-            raise HTTPException(status_code=400, detail="Unsupported image format; use WebP, PNG, or JPEG")
-
-        new_key = tenant_object_key(f"preferences/hero_banner_{uuid.uuid4().hex[:12]}.{ext}")
-        with staged_object(  # noqa: SIM117
-            document_storage(),
-            document_bucket(),
-            new_key,
-            io.BytesIO(out_bytes),
-            length=len(out_bytes),
-            content_type=content_type,
-        ):
-            with pool.connection() as conn, conn.transaction():
-                old_row = conn.execute(
-                    "SELECT hero_image_key FROM site_settings WHERE id = 1 FOR UPDATE"
-                ).fetchone()
-                old_key = old_row["hero_image_key"] if old_row else ""
-                conn.execute(
-                    "UPDATE site_settings SET hero_image_key = %s, updated_at = now() WHERE id = 1",
-                    (new_key,),
-                )
-                actor = _.get("username", "") if isinstance(_, dict) else ""
-                if actor:
-                    record_audit(
-                        actor,
-                        "branding.hero_upload",
-                        "preferences",
-                        "1",
-                        "Uploaded hero banner",
-                        conn=conn,
-                    )
-                prefs = load_site_settings(conn)
-
-        if old_key and old_key != new_key:
-            remove_storage_objects([old_key])
-        return prefs
-
-    return await run_in_threadpool(_process_and_store_hero)
+    return await run_in_threadpool(lambda: _store_hero(*_hero_file(raw), _))
 
 
 def get_preferences_hero():

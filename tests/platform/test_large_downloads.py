@@ -79,7 +79,7 @@ def reads(monkeypatch):
     """How much each read of a stored file returned, and the files that were closed."""
     seen = {"sizes": [], "closed": 0}
 
-    class Watched(storage.LocalObjectResponse):
+    class Watched(storage.local.LocalObjectResponse):
         def read(self, amt=-1):
             data = super().read(amt)
             seen["sizes"].append(len(data))
@@ -93,7 +93,7 @@ def reads(monkeypatch):
             seen["closed"] += 1
             super().close()
 
-    monkeypatch.setattr(storage, "LocalObjectResponse", Watched)
+    monkeypatch.setattr(storage.local, "LocalObjectResponse", Watched)
     return seen
 
 

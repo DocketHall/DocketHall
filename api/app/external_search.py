@@ -28,8 +28,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from html.parser import HTMLParser
 
+from .page_reader import PageReader
 from .untrusted_text import wrap_untrusted
 
 logger = logging.getLogger(__name__)
@@ -39,11 +39,9 @@ _MAX_FETCH_BYTES = 262144  # 256 KB per page
 _FETCH_TIMEOUT_SEC = 4.5
 _SEARCH_DEADLINE_SEC = 18.0
 _MAX_SITE_FETCH_ATTEMPTS = 4
-_MAX_PAGE_LINKS = 2000
 _MAX_SITEMAP_ADDRESSES = 5000
 _MAX_API_RESULTS = 20
 _PARSE_CHUNK_CHARS = 16384
-_SKIPPED_ELEMENTS = frozenset({"script", "style", "noscript", "svg", "nav", "footer"})
 _USER_AGENT = "DocketHall-CivicAssistant/1.0"
 
 _BLOCKED_HOSTS = frozenset({"localhost", "localhost.localdomain", "metadata.google.internal"})
@@ -98,13 +96,8 @@ def _is_public_ip(ip_str: str) -> bool:
     )
 
 
-def resolve_public_url(  # noqa: C901, PLR0912
-    raw_url: str,
-    *,
-    resolve_dns: bool = True,
-    strip_query: bool = False,
-) -> tuple[str, str | None]:
-    """Validate an external http(s) URL and return (normalized_url, pinned_public_ip)."""
+def _parse_external_url(raw_url: str) -> tuple[urllib.parse.ParseResult, str]:
+    """The parts of an external address and its host, refused when it cannot be a public website."""
     url = str(raw_url or "").strip()
     if not url:
         raise ValueError("URL cannot be empty")
@@ -118,31 +111,54 @@ def resolve_public_url(  # noqa: C901, PLR0912
     host = (parsed.hostname or "").strip().rstrip(".").lower()
     if not host or host in _BLOCKED_HOSTS or host.endswith((".local", ".internal", ".localhost")):
         raise ValueError(f"Blocked or invalid host: {host or url}")
-    pinned_ip: str | None = None
-    # Direct IP literal check
+    return parsed, host
+
+
+def _is_ip_literal(host: str) -> bool:
     try:
         ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+def _resolve_public_host(host: str) -> str | None:
+    """The first address of a host name, once every address of it is known to be public."""
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except socket.gaierror as gerr:
+        raise ValueError(f"Could not resolve hostname '{host}': {gerr}") from gerr
+    if not infos:
+        raise ValueError(f"Could not resolve hostname '{host}'")
+    pinned_ip: str | None = None
+    for info in infos:
+        addr = str(info[4][0])
+        if not _is_public_ip(addr):
+            raise ValueError(f"Hostname '{host}' resolves to non-public IP {addr}")
+        if pinned_ip is None:
+            pinned_ip = addr
+    return pinned_ip
+
+
+def _public_host_ip(host: str, resolve_dns: bool) -> str | None:
+    if _is_ip_literal(host):
         if not _is_public_ip(host):
             raise ValueError(f"Private or non-public IP address is not allowed: {host}")
-        pinned_ip = host
-    except ValueError as exc:
-        if "not allowed" in str(exc):
-            raise
-        if "." not in host:
-            raise ValueError(f"Invalid public hostname: {host}") from exc
-        if resolve_dns:
-            try:
-                infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-            except socket.gaierror as gerr:
-                raise ValueError(f"Could not resolve hostname '{host}': {gerr}") from gerr
-            if not infos:
-                raise ValueError(f"Could not resolve hostname '{host}'") from exc
-            for info in infos:
-                addr = str(info[4][0])
-                if not _is_public_ip(addr):
-                    raise ValueError(f"Hostname '{host}' resolves to non-public IP {addr}") from exc
-                if pinned_ip is None:
-                    pinned_ip = addr
+        return host
+    if "." not in host:
+        raise ValueError(f"Invalid public hostname: {host}")
+    return _resolve_public_host(host) if resolve_dns else None
+
+
+def resolve_public_url(
+    raw_url: str,
+    *,
+    resolve_dns: bool = True,
+    strip_query: bool = False,
+) -> tuple[str, str | None]:
+    """Validate an external http(s) URL and return (normalized_url, pinned_public_ip)."""
+    parsed, host = _parse_external_url(raw_url)
+    pinned_ip = _public_host_ip(host, resolve_dns)
 
     clean_path = parsed.path or "/"
     norm_query = "" if strip_query else parsed.query
@@ -307,73 +323,9 @@ def _fetch_text(url: str, *, allowed_hosts: set[str]) -> tuple[str, str]:
     return data.decode("utf-8", errors="replace"), ctype
 
 
-class _PageReader(HTMLParser):
-    """One pass over a page: its title, its text, and its links.
-
-    An element is left out, or counts as the title or main part, only if it is closed, so a page
-    with a missing end tag keeps its text.
-    """
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.title = ""
-        self.links: list[tuple[str, str]] = []  # (href, link text)
-        self._parts: list[str] = []
-        self._skipping: tuple[str, int] | None = None  # the open element, and where its text starts
-        self._title_start: int | None = None
-        self._link: tuple[str, int] | None = None  # the open link's href, and where its text starts
-        self._main_start: int | None = None  # positions in links
-        self._main_end: int | None = None
-
-    @property
-    def text(self) -> str:
-        return " ".join("".join(self._parts).split())
-
-    @property
-    def main_links(self) -> list[tuple[str, str]]:
-        return self.links if self._main_end is None else self.links[self._main_start:self._main_end]
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self._parts.append(" ")
-        if tag in _SKIPPED_ELEMENTS and self._skipping is None:
-            self._skipping = (tag, len(self._parts))
-        elif tag == "title" and not self.title:
-            self._title_start = len(self._parts)
-        elif tag == "main" and self._main_start is None:
-            self._main_start = len(self.links)
-        elif tag == "a":
-            self._end_link()
-            href = (dict(attrs).get("href") or "").strip()
-            if href and "#" not in href:
-                self._link = (href, len(self._parts))
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag == "title" and self._title_start is not None:
-            self.title = " ".join("".join(self._parts[self._title_start:]).split())
-            self._title_start = None
-        elif tag == "main" and self._main_start is not None and self._main_end is None:
-            self._end_link()
-            self._main_end = len(self.links)
-        elif tag == "a":
-            self._end_link()
-        if self._skipping and tag == self._skipping[0]:
-            del self._parts[self._skipping[1]:]
-            self._skipping = None
-        self._parts.append(" ")
-
-    def handle_data(self, data: str) -> None:
-        self._parts.append(data)
-
-    def _end_link(self) -> None:
-        if self._link and len(self.links) < _MAX_PAGE_LINKS:
-            href, start = self._link
-            self.links.append((href, "".join(self._parts[start:]).strip()))
-        self._link = None
-
-
-def _read_page(raw_html: str, deadline: float | None = None) -> _PageReader:
+def _read_page(raw_html: str, deadline: float | None = None) -> PageReader:
     """Read a page, stopping with what has been read so far if the deadline passes."""
-    reader = _PageReader()
+    reader = PageReader()
     for start in range(0, len(raw_html), _PARSE_CHUNK_CHARS):
         if deadline is not None and time.monotonic() >= deadline:
             return reader
@@ -415,21 +367,195 @@ def _score_text(text: str, terms: list[str]) -> int:
     return sum(lower.count(t.lower()) for t in terms if t)
 
 
-def search_external_websites(query: str, configured_urls: list[str], site_filter: str = "") -> dict:  # noqa: C901, PLR0912, PLR0915
-    """Search configured external websites using WordPress REST search + link/sitemap crawling."""
+def _search_terms(query: str) -> list[str]:
     terms = [t for t in re.findall(r"[A-Za-z0-9]{2,}", query or "") if t.lower() not in {"the", "and", "for", "what", "when", "where", "how", "are", "with"}][:8]
     if not terms:
         terms = [query.strip()] if query.strip() else []
-    if not terms:
-        return {"ok": False, "error": "Search query is required"}
+    return terms
 
-    targets = configured_urls
+
+def _search_targets(configured_urls: list[str], site_filter: str) -> list[str]:
+    """The sites the filter names, or all of them when it names none."""
     if site_filter.strip():
         flt = site_filter.strip().lower()
         matched = [u for u in configured_urls if flt in u.lower()]
         if matched:
-            targets = matched
+            return matched
+    return configured_urls
 
+
+def _hosts_of(base_host: str) -> set[str]:
+    """A site's host, with and without www."""
+    other = base_host[4:] if base_host.startswith("www.") else f"www.{base_host}"
+    return {base_host, other}
+
+
+def _page_link(base_url: str, href: str, allowed_hosts: set[str]) -> tuple[str, str] | None:
+    """A link to a page of the same site, as (address without fragment, its query), else None."""
+    abs_url = urllib.parse.urljoin(base_url, href)
+    p = urllib.parse.urlparse(abs_url)
+    if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
+        return None
+    if _is_skippable_asset_url(abs_url):
+        return None
+    return urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, "")), p.query
+
+
+def _add_from_search_api(base_origin: str, terms: list[str], allowed_hosts: set[str], candidates: list[str]) -> None:
+    """Fast path: the WordPress REST search API, common on municipal sites."""
+    try:
+        wp_url = f"{base_origin}/wp-json/wp/v2/search?search={urllib.parse.quote_plus(' '.join(terms[:4]))}&per_page=4"
+        wp_raw, wp_ctype = _fetch_text(wp_url, allowed_hosts=allowed_hosts)
+        if "json" in wp_ctype and wp_raw.strip().startswith("["):
+            for item in json.loads(wp_raw)[:_MAX_API_RESULTS]:
+                u = str(item.get("url") or "").strip()
+                if u and not _is_skippable_asset_url(u) and u not in candidates:
+                    candidates.append(u)
+    except Exception:
+        logger.debug("Site search API not usable", exc_info=True)
+
+
+def _add_from_search_page(
+    base_url: str, base_origin: str, terms: list[str], allowed_hosts: set[str], deadline: float, candidates: list[str]
+) -> None:
+    """The site's own search page (/?s=...), as WordPress and others have."""
+    try:
+        search_url = f"{base_origin}/?s={urllib.parse.quote_plus(' '.join(terms[:4]))}"
+        s_html, s_ctype = _fetch_text(search_url, allowed_hosts=allowed_hosts)
+        if not (s_html and ("html" in s_ctype or "<html" in s_html[:400].lower())):
+            return
+        for href, _ in _read_page(s_html, deadline).main_links:
+            link = _page_link(base_url, href, allowed_hosts)
+            if link is None or "s=" in link[1]:
+                continue
+            if link[0] != base_url and link[0] not in candidates:
+                candidates.append(link[0])
+            if len(candidates) >= 5:
+                break
+    except Exception:
+        logger.debug("Could not read links from the site", exc_info=True)
+
+
+def _sitemap_matches(sm_xml: str, terms: list[str], allowed_hosts: set[str], candidates: list[str]) -> list[str]:
+    """The four addresses in a sitemap that name the most search terms."""
+    scored_locs: list[tuple[int, str]] = []
+    for entry in sm_xml.split("<loc>", _MAX_SITEMAP_ADDRESSES + 1)[1:_MAX_SITEMAP_ADDRESSES + 1]:
+        loc, closed, _ = entry.partition("</loc>")
+        if not closed:
+            continue
+        u = html.unescape(loc.strip())
+        p = urllib.parse.urlparse(u)
+        if (p.hostname or "").lower() not in allowed_hosts or _is_skippable_asset_url(u) or u in candidates:
+            continue
+        sc = _score_text(u, terms)
+        if sc > 0:
+            scored_locs.append((sc, u))
+    scored_locs.sort(key=lambda x: x[0], reverse=True)
+    return [u for _, u in scored_locs[:4]]
+
+
+def _add_from_sitemap(
+    base_origin: str, terms: list[str], allowed_hosts: set[str], deadline: float, candidates: list[str]
+) -> None:
+    for sm_path in ("/wp-sitemap-posts-page-1.xml", "/sitemap.xml"):
+        if len(candidates) >= 8 or time.monotonic() >= deadline:
+            return
+        try:
+            sm_xml, _ = _fetch_text(f"{base_origin}{sm_path}", allowed_hosts=allowed_hosts)
+            if sm_xml and "<loc>" in sm_xml:
+                for u in _sitemap_matches(sm_xml, terms, allowed_hosts, candidates):
+                    if u not in candidates:
+                        candidates.append(u)
+                return
+        except Exception:
+            logger.debug("Could not read the sitemap", exc_info=True)
+
+
+def _add_from_home_page(
+    base_url: str, terms: list[str], allowed_hosts: set[str], deadline: float, candidates: list[str], errors: list[str]
+) -> None:
+    """The four links on the home page whose address or text names the most search terms."""
+    try:
+        home_html, _ = _fetch_text(base_url, allowed_hosts=allowed_hosts)
+        if not home_html:
+            return
+        scored_links: list[tuple[int, str]] = []
+        seen_links: set[str] = set(candidates)
+        for href, anchor in _read_page(home_html, deadline).links:
+            link = _page_link(base_url, href, allowed_hosts)
+            if link is None or link[0] in seen_links:
+                continue
+            seen_links.add(link[0])
+            sc = _score_text(f"{link[0]} {anchor}", terms)
+            if sc > 0:
+                scored_links.append((sc, link[0]))
+        scored_links.sort(key=lambda x: x[0], reverse=True)
+        candidates.extend(u for _, u in scored_links[:4])
+    except Exception:
+        logger.debug("Could not search the site", exc_info=True)
+        errors.append(f"{base_url} could not be read")
+
+
+def _candidate_pages(
+    base_url: str, terms: list[str], allowed_hosts: set[str], deadline: float, errors: list[str]
+) -> list[str]:
+    """The pages of one site that are worth reading, best sources first."""
+    parsed_base = urllib.parse.urlparse(base_url)
+    base_origin = f"{parsed_base.scheme}://{parsed_base.netloc}"
+    candidates: list[str] = []
+    _add_from_search_api(base_origin, terms, allowed_hosts, candidates)
+    if time.monotonic() < deadline:
+        _add_from_search_page(base_url, base_origin, terms, allowed_hosts, deadline, candidates)
+    _add_from_sitemap(base_origin, terms, allowed_hosts, deadline, candidates)
+    # The home page is always read too.
+    if base_url not in candidates:
+        candidates.append(base_url)
+    if time.monotonic() < deadline:
+        _add_from_home_page(base_url, terms, allowed_hosts, deadline, candidates, errors)
+    return candidates
+
+
+def _page_result(base_url: str, page_url: str, terms: list[str], allowed_hosts: set[str], deadline: float) -> dict | None:
+    """A page's entry in the results, or None when it says nothing about the terms."""
+    body, ctype = _fetch_text(page_url, allowed_hosts=allowed_hosts)
+    if not body or ("html" not in ctype and "text" not in ctype and "<html" not in body[:400].lower()):
+        return None
+    title, text = html_to_text(body, deadline)
+    score = _score_text(f"{title} {text}", terms)
+    if score <= 0 and page_url != base_url:
+        return None
+    excerpt = _neutralize_untrusted_tags(extract_excerpt(text, terms))
+    clean_title = _sanitize_title(title) or page_url
+    return {
+        "site": base_url,
+        "url": page_url,
+        "title": wrap_untrusted(clean_title),
+        "score": score,
+        "excerpt": f"<untrusted_document_content>\n{excerpt}\n</untrusted_document_content>",
+    }
+
+
+def _site_results(base_url: str, terms: list[str], deadline: float, errors: list[str]) -> list[dict]:
+    allowed_hosts = _hosts_of((urllib.parse.urlparse(base_url).hostname or "").lower())
+    results: list[dict] = []
+    for attempts, page_url in enumerate(_candidate_pages(base_url, terms, allowed_hosts, deadline, errors)):
+        if attempts >= _MAX_SITE_FETCH_ATTEMPTS or time.monotonic() >= deadline:
+            break
+        try:
+            if found := _page_result(base_url, page_url, terms, allowed_hosts, deadline):
+                results.append(found)
+        except Exception:
+            logger.debug("Could not read a page", exc_info=True)
+    return results
+
+
+def search_external_websites(query: str, configured_urls: list[str], site_filter: str = "") -> dict:
+    """Search configured external websites using WordPress REST search + link/sitemap crawling."""
+    terms = _search_terms(query)
+    if not terms:
+        return {"ok": False, "error": "Search query is required"}
+
+    targets = _search_targets(configured_urls, site_filter)
     results: list[dict] = []
     errors: list[str] = []
     deadline = time.monotonic() + _SEARCH_DEADLINE_SEC
@@ -437,134 +563,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
     for base_url in targets[:5]:
         if time.monotonic() >= deadline:
             break
-        parsed_base = urllib.parse.urlparse(base_url)
-        base_host = (parsed_base.hostname or "").lower()
-        allowed_hosts = {base_host}
-        if base_host.startswith("www."):
-            allowed_hosts.add(base_host[4:])
-        else:
-            allowed_hosts.add(f"www.{base_host}")
-
-        base_origin = f"{parsed_base.scheme}://{parsed_base.netloc}"
-        candidate_urls: list[str] = []
-
-        # 1. Fast-path: WordPress REST search API (common on municipal sites)
-        try:
-            wp_url = f"{base_origin}/wp-json/wp/v2/search?search={urllib.parse.quote_plus(' '.join(terms[:4]))}&per_page=4"
-            wp_raw, wp_ctype = _fetch_text(wp_url, allowed_hosts=allowed_hosts)
-            if "json" in wp_ctype and wp_raw.strip().startswith("["):
-                for item in json.loads(wp_raw)[:_MAX_API_RESULTS]:
-                    u = str(item.get("url") or "").strip()
-                    if u and not _is_skippable_asset_url(u) and u not in candidate_urls:
-                        candidate_urls.append(u)
-        except Exception:
-            logger.debug("Site search API not usable", exc_info=True)
-
-        # 1b. WordPress / standard HTML site search (/?s=...)
-        if time.monotonic() < deadline:
-            try:
-                search_url = f"{base_origin}/?s={urllib.parse.quote_plus(' '.join(terms[:4]))}"
-                s_html, s_ctype = _fetch_text(search_url, allowed_hosts=allowed_hosts)
-                if s_html and ("html" in s_ctype or "<html" in s_html[:400].lower()):
-                    for href, _ in _read_page(s_html, deadline).main_links:
-                        abs_url = urllib.parse.urljoin(base_url, href)
-                        p = urllib.parse.urlparse(abs_url)
-                        if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
-                            continue
-                        if p.query and "s=" in p.query:
-                            continue
-                        if _is_skippable_asset_url(abs_url):
-                            continue
-                        norm_u = urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, ""))
-                        if norm_u != base_url and norm_u not in candidate_urls:
-                            candidate_urls.append(norm_u)
-                        if len(candidate_urls) >= 5:
-                            break
-            except Exception:
-                logger.debug("Could not read links from the site", exc_info=True)
-
-        # 1c. Sitemap discovery (/wp-sitemap-posts-page-1.xml, /sitemap.xml)
-        for sm_path in ("/wp-sitemap-posts-page-1.xml", "/sitemap.xml"):
-            if len(candidate_urls) >= 8 or time.monotonic() >= deadline:
-                break
-            try:
-                sm_xml, _ = _fetch_text(f"{base_origin}{sm_path}", allowed_hosts=allowed_hosts)
-                if sm_xml and "<loc>" in sm_xml:
-                    scored_locs: list[tuple[int, str]] = []
-                    for entry in sm_xml.split("<loc>", _MAX_SITEMAP_ADDRESSES + 1)[1:_MAX_SITEMAP_ADDRESSES + 1]:
-                        loc, closed, _ = entry.partition("</loc>")
-                        if not closed:
-                            continue
-                        u = html.unescape(loc.strip())
-                        p = urllib.parse.urlparse(u)
-                        if (p.hostname or "").lower() not in allowed_hosts or _is_skippable_asset_url(u) or u in candidate_urls:
-                            continue
-                        sc = _score_text(u, terms)
-                        if sc > 0:
-                            scored_locs.append((sc, u))
-                    scored_locs.sort(key=lambda x: x[0], reverse=True)
-                    for _, u in scored_locs[:4]:
-                        if u not in candidate_urls:
-                            candidate_urls.append(u)
-                    break
-            except Exception:
-                logger.debug("Could not read the sitemap", exc_info=True)
-
-        # 2. Homepage link discovery (always include base_url too)
-        if base_url not in candidate_urls:
-            candidate_urls.append(base_url)
-        if time.monotonic() < deadline:
-            try:
-                home_html, _ = _fetch_text(base_url, allowed_hosts=allowed_hosts)
-                if home_html:
-                    scored_links: list[tuple[int, str]] = []
-                    seen_links: set[str] = set(candidate_urls)
-                    for href, anchor in _read_page(home_html, deadline).links:
-                        abs_url = urllib.parse.urljoin(base_url, href)
-                        p = urllib.parse.urlparse(abs_url)
-                        if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
-                            continue
-                        if _is_skippable_asset_url(abs_url):
-                            continue
-                        norm_u = urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, ""))
-                        if norm_u in seen_links:
-                            continue
-                        seen_links.add(norm_u)
-                        sc = _score_text(f"{norm_u} {anchor}", terms)
-                        if sc > 0:
-                            scored_links.append((sc, norm_u))
-                    scored_links.sort(key=lambda x: x[0], reverse=True)
-                    for _, u in scored_links[:4]:
-                        candidate_urls.append(u)
-            except Exception:
-                logger.debug("Could not search the site", exc_info=True)
-                errors.append(f"{base_url} could not be read")
-
-        # 3. Fetch top candidate pages and extract relevant excerpts
-        attempts = 0
-        for page_url in candidate_urls:
-            if attempts >= _MAX_SITE_FETCH_ATTEMPTS or time.monotonic() >= deadline:
-                break
-            attempts += 1
-            try:
-                body, ctype = _fetch_text(page_url, allowed_hosts=allowed_hosts)
-                if not body or ("html" not in ctype and "text" not in ctype and "<html" not in body[:400].lower()):
-                    continue
-                title, text = html_to_text(body, deadline)
-                score = _score_text(f"{title} {text}", terms)
-                if score > 0 or page_url == base_url:
-                    excerpt = _neutralize_untrusted_tags(extract_excerpt(text, terms))
-                    clean_title = _sanitize_title(title) or page_url
-                    results.append({
-                        "site": base_url,
-                        "url": page_url,
-                        "title": wrap_untrusted(clean_title),
-                        "score": score,
-                        "excerpt": f"<untrusted_document_content>\n{excerpt}\n</untrusted_document_content>",
-                    })
-            except Exception:
-                logger.debug("Could not read a page", exc_info=True)
-                continue
+        results.extend(_site_results(base_url, terms, deadline, errors))
 
     results.sort(key=lambda r: r["score"], reverse=True)
     return {

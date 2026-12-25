@@ -60,7 +60,7 @@ def _compose(name):
 def test_files_and_answers_are_read_with_a_size_limit():
     unlimited = [where for where, name, call in _calls() if name == "read" and not call.args and not call.keywords]
     small_local_files = {"db.py", "env.py"}
-    assert [w for w in unlimited if w.split(":")[0] not in small_local_files | {"storage.py"}] == []
+    assert [w for w in unlimited if w.split(":")[0] not in small_local_files | {"storage/s3.py"}] == []
 
 
 def test_links_in_messages_never_use_an_address_the_visitor_chose():

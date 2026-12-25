@@ -227,7 +227,36 @@ def _validate_custom_domain(raw: str) -> str:
     return domain
 
 
-def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[str, str] | None:  # noqa: C901, PLR0912
+def _active_tenant(conn, slug: str) -> tuple[str, str] | None:
+    row = conn.execute(
+        "SELECT slug, schema_name FROM public.platform_tenants "
+        "WHERE slug = %s AND status = 'active'",
+        (slug,),
+    ).fetchone()
+    return (row["slug"], row["schema_name"]) if row else None
+
+
+def _tenant_for_host(conn, host: str) -> tuple[str, str] | None:
+    """The city a host name belongs to: by its own domain, its subdomain, or for this computer the default city."""
+    row = conn.execute(
+        "SELECT slug, schema_name FROM public.platform_tenants "
+        "WHERE lower(custom_domain) = %s AND status = 'active'",
+        (host,),
+    ).fetchone()
+    if row:
+        return (row["slug"], row["schema_name"])
+
+    base_domain = env_settings.tenant_base_domain.strip().lower().lstrip(".")
+    if base_domain and host.endswith(f".{base_domain}"):
+        sub = host[: -(len(base_domain) + 1)].replace("-", "_")
+        return _active_tenant(conn, sub) if _SLUG_RE.match(sub) else None
+
+    if host in ("localhost", "127.0.0.1") and not is_managed_hosting():
+        return _active_tenant(conn, "default")
+    return None
+
+
+def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[str, str] | None:
     if not is_multi_tenant():
         return ("default", "public")
 
@@ -237,50 +266,14 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
             return ("default", "public")
         if _SLUG_RE.match(clean_hdr):
             with raw_connection() as conn:
-                row = conn.execute(
-                    "SELECT slug, schema_name FROM public.platform_tenants "
-                    "WHERE slug = %s AND status = 'active'",
-                    (clean_hdr,),
-                ).fetchone()
-            if row:
-                return (row["slug"], row["schema_name"])
-            return None
+                return _active_tenant(conn, clean_hdr)
 
     host = _normalize_host(raw_host)
     if not host:
         return None
 
     with raw_connection() as conn:
-        row = conn.execute(
-            "SELECT slug, schema_name FROM public.platform_tenants "
-            "WHERE lower(custom_domain) = %s AND status = 'active'",
-            (host,),
-        ).fetchone()
-        if row:
-            return (row["slug"], row["schema_name"])
-
-        base_domain = env_settings.tenant_base_domain.strip().lower().lstrip(".")
-        if base_domain and host.endswith(f".{base_domain}"):
-            sub = host[: -(len(base_domain) + 1)].replace("-", "_")
-            if _SLUG_RE.match(sub):
-                row = conn.execute(
-                    "SELECT slug, schema_name FROM public.platform_tenants "
-                    "WHERE slug = %s AND status = 'active'",
-                    (sub,),
-                ).fetchone()
-                if row:
-                    return (row["slug"], row["schema_name"])
-            return None
-
-        if host in ("localhost", "127.0.0.1") and not is_managed_hosting():
-            row = conn.execute(
-                "SELECT slug, schema_name FROM public.platform_tenants "
-                "WHERE slug = 'default' AND status = 'active'"
-            ).fetchone()
-            if row:
-                return (row["slug"], row["schema_name"])
-
-    return None
+        return _tenant_for_host(conn, host)
 
 
 def _require_platform_token(x_platform_token: str = Header(default="")) -> None:

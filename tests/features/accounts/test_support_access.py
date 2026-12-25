@@ -36,14 +36,14 @@ def test_signing_out_ends_every_copy_of_a_support_session(api_client, support_ac
 
 def test_signing_out_works_in_a_city_with_its_own_schema(api_client, support_account):
     from app.auth import platform_support as auth_platform_support, config as auth_config
-    from app.sign_in import routes as auth_routes
+    from app.sign_in import session_routes
     from app.tenancy import tenant_context
     from fastapi import Response
 
     with tenant_context("elmwood", "tenant_elmwood"):
         token = auth_platform_support.issue_platform_token()
         assert auth_platform_support.verify_platform_token(token)
-        auth_routes.logout(request_to(cookie=f"{auth_config.SESSION_COOKIE}={token}"), Response())
+        session_routes.logout(request_to(cookie=f"{auth_config.SESSION_COOKIE}={token}"), Response())
         assert not auth_platform_support.verify_platform_token(token)
 
 

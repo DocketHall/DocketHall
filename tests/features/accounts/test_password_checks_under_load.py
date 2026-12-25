@@ -33,7 +33,7 @@ NEW = "Another-Long-Secret-7"
 @pytest.fixture()
 def while_hashing(monkeypatch):
     """Notes whether each slow step held a database connection. `during` runs in the middle of each one."""
-    from app.sign_in import routes
+    from app.sign_in import attempts, password_routes, registration, session_routes
 
     steps = SimpleNamespace(held=[], during=lambda: None)
 
@@ -44,8 +44,11 @@ def while_hashing(monkeypatch):
             return real(*args)
         return step
 
-    for name in ("verify_password", "hash_password"):
-        monkeypatch.setattr(routes, name, slow(getattr(routes, name)))
+    for module, name in (
+        (session_routes, "verify_password"), (attempts, "verify_password"),
+        (registration, "hash_password"), (password_routes, "hash_password"),
+    ):
+        monkeypatch.setattr(module, name, slow(getattr(module, name)))
     return steps
 
 
