@@ -20,6 +20,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import PersonChecks from '../../core/PersonChecks.jsx';
 
 /** Record that a person checked a file, and how. */
 export default function ReviewDialog({ reviewItem, setReviewItem, reviewBusy, reviewError, markReviewed }) {
@@ -29,6 +30,7 @@ export default function ReviewDialog({ reviewItem, setReviewItem, reviewBusy, re
       <div className="modal-card sm">
         <div className="modal-header"><h2 id="pdf-review-title">Mark Reviewed</h2></div>
         <p className="gap-below flush-top">{reviewItem.title}</p>
+        <PersonChecks />
         <form noValidate onSubmit={(e) => { e.preventDefault(); markReviewed(reviewItem, note); }}>
           <FormError error={reviewError} />
           <Field label="What you checked and how" hint="For example: read it with a screen reader, and compared the headings and tables." required>

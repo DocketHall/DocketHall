@@ -124,6 +124,29 @@ def test_a_pdf_loses_its_author_and_keeps_its_pages(anon_client, complaint):
     assert pages[0]["/Annots"][0].get_object()["/Contents"] == "Kept note"
 
 
+def test_a_cleaned_pdf_is_titled_from_its_name_and_still_says_it_is_pdf_ua(anon_client, complaint):
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import DecodedStreamObject, NameObject
+
+    writer = PdfWriter(clone_from=io.BytesIO(pdf()))
+    writer.add_metadata({"/Title": f"Letter from {SECRET}"})
+    xmp = DecodedStreamObject()
+    xmp.set_data(f"<x><dc:creator>{SECRET}</dc:creator><pdfuaid:part>1</pdfuaid:part></x>".encode())
+    writer.root_object[NameObject("/Metadata")] = writer._add_object(xmp)
+    raw = io.BytesIO()
+    writer.write(raw)
+
+    kept = sent(anon_client, complaint, raw.getvalue(), "Fence & gate_photos.pdf")
+    assert SECRET.encode() not in kept
+    cleaned = PdfReader(io.BytesIO(kept))
+    title = cleaned.metadata.title
+    assert title and "photos" in title and "_" not in title and ".pdf" not in title
+    assert cleaned.root_object["/ViewerPreferences"]["/DisplayDocTitle"]
+    described = cleaned.root_object["/Metadata"].get_object().get_data()
+    assert b"<pdfuaid:part>1</pdfuaid:part>" in described
+    assert cleaned.xmp_metadata.dc_title["x-default"] == title
+
+
 def test_a_photo_inside_a_document_stays_the_right_way_up(anon_client, complaint):
     from PIL import Image
 

@@ -54,7 +54,7 @@ _UNREADABLE = (
 )
 
 
-def _in_worker(kind: str, raw: bytes) -> bytes:
+def _in_worker(kind: str, raw: bytes, title: str = "") -> bytes:
     """Rewrite the file in a separate process with time and memory limits, so a damaged or oversized one
     cannot hold up the server.
     """
@@ -62,7 +62,10 @@ def _in_worker(kind: str, raw: bytes) -> bytes:
         raise HTTPException(status_code=503, detail="Too many files are being added. Please try again shortly.")
     try:
         proc = subprocess.run(  # noqa: S603
-            [sys.executable, "-I", "-B", _WORKER_PATH, str(_TIMEOUT_SECONDS), str(_MEMORY_BYTES), kind],
+            [
+                sys.executable, "-I", "-B", _WORKER_PATH, str(_TIMEOUT_SECONDS), str(_MEMORY_BYTES), kind,
+                title.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")[:200],
+            ],
             input=raw,
             capture_output=True,
             timeout=_TIMEOUT_SECONDS,
@@ -102,7 +105,9 @@ def without_private_details(filename: str, raw: bytes) -> bytes:
     if ext in (".doc", ".xls"):
         raise HTTPException(status_code=400, detail=_OLD_OFFICE)
     if ext == ".pdf":
-        return _in_worker("pdf", raw)
+        # The title comes from the file's name, which travels with the file already. Its own title may name a person.
+        stem = os.path.splitext(os.path.basename(filename))[0]
+        return _in_worker("pdf", raw, " ".join(stem.replace("_", " ").split()))
     if ext in (".docx", ".xlsx"):
         return _in_worker("office", raw)
     return raw

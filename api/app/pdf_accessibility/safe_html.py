@@ -15,9 +15,11 @@
 
 """Which HTML a web version of a document may hold."""
 from collections import Counter
+import hashlib
 import html
 from html.parser import HTMLParser
 import re
+import unicodedata
 
 _ALLOWED_A11Y_TAGS = frozenset({
     "article", "section", "header", "footer", "main", "nav", "aside",
@@ -120,3 +122,83 @@ def sanitize_accessible_html(raw_html: str) -> str:
 def html_to_plain_text(safe_html: str) -> str:
     txt = TAG_STRIP_RE.sub(" ", safe_html or "")
     return " ".join(html.unescape(txt).split())
+
+
+# Tags that only group or wrap. Adding or removing one changes nothing that a resident reads.
+_WRAPPER_TAGS = frozenset({"article", "section", "div", "span", "header", "footer", "main", "nav", "aside", "thead", "tbody", "tfoot"})
+# The only attributes that change what a resident sees or hears
+_READ_ATTRS = frozenset({"href", "alt", "src", "scope", "colspan", "rowspan", "lang"})
+_INVISIBLE_RE = re.compile("[\u00ad\u200b-\u200f\u2060\ufeff]")
+
+
+class _ReadingContent(HTMLParser):
+    """What a resident gets from a sanitized page: its words and the structure around them."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._parts: list[tuple[str, str]] = []  # ("" for text, else the tag an opening belongs to; what it says)
+        self._open: list[str] = []  # the elements that count
+
+    def _space(self) -> None:
+        self._parts.append(("", " "))
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        kept = []
+        for name, value in attrs:
+            value = (value or "").strip()
+            counts = name in _READ_ATTRS or (name == "aria-label" and tag == "a")
+            if counts and value and not (name in ("colspan", "rowspan") and value == "1"):
+                kept.append(f' {name}="{html.escape(value)}"')
+        if tag == "span" and not kept:
+            return  # it can sit inside a word
+        if tag in ("br", "hr") or (tag in _WRAPPER_TAGS and not kept):
+            self._space()
+            return
+        if tag != "img":
+            self._open.append(tag)
+        self._parts.append(("" if tag == "img" else tag, f"<{tag}{''.join(sorted(kept))}>"))
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._open or self._open[-1] != tag:
+            if tag != "span":
+                self._space()
+            return
+        self._open.pop()
+        spaced = False
+        while self._parts and not self._parts[-1][0] and self._parts[-1][1].isspace():
+            self._parts.pop()
+            spaced = True
+        # An element with nothing in it is not read. A table cell is, because it holds its column.
+        empty = bool(self._parts) and self._parts[-1][0] == tag and tag not in ("td", "th")
+        if empty:
+            self._parts.pop()
+        if spaced:
+            self._space()
+        if not empty:
+            self._parts.append(("", f"</{tag}>"))
+
+    def handle_data(self, data: str) -> None:
+        text = _INVISIBLE_RE.sub("", data)
+        if text:
+            self._parts.append(("", html.escape(text)))
+
+    def result(self) -> str:
+        self.close()
+        # Spacing counts only as the gap between two words, and tags are never spaced
+        joined = " ".join(unicodedata.normalize("NFC", "".join(part for _, part in self._parts)).split())
+        return joined.replace("> ", ">").replace(" <", "<")
+
+
+def reading_content(raw_html: str) -> str:
+    """The page without what nobody reads: spacing, comments, styling hooks, wrappers and empty elements."""
+    parser = _ReadingContent()
+    parser.feed(sanitize_accessible_html(raw_html))
+    return parser.result()
+
+
+def conversion_fingerprint(raw_html: str) -> str:
+    """Equal for two pages that read the same, so that a change nobody can notice does not count as an edit."""
+    return hashlib.sha256(reading_content(raw_html).encode("utf-8")).hexdigest()

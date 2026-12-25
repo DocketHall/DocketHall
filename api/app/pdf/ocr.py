@@ -28,6 +28,7 @@ import tempfile
 import threading
 import time
 
+from .ocr_orientation import is_turned, looks_turned
 from .. import tenancy
 from ..env import settings as env_settings
 from ..tenancy import get_current_tenant_schema, tenant_context
@@ -160,6 +161,7 @@ _LOW_CONFIDENCE_PAGE = 70.0
 _UNSURE_WORD_CONFIDENCE = 60.0
 _WORDS_NAMED_IN_WARNING = 8
 _NOISE_WORD_CONFIDENCE = 30.0
+_MANY_WORDS_DROPPED = 0.2
 
 
 def tesseract_language(tag: str) -> str:
@@ -269,10 +271,12 @@ def _parse_tsv(tsv: str) -> list[dict]:
     return words
 
 
-def _ocr_single_image(png_path: str, timeout: int = 45, lang: str = "eng", words_out: list | None = None) -> str:
+def _ocr_single_image(
+    png_path: str, timeout: int = 45, lang: str = "eng", words_out: list | None = None, found: set[str] | None = None
+) -> str:
     """Run tesseract on one rendered page. The caller must already hold the document's OCR slot.
-
-    ``words_out``, when given, receives the recognised words with their pixel boxes in reading order.
+    ``words_out``, when given, receives the recognised words with their pixel boxes in reading order. ``found``
+    receives "turned" for a page that is not upright, which then has no text, and "dropped" when many words were noise.
     """
     _erase_ruling_lines(png_path)
     try:
@@ -291,7 +295,14 @@ def _ocr_single_image(png_path: str, timeout: int = 45, lang: str = "eng", words
     out = proc.stdout or ""
     if not out.startswith("level\t"):
         return out
-    words = [w for w in _parse_tsv(out) if w["conf"] >= _NOISE_WORD_CONFIDENCE]
+    read = _parse_tsv(out)
+    words = [w for w in read if w["conf"] >= _NOISE_WORD_CONFIDENCE]
+    if looks_turned(read, words) and is_turned(png_path, timeout, _build_tesseract_env()):
+        if found is not None:
+            found.add("turned")
+        return ""
+    if found is not None and len(read) - len(words) > len(read) * _MANY_WORDS_DROPPED:
+        found.add("dropped")
     lines = layout_order(words)
     if words_out is not None:
         words_out.extend(w for line in lines for w in line)
@@ -341,6 +352,11 @@ class _Extraction:
         self.ocr_words: dict[int, list[dict]] = {}
         self.low_confidence: list[int] = []
         self.unsure_words: dict[int, list[str]] = {}
+        self.notes: list[str] = []  # also in warnings; a repair shows these to the person who asked for it
+
+    def note(self, message: str) -> None:
+        self.notes.append(message)
+        self.warnings.append(message)
 
     def note_unread(self, pages: list[int], reason: str) -> None:
         if pages:
@@ -363,6 +379,7 @@ class _Extraction:
             "ocr_words": self.ocr_words,
             "low_confidence_pages": sorted({*self.low_confidence, *self.unsure_words}),
             "unsure_words": self.unsure_words,
+            "notes": self.notes,
         }
 
 
@@ -414,6 +431,8 @@ class _PageOcr:
         self.over_budget: list[int] = []
         self.degenerate: list[int] = []
         self.undrawn: list[int] = []
+        self.turned: list[int] = []
+        self.dropped: list[int] = []
 
     def task(self, item: tuple[int, str]) -> str:
 
@@ -452,7 +471,12 @@ class _PageOcr:
         try:
             rem_sec = max(1, min(45, int(self.ocr_deadline - time.monotonic()) + 1))
             words: list[dict] = []
-            text = _ocr_single_image(img_path, timeout=rem_sec, lang=self.ocr_lang, words_out=words)
+            found: set[str] = set()
+            text = _ocr_single_image(img_path, timeout=rem_sec, lang=self.ocr_lang, words_out=words, found=found)
+            if "turned" in found:
+                self.turned.append(p_idx + 1)
+            if "dropped" in found:
+                self.dropped.append(p_idx + 1)
             if words:
                 self.keep_words(p_idx, words, scale)
             return text
@@ -479,7 +503,7 @@ class _PageOcr:
 
 def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results: list[str], ocr: _PageOcr) -> None:
     no_text: list[int] = []
-    not_drawn = {*ocr.over_budget, *ocr.degenerate, *ocr.undrawn}
+    not_drawn = {*ocr.over_budget, *ocr.degenerate, *ocr.undrawn, *ocr.turned}
     for (p_idx, reason), ocr_txt in zip(flagged, results, strict=False):
         clean_ocr = storable_text(ocr_txt).strip()
         if clean_ocr:
@@ -493,6 +517,15 @@ def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results
     out.note_unread(ocr.undrawn, "too complex or damaged to draw for OCR.")
     out.note_unread(ocr.over_budget, "OCR time budget exceeded.")
     out.note_unread(no_text, "OCR found no readable text.")
+    if ocr.turned:
+        turned = sorted(ocr.turned)
+        out.unread_pages.extend(turned)
+        out.note(
+            f"The scan of page(s) {format_page_list(turned)} is sideways or upside down, so it was not read. "
+            "Turn it upright, then upload the file again."
+        )
+    if ocr.dropped:
+        out.note(f"Some words on page(s) {format_page_list(ocr.dropped)} could not be read and were left out.")
     doubtful = sorted({*out.low_confidence, *out.unsure_words})
     if doubtful:
         words = [storable_text(w) for page in sorted(out.unsure_words) for w in out.unsure_words[page]][:_WORDS_NAMED_IN_WARNING]
@@ -534,6 +567,8 @@ def _ocr_scanned_pages(
         flagged = flagged[:MAX_OCR_PAGES]
         with tempfile.TemporaryDirectory(prefix="dh_ocr_") as tmpdir:
             ocr = _PageOcr(out, raw_bytes, pages, tmpdir, language, with_words)
+            if ocr.ocr_lang == "eng" and language.strip() and language.strip().lower().split("-")[0].split("_")[0] != "en":
+                out.note(f"OCR cannot read the language \"{storable_text(language.strip())}\", so it read the scan as English.")
             max_workers = min(2, max(1, len(flagged)))
             with ThreadPoolExecutor(max_workers=max_workers) as ex:
                 results = list(ex.map(ocr.task, flagged))

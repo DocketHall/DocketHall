@@ -36,6 +36,7 @@ from ..pdf.check_worker import (
     drawings,
     image_only_pages,
     is_placeholder_alt,
+    is_placeholder_title,
     left_out_of_tree,
     marks_on,
     recognised_pages,
@@ -57,7 +58,38 @@ def describe(data: bytes) -> tuple[dict[str, Any], bytes]:
     reader = PdfReader(io.BytesIO(data))
     if reader.is_encrypted:
         return {"encrypted": True, "pages": 0, "language": ""}, b""
-    return {"encrypted": False, "pages": len(reader.pages), "language": str(reader.root_object.get("/Lang") or "")}, b""
+    about = {"encrypted": False, "pages": len(reader.pages), "language": str(reader.root_object.get("/Lang") or "")}
+    if _is_signed(reader):
+        about["signed"] = True
+    return about, b""
+
+
+def _is_signed(reader: PdfReader) -> bool:
+    """Whether the file holds a digital signature, which any rewrite of the file would break."""
+    root = reader.root_object
+    if "/Perms" in root:
+        return True
+    acro = root.get("/AcroForm")
+    form = acro.get_object() if acro is not None else None
+    if not isinstance(form, DictionaryObject) or "/Fields" not in form:
+        return False
+    fields: Any = form["/Fields"]
+    waiting: list[tuple[Any, str]] = [(field, "") for field in fields]
+    seen: set[int] = set()
+    while waiting:
+        ref, inherited = waiting.pop()
+        field = ref.get_object()
+        number = getattr(ref, "idnum", None) or id(field)
+        if number in seen or not isinstance(field, DictionaryObject):
+            continue
+        seen.add(number)
+        kind = str(field.get("/FT") or inherited)
+        if kind == "/Sig" and field.get("/V") is not None:  # an empty signature field has no value
+            return True
+        if "/Kids" in field:
+            kids: Any = field["/Kids"]
+            waiting += [(kid, kind) for kid in kids]
+    return False
 
 
 # ------------------------------------------------------------------ repairing
@@ -125,17 +157,49 @@ def add_text_layer(data: bytes, pages_text: list[str], words: dict[str, list[dic
     return {"added": [n for n in added if n not in unreadable], "missing": missing + unreadable}, out
 
 
-def _set_title(reader: PdfReader, writer: PdfWriter, title: str) -> tuple[str, list[str]]:
+_XMP_TITLE_RE = re.compile(r"<dc:title\b[^>]*>(.*?)</dc:title>", re.DOTALL)
+
+
+def _set_xmp_title(root_obj: DictionaryObject, title: str) -> bool:
+    """Set the title in the XMP metadata too: readers such as Acrobat show that one. True when it changed."""
+    stream = root_obj.get("/Metadata")
+    if stream is None:
+        return False
+    stream = stream.get_object()
+    try:
+        xml = stream.get_data().decode("utf-8")
+        found = _XMP_TITLE_RE.search(xml)
+        if not found or html.unescape(re.sub(r"<[^>]*>", "", found[1])).strip() == title:
+            return False
+        new = f'<dc:title><rdf:Alt><rdf:li xml:lang="x-default">{html.escape(title)}</rdf:li></rdf:Alt></dc:title>'
+        stream.set_data((xml[: found.start()] + new + xml[found.end():]).encode("utf-8"))
+    except Exception:
+        logger.warning("Could not set the title in the XMP metadata", exc_info=True)
+        return False
+    return True
+
+
+def _info_text(meta: dict, key: str) -> str:
+    """A text entry of the document information. An entry can be null, which is not the text "NullObject"."""
+    value = meta.get(key)
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _set_title(reader: PdfReader, writer: PdfWriter, title: str, fallback: str) -> tuple[str, list[str]]:
+    """``title`` replaces what the file has; ``fallback`` only fills in for a missing or placeholder title."""
     existing_meta: dict = reader.metadata or {}
-    clean_title = title.strip() or str(existing_meta.get("/Title") or "").strip() or "Municipal Document"
-    current_title = str(existing_meta.get("/Title") or "").strip()
+    kept = _info_text(existing_meta, "/Title")
+    if fallback.strip() and is_placeholder_title(kept):
+        kept = ""
+    clean_title = title.strip() or kept or fallback.strip() or "Municipal Document"
+    current_title = _info_text(existing_meta, "/Title")
     meta_updates: dict[str, str] = {"/Title": clean_title}
     for key in ("/Author", "/Subject", "/Creator"):
-        val = str(existing_meta.get(key) or "").strip()
+        val = _info_text(existing_meta, key)
         if val:
             meta_updates[key] = val
     writer.add_metadata(meta_updates)
-    if clean_title != current_title:
+    if _set_xmp_title(writer._root_object, clean_title) or clean_title != current_title:
         return clean_title, [f'Set document /Title to "{clean_title}"']
     return clean_title, []
 
@@ -162,7 +226,7 @@ def _show_title_in_window(root_obj: DictionaryObject) -> list[str]:
 
 
 def update_details(
-    data: bytes, title: str, language: str, add_bookmarks: bool = False  # noqa: ARG001
+    data: bytes, title: str, language: str, add_bookmarks: bool = False, fallback_title: str = ""  # noqa: ARG001
 ) -> tuple[dict[str, Any], bytes]:
     """Set the title, window preference and, when given, the language. Answers with the title and what was done.
 
@@ -172,7 +236,7 @@ def update_details(
     reader = PdfReader(io.BytesIO(data))
     # Clone the whole document: append() copies pages only and would drop its tags and language
     writer = PdfWriter(clone_from=reader)
-    clean_title, actions = _set_title(reader, writer, title)
+    clean_title, actions = _set_title(reader, writer, title, fallback_title)
     actions += _set_language(writer._root_object, language)
     actions += _show_title_in_window(writer._root_object)
     out_buf = io.BytesIO()

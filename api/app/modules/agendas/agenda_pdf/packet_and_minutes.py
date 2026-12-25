@@ -162,6 +162,8 @@ def _pdf_attachment_html(agenda: dict, doc: dict, data: bytes, base_url: str) ->
     accessible = doc.get("accessible_url")
     if accessible and base_url:
         out.append(f'<p><a href="{escape_html(base_url + accessible)}">Read the accessible web version of {title}</a></p>')
+    elif accessible:
+        out.append(f'<p class="meta">Accessible web version on the city website: {escape_html(accessible)}</p>')
     return "".join(out)
 
 

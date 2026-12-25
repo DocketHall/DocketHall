@@ -157,6 +157,7 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
       setCompanion(saved);
       setHtmlPreview(savedPreview(saved));
       setChecklist(EMPTY_CHECKLIST);
+      setResolvedGaps([]);
       showToast('Saved the web version as a draft', 'ok');
       await loadAudit();
     } catch (err) {

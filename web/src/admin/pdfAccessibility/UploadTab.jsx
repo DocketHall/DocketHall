@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import PersonChecks from '../../core/PersonChecks.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
@@ -99,6 +100,7 @@ export default function UploadTab(props) {
 
         <div role="status" className="muted small-text">{uploadChecking ? 'Running automatic checks…' : ''}</div>
         {uploadCheck && <UploadCheck uploadCheck={uploadCheck} />}
+        {uploadCheck && <PersonChecks />}
 
         <UploadOptions {...props} />
           <div className="cluster">

@@ -145,7 +145,9 @@ def test_a_page_with_a_few_words_has_text():
 def test_text_hidden_behind_a_picture_is_still_reported():
     status, detail = result(scan(hidden=SENTENCE), "text")
     assert status == "warn" and "Page(s) 1" in detail and "OCR" in detail
-    assert result(scan(visible=SENTENCE), "text")[0] == "pass"
+    assert result(scan(visible="\n".join([SENTENCE] * 4)), "text")[0] == "pass"
+    # A full page of picture with only a line of typed text is how a stamped scan looks
+    assert result(scan(visible=SENTENCE), "text")[0] == "warn"
     assert [gap["id"] for gap in repair_worker.source_gaps(scan(hidden=SENTENCE))] == ["page-1"]
 
 

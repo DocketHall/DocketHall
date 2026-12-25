@@ -21,15 +21,24 @@ without access to the server's settings or database.
 from __future__ import annotations
 
 import contextlib
+import html
 import io
 import re
 import shutil
 import sys
+from typing import Any
 import zipfile
 
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import DictionaryObject, StreamObject
+from pypdf.generic import (
+    BooleanObject,
+    DecodedStreamObject,
+    DictionaryObject,
+    IndirectObject,
+    NameObject,
+    StreamObject,
+)
 
 _MAX_INPUT_BYTES = 100 * 1024 * 1024
 _MAX_UNPACKED_BYTES = 400 * 1024 * 1024
@@ -103,22 +112,66 @@ def _clean_pdf_object(obj: DictionaryObject) -> None:
         obj._data = clean_jpeg(obj._data)
 
 
-def clean_pdf(raw: bytes) -> bytes:
+_PDF_UA_PART = re.compile(rb"""pdfuaid:part(?:>|\s*=\s*["'])\s*(\d)""")
+_NOT_IN_XML = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
+def _declared_pdf_ua(reader: PdfReader) -> str:
+    """The PDF/UA part the file says it follows, or ''. It is about the file, not about a person."""
+    with contextlib.suppress(Exception):
+        described: Any = reader.root_object["/Metadata"].get_object()
+        found = _PDF_UA_PART.search(described.get_data())
+        if found:
+            return found[1].decode()
+    return ""
+
+
+def _set_title(writer: PdfWriter, title: str, pdf_ua: str) -> None:
+    """A screen reader announces the title, so the file gets one that says no more than its name does."""
+    writer.add_metadata({"/Title": title})
+    ua = f"<pdfuaid:part>{pdf_ua}</pdfuaid:part>" if pdf_ua else ""
+    xmp = DecodedStreamObject()
+    xmp.set_data((
+        '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/">'
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">'
+        f'<dc:title><rdf:Alt><rdf:li xml:lang="x-default">{html.escape(title)}</rdf:li></rdf:Alt></dc:title>{ua}'
+        '</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>'
+    ).encode())
+    xmp.update({NameObject("/Type"): NameObject("/Metadata"), NameObject("/Subtype"): NameObject("/XML")})
+    writer.root_object[NameObject("/Metadata")] = writer._add_object(xmp)
+    shown = writer.root_object.get("/ViewerPreferences")
+    shown = shown.get_object() if shown is not None else DictionaryObject()
+    shown[NameObject("/DisplayDocTitle")] = BooleanObject(True)
+    writer.root_object[NameObject("/ViewerPreferences")] = shown
+
+
+def clean_pdf(raw: bytes, title: str) -> bytes:
+    """The PDF without its details. ``title`` replaces its own, which may name a person."""
     reader = PdfReader(io.BytesIO(raw))
     if reader.is_encrypted and not reader.decrypt(""):
         sys.exit(_PASSWORD_NEEDED)
     pages = len(reader.pages)
+    pdf_ua = _declared_pdf_ua(reader)
     # Cloning keeps the whole document, with its tags and form fields, and drops its earlier versions.
     writer = PdfWriter(clone_from=reader)
     info = writer._info.get_object() if writer._info is not None else None
     writer.metadata = None
+    # A description that does not say it is one is found by what points to it, before the pointers are removed.
+    described = {
+        ref.idnum - 1
+        for obj in writer._objects
+        if isinstance(obj, DictionaryObject) and "/Metadata" in obj
+        and isinstance(ref := obj.raw_get("/Metadata"), IndirectObject)
+    }
     for n, obj in enumerate(writer._objects):
         if not isinstance(obj, DictionaryObject):
             continue
-        if obj is info or obj.get("/Type") == "/Metadata":
+        if obj is info or n in described or obj.get("/Type") == "/Metadata":
             writer._objects[n] = None  # nothing refers to it any more
         else:
             _clean_pdf_object(obj)
+    _set_title(writer, _NOT_IN_XML.sub("", title).strip() or "Attached document", pdf_ua)
     out = io.BytesIO()
     writer.write(out)
     if not pages or len(PdfReader(io.BytesIO(out.getvalue())).pages) != pages:
@@ -205,7 +258,7 @@ def main() -> int:
     """Read a file on stdin and write the new one to stdout. Arguments: CPU seconds, memory bytes, "pdf" or "office"."""
     _limit_resources(int(sys.argv[1]), int(sys.argv[2]))
     raw = sys.stdin.buffer.read(_MAX_INPUT_BYTES)
-    sys.stdout.buffer.write(clean_pdf(raw) if sys.argv[3] == "pdf" else clean_office(raw))
+    sys.stdout.buffer.write(clean_pdf(raw, sys.argv[4]) if sys.argv[3] == "pdf" else clean_office(raw))
     return 0
 
 
