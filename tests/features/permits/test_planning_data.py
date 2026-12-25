@@ -79,7 +79,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.integrations.notification_routing import ModuleNotificationsIn
         from app.modules.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn
         from app.modules.permits.workflow_routes import PermitWatchersIn
-        from app.registry import ModuleToggleIn
+        from app.registry_routes import ModuleToggleIn
 
         with self.assertRaises(ValidationError):
             PermitCreateIn(permit_type_id=1, custom_data={"big": "x" * (65 * 1024)})

@@ -14,26 +14,20 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Pluggable module registry for DocketHall."""
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 import logging
 import re
 from collections.abc import Callable, Iterable
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 from psycopg.types.json import Jsonb
 from psycopg_pool import PoolClosed
-from pydantic import BaseModel, Field
 
 from .env import settings as env_settings
-from .audit import record_audit
-from .auth.sessions import current_user, require_admin
-from .auth.roles import has_permission
-from .auth.config import is_demo_mode, require_not_demo_mode
+from .auth.config import is_demo_mode
 from .db import pool
 from .migrations import Folded
-from .module_queries import save_module
 from . import migrations, rate_limit
-from .registry_models import ModulesOut, PublicModulesOut
 from .module_parts import (
     Account,
     Alerts,
@@ -421,181 +415,3 @@ def get_module_backup_tables() -> list[BackupTable]:
     for mod in get_all_registered_modules():
         tables.extend(mod.backup_tables)
     return tables
-
-
-router = APIRouter(prefix="/api", tags=["modules"])
-
-
-class ModuleToggleIn(BaseModel):
-    enabled: bool | None = None
-    features: dict[str, bool] | None = Field(default=None, max_length=100)
-
-
-class PresetApplyIn(BaseModel):
-    preset: str = Field(..., max_length=1000)
-
-
-@router.get("/modules/public", response_model=PublicModulesOut, response_model_exclude_unset=True)
-def list_public_modules():
-    """Return IDs of currently enabled modules and their enabled sub-features for the public portal."""
-    enabled_ids = get_enabled_module_ids()
-    all_feats = get_all_module_features()
-    return {
-        "enabled": enabled_ids,
-        "features": {mid: all_feats.get(mid, {}) for mid in enabled_ids},
-        "pages": [
-            {"id": mid, **asdict(page)} for mid in enabled_ids if (page := _REGISTERED[mid].public.page) is not None
-        ],
-    }
-
-
-@router.get("/modules", response_model=ModulesOut, response_model_exclude_unset=True)
-def list_modules(request: Request):
-    user = current_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-
-    all_feats = get_all_module_features()
-    modules_out = []
-    for mod in get_enabled_modules():
-        mod_feats = all_feats.get(mod.id, {})
-        visible_groups = []
-        for grp in mod.nav_groups:
-            req_perm = grp.get("permission")
-            if req_perm and not has_permission(user, req_perm):
-                continue
-            visible_items = []
-            for it in grp.get("items", []):
-                if it.get("permission") and not has_permission(user, it["permission"]):
-                    continue
-                feat_key = it.get("feature")
-                if feat_key and not mod_feats.get(feat_key, True):
-                    continue
-                visible_items.append(it)
-            if visible_items:
-                visible_groups.append({
-                    "id": grp["id"],
-                    "label": grp["label"],
-                    "section_title": grp.get("section_title", mod.name),
-                    "items": visible_items,
-                })
-        modules_out.append({
-            "id": mod.id,
-            "name": mod.name,
-            "description": mod.description,
-            "enabled_features": mod_feats,
-            "nav_groups": visible_groups,
-        })
-
-    return {
-        "modules": modules_out,
-        "permissions_catalog": all_permissions_catalog(),
-    }
-
-
-@router.get("/modules/admin")
-def list_modules_admin(_: dict = Depends(require_admin)):
-    with pool.connection() as conn:
-        modules = modules_of_city(conn)
-    enabled_ids = set(get_enabled_module_ids())
-    all_feats = get_all_module_features()
-    return [
-        {
-            "id": mod.id,
-            "name": mod.name,
-            "description": mod.description,
-            "enabled": mod.id in enabled_ids,
-            "permissions": mod.permissions,
-            "features": [
-                {
-                    "key": f["key"],
-                    "label": f["label"],
-                    "description": f.get("description", ""),
-                    "default": bool(f.get("default", True)),
-                    "enabled": all_feats.get(mod.id, {}).get(f["key"], bool(f.get("default", True))),
-                }
-                for f in mod.features
-            ],
-        }
-        for mod in modules
-    ]
-
-
-@router.get("/modules/admin/presets")
-def list_module_presets(_: dict = Depends(require_admin)):
-    with pool.connection() as conn:
-        modules = modules_of_city(conn)
-    return [
-        {
-            "id": pid,
-            "label": p["label"],
-            "description": p["description"],
-            "enabled_modules": [m.id for m in modules if pid == "full" or pid in m.presets],
-        }
-        for pid, p in MODULE_PRESETS.items()
-    ]
-
-
-@router.post("/modules/admin/preset")
-def apply_module_preset(body: PresetApplyIn, admin: dict = Depends(require_admin)):
-    require_not_demo_mode("Applying module presets")
-    if body.preset not in MODULE_PRESETS:
-        raise HTTPException(status_code=400, detail="Unknown preset")
-    with pool.connection() as conn:
-        for mod in modules_of_city(conn):
-            mid = mod.id
-            # The presets are about the modules every city has.
-            if mod.city_only and body.preset != "full":
-                continue
-            is_on = body.preset == "full" or body.preset in mod.presets
-            if body.preset == "full":
-                feats_map = {f["key"]: True for f in mod.features}
-            else:
-                ov = mod.presets.get(body.preset, {})
-                feats_map = {f["key"]: bool(ov.get(f["key"], f.get("default", True))) for f in mod.features}
-            conn.execute(
-                "INSERT INTO core_modules (module_id, enabled, features, updated_at) "
-                "VALUES (%s, %s, %s, now()) "
-                "ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, features = EXCLUDED.features, updated_at = now()",
-                (mid, is_on, Jsonb(feats_map)),
-            )
-    record_audit(admin["username"], "module.preset_applied", "modules", body.preset, f"Applied module preset '{body.preset}'")
-    return list_modules_admin()
-
-
-@router.patch("/modules/admin/{module_id}")
-def toggle_module_admin(
-    module_id: str,
-    body: ModuleToggleIn,
-    admin: dict = Depends(require_admin),
-):
-    require_not_demo_mode("Toggling modules")
-    with pool.connection() as conn:
-        mod = next((m for m in modules_of_city(conn) if m.id == module_id), None)
-        if not mod:
-            raise HTTPException(status_code=404, detail="Module not found")
-        valid_keys = {f["key"] for f in mod.features}
-        applied: dict[str, bool] = {}
-        if body.features is not None:
-            for k, v in body.features.items():
-                if k in valid_keys:
-                    applied[k] = bool(v)
-
-        new_enabled = save_module(conn, module_id, body.enabled, applied)
-    if body.enabled is not None:
-        record_audit(
-            admin["username"],
-            "module.enabled" if new_enabled else "module.disabled",
-            "modules",
-            module_id,
-            f"{'Enabled' if new_enabled else 'Disabled'} module '{module_id}'",
-        )
-    if applied:
-        record_audit(
-            admin["username"],
-            "module.features_updated",
-            "modules",
-            module_id,
-            f"Updated features for '{module_id}': {applied}",
-        )
-    return list_modules_admin()

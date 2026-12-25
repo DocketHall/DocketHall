@@ -79,13 +79,13 @@ class Microsoft:
 
 @pytest.fixture()
 def microsoft(monkeypatch):
-    from app import sso
+    from app import sso_oidc
 
     fake = Microsoft()
     monkeypatch.setattr(urllib.request, "urlopen", fake.urlopen)
-    sso._JWKS_CACHE.clear()
+    sso_oidc._JWKS_CACHE.clear()
     yield fake
-    sso._JWKS_CACHE.clear()
+    sso_oidc._JWKS_CACHE.clear()
 
 
 def turn_on(admin, **settings):
@@ -310,7 +310,7 @@ def test_personal_microsoft_accounts_are_not_an_organization(admin_client, micro
 
 def test_an_oversized_answer_from_microsoft_is_refused(linking, anon_client, monkeypatch):
     make_user(email="pat@oakridge.example", email_verified=True)
-    monkeypatch.setattr("app.sso._MAX_OIDC_RESP_BYTES", 50)
+    monkeypatch.setattr("app.sso_oidc._MAX_OIDC_RESP_BYTES", 50)
     res = linking.sign_in(anon_client, email="pat@oakridge.example", email_verified=True)
     assert res.status_code == 401
     assert signed_in_as(anon_client) is None

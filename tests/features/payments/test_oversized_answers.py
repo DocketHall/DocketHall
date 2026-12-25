@@ -76,17 +76,17 @@ def test_stripe(admin_client, monkeypatch, answer):
 
 
 @pytest.mark.parametrize("ask", [
-    lambda sso: sso._exchange_o365_code(TENANT, "id", "secret", "code", "https://city.example/cb", "verifier"),
-    lambda sso: sso._fetch_o365_jwks(TENANT, force_refresh=True),
-    lambda sso: sso._resolve_o365_tenant_guid("oakridge.example"),
+    lambda sso_oidc: sso_oidc.exchange_o365_code(TENANT, "id", "secret", "code", "https://city.example/cb", "verifier"),
+    lambda sso_oidc: sso_oidc._fetch_o365_jwks(TENANT, force_refresh=True),
+    lambda sso_oidc: sso_oidc._resolve_o365_tenant_guid("oakridge.example"),
 ], ids=["token", "keys", "discovery"])
 def test_microsoft_sign_in(monkeypatch, ask):
-    from app import sso
+    from app import sso_oidc
 
     body = Endless()
-    monkeypatch.setattr(sso.urllib.request, "urlopen", lambda *_a, **_k: body)
+    monkeypatch.setattr(sso_oidc.urllib.request, "urlopen", lambda *_a, **_k: body)
     with pytest.raises(ValueError, match="too large"):
-        ask(sso)
+        ask(sso_oidc)
     assert body.limited
 
 

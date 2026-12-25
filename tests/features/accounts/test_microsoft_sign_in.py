@@ -26,8 +26,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 
-from app import sso
-from app import sso as sso_mod
+from app import sso, sso_oidc
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from fastapi import HTTPException
@@ -82,7 +81,7 @@ def test_o365_sso_disabled_by_default(anon_client):
 
 def test_o365_sso_config_and_full_oidc_callback_flow(admin_client, anon_client, monkeypatch):
     """Admin configures O365 SSO -> OIDC login redirects -> callback verifies RS256 id_token & logs user in."""
-    from app import sso
+    from app import sso, sso_oidc
 
     priv_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pub_nums = priv_key.public_key().public_numbers()
@@ -150,8 +149,8 @@ def test_o365_sso_config_and_full_oidc_callback_flow(admin_client, anon_client, 
             "oid": oid,
         },
     )
-    monkeypatch.setattr(sso, "_exchange_o365_code", lambda *args, **kwargs: {"id_token": id_token})
-    monkeypatch.setattr(sso, "_fetch_o365_jwks", lambda _tid: jwks)
+    monkeypatch.setattr(sso, "exchange_o365_code", lambda *args, **kwargs: {"id_token": id_token})
+    monkeypatch.setattr(sso_oidc, "_fetch_o365_jwks", lambda _tid: jwks)
 
     # 4. Callback creates/binds user and sets session cookie
     cb = anon_client.get(f"/api/auth/o365/callback?code=authcode123&state={state}", follow_redirects=False)
@@ -191,15 +190,16 @@ def test_sso_error_redirect_url_encoded(anon_client):
 
 class MicrosoftSignInTests(unittest.TestCase):
     def test_sso_tenant_id_validation_and_subject_keying(self):
-        from app.sso import _subject_key, _validate_o365_tenant_id
+        from app.sso import _subject_key
+        from app.sso_oidc import validate_o365_tenant_id
 
-        self.assertEqual(_validate_o365_tenant_id("common"), "common")
+        self.assertEqual(validate_o365_tenant_id("common"), "common")
         self.assertEqual(
-            _validate_o365_tenant_id("12345678-1234-1234-1234-1234567890ab"),
+            validate_o365_tenant_id("12345678-1234-1234-1234-1234567890ab"),
             "12345678-1234-1234-1234-1234567890ab",
         )
         with self.assertRaises(ValueError):
-            _validate_o365_tenant_id("evil.com/path")
+            validate_o365_tenant_id("evil.com/path")
         self.assertEqual(_subject_key("tid-1", "oid-2"), "tid-1:oid-2")
 
     def test_sso_sanitize_next_url_blocks_open_redirects(self):
@@ -238,8 +238,6 @@ class MicrosoftSignInTests(unittest.TestCase):
         import json
         from unittest import mock
 
-        from app import sso
-
         expected_guid = "11111111-2222-3333-4444-555555555555"
         payload = json.dumps({
             "issuer": f"https://login.microsoftonline.com/{expected_guid}/v2.0"
@@ -253,19 +251,19 @@ class MicrosoftSignInTests(unittest.TestCase):
                 return False
 
         with mock.patch("urllib.request.urlopen", return_value=_Resp(payload)):
-            self.assertEqual(sso._resolve_o365_tenant_guid("contoso.onmicrosoft.com"), expected_guid)
+            self.assertEqual(sso_oidc._resolve_o365_tenant_guid("contoso.onmicrosoft.com"), expected_guid)
 
         # Direct GUID returns normalized lowercase without network call
-        self.assertEqual(sso._resolve_o365_tenant_guid(expected_guid.upper()), expected_guid)
+        self.assertEqual(sso_oidc._resolve_o365_tenant_guid(expected_guid.upper()), expected_guid)
 
     def test_o365_jwks_cache_uses_ttl(self) -> None:
-        sso_mod._JWKS_CACHE.clear()
+        sso_oidc._JWKS_CACHE.clear()
         fake_resp = MagicMock()
         fake_resp.__enter__.return_value = fake_resp
         fake_resp.read.return_value = b'{"keys":[{"kid":"k1"}]}'
         with patch("urllib.request.urlopen", return_value=fake_resp) as mock_open:
-            d1 = sso_mod._fetch_o365_jwks("11111111-1111-1111-1111-111111111111")
-            d2 = sso_mod._fetch_o365_jwks("11111111-1111-1111-1111-111111111111")
+            d1 = sso_oidc._fetch_o365_jwks("11111111-1111-1111-1111-111111111111")
+            d2 = sso_oidc._fetch_o365_jwks("11111111-1111-1111-1111-111111111111")
             self.assertEqual(d1, d2)
             self.assertEqual(mock_open.call_count, 1)
 
@@ -284,9 +282,9 @@ class MicrosoftSignInTests(unittest.TestCase):
             calls.append(force_refresh)
             return {"keys": [{"kid": "old-k1"}]}
 
-        with patch.object(sso_mod, "_fetch_o365_jwks", side_effect=_fake_fetch):
+        with patch.object(sso_oidc, "_fetch_o365_jwks", side_effect=_fake_fetch):
             with self.assertRaises(ValueError):
-                sso_mod._verify_rs256_id_token(token, cfg, "nonce")
+                sso_oidc.verify_rs256_id_token(token, cfg, "nonce")
         self.assertEqual(calls, [False, True])
 
     def test_o365_multitenant_rejects_unverified_claims_for_allowed_domains(self):
@@ -313,10 +311,10 @@ class MicrosoftSignInTests(unittest.TestCase):
             patch.object(sso, "pool", fake_pool),
             patch.object(sso, "_load_o365_config", return_value=cfg),
             patch.object(sso, "get_app_base_url", return_value="https://city.gov"),
-            patch.object(sso, "_exchange_o365_code", return_value={"id_token": "tok"}),
+            patch.object(sso, "exchange_o365_code", return_value={"id_token": "tok"}),
             patch.object(
                 sso,
-                "_verify_rs256_id_token",
+                "verify_rs256_id_token",
                 return_value={"email": "attacker@city.gov", "xms_edov": 0, "oid": "oid1", "tid": "evil-tid"},
             ),
             self.assertRaises(HTTPException) as ctx,
