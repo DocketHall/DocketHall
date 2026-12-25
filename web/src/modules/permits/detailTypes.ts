@@ -166,6 +166,8 @@ export interface ChecklistEntry {
   item: string;
   status: 'pending' | 'pass' | 'fail' | 'na';
   note: string;
+  /** Read in place of `item` when that is empty. The server does not write it now; older saved rows may. */
+  label?: string;
 }
 
 export type InspectionResult = 'scheduled' | 'passed' | 'failed' | 'partial' | 'cancelled';
