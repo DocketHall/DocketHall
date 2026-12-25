@@ -37,13 +37,23 @@ import { useOpenedAddress } from './payBills/useOpenedAddress.js';
 import type { PublicBill } from './payBills/types.js';
 import type { PublicFeatures } from './types.js';
 
-const PROOF_HINT = 'With an Account #: a Reference #, or your street number or last name (for a business, its full name). With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email.';
+const BILL_WORDS = {
+  intro: 'Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.',
+  proof: 'Second detail from your bill',
+  hint: 'With an Account #: a Reference #, or your street number or last name (for a business, its full name). With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email.',
+};
+const CITATION_WORDS = {
+  intro: 'Look up a parking or municipal code citation by Citation # or Account #, together with one more detail from it.',
+  proof: 'Second detail from your citation',
+  hint: 'With a Citation #: your street number or last name (for a business, its full name). If the citation has neither, its amount. With an Account #: the Citation #. Not needed for your own citations when you are signed in with a verified email.',
+};
 
 export default function PayBillsPublicTab({ billType = '', me = null, publicFeatures = {} }: {
   billType?: string;
   me?: UserPayload | null;
   publicFeatures?: PublicFeatures;
 }) {
+  const words = billType === 'citation' ? CITATION_WORDS : BILL_WORDS;
   const canContest = publicFeatures.citations?.online_contest !== false;
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
   const [proof, setProof] = useState('');
@@ -173,7 +183,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
   return (
     <div className="card">
       <p className="muted flush-top">
-        Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.
+        {words.intro}
       </p>
       {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg gap-below" role="status">{payMsg}</div>}
       {payErr && <div className="error-msg gap-below" role="alert">{payErr}</div>}
@@ -182,7 +192,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
           <Field label="Account # or Reference / Citation #" hint="Printed on your bill or citation." required>
             <input name="q" maxLength={64} value={query} onChange={(e) => setQuery(e.target.value)} />
           </Field>
-          <Field label="Second detail from your bill" hint={PROOF_HINT}>
+          <Field label={words.proof} hint={words.hint}>
             <input name="verify" maxLength={64} value={proof} onChange={(e) => setProof(e.target.value)} />
           </Field>
         </div>
@@ -199,6 +209,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
       {Array.isArray(results) && (
         <BillResults
           results={results}
+          citationsOnly={billType === 'citation'}
           searched={searched}
           proofFor={proofFor}
           me={me}

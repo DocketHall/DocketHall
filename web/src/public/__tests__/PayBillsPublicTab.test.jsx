@@ -79,6 +79,19 @@ describe('looking up and paying', () => {
     expect(await screen.findByText(/Also enter a second detail from your bill/)).toBeInTheDocument();
   });
 
+  it('asks for details of a citation, not of a bill, on the citation page', async () => {
+    responses['/api/payments/bills/public-lookup'] = { body: [] };
+    const { container } = render(<PayBillsPublicTab billType="citation" />);
+    fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'CIT-1' } });
+    expect(screen.getByLabelText('Second detail from your citation')).toHaveAccessibleDescription(/your street number or last name/);
+    fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+    expect(await screen.findByText(/Also enter a second detail from your citation/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Second detail from your citation'), { target: { value: 'Payer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+    expect(await screen.findByText(/both details match your citation/)).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/from your bill|match your bill|utility/);
+  });
+
   it('shows validation errors as text', async () => {
     responses['/api/payments/bills/public-lookup'] = { ok: false, body: { detail: [{ msg: 'String is too long' }] } };
     render(<PayBillsPublicTab />);

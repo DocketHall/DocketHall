@@ -22,7 +22,7 @@ Have the citation number and one more detail from it, such as your street number
 
 1. Go to [Pay Citation](/citations).
 2. Enter the number under **Account # or Reference / Citation #**.
-3. Enter the **Second detail from your bill**.
+3. Enter the **Second detail from your citation**.
 4. Select **Look Up Balance**.
 5. Select **Pay Online**, check the citation and the amount, and select **Continue to payment**.
 6. Finish on the payment page.
