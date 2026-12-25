@@ -33,7 +33,7 @@ To add late fees:
 To certify to property taxes:
 
 1. Under **Year-End Delinquent Utility Roll (Certify to Property Taxes)**, set **Tax Year**.
-2. Check every account listed. Use **Export CSV** or **Generate Tax Roll PDF** to review it.
+2. Check every account listed. Use **Export CSV** or **Generate Tax Roll PDF** to review it. A roll of more than 3,000 accounts has one PDF button for each 3,000, and each PDF is signed by itself.
 3. Look under **Left Out: No Parcel ID**. The county needs a parcel ID, so these accounts are not certified or exported. To include one, enter its **Parcel ID** and select **Save**.
 4. Select the **Certify** button, which shows the number of accounts.
 5. Read the message and select **Certify accounts**.

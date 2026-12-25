@@ -161,3 +161,86 @@ def test_a_code_chapter_with_no_sections_says_so():
     chapter = {"id": 1, "code_prefix": "Ch. 9", "title": "Signs", "description": "", "sections": []}
     pdf = build_full_code_pdf("Oakridge", [chapter], {}, "https://oakridge.example.gov", lambda _: None)
     assert "No published sections." in _words(pdf)
+
+
+def test_unbroken_long_names_stay_on_the_page():
+    from app.modules.agendas.agenda_pdf.packet_and_minutes import render_legislative_document_pdf
+    from app.modules.codification.body_html import code_body_html
+    from app.pdf.ua import kv_table_html, render_pdf_ua
+
+    name = "Wolfeschlegelsteinhausenbergerdorff" * 4
+    body = kv_table_html([(name, "x")]) + "".join(code_body_html(f"|A|B|\n|---|---|\n|{name}|{name}|"))
+    assert _off_the_page(render_pdf_ua("Names", body)) == []
+    resolution = render_legislative_document_pdf(
+        city_name=name, doc_kind="resolution", doc_number="1", title=name, body=name,
+        signatory_primary=name, signatory_secondary=name,
+    )
+    assert _off_the_page(resolution) == []
+
+
+def test_a_packet_leaves_out_tables_that_would_not_fit_and_names_them(monkeypatch):
+    from app.modules.agendas.agenda_pdf import packet_and_minutes
+
+    monkeypatch.setattr(packet_and_minutes, "html_to_pdf_bytes", lambda html, **_: html)
+    monkeypatch.setattr(packet_and_minutes, "_MAX_PACKET_HTML_CHARS", 3000)
+    documents = [
+        {"id": n, "position": n, "title": f"Fees {n}", "filename": "fees.csv", "doc_type": "CSV", "object_key": "k"}
+        for n in (1, 2)
+    ]
+    agenda = {"id": 1, "title": "Meeting", "items": [{"position": 1, "title": "Budget", "documents": documents}]}
+    html = packet_and_minutes.build_agenda_packet_pdf(agenda, lambda _: b"Fee,Amount\n" + b"Permit,1\n" * 5)
+    assert html.count("<table") == 1  # twelve cells fit, twenty-four do not
+    assert html.count("Packet truncated") == 1 and "1.2 Fees 2</h3>" in html
+
+
+def test_a_large_workbook_names_the_sheets_it_leaves_out(monkeypatch):
+    from openpyxl import Workbook
+
+    from app.modules.agendas.agenda_pdf import doc_renderers
+
+    monkeypatch.setattr(doc_renderers, "_MAX_WORKBOOK_CELLS", 100)
+    book = Workbook()
+    book.active.title = "First"
+    for _ in range(40):
+        book.active.append(["a", "b"])
+    book.create_sheet("Second").append(["c"])
+    out = io.BytesIO()
+    book.save(out)
+    html = doc_renderers.render_xlsx_body_html(out.getvalue())
+    assert "Not shown here, because the workbook is too large: Second." in html
+
+
+def test_a_photo_is_not_turned_into_a_png():
+    from PIL import Image
+
+    from app.modules.agendas.agenda_pdf.doc_renderers import image_attachment_html
+
+    out = io.BytesIO()
+    Image.new("RGB", (20, 20), "green").save(out, format="JPEG")
+    assert 'src="data:image/jpeg;base64,' in image_attachment_html({"title": "Trail"}, out.getvalue())
+
+
+def test_a_report_with_very_long_text_or_too_many_permits_says_so(monkeypatch):
+    from app.modules.permits import report_pdf
+
+    monkeypatch.setattr(report_pdf, "_MAX_PDF_REPORT_CHARS", 100)
+    monkeypatch.setattr(report_pdf, "_MOST_PERMITS_READ", 3)
+    said = _words(_report([["BP-1"] * 14, ["BP-2"] * 14, ["BP-3"] * 14]))
+    assert "Only the first 1 of 3 permits are listed here" in said
+    assert "it reached that limit" in said
+
+
+def test_a_long_tax_roll_is_printed_in_parts(admin_client, monkeypatch):
+    from app.modules.utilities import tax_certification
+
+    accounts = [
+        {"parcel_id": f"P-{n}", "service_address": "1 Elm St", "account_number": f"A-{n}", "customer_name": "Pat",
+         "utility_balance": 10.0, "admin_fee": 0.0, "total_certified": 10.0}
+        for n in (1, 2, 3)
+    ]
+    monkeypatch.setattr(tax_certification, "_ACCOUNTS_PER_PDF", 2)
+    monkeypatch.setattr(tax_certification, "_load_tax_roll_for_export", lambda *_: ({}, accounts, False))
+    said = _words(admin_client.get("/api/utilities/tax-certification.pdf?part=2").content)
+    assert "Part 2 of 2: accounts 3 to 3 of 3, totaling $10.00." in said
+    assert "Accounts: 3" in said and "A-3" in said and "A-1" not in said
+    assert admin_client.get("/api/utilities/tax-certification.pdf?part=3").status_code == 404

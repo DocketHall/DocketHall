@@ -19,6 +19,19 @@ from ...pdf.ua import data_table_html, esc, render_pdf_ua
 
 # A PDF that takes over four minutes to make is not made at all. This many long rows takes a minute or two.
 _MAX_PDF_REPORT_ROWS = 2000
+# Long descriptions take more: this much text is about 700 pages.
+_MAX_PDF_REPORT_CHARS = 3_000_000
+# The report queries read no more than this.
+_MOST_PERMITS_READ = 10_000
+
+
+def _rows_that_fit(data_rows: list[list[str]]) -> int:
+    chars = 0
+    for count, row in enumerate(data_rows[:_MAX_PDF_REPORT_ROWS]):
+        chars += sum(len(str(cell)) for cell in row)
+        if chars > _MAX_PDF_REPORT_CHARS:
+            return count
+    return min(len(data_rows), _MAX_PDF_REPORT_ROWS)
 
 # What a blank means, by its column. A screen reader says only "empty cell".
 _WHEN_BLANK = {
@@ -37,13 +50,22 @@ def render_landscape_table_pdf(
     title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], *, totals: list[str] | None = None
 ) -> bytes:
     note = ""
-    if len(data_rows) > _MAX_PDF_REPORT_ROWS:
+    found = len(data_rows)
+    kept = _rows_that_fit(data_rows)
+    all_read = found < _MOST_PERMITS_READ
+    if kept < found:
         note = (
-            f"<p><strong>Only the first {_MAX_PDF_REPORT_ROWS:,} of {len(data_rows):,} permits are listed here. "
-            "Download the CSV file to see all of them. The totals count all of them.</strong></p>"
+            f"<p><strong>Only the first {kept:,} of {found:,} permits are listed here. "
+            f"Download the CSV file to see {'all of them' if all_read else 'more of them'}. "
+            f"The totals count {'all of them' if all_read else f'those {found:,}'}.</strong></p>"
+        )
+    if not all_read:
+        note += (
+            f"<p><strong>This report reads at most {_MOST_PERMITS_READ:,} permits, and it reached that limit, so some "
+            "permits may be missing from the report, its totals and the CSV file. Choose a shorter date range.</strong></p>"
         )
     blanks = [_WHEN_BLANK.get(header, "") for header in headers]
-    rows = [[cell or blanks[at] for at, cell in enumerate(row)] for row in data_rows[:_MAX_PDF_REPORT_ROWS]]
+    rows = [[cell or blanks[at] for at, cell in enumerate(row)] for row in data_rows[:kept]]
     if rows and totals:
         rows.append(totals)
     body = (

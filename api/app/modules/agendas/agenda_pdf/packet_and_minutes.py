@@ -27,10 +27,14 @@ from ....pdf.ua import blank, divider, qr_img_html
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 12
+PDF_RENDERER_VERSION = 13
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
+# A table cell and a letter of picture data take more or less memory than a letter of text does.
+_CELL_RE = re.compile(r"<t[dh][ >]")
+_CHARS_PER_CELL = 150
+_PICTURE_CHARS_PER_CHAR = 15
 # Closes the generated part of the meeting notes; kept in the text so a new draft replaces only that part.
 MINUTES_DRAFT_END = "[End of auto-generated draft]"
 
@@ -186,6 +190,12 @@ def _attachment_html(agenda: dict, doc: dict, raw: bytes, base_url: str) -> str:
     return f'<p class="meta">Source file: {filename}</p>' + render_docx_body_html(raw, heading_tag="h4")
 
 
+def _sizes(block: str) -> tuple[int, int]:
+    """What an attachment adds towards the size limit: its text, then its tables and pictures."""
+    text = len(_DATA_URI_RE.sub("", block))
+    return text, len(_CELL_RE.findall(block)) * _CHARS_PER_CELL + (len(block) - text) // _PICTURE_CHARS_PER_CHAR
+
+
 def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
     agenda: dict,
     prefs: dict,
@@ -230,7 +240,7 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
         parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
         parts.append(typed_html(prefs["footer_disclosures"], cls="notes"))
 
-    embedded_chars = 0
+    embedded_size = 0
     for item in items:
         docs = item.get("documents", [])
         if include_item_cover_sheets:
@@ -264,14 +274,18 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
             parts.append(f'<section id="doc-{item["position"]}-{doc["position"]}" style="page-break-before: always;">')
             parts.append(f'<h3>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h3>')
             try:
-                if embedded_chars >= _MAX_PACKET_HTML_CHARS and doc["doc_type"] != "PDF":
+                block, text, heavy = None, 0, 0
+                if embedded_size < _MAX_PACKET_HTML_CHARS or doc["doc_type"] == "PDF":
+                    block = _attachment_html(agenda, doc, fetch_doc_bytes(doc["object_key"]), base_url)
+                    text, heavy = _sizes(block)
+                # Text may run a little over the limit. Tables and pictures may not: they can run the server out of memory.
+                if block is None or (heavy and doc["doc_type"] != "PDF" and embedded_size + text + heavy > _MAX_PACKET_HTML_CHARS):
                     parts.append(
-                        "<p>Packet truncated: this packet reached its size limit, so this attachment is not "
+                        "<p>Packet truncated: this attachment does not fit within the packet's size limit, so it is not "
                         "copied in. Ask the City Clerk for the file.</p>"
                     )
                 else:
-                    block = _attachment_html(agenda, doc, fetch_doc_bytes(doc["object_key"]), base_url)
-                    embedded_chars += len(_DATA_URI_RE.sub("", block))
+                    embedded_size += text + heavy
                     parts.append(block)
             except Exception:
                 logger.warning("Failed to embed attachment %s (%s) into HTML packet", doc.get("filename"), doc.get("doc_type"), exc_info=True)
@@ -404,7 +418,7 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
         verify_line = f'<p class="item-meta">Verify online: {escape_html(verify_url)}</p>' if verify_url else ""
         parts.append(
             '<div style="margin-top: 24px; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 16px;">'
-            '<div>'
+            '<div style="min-width: 0; overflow-wrap: anywhere;">'
             '<h2 style="margin: 0 0 4px; border: none; font-size: 10.5pt; color: inherit;">Official Clerk Attestation</h2>'
             f'<p class="item-meta">Approved public minutes for {city_label} (Meeting ID #{escape_html(str(aid or ""))}).</p>'
             f'<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: {blank("16em")}</p>'
@@ -485,11 +499,11 @@ def render_legislative_document_pdf(
     if (doc_kind or "").lower() != "memo":
         sig_html = (
             '<div style="margin-top:28pt;display:flex;justify-content:space-between;gap:24pt;page-break-inside:avoid;">'
-            '<div style="flex:1;">'
+            '<div style="flex:1;min-width:0;overflow-wrap:anywhere;">'
             '<div style="border-bottom:1px solid #334155;height:24pt;"></div>'
             f'<p style="margin:4pt 0 0;font-size:9.5pt;"><strong>{escape_html(signatory_primary or "Mayor")}</strong></p>'
             '</div>'
-            '<div style="flex:1;">'
+            '<div style="flex:1;min-width:0;overflow-wrap:anywhere;">'
             '<div style="border-bottom:1px solid #334155;height:24pt;"></div>'
             f'<p style="margin:4pt 0 0;font-size:9.5pt;"><strong>Attest: {escape_html(signatory_secondary or "City Clerk")}</strong></p>'
             '</div>'

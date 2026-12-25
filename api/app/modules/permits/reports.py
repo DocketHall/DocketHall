@@ -791,8 +791,6 @@ def export_assessor_report_pdf(
         ]
         for r in rows
     ]
-    if pdf_rows:
-        pdf_rows.append(["Total", "", "", "", "", "", "", "", f"${total_val:,.2f}", "", ""])
     pdf_bytes = render_landscape_table_pdf(
         f"{city_title} Permit Log for {period_label}",
         subtitle,
@@ -802,6 +800,7 @@ def export_assessor_report_pdf(
             "Current Use Proposed Changes", "Assessment Final Date",
         ],
         pdf_rows,
+        totals=["Total", "", "", "", "", "", "", "", f"${total_val:,.2f}", "", ""],
     )
     return Response(
         content=pdf_bytes,

@@ -96,7 +96,7 @@ def qr_img_html(verify_url: str, alt: str, *, size_pt: int = 64) -> str:
 _LONG_WORD_RE = re.compile(r"[^\s<>-]{21,}")  # "<" and ">" are only the tags that esc_lines adds
 
 
-def _cell_text(text: str) -> str:
+def cell_text(text: str) -> str:
     """``esc_lines``, letting a very long word break. Only the word: on a whole long cell that is very slow."""
     return _LONG_WORD_RE.sub(lambda word: f'<span class="long">{word[0]}</span>', esc_lines(text))
 
@@ -107,7 +107,7 @@ def _td(value: object, tag: str = "td", attrs: str = "") -> str:
     words = text.split()
     if len(words) == 1 and len(words[0]) <= 16:
         attrs += ' class="whole"'
-    content = typed_html(text) if "\n" in text.strip() and has_typed_list(text) else _cell_text(text)
+    content = typed_html(text) if "\n" in text.strip() and has_typed_list(text) else cell_text(text)
     return f"<{tag}{attrs}>{content}</{tag}>"
 
 
@@ -115,7 +115,7 @@ def kv_table_html(rows: Iterable[tuple[str, object]], *, caption: str = "") -> s
     """Render an accessible key/value table with scope='row' headers."""
     cap = f"<caption>{esc(caption)}</caption>" if caption else ""
     body = "".join(
-        f'<tr><th scope="row">{esc(k)}</th>{_td(v)}</tr>'
+        f'<tr><th scope="row">{cell_text(k)}</th>{_td(v)}</tr>'
         for k, v in rows
     )
     return f'<table class="kv-table">{cap}<tbody>{body}</tbody></table>'
