@@ -26,8 +26,12 @@ import type { ReactNode } from 'react';
 export default function SentConfirmation({ heading, children }: { heading: ReactNode; children?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    // Somebody who has gone on to type somewhere stays there.
-    if (!document.activeElement?.matches('input, select, textarea')) ref.current?.focus();
+    const at = document.activeElement;
+    // Somebody who has gone on to type in another form stays there. A box of the form just sent is not that: pressing
+    // Enter in one leaves the focus in it, far from the number, which may be off the screen.
+    const form = ref.current?.closest('form');
+    const elsewhere = at?.matches('input, select, textarea') && !(form && form.contains(at));
+    if (!elsewhere) ref.current?.focus();
   }, []);
   return (
     <div className="form-success">

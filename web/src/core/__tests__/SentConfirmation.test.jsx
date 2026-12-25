@@ -34,7 +34,20 @@ it('moves the focus to the number, and again for the next one', () => {
   expect(screen.getByRole('heading', { name: 'Your number is A-2' })).toHaveFocus();
 });
 
-it('leaves somebody who is typing where they are', () => {
+it('takes the focus from a box of the form just sent, as after pressing Enter in it', () => {
+  const Sent = ({ number }) => (
+    <form>
+      <input aria-label="Subject" />
+      {number && <SentConfirmation heading={`Your number is ${number}`} />}
+    </form>
+  );
+  const { rerender } = render(<Sent />);
+  screen.getByLabelText('Subject').focus();
+  rerender(<Sent number="A-1" />);
+  expect(screen.getByRole('heading', { name: 'Your number is A-1' })).toHaveFocus();
+});
+
+it('leaves somebody who is typing in another form where they are', () => {
   const { rerender } = render(<Form />);
   screen.getByLabelText('Subject').focus();
   rerender(<Form number="A-1" />);
