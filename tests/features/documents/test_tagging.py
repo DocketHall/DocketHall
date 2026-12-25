@@ -157,6 +157,19 @@ class TaggingTests(unittest.TestCase):
         self.assertEqual(set(scopes("compliance_certificate.pdf")), {"/Row"})
         self.assertEqual(set(scopes("utility_statement.pdf")), {"/Column", "/Row"})
 
+    def test_header_cell_ids_are_listed_where_a_reader_looks_them_up(self):
+        root = PdfReader(io.BytesIO(self.pdf("agenda_packet.pdf"))).trailer["/Root"]["/StructTreeRoot"]
+        names = root["/IDTree"]["/Names"]
+        listed = {str(key): value.get_object() for key, value in zip(names[::2], names[1::2], strict=True)}
+        self.assertEqual(list(listed), sorted(listed))
+        for key, element in listed.items():
+            self.assertEqual(str(element["/ID"]), key)
+        objects = PdfWriter(clone_from=PdfReader(io.BytesIO(self.pdf("agenda_packet.pdf"))))._objects
+        cells = [o for o in objects if isinstance(o, DictionaryObject) and o.get("/S") == "/TD" and "/A" in o]
+        named = {str(h) for cell in cells for h in cell["/A"].get("/Headers", [])}
+        self.assertTrue(named)
+        self.assertLessEqual(named, set(listed))
+
     def test_packet_keeps_image_descriptions_of_attachments(self):
         alts = [alt for role, alt in _nodes(self.pdf("agenda_packet.pdf")) if role == "Figure"]
         self.assertEqual(
