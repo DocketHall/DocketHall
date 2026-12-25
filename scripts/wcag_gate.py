@@ -34,7 +34,7 @@ PARTS: dict[str, dict[str, Any]] = {
         "criteria": "e2e/a11y/criteria.json",
     },
     "pdf": {
-        "code": ["api/*", "e2e/a11y/criteria.json", "e2e/a11y/pdf*", "e2e/voiceover/pdf/*", "e2e/voiceover/run-pdf-in-vm.sh",
+        "code": ["api/*", "e2e/a11y/criteria.json", "e2e/a11y/pdf*", "e2e/a11y/checks.js", "e2e/package*.json", "e2e/voiceover/pdf/*", "e2e/voiceover/run-pdf-in-vm.sh",
                  "e2e/voiceover/speech.js", "scripts/*pdf*", "scripts/generate_a11y_evidence.py", "tests/support/*",
                  "tests/features/documents/test_every_kind_of_generated_pdf.py"],
         "not": [],
