@@ -28,7 +28,7 @@ from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...csv_utils import safe_csv_writer
 from ...db import pool
-from ...pdf.ua import data_table_html, esc, render_pdf_ua
+from ...pdf.ua import blank, data_table_html, esc, render_pdf_ua
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_to_account, row_to_settings
 from ...rows import Conn
 
@@ -214,7 +214,7 @@ def export_tax_certification_pdf(
         f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
         f"{data_table_html(headers, rows)}"
         '<p style="margin-top:18pt;">I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.</p>'
-        '<p style="margin-top:24pt;">___________________________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ___________________</p>'
+        f'<p style="margin-top:24pt;">Signature: {blank("22em")} &nbsp;&nbsp;&nbsp;&nbsp; Date: {blank("10em")}</p>'
         "<p>City Clerk / Utility Billing Officer</p>"
     )
     pdf_bytes = render_pdf_ua(f"Delinquent Utility Assessment Roll ({yr})", body, margin="0.5in")

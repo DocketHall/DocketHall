@@ -93,6 +93,11 @@ def kv_table_html(rows: Iterable[tuple[str, object]], *, caption: str = "") -> s
     return f'<table class="kv-table">{cap}<tbody>{body}</tbody></table>'
 
 
+def blank(width: str) -> str:
+    """A blank to sign or date on paper: a ruled line, which a screen reader passes over. Underscores are read aloud."""
+    return f'<span style="display: inline-block; width: {width}; border-bottom: 0.75pt solid #000;">&#160;</span>'
+
+
 def data_table_html(
     headers: Sequence[str],
     rows: Iterable[Sequence[object]],

@@ -57,7 +57,7 @@ from .queries import _COMP_COLS
 from .certificates import verify_url
 from .printed import day_text
 from ...pdf.letterhead import letterhead_html
-from ...pdf.ua import esc, kv_table_html, qr_img_html, render_pdf_ua
+from ...pdf.ua import blank, esc, kv_table_html, qr_img_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
 from ... import rate_limit, tenancy
 
@@ -286,7 +286,7 @@ def qr_verification_html(label: str, verify_url: str) -> str:
         '<div style="font-size:8.5pt;">'
         '<h2 style="margin:0;border:none;padding:0;font-size:8.5pt;color:inherit;">Official Verification</h2>'
         f"{esc(label)}<br/>"
-        "Authorized Official: ___________________________<br/>"
+        f"Authorized Official: {blank('14em')}<br/>"
         f"Verify: {esc(verify_url)}"
         "</div>"
         f"{qr_img}"
