@@ -33,7 +33,7 @@ function DocStatusBadges({ doc }) {
 export default function CaseDocuments({ selected, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }) {
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
-    <details open={(selected.documents || []).length > 0} className="cmp-section">
+    <details open={(selected.documents || []).length > 0} className="divided">
       <summary className="disclosure gap-below-sm">
         Attachments ({(selected.documents || []).length})
       </summary>
@@ -50,7 +50,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
           <option value="correspondence">Correspondence</option>
           <option value="other">Other</option>
         </select>
-        <label className="cmp-check">
+        <label className="check-option">
           <input
             type="checkbox"
             className="keep-size"
@@ -85,7 +85,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
             ({d.doc_category}, {formatSize(d.size_bytes)})
           </span>
           <DocStatusBadges doc={d} />
-          <span className="actions cmp-inline-actions gap-left">
+          <span className="actions gap-above-sm">
             {(d.is_confidential || d.pending_review) && (
               <button type="button" className="btn sm" aria-label={`Make public: ${d.filename}`} onClick={() => handleDocVisibility(d, false)}>
                 Make Public

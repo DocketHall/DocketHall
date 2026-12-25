@@ -36,12 +36,7 @@
 .form-section > legend, .form-section-title {
   padding: 0; margin: 0 0 .7rem; font-size: 1.02rem; font-weight: 700; color: #0f172a;
 }
-.form-section.boxed { padding: 1rem; border: 1px solid var(--cd-blue-200); border-radius: 8px; background: var(--cd-blue-50); }
-.form-section.boxed > legend { float: left; width: 100%; margin-bottom: 0; }
-.form-section.boxed > legend + * { clear: both; }
 .form-section + .form-section { padding-top: 1.1rem; border-top: 1px solid #e2e8f0; }
-.form-section.boxed + .form-section, .form-section + .form-section.boxed { border-top: 0; }
-.form-section + .form-section.boxed { padding-top: 1rem; border-top: 1px solid var(--cd-blue-200); }
 
 .form-stack .field { display: grid; gap: .35rem; min-width: 0; align-content: start; }
 .form-stack .field > label, .form-stack .field > .field-label { font-size: .92rem; font-weight: 600; color: #1f2933; }
@@ -63,9 +58,6 @@
 
 .check { display: flex; align-items: flex-start; gap: .6rem; min-height: 24px; cursor: pointer; }
 .check > input { flex: none; width: 1.15rem; height: 1.15rem; margin: .18rem 0 0; }
-
-.form-stack details.form-more > summary { font-weight: 600; color: var(--cd-blue-700, #1d4ed8); }
-.form-stack details.form-more > .form-more-body { display: grid; gap: 1rem; padding-top: .75rem; }
 
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .form-actions .btn { min-height: 44px; }

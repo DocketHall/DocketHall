@@ -21,7 +21,7 @@ import { ComplaintStatusBadge } from '../constants.jsx';
 
 export default function ComplaintDetail({ complaint: selected, headingRef: detailHeadingRef, onClose }) {
   return (
-    <div className="cmp-record">
+    <div className="panel box-pad stack-md">
       <div className="between">
         <h2 ref={detailHeadingRef} tabIndex={-1} className="card-title">{selected.complaint_number}</h2>
         <button type="button" className="btn sm" onClick={onClose}>Close</button>
@@ -31,12 +31,12 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
       <div><strong>Conduct:</strong> {selected.conduct_description}</div>
       {selected.investigation_report && (
-        <div className="cmp-note">
+        <div className="surface box-pad">
           <strong>Investigation Report:</strong> {selected.investigation_report}
         </div>
       )}
       {selected.final_resolution && (
-        <div className="cmp-note cmp-note-success">
+        <div className="box-success box-pad">
           <strong>Final Resolution:</strong> {selected.final_resolution}
         </div>
       )}
@@ -45,8 +45,8 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
           <strong>Updates:</strong>
           <div className="list-grid gap-above-sm">
             {selected.messages.map((m) => (
-              <div key={m.id} className="cmp-note small-text">
-                <div className="cmp-message-head">
+              <div key={m.id} className="surface box-pad small-text">
+                <div className="head-row">
                   <strong>{m.sender_username || 'City Staff'}</strong>
                   <span className="muted small-text">{formatDate(m.created_at)}</span>
                 </div>

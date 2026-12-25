@@ -26,7 +26,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
       className="box-error box-pad list-grid"
     >
       <strong>Issue Notice of Violation</strong>
-      <div className="cmp-field-grid">
+      <div className="field-row">
         <label>
           <div className="muted small-text">Issuing Official (required)</div>
           <input

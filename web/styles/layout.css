@@ -59,15 +59,13 @@ main.portal-main-flush { max-width: none; width: 100%; padding: 0; }
 h1 { margin: 0 0 1.25rem; font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight: 700; letter-spacing: -.015em; }
 
 /* A list beside its detail; one column on a narrow screen. */
-.split-detail-layout,
-.complaints-split-layout {
+.split-detail-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
 }
-.split-detail-layout.single,
-.complaints-split-layout.single {
+.split-detail-layout.single {
   grid-template-columns: minmax(0, 1fr);
 }
 .help-split-layout {
@@ -84,7 +82,6 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight
 }
 @media (max-width: 900px) {
   .split-detail-layout,
-  .complaints-split-layout,
   .help-split-layout,
   .parcel-map-layout {
     grid-template-columns: minmax(0, 1fr);

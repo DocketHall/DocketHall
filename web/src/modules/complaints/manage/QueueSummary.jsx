@@ -19,22 +19,22 @@ import { COMPLAINT_STATUSES } from '../constants.jsx';
 
 export function QueueStats({ stats }) {
   return (
-    <div className="cmp-stats">
-      <div className="card boxed-pad flush-top flush-bottom">
+    <div className="cluster">
+      <div className="panel box-pad field-sm">
         <div className="muted small-text">Total Complaints</div>
         <div className="stat-value">{stats.total}</div>
       </div>
-      <div className="card boxed-pad flush-top flush-bottom">
+      <div className="panel box-pad field-sm">
         <div className="muted small-text">Open Cases</div>
         <div className="stat-value text-info">{stats.open_count}</div>
       </div>
-      <div className="card" style={{ margin: 0, padding: '.75rem 1rem', borderColor: stats.overdue_nov_count > 0 ? 'var(--cd-red-300)' : undefined }}>
+      <div className={`${stats.overdue_nov_count > 0 ? 'box-error' : 'panel'} box-pad field-sm`}>
         <div className="muted small-text">Overdue NOV Deadlines</div>
-        <div style={{ fontSize: '1.35rem', fontWeight: 700, color: stats.overdue_nov_count > 0 ? 'var(--cd-red-600)' : undefined }}>
+        <div className={`stat-value${stats.overdue_nov_count > 0 ? ' text-error' : ''}`}>
           {stats.overdue_nov_count}
         </div>
       </div>
-      <div className="card boxed-pad flush-top flush-bottom">
+      <div className="panel box-pad field-sm">
         <div className="muted small-text">Avg. Resolution</div>
         <div className="stat-value">
           {stats.avg_resolution_days != null ? `${stats.avg_resolution_days}d` : '—'}
@@ -48,7 +48,7 @@ export function QueueFilters({ q, setQ, statusFilter, setStatusFilter }) {
   return (
     <div className="card cluster-tight">
       <input aria-label="Search #, property, complainant (staff only), ordinance"
-        className="input cmp-search"
+        className="input field-lg"
         placeholder="Search #, property, complainant (staff only), ordinance..."
         value={q}
         onChange={(e) => setQ(e.target.value)}
