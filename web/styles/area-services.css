@@ -20,6 +20,8 @@
 .svc-stage-image { display: block; max-width: 100%; max-height: 62vh; margin: 0 auto; object-fit: contain; border-radius: 6px; }
 .svc-ai-launcher-dock { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 950; }
 .svc-ai-log { flex: 1; overflow-y: auto; }
+/* Kept clear of the header when a question is scrolled to the top. */
+.svc-ai-log [data-asked] { scroll-margin-top: 5rem; }
 
 /* A map to choose a place on (core/PointPicker.tsx). The tiles are wider than the window on a phone, centred in it. */
 .map-picker { position: relative; }
