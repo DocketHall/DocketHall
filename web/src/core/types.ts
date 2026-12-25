@@ -20,6 +20,34 @@
  * folder's types.ts. See docs/TYPESCRIPT.md.
  */
 
+/**
+ * A value parsed from JSON that nothing has checked, typed as loosely as Response.json() itself. For answers
+ * whose shape varies; where the route's answer is known, name its interface instead.
+ */
+export type JsonAnswer = Awaited<ReturnType<Response['json']>>;
+
+export interface Verification {
+  state: 'none' | 'verified' | 'declined' | 'expired' | 'ended';
+  waiting: boolean;
+  until: string;
+  reason: string;
+  is_resident: boolean;
+}
+
+/** An address kept under My Account (api/app/my_account.py). Nobody has checked it unless `verification` says so. */
+export interface SavedAddress {
+  id: number;
+  label: string;
+  line1: string;
+  line2: string;
+  city: string;
+  state: string;
+  zip_code: string;
+  connection: string;
+  is_mailing: boolean;
+  verification?: Verification;
+}
+
 export interface UserPayload {
   id: number;
   username: string;
@@ -30,16 +58,44 @@ export interface UserPayload {
   managed_hosting?: boolean;
   does_staff_work?: boolean;
   is_platform_support?: boolean;
+  first_name?: string;
+  last_name?: string;
+  phone?: string;
+  email_verified?: boolean;
+  addresses?: SavedAddress[];
+  must_change_password?: boolean;
+  session_expires_at?: string;
 }
 
 export interface BrandingPayload {
   city_title?: string;
   theme_primary?: string;
   theme_accent?: string;
+  theme_secondary?: string;
+  theme_tint?: string;
+  theme_bg?: string;
+  theme_surface?: string;
+  theme_header_bg?: string;
+  theme_footer_bg?: string;
+  has_city_logo?: boolean;
+  demo_mode?: boolean;
   alert_enabled?: boolean;
   alert_message?: string;
   enabled_modules?: string[];
   public_features?: Record<string, Record<string, boolean>>;
+}
+
+export interface NavItem {
+  section: string;
+  label: string;
+  icon?: string;
+}
+
+/** A module's entries under one heading of the menu. */
+export interface NavGroup {
+  section_title?: string;
+  label?: string;
+  items?: NavItem[];
 }
 
 export interface ModuleStatusPayload {
@@ -47,6 +103,8 @@ export interface ModuleStatusPayload {
   name: string;
   enabled: boolean;
   description?: string;
+  enabled_features?: Record<string, boolean>;
+  nav_groups?: NavGroup[];
 }
 
 export interface BillPayload {
@@ -58,6 +116,11 @@ export interface BillPayload {
   amount_paid?: string;
   payment_status: string;
   due_date?: string;
+  account_number?: string;
+  payer_email?: string;
+  service_address?: string;
+  description?: string;
+  gl_account_code?: string;
 }
 
 export interface ComplaintPayload {
