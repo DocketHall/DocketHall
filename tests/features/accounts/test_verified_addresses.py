@@ -293,6 +293,13 @@ def test_staff_see_what_other_records_say_without_the_names(resident, clerk):
     ]
 
 
+def test_a_record_that_holds_only_the_last_name_matches_it(resident, clerk):
+    sql("INSERT INTO utility_accounts (account_number, customer_name, service_address) VALUES ('U-1', 'Lee', '12 Oak Street')")
+    ask(resident, add(resident))
+    [request] = waiting(clerk)
+    assert request["hints"] == ["Utility account at this address, in a matching last name."]
+
+
 def test_someone_whose_approval_was_ended_no_longer_counts_at_the_address(resident, clerk):
     neighbor = person(last_name="Roe")
     ask(neighbor, add(neighbor))
