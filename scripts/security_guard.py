@@ -702,7 +702,7 @@ _AUDIT_ALLOWLIST = {
     ("integrations/smtp_settings.py", "test_email_config"),
 }
 _STAFF_AUTH_RE = re.compile(
-    r"\b(?:require_admin|require_infra_admin|require_staff|require_ai_user|require_billing_staff|require_utilities_staff|require_pdf_tools|require_document_staff)\b"
+    r"\b(?:require_admin|require_infra_admin|require_staff|require_ai_user|require_billing_staff|require_utilities_staff|require_pdf_tools|require_document_staff|require_licensing_staff|require_all_permissions)\b"
     r"|require_permission\((?![\s'\"]*(?:permits|complaints)\.submit['\"\s]*\))"
 )
 

@@ -287,6 +287,12 @@ class SecurityGuardTests(unittest.TestCase):
                 found = any("must call record_audit()" in f for f in security_guard.check_file(sample))
                 self.assertEqual(found, missing, work)
 
+    def test_security_guard_wants_an_audit_entry_whichever_way_staff_are_checked(self) -> None:
+        for check in ('require_permission("x.manage")', 'require_all_permissions("x.manage", "y.manage")', "require_licensing_staff"):
+            route = f'@router.post("")\ndef create(user=Depends({check})):\n    return None\n'
+            source = security_guard.Source("sample.py", route, ast.parse(route))
+            self.assertEqual(len(security_guard.check_audited_mutations(source)), 1, check)
+
     def test_security_guard_catches_unbounded_models_floats_and_queries(self) -> None:
         # Check 16: unbounded dict/list on BaseModel and same-file subclass
         bad_complex = (
