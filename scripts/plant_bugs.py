@@ -82,7 +82,9 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/complaints/test_who_sees_what.py", "features/agendas/test_files_on_proposals.py",
          "features/agendas/test_council_submissions.py", "features/agendas/test_deciding_proposals.py",
          "features/agendas/test_who_may_propose.py", "features/permits/test_printed_papers.py",
-         "features/permits/test_drafts.py", "features/permits/test_links_and_renewals.py"],
+         "features/permits/test_drafts.py", "features/permits/test_links_and_renewals.py",
+         "platform/test_document_uploads.py", "features/permits/test_workflow_steps_and_gates.py",
+         "features/permits/test_planning_data.py", "features/permits/test_applying.py"],
     ),
     "deletion": (
         ["audit.py", "outbox.py", "backup/offsite.py", "backup/storage_admin.py", "modules/complaints/retention.py",
@@ -90,7 +92,7 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
         ["features/backup", "features/records", "features/complaints/test_deleting_a_complaint.py",
          "platform/test_forgetting_expired_rows.py", "platform/test_audit_entries.py", "platform/test_audit_log.py",
          "features/calendar", "features/integrations/test_outbox.py", "features/integrations/test_webhook_deliveries.py",
-         "features/integrations/test_webhooks.py", "platform/test_worker.py"],
+         "features/integrations/test_webhooks.py", "platform/test_worker.py", "platform/test_email_confirmation.py"],
     ),
 }
 
