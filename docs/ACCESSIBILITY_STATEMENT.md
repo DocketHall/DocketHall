@@ -139,7 +139,7 @@ A result here is about the file, not the viewer. Where the file's tags were righ
 
 <!-- Do not edit the tables below by hand. -->
 <!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->
-Tested on 2026-12-25 (UTC), at commit `061f421a`, on made-up sample data. No person has checked these PDFs. Scripts checked them, and an AI model, Claude Opus 5.6, judged them from their pages and tags and from what VoiceOver on macOS 26.6.2 (Preview for every sample, and Safari and Chrome for the public ones) said, which was recorded. No person has checked the model's answers.
+Results put together on 2026-12-25 (UTC), on made-up sample data. Scripts checked the PDFs at commit `eabeb6f9`. An AI model, Claude Opus 5.6, judged their pages and tags, and read a written record of what VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too) said. The model's answers, and any recording, may have been made with earlier versions of the software. They count only for samples whose words, tags and colors have not changed since, and a change in layout alone may not be noticed. No person has checked these PDFs or the model's answers.
 
 Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachments that DocketHall turns into PDFs; Resolutions, ordinances, proclamations and memos; The full city code; Single sections of the city code; Permit summaries; Permit receipts and fee statements; Certificates of occupancy; Certificates of compliance; Violation notices; Hearing letters to neighbors; Bill receipts; Utility statements; Inspector permit and fee reports; Assessor permit logs; Building inspection summaries; Delinquent utility tax rolls; Form submissions.
 
