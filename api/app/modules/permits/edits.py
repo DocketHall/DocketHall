@@ -39,7 +39,7 @@ from .contractors import next_contractor_link
 from .status_changes import notify_permit_status_change
 from .custom_fields import clean_custom_data
 from .models import PermitDraftPatchIn, PermitPatchIn, validate_estimate
-from .documents import file_permit_surveys
+from .surveys import file_permit_surveys
 from ...rows import Conn
 
 

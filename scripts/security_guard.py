@@ -967,7 +967,7 @@ _JOB_CHECKS = (
     # This job asks _kinds_charged_daily() which modules are on (checked below), as its preview does.
     ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, False),
     ("payments/late_fees.py", "_kinds_charged_daily", False, True),
-    ("modules/permits/compliance.py", "run_daily_compliance_digest", True, True),
+    ("modules/permits/operational_report.py", "run_daily_compliance_digest", True, True),
     ("modules/permits/renewals.py", "run_recurring_renewals", True, True),
     ("modules/communications/notices/publishing.py", "run_scheduled_publishing", True, True),
     ("modules/agendas/publishing.py", "run_scheduled_publishing", True, True),

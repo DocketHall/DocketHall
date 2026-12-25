@@ -113,7 +113,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.payments.late_fees import LateFeeIn
         from app.modules.permits.fee_routes import FeeCalculateIn
         from app.modules.permits.models import FeeEntryIn, ParcelIn
-        from app.modules.permits.reports import LedgerConfigIn
+        from app.modules.permits.doli_ledger import LedgerConfigIn
         from app.modules.utilities.rates import UtilitySettingsIn
 
         for bad in (float("nan"), float("inf"), float("-inf")):
