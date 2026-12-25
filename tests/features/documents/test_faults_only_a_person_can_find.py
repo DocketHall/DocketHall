@@ -1,6 +1,6 @@
 """Some faults pass every automatic check, so the results must never read as a pass.
 
-The screens list these five for a person to judge (web/src/core/PersonChecks.jsx).
+The screens list these five for a person to judge (web/src/core/PersonChecks.tsx).
 """
 
 import base64
