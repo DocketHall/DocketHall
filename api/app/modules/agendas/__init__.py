@@ -39,6 +39,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "media_transcript", "media_captions_vtt", "media_captions_name", "media_captions_confirmed",
             "uploaded_packet_key", "uploaded_packet_name", "uploaded_packet_text",
             "uploaded_minutes_key", "uploaded_minutes_name", "uploaded_minutes_text",
+            "uploaded_packet_stored_at", "uploaded_minutes_stored_at",
             "scheduled_publish_at", "live_item_id", "live_board_active",
         ],
         set(),
@@ -63,7 +64,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "agenda_item_id", "position", "title", "filename",
             "content_type", "size_bytes", "sha256", "object_key",
-            "uploaded_by", "created_at", "alt_text",
+            "uploaded_by", "created_at", "alt_text", "file_stored_at",
         ],
         set(),
         True,

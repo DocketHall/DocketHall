@@ -577,6 +577,8 @@ class AccessibleVersionsTests(unittest.TestCase):
                 return False
 
             def execute(self, sql, params=None):
+                if "pdf_triage_status" in sql:
+                    return _FakeCursor([db_row(source_type="agenda_packet", source_id=12)])
                 return _FakeCursor([
                     db_row(source_type="agenda_packet", source_id=10, title="Visible Packet", status="approved", publication="alongside"),
                     db_row(source_type="agenda_packet", source_id=11, title="Hidden Draft Packet", status="approved", publication="alongside"),
@@ -589,7 +591,7 @@ class AccessibleVersionsTests(unittest.TestCase):
         resp = Response()
         with patch("app.pdf_accessibility.companions.pool", _FakePool()), patch(
             "app.pdf_accessibility.companions._is_parent_publicly_visible",
-            side_effect=lambda _conn, _st, sid: sid == 10,
+            side_effect=lambda _conn, _st, sid: sid in (10, 12),
         ):
             out = list_public_companions(resp, source_type="agenda_packet")
         self.assertEqual(
@@ -603,7 +605,10 @@ class AccessibleVersionsTests(unittest.TestCase):
                     "url": "/api/pdf/public/companions/agenda_packet/10",
                 }],
                 "updating": [],
-                "archived": [{"source_type": "agenda_packet", "source_id": 10}],
+                "archived": [{
+                    "source_type": "agenda_packet", "source_id": 12,
+                    "url": "/api/pdf/public/archive?format=html&document=agenda_packet:12",
+                }],
             },
         )
         self.assertEqual(resp.headers.get("Cache-Control"), "public, max-age=30")

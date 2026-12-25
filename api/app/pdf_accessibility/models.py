@@ -80,6 +80,7 @@ class PublicCompanionLinkOut(PublicAnswer):
 class ArchivedFileOut(PublicAnswer):
     source_type: str
     source_id: int
+    url: str
 
 
 class PublicCompanionsOut(PublicAnswer):

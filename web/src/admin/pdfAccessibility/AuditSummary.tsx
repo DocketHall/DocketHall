@@ -39,7 +39,7 @@ export default function AuditSummary({ auditSummary }: { auditSummary: AuditTota
         <strong>{auditSummary.active_needing_attention ?? 0}</strong> active files need attention &middot;{' '}
         <strong>{auditSummary.companions_approved ?? 0}</strong> web versions published &middot;{' '}
         <strong>{auditSummary.companions_stale ?? 0}</strong> out of date &middot;{' '}
-        <strong>{auditSummary.archived_exempt ?? 0}</strong> exempt (archived) &middot;{' '}
+        <strong>{auditSummary.archived_exempt ?? 0}</strong> exempt &middot;{' '}
         <strong>{auditSummary.open_requests ?? 0}</strong> open requests
       </div>
       <div

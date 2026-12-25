@@ -55,7 +55,7 @@ export default function RecordCard({ me = null, r, updatingIds }: { me?: UserPay
                 </a>
               )}
               {/* A web-only file's PDF is retired: the web page is the public document. */}
-              {!(f.web_only && f.web_page_url) && (
+              {!f.archived && !(f.web_only && f.web_page_url) && (
                 <a href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer" className="tap-link">
                   {f.web_page_url ? 'Original file' : f.filename} ({formatSize(f.size_bytes)})
                   {f.web_page_url && <span className="sr-only"> of {f.filename}</span>}
@@ -63,7 +63,10 @@ export default function RecordCard({ me = null, r, updatingIds }: { me?: UserPay
                 </a>
               )}
               {f.archived && (
-                <span className="badge neutral">Archived<span className="sr-only"> document: {f.filename}</span></span>
+                <a href={f.archive_url} target="_blank" rel="noreferrer" className="tap-link">
+                  {f.filename} in the document archive
+                  <span className="sr-only"> (opens in new tab)</span>
+                </a>
               )}
               {!f.web_page_url && updatingIds.has(f.id) && (
                 <span className="muted small-text">Accessible version being updated</span>

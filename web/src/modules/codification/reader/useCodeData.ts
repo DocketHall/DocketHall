@@ -22,7 +22,7 @@ import type { CodeChapter, SubsectionEntry, TreeSection } from '../types.js';
 
 /** The sections that have a web version, and those whose PDF is archived. */
 export function useCompanionIds() {
-  const [archivedIds, setArchivedIds] = useState(() => new Set<number>());
+  const [archivedEntries, setArchivedEntries] = useState(() => new Map<number, string>());
   const [companionIds, setCompanionIds] = useState(() => new Set<number>());
 
   useEffect(() => {
@@ -31,12 +31,12 @@ export function useCompanionIds() {
       .then((d) => {
         const ids = (list?: { source_id: number | string }[]) => new Set((list || []).map((c) => Number(c.source_id)));
         setCompanionIds(ids(d.items));
-        setArchivedIds(ids(d.archived));
+        setArchivedEntries(new Map((d.archived || []).map((c: { source_id: number | string; url: string }) => [Number(c.source_id), c.url])));
       })
       .catch(() => setCompanionIds(new Set()));
   }, []);
 
-  return { companionIds, archivedIds };
+  return { companionIds, archivedEntries };
 }
 
 /** Flatten recursive tree into lookup maps & linear Prev/Next list */

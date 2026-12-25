@@ -19,7 +19,7 @@ import React from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import { StructuredCodeBody } from '../codeHelpers.jsx';
-import ArchivedBadge from './ArchivedBadge.jsx';
+import SectionPdfLink from './SectionPdfLink.jsx';
 import { useReaderAccount } from './readerAccount.js';
 import { withChapter } from './format.js';
 import type { ChapterRef, CodeSection, CopySectionLink, OpenSection, ReadingProps } from '../types.js';
@@ -31,10 +31,7 @@ function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }: { sec: C
       <button type="button" className="btn sm" onClick={() => copySectionLink(sec.section_number)}>
         {copied ? 'Copied!' : 'Share'}
       </button>
-      <a className="btn sm" href={`/api/codification/sections/${sec.id}/pdf`} target="_blank" rel="noreferrer">
-        PDF
-      <span className="sr-only"> (opens in new tab)</span></a>
-      <ArchivedBadge sectionId={sec.id} sectionNumber={sec.section_number} />
+      <SectionPdfLink sectionId={sec.id} sectionNumber={sec.section_number} className="btn sm">PDF</SectionPdfLink>
       {hasCompanion && (
         <a className="btn sm" href={`/api/pdf/public/companions/codification/${sec.id}`} target="_blank" rel="noreferrer">
           Web page
@@ -66,9 +63,7 @@ function PdfOnlyNote({ sec, hasCompanion }: { sec: CodeSection; hasCompanion: bo
   return (
     <p className="muted">
       Full ordinance text is available in the{' '}
-      <a href={`/api/codification/sections/${sec.id}/pdf`} target="_blank" rel="noreferrer">
-        Official Section PDF
-      <span className="sr-only"> (opens in new tab)</span></a>
+      <SectionPdfLink sectionId={sec.id} sectionNumber={sec.section_number}>Official Section PDF</SectionPdfLink>
       {hasCompanion && (
         <>{' '}or the{' '}<a href={`/api/pdf/public/companions/codification/${sec.id}`} target="_blank" rel="noreferrer">web page version<span className="sr-only"> for Section {sec.section_number} (opens in new tab)</span></a></>
       )}.

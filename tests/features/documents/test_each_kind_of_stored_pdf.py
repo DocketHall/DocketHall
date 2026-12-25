@@ -171,7 +171,7 @@ def test_the_public_archive_links_to_each_kind_of_file(admin_client, anon_client
     sql("UPDATE agendas SET minutes_status = 'approved' WHERE id = %s", with_packet["id"])
     notice, section, record = make_notice(admin_client), make_section(admin_client), make_record(admin_client)
     sql("UPDATE city_notices SET is_published = TRUE, publish_at = now() - interval '1 day' WHERE id = %s", notice)
-    links = {
+    usual = {
         ("agenda_document", document): f"/api/agendas/public/{attached['id']}/documents/{document}/file",
         ("agenda_packet", with_packet["id"]): f"/api/agendas/public/{with_packet['id']}/packet.pdf",
         ("agenda_minutes", with_packet["id"]): f"/api/agendas/public/{with_packet['id']}/minutes.pdf",
@@ -179,11 +179,18 @@ def test_the_public_archive_links_to_each_kind_of_file(admin_client, anon_client
         ("codification", section): f"/api/codification/sections/{section}/pdf",
         ("record", record): f"/api/records/public/files/{record}/download",
     }
-    for kind, number in links:
+    for kind, number in usual:
         sql("INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exemption_type) "
             "VALUES (%s, %s, 'archived_exempt', 'archived_web')", kind, number)
     items = ok(anon_client.get("/api/pdf/public/archive?format=json"))["items"]
-    assert {(i["source_type"], i["source_id"]): i["url"] for i in items} == links
+    files = {(kind, number): f"/api/pdf/public/archive/{kind}/{number}/file" for kind, number in usual}
+    assert {(i["source_type"], i["source_id"]): i["url"] for i in items} == files
+    for (kind, number), address in usual.items():
+        moved = anon_client.get(address, follow_redirects=False)
+        entry = f"/api/pdf/public/archive?format=html&document={kind}:{number}"
+        assert (moved.status_code, moved.headers["location"]) == (303, entry), kind
+        assert files[kind, number] in anon_client.get(entry).text
+        assert anon_client.get(files[kind, number]).content.startswith(b"%PDF-")
 
 
 def test_an_unknown_kind_is_refused(admin_client):

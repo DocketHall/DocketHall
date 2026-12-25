@@ -98,13 +98,13 @@ describe('public record files', () => {
   const file = (id, extra) => ({ id, filename: `file${id}.pdf`, size_bytes: 10, web_page_url: '', web_only: false, archived: false, ...extra });
   const page = (id) => `/api/pdf/public/companions/record/${id}?format=html`;
 
-  it('puts the web page first, hides a retired PDF and labels archived and updating files', async () => {
+  it('puts the web page first, hides a retired PDF and sends archived files to the archive and marks updating ones', async () => {
     stubFetch({
       '/api/records/public': [{
         id: 1,
         category: 'Policy',
         title: 'Policy',
-        files: [file(1, { web_page_url: page(1) }), file(2, { web_page_url: page(2), web_only: true }), file(3, { archived: true }), file(4)],
+        files: [file(1, { web_page_url: page(1) }), file(2, { web_page_url: page(2), web_only: true }), file(3, { archived: true, archive_url: '/entry-3' }), file(4)],
       }],
       '/api/pdf/public/companions': { items: [], updating: [{ source_type: 'record', source_id: 4 }] },
     });
@@ -115,7 +115,7 @@ describe('public record files', () => {
     expect(hrefs).toContain(page(2));
     expect(screen.getByRole('link', { name: /^Read file1 as a web page/ })).toHaveAttribute('href', page(1));
     expect(hrefs).not.toContain('/api/records/public/files/2/download');
-    expect(screen.getByText('Archived')).toHaveTextContent('file3.pdf');
+    expect(screen.getByRole('link', { name: /file3\.pdf in the document archive/ })).toHaveAttribute('href', '/entry-3');
     expect(screen.getByRole('link', { name: 'Document archive' })).toHaveAttribute('href', '/api/pdf/public/archive?format=html');
   });
 });

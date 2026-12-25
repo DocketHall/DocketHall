@@ -81,4 +81,36 @@ MIGRATIONS = (
         "0005", "why_a_file_was_declined",
         "ALTER TABLE council_submission_documents ADD COLUMN review_note TEXT NOT NULL DEFAULT ''",
     ),
+    # When the file there now was stored (pdf_accessibility/exemptions.py). A file uploaded before this was recorded
+    # was stored no later than the last change to its meeting.
+    Migration("0006", "when_files_were_stored", """
+        ALTER TABLE agenda_documents ADD COLUMN file_stored_at TIMESTAMPTZ;
+        CREATE FUNCTION agenda_documents_file_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            NEW.file_stored_at := now();
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER agenda_documents_file_stored_at BEFORE UPDATE OF object_key ON agenda_documents
+            FOR EACH ROW WHEN (NEW.object_key IS DISTINCT FROM OLD.object_key) EXECUTE FUNCTION agenda_documents_file_stored_at();
+
+        ALTER TABLE agendas ADD COLUMN uploaded_packet_stored_at TIMESTAMPTZ;
+        UPDATE agendas SET uploaded_packet_stored_at = updated_at WHERE uploaded_packet_key <> '';
+        CREATE FUNCTION agendas_uploaded_packet_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            NEW.uploaded_packet_stored_at := now();
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER agendas_uploaded_packet_stored_at BEFORE UPDATE OF uploaded_packet_key ON agendas
+            FOR EACH ROW WHEN (NEW.uploaded_packet_key IS DISTINCT FROM OLD.uploaded_packet_key) EXECUTE FUNCTION agendas_uploaded_packet_stored_at();
+
+        ALTER TABLE agendas ADD COLUMN uploaded_minutes_stored_at TIMESTAMPTZ;
+        UPDATE agendas SET uploaded_minutes_stored_at = updated_at WHERE uploaded_minutes_key <> '';
+        CREATE FUNCTION agendas_uploaded_minutes_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            NEW.uploaded_minutes_stored_at := now();
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER agendas_uploaded_minutes_stored_at BEFORE UPDATE OF uploaded_minutes_key ON agendas
+            FOR EACH ROW WHEN (NEW.uploaded_minutes_key IS DISTINCT FROM OLD.uploaded_minutes_key) EXECUTE FUNCTION agendas_uploaded_minutes_stored_at();
+    """),
 )

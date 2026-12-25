@@ -37,7 +37,7 @@ from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.roles import has_permission
 from ..auth.sessions import require_permission
-from ..civic_time import city_timezone, city_today, is_business_day
+from ..civic_time import city_timezone, is_business_day
 from ..db import pool
 from ..email_addresses import validate_optional_email
 from ..field_errors import field_error
@@ -46,7 +46,6 @@ from ..notification_items import snippet
 from .status import (
     DEFAULT_COMPLIANCE_DATE,
     _CONTACT_KEYS,
-    compliance_date,
     contact_line,
     get_accessibility_contact,
     mark_companion_stale_if_changed,  # noqa: F401
@@ -59,10 +58,11 @@ from .remediate import (
     is_key_in_current_tenant,
     original_bytes,
     repaired_from,
-    resolve_single_target,
     source_gaps,
     stored_pdf_kind,
 )
+from . import exemptions
+from .exemptions import is_public_document as _is_parent_publicly_visible
 from .request_emails import is_reachable, send_receipt, send_result, tell_staff
 from .safe_html import TAG_STRIP_RE, html_to_plain_text, sanitize_accessible_html
 from .web_versions import (
@@ -74,19 +74,17 @@ from .web_versions import (
     scrollable_tables,
 )
 from ..storage import document_bucket
-from .. import registry
 from ..pdf import check as pdf_check
 from ..pdf.access import require_document_staff, require_pdf_tools
 from . import remediate as pdf_remediate
 from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance, problem_in_words
 from .models import (
     AccessibilityContactOut,
-    ArchiveOut,
     PublicCompanionOut,
     PublicCompanionsOut,
     RemediationRequestReceiptOut,
 )
-from ..registry import find_stored_pdf_kind, is_public_card_enabled, stored_pdf_kinds
+from ..registry import find_stored_pdf_kind, stored_pdf_kinds
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
@@ -97,12 +95,6 @@ _VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
 _VALID_POLICIES = ("advisory", "strict")
 _MAX_HTML_BYTES = 1024 * 1024  # 1 MiB per companion
 _VALID_PUBLICATIONS = ("alongside", "web_only")
-# What must each be confirmed before an exemption is recorded. The first two are 28 CFR 35.104
-# (archived web content), the last is 35.201 (preexisting documents). The date rule applies to both.
-_EXEMPTION_CONDITIONS: dict[str, tuple[str, ...]] = {
-    "archived_web": ("kept_for_reference", "unchanged_since_archiving"),
-    "preexisting_document": ("posted_before_compliance_date", "not_in_current_use"),
-}
 _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY = 3
 _REQUIRED_CHECKLIST_KEYS = (
     "numbers_dates_checked",
@@ -318,18 +310,21 @@ def web_only_url(conn: Conn, source_type: str, source_id: int) -> str:
 
 
 def with_web_version(conn: Conn, source_type: str, source_ids: list[int]) -> set[int]:
-    """Which of these files have an approved web version."""
+    """Which of these files have an approved web version to link from the usual pages."""
     rows = conn.execute(
         "SELECT source_id FROM accessible_html_companions "
         "WHERE source_type = %s AND status = 'approved' AND source_id = ANY(%s)",
         (source_type, source_ids),
     ).fetchall()
-    return {r["source_id"] for r in rows}
+    found = {r["source_id"] for r in rows}
+    return found - exemptions.archived_ids(conn, source_type, source_ids)
 
 
 def public_file_states(conn: Conn, source_type: str, source_ids: list[int]) -> dict[int, dict[str, Any]]:
-    """For public lists: which files have a web version, are web-only, or are archived."""
-    out: dict[int, dict[str, Any]] = {sid: {"web_page_url": "", "web_only": False, "archived": False} for sid in source_ids}
+    """For public lists: which files have a web version or are web-only, and which are found only in the archive."""
+    out: dict[int, dict[str, Any]] = {
+        sid: {"web_page_url": "", "web_only": False, "archived": False, "archive_url": ""} for sid in source_ids
+    }
     if not source_ids:
         return out
     for r in conn.execute(
@@ -340,12 +335,9 @@ def public_file_states(conn: Conn, source_type: str, source_ids: list[int]) -> d
         sid, publication = r["source_id"], r["publication"]
         out[sid]["web_page_url"] = f"/api/pdf/public/companions/{source_type}/{sid}?format=html"
         out[sid]["web_only"] = publication == "web_only" and _can_be_web_only(source_type)
-    for r in conn.execute(
-        "SELECT source_id FROM pdf_triage_status WHERE source_type = %s AND source_id = ANY(%s) "
-        "AND triage_status = 'archived_exempt' AND exemption_type <> ''",
-        (source_type, source_ids),
-    ).fetchall():
-        out[r["source_id"]]["archived"] = True
+    for sid in exemptions.archived_ids(conn, source_type, source_ids):
+        out[sid] = {"web_page_url": "", "web_only": False, "archived": True,
+                    "archive_url": exemptions.entry_url(source_type, sid)}
     return out
 
 
@@ -687,10 +679,6 @@ def unpublish_companion(source_type: str, source_id: int, user: dict = Depends(r
     return view
 
 
-def _long_date(day: date) -> str:
-    return f"{day:%B} {day.day}, {day.year}"
-
-
 class TriageUpdateIn(BaseModel):
     triage_status: str = Field(..., max_length=32)
     exempt_reason: str = Field("", max_length=500)
@@ -716,39 +704,15 @@ def upsert_pdf_triage(
     reason = (body.exempt_reason or "").strip()
     if triage_status == "archived_exempt" and len(reason) < 8:
         raise field_error("Give a reason of at least 8 characters.", "exempt_reason")
-    exemption_type, document_date, confirmed, source_hash = "", None, {}, ""
+    confirmed: dict[str, bool] = {}
+    exemption_type, document_date, source_hash = "", None, ""
     if triage_status != "archived_exempt":
         reason = ""
     else:
         exemption_type = body.exemption_type.strip().lower()
-        if exemption_type not in _EXEMPTION_CONDITIONS:
-            raise field_error("Choose which exemption applies.", "exemption_type")
-        try:
-            document_date = date.fromisoformat(body.document_date.strip())
-        except ValueError as exc:
-            raise field_error("Enter the date the document was created.", "document_date") from exc
         with pool.connection() as conn:
-            limit = compliance_date(conn)
-            today = city_today(conn)
-            added_at = stored_pdf_kind(st).stored_in.added_at(conn, source_id)
-            added_on = added_at.astimezone(city_timezone(conn)).date() if added_at else None
-        if document_date >= limit or document_date > today:
-            raise field_error(
-                f"Only a document created before the compliance date ({_long_date(limit)}) can be exempt. The date cannot be in the future.",
-                "document_date",
-            )
-        if added_on and added_on >= limit:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"This file was added here on {_long_date(added_on)}. Only a file posted before the compliance date "
-                    f"({_long_date(limit)}) can be exempt."
-                ),
-            )
-        missing = [k for k in _EXEMPTION_CONDITIONS[exemption_type] if not body.conditions.get(k)]
-        if missing:
-            raise field_error("Confirm every condition. If one is not true, the document is not exempt.", *missing)
-        confirmed = {k: True for k in _EXEMPTION_CONDITIONS[exemption_type]}
+            document_date, confirmed = exemptions.checked(
+                conn, st, source_id, exemption_type, body.document_date, body.conditions)
         _, source_hash = _current_source(st, source_id)
     with pool.connection() as conn:
         if not _stored_source_key(conn, st, source_id, lock=True):
@@ -1149,18 +1113,6 @@ def delete_companion(
     return {"deleted": True, "source_type": st, "source_id": source_id}
 
 
-def _is_parent_publicly_visible(conn: Conn, source_type: str, source_id: int) -> bool:
-    """Fail-closed check ensuring the source PDF record is currently publicly visible."""
-
-    found = find_stored_pdf_kind(source_type)
-    if not found:
-        return False
-    module_id, kind = found
-    if not registry.is_module_enabled(module_id) or not is_public_card_enabled(kind.public_card):
-        return False
-    return kind.is_public(conn, source_id)
-
-
 _OUTER_ARTICLE_RE = re.compile(r"^\s*<article[^>]*>(.*)</article>\s*$", re.I | re.S)
 _LEADING_H1_RE = re.compile(r"^\s*<h1[^>]*>(.*?)</h1>\s*", re.I | re.S)
 _BR_SPLIT_RE = re.compile(r"<br\s*/?>", re.I)
@@ -1405,73 +1357,12 @@ def _plain_public_page(title: str, body_html: str, language: str = "en-US") -> H
     )
 
 
-@router.get("/public/archive", response_model=ArchiveOut, response_model_exclude_unset=True)
-def public_document_archive(
-    request: Request, response: Response, output_format: str = Query("", alias="format", max_length=16),
-    limit: Limit = PAGE_SIZE, offset: Offset = 0,
-):
-    """Exempt documents, listed in one place clearly marked as an archive."""
-
-    items: list[dict[str, Any]] = []
-    with pool.connection() as conn:
-        contact = get_accessibility_contact(conn)
-        rows = conn.execute(
-            "SELECT source_type, source_id, exemption_type, document_date FROM pdf_triage_status "
-            "WHERE triage_status = 'archived_exempt' AND exemption_type <> '' "
-            "ORDER BY document_date DESC NULLS LAST, source_type, source_id"
-        ).fetchall()
-        for r in rows:
-            st, sid = r["source_type"], r["source_id"]
-            kind, made = r["exemption_type"], r["document_date"]
-            if not _is_parent_publicly_visible(conn, st, int(sid)):
-                continue
-            try:
-                target = resolve_single_target(conn, st, int(sid))
-            except HTTPException:
-                continue
-            items.append({
-                "source_type": st,
-                "source_id": int(sid),
-                "title": target["default_title"],
-                "document_date": made.isoformat() if made else "",
-                "exemption_type": kind,
-                "label": "Archived document. It may not work with assistive technology.",
-                "url": web_only_url(conn, st, int(sid)) or stored_pdf_kind(st).public_url(conn, int(sid)),
-            })
-    # Paged after the visibility check, so every page but the last is full.
-    items = cut_page(response, items[offset:offset + limit + 1], limit, offset)
-    accept = (request.headers.get("accept") or "").lower()
-    if output_format.lower() == "html" or (output_format.lower() != "json" and "text/html" in accept):
-        entries = "".join(
-            f'<li><a href="{html.escape(i["url"], quote=True)}">{html.escape(i["title"])}</a> '
-            f'({html.escape(i["document_date"])}). {html.escape(i["label"])} '
-            f'<a href="{html.escape(_request_link(i["title"], i["url"], i["source_type"], i["source_id"]), quote=True)}">'
-            f'Request an accessible version of {html.escape(i["title"])}</a></li>'
-            for i in items
-        )
-        listing = f"<ul>{entries}</ul>" if entries else "<p>There are no archived documents.</p>"
-        if response.headers["X-Has-More"] == "true":
-            listing += f'<p><a href="?format=html&amp;offset={offset + limit}&amp;limit={limit}">More archived documents</a></p>'
-        how_to_ask = "use the request link beside it"
-        if is_reachable(contact):
-            how_to_ask += f", or contact {html.escape(contact_line(contact))}"
-        page = _plain_public_page(
-            "Document archive",
-            "<p>These older documents are kept only for reference and have not been made accessible. "
-            f"To get one in a form you can use, {how_to_ask}.</p>{listing}"
-            '<p><a href="/">Back to the city portal</a></p>',
-        )
-        page.headers.update({k: v for k, v in response.headers.items() if k.startswith("x-")})
-        return page
-    return {"items": items, "contact": contact}
-
-
 @router.get("/public/companions", response_model=PublicCompanionsOut, response_model_exclude_unset=True)
 def list_public_companions(
     response: Response,
     source_type: str = Query("", max_length=200),
 ):
-    """The approved web versions residents may open, those being updated, and archived files, for the links on public pages."""
+    """The web versions residents may open, those being updated, and the files found only in the archive, for public pages."""
     requested_types: list[str] = []
     if source_type.strip():
         for raw in source_type.split(","):
@@ -1499,12 +1390,24 @@ def list_public_companions(
                 "WHERE status = 'approved' OR (status = 'stale' AND published_at IS NOT NULL) "
                 "ORDER BY source_type, source_id"
             ).fetchall()
+        archived = [
+            {"source_type": r["source_type"], "source_id": int(r["source_id"]),
+             "url": exemptions.entry_url(r["source_type"], int(r["source_id"]))}
+            for r in conn.execute(
+                "SELECT source_type, source_id FROM pdf_triage_status "
+                "WHERE triage_status = 'archived_exempt' AND exemption_type = 'archived_web' "
+                "AND (%(all)s OR source_type = ANY(%(types)s)) ORDER BY source_type, source_id",
+                {"all": not requested_types, "types": requested_types},
+            ).fetchall()
+            if _is_parent_publicly_visible(conn, r["source_type"], int(r["source_id"]))
+        ]
+        only_in_archive = {(a["source_type"], a["source_id"]) for a in archived}
         visible_items: list[dict[str, Any]] = []
         updating: list[dict[str, Any]] = []
         for r in rows:
             st, sid, title = r["source_type"], r["source_id"], r["title"]
             status, publication = r["status"], r["publication"]
-            if _is_parent_publicly_visible(conn, st, int(sid)):
+            if (st, int(sid)) not in only_in_archive and _is_parent_publicly_visible(conn, st, int(sid)):
                 item = {
                     "source_type": st,
                     "source_id": int(sid),
@@ -1515,17 +1418,6 @@ def list_public_companions(
                     visible_items.append({**item, "web_only": publication == "web_only" and _can_be_web_only(st)})
                 else:
                     updating.append({**item, "message": "Accessible version being updated"})
-        archived = [
-            {"source_type": r["source_type"], "source_id": int(r["source_id"])}
-            for r in conn.execute(
-                "SELECT source_type, source_id FROM pdf_triage_status "
-                "WHERE triage_status = 'archived_exempt' AND exemption_type <> '' AND (%(all)s OR source_type = ANY(%(types)s)) "
-                "ORDER BY source_type, source_id",
-                {"all": not requested_types, "types": requested_types},
-            ).fetchall()
-            if _is_parent_publicly_visible(conn, r["source_type"], int(r["source_id"]))
-        ]
-
     response.headers["Cache-Control"] = "public, max-age=30"
     response.headers["Vary"] = "Host"
     return {"items": visible_items, "updating": updating, "archived": archived}
@@ -1552,7 +1444,7 @@ def get_public_companion(
             (st, source_id),
         ).fetchone()
         triage_row = conn.execute(
-            "SELECT triage_status, exempt_reason FROM pdf_triage_status WHERE source_type = %s AND source_id = %s",
+            "SELECT triage_status, exemption_type FROM pdf_triage_status WHERE source_type = %s AND source_id = %s",
             (st, source_id),
         ).fetchone()
         contact = get_accessibility_contact(conn)
@@ -1574,7 +1466,9 @@ def get_public_companion(
             f"<p>The document changed, so its accessible version is being checked again.</p><p>If you need it now, {now}.</p>",
             language=row["language"],
         )
-    is_archived_exempt = bool(triage_row and triage_row["triage_status"] == "archived_exempt")
+    is_archived_exempt = bool(
+        triage_row and triage_row["triage_status"] == "archived_exempt" and triage_row["exemption_type"] == "archived_web"
+    )
     payload = {
         "source_type": st,
         "source_id": source_id,

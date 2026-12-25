@@ -66,10 +66,17 @@ Permit documents, property surveys, contractor documents and records-request res
 
 ### Sort files
 
-1. Under **Triage**, choose **Active**, **Archive candidate** or **Exempt (archived)**, and then select **Save**.
+1. Under **Triage**, choose **Active**, **Archive candidate** or **Exempt**, and then select **Save**. **Exempt** asks which exemption applies, as described below.
 2. To change several files, select their checkboxes, then **Set to Archive candidate** or **Set to Active**.
 
-An exemption needs the document's date, every condition and a reason. The document must be older than the compliance date, and the file must have been added here before that date.
+### Exempt a file
+
+An exemption needs a date, every condition and a reason. The date must be before the compliance date. Under **Which exemption applies**, choose one:
+
+- **Archived web content**: an old document, or a scan of old paper, that you keep only for reference, research or recordkeeping. Enter the date of the document, or of the paper it is a scan of. A scan you make today can qualify. The public finds the file only in the **Document archive**, under "Archived documents". Agendas, notices, the city code and records link to it there, and its usual address leads there too.
+- **Preexisting document, not in current use**: a file posted here before the compliance date. Once a file is replaced or changed on or after that date, it cannot get this exemption. The file stays where it is, and the **Document archive** also lists it, under "Older documents posted before the compliance date".
+
+A section of the current city code cannot get either exemption, because it is law in use. Repealed text can. The title of a repealed section says so, for example "Dog licenses (repealed)". If the title changes so that it no longer says so, the exemption is removed.
 
 ### Other tasks
 
@@ -88,7 +95,7 @@ The tests cover DocketHall itself and, in part, the PDF files it makes, which su
 
 ## What happens next
 
-Under the strict publishing rule, a PDF, Word, Excel or PowerPoint file that fails the checks is refused when it is added to a meeting packet, a city notice, the city code or public records. An administrator can accept most such files by giving a reason. Other uploads are not refused for accessibility, and files already stored stay as they are. Exempt files show an **Archived** label to residents.
+Under the strict publishing rule, a PDF, Word, Excel or PowerPoint file that fails the checks is refused when it is added to a meeting packet, a city notice, the city code or public records. An administrator can accept most such files by giving a reason. Other uploads are not refused for accessibility, and files already stored stay as they are. Residents can ask for an accessible version of any file in the **Document archive**.
 
 ## How to undo it
 

@@ -58,6 +58,7 @@ ALWAYS_OPEN = """
     POST /api/payments/webhook
     GET /api/pdf/public/accessibility-contact
     GET /api/pdf/public/archive
+    GET /api/pdf/public/archive/{source_type}/{source_id}/file
     GET /api/pdf/public/companions
     GET /api/pdf/public/companions/{source_type}/{source_id}
     POST /api/pdf/public/remediation-requests

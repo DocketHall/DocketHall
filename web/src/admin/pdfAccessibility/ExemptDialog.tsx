@@ -48,9 +48,11 @@ export default function ExemptDialog({
   exemptModal, setExemptModal, exemptError, exemptReason, setExemptReason, exemption, setExemption, saveExemption, triageBusyKey, complianceDate,
 }: AuditView) {
   const close = () => setExemptModal(null);
-  const dateHint = complianceDate
-    ? `Must be before the compliance date, ${formatDateOnly(complianceDate)}. The file must also have been added here before then.`
-    : undefined;
+  const archived = exemption.exemption_type === 'archived_web';
+  const limit = complianceDate ? `Must be before the compliance date, ${formatDateOnly(complianceDate)}.` : '';
+  const dateHint = limit && `${limit} ${archived
+    ? 'For a scan, use the date of the paper, not of the scan.'
+    : 'The file must also have been posted here before then, and not replaced on or after it.'}`;
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="pdf-exempt-title" onClose={close}>
       <div className="modal-card sm">
@@ -74,7 +76,7 @@ export default function ExemptDialog({
               <option value="preexisting_document">Preexisting document, not in current use</option>
             </select>
           </Field>
-          <Field label="Date the document was created" hint={dateHint} required>
+          <Field label={archived ? 'Date of the document (for a scan, of the original paper)' : 'Date the document was created'} hint={dateHint} required>
             <input
               name="document_date"
               type="date"
@@ -82,6 +84,11 @@ export default function ExemptDialog({
               onChange={(e) => { const { value } = e.target; setExemption((x) => ({ ...x, document_date: value })); }}
             />
           </Field>
+          <p className="muted small-text">
+            {archived
+              ? 'The public finds this file only in the document archive. Other pages link to it there.'
+              : 'The file stays where it is. The document archive also lists it as an older document.'}
+          </p>
           <Conditions exemption={exemption} setExemption={setExemption} />
           <Field label="Reason or attorney note" hint="At least 8 characters. For example: historical report kept unchanged for reference." required>
             <textarea name="exempt_reason" rows={3} value={exemptReason} onChange={(e) => setExemptReason(e.target.value)} />
