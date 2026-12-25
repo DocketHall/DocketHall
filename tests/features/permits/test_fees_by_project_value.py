@@ -1,0 +1,196 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""A permit type priced by project value bills on applying what the staff calculator would."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from app.modules.permits.models import validate_estimate
+from tests.support.payments import ok, sql, uid
+
+URL = "/api/permits"
+VALUES = json.loads((Path(__file__).parents[2] / "fixtures/project_values.json").read_text())
+# $69.25 for the first $2,000, then $14 for each further $1,000: $153.25 for $8,000.
+BRACKETS = [{"max_valuation": None, "base_fee": 69.25, "excess_over": 2000, "rate_per_unit": 14, "unit_size": 1000, "round_up_fraction": True}]
+BY_VALUE_TEXT = "Valuation-based: see the fee schedule"
+
+
+@pytest.fixture(autouse=True)
+def brackets():
+    sql("INSERT INTO permit_portal_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+    sql("UPDATE permit_portal_settings SET valuation_brackets = %s::jsonb WHERE id = 1", json.dumps(BRACKETS))
+
+
+def choice(admin, *, use=None, **kind):
+    tag = uid()
+    kind = ok(admin.post(f"{URL}/admin/types", json={
+        "name": f"Type {tag}", "pricing_mode": "valuation", "base_fee_cents": 2950, "state_surcharge_cents": 100, **kind}), 201)
+    use = ok(admin.post(f"{URL}/admin/uses", json={
+        "permit_type_id": kind["id"], "name": f"Use {tag}", "fee_amount": BY_VALUE_TEXT, "requires_plans": True, **(use or {})}), 201)
+    return {"permit_type_id": kind["id"], "permit_use_id": use["id"]}
+
+
+def application(chosen, **over):
+    return {**chosen, "applicant_name": "Alex Applicant", "property_address": "1 Main St", "accepted_terms": True,
+            "estimated_value": "$8,000", **over}
+
+
+def apply(client, chosen, **over):
+    return ok(client.post(URL, json=application(chosen, **over)), 201)
+
+
+def fee_lines(permit):
+    return sorted((e["description"], e["amount_cents"]) for e in permit["fee_entries"] if e["entry_type"] == "fee")
+
+
+def seen(admin, permit):
+    return ok(admin.get(f"{URL}/{permit['id']}"))
+
+
+def edit(admin, permit, **body):
+    return ok(admin.patch(f"{URL}/{permit['id']}", json=body))
+
+
+BILL = [("Calculated Permit Fee (Valuation $8,000)", 15325), ("Plan Review Fee (65%)", 9961), ("State Building Permit Surcharge", 100)]
+
+
+def test_the_bill_is_the_calculators(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    assert fee_lines(permit) == BILL
+    assert (permit["fee_amount"], permit["payment_status"], permit["fee_summary"]["balance_due_cents"]) == ("$253.86", "unpaid", 25386)
+    quote = ok(admin_client.post(f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000}))
+    assert (quote["base_fee_dollars"], quote["plan_review_fee_dollars"]) == (153.25, 99.61)
+    again = ok(admin_client.post(f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000, "add_to_ledger": True}))
+    assert fee_lines(again) == BILL
+
+
+def test_work_that_needs_no_plans_pays_no_plan_review(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client, use={"requires_plans": False}))
+    assert fee_lines(permit) == [("Calculated Permit Fee (Valuation $8,000)", 15325), ("State Building Permit Surcharge", 100)]
+
+
+def test_a_type_with_no_surcharge_adds_none(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client, state_surcharge_cents=0))
+    assert fee_lines(permit) == BILL[:2]
+
+
+def test_a_draft_is_billed_when_it_is_sent(admin_client, applicant_client):
+    draft = apply(applicant_client, choice(admin_client), save_as_draft=True)
+    assert draft["fee_entries"] == []
+    assert fee_lines(ok(applicant_client.post(f"{URL}/{draft['id']}/submit"))) == BILL
+
+
+@pytest.mark.parametrize(("use", "fee", "billed"), [
+    ({"upfront_fee_cents": 500}, "$6.00", 600),
+    ({"upfront_fee_cents": 0}, "$0.00", 0),
+    ({"fee_amount": "$40.00"}, "$40.00", 0),
+])
+def test_a_use_with_its_own_amount_is_not_priced_by_value(admin_client, applicant_client, use, fee, billed):
+    permit = apply(applicant_client, choice(admin_client, use=use))
+    assert not any(d.startswith("Calculated") for d, _ in fee_lines(permit))
+    assert (permit["fee_amount"], sum(c for _, c in fee_lines(permit))) == (fee, billed)
+
+
+def test_only_this_pricing_mode_prices_by_value(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client, pricing_mode="quote_required"))
+    assert (permit["fee_entries"], permit["fee_amount"]) == ([], "")
+
+
+def test_the_value_is_required(admin_client, applicant_client):
+    res = applicant_client.post(URL, json=application(choice(admin_client), estimated_value=""))
+    assert res.status_code == 400 and res.json()["detail"][0]["loc"] == ["body", "estimated_value"], res.text
+
+
+@pytest.mark.parametrize("value", ["0", "about 8 thousand"])
+def test_a_draft_saved_with_no_usable_value_is_left_for_staff_to_quote(admin_client, applicant_client, value):
+    draft = apply(applicant_client, choice(admin_client), save_as_draft=True)
+    sql("UPDATE permits SET estimated_value = %s WHERE id = %s", value, draft["id"])
+    permit = ok(applicant_client.post(f"{URL}/{draft['id']}/submit"))
+    assert (permit["fee_entries"], permit["fee_amount"]) == ([], "")
+
+
+@pytest.mark.parametrize("case", VALUES, ids=lambda c: c["text"] or "empty")
+def test_the_values_the_form_accepts(case):
+    """The web form reads the same cases."""
+    if case["ok"]:
+        assert validate_estimate(case["text"]) == case["text"].strip()
+    else:
+        with pytest.raises(ValueError):
+            validate_estimate(case["text"])
+
+
+@pytest.mark.parametrize("status", ["submitted", "under_review", "needs_info"])
+def test_correcting_the_value_bills_it_again(admin_client, applicant_client, status):
+    permit = apply(applicant_client, choice(admin_client))
+    sql("UPDATE permits SET status = %s WHERE id = %s", status, permit["id"])
+    changed = edit(admin_client, permit, estimated_value="$3,000")
+    assert fee_lines(changed) == [
+        ("Calculated Permit Fee (Valuation $3,000)", 8325), ("Plan Review Fee (65%)", 5411), ("State Building Permit Surcharge", 100)]
+    assert changed["fee_amount"] == "$137.36"
+
+
+def test_the_applicants_own_correction_bills_it_again(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    sql("UPDATE permits SET status = 'needs_info' WHERE id = %s", permit["id"])
+    changed = ok(applicant_client.patch(f"{URL}/{permit['id']}/draft", json={"estimated_value": "$3,000"}))
+    assert changed["fee_amount"] == "$137.36"
+
+
+def test_saving_the_same_value_changes_no_fee(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    edit(admin_client, permit, estimated_value="$8,000", applicant_name="Sam")
+    sql("UPDATE permits SET status = 'needs_info' WHERE id = %s", permit["id"])
+    changed = ok(applicant_client.patch(f"{URL}/{permit['id']}/draft", json={"estimated_value": " $8,000 "}))
+    assert "Fees Replaced" not in [a["action"] for a in seen(admin_client, changed)["activity_log"]]
+
+
+def _approved(admin, permit):
+    sql("UPDATE permits SET status = 'approved' WHERE id = %s", permit["id"])
+
+
+def _adjusted(admin, permit):
+    edit(admin, permit, fee_amount="$100.00")
+
+
+def _waiver(admin, permit):
+    ok(admin.post(f"{URL}/{permit['id']}/fees", json={"entry_type": "waiver", "description": "Hardship", "amount_dollars": 10}), 201)
+
+
+def _waived_line(admin, permit):
+    line = next(e for e in seen(admin, permit)["fee_entries"] if e["description"].startswith("Plan Review"))
+    ok(admin.patch(f"{URL}/{permit['id']}/fees/{line['id']}", json={"status": "waived"}))
+
+
+def _no_longer_by_value(admin, permit):
+    sql("UPDATE permit_types SET pricing_mode = 'quote_required' WHERE id = %s", permit["permit_type_id"])
+
+
+def _never_calculated(admin, permit):
+    sql("DELETE FROM permit_fee_entries WHERE permit_id = %s AND description LIKE 'Calculated%%'", permit["id"])
+
+
+@pytest.mark.parametrize("settled", [_approved, _adjusted, _waiver, _waived_line, _no_longer_by_value, _never_calculated])
+def test_a_settled_fee_is_not_worked_out_again(admin_client, applicant_client, settled):
+    chosen = choice(admin_client, use={"requires_plans": True})
+    permit = apply(applicant_client, chosen)
+    other = apply(applicant_client, chosen, property_address="2 Main St")
+    settled(admin_client, permit)
+    before = fee_lines(seen(admin_client, permit))
+    assert fee_lines(edit(admin_client, permit, estimated_value="$3,000")) == before
+    assert fee_lines(seen(admin_client, other)) == BILL

@@ -77,6 +77,37 @@ describe('choosing and submitting', () => {
     expect(screen.getByLabelText('Permit Application / Use (required)')).toHaveValue('12');
   });
 
+  it('refuses a project value in words at its field, before the answers are read back', async () => {
+    serve({ 'GET /api/permits/catalog': { ...catalog, types: [{ id: 1, name: 'Building', pricing_mode: 'valuation' }] } });
+    render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={vi.fn()} />);
+    await screen.findByRole('option', { name: 'Building' });
+    const value = screen.getByRole('textbox', { name: /Estimated/ });
+    expect(value).toBeRequired();
+    fireEvent.change(value, { target: { value: 'about 8 thousand' } });
+    expect(screen.queryByText(/Enter one amount/)).toBeNull();
+    fireEvent.blur(value);
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter one amount, such as $15,000, or leave it empty');
+    expect(value).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.submit(document.querySelector('form'));
+    expect(screen.queryByRole('heading', { name: 'Check Your Answers' })).toBeNull();
+    fireEvent.change(value, { target: { value: '$8,000' } });
+    expect(value).not.toHaveAttribute('aria-invalid');
+    fireEvent.submit(document.querySelector('form'));
+    expect(screen.getByRole('heading', { name: 'Check Your Answers' })).toBeInTheDocument();
+  });
+
+  it('does not call the documents step done while a required document is missing', async () => {
+    serve({ 'GET /api/permits/catalog': { ...catalog, uses: [{ ...catalog.uses[0], requires_plans: true }] } });
+    const { container } = render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={vi.fn()} />);
+    await screen.findByRole('option', { name: 'Building' });
+    fireEvent.click(container.querySelector('input[name=accepted_terms]'));
+    const step = () => within(screen.getByRole('list', { name: 'Application progress' })).getByText(/Documents & Certification/);
+    expect(step()).toHaveTextContent('Documents missing');
+    expect(step()).not.toHaveTextContent('Done');
+    fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'plan.pdf')] } });
+    expect(step()).not.toHaveTextContent('Documents missing');
+  });
+
   it('shows the fee that will be charged', async () => {
     serve({ 'GET /api/permits/catalog': catalog });
     render(<PermitApplyPage initialTypeId={1} onNavigate={vi.fn()} />);

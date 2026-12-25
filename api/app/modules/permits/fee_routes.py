@@ -29,11 +29,14 @@ from ...field_errors import field_error
 from ...money import exact, round_dollars
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
 from .fees import (
-    QUOTED_FEE_DESCRIPTION,
+    PLAN_REVIEW_PCT,
+    add_calculated_fees,
     compute_permit_ledger_cents,
     compute_valuation_fee,
     ensure_quoted_fee_entry,
     owed_on_fee_line,
+    plan_review_share,
+    remove_superseded_fees,
     reopen_paid_fees,
     sync_permit_fee_totals,
 )
@@ -482,31 +485,8 @@ class FeeCalculateIn(BaseModel):
     valuation_dollars: float = Field(default=0.0, ge=0.0, le=1_000_000_000.0, allow_inf_nan=False)
     square_feet: float = Field(default=0.0, ge=0.0, le=100_000_000.0, allow_inf_nan=False)
     rate_per_sqft: float = Field(default=0.25, ge=0.0, le=100_000.0, allow_inf_nan=False)
-    plan_review_pct: float = Field(default=65.0, ge=0.0, le=1000.0, allow_inf_nan=False)
+    plan_review_pct: float = Field(default=PLAN_REVIEW_PCT, ge=0.0, le=1000.0, allow_inf_nan=False)
     add_to_ledger: bool = False
-
-
-def _remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
-    """Remove the fee lines a new calculation stands in for: the upfront base fee and earlier calculations.
-
-    Waived lines, the state surcharge, and fees staff entered by hand are kept. Money already received
-    stays in the ledger as payments, so only the difference is billed.
-    """
-    removed = conn.execute(
-        "DELETE FROM permit_fee_entries e USING permits p "
-        "WHERE p.id = e.permit_id AND p.id = %s AND e.entry_type = 'fee' AND e.status <> 'waived' AND ("
-        " (e.category = 'base_permit' AND (e.description = p.permit_type_name || ' Base Fee' OR e.description = %s))"
-        " OR e.description LIKE 'Calculated Permit Fee (%%' OR e.description LIKE 'Plan Review Fee (%%') "
-        "RETURNING e.description, e.amount_cents",
-        (permit_id, QUOTED_FEE_DESCRIPTION),
-    ).fetchall()
-    if not removed:
-        return
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Fees Replaced', %s, %s)",
-        (permit_id, username, "; ".join(f"{r['description']} (${r['amount_cents'] / 100:,.2f})" for r in removed)),
-    )
 
 
 @router.post("/{permit_id}/fees/calculate")
@@ -531,7 +511,7 @@ def calculate_permit_fees(
         base_fee = round_dollars(exact(sqft) * exact(max(0.01, body.rate_per_sqft)))
         basis_label = f"{sqft:,.0f} sq ft @ ${body.rate_per_sqft:.2f}/sq ft"
 
-    plan_review_fee = round_dollars(exact(base_fee) * exact(max(0.0, body.plan_review_pct)) / 100)
+    plan_review_fee = plan_review_share(base_fee, body.plan_review_pct)
     total_fee = round_dollars(base_fee + plan_review_fee)
 
     if not body.add_to_ledger:
@@ -544,18 +524,8 @@ def calculate_permit_fees(
 
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id)
-        _remove_superseded_fees(conn, permit_id, user["username"])
-        conn.execute(
-            "INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, recorded_by) "
-            "VALUES (%s, 'fee', 'base_permit', %s, %s, %s)",
-            (permit_id, f"Calculated Permit Fee ({basis_label})", int(round(base_fee * 100)), user["username"]),
-        )
-        if plan_review_fee > 0:
-            conn.execute(
-                "INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, recorded_by) "
-                "VALUES (%s, 'fee', %s, %s, %s)",
-                (permit_id, f"Plan Review Fee ({body.plan_review_pct:.0f}%)", int(round(plan_review_fee * 100)), user["username"]),
-            )
+        remove_superseded_fees(conn, permit_id, user["username"])
+        add_calculated_fees(conn, permit_id, base_fee, plan_review_fee, basis_label, body.plan_review_pct, user["username"])
         sync_permit_fee_totals(conn, permit_id)
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "

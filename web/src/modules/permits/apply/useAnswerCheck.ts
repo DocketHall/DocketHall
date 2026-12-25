@@ -19,13 +19,15 @@ import { useLayoutEffect, useRef } from 'react';
 import { validationError } from '../../../core/http.js';
 import { focusElement } from '../../../core/useViewFocus.js';
 import { sectionId } from './ApplicationSection.jsx';
+import { projectValueProblem } from '../permitFees.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 
 /** What must be fixed before the answers are worth reading back, or null. */
 export function unfinished(
-  { typeId, useId, applicantEmail, applicantPhone }: Pick<ApplicationForm, 'typeId' | 'useId' | 'applicantEmail' | 'applicantPhone'>,
+  { typeId, useId, applicantEmail, applicantPhone, estValue }: Pick<ApplicationForm, 'typeId' | 'useId' | 'applicantEmail' | 'applicantPhone' | 'estValue'>,
   needsContact?: boolean,
 ) {
+  const value = projectValueProblem(estValue);
   const missing = [
     ...(typeId ? [] : [{ loc: ['body', 'permit_type_id'], msg: 'Choose a permit type' }]),
     ...(useId ? [] : [{ loc: ['body', 'permit_use_id'], msg: 'Choose what the permit is for' }]),
@@ -33,6 +35,7 @@ export function unfinished(
       { loc: ['body', 'applicant_email'], msg: 'Enter an email or a phone number, so the city can reply to you' },
       { loc: ['body', 'applicant_phone'], msg: '' },
     ]),
+    ...(value ? [{ loc: ['body', 'estimated_value'], msg: value }] : []),
   ];
   return missing.length ? validationError(missing) : null;
 }

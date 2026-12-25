@@ -29,7 +29,11 @@ export default function FeeCalculator({ permit, busy, setBusy, onUpdated }: {
   const [calcError, setCalcError] = useState<unknown>(null);
   const [calcVal, setCalcVal] = useState('');
   const [calcSqft, setCalcSqft] = useState('');
-  const [calcPlanPct, setCalcPlanPct] = useState('65');
+  // As on applying by project value: plan review is charged for work that needs plans.
+  const checklist = permit.document_checklist || [];
+  const [calcPlanPct, setCalcPlanPct] = useState(
+    checklist.length > 0 && !checklist.some((item) => item.name === 'Design Plans') ? '0' : '65',
+  );
   const showToast = useToast();
 
   return (

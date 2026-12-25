@@ -16,18 +16,21 @@
  */
 
 import React from 'react';
+import { projectValueProblem } from '../permitFees.js';
 import type { PortalSettings } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 
 const STEPS = ['Permit Type', 'Property & Details', 'Documents & Certification', 'Check & Submit'];
 
 /** Which steps are done and where the applicant is, in words as well as colour. */
-export function ApplySteps({ form, isAnnualLicense }: { form: ApplicationForm; isAnnualLicense: boolean }) {
-  const { typeId, useId, propertyAddress, projectDesc, acceptedTerms, checking } = form;
-  const done = checking ? [true, true, true] : [
+export function ApplySteps({ form, isAnnualLicense, documentsMissing }: {
+  form: ApplicationForm; isAnnualLicense: boolean; documentsMissing: boolean;
+}) {
+  const { typeId, useId, propertyAddress, projectDesc, estValue, acceptedTerms, checking } = form;
+  const done = checking ? [true, true, !documentsMissing] : [
     Boolean(typeId && useId),
-    Boolean((propertyAddress.trim() || isAnnualLicense) && projectDesc.trim()),
-    acceptedTerms,
+    Boolean((propertyAddress.trim() || isAnnualLicense) && projectDesc.trim() && !projectValueProblem(estValue)),
+    acceptedTerms && !documentsMissing,
   ];
   const firstOpen = done.indexOf(false);
   const current = checking ? 3 : firstOpen === -1 ? 2 : firstOpen;
@@ -42,6 +45,7 @@ export function ApplySteps({ form, isAnnualLicense }: { form: ApplicationForm; i
           {index + 1}. {step}
           {index === current && <span className="step-state">Current step</span>}
           {index !== current && done[index] && <span className="step-state">Done</span>}
+          {index === 2 && index !== current && documentsMissing && (checking || acceptedTerms) && <span className="step-state">Documents missing</span>}
         </li>
       ))}
     </ol>

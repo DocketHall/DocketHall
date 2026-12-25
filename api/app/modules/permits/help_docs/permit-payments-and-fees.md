@@ -21,7 +21,7 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 ## Steps
 
 1. Open [**Permit Review Queue**](/app/permits-review), select **Manage** and open **Fees & Escrow**.
-2. To charge from project value or floor area, fill in the calculator and select **Calculate & Add to Ledger**.
+2. To charge from project value or floor area, fill in the calculator and select **Calculate & Add to Ledger**. It replaces the fees already worked out from the value. **Plan Review %** starts at 0 when the permit asks for no plans.
 3. To add one line, choose **Entry Type**, enter a **Description** and an **Amount ($)**, add **Method** and **Ref / Check #**, and select **+ Add Fee / Entry**. The types are:
    - **Fee Assessed**: a new charge.
    - **Payment Received**: money taken at the counter or by mail.

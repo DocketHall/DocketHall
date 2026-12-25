@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import Field from '../../../core/Field.jsx';
 import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
+import { projectValueProblem } from '../permitFees.js';
 import { permitName, prerequisiteChoices } from './prerequisites.js';
 import type { PermitType } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
@@ -47,6 +48,9 @@ export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, s
     correcting, projectName, projectDesc, estValue, customData,
     setProjectName, setProjectDesc, setEstValue, setCustomData,
   } = form;
+  // Said on leaving the field, not while the amount is still being typed.
+  const [valueLeft, setValueLeft] = useState(false);
+  const valueProblem = valueLeft ? projectValueProblem(estValue) : '';
   return (
     <>
       <Field label={labels.project_description} required={isReq('project_description')}>
@@ -61,8 +65,22 @@ export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, s
         />
       </Field>
       {showValue && (
-        <Field label={labels.estimated_value} required={isReq('estimated_value')} hint="One amount in dollars. Your best estimate is fine.">
-          <input id="perm-value" name="estimated_value" inputMode="decimal" maxLength={500} placeholder="e.g. $15,000" value={estValue} onChange={(e) => setEstValue(e.target.value)} />
+        <Field
+          label={labels.estimated_value}
+          required={isReq('estimated_value')}
+          hint={valueProblem ? <span className="error-msg" role="alert">{valueProblem}</span> : 'One amount in dollars. Your best estimate is fine.'}
+        >
+          <input
+            id="perm-value"
+            name="estimated_value"
+            inputMode="decimal"
+            maxLength={500}
+            placeholder="e.g. $15,000"
+            value={estValue}
+            aria-invalid={valueProblem ? true : undefined}
+            onChange={(e) => setEstValue(e.target.value)}
+            onBlur={() => setValueLeft(true)}
+          />
         </Field>
       )}
       <Field label={`${labels.project_name} (optional, groups related permits)`}>

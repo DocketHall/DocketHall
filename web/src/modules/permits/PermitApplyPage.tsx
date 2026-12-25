@@ -38,6 +38,7 @@ import SubmitSection from './apply/SubmitSection.jsx';
 import SupportingDocuments from './apply/SupportingDocuments.jsx';
 import { applicationAnswers } from './apply/applicationAnswers.js';
 import { applicationLabels, certification } from './apply/applicationLabels.js';
+import { formMissingDocuments } from './apply/missingDocuments.js';
 import { useAnswerCheck } from './apply/useAnswerCheck.js';
 import { useApplicationFields } from './apply/useApplicationFields.js';
 import { useLoadApplication } from './apply/useLoadApplication.js';
@@ -53,10 +54,12 @@ function useSelection(catalog: { types?: CatalogType[]; uses?: CatalogUse[] }, t
     [catalog.types, typeId],
   );
   const isAnnualLicense = selectedType?.kind === 'annual_license';
-  const reqFields = useMemo(
-    () => new Set(selectedType?.required_fields || (isAnnualLicense ? [] : ['property_address'])),
-    [selectedType, isAnnualLicense],
-  );
+  const reqFields = useMemo(() => {
+    const fields = new Set(selectedType?.required_fields || (isAnnualLicense ? [] : ['property_address']));
+    // The fee of such a type is worked out from the value.
+    if (selectedType?.pricing_mode === 'valuation') fields.add('estimated_value');
+    return fields;
+  }, [selectedType, isAnnualLicense]);
   const isReq = (f: string) => reqFields.has(f);
 
   const availableUses = useMemo(
@@ -115,7 +118,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   return (
     <section ref={keepRef} id="section-permits-apply">
       {!form.checking && <ApplyIntro form={form} settings={catalog.settings} forSomeoneElse={forSomeoneElse} />}
-      <ApplySteps form={form} isAnnualLicense={isAnnualLicense} />
+      <ApplySteps form={form} isAnnualLicense={isAnnualLicense} documentsMissing={formMissingDocuments(form, selectedUse).length > 0} />
 
       <div className="permit-apply-layout">
       <div className="card flush-bottom">

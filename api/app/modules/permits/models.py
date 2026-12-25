@@ -65,7 +65,7 @@ class PermitTypeIn(BaseModel):
     required_fields: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(["property_address"]), max_length=200)
     custom_fields: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     workflow_template: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
-    pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required"] = "quote_required"
+    pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required", "valuation"] = "quote_required"
     base_fee_cents: int | None = None
     state_surcharge_cents: int = 0
     auto_issue_on_payment: bool = False
@@ -89,7 +89,7 @@ class PermitTypePatch(BaseModel):
     required_fields: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=200)
     custom_fields: list[dict[str, Any]] | None = Field(default=None, max_length=100)
     workflow_template: list[dict[str, Any]] | None = Field(default=None, max_length=50)
-    pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required"] | None = None
+    pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required", "valuation"] | None = None
     base_fee_cents: int | None = None
     state_surcharge_cents: int | None = None
     auto_issue_on_payment: bool | None = None

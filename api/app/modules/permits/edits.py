@@ -35,6 +35,7 @@ from .notices import (
     payment_request_text,
 )
 from .fees import override_assessed_fee
+from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link
 from .status_changes import notify_permit_status_change
 from .custom_fields import clean_custom_data
@@ -160,6 +161,8 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
     )
     if body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""):
         link_counter_applications(conn, permit_id=permit_id)
+    if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
+        recharge_after_value_change(conn, permit_id, user["username"])
 
 
 def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> list[str]:

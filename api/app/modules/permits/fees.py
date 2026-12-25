@@ -63,6 +63,30 @@ def compute_valuation_fee(val: float, brackets: list[dict]) -> float:
     return round_dollars(exact(chosen["base_fee"]) + units * exact(chosen["rate_per_unit"]))
 
 
+PLAN_REVIEW_PCT = 65.0
+
+
+def plan_review_share(base_fee: float, percent: float) -> float:
+    return round_dollars(exact(base_fee) * exact(max(0.0, percent)) / 100)
+
+
+def add_calculated_fees(
+    conn: Conn, permit_id: int, base_fee: float, plan_review_fee: float, basis: str, percent: float, username: str
+) -> None:
+    """The ledger lines of a calculated fee. `remove_superseded_fees` finds them by these descriptions."""
+    conn.execute(
+        "INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, recorded_by) "
+        "VALUES (%s, 'fee', 'base_permit', %s, %s, %s)",
+        (permit_id, f"Calculated Permit Fee ({basis})", int(round(base_fee * 100)), username),
+    )
+    if plan_review_fee > 0:
+        conn.execute(
+            "INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, recorded_by) "
+            "VALUES (%s, 'fee', %s, %s, %s)",
+            (permit_id, f"Plan Review Fee ({percent:.0f}%)", int(round(plan_review_fee * 100)), username),
+        )
+
+
 def permit_payment_received(conn: Conn, permit_id: int) -> bool:
     """True once any money has been recorded for the permit."""
     return bool(
@@ -268,3 +292,26 @@ def sync_permit_fee_totals(conn: Conn, permit_id: int) -> None:
             "UPDATE permits SET fee_amount = '$0.00', payment_status = 'unpaid', updated_at = now() WHERE id = %s",
             (permit_id,),
         )
+
+
+def remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
+    """Remove the fee lines a new calculation stands in for: the upfront base fee and earlier calculations.
+
+    Waived lines, the state surcharge, and fees staff entered by hand are kept. Money already received
+    stays in the ledger as payments, so only the difference is billed.
+    """
+    removed = conn.execute(
+        "DELETE FROM permit_fee_entries e USING permits p "
+        "WHERE p.id = e.permit_id AND p.id = %s AND e.entry_type = 'fee' AND e.status <> 'waived' AND ("
+        " (e.category = 'base_permit' AND (e.description = p.permit_type_name || ' Base Fee' OR e.description = %s))"
+        " OR e.description LIKE 'Calculated Permit Fee (%%' OR e.description LIKE 'Plan Review Fee (%%') "
+        "RETURNING e.description, e.amount_cents",
+        (permit_id, QUOTED_FEE_DESCRIPTION),
+    ).fetchall()
+    if not removed:
+        return
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+        "VALUES (%s, 'Fees Replaced', %s, %s)",
+        (permit_id, username, "; ".join(f"{r['description']} (${r['amount_cents'] / 100:,.2f})" for r in removed)),
+    )
