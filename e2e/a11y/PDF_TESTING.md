@@ -254,8 +254,10 @@ VOICEOVER_VM=voiceover2 e2e/pdf-keys/mac-all.sh "$WORK"
 
 On 2026-12-25 (macOS 26.6.2) neither moved the keyboard to any link: not in DocketHall's files, and not in a small
 file made by hand (`control.py`), so it is the viewer's doing. The settings on were "Keyboard navigation" and Safari's
-"Press Tab to highlight each item on a webpage", with Tab and with Option+Tab. Full Keyboard Access stayed off:
-writing its setting, a click and an accessibility press by script did not turn it on. Scrolling keys worked.
+"Press Tab to highlight each item on a webpage", with Tab and with Option+Tab. Control+Tab, tried once by hand-written
+script on the small file, moved among Preview's toolbar buttons and Safari's tabs, not to a link. Full Keyboard Access was
+**not tried**: in the virtual machine it is greyed out in the Accessibility Shortcuts panel, the keyboard skips its
+switch in System Settings, and writing its setting or clicking by script left it off. Scrolling keys worked.
 
 | What happens | What to do |
 |---|---|
