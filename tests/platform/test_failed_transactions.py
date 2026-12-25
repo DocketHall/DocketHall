@@ -65,4 +65,4 @@ def test_a_report_still_opens_when_the_cases_cannot_be_counted(api_client, monke
 
     monkeypatch.setattr(operational_report, "find_offer", lambda _: type("Cases", (), {"totals": staticmethod(broken)})())
     with pool.connection() as conn:
-        assert operational_report._code_enforcement_totals(conn, date(2030, 1, 1), True)["total"] == 0
+        assert operational_report._code_enforcement_totals(conn, date(2030, 1, 1), True)["total"] is None
