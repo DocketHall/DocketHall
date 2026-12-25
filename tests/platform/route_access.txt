@@ -80,6 +80,7 @@ GET /api/notices/public
 GET /api/notices/public/{notice_id}/attachment
 POST /api/notices/public/{notice_id}/respond
 GET /api/pages/public
+GET /api/pages/public/accessibility-results
 POST /api/password-reset/confirm
 POST /api/password-reset/request
 GET /api/payments/bills/public-lookup

@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
 
 from . import queries
+from .accessibility_results import RESULTS_PLACEHOLDER, summary
 from ....audit import record_audit
 from ....db import pool
 from ....pdf_accessibility.companions import get_accessibility_contact
@@ -49,6 +50,8 @@ LEGAL_TEMPLATES: list[dict[str, str]] = [
             "Automatic checks cannot find every problem.\n"
             "- We are replacing documents with web pages where we can, and repairing files people need.\n\n"
             "{{accessibility_timeline}}\n\n"
+            "## How the software was tested\n\n"
+            f"{RESULTS_PLACEHOLDER}\n\n"
             "## Get help or report a problem\n\n"
             "Ask for any document or information in a form you can use. Use the request button beside a document, "
             "or contact us:\n\n"
@@ -99,7 +102,7 @@ def _replace_statement(conn: Conn, page_id: int, username: str) -> None:
 
 
 def fill_statement_tokens(conn: Conn, pages: list[dict]) -> None:
-    """Show the configured contact and target date where a page asks for them."""
+    """Show the configured contact, the target date and the test results where a page asks for them."""
     wanted = [p for p in pages if "{{accessibility_" in p["body"]]
     if not wanted:
         return
@@ -126,6 +129,9 @@ def fill_statement_tokens(conn: Conn, pages: list[dict]) -> None:
     for page in wanted:
         page["body"] = page["body"].replace("{{accessibility_contact}}", "\n".join(lines))
         page["body"] = page["body"].replace("{{accessibility_timeline}}", timeline)
+        if RESULTS_PLACEHOLDER in page["body"]:
+            page["body"] = page["body"].replace(RESULTS_PLACEHOLDER, summary(conn))
+            page["shows_test_results"] = True
 
 
 def add_legal_pages(username: str) -> tuple[list[str], list[str]]:

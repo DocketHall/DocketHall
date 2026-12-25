@@ -20,6 +20,10 @@ cd e2e && npx playwright test --project wcag --workers 4
 python3 ../scripts/generate_a11y_evidence.py --out ../artifacts/a11y    # writes WCAG_RESULTS.md; needs Python 3.11
 ```
 
+Add `--publish` before a release, after a full run and a full VoiceOver run. It saves the results that ship with DocketHall
+and appear on a city's accessibility statement, and it writes the tables in `docs/ACCESSIBILITY_STATEMENT.md`. A criterion
+that did not pass needs a `failure` in `criteria.json`: what that means for a person using the site, and any way around it.
+
 Words that nobody has judged yet do not fail a test. The report then says "Partly tested" and the `judge-*.json` files in
 the results list them under `items`. Give them to an AI agent that has not seen this folder, together with the examples in
 `exam.js`, and add its answers to `answers.json`. Use the sample data only (`POST /api/backup/seed-demo` on an empty

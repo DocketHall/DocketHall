@@ -1,0 +1,75 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+import React, { useEffect, useState } from 'react';
+import DataTable from '../../../core/DataTable.jsx';
+import LoadError from '../../../core/LoadError.jsx';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import { publicJson } from '../../../public/publicJson.js';
+
+const sentence = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+const TONES = { Passed: 'ok', 'Did not pass': 'danger', 'Not tested': 'warn' };
+
+/** Every WCAG criterion, and how DocketHall did on it in its own tests. */
+export default function AccessibilityResults() {
+  const [results, setResults] = useState(/** @type {any} */ (null));
+  const [error, setError] = useState('');
+  const [tries, setTries] = useState(0);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setError('');
+    publicJson('/api/pages/public/accessibility-results', { signal: ctrl.signal })
+      .then((found) => { if (!ctrl.signal.aborted) setResults(found); })
+      .catch((err) => { if (!ctrl.signal.aborted) setError(err.message); });
+    return () => ctrl.abort();
+  }, [tries]);
+
+  return (
+    <div className="divided">
+      <h3 id="accessibility-results">Test Results for Each WCAG Criterion</h3>
+      {error && <LoadError message={`The test results could not be loaded: ${error}`} onRetry={() => setTries((n) => n + 1)} />}
+      {!error && !results && <LoadingSkeleton variant="table" label="Loading test results…" />}
+      {!error && results && (
+        <div className="table-scroll" role="region" tabIndex={0} aria-labelledby="accessibility-results">
+          <DataTable aria-labelledby="accessibility-results">
+            <thead>
+              <tr>
+                <th scope="col">Criterion</th>
+                <th scope="col">Level</th>
+                <th scope="col">Result</th>
+                <th scope="col">How It Was Tested</th>
+              </tr>
+            </thead>
+            <tbody>
+              {results.criteria.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.id} {c.title}{c.new_in_2_2 && ' (new in WCAG 2.2)'}</td>
+                  <td>{c.level}</td>
+                  <td><span className={`badge nowrap ${TONES[c.result] || 'neutral'}`}>{c.result}</span></td>
+                  <td>
+                    {c.tested.length > 0 && `${sentence(c.tested.join(', '))}, on ${c.places} ${c.places === 1 ? 'page or task' : 'pages and tasks'}. `}
+                    {c.note}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </div>
+      )}
+    </div>
+  );
+}

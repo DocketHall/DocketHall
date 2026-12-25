@@ -157,6 +157,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/notices/public/{notice_id}/attachment"),
     ("POST", "/api/notices/public/{notice_id}/respond"),
     ("GET", "/api/pages/public"),
+    ("GET", "/api/pages/public/accessibility-results"),
     ("GET", "/api/permits/public/catalog"),
     ("GET", "/api/permits/public/lookup"),
     # Needs the code printed on a permit: its number, address and status

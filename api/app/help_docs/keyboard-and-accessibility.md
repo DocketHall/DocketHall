@@ -31,6 +31,10 @@ You can use DocketHall with a keyboard. It has no special shortcuts to memorize.
 - A warning appears before you are signed out. Select **Stay Signed In** to continue.
 - Help pages can be printed, and headings can be linked to.
 
+## How it was tested
+
+The city's accessibility statement may list how DocketHall did on each accessibility rule. Look for **Accessibility Statement** at the bottom of any public page.
+
 ## If a document is hard to use
 
 Ask the city for an accessible version. Look for the request button beside a document, or contact City Hall. The city aims to meet WCAG 2.1 level AA but some parts may not yet do so. Tell City Hall about any problem.

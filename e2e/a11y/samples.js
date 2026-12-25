@@ -91,6 +91,10 @@ export async function makeSamples(page, browser, baseURL) {
   await post('/api/calendar/events', { title: 'Skating party', event_date: '2027-01-20', location: 'Test Park', is_public: true });
   if (!(await known('/api/utilities/accounts')).some((a) => a.account_number === 'U-100')) await post('/api/utilities/accounts', { account_number: 'U-100', customer_name: 'Pat Doe', service_address: '12 Test Street' });
 
+  await post('/api/pages/seed-legal-templates');
+  const statement = (await api('get', '/api/pages')).find((p) => p.slug === 'accessibility-statement');
+  await api('patch', `/api/pages/${statement.id}`, { is_public: true });
+
   const idOf = (made) => made.id ?? made.item?.id;
   const ids = Object.fromEntries(Object.entries({ permit, ownPermit, complaint, record, agenda, notice, form, album }).map(([kind, made]) => [kind, idOf(made)]));
   const missing = Object.keys(ids).filter((kind) => !ids[kind]);

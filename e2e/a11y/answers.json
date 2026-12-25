@@ -29,6 +29,11 @@
   "evidence": "On \"Forms & Opinion Polls\", heading \"CITY HALL\", followed by: Directory & Contacts City Info & Quick Links Performance Dashboard Help Ask City Hall",
   "pass": true
  },
+ "00d2b348257a45c7": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"Get help or report a problem\", followed by: Ask for any document or information in a form you can use. Use the requ",
+  "pass": true
+ },
  "00ede56bc3a9f9c6": {
   "criterion": "2.4.6",
   "evidence": "On \"Help & Docs\", heading \"311 & CODE ENFORCEMENT\", followed by: Reporting problems and code enforcement Set up 311 and code enforcement Investigate a complaint",
@@ -162,6 +167,11 @@
  "04c16954c76e0cc9": {
   "criterion": "2.4.6",
   "evidence": "On \"CSV Import & Late Fees\", search field labeled \"Filter navigation menu\"",
+  "pass": true
+ },
+ "04f8c81ac2deeeef": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"How the software was tested\", followed by: This site runs on DocketHall. Its makers tested the software on December",
   "pass": true
  },
  "0508b6be13935b7c": {
@@ -487,6 +497,11 @@
  "0beb8dd862d8a89b": {
   "criterion": "2.4.6",
   "evidence": "On \"FOIA / Public Records\", heading \"Public Records / FOIA Requests (5)\", followed by: Export FOIA CSV",
+  "pass": true
+ },
+ "0bf19e359f33989d": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"Accessibility Statement\", followed by: Read Page",
   "pass": true
  },
  "0bfb98c4402873e2": {
@@ -1118,6 +1133,11 @@
  "1bce0ce8bae6b2cd": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", heading \"1. Approve the minutes\", followed by: Ord / Res #:",
+  "pass": true
+ },
+ "1bed06d3c6c961a4": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"Accessibility Statement\", followed by: We want everyone, including people with disabilities, to be able to use this",
   "pass": true
  },
  "1c32936701c04424": {
@@ -3103,6 +3123,11 @@
   "evidence": "Picture /dockethall-logo.svg, described as \"\", near: City Portal Home City Code",
   "pass": true
  },
+ "4935519b9e56bc5b": {
+  "criterion": "1.3.1",
+  "evidence": "On \"City Info Pages & Quick Links\": \"partially conforms\" (weight 700, 16px), followed by: What does not conform",
+  "pass": true
+ },
  "495cb715189ef45a": {
   "criterion": "2.4.6",
   "evidence": "On \"311 & Code Preferences\", group \"New Complaint Filed\", checkbox field labeled \"Email notification\"",
@@ -3733,6 +3758,11 @@
   "evidence": "On \"Forms & Opinion Polls\", checkbox field labeled \"Published on Public Portal\"",
   "pass": true
  },
+ "57a249b58966e112": {
+  "criterion": "1.3.1",
+  "evidence": "On \"City Info Pages & Quick Links\": \"Web Content Accessibility Guidelines (WCAG) 2.1, Level AA\" (weight 700, 16px), followed by: Conformance status",
+  "pass": true
+ },
  "57b3c250e89e9d34": {
   "criterion": "2.4.6",
   "evidence": "On \"Action Items\", heading \"CMP-2026-0001-5E5E63B2 · 14 Test Street\", followed by: Filed by a resident: Brush piled on the sidewalk Open → ✓ Resolve",
@@ -3971,6 +4001,11 @@
  "5d16b1fba4ccf72f": {
   "criterion": "2.4.4",
   "evidence": "Link \"Open Public Code Reader (opens in new tab)\" in: City Code Editor Open Public Code Reader (opens in new tab) Code Tree & Editor (1) Bulk Import & Codify St",
+  "pass": true
+ },
+ "5d68e773d7de59fb": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"Conformance status\", followed by: This site partially conforms to WCAG 2.1 Level AA. Some content does not yet meet",
   "pass": true
  },
  "5d993176ad16cfb8": {
@@ -5634,6 +5669,11 @@
   "evidence": "On \"Agenda Preferences\", checkbox field labeled \"Final: Finalized Agendas\"",
   "pass": true
  },
+ "8136924a2afa717e": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"What does not conform\", followed by: Older PDF files: many lack headings, table headers, image descriptions, a titl",
+  "pass": true
+ },
  "813ee20df2632bd3": {
   "criterion": "2.4.2",
   "evidence": "Title: Email Notifications — Agenda Preferences — DocketHall / Main heading: Agenda Preferences",
@@ -7255,6 +7295,11 @@
   "evidence": "On \"Forms & Opinion Polls\", text field labeled \"Title (required)\"",
   "pass": true
  },
+ "a8f42264b524e743": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"Test Results for Each WCAG Criterion\", followed by: CRITERION LEVEL RESULT HOW IT WAS TESTED 1.1.1 Non-text Content",
+  "pass": true
+ },
  "a8f6a01a9d2dc070": {
   "criterion": "2.4.6",
   "evidence": "On \"Dog licenses\", heading \"What it costs\", followed by: $12 a year, or $6 if your dog is neutered.",
@@ -7618,6 +7663,11 @@
  "b2a55abc64683b85": {
   "criterion": "2.4.6",
   "evidence": "On \"SLA & Escalations\", heading \"Active Overdue & Approaching Items (0)\", followed by: All Flagged (0) Overdue Only (0) Approaching Only (0)",
+  "pass": true
+ },
+ "b2ad5900518f2c6f": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"What we are doing\", followed by: New uploads are checked automatically, and staff are warned or stopped when a file",
   "pass": true
  },
  "b2b786bc6d050cd1": {
@@ -8083,6 +8133,11 @@
  "bc8ee8845135902f": {
   "criterion": "2.4.4",
   "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ad",
+  "pass": true
+ },
+ "bcc3f60019149521": {
+  "criterion": "1.3.3",
+  "evidence": "2.3.1 Three Flashes or Below Threshold",
   "pass": true
  },
  "bcd4f1c99e8e44e9": {
@@ -9476,6 +9531,11 @@
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", date field labeled \"Application Complete Date (Starts 60-Day Clock)\"",
   "pass": true
  },
+ "dbf1ca98354b04e2": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"City Info Pages & Quick Links\", followed by: Browse city guides, resident information, and community resources. Leg",
+  "pass": true
+ },
  "dbf9c03d70612310": {
   "criterion": "1.3.1",
   "evidence": "On \"Reports & Revenue\": \"0\" (weight 700, 25.6px), followed by: 0 open · 0 issued/closed",
@@ -9644,6 +9704,11 @@
  "e04726446c1a1ea9": {
   "criterion": "2.4.6",
   "evidence": "On \"GL Reconciliation\", date field labeled \"From date\"",
+  "pass": true
+ },
+ "e04d22bb6e19bce7": {
+  "criterion": "1.3.3",
+  "evidence": "Ask for any document or information in a form you can use. Use the request button beside a document, or contact us:",
   "pass": true
  },
  "e0548425eb797db7": {
@@ -10226,6 +10291,11 @@
   "evidence": "On \"City Code Editor\", checkbox field labeled \"Select all sections in 100\"",
   "pass": true
  },
+ "edb7f39c591c1255": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"Accessibility Statement\", followed by: Collapse",
+  "pass": true
+ },
  "edf706b81cfbd1a4": {
   "criterion": "2.4.6",
   "evidence": "On \"Issue Citation\", textarea field labeled \"Line Items (optional)\"",
@@ -10274,6 +10344,11 @@
  "eed9010eb33efc68": {
   "criterion": "3.3.3",
   "evidence": "For the field \"Attachment file\", the message: Please select a file.",
+  "pass": true
+ },
+ "eef2fb55a9274a24": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"City Info Pages & Quick Links\", followed by: Browse city guides, resident information, and community resources. Req",
   "pass": true
  },
  "ef0453e30af2534b": {
@@ -10881,6 +10956,11 @@
  "fdd9e3850ba1c816": {
   "criterion": "2.4.2",
   "evidence": "Title: Catalog — Permit Preferences — DocketHall / Main heading: Permit Preferences",
+  "pass": true
+ },
+ "fe1a001add2d2b51": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Pages & Quick Links\", heading \"Published & Draft Pages (3)\", followed by: TITLE CATEGORY VISIBILITY ACTIONS Accessibility Statement Where this site doe",
   "pass": true
  },
  "fe3637a667a74692": {

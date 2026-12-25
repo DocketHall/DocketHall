@@ -60,6 +60,15 @@ An exemption needs the document's date, every condition and a reason. The docume
 2. Answer residents on the **Accessibility Requests** tab: **Start**, then **Mark Fulfilled** or **Decline**. The last two send an email with your resolution note, if the person gave an email address. The page tells you whether an email was sent.
 3. On the **Policy & SLA** tab, set whether files that fail the checks can be published, and how many business days you allow for a request. Weekends and federal holidays do not count.
 
+### Show the accessibility test results
+
+Your public accessibility statement can show how DocketHall did on each WCAG criterion, and when it was tested. The results change by themselves when DocketHall is updated.
+
+1. To keep your own text, open [**City Pages & Quick Links**](/app/pages-manage) and edit the accessibility statement. Type `{{accessibility_results}}` on a line of its own, where the summary should appear, and save the page. The full table appears at the end of the statement.
+2. To start over with the current text instead, select **Use the current accessibility statement template** on the **Policy & SLA** tab. This replaces everything on the page.
+
+The tests cover DocketHall itself. They do not cover your documents, photos, page text or colors, so do not write that your site fully conforms.
+
 ## What happens next
 
 Under the strict publishing rule, a file must pass the automatic checks before it can be published. Exempt files show an **Archived** label to residents.

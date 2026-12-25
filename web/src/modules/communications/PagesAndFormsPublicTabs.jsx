@@ -33,6 +33,7 @@ import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js
 import RichTextContent from '../../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../../core/safeUrl.js';
 import { publicJson } from '../../public/publicJson.js';
+import AccessibilityResults from './pages/AccessibilityResults.jsx';
 
 export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) {
   const [data, setData] = useState({ pages: [], quick_links: [] });
@@ -209,6 +210,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                       <RichTextContent text={p.body} />
                     </div>
                   )}
+                  {isOpen && p.shows_test_results && <AccessibilityResults />}
                 </div>
               );
             })}

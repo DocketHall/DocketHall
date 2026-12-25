@@ -102,6 +102,10 @@ export default function SettingsTab(props) {
               Use the current accessibility statement template
             </button>
           </div>
+          <p className="muted small-text">
+            Your accessibility statement can show how DocketHall did on each WCAG criterion. The current template does.
+            To keep your own text, add <code>{'{{accessibility_results}}'}</code> to the page on a line of its own.
+          </p>
         </form>}
     </div>
   );
