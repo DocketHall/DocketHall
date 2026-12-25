@@ -70,6 +70,7 @@ def script_faults() -> dict[str, tuple[str, str, str]]:
         "planted_turn": ("orientation", "one way round", "<h1>Fees</h1><p>Turn your phone sideways to read the table.</p>"),
         "planted_script": ("orientation", "of its own when opened", "<h1>Fees</h1><p>The fee is 10 dollars.</p>"),
         "planted_outside_tags": ("reflow", "Lost when reflowed", "<h1>Notice</h1><p>You may appeal.</p>"),
+        "planted_loose_picture": ("reflow", "outside every figure tag", "<h1>Trail</h1><p>Map of the trail.</p>"),
         "planted_wide_layout": ("reflow", "sideways", f"<h1>Accounts</h1>{wide}"),
         "planted_picture_box": ("reflow", "Picture lost", ""),
     }
@@ -106,6 +107,12 @@ def planted(out: pathlib.Path) -> None:
             from app.pdf.ua import qr_img_html
             body = f"<h1>Permit</h1><p>{qr_img_html('https://example.gov/a', 'QR code to a page')}</p>"
         path.write_bytes(render_pdf_ua("Sample", body, extra_css=extra))
+        if name == "planted_loose_picture":
+            with pymupdf.open(path) as pdf:
+                square = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 40, 40))
+                square.set_rect(square.irect, (0, 0, 0))
+                pdf[0].insert_image(pymupdf.Rect(100, 300, 180, 380), pixmap=square)
+                pdf.saveIncr()
         if name == "planted_script":
             writer = PdfWriter(clone_from=path)
             writer.root_object[NameObject("/OpenAction")] = DictionaryObject({
