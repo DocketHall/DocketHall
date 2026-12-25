@@ -34,6 +34,7 @@ class PublicPageOut(PublicAnswer):
     is_public: bool
     created_at: str | None
     updated_at: str | None
+    shows_test_results: bool = False
 
 
 class QuickLinkOut(PublicAnswer):
@@ -49,3 +50,19 @@ class QuickLinkOut(PublicAnswer):
 class PublicPagesOut(PublicAnswer):
     pages: list[PublicPageOut]
     quick_links: list[QuickLinkOut]
+
+
+class CriterionResultOut(PublicAnswer):
+    id: str
+    title: str
+    level: str
+    new_in_2_2: bool
+    result: str
+    tested: list[str]
+    places: int
+    note: str
+
+
+class AccessibilityResultsOut(PublicAnswer):
+    tested_on: str
+    criteria: list[CriterionResultOut]

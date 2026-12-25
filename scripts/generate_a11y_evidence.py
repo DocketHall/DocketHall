@@ -3,6 +3,8 @@
 
 Usage:
     python scripts/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts
+
+With --publish it also saves the results that DocketHall and docs/ACCESSIBILITY_STATEMENT.md show.
 """
 from __future__ import annotations
 
@@ -46,6 +48,11 @@ def _load_json_dir(input_dir: pathlib.Path) -> dict[str, Any]:
 E2E = pathlib.Path(__file__).resolve().parent.parent / "e2e"
 CRITERIA = E2E / "a11y" / "criteria.json"
 VOICEOVER = E2E / "voiceover" / "results.json"  # from e2e/voiceover/run-in-vm.sh, because VoiceOver cannot run in CI
+# What DocketHall shows to residents, and the project's own statement.
+PUBLISHED = E2E.parent / "api/app/modules/communications/pages/accessibility_results.json"
+STATEMENT = E2E.parent / "docs/ACCESSIBILITY_STATEMENT.md"
+TABLE_START = "<!-- test results: written by scripts/generate_a11y_evidence.py --publish -->"
+TABLE_END = "<!-- end of test results -->"
 
 
 def load_voiceover(path: pathlib.Path) -> dict[str, Any] | None:
@@ -159,11 +166,61 @@ def build_report(results: list[dict[str, Any]], sha: str, now_iso: str, voiceove
     return "\n".join([*lines, ""])
 
 
+def to_publish(results: list[dict[str, Any]], sha: str, now_iso: str, voiceover: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The results as DocketHall shows them to residents. What was tested only in part counts as not tested."""
+    rows = []
+    for r in results:
+        result, note = r["result"], r.get("doesNotApply", "")
+        if result == "Did not pass":
+            note = r.get("failure", "")
+            if not note:
+                raise ValueError(f"{r['id']} did not pass. Say what that means for a person using the site, as \"failure\" in {CRITERIA.name}.")
+        elif result in ("Partly tested", "Not tested"):
+            result, note = "Not tested", f"Still to test {' and '.join(WAYS[way] for way in r['missing'])}." if r["ways"] else ""
+        rows.append({
+            "id": r["id"], "title": r["title"], "level": r["level"], "new_in_2_2": r.get("newIn") == "2.2",
+            "result": result, "tested": [WAYS[way] for way in r["ways"]], "places": r["pages"], "note": note,
+        })
+    heard = f"macOS {voiceover['macOS']} with {voiceover['browser']}" if voiceover else ""
+    return {"tested_at": now_iso, "version": sha, "judge": JUDGE, "voiceover": heard, "criteria": rows}
+
+
+def published_table(saved: dict[str, Any]) -> str:
+    """The saved results as they stand in the accessibility statement of the project."""
+    counts = {
+        name: Counter(r["result"] for r in rows)
+        for name, rows in (("2.2", saved["criteria"]), ("2.1", [r for r in saved["criteria"] if not r["new_in_2_2"]]))
+    }
+    kinds = ("Passed", "Did not pass", "Does not apply", "Not tested")
+    lines = [
+        f"Tested on {saved['tested_at'][:10]} (UTC), at commit `{saved['version']}`.",
+        "",
+        "| Level A and AA criteria | " + " | ".join(kinds) + " | Total |",
+        "|---|" + "---|" * (len(kinds) + 1),
+        *(f"| WCAG {name} | {' | '.join(str(c[kind]) for kind in kinds)} | {sum(c.values())} |" for name, c in counts.items()),
+        "",
+        "| Criterion | Level | Result | How it was tested | Pages and tasks | Notes |",
+        "|---|---|---|---|---|---|",
+    ]
+    for r in saved["criteria"]:
+        new = " (new in 2.2)" if r["new_in_2_2"] else ""
+        lines.append(f"| {r['id']} {r['title']}{new} | {r['level']} | {r['result']} | {', '.join(r['tested'])} | {r['places'] or ''} | {r['note']} |")
+    return "\n".join(lines)
+
+
+def with_table(statement: str, saved: dict[str, Any]) -> str:
+    """The project's statement with the table of the saved results in its place."""
+    before, rest = statement.split(TABLE_START)
+    _, after = rest.split(TABLE_END)
+    return f"{before}{TABLE_START}\n{published_table(saved)}\n{TABLE_END}{after}"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Report the accessibility test results for each WCAG criterion.")
     parser.add_argument("--input", default="e2e/a11y-results", help="Directory containing JSON evidence files")
     parser.add_argument("--voiceover", default=str(VOICEOVER), help="The saved results of the VoiceOver tests")
     parser.add_argument("--out", default="artifacts", help="Output directory")
+    parser.add_argument("--publish", action="store_true", help="Also save the results that DocketHall and its accessibility statement show")
     args = parser.parse_args()
 
     sha = _git_sha()
@@ -183,6 +240,11 @@ def main() -> int:
 
     print(f"Wrote {json_out} ({len(evidence)} suite artifact(s))")
     print(f"Wrote {report_out}")
+    if args.publish:
+        saved = to_publish(results, sha, now_iso, voiceover)
+        PUBLISHED.write_text(json.dumps(saved, indent=1) + "\n", encoding="utf-8")
+        STATEMENT.write_text(with_table(STATEMENT.read_text(encoding="utf-8"), saved), encoding="utf-8")
+        print(f"Wrote {PUBLISHED}\nWrote {STATEMENT}")
     return 0
 
 

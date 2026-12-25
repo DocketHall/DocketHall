@@ -20,12 +20,13 @@ Each checks the request and the permission, and records the change. The rules ar
 """
 from fastapi import APIRouter, Depends, Query, Response
 
-from . import content, links, statement
+from . import accessibility_results, content, links, statement
 from .models import PageIn, PagePatch, QuickLinkIn, QuickLinkPatch
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
-from .answers import PublicPagesOut
+from ....db import pool
+from .answers import AccessibilityResultsOut, PublicPagesOut
 from ....paging import Limit, Offset
 from ....registry import require_public_card_enabled
 
@@ -37,6 +38,13 @@ def get_public_pages(
     response: Response, q: str = Query("", max_length=200), limit: Limit = 200, offset: Offset = 0,
 ):
     return content.public_content(response, q.strip(), limit, offset)
+
+
+@router.get("/public/accessibility-results", dependencies=[Depends(require_public_card_enabled("pages"))], response_model=AccessibilityResultsOut)
+def get_accessibility_results():
+    """How each WCAG criterion did in DocketHall's own tests."""
+    with pool.connection() as conn:
+        return accessibility_results.public_results(conn)
 
 
 @router.get("")

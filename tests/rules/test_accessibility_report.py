@@ -159,3 +159,24 @@ def test_every_level_a_and_aa_criterion_of_wcag_2_2_has_a_line():
     assert len({c["id"] for c in criteria}) == 55
     assert sum(c.get("newIn") == "2.2" for c in criteria) == 6
     assert [sum(c["level"] == level for c in criteria) for level in ("A", "AA")] == [31, 24]
+
+
+def test_the_projects_statement_shows_the_saved_results():
+    saved = json.loads(report.PUBLISHED.read_text(encoding="utf-8"))
+    statement = report.STATEMENT.read_text(encoding="utf-8")
+    assert report.with_table(statement, saved) == statement, "run scripts/generate_a11y_evidence.py --publish"
+    assert [r["id"] for r in saved["criteria"]] == [c["id"] for c in json.loads(report.CRITERIA.read_text(encoding="utf-8"))]
+
+
+def test_residents_are_told_that_a_criterion_tested_in_part_is_not_tested():
+    both = [{**CRITERIA[0], "needs": ["page", "screen reader"]}]
+    [row] = report.to_publish(report.criterion_results({**page(), **CAUGHT}, both), "abc", "2026-12-24T12:00:00Z")["criteria"]
+    assert (row["result"], row["note"]) == ("Not tested", "Still to test with VoiceOver.")
+
+
+def test_a_failure_cannot_be_published_without_saying_what_it_means():
+    failed = report.criterion_results({**page("no ring"), **CAUGHT}, CRITERIA)
+    with pytest.raises(ValueError, match="what that means for a person"):
+        report.to_publish(failed, "abc", "now")
+    failed[0]["failure"] = "You cannot see which button is selected."
+    assert report.to_publish(failed, "abc", "now")["criteria"][0]["note"] == "You cannot see which button is selected."

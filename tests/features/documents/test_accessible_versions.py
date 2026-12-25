@@ -392,6 +392,14 @@ def test_statement_is_honest_and_replaced_only_when_asked(admin_client, anon_cli
         body = next(p["body"] for p in public if p["slug"] == "accessibility-statement")
         assert "not been published yet" in body and "{{" not in body
 
+        results = anon_client.get("/api/pages/public/accessibility-results").json()
+        passed = sum(c["result"] == "Passed" for c in results["criteria"])
+        assert f"**WCAG 2.2**, the newer version, has {len(results['criteria'])} criteria: **{passed} passed**" in body
+        assert results["tested_on"] in body and "not an independent audit" in body
+        # A statement in the city's own words shows no results until staff ask for them.
+        assert [p["slug"] for p in public if p.get("shows_test_results")] == ["accessibility-statement"]
+        assert "shows_test_results" not in next((p for p in public if p["slug"] != "accessibility-statement"), {})
+
         set_policy(admin_client, contact_phone="555-0123", contact_email="ada@city.example")
         public = anon_client.get("/api/pages/public").json()["pages"]
         body = next(p["body"] for p in public if p["slug"] == "accessibility-statement")

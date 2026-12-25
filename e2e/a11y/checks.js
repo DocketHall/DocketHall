@@ -136,6 +136,8 @@ async function structure(page) {
 async function targets(page) {
   const crowded = () => page.evaluate(() => {
     const { name, visible } = window.wcag;
+    // On a scrolled page, what lies hidden under the fixed header would count as too close to the header's links.
+    scrollTo({ top: 0, behavior: 'instant' });
     const problems = [];
     const all = (selector) => [...document.querySelectorAll(selector)].filter(visible);
     const box = (el) => ((el.matches('[type=checkbox], [type=radio]') && el.closest('label')) || el).getBoundingClientRect();

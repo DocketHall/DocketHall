@@ -3,7 +3,7 @@
 **Application:** DocketHall Municipal Operations & Civic Portal  
 **Conformance Standard:** WCAG 2.1/2.2 Level AA  
 **Regulatory Alignment:** ADA Title II (28 CFR Part 35, Subpart H) Web & Mobile App Accessibility Rule  
-**Last Reviewed:** December 20, 2026
+**Last Reviewed:** December 24, 2026
 
 ---
 
@@ -13,7 +13,7 @@ DocketHall's core application UI (Public Portal `/`, `/permits`, `/code`, and Au
 
 - Older uploaded PDFs, scanned documents and Word files may have no text, structure or image descriptions.
 - Captions for externally hosted video depend on the city's review; audio description is not provided by the application.
-- The fixes from the December 2026 internal review have not been verified with screen readers or on physical devices. It has not yet completed an independent third-party VPAT 2.5 / Accessibility Conformance Report (ACR) audit.
+- DocketHall has not completed an independent third-party audit or a VPAT 2.5 / Accessibility Conformance Report (ACR). It has not been tested with Windows screen readers or on physical phones.
 
 ### Key Accessibility Measures Built Into DocketHall
 - **Keyboard-First Navigation:** Skip links (`Skip to main content`), arrow-key `role="tablist"` navigation on tabbed pages (`ArrowLeft`, `ArrowRight`, `Home`, `End`), focus-trapped modals/drawers with `Escape` dismissal and trigger focus restoration, and keyboard-scrollable data tables (`role="region" tabIndex={0}`).
@@ -21,7 +21,7 @@ DocketHall's core application UI (Public Portal `/`, `/permits`, `/code`, and Au
 - **Reflow & Zoom (WCAG 1.4.4 / 1.4.10):** Responsive layouts tested at 320px CSS width / 400% zoom with zero horizontal page-level overflow and unclipped form controls.
 - **Color Contrast & Motion (WCAG 1.4.3 / 1.4.11):** Default theme and built-in presets are unit-tested against WCAG 2.2 AA contrast thresholds; `GeneralPrefsPage` displays live WCAG 2.1 AA contrast warnings for custom municipal colors; `prefers-reduced-motion` and `forced-colors: active` are respected in CSS and JS.
 - **Form Semantics & Live Regions (WCAG 1.3.5 / 3.3.1 / 4.1.2 / 4.1.3):** Explicit `<label>` associations, `autoComplete` tokens on personal-data inputs, `aria-invalid` + `aria-describedby` error linkage, assertive error alerts (`role="alert"`), and polite status announcements (`role="status"`).
-- **Automated Regression Guards:** CI and pre-commit hooks run `eslint`, `tsc --noEmit`, `vitest`, static WCAG invariant checks (`web/src/test/rules/`), and `axe-core` WCAG 2.1/2.2 AA audits (`web/src/core/__tests__/axeAudit.test.jsx`).
+- **Automated Regression Guards:** CI and pre-commit hooks run `eslint`, `tsc --noEmit`, `vitest`, static WCAG invariant checks (`web/src/test/rules/`), and `axe-core` WCAG 2.1/2.2 AA checks (`web/src/core/__tests__/axeAudit.test.jsx`). After each merge, CI tests every Level A and AA criterion in a real browser; see [Test Results](#3-test-results-for-each-criterion).
 - **Built-in PDF Accessibility Tooling:** Platform-generated PDFs use tagged WeasyPrint PDF/UA-1 output (including inline XLSX/PPTX attachments and representative `veraPDF --flavour ua1` validation samples in CI). A **strict-by-default publish gate** blocks untagged or failing PDF uploads unless remediated, paired with an approved web version, justified `archived_exempt`, or given an audited admin override reason. `/app/pdf-accessibility` lets municipal staff audit PDFs, manage web versions, triage archived documents, and track remediation requests.
 
 ### Known Limitations
@@ -40,17 +40,91 @@ Conforming to WCAG 2.1 Level AA on a live municipal site requires both an access
 
 ---
 
-## 3. Evaluation & Test Matrix
+## 3. Test Results for Each Criterion
 
-Record completed browser, keyboard, and assistive-technology verification runs below before formal release or VPAT/ACR issuance:
+Each Level A and AA criterion of WCAG 2.2 has a result here. WCAG 2.1 AA, which the ADA rule requires, has the same criteria without those marked "new in 2.2". WCAG 2.1 also has 4.1.1 Parsing, which is not counted: WCAG 2.2 removed it, and W3C now treats it as always met by HTML pages.
 
-| Environment | Browser / Version | Assistive Tech | Scope Tested | Status | Date |
-| --- | --- | --- | --- | --- | --- |
-| Automated CI | jsdom + Vitest + `axe-core` | Automated WCAG 2.1/2.2 AA | Public tabs, modals, empty/error states, staff pages, static invariants | Passing | 2026-12-16 |
-| macOS Desktop | Chrome (keyboard-only) | Keyboard + 400% Zoom / 320px Reflow | Parts 1–4 of `docs/ACCESSIBILITY_CHECKLIST.md` | Verified | 2026-12-16 |
-| macOS Desktop | Safari / Chrome | VoiceOver (`Cmd+F5`) | Core public & staff flows, live regions, `TermTip`, `RichTextEditor` | *Pending manual pass* | — |
-| Windows Desktop *(optional)* | Firefox / Edge | NVDA | Core public & staff flows | *Optional* | — |
-| Mobile *(optional)* | iOS Safari / Chrome DevTools | Touch + VoiceOver | Orientation, touch targets, mobile drawer | *Pending manual pass* | — |
+**How they were tested**
+- **In a browser:** scripts open the public, resident, clerk, council and administrator pages, use them by keyboard and pointer, and measure what is shown.
+- **With VoiceOver:** scripts press the keys and check what VoiceOver says, on macOS with Safari's engine.
+- **By reading it:** an AI model, Claude Opus 5.6, judged whether words and pictures make sense. No person has checked its answers.
+
+A criterion passes only when every page is clean and the tests caught every fault planted for it. What was tested only in part counts as not tested.
+
+**What the tests do not show**
+- They are DocketHall's own automated tests, on sample data. They are not an independent audit.
+- They do not cover what a city adds, such as documents, photos, page text and colors, or outside services such as payments, maps and video.
+- Windows screen readers, such as NVDA and JAWS, and physical phones were not tested.
+- VoiceOver heard the status messages of residents' tasks. Those on staff pages were checked in the browser only.
+
+Do not edit the tables by hand. `scripts/generate_a11y_evidence.py --publish` writes them, together with the results that DocketHall shows on a city's accessibility statement.
+
+<!-- test results: written by scripts/generate_a11y_evidence.py --publish -->
+Tested on 2026-12-25 (UTC), at commit `0b197bd8`.
+
+| Level A and AA criteria | Passed | Did not pass | Does not apply | Not tested | Total |
+|---|---|---|---|---|---|
+| WCAG 2.2 | 53 | 0 | 2 | 0 | 55 |
+| WCAG 2.1 | 47 | 0 | 2 | 0 | 49 |
+
+| Criterion | Level | Result | How it was tested | Pages and tasks | Notes |
+|---|---|---|---|---|---|
+| 1.1.1 Non-text Content | A | Passed | in a browser, by reading it (AI judge) | 115 |  |
+| 1.2.1 Audio-only and Video-only (Prerecorded) | A | Passed | in a browser | 1 |  |
+| 1.2.2 Captions (Prerecorded) | A | Passed | in a browser | 1 |  |
+| 1.2.3 Audio Description or Media Alternative (Prerecorded) | A | Passed | in a browser | 1 |  |
+| 1.2.4 Captions (Live) | AA | Does not apply |  |  | DocketHall does not broadcast live. A live stream on another service, such as YouTube, needs captions there. |
+| 1.2.5 Audio Description (Prerecorded) | AA | Does not apply |  |  | DocketHall has no video of its own. A city's recording needs a described version when it shows something that nobody says aloud. |
+| 1.3.1 Info and Relationships | A | Passed | in a browser, by reading it (AI judge) | 115 |  |
+| 1.3.2 Meaningful Sequence | A | Passed | in a browser | 229 |  |
+| 1.3.3 Sensory Characteristics | A | Passed | by reading it (AI judge) | 115 |  |
+| 1.3.4 Orientation | AA | Passed | in a browser | 115 |  |
+| 1.3.5 Identify Input Purpose | AA | Passed | in a browser | 229 |  |
+| 1.4.1 Use of Color | A | Passed | in a browser | 229 |  |
+| 1.4.2 Audio Control | A | Passed | in a browser | 115 |  |
+| 1.4.3 Contrast (Minimum) | AA | Passed | in a browser | 229 |  |
+| 1.4.4 Resize Text | AA | Passed | in a browser | 115 |  |
+| 1.4.5 Images of Text | AA | Passed | by reading it (AI judge) | 115 |  |
+| 1.4.10 Reflow | AA | Passed | in a browser | 115 |  |
+| 1.4.11 Non-text Contrast | AA | Passed | in a browser | 115 |  |
+| 1.4.12 Text Spacing | AA | Passed | in a browser | 115 |  |
+| 1.4.13 Content on Hover or Focus | AA | Passed | in a browser | 114 |  |
+| 2.1.1 Keyboard | A | Passed | in a browser | 116 |  |
+| 2.1.2 No Keyboard Trap | A | Passed | in a browser | 115 |  |
+| 2.1.4 Character Key Shortcuts | A | Passed | in a browser | 115 |  |
+| 2.2.1 Timing Adjustable | A | Passed | in a browser | 1 |  |
+| 2.2.2 Pause, Stop, Hide | A | Passed | in a browser | 114 |  |
+| 2.3.1 Three Flashes or Below Threshold | A | Passed | in a browser | 114 |  |
+| 2.4.1 Bypass Blocks | A | Passed | in a browser, with VoiceOver | 120 |  |
+| 2.4.2 Page Titled | A | Passed | in a browser, by reading it (AI judge) | 117 |  |
+| 2.4.3 Focus Order | A | Passed | in a browser | 230 |  |
+| 2.4.4 Link Purpose (In Context) | A | Passed | by reading it (AI judge) | 115 |  |
+| 2.4.5 Multiple Ways | AA | Passed | in a browser | 2 |  |
+| 2.4.6 Headings and Labels | AA | Passed | by reading it (AI judge) | 115 |  |
+| 2.4.7 Focus Visible | AA | Passed | in a browser | 115 |  |
+| 2.4.11 Focus Not Obscured (Minimum) (new in 2.2) | AA | Passed | in a browser | 115 |  |
+| 2.5.1 Pointer Gestures | A | Passed | in a browser | 114 |  |
+| 2.5.2 Pointer Cancellation | A | Passed | in a browser | 114 |  |
+| 2.5.3 Label in Name | A | Passed | in a browser | 229 |  |
+| 2.5.4 Motion Actuation | A | Passed | in a browser | 115 |  |
+| 2.5.7 Dragging Movements (new in 2.2) | AA | Passed | in a browser | 115 |  |
+| 2.5.8 Target Size (Minimum) (new in 2.2) | AA | Passed | in a browser | 115 |  |
+| 3.1.1 Language of Page | A | Passed | in a browser | 115 |  |
+| 3.1.2 Language of Parts | AA | Passed | in a browser | 229 |  |
+| 3.2.1 On Focus | A | Passed | in a browser | 115 |  |
+| 3.2.2 On Input | A | Passed | in a browser | 114 |  |
+| 3.2.3 Consistent Navigation | AA | Passed | in a browser | 2 |  |
+| 3.2.4 Consistent Identification | AA | Passed | in a browser | 2 |  |
+| 3.2.6 Consistent Help (new in 2.2) | A | Passed | in a browser | 2 |  |
+| 3.3.1 Error Identification | A | Passed | in a browser | 114 |  |
+| 3.3.2 Labels or Instructions | A | Passed | in a browser | 229 |  |
+| 3.3.3 Error Suggestion | AA | Passed | in a browser, by reading it (AI judge) | 229 |  |
+| 3.3.4 Error Prevention (Legal, Financial, Data) | AA | Passed | in a browser | 115 |  |
+| 3.3.7 Redundant Entry (new in 2.2) | A | Passed | in a browser | 1 |  |
+| 3.3.8 Accessible Authentication (Minimum) (new in 2.2) | AA | Passed | in a browser | 1 |  |
+| 4.1.2 Name, Role, Value | A | Passed | in a browser, with VoiceOver | 240 |  |
+| 4.1.3 Status Messages | AA | Passed | in a browser, with VoiceOver | 121 |  |
+<!-- end of test results -->
 
 ---
 
