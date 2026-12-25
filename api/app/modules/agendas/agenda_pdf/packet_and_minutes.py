@@ -22,12 +22,12 @@ from collections.abc import Callable
 from ....env import settings as env_settings
 from ....pdf.lists import has_typed_list, typed_html
 from ....pdf.separate_process import page_counts
-from ....pdf.ua import qr_img_html
+from ....pdf.ua import blank, qr_img_html
 
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 8
+PDF_RENDERER_VERSION = 9
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -407,7 +407,7 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
             '<div>'
             '<h2 style="margin: 0 0 4px; border: none; font-size: 10.5pt; color: inherit;">Official Clerk Attestation</h2>'
             f'<p class="item-meta">Approved public minutes for {city_label} (Meeting ID #{escape_html(str(aid or ""))}).</p>'
-            '<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: ________________________________</p>'
+            f'<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: {blank("16em")}</p>'
             f'{verify_line}'
             '</div>'
             f'{qr_html}'
