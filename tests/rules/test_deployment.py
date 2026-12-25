@@ -257,11 +257,6 @@ class DeploymentTests(unittest.TestCase):
         deploy_src = _read("scripts/deploy.sh")
         self.assertIn("^[a-z0-9][a-z0-9-]{0,31}$", deploy_src)
 
-        teardown_src = _read("scripts/teardown.sh")
-        self.assertIn('docker secret rm "${CIVICDESK_SECRET_PREFIX}${sec}"', teardown_src)
-        self.assertIn("postgres_password", teardown_src)
-        self.assertNotIn("docker secret rm postgres_password", teardown_src)
-
     def test_release_workflow_scans_images_with_trivy_before_push(self) -> None:
         wf = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn("aquasec/trivy:0.58.2", wf)

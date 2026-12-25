@@ -278,16 +278,33 @@ ssh_ports() {
   } | awk '/^[0-9]+$/ && $1 >= 1 && $1 <= 65535 && !seen[$1]++ {print; found = 1} END {if (!found) print 22}'
 }
 
+# >>> firewall
+# A firewall step that fails does not stop the install; it is reported, and the installer exits non-zero.
+FIREWALL_PROBLEMS=()
+firewall_problem() {
+  FIREWALL_PROBLEMS+=("$1")
+  echo "WARNING: firewall: $1" >&2
+}
+ufw_step() {
+  ufw "$@" >/dev/null 2>&1 || { firewall_problem "'ufw $*' failed"; return 1; }
+}
 if command -v ufw >/dev/null 2>&1; then
-  ufw default deny incoming >/dev/null 2>&1 || true
-  ufw default allow outgoing >/dev/null 2>&1 || true
+  ufw_step default deny incoming || true
+  ufw_step default allow outgoing || true
+  _ssh_allowed=true
   for _ssh_port in $(ssh_ports); do
-    ufw allow "${_ssh_port}/tcp" >/dev/null 2>&1 || true
+    ufw_step allow "${_ssh_port}/tcp" || _ssh_allowed=false
   done
-  ufw allow 80/tcp >/dev/null 2>&1 || true
-  ufw allow 443/tcp >/dev/null 2>&1 || true
-  ufw deny "${CIVICDESK_PORT}/tcp" >/dev/null 2>&1 || true
-  ufw --force enable >/dev/null 2>&1 || true
+  ufw_step allow 80/tcp || true
+  ufw_step allow 443/tcp || true
+  ufw_step deny "${CIVICDESK_PORT}/tcp" || true
+  if [ "$_ssh_allowed" = "true" ]; then
+    ufw_step --force enable || true
+  else
+    firewall_problem "ufw was not enabled, because it could lock you out of SSH"
+  fi
+else
+  echo "WARNING: ufw is not installed, so only the internal ports are blocked. Set up a host firewall." >&2
 fi
 
 # Block external access to internal Nginx ports (${CIVICDESK_PORT} and any
@@ -306,8 +323,12 @@ if [ -d /etc/civicdesk/stacks ]; then
     fi
   done
 fi
+open=()
 for ipt in iptables ip6tables; do
-  command -v "\$ipt" >/dev/null 2>&1 || continue
+  if ! command -v "\$ipt" >/dev/null 2>&1; then
+    if [ "\$ipt" = "iptables" ]; then open+=("\${PORTS[@]}"); fi
+    continue
+  fi
   has_docker_user=false
   if "\$ipt" -L DOCKER-USER -n >/dev/null 2>&1; then
     has_docker_user=true
@@ -316,21 +337,30 @@ for ipt in iptables ip6tables; do
       | while read -r _ rule; do
           # shellcheck disable=SC2086
           "\$ipt" -D \$rule || true
-        done
+        done || echo "WARNING: could not remove old \$ipt rules" >&2
   fi
+  # Every port is tried, so that one failure does not leave the rest open.
   for PORT in "\${PORTS[@]}"; do
+    # Without Docker's chain, published ports bypass the INPUT rule (IPv4; IPv6 may have no chain).
+    if [ "\$ipt" = "iptables" ] && [ "\$has_docker_user" != "true" ]; then open+=("\$PORT"); fi
     if [ "\$has_docker_user" = "true" ]; then
       # Docker has already rewritten the destination: match the port the client connected to.
       rule=(DOCKER-USER ! -i lo -p tcp -m conntrack --ctorigdstport "\$PORT" -j DROP)
-      "\$ipt" -C "\${rule[@]}" 2>/dev/null || "\$ipt" -I "\${rule[@]}"
+      "\$ipt" -C "\${rule[@]}" 2>/dev/null || "\$ipt" -I "\${rule[@]}" || open+=("\$PORT")
     fi
     "\$ipt" -C INPUT ! -i lo -p tcp --dport "\$PORT" -j DROP 2>/dev/null || \
-      "\$ipt" -I INPUT 1 ! -i lo -p tcp --dport "\$PORT" -j DROP
+      "\$ipt" -I INPUT 1 ! -i lo -p tcp --dport "\$PORT" -j DROP || open+=("\$PORT")
   done
 done
+if [ "\${#open[@]}" -gt 0 ]; then
+  echo "ERROR: these ports are NOT blocked from outside: \$(printf '%s\n' "\${open[@]}" | sort -un | tr '\n' ' ')" >&2
+  exit 1
+fi
 EOF
 chmod 700 /usr/local/sbin/dockethall-firewall.sh
-/usr/local/sbin/dockethall-firewall.sh || true
+if ! _firewall_output="$(/usr/local/sbin/dockethall-firewall.sh 2>&1)"; then
+  firewall_problem "the internal ports (${CIVICDESK_PORT} and those of other cities) may be open: ${_firewall_output}"
+fi
 
 cat >/etc/systemd/system/dockethall-firewall.service <<'UNIT'
 [Unit]
@@ -348,7 +378,10 @@ ExecStart=/usr/local/sbin/dockethall-firewall.sh
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable dockethall-firewall.service >/dev/null 2>&1 || true
+if ! systemctl enable dockethall-firewall.service >/dev/null 2>&1; then
+  firewall_problem "dockethall-firewall.service was not enabled, so the internal ports (${CIVICDESK_PORT} and those of other cities) will be open after a reboot"
+fi
+# <<< firewall
 
 echo "==> Syncing CivicDesk repository to ${INSTALL_DIR}"
 INSTALL_BRANCH="${CIVICDESK_UPGRADE_BRANCH:-main}"
@@ -586,7 +619,8 @@ write_env_file /etc/civicdesk/backup.env \
   BACKUP_RCLONE_REMOTE "${BACKUP_RCLONE_REMOTE:-}" \
   BACKUP_DIR "${BACKUP_DIR:-}" \
   BACKUP_RETENTION_DAYS "${BACKUP_RETENTION_DAYS:-}" \
-  BACKUP_GPG_PASSPHRASE_FILE "${BACKUP_GPG_PASSPHRASE_FILE:-}"
+  BACKUP_GPG_PASSPHRASE_FILE "${BACKUP_GPG_PASSPHRASE_FILE:-}" \
+  BACKUP_DOCUMENTS_ELSEWHERE "${BACKUP_DOCUMENTS_ELSEWHERE:-}"
 
 cat >/etc/logrotate.d/civicdesk <<'LOGROT'
 /var/log/civicdesk/*.log {
@@ -607,10 +641,24 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 EOF
 chmod 644 /etc/cron.d/civicdesk
 
+# >>> summary
 echo
-echo "CivicDesk installation complete!"
+if [ "${#FIREWALL_PROBLEMS[@]}" -eq 0 ]; then
+  echo "CivicDesk installation complete!"
+else
+  echo "CivicDesk is installed, but THE FIREWALL IS NOT FULLY IN PLACE."
+fi
 if [ -n "$DOMAIN" ]; then
   echo "Public Portal: https://${DOMAIN}"
 else
   echo "Public Portal: http://$(hostname -I | awk '{print $1}')"
+fi
+if [ "${#FIREWALL_PROBLEMS[@]}" -gt 0 ]; then
+  {
+    echo
+    echo "WARNING: fix these, then run the installer again:"
+    printf '  - %s\n' "${FIREWALL_PROBLEMS[@]}"
+    echo "Until then, block port ${CIVICDESK_PORT} from outside some other way, such as your provider's firewall."
+  } >&2
+  exit 1
 fi

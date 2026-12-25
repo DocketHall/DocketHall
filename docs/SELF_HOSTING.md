@@ -25,11 +25,15 @@ If the container registry asks for a login, run `sudo docker login ghcr.io` firs
 
 What `scripts/install-vps.sh` configures automatically:
 - **Docker + Caddy** with automatic Let's Encrypt HTTPS for `$DOMAIN`
-- **Firewall & SSH hardening**: `ufw` (`80`, `443` and the port `sshd` listens on), `fail2ban`, and key-only SSH when `authorized_keys` are present
+- **Firewall & SSH hardening**: `ufw` (`80`, `443` and the port `sshd` listens on), `fail2ban`, and key-only SSH when `authorized_keys` are present. If a firewall step fails, the installer says so, names what may be open and exits with an error; so does `scripts/provision-city.sh`
 - **OS & Disk Maintenance**: `unattended-upgrades` (off-peak `03:30` reboots), Docker log rotation (`10m` × `3`), `journald` cap (`200M`), `2 GB` swapfile, and a weekly `systemd` image-maintenance timer (`dockethall-maintenance.timer`)
 - **Host-assisted upgrades & monitoring**: `civicdesk-upgrade.path` for in-app upgrades, `/api/health` cron check, and nightly backups of every stack on the host (off-site when `RESTIC_REPOSITORY` is set)
 
 Settings are saved in `/etc/civicdesk/upgrade.env` (and `/etc/civicdesk/stacks/<STACK_NAME>.env` for cities added with `scripts/provision-city.sh`). Upgrades and installer re-runs reuse them.
+
+### Server backups
+
+The nightly job (`scripts/backup-all.sh`) fails when it cannot include a city's documents, for example when the service that stores them is not running; the reason is in `/var/log/civicdesk/backup.log`. It cannot copy documents from an external S3 provider. Back them up with the provider, then add `BACKUP_DOCUMENTS_ELSEWHERE=true` to `/etc/civicdesk/backup.env`; the job then backs up the database alone and says so.
 
 ### In-app upgrades
 
@@ -108,8 +112,10 @@ Stop and remove the stack (keeps volumes and secrets):
 
 Stop and remove the stack **and** delete all volumes, secrets, and configs:
 ```bash
-./scripts/teardown.sh --purge
+./scripts/teardown.sh --purge --yes
 ```
+
+If anything cannot be removed, the script lists it and exits with an error. On a server with more than one Swarm node it always does so, because it cannot reach the volumes of other nodes. Files on the server itself, such as keys in `/etc/civicdesk` and backups in `/var/backups/civicdesk`, are not removed.
 
 ---
 

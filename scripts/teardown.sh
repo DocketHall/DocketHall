@@ -15,6 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 # Remove the stack. Volumes and secrets are kept unless --purge --yes is given.
+# A purge that leaves anything behind lists it and exits non-zero.
 set -euo pipefail
 STACK_NAME="${STACK_NAME:-civicdesk}"
 
@@ -32,29 +33,74 @@ if [ "$PURGE" = true ] && [ "$YES" != true ] && [ "${CONFIRM_PURGE:-0}" != "1" ]
   exit 1
 fi
 
+# A city's own secret prefix is saved in its settings file. Without it, a purge
+# would look for the wrong names and find nothing to remove.
+if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
+  if [ -n "${CIVICDESK_ENV_FILE:-}" ]; then
+    ENV_FILE="$CIVICDESK_ENV_FILE"
+  elif [ "$STACK_NAME" = "civicdesk" ]; then
+    ENV_FILE="/etc/civicdesk/upgrade.env"
+  else
+    ENV_FILE="/etc/civicdesk/stacks/${STACK_NAME}.env"
+  fi
+  if [ "$PURGE" = true ] && { { [ -e "$ENV_FILE" ] && [ ! -r "$ENV_FILE" ]; } \
+       || { [ -z "${CIVICDESK_ENV_FILE:-}" ] && [ -d /etc/civicdesk ] && [ ! -x /etc/civicdesk ]; }; }; then
+    echo "ERROR: ${ENV_FILE} cannot be read. Run as root, or set CIVICDESK_SECRET_PREFIX. Nothing was removed." >&2
+    exit 1
+  fi
+  DEFAULT_PREFIX="${STACK_NAME}_"
+  if [ "$STACK_NAME" = "civicdesk" ]; then DEFAULT_PREFIX=""; fi
+  CIVICDESK_SECRET_PREFIX="$DEFAULT_PREFIX"
+  if [ -r "$ENV_FILE" ]; then
+    # shellcheck disable=SC1090
+    CIVICDESK_SECRET_PREFIX="$( . "$ENV_FILE" >/dev/null 2>&1; printf '%s' "${CIVICDESK_SECRET_PREFIX-$DEFAULT_PREFIX}")"
+  fi
+fi
+
 docker stack rm "$STACK_NAME"
 
+REMAINING=()
+remove() {  # volume|secret|config name
+  local error
+  if error="$(docker "$1" rm "$2" 2>&1 >/dev/null)"; then return 0; fi
+  # Something that was never there is not left behind.
+  if printf '%s' "$error" | grep -qiE "no such (volume|secret|config)|(secret|config|volume):? [^ ]+ not found"; then return 0; fi
+  REMAINING+=("$1 $2: ${error}")
+}
+
 if [ "$PURGE" = true ]; then
-  if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
-    if [ "$STACK_NAME" = "civicdesk" ]; then
-      CIVICDESK_SECRET_PREFIX=""
-    else
-      CIVICDESK_SECRET_PREFIX="${STACK_NAME}_"
-    fi
-  fi
   echo "Waiting for services to stop..."
   while docker ps -q --filter "label=com.docker.stack.namespace=$STACK_NAME" | grep -q .; do sleep 2; done
   sleep 3
-  docker volume rm "${STACK_NAME}_records_data" "${STACK_NAME}_pgdata" "${STACK_NAME}_seaweedfs_data" "${STACK_NAME}_upgrade_data" 2>/dev/null || true
+  for vol in records_data pgdata seaweedfs_data upgrade_data; do
+    remove volume "${STACK_NAME}_${vol}"
+  done
   for sec in \
     postgres_password session_secret secrets_encryption_key \
     platform_admin_token smtp_password gemini_api_key \
-    platform_support_password admin_initial_password \
+    platform_support_password platform_support_totp_secret admin_initial_password \
     s3_access_key s3_secret_key seaweedfs_s3_config; do
-    docker secret rm "${CIVICDESK_SECRET_PREFIX}${sec}" 2>/dev/null || true
+    remove secret "${CIVICDESK_SECRET_PREFIX}${sec}"
   done
-  for cfg in $(docker config ls --format '{{.Name}}' 2>/dev/null | grep -E "^${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_" || true); do
-    docker config rm "$cfg" 2>/dev/null || true
-  done
+  if CONFIGS="$(docker config ls --format '{{.Name}}')"; then
+    for cfg in $(printf '%s\n' "$CONFIGS" | grep -E "^${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_" || true); do
+      remove config "$cfg"
+    done
+  else
+    REMAINING+=("configs: they could not be listed")
+  fi
+  # Volumes are local to each node, and only this node's can be removed from here.
+  if ! NODES="$(docker node ls -q)"; then
+    REMAINING+=("volumes on other nodes: the nodes could not be listed")
+  elif [ "$(printf '%s\n' "$NODES" | grep -c .)" -gt 1 ]; then
+    REMAINING+=("volumes on other nodes: run 'docker volume ls' on each one and remove those named ${STACK_NAME}_*")
+  fi
+
+  if [ "${#REMAINING[@]}" -gt 0 ]; then
+    echo "ERROR: The purge is NOT complete. These remain, or could not be checked:" >&2
+    printf '  - %s\n' "${REMAINING[@]}" >&2
+    exit 1
+  fi
   echo "Purged volumes, secrets and configs."
+  echo "Files on this server, such as those in /etc/civicdesk and /var/backups/civicdesk, were not removed."
 fi
