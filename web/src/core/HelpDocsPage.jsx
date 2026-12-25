@@ -20,28 +20,18 @@ import { confirmAction } from './ConfirmDialog.jsx';
 import { api, hasPermission } from './api.js';
 import { DocketHallLogo } from './PublicChrome.jsx';
 import { useToast } from './toast.jsx';
-import BusyButton from './BusyButton.jsx';
-import RequiredMark from './RequiredMark.jsx';
-import FormError from './FormError.jsx';
 import { focusElement, useViewFocus } from './useViewFocus.js';
-import HelpMarkdown, { guideSections, guideUrl } from './HelpMarkdown.jsx';
+import { guideUrl } from './HelpMarkdown.jsx';
 import { pushAppUrl } from './useUrlTab.js';
 import { onLocationChange } from './router.js';
 import { guardNavigation } from './unsavedChanges.js';
-import { guidesForScreen, searchGuides, snippet } from './helpSearch.js';
-import HelpFeedback from './HelpFeedback.jsx';
-import HelpFeedbackSummary from './HelpFeedbackSummary.jsx';
+import { guidesForScreen, searchGuides } from './helpSearch.js';
+import HelpDocsArticle from './HelpDocsArticle.jsx';
+import HelpDocsEditor from './HelpDocsEditor.jsx';
+import HelpDocsIndex from './HelpDocsIndex.jsx';
 import { useRecordMiss } from './helpFeedback.js';
 import { usePageTitle } from './pageTitle.js';
 import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
-
-const AUDIENCE_LABELS = {
-  all: 'All Users',
-  public: 'Residents / Public',
-  council: 'Council Members',
-  staff: 'Staff',
-  admin: 'Administrators',
-};
 
 /** @type {{ slug: string, title: string, category: string, audience: string, sort_order: number | string,
  *   body: string, is_published: boolean }} */
@@ -57,24 +47,28 @@ const EMPTY_FORM = {
 
 const slugInUrl = () => window.location.pathname.match(/^\/app\/(?:help|docs)\/([a-z0-9-]+)/)?.[1] || null;
 
-export default function HelpDocsPage({ me }) {
-  const canManage = hasPermission(me, 'settings.manage');
+/** The fields of the editor, filled from an existing guide. */
+function formFromGuide(doc) {
+  return {
+    slug: doc.slug || '',
+    title: doc.title || '',
+    category: doc.category || 'General',
+    audience: doc.audience || 'all',
+    sort_order: doc.sort_order ?? 100,
+    body: doc.body || '',
+    is_published: doc.is_published !== false,
+  };
+}
+
+function pageTitleFor(editing, editingGuide, selectedDoc) {
+  if (!editing) return selectedDoc?.title;
+  return editingGuide ? `Edit: ${editingGuide.title}` : 'New Guide';
+}
+
+/** Every guide this person may read, loaded when the page opens. */
+function useGuideList() {
   const [docs, setDocs] = useState([]);
-  const [selectedSlug, setSelectedSlug] = useState(slugInUrl);
-  const headingRef = useRef(null);
-  // The guide a link just asked for: its heading takes focus once it is on screen.
-  const [opened, setOpened] = useState(null);
-  const [search, setSearch] = useState('');
-  // Set by a screen's "?" button: show the guides for that screen.
-  const [screen, setScreen] = useState(() => new URLSearchParams(window.location.search).get('screen') || '');
-  const [audienceFilter, setAudienceFilter] = useState('');
-  const [editing, setEditing] = useState(false);
-  const [editingGuide, setEditingGuide] = useState(null);
-  const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [form, setForm] = useState(EMPTY_FORM);
-  const showToast = useToast();
-  const editorRef = useViewFocus(editing ? `edit-${editingGuide?.slug ?? 'new'}` : '');
 
   const loadDocs = useCallback(async () => {
     const rows = await api('/api/docs');
@@ -89,6 +83,11 @@ export default function HelpDocsPage({ me }) {
 
   useEffect(() => { retryLoad(); }, [retryLoad]);
 
+  return { docs, loadError, loadDocs, retryLoad };
+}
+
+/** The guides that match the screen, search and audience, also grouped by category. */
+function useGuideSearch(docs, screen, search, audienceFilter) {
   const forScreen = useMemo(() => guidesForScreen(docs, screen), [docs, screen]);
   const filtered = useMemo(() => {
     const pool = forScreen.length && !search.trim() ? forScreen : docs;
@@ -108,12 +107,35 @@ export default function HelpDocsPage({ me }) {
     return Array.from(map.entries());
   }, [filtered]);
 
+  return { forScreen, filtered, grouped };
+}
+
+export default function HelpDocsPage({ me }) {
+  const canManage = hasPermission(me, 'settings.manage');
+  const [selectedSlug, setSelectedSlug] = useState(slugInUrl);
+  const headingRef = useRef(null);
+  // The guide a link just asked for: its heading takes focus once it is on screen.
+  const [opened, setOpened] = useState(null);
+  const [search, setSearch] = useState('');
+  // Set by a screen's "?" button: show the guides for that screen.
+  const [screen, setScreen] = useState(() => new URLSearchParams(window.location.search).get('screen') || '');
+  const [audienceFilter, setAudienceFilter] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [editingGuide, setEditingGuide] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const showToast = useToast();
+  const editorRef = useViewFocus(editing ? `edit-${editingGuide?.slug ?? 'new'}` : '');
+
+  const { docs, loadError, loadDocs, retryLoad } = useGuideList();
+
+  const { forScreen, filtered, grouped } = useGuideSearch(docs, screen, search, audienceFilter);
+
   const selectedDoc = useMemo(
     () => docs.find(d => d.slug === selectedSlug) || filtered[0] || null,
     [docs, filtered, selectedSlug],
   );
-  usePageTitle(editing ? (editingGuide ? `Edit: ${editingGuide.title}` : 'New Guide') : selectedDoc?.title);
-  const sections = useMemo(() => guideSections(selectedDoc?.body), [selectedDoc]);
+  usePageTitle(pageTitleFor(editing, editingGuide, selectedDoc));
 
   useEffect(() => {
     const onRoute = () => { setSelectedSlug(slugInUrl()); setEditing(false); };
@@ -153,15 +175,7 @@ export default function HelpDocsPage({ me }) {
 
   const startEdit = (doc) => {
     setSaveError(null);
-    setForm({
-      slug: doc.slug || '',
-      title: doc.title || '',
-      category: doc.category || 'General',
-      audience: doc.audience || 'all',
-      sort_order: doc.sort_order ?? 100,
-      body: doc.body || '',
-      is_published: doc.is_published !== false,
-    });
+    setForm(formFromGuide(doc));
     setEditingGuide(doc);
     setEditing(true);
   };
@@ -232,212 +246,45 @@ export default function HelpDocsPage({ me }) {
       </div>
 
       <div className="help-split-layout">
-        <div className="card help-index flush-bottom">
-          <div className="field gap-below">
-            <input
-              aria-label="Search help guides"
-              placeholder="Search guides…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <div className="field gap-below">
-            <select aria-label="Filter help topics by audience" value={audienceFilter} onChange={(e) => setAudienceFilter(e.target.value)}>
-              <option value="">All Audiences</option>
-              {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </select>
-          </div>
-
-          {screen && docs.length > 0 && (
-            <p className="muted flush-top">
-              {forScreen.length ? 'Showing help for the screen you came from. ' : 'No guide covers that screen yet. '}
-              <button type="button" className="link-btn" onClick={() => setScreen('')}>Show all guides</button>
-            </p>
-          )}
-
-          {loadError ? (
-            <div role="alert" className="error-msg">
-              Could not load the guides: {loadError}{' '}
-              <button type="button" className="btn sm" onClick={retryLoad}>Try Again</button>
-            </div>
-          ) : !grouped.length ? (
-            <p className="muted flush">No matching guides.</p>
-          ) : grouped.map(([cat, list]) => (
-            <div key={cat} className="gap-below">
-              <h2 className="plain-heading kicker gap-below-sm">
-                {cat}
-              </h2>
-              <div className="stack-sm">
-                {list.map((d) => {
-                  const active = !editing && selectedDoc?.slug === d.slug;
-                  return (
-                    <button
-                      key={d.slug}
-                      type="button"
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => askThenOpen(d.slug)}
-                      style={{
-                        textAlign: 'left',
-                        border: 0,
-                        borderRadius: 6,
-                        padding: '.45rem .6rem',
-                        cursor: 'pointer',
-                        background: active ? 'var(--cd-tint)' : 'transparent',
-                        color: active ? 'var(--cd-slate-800)' : 'var(--cd-ink)',
-                        fontWeight: active ? 600 : 400,
-                        fontSize: '.9rem',
-                      }}
-                    >
-                      {d.title}
-                      {!d.is_published && <span className="badge draft gap-left">Draft</span>}
-                      {search.trim() && <span className="muted hint-label">{snippet(d, search)}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-          {canManage && <HelpFeedbackSummary />}
-        </div>
+        <HelpDocsIndex
+          search={search}
+          onSearch={setSearch}
+          audienceFilter={audienceFilter}
+          onAudienceFilter={setAudienceFilter}
+          screen={screen}
+          onShowAll={() => setScreen('')}
+          hasGuides={docs.length > 0}
+          hasScreenGuides={forScreen.length > 0}
+          loadError={loadError}
+          onRetry={retryLoad}
+          grouped={grouped}
+          activeSlug={editing ? undefined : selectedDoc?.slug}
+          onOpenGuide={askThenOpen}
+          canManage={canManage}
+        />
 
         <div className="card flush-bottom">
           {editing ? (
-            <form onSubmit={handleSave}>
-              <FormError error={saveError} fields={{ title: 'doc-title', category: 'doc-category', audience: 'doc-audience', slug: 'doc-slug', sort_order: 'doc-order', body: 'doc-body' }} />
-              <h2 ref={editorRef} className="flush-top">{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
-              <div className="row gap-below">
-                <div className="field field-main">
-                  <label htmlFor="doc-title">Title<RequiredMark /></label>
-                  <input
-                    id="doc-title"
-                    required
-                    value={form.title}
-                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, title: value })); }}
-                  />
-                </div>
-                <div className="field field-sm">
-                  <label htmlFor="doc-category">Category</label>
-                  <input
-                    id="doc-category"
-                    value={form.category}
-                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, category: value })); }}
-                  />
-                </div>
-              </div>
-              <div className="row gap-below">
-                <div className="field field-sm">
-                  <label htmlFor="doc-audience">Audience</label>
-                  <select
-                    id="doc-audience"
-                    value={form.audience}
-                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, audience: value })); }}
-                  >
-                    {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
-                      <option key={k} value={k}>{v}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field field-sm">
-                  <label htmlFor="doc-slug">Slug (optional)</label>
-                  <input
-                    id="doc-slug"
-                    placeholder="auto-generated"
-                    disabled={Boolean(editingGuide) && editingGuide.source !== 'city'}
-                    value={form.slug}
-                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, slug: value })); }}
-                  />
-                </div>
-                <div className="field input-xs">
-                  <label htmlFor="doc-order">Order</label>
-                  <input
-                    id="doc-order"
-                    type="number"
-                    value={form.sort_order}
-                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, sort_order: value })); }}
-                  />
-                </div>
-              </div>
-              <div className="field gap-below">
-                <label htmlFor="doc-body">Content (Markdown: ## headings, lists, tables, **bold**, [links](https://...), [another guide](guide-slug.md))</label>
-                <textarea
-                  id="doc-body"
-                  rows={14}
-                  value={form.body}
-                  onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, body: value })); }}
-                />
-              </div>
-              <label className="icon-row clickable gap-below">
-                <input
-                  type="checkbox"
-                 
-                  checked={form.is_published}
-                  onChange={(e) => { const { checked } = e.target; setForm(f => ({ ...f, is_published: checked })); }}
-                />
-                <span>Published</span>
-              </label>
-              <div className="actions">
-                <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Guide'}</BusyButton>
-                <button type="button" className="btn" onClick={() => guardNavigation(() => setEditing(false))}>Cancel</button>
-              </div>
-            </form>
+            <HelpDocsEditor
+              form={form}
+              setForm={setForm}
+              editingGuide={editingGuide}
+              saving={saving}
+              saveError={saveError}
+              headingRef={editorRef}
+              onSubmit={handleSave}
+              onCancel={() => guardNavigation(() => setEditing(false))}
+            />
           ) : selectedDoc ? (
-            <article>
-              <div className="between ruled gap-below">
-                <div>
-                  <h2 ref={headingRef} className="feature-title">{selectedDoc.title}</h2>
-                  <div className="actions">
-                    <span className="badge neutral">
-                      {selectedDoc.category}
-                    </span>
-                    <span className="badge tone-neutral">
-                      {AUDIENCE_LABELS[selectedDoc.audience] || selectedDoc.audience}
-                    </span>
-                    {!selectedDoc.is_published && <span className="badge draft">Draft</span>}
-                    {canManage && selectedDoc.source === 'customized' && <span className="badge neutral">Your city’s version</span>}
-                  </div>
-                </div>
-                <div className="actions help-no-print">
-                  <button type="button" className="btn sm" onClick={() => window.print()}>Print</button>
-                  {canManage && (
-                    <>
-                      <button type="button" className="btn sm" onClick={() => startEdit(selectedDoc)}>Edit</button>
-                      {selectedDoc.source === 'customized' && (
-                        <button type="button" className="btn sm danger" onClick={() => handleRemove(selectedDoc)}>Revert to built-in</button>
-                      )}
-                      {selectedDoc.source === 'city' && (
-                        <button type="button" className="btn sm danger" onClick={() => handleRemove(selectedDoc)}>Delete</button>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-              {canManage && selectedDoc.builtin_changed && (
-                <p role="note" className="box-warn box-pad">
-                  The built-in guide has changed since your city edited it. Revert to read the new text, or edit and save to keep yours.
-                </p>
-              )}
-              {sections.length > 3 && (
-                <nav className="surface box-pad gap-below help-no-print" aria-label="In this guide">
-                  <strong>In this guide</strong>
-                  <ul>
-                    {sections.map((section) => (
-                      <li key={section.id}>
-                        <a
-                          href={guideUrl(selectedDoc.slug, section.id)}
-                          onClick={(e) => { e.preventDefault(); askThenOpen(selectedDoc.slug, section.id); }}
-                        >
-                          {section.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </nav>
-              )}
-              <HelpMarkdown body={selectedDoc.body} guides={docs} onOpenGuide={askThenOpen} />
-              <HelpFeedback key={selectedDoc.slug} slug={selectedDoc.slug} />
-            </article>
+            <HelpDocsArticle
+              doc={selectedDoc}
+              guides={docs}
+              canManage={canManage}
+              headingRef={headingRef}
+              onEdit={startEdit}
+              onRemove={handleRemove}
+              onOpenGuide={askThenOpen}
+            />
           ) : (
             <p className="muted flush">Select a guide on the left to read.</p>
           )}

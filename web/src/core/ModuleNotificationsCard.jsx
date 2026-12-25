@@ -22,6 +22,7 @@ import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
 import LoadError from './LoadError.jsx';
+import NotificationEventRule, { EMPTY_RULE } from './NotificationEventRule.jsx';
 
 export default function ModuleNotificationsCard({ moduleId, title = 'Notifications & Routing', events = [] }) {
   const showToast = useToast();
@@ -66,7 +67,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
 
   function toggleUser(eventKey, userId) {
     setRules((prev) => {
-      const cur = prev[eventKey] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
+      const cur = prev[eventKey] || EMPTY_RULE;
       const exists = cur.user_ids.includes(userId);
       const nextIds = exists
         ? cur.user_ids.filter((id) => id !== userId)
@@ -80,7 +81,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
 
   function toggleChannel(eventKey, field) {
     setRules((prev) => {
-      const cur = prev[eventKey] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
+      const cur = prev[eventKey] || EMPTY_RULE;
       return {
         ...prev,
         [eventKey]: { ...cur, [field]: cur[field] === false },
@@ -90,7 +91,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
 
   function setExtraEmails(eventKey, value) {
     setRules((prev) => {
-      const cur = prev[eventKey] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
+      const cur = prev[eventKey] || EMPTY_RULE;
       return {
         ...prev,
         [eventKey]: { ...cur, extra_emails: value },
@@ -139,104 +140,18 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
       ) : (
         <form onSubmit={handleSave} className="stack-lg">
           <FormError error={saveError} />
-          {events.map((ev) => {
-            const rule = rules[ev.key] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
-            const gavelOn = rule.gavel_enabled !== false;
-            const emailOn = rule.email_enabled !== false;
-            const channelSummary = gavelOn && emailOn
-              ? 'Gavel + Email'
-              : gavelOn
-                ? 'Gavel only'
-                : emailOn
-                  ? 'Email only'
-                  : 'Disabled (neither)';
-            return (
-              <div
-                key={ev.key}
-                role="group"
-                aria-labelledby={`notif-ev-${moduleId}-${ev.key}`}
-                className="surface stack box-pad"
-              >
-                <div className="between wraps">
-                  <div>
-                    <strong id={`notif-ev-${moduleId}-${ev.key}`} className="small-text">{ev.label}</strong>
-                    {ev.description && (
-                      <div className="muted help-text">
-                        {ev.description}
-                      </div>
-                    )}
-                  </div>
-                  <span className="badge" style={{ background: gavelOn || emailOn ? 'var(--cd-blue-50)' : 'var(--cd-slate-100)', color: gavelOn || emailOn ? 'var(--cd-blue-700)' : 'var(--cd-slate-500)' }}>
-                    {channelSummary}
-                  </span>
-                </div>
-
-                <div className="cluster">
-                  <label className="icon-row small-strong">
-                    <input
-                      type="checkbox"
-                     
-                      checked={gavelOn}
-                      onChange={() => toggleChannel(ev.key, 'gavel_enabled')}
-                    />
-                    <span>In-app Gavel notification</span>
-                  </label>
-                  <label className="icon-row small-strong">
-                    <input
-                      type="checkbox"
-                     
-                      checked={emailOn}
-                      onChange={() => toggleChannel(ev.key, 'email_enabled')}
-                    />
-                    <span>Email notification</span>
-                  </label>
-                </div>
-
-                <div role="group" aria-label={`Notify DocketHall Users: ${ev.label}`}>
-                  <div className="card-subject">
-                    Notify DocketHall Users
-                  </div>
-                  {users.length === 0 ? (
-                    <div className="muted small-text">
-                      No active staff users found in User Management.
-                    </div>
-                  ) : (
-                    <div className="cluster">
-                      {users.map((u) => (
-                        <label
-                          key={u.id}
-                          className="icon-row small-text"
-                        >
-                          <input
-                            type="checkbox"
-                           
-                            checked={rule.user_ids.includes(u.id)}
-                            onChange={() => toggleUser(ev.key, u.id)}
-                          />
-                          <span>
-                            {u.username} <span className="muted">{u.email ? `(${u.email})` : '(no email — gavel only)'}</span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="field">
-                  <label htmlFor={`extra-${moduleId}-${ev.key}`} className="small-text">
-                    Additional Email Addresses (comma-separated, optional)
-                  </label>
-                  <input
-                    id={`extra-${moduleId}-${ev.key}`}
-                    placeholder="e.g. clerk@city.gov, inspector@city.gov"
-                    value={rule.extra_emails}
-                    disabled={!emailOn}
-                    onChange={(e) => setExtraEmails(ev.key, e.target.value)}
-                  />
-                </div>
-              </div>
-            );
-          })}
+          {events.map((ev) => (
+            <NotificationEventRule
+              key={ev.key}
+              moduleId={moduleId}
+              event={ev}
+              rule={rules[ev.key] || EMPTY_RULE}
+              users={users}
+              onToggleChannel={toggleChannel}
+              onToggleUser={toggleUser}
+              onExtraEmails={setExtraEmails}
+            />
+          ))}
 
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={saving}>

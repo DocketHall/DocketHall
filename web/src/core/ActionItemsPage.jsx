@@ -16,17 +16,19 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, readableDates } from './api.js';
+import { api } from './api.js';
 import PageHeader from './PageHeader.jsx';
 import EmptyState from './EmptyState.jsx';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
-import { CATEGORY_LABELS, formatRelativeTime, notifyActionItemsChanged, resolveActionItems } from './actionItemsUtils.js';
+import { CATEGORY_LABELS, notifyActionItemsChanged, resolveActionItems } from './actionItemsUtils.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import { announce } from './announce.js';
 import { focusNextAfterRemoval } from './focusNext.js';
 import { focusElement } from './useViewFocus.js';
+import ActionItemCard from './ActionItemCard.jsx';
+import ActionItemsFilters from './ActionItemsFilters.jsx';
 
 export default function ActionItemsPage({ me, onNavigate }) {
   const showToast = useToast();
@@ -174,59 +176,19 @@ export default function ActionItemsPage({ me, onNavigate }) {
       />
       <div className="card">
       {items.length > 0 && (
-        <div
-          className="stack surface box-pad gap-below"
-        >
-          <div className="between gap-lg">
-            <input
-              ref={searchRef}
-              type="search"
-              aria-label="Filter action items"
-              placeholder="Search action items…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="field-lg"
-            />
-            <div className="actions">
-              {[
-                { id: 'all', label: 'All Severities' },
-                { id: 'urgent', label: `Urgent (${urgentCount})` },
-                { id: 'normal', label: `Standard (${items.length - urgentCount})` },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`category-chip${severityFilter === opt.id ? ' active' : ''}`} aria-pressed={severityFilter === opt.id}
-                  onClick={() => setSeverityFilter(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {categories.length > 1 && (
-            <div className="actions">
-              <button
-                type="button"
-                className={`category-chip${categoryFilter === 'all' ? ' active' : ''}`} aria-pressed={categoryFilter === 'all'}
-                onClick={() => setCategoryFilter('all')}
-              >
-                All Categories ({items.length})
-              </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`category-chip${categoryFilter === cat ? ' active' : ''}`} aria-pressed={categoryFilter === cat}
-                  onClick={() => setCategoryFilter(cat)}
-                >
-                  {CATEGORY_LABELS[cat] || cat} ({categoryCounts[cat]})
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <ActionItemsFilters
+          total={items.length}
+          urgentCount={urgentCount}
+          categories={categories}
+          categoryCounts={categoryCounts}
+          search={search}
+          onSearch={setSearch}
+          severityFilter={severityFilter}
+          onSeverityFilter={setSeverityFilter}
+          categoryFilter={categoryFilter}
+          onCategoryFilter={setCategoryFilter}
+          searchRef={searchRef}
+        />
       )}
 
       {loading && items.length === 0 ? (
@@ -255,69 +217,13 @@ export default function ActionItemsPage({ me, onNavigate }) {
       ) : (
         <div className="stack">
           {visibleItems.map((it) => (
-            <div
+            <ActionItemCard
               key={it.key}
-              style={{
-                border: '1px solid var(--cd-slate-200)',
-                borderLeft: it.severity === 'urgent' ? '4px solid var(--cd-red-600)' : '4px solid var(--cd-blue-600)',
-                borderRadius: '8px',
-                padding: '.85rem 1rem',
-                background: 'var(--cd-white)',
-              }}
-            >
-              <div className="between label-line">
-                <div className="actions wraps">
-                  <span
-                    className="badge"
-                    style={
-                      it.severity === 'urgent'
-                        ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
-                        : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
-                    }
-                  >
-                    {it.badge}
-                  </span>
-                  {it.category && (
-                    <span className="badge tone-neutral">
-                      {CATEGORY_LABELS[it.category] || it.category}
-                    </span>
-                  )}
-                </div>
-                {it.created_at && (
-                  <span className="muted small-text" title={it.created_at}>
-                    {formatRelativeTime(it.created_at)}
-                  </span>
-                )}
-              </div>
-
-              <h2 className="plain-heading item-title">{readableDates(it.title)}</h2>
-              {it.detail && (
-                <div className="muted gap-between">
-                  {readableDates(it.detail)}
-                </div>
-              )}
-
-              <div className="actions gap-sm gap-above-sm">
-                <button
-                  type="button"
-                  className="btn sm primary"
-                  aria-label={`Open ${it.title}`}
-                  onClick={() => handleOpenRoute(it.route)}
-                >
-                  Open &rarr;
-                </button>
-                <BusyButton
-                  type="button"
-                  className="btn sm"
-                  busy={busyKey === it.key}
-                  aria-label={`Resolve ${it.title}`}
-                  data-resolve=""
-                  onClick={(e) => handleResolveOne(it.key, it.title, e.currentTarget)}
-                >
-                  {busyKey === it.key ? 'Resolving…' : '✓ Resolve'}
-                </BusyButton>
-              </div>
-            </div>
+              item={it}
+              busyKey={busyKey}
+              onOpenRoute={handleOpenRoute}
+              onResolve={handleResolveOne}
+            />
           ))}
         </div>
       )}

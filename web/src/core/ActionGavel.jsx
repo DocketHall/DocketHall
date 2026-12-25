@@ -16,10 +16,10 @@
  */
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { api, readableDates } from './api.js';
+import { api } from './api.js';
 import { useToast } from './toast.jsx';
-import { CATEGORY_LABELS, formatRelativeTime, resolveActionItems } from './actionItemsUtils.js';
-import BusyButton from './BusyButton.jsx';
+import { resolveActionItems } from './actionItemsUtils.js';
+import ActionGavelPanel from './ActionGavelPanel.jsx';
 import { announce } from './announce.js';
 import { focusNextAfterRemoval } from './focusNext.js';
 
@@ -220,129 +220,19 @@ export default function ActionGavel({ me, onNavigate }) {
           role="dialog"
           aria-label="Pending action items"
         >
-          <div className="between ruled gap-below-sm">
-            <strong className="item-title">
-              Action Items ({count})
-            </strong>
-            <div className="actions">
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => handleOpenRoute('#action-items')}
-                title="Open full Action Items page"
-              >
-                View All ↗
-              </button>
-              <BusyButton
-                type="button"
-                className="btn sm"
-                busy={loading}
-                onClick={loadPending}
-                title="Refresh action items"
-              >
-                {loading ? '…' : 'Refresh'}
-              </BusyButton>
-              {items.length > 0 && (
-                <BusyButton
-                  type="button"
-                  className="btn sm"
-                  busy={busyKey === '__all__'}
-                  onClick={handleResolveAll}
-                >
-                  {busyKey === '__all__' ? 'Clearing…' : '✓ Resolve All'}
-                </BusyButton>
-              )}
-            </div>
-          </div>
-
-          {categories.length > 1 && (
-            <div
-              className="cluster gap-below-sm"
-            >
-              <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-                All ({items.length})
-              </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`category-chip${filter === cat ? ' active' : ''}`} aria-pressed={filter === cat}
-                  onClick={() => setFilter(cat)}
-                >
-                  {CATEGORY_LABELS[cat] || cat}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="stack-md">
-            {visibleItems.length === 0 ? (
-              <div className="muted">
-                All caught up! No pending action items.
-              </div>
-            ) : (
-              visibleItems.map((it) => (
-                <div
-                  key={it.key}
-                  className="surface box-pad anchor"
-                >
-                  <div className="between label-line">
-                    <span
-                      className="badge"
-                      style={
-                        it.severity === 'urgent'
-                          ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
-                          : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
-                      }
-                    >
-                      {it.badge}
-                    </span>
-                    {it.created_at && (
-                      <span className="muted small-text">
-                        {formatRelativeTime(it.created_at)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="item-title">
-                    <button
-                      type="button"
-                      className="link-btn stretched-card-trigger"
-                      onClick={() => handleOpenRoute(it.route)}
-                    >
-                      {readableDates(it.title)}
-                    </button>
-                  </div>
-                  <div className="muted subtitle gap-below-sm">{readableDates(it.detail)}</div>
-                  <div className="actions">
-                    <button
-                      type="button"
-                      className="btn sm primary"
-                      aria-label={`Open ${readableDates(it.title)}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenRoute(it.route);
-                      }}
-                    >
-                      Open &rarr;
-                    </button>
-                    <BusyButton
-                      type="button"
-                      className="btn sm"
-                      aria-label={`Resolve ${readableDates(it.title)}`}
-                      data-resolve=""
-                      busy={busyKey === it.key}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleResolveOne(it.key, it.title, e.currentTarget);
-                      }}
-                    >
-                      {busyKey === it.key ? 'Resolving…' : '✓ Resolve'}
-                    </BusyButton>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          <ActionGavelPanel
+            items={items}
+            visibleItems={visibleItems}
+            categories={categories}
+            filter={filter}
+            onFilter={setFilter}
+            loading={loading}
+            busyKey={busyKey}
+            onRefresh={loadPending}
+            onOpenRoute={handleOpenRoute}
+            onResolveOne={handleResolveOne}
+            onResolveAll={handleResolveAll}
+          />
         </div>
       )}
     </div>

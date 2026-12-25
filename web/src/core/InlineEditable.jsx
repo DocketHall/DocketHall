@@ -18,6 +18,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from './toast.jsx';
 
+/** The open field's accessible name, worked out from the control's `title`. */
+function editorLabel(title, ariaLabel, placeholder) {
+  const named = String(title || '').replace(/^click to (edit|add)\s+/i, '');
+  return ariaLabel || named.charAt(0).toUpperCase() + named.slice(1) || placeholder || 'Edit value';
+}
+
+const editableClass = (empty, className) => `editable${empty ? ' editable-empty' : ''}${className ? ` ${className}` : ''}`;
+
+/** Escape cancels; Enter saves, or Ctrl/Cmd+Enter in a multiline field. */
+function handleEditorKey(e, { multiline, commit, cancel }) {
+  if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+  if (!multiline && e.key === 'Enter') { e.preventDefault(); commit(); }
+  if (multiline && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); commit(); }
+}
+
 /**
  * Click-to-edit text. `title` is required: it names the control, and the input once open
  * ("Click to edit item title 3" opens a field named "Item title 3").
@@ -98,8 +113,7 @@ export function InlineEditable({
   };
 
   if (editing) {
-    const named = String(title || '').replace(/^click to (edit|add)\s+/i, '');
-    const labelText = ariaLabel || named.charAt(0).toUpperCase() + named.slice(1) || placeholder || 'Edit value';
+    const labelText = editorLabel(title, ariaLabel, placeholder);
     const commonProps = {
       ref: inputRef,
       value: draft,
@@ -108,11 +122,7 @@ export function InlineEditable({
       onChange: (e) => setDraft(e.target.value),
       onBlur: commit,
       onClick: (e) => e.stopPropagation(),
-      onKeyDown: (e) => {
-        if (e.key === 'Escape') { e.preventDefault(); cancel(); }
-        if (!multiline && e.key === 'Enter') { e.preventDefault(); commit(); }
-        if (multiline && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); commit(); }
-      },
+      onKeyDown: (e) => handleEditorKey(e, { multiline, commit, cancel }),
       style: { font: 'inherit', width: '100%', minWidth: '220px', padding: '.25rem .45rem' },
     };
     return multiline
@@ -121,7 +131,6 @@ export function InlineEditable({
   }
 
   const display = (value || '').trim();
-  const emptyCls = !display && placeholder ? ' editable-empty' : '';
   const triggerLabel = ariaLabel || `${display || placeholder || 'Empty'}. ${title}`;
   return (
     <Tag
@@ -129,7 +138,7 @@ export function InlineEditable({
       role="button"
       tabIndex={0}
       aria-label={triggerLabel}
-      className={`editable${emptyCls}${className ? ` ${className}` : ''}`}
+      className={editableClass(!display && placeholder, className)}
       title={title}
       style={style}
       onClick={startEdit}

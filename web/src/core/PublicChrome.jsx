@@ -222,6 +222,40 @@ export function DocketHallLogo({ size = 24 }) {
   );
 }
 
+/** The city's logo and name, linking home, with the product name beside it on inner pages. */
+function HeaderBrand({ branding, brandHref, onBrandClick, subtitle, logoHeight }) {
+  return (
+    <div className="brand icon-row">
+      <a
+        href={brandHref}
+        className="icon-row"
+        title="Go to main page"
+        onClick={onBrandClick}
+      >
+        {branding?.has_city_logo && (
+          <img
+            alt={branding?.city_title ? '' : 'City Portal Home'}
+            src="/api/branding/logo"
+            style={{ height: `${logoHeight}px`, width: 'auto', borderRadius: '4px', objectFit: 'contain' }}
+            onError={(e) => { e.currentTarget.hidden = true; }}
+          />
+        )}
+        {branding?.city_title ? (
+          <span>{branding.city_title}</span>
+        ) : (
+          !branding?.has_city_logo && <span>City Portal Home</span>
+        )}
+      </a>
+      {subtitle && (
+        <span className="brand-product">
+          <DocketHallLogo size={24} />
+          <span>{subtitle}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
 /**
  * @param {object} props
  * @param {any} [props.branding]
@@ -263,34 +297,13 @@ export function PublicHeader({
 }) {
   return (
     <header className="global-header">
-      <div className="brand icon-row">
-        <a
-          href={brandHref}
-          className="icon-row"
-          title="Go to main page"
-          onClick={onBrandClick}
-        >
-          {branding?.has_city_logo && (
-            <img
-              alt={branding?.city_title ? '' : 'City Portal Home'}
-              src="/api/branding/logo"
-              style={{ height: `${logoHeight}px`, width: 'auto', borderRadius: '4px', objectFit: 'contain' }}
-              onError={(e) => { e.currentTarget.hidden = true; }}
-            />
-          )}
-          {branding?.city_title ? (
-            <span>{branding.city_title}</span>
-          ) : (
-            !branding?.has_city_logo && <span>City Portal Home</span>
-          )}
-        </a>
-        {subtitle && (
-          <span className="brand-product">
-            <DocketHallLogo size={24} />
-            <span>{subtitle}</span>
-          </span>
-        )}
-      </div>
+      <HeaderBrand
+        branding={branding}
+        brandHref={brandHref}
+        onBrandClick={onBrandClick}
+        subtitle={subtitle}
+        logoHeight={logoHeight}
+      />
       {categoryNav}
       <div className="user-bar gap-sm">
         <DirectoryHeaderLink branding={branding} />
