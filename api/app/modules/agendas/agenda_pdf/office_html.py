@@ -45,8 +45,11 @@ _V = "{urn:schemas-microsoft-com:vml}"
 
 _MAX_IMAGES = 100
 _MAX_CHARTS = 100
-_CHART_COLUMNS = 7  # of numbers in one table; the page is too narrow for more
+_CHART_COLUMNS = 6  # of numbers in one table, so that the table is not split again
 _MAX_SPAN = 100
+# A Word or PowerPoint table with more columns than this is printed in parts: narrower columns break words and amounts.
+_COLUMNS_PER_TABLE = 7
+_MOST_COLUMNS_SPLIT = 100  # Word allows 63; past this the spans are not those of a real table
 _MAX_ALT_CHARS = 1000
 _MAX_URL_CHARS = 2000
 _MAX_LABEL_CHARS = 50
@@ -177,8 +180,54 @@ def _is_decorative(el, budget: Budget) -> bool:
     return any(_local(sub.tag) == "decorative" and sub.get("val") in ("1", "true") for sub in budget.walk(el))
 
 
+def _placed(rows: list[list[dict]]) -> tuple[list[list[tuple[int, dict]]], int]:
+    """Each cell with the column it starts in, and the number of columns. Stops when there are too many to split."""
+    covered: dict[int, int] = {}  # column: how many more rows a cell above fills it
+    placed, width = [], 0
+    for row in rows:
+        here, column, below = [], 0, {}
+        for cell in row:
+            while column in covered:
+                column += 1
+            here.append((column, cell))
+            end = column + cell.get("colspan", 1)
+            if end > _MOST_COLUMNS_SPLIT:
+                return [], end
+            if cell.get("rowspan", 1) > 1:
+                below.update(dict.fromkeys(range(column, end), cell["rowspan"] - 1))
+            column, width = end, max(width, end)
+        placed.append(here)
+        covered = {c: left - 1 for c, left in covered.items() if left > 1} | below
+    return placed, width
+
+
 def table_html(rows: list[list[dict]], header_rows: int, *, caption: str = "") -> str:
-    """Cells are {"html", "colspan", "rowspan", "row_header"}; the first ``header_rows`` rows become column headers."""
+    """Cells are {"html", "colspan", "rowspan", "row_header"}; the first ``header_rows`` rows become column headers.
+
+    A wide table is printed in parts, and each repeats the first column so that its rows have names.
+    """
+    placed, width = _placed(rows)
+    if not _COLUMNS_PER_TABLE < width <= _MOST_COLUMNS_SPLIT:
+        return _one_table(rows, header_rows, caption)
+    step = _COLUMNS_PER_TABLE - 1
+    parts = []
+    for start in range(1, width, step):
+        end = min(start + step, width)
+        part = []
+        for row in placed:
+            cells = []
+            for column, cell in row:
+                right = column + cell.get("colspan", 1)
+                span = (column == 0) + max(0, min(right, end) - max(column, start))
+                if span:
+                    cells.append({**cell, "colspan": span, "row_header": cell.get("row_header") or column == 0})
+            part.append(cells)
+        columns = f"Column {end} of {width}" if end == start + 1 else f"Columns {start + 1} to {end} of {width}"
+        parts.append(_one_table(part, header_rows, f"{caption}. {columns}" if caption else columns))
+    return "".join(parts)
+
+
+def _one_table(rows: list[list[dict]], header_rows: int, caption: str) -> str:
     def _cell(cell: dict, tag: str) -> str:
         attrs = ' scope="col"' if tag == "th" else ""
         if tag == "td" and cell.get("row_header"):

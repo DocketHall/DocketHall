@@ -47,12 +47,14 @@ _WHEN_BLANK = {
 
 
 def render_landscape_table_pdf(
-    title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], *, totals: list[str] | None = None
+    title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], *, totals: list[str] | None = None,
+    read_limit_reached: bool = False,
 ) -> bytes:
     note = ""
     found = len(data_rows)
     kept = _rows_that_fit(data_rows)
-    all_read = found < _MOST_PERMITS_READ
+    # A report that filters what it read has fewer rows than it read, so it says itself when it reached the limit.
+    all_read = found < _MOST_PERMITS_READ and not read_limit_reached
     if kept < found:
         note = (
             f"<p><strong>Only the first {kept:,} of {found:,} permits are listed here. "
