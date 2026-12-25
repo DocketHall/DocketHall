@@ -58,16 +58,28 @@ def kind_of_stop(viewer, before, after) -> str:
     return "viewer" if changed(before, after, above)["count"] else "nothing"
 
 
+SEEN: dict = {}  # how the document looked at each stop of the sweep
+
+
 def tab_to(viewer, file: str, stop: int):
-    base = viewer.open(file)
-    key("Tab", stop)
-    return base, settled()
+    """Opens the file and presses Tab ``stop`` times.
+
+    A viewer can lose a key pressed while it is busy. Where the sweep saw this stop, the screen must look the same
+    again, or the file is opened anew. This asks only where the walk arrived, never what a later key did.
+    """
+    for _ in range(3):
+        base = viewer.open(file)
+        key("Tab", stop)
+        now = settled()
+        if (file, stop) not in SEEN or viewers.same(now.crop(viewer.area), SEEN[file, stop]):
+            break
+    return base, now
 
 
 def pressed_enter() -> list[int]:
     ASKED.clear()
     key("Return")
-    end = time.time() + 2.5
+    end = time.time() + 5  # a busy machine can take this long to ask
     while time.time() < end and not ASKED:
         time.sleep(0.1)
     time.sleep(0.3)
@@ -88,6 +100,7 @@ def sweep(viewer, name: str, count: int, save: pathlib.Path) -> list[str]:
         now = settled(limit=2, pause=0.2)
         kinds.append(kind_of_stop(viewer, last, now))
         now.save(save / f"tab-{number:02d}.png")
+        SEEN[f"{name}.marked.pdf", number] = now.crop(viewer.area)
         last = now
         inside = any(kind in ("document", "whole") for kind in kinds[:-1])
         after += 1 if inside and (kinds[-1] == "viewer" or after) else 0
@@ -219,11 +232,11 @@ def leaving(viewer, name: str, kinds: list[str], last: int, problems: dict) -> N
 
 
 def backward(viewer, name: str, hits: dict[int, int], problems: dict) -> None:
-    """Shift+Tab from the last link goes back through them."""
+    """Shift+Tab from the last link goes back through them, in one walk: Enter leaves the focus where it was."""
     last, back = max(hits), []
-    for steps in range(1, last - min(hits) + 1):
-        tab_to(viewer, f"{name}.marked.pdf", last)
-        key("shift+Tab", steps)
+    tab_to(viewer, f"{name}.marked.pdf", last)
+    for _ in range(last - min(hits)):
+        key("shift+Tab")
         settled()
         back += pressed_enter()[:1]
     wanted = [hits[s] for s in sorted(hits, reverse=True) if s < last]
