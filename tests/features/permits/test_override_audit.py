@@ -81,7 +81,7 @@ def test_other_edits_sent_with_a_status_change_are_audited(admin_client, applica
     patch(admin_client, permit, "issued")  # nothing but the status
     number = permit["permit_number"]
     assert summaries("permit.updated") == [
-        f"{number}: Assigned -> pat, Application Details Updated",
+        f"{number}: Assigned -> pat, Application Details Updated (owner name)",
         f"{number}: Review notes updated",
     ]
     assert len(summaries("permit.status_changed")) == 3

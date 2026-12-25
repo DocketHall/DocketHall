@@ -160,15 +160,57 @@ def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, u
     return changes
 
 
-def describe_decision_changes(body: PermitPatchIn, cur: dict, changes: list[str], email_changes: list[str]) -> None:
+_DETAIL_FIELDS = (
+    "applicant_name", "applicant_email", "applicant_phone", "property_address",
+    "building_name", "suite_name", "parcel_id", "owner_name",
+    "contractor_id", "contractor_name", "contractor_license", "project_description", "estimated_value",
+    "project_name",
+)
+
+
+def changed_fields(before: dict, after: dict, fields: tuple[str, ...]) -> list[str]:
+    """The names of the `fields` whose stored values differ."""
+    return [f for f in fields if (before.get(f) or "") != (after.get(f) or "")]
+
+
+def _changed_keys(before: dict, after: dict) -> list[str]:
+    """The keys whose answers differ. A missing answer and a blank one are the same."""
+    def answer(data: dict, key: str) -> object:
+        value = data.get(key)
+        return None if value in ("", [], {}) or value is False else value
+
+    return sorted(k for k in {*before, *after} if answer(before, k) != answer(after, k))
+
+
+def field_names(fields: list[str]) -> str:
+    """Field names as the logs show them, without their values."""
+    return ", ".join(dict.fromkeys("contractor" if f == "contractor_id" else f.replace("_", " ") for f in fields))
+
+
+def describe_form_changes(before: dict, after: dict) -> list[str]:
+    """Which custom fields and planning entries changed."""
+    changes: list[str] = []
+    custom = _changed_keys(before["custom_data"], after["custom_data"])
+    if custom:
+        changes.append(f"Custom Fields Updated ({field_names(custom)})")
+    # Cleaned on both sides, so that keys the form adds with nothing in them do not count.
+    planning = _changed_keys(clean_planning_data(before["planning_data"]), clean_planning_data(after["planning_data"]))
+    if planning:
+        changes.append(f"Planning Data Updated ({field_names(planning)})")
+    return changes
+
+
+def describe_decision_changes(
+    body: PermitPatchIn, cur: dict, saved: dict, changes: list[str], email_changes: list[str]
+) -> None:
     """Status, money and assignment changes, for the activity log and the staff email."""
     if body.status is not None and body.status != cur["status"]:
         changes.append(f"Status -> {body.status}")
         email_changes.append(f"Status: {cur['status']} -> {body.status}")
-    if body.payment_status is not None and body.payment_status != cur["payment_status"]:
-        changes.append(f"Payment -> {body.payment_status}")
-        email_changes.append(f"Payment Status: {cur['payment_status']} -> {body.payment_status}")
-    if body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]:
+    if saved["payment_status"] != cur["payment_status"]:
+        changes.append(f"Payment -> {saved['payment_status']}")
+        email_changes.append(f"Payment Status: {cur['payment_status']} -> {saved['payment_status']}")
+    if body.fee_amount is not None and saved["fee_amount"] != cur["fee_amount"]:
         changes.append(f"Fee -> {body.fee_amount.strip()}")
         email_changes.append(f"Fee Amount: {body.fee_amount.strip()}")
     if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
@@ -176,20 +218,17 @@ def describe_decision_changes(body: PermitPatchIn, cur: dict, changes: list[str]
         email_changes.append(f"Assigned To: {body.assigned_to.strip() or '(unassigned)'}")
 
 
-def describe_detail_changes(body: PermitPatchIn, cur: dict, changes: list[str], email_changes: list[str]) -> None:
+def describe_detail_changes(
+    body: PermitPatchIn, cur: dict, saved: dict, changes: list[str], email_changes: list[str]
+) -> None:
     """Changes to the application's details."""
-    changed_detail_fields = [
-        fld for fld in (
-            "applicant_name", "applicant_email", "applicant_phone", "property_address",
-            "building_name", "suite_name", "parcel_id", "owner_name",
-            "contractor_name", "contractor_license", "project_description", "estimated_value",
-            "project_name",
-        )
-        if getattr(body, fld) is not None and getattr(body, fld).strip() != (cur.get(fld) or "")
-    ]
-    if changed_detail_fields:
-        changes.append("Application Details Updated")
-        email_changes.append("Updated Fields: " + ", ".join(f.replace("_", " ") for f in changed_detail_fields))
+    changed = changed_fields(cur, saved, _DETAIL_FIELDS)
+    if changed:
+        changes.append(f"Application Details Updated ({field_names(changed)})")
+        email_changes.append("Updated Fields: " + field_names(changed))
+    changes.extend(describe_form_changes(cur, saved))
+    if body.expires_at is not None and saved["expires_at"] != cur["expires_at"]:
+        changes.append(f"Expiration Date -> {saved['expires_at'] or '(cleared)'}")
     if body.custom_data is not None:
         email_changes.append("Custom Application Fields updated")
     if body.planning_data is not None:
@@ -217,6 +256,14 @@ def log_permit_activity(
                 (body.review_notes or "").strip(),
             ),
         )
+
+
+def audited_changes(changes: list[str], *, status_changed: bool, notes_changed: bool) -> list[str]:
+    """What the permit.updated audit entry lists. A status change writes its own entry, so it is left out."""
+    edited = [c for c in changes if not (status_changed and c.startswith("Status -> "))]
+    if notes_changed:
+        edited.append("Review notes updated")
+    return edited
 
 
 def send_permit_update_notices(
