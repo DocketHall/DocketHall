@@ -28,4 +28,5 @@ def test_tokens_and_numbers_are_compared_in_constant_time(function):
     """An ordinary comparison ends at the first wrong letter, and its duration tells how much of a guess is right."""
     source = (REPO / "api" / "app" / "modules" / "complaints" / "documents.py").read_text(encoding="utf-8")
     node = next(n for n in ast.parse(source).body if getattr(n, "name", "") == function)
-    assert "hmac.compare_digest(" in ast.get_source_segment(source, node)
+    body = ast.get_source_segment(source, node) or ""
+    assert "constant_time_equal(" in body or "hmac.compare_digest(" in body
