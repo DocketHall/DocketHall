@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
@@ -712,6 +712,18 @@ describe('across the workspace', () => {
   };
   const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
   const tab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
+
+  it('offers no certificate of occupancy while permit inspections are off', async () => {
+    const done = { ...permit, status: 'issued', inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] };
+    await show(done);
+    expect(screen.getByText(/Ready for Closeout/)).toBeInTheDocument();
+    cleanup();
+    await show(done, { inspectionsEnabled: false });
+    expect(screen.queryByText(/Ready for Closeout/)).toBeNull();
+    click('More permit actions');
+    expect(screen.getByRole('menuitem', { name: '+ Create Follow-Up Permit' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Certificate of Occupancy PDF' })).toBeNull();
+  });
 
   it('keeps unsaved edits and the review request while another tab is open', async () => {
     await show(permit);

@@ -37,7 +37,7 @@ ruff check api/app tests/ scripts/ && mypy && python3 scripts/security_guard.py
 cd web && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-Browser tests are in `e2e/`. Read [`tests/README.md`](tests/README.md) or [`web/src/test/README.md`](web/src/test/README.md) before adding a test. Every bug fix comes with a test that fails without the fix.
+Browser tests are in `e2e/`. Specs numbered 20 to 29 each finish a staff task; they run side by side, so a test there makes its own records and leaves shared switches alone. Read [`tests/README.md`](tests/README.md) or [`web/src/test/README.md`](web/src/test/README.md) before adding a test. Every bug fix comes with a test that fails without the fix.
 
 ## Naming and code rules
 

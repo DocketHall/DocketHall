@@ -45,7 +45,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 - Approving a step starts the next one and emails its assignee.
 - Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
 - Under **More permit actions** you can open the receipt and, once issued or closed, the **Certificate of Occupancy PDF**. **Permit PDF** is beside it.
-- If an inspection failed or is missing, you must give a reason before the certificate is issued. The certificate then lists the results and does not say that the work passed. Your name and reason go in the audit log. The applicant can download the same certificate.
+- If an inspection failed or is missing, you must give a reason before the certificate is issued. The certificate then lists the results and does not say that the work passed. Your name and reason go in the audit log. The applicant can download the same certificate. If the city turns off **Permit Inspections**, there are no certificates of occupancy.
 - The QR code on a printed permit opens a public page with its number, address and status now.
 - For an as-built drawing, the approver selects **Approve As-Built** or **Request Revisions**.
 

@@ -38,11 +38,11 @@ function TocChapter({
   const isOpen = Boolean(q.trim()) || !!expandedChapters[ch.id];
   const isChActive = viewMode === 'chapter' && activeChapterId === ch.id;
   return (
-    <div className="code-lib-toc-chapter">
-      <div className="code-lib-toc-row">
+    <div className="pad-below">
+      <div className="inline-group align-top">
         <button
           type="button"
-          className="code-lib-toc-caret"
+          className="code-toc-caret"
           aria-label={isOpen ? `Collapse ${ch.code_prefix}` : `Expand ${ch.code_prefix}`}
           aria-expanded={isOpen}
           onClick={() => setExpandedChapters((prev) => ({ ...prev, [ch.id]: !isOpen }))}
@@ -51,12 +51,12 @@ function TocChapter({
         </button>
         <button
           type="button"
-          className={`code-lib-toc-chap-btn${isChActive ? ' active' : ''}`}
+          className={`code-toc-link strong${isChActive ? ' active' : ''}`}
           aria-current={isChActive ? 'true' : undefined}
           onClick={() => openChapter(ch)}
         >
           <span
-            className="code-lib-chap-code"
+            className="text-accent"
             aria-hidden={redundantCodeHidden(ch)}
           >
             {ch.code_prefix}
@@ -66,7 +66,7 @@ function TocChapter({
       </div>
 
       {isOpen && (
-        <div className="code-lib-toc-children">
+        <div className="indent-rule">
           {(ch.sections || []).map((sec) => (
             <TocNode
               key={sec.id}
@@ -112,8 +112,8 @@ export default function TableOfContents({
   };
 
   return (
-    <aside id="code-lib-toc-sidebar" className="code-lib-toc card" aria-label="Code Table of Contents">
-      <div className="code-lib-toc-header">
+    <aside id="code-lib-toc-sidebar" className="code-lib-toc card flush" aria-label="Code Table of Contents">
+      <div className="between ruled kicker gap-below-sm">
         <h2 className="plain-heading">Table of Contents</h2>
         {fullChapters.length > 0 && (
           <button
@@ -129,7 +129,7 @@ export default function TableOfContents({
 
       <button
         type="button"
-        className={`code-lib-toc-root${viewMode === 'overview' ? ' active' : ''}`}
+        className={`code-toc-link strong${viewMode === 'overview' ? ' active' : ''}`}
         aria-current={viewMode === 'overview' ? 'true' : undefined}
         onClick={openOverview}
       >
@@ -137,13 +137,13 @@ export default function TableOfContents({
       </button>
 
       {loading ? (
-        <p className="muted small-text cod-pad-sm" role="status">Loading code…</p>
+        <p className="muted small-text box-pad-sm" role="status">Loading code…</p>
       ) : !tocChapters.length ? (
-        <p className="muted small-text cod-pad-sm">
+        <p className="muted small-text box-pad-sm">
           {loadFailed ? 'The contents could not be loaded.' : 'No matching sections.'}
         </p>
       ) : (
-        <div className="code-lib-toc-tree">
+        <div className="stack-sm">
           {tocChapters.map((ch) => (
             <TocChapter key={ch.id} chapter={ch} {...chapterProps} />
           ))}

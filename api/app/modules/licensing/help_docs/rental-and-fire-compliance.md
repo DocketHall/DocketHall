@@ -23,7 +23,7 @@ Know the address, the owner or local agent, and how often your city inspects thi
 1. Open [**Rental & Fire Compliance**](/app/compliance-programs).
 2. Select **+ Register Property**, choose **Program Type**, fill in the address and contacts, set **Cycle (Months)** and **Next Inspection Due**, and select **Add Program**.
 3. After a visit, select **Record Inspection**, choose **Result**, enter the date and inspector, and select **Save Result**.
-4. Open the **Cert** PDF link to print the certificate for a property that has passed.
+4. Open the **Cert** PDF link to print the certificate for a property that has passed. If it has not passed, only an administrator can issue one: they select **Issue Certificate Anyway** in the row's ⋯ menu and give a reason.
 5. To remind local agents, select **Send 30-Day Reminders**.
 
 ## What happens next
@@ -31,7 +31,8 @@ Know the address, the owner or local agent, and how often your city inspects thi
 - **Passed**: the next date moves ahead by the cycle and a certificate number is given if there was none.
 - **Failed**: the program is marked **Non-Compliant** and is due again in 30 days.
 - **Conditional**: it is due again in 30 days and its status does not change.
-- Reminders go to the local agent's email for active programs that are overdue or due within 30 days.
+- Reminders go to the local agent's email for active and **Non-Compliant** programs that are overdue or due within 30 days. After a failed inspection, the email asks for a reinspection.
+- A certificate issued without a pass says so. The reason and the administrator's name go in the audit log. The next recorded result ends it.
 - Active programs that are coming due also appear under [**Recurring Renewals**](/app/renewals).
 
 ## How to undo it
@@ -40,6 +41,7 @@ Select **Edit** to correct dates, status or certificate number, then **Save Prog
 
 ## If something goes wrong
 
+- There is no **Cert** link: the property's latest inspection has not passed.
 - No reminder reached someone: check **Agent Email**. Owners without one are skipped.
 - "Compliance program reminders were recently sent.": wait a few minutes.
 

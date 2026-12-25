@@ -102,6 +102,13 @@ describe('council submissions', () => {
     await waitFor(() => expect(sent('DELETE')).toEqual([['/api/agendas/council/submissions/7/documents/3', undefined]]));
   });
 
+  it('does not say that a proposal declined without a reason still waits', async () => {
+    routes['GET /api/agendas/council/submissions'] = () => [{ id: 8, title: 'Trail grant', status: 'declined', review_note: '', documents: [] }];
+    render(<CouncilPage />);
+    expect(await screen.findByText('Staff gave no reason')).toBeInTheDocument();
+    expect(screen.queryByText('Awaiting staff review')).not.toBeInTheDocument();
+  });
+
   it('says that the agenda item was removed, and takes no more files', async () => {
     withFile({ status: 'accepted', accepted_agenda_title: 'April Meeting', item_removed: true });
     render(<CouncilPage />);

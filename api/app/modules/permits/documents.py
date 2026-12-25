@@ -24,7 +24,7 @@ import re
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
@@ -369,8 +369,8 @@ _VALID_SURVEY_TYPES = ("boundary", "topographic", "as_built", "wetland_shoreland
 
 @router.get("/surveys/lookup")
 def lookup_property_surveys(
-    parcel_id: str = "",
-    address: str = "",
+    parcel_id: Annotated[str, Query(max_length=500)] = "",
+    address: Annotated[str, Query(max_length=500)] = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     pid = parcel_id.strip()
@@ -683,6 +683,11 @@ def delete_permit_document(
     return updated
 
 
+def _answer_text(answer: object) -> str:
+    """An answer as it is printed. Zero is an answer; nothing gives a dash."""
+    return "—" if answer is None or answer == "" else str(answer)
+
+
 @router.get("/{permit_id}/pdf")
 def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     permit_id: int,
@@ -751,13 +756,13 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                         rv = entry if isinstance(entry, dict) else {}
                         t_rows.append([
                             str(rname),
-                            str(rv.get("existing") or "—"),
-                            str(rv.get("proposed") or "—"),
-                            str(rv.get("change") or "—"),
+                            _answer_text(rv.get("existing")),
+                            _answer_text(rv.get("proposed")),
+                            _answer_text(rv.get("change")),
                         ])
                     parts.append(f"<h3>{esc(lbl)}</h3>" + data_table_html(["Surface", "Existing (sq ft)", "Proposed (sq ft)", "Change (sq ft)"], t_rows))
                 else:
-                    parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc_lines(val or '—')}</p>")
+                    parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc_lines(_answer_text(val))}</p>")
     if permit.get("linked_permits"):
         li = "".join(
             f"<li>[{'Prerequisite' if lp['direction'] == 'prerequisite' else ('Enables' if lp['direction'] == 'enables' else 'Related')}] "

@@ -29,11 +29,11 @@ export default function ImageDialog({ image }) {
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
       <div className="modal-card modal-medium">
-        <div className="between cod-block">
+        <div className="between gap-below">
           <h2 className="flush">Insert Image / Diagram</h2>
           <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
         </div>
-        <div className="field cod-block">
+        <div className="field gap-below">
           <label htmlFor="code-img-alt">Alternative (Alt) Text (required)</label>
           <input aria-required="true"
             id="code-img-alt"
@@ -42,7 +42,7 @@ export default function ImageDialog({ image }) {
             onChange={(e) => setImgAlt(e.target.value)}
           />
         </div>
-        <div className="field cod-block">
+        <div className="field gap-below">
           <label htmlFor="code-img-caption">Caption (optional)</label>
           <input
             id="code-img-caption"
@@ -51,14 +51,14 @@ export default function ImageDialog({ image }) {
             onChange={(e) => setImgCaption(e.target.value)}
           />
         </div>
-        <div className="box-pad surface cod-block">
+        <div className="box-pad surface gap-below">
           <strong className="option-title">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
-          <div className="row cod-align-center">
+          <div className="row">
             <input
               aria-label="Upload image file"
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp"
-              className="cod-file-input"
+              className="grow"
               onChange={(e) => setImgFile(e.target.files?.[0] || null)}
             />
             <BusyButton type="button" className="btn sm primary" busy={imgBusy} onClick={handleUploadImage}>
@@ -68,7 +68,7 @@ export default function ImageDialog({ image }) {
         </div>
         <div className="box-pad surface">
           <strong className="option-title">Or Use an Image Already on This Site</strong>
-          <div className="row cod-align-center">
+          <div className="row">
             <label className="labelled-field">
               <span>Image URL</span>
               <input

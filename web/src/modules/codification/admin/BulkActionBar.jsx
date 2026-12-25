@@ -24,9 +24,9 @@ export default function BulkActionBar({ selection, allChapters, onAction }) {
   const { selectedIds, setSelectedIds, bulkMoveChapId, setBulkMoveChapId, bulkActionBusy } = selection;
   if (!selectedIds.size) return null;
   return (
-    <div className="code-lib-bulk-bar" role="region" aria-label="Bulk City Code actions">
+    <div className="code-lib-bulk-bar box-info box-pad cluster-between gap-below" role="region" aria-label="Bulk City Code actions">
       <strong>{selectedIds.size} selected</strong>
-      <div className="actions cod-align-center">
+      <div className="actions">
         <BusyButton aria-label="Publish selected sections" type="button" className="btn sm primary" busy={bulkActionBusy} onClick={() => onAction('publish')}>
           Publish
         </BusyButton>
@@ -44,7 +44,7 @@ export default function BulkActionBar({ selection, allChapters, onAction }) {
         </BusyButton>
         <label className="cluster-center">Move to chapter
           <select
-            className="cod-compact-control"
+            className="fit-width"
             value={bulkMoveChapId}
             onChange={(e) => setBulkMoveChapId(e.target.value)}
           >

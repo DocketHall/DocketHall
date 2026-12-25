@@ -23,7 +23,7 @@ function ChildItem({ node: chNode, parent: activeSection, openSection }) {
   return (
     <button
       type="button"
-      className="code-lib-parent-item"
+      className="item surface"
       onClick={() =>
         openSection({
           ...chNode,
@@ -33,7 +33,7 @@ function ChildItem({ node: chNode, parent: activeSection, openSection }) {
         })
       }
     >
-      <div className="cod-entry-head">
+      <div className="between">
         <strong className="text-accent">
           {formatNodePrefix(chNode)} — {chNode.title}
         </strong>
@@ -67,7 +67,7 @@ export default function SectionChildren({
 }) {
   return (
     <div style={{ marginTop: activeSection.body ? '1.15rem' : 0 }}>
-      <div className="between cod-block">
+      <div className="between gap-below">
         <h2 className="card-title">
           Subsections in {activeSection.section_number} ({activeSection.children.length})
         </h2>
@@ -82,13 +82,13 @@ export default function SectionChildren({
       </div>
 
       {!inlineAllChildren ? (
-        <div className="code-lib-parent-list">
+        <div className="list-grid">
           {activeSection.children.map((chNode) => (
             <ChildItem key={chNode.id} node={chNode} parent={activeSection} openSection={openSection} />
           ))}
         </div>
       ) : (
-        <div className="cod-child-list">
+        <div className="stack-lg gap-above">
           {activeSection.children.map((chNode) =>
             renderContinuousSection(
               chNode,

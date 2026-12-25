@@ -24,7 +24,7 @@ import SectionHeader from './SectionHeader.jsx';
 function SectionMeta({ section: activeSection }) {
   if (!activeSection.ordinance_ref && !activeSection.effective_date && !activeSection.updated_at) return null;
   return (
-    <div className="code-lib-meta-bar">
+    <div className="cluster muted small-text gap-below">
       {activeSection.ordinance_ref && <span>Ordinance: <strong>{activeSection.ordinance_ref}</strong></span>}
       {activeSection.effective_date && <span>Effective: <strong>{formatDateOnly(activeSection.effective_date)}</strong></span>}
       {activeSection.updated_at && <span>Updated: {formatDate(activeSection.updated_at)}</span>}
@@ -34,8 +34,8 @@ function SectionMeta({ section: activeSection }) {
 
 function NoExtractedText({ section: activeSection, companionIds }) {
   return (
-    <div className="cod-inset surface">
-      <p className="cod-first">
+    <div className="surface box-pad">
+      <p className="flush-top">
         Full codified text has not been extracted into HTML yet for Section {activeSection.section_number}.
       </p>
       <div className="actions">
@@ -65,7 +65,7 @@ function NoExtractedText({ section: activeSection, companionIds }) {
 function Pager({ prevSection, nextSection, openSection }) {
   if (!prevSection && !nextSection) return null;
   return (
-    <div className="code-lib-pager code-lib-no-print">
+    <div className="between divided code-lib-no-print">
       <div>
         {prevSection && (
           <button type="button" className="btn sm" onClick={() => openSection(prevSection)}>
@@ -110,7 +110,7 @@ export default function SectionView({
       <SectionMeta section={activeSection} />
 
       {activeSection.summary && (
-        <div className="code-lib-summary">
+        <div className="box-pad box-info gap-below">
           <strong>In Plain English:</strong> {activeSection.summary}
         </div>
       )}

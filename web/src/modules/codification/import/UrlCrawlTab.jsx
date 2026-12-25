@@ -26,7 +26,7 @@ export default function UrlCrawlTab({ urls, importBusy }) {
   return (
     <div>
       <div className="row row-end">
-        <div className="field cod-field-wide min-lg">
+        <div className="field field-main">
           <label htmlFor="crawl-page-url">Existing City Code Webpage URL</label>
           <input
             id="crawl-page-url"
@@ -46,7 +46,7 @@ export default function UrlCrawlTab({ urls, importBusy }) {
         </BusyButton>
       </div>
 
-      <details className="cod-block">
+      <details className="gap-below">
         <summary className="text-accent disclosure">
           Or paste a list of direct PDF URLs (one per line)
         </summary>

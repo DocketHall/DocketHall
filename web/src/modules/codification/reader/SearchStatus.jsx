@@ -21,7 +21,7 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
   return (
     <>
       {q.trim() && viewMode !== 'search' && (
-        <div className="cod-status-bar surface">
+        <div className="between box-pad-sm surface gap-below">
           <span className="muted small-text">
             Showing section while filtering for <strong>“{q.trim()}”</strong> ({searchMatchCount} matches)
           </span>
@@ -32,7 +32,7 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
       )}
 
       {searchFailed && (
-        <div className="error-msg cod-block" role="alert">
+        <div className="error-msg gap-below" role="alert">
           The search did not work. Check your connection and change the search to try again.
         </div>
       )}

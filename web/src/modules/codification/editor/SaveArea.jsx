@@ -25,7 +25,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
   const { changeSummary, setChangeSummary, notices, saveWarnings, fieldError, saveErr } = status;
   return (
     <>
-      <div className="row cod-align-center cod-block">
+      <div className="row row-end">
         <div className="field field-main">
           <label htmlFor="sectioneditor-amendment-change-summary-for">Amendment / Change Summary (for revision log)</label>
           <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" name="change_summary" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
@@ -37,7 +37,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
       </div>
 
       {notices.length > 0 && (
-        <div role="status" className="code-lib-notice cod-block">
+        <div role="status" className="box-pad box-warn gap-below">
           <strong>Check the text against the PDF:</strong>
           <ul className="sublist">
             {notices.map((n, i) => <li key={i}>{n}</li>)}
@@ -45,7 +45,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
         </div>
       )}
       {saveWarnings.length > 0 && (
-        <div role="status" className="code-lib-notice cod-block">
+        <div role="status" className="box-pad box-warn gap-below">
           <strong>Saved, but check these:</strong>
           <ul className="sublist">
             {saveWarnings.map((w) => <li key={w}>{w}</li>)}
@@ -54,7 +54,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
       )}
       <FormError error={fieldError} />
       {saveErr && (
-        <div className="error-msg cod-block" role="alert">
+        <div className="error-msg gap-below" role="alert">
           {saveErr.message}
           {saveErr.stale && onReload && (
             <div className="gap-above-sm">

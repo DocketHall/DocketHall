@@ -46,7 +46,7 @@ export default function RevisionHistory({ revisions, revisionsErr, loadRevisions
                   {(r.previous_body || r.new_body) && (
                     <details className="help-text">
                       <summary className="text-link clickable">View Snapshot</summary>
-                      <div className="cod-snapshot">
+                      <div className="surface box-pad-sm keep-lines scroll-y gap-above-sm">
                         {r.new_body || r.previous_body}
                       </div>
                     </details>

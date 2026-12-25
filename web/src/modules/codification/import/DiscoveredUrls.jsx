@@ -32,7 +32,7 @@ function DiscoveredToolbar({ urls, importBusy }) {
           type="search"
           aria-label="Filter discovered URLs"
           placeholder="Filter PDFs…"
-          className="cod-compact-control input-sm"
+          className="input-sm"
           value={urlFilter}
           onChange={(e) => setUrlFilter(e.target.value)}
         />
@@ -56,7 +56,7 @@ function DiscoveredToolbar({ urls, importBusy }) {
 function DiscoveredTable({ urls }) {
   const { filteredUrls, selectedUrls, setSelectedUrls } = urls;
   return (
-    <div role="region" tabIndex={0} aria-label="City Code import preview" className="cod-preview-scroll scroll-x panel">
+    <div role="region" tabIndex={0} aria-label="City Code import preview" className="scroll-y scroll-x panel">
       <table aria-label="City Code import preview">
         <thead>
           <tr><th scope="col" className="input-xs"><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
@@ -94,7 +94,7 @@ function DiscoveredTable({ urls }) {
 export default function DiscoveredUrls({ urls, importBusy }) {
   if (!urls.discoveredUrls.length) return null;
   return (
-    <div className="surface box-pad cod-block">
+    <div className="surface box-pad gap-below">
       <DiscoveredToolbar urls={urls} importBusy={importBusy} />
       <DiscoveredTable urls={urls} />
     </div>

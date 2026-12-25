@@ -28,7 +28,7 @@ export default function Breadcrumbs({
   openSection,
 }) {
   return (
-    <nav className="code-lib-breadcrumbs" aria-label="Code navigation breadcrumbs">
+    <nav className="page-breadcrumb cluster-center ruled small-text gap-below code-lib-no-print" aria-label="Code navigation breadcrumbs">
       <button type="button" className="link-btn" onClick={openOverview}>
         Code of Ordinances
       </button>

@@ -20,6 +20,8 @@ and ``comments``, and the SQL in ``queries``. What the public sees is in ``publi
 """
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
@@ -105,8 +107,8 @@ def delete_category_image(category_id: int, user: dict = Depends(require_permiss
 def list_posts(
     response: Response,
     category_id: int | None = None,
-    status: str = "",
-    q: str = "",
+    status: Annotated[str, Query(max_length=64)] = "",
+    q: Annotated[str, Query(max_length=200)] = "",
     limit: int = Query(default=300, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("blog.manage")),
@@ -182,7 +184,7 @@ def delete_post_image(post_id: int, user: dict = Depends(require_permission("blo
 @router.get("/comments")
 def list_comments(
     response: Response,
-    status: str = "pending",
+    status: Annotated[str, Query(max_length=64)] = "pending",
     post_id: int | None = None,
     limit: int = Query(default=300, ge=1, le=500),
     offset: int = Query(default=0, ge=0),

@@ -37,7 +37,7 @@
 @media print {
   #section-help .help-index, #section-help .help-no-print { display: none !important; }
   #section-help .help-split-layout { display: block; }
-  header, footer, .code-lib-topbar, .code-lib-toc, .code-lib-no-print, .code-lib-anchor-btn, .code-lib-breadcrumbs {
+  header, footer, .code-lib-toc, .code-lib-no-print {
     display: none !important;
   }
   body { background: #fff !important; }

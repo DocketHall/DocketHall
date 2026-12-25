@@ -813,6 +813,8 @@ def upsert_pdf_triage(
         confirmed = {k: True for k in _EXEMPTION_CONDITIONS[exemption_type]}
         _, source_hash = _current_source(st, source_id)
     with pool.connection() as conn:
+        if not _stored_source_key(conn, st, source_id, lock=True):
+            raise HTTPException(status_code=404, detail="There is no stored PDF for this document")
         row = returned_row(conn.execute(
             "INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, "
             "exemption_type, document_date, conditions) "
@@ -1062,7 +1064,7 @@ def public_accessibility_contact():
 @router.get("/remediation-requests")
 def list_remediation_requests(
     response: Response,
-    status: str = "all",
+    status: Annotated[str, Query(max_length=64)] = "all",
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,
     _: dict = Depends(require_pdf_tools),

@@ -14,7 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Parcel records."""
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 
 from ...storage import remove_storage_objects
@@ -34,7 +36,7 @@ router = APIRouter()
 
 @router.get("/parcels")
 def list_parcels(
-    q: str = "",
+    q: Annotated[str, Query(max_length=200)] = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     is_mgr = has_permission(user, "permits.manage")

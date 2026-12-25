@@ -297,3 +297,4 @@ td.break-anywhere { word-break: break-all; }
 
 /* A heading for screen readers that looks like the text around it. */
 .plain-heading { margin: 0; color: inherit; font: inherit; font-weight: 700; }
+.page-breadcrumb button { width: auto; padding: .2rem 0; color: var(--cd-primary); }

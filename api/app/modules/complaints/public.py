@@ -17,6 +17,8 @@
 
 The rules are in ``filing``, ``listings``, ``settings`` and ``work_orders``.
 """
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from ...audit import record_audit
@@ -150,7 +152,7 @@ def lookup_public_311_request(request: Request, work_order_number: str = Query("
 @router.get("/work-orders")
 def list_work_orders(
     response: Response,
-    status: str = "",
+    status: Annotated[str, Query(max_length=64)] = "",
     _: dict = Depends(require_permission("complaints.manage")),
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,

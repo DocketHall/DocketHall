@@ -50,7 +50,7 @@ function SourceLinks({ parentId, companionIds }) {
 function SectionActions({ section: activeSection, copiedKey, copySectionLink, companionIds }) {
   const me = useReaderAccount();
   return (
-    <div className="actions code-lib-no-print cod-toolbar">
+    <div className="actions code-lib-no-print">
       <button
         type="button"
         className="btn sm"
@@ -101,13 +101,13 @@ export default function SectionHeader({
   companionIds,
 }) {
   return (
-    <div className="between cod-heading-row cod-rule">
+    <div className="between ruled gap-below">
       <div>
         <div className="muted small-text">
           {activeSection.chapter_prefix} — {activeSection.chapter_title}
           {activeSection.article ? ` · ${activeSection.article}` : ''}
         </div>
-        <ReaderHeading ref={headingRef} tabIndex={-1} className="cod-reader-title">
+        <ReaderHeading ref={headingRef} tabIndex={-1} className="feature-title flush-top flush-bottom">
           {activeSection.node_type === 'article' || activeSection.node_type === 'division'
             ? `${activeSection.section_number} — ${activeSection.title}`
             : `Sec. ${activeSection.section_number}. — ${activeSection.title}`}

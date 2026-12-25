@@ -252,7 +252,9 @@ jobs:
         env:
           CIVICDESK_LIVE_URL: http://localhost:8080
           FAKE_STRIPE_URL: http://localhost:8090
-        run: npx playwright test --project chromium-desktop --project chromium-mobile
+        run: |
+          npx playwright test --project chromium-desktop --project chromium-mobile
+          npx playwright test --project tasks --workers 4
       - name: Report the result for each WCAG criterion
         if: always()
         run: python3 scripts/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts/a11y

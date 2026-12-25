@@ -21,17 +21,12 @@ import React from 'react';
 export default function ImportProgress({ progressInfo }) {
   if (!progressInfo) return null;
   return (
-    <div className="code-progress-wrap" role="status">
+    <div className="surface box-pad-sm gap-below" role="status">
       <div className="between small-text">
         <strong>{progressInfo.label}</strong>
         <span className="muted">{progressInfo.done} / {progressInfo.total}</span>
       </div>
-      <div className="code-progress-bar">
-        <div
-          className="code-progress-fill"
-          style={{ width: `${Math.max(6, Math.round((progressInfo.done / Math.max(1, progressInfo.total)) * 100))}%` }}
-        />
-      </div>
+      <progress className="code-progress" aria-label={progressInfo.label} value={progressInfo.done} max={progressInfo.total || 1} />
     </div>
   );
 }

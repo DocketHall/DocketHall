@@ -47,13 +47,13 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
             aria-expanded={isChapOpen}
             aria-controls={panelId}
             onClick={() => setExpandedChapters((prev) => ({ ...prev, [c.id]: !isChapOpen }))}
-            className="cod-disclosure"
+            className="link-btn strong cluster-center"
           >
-            <span aria-hidden="true" className="cod-chevron">{isChapOpen ? '▾' : '▸'}</span>
+            <span aria-hidden="true">{isChapOpen ? '▾' : '▸'}</span>
             <span className="badge neutral">{c.code_prefix}</span>
             <span>{c.title}</span>
             <StatusBadge status={c.is_published !== false ? 'published' : 'hidden'} />
-            <span className="muted cod-count-note">({(c.sections || []).length} top-level)</span>
+            <span className="muted">({(c.sections || []).length} top-level)</span>
           </button>
         </div>
         <ChapterActions chapter={c} selection={selection} loadCode={loadCode} showToast={showToast} setEditingChapter={setEditingChapter} />

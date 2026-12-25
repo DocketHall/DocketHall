@@ -109,7 +109,7 @@ def apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
                 preview["emails"] += int(bool(r["payer_email"] and "@" in r["payer_email"]))
                 continue
             new_total_cents = cur_cents + fee_cents
-            items = list(r["line_items"]) if isinstance(r["line_items"], list) else [{"label": r["description"] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
+            items = list(r["line_items"] or []) or [{"label": r["description"] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
             items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
             new_amt = format_cents(new_total_cents)
             updated = conn.execute(

@@ -28,7 +28,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ...env import settings as env_settings
-from ...money import parse_estimate_dollars
+from ...money import exact, parse_estimate_dollars, round_dollars
 from ...dates import parse_optional_date
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -287,14 +287,14 @@ def _build_doli_report(conn: Conn, year: int, quarter: int | None = None) -> dic
         if has_surcharge_entry:
             surcharge = round(surcharge_cents / 100.0, 2)
         elif cfg["surcharge_rate"] > 0 and valuation > 0:
-            surcharge = max(cfg["min_surcharge"], round(valuation * cfg["surcharge_rate"], 2))
+            surcharge = max(cfg["min_surcharge"], round_dollars(exact(valuation) * exact(cfg["surcharge_rate"])))
         elif cfg["surcharge_rate"] > 0 and (city_fee > 0 or plan_ck > 0):
             surcharge = round(cfg["min_surcharge"], 2)
         else:
             surcharge = 0.0
 
-        city_75 = round(city_fee * cfg["city_fee_split"], 2)
-        plan_75 = round(plan_ck * cfg["plan_check_split"], 2)
+        city_75 = round_dollars(exact(city_fee) * exact(cfg["city_fee_split"]))
+        plan_75 = round_dollars(exact(plan_ck) * exact(cfg["plan_check_split"]))
         ledger = compute_permit_ledger_cents(with_quoted_fee(
             [{"entry_type": e[0], "amount_cents": e[2], "status": e[4]} for e in entries], fee_amt, pay_st,
         ))

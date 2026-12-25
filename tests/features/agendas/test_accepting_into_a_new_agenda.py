@@ -1,0 +1,81 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+"""A council member's proposal can be accepted into an agenda that is made for it."""
+
+import pytest
+
+from tests.support.agendas import get_agenda
+from tests.support.complaints import staff
+from tests.support.payments import ok, sql
+from tests.support.website import read_stored, stored
+
+URL = "/api/agendas/council/submissions"
+PROPOSAL = {"title": "Crosswalk", "description": "At Elm and 1st", "section": "New Business", "recommended_motion": "Approve it",
+            "fiscal_impact": "$5,000", "target_date": "2031-05-06"}
+
+
+@pytest.fixture
+def member(api_app):
+    return staff(api_app, "agendas.submit", role="council_member")
+
+
+@pytest.fixture
+def proposal(member):
+    made = ok(member.post(URL, json=PROPOSAL), 201)["id"]
+    ok(member.post(f"{URL}/{made}/documents", files={"file": ("map.txt", b"Map", "text/plain")}), 201)
+    return made
+
+
+def accept(client, proposal, **body):
+    return client.post(f"{URL}/{proposal}/accept", json=body)
+
+
+def test_the_new_agenda_holds_the_proposal_and_its_file(admin_client, proposal):
+    prefs = ok(admin_client.put("/api/agendas/preferences", json={"bodies": ["Planning Commission", "Oakridge City Council"], "meeting_time": "6:30 PM"}))
+    done = ok(accept(admin_client, proposal, new_agenda_title="  May meeting "))
+    agenda = get_agenda(admin_client, done["agenda_id"])
+    assert (agenda["title"], agenda["body"], agenda["meeting_date"], agenda["meeting_time"], agenda["status"]) == (
+        "May meeting", "Oakridge City Council", "2031-05-06", "6:30 PM", prefs["categories"][0]["name"])
+    item, = agenda["items"]
+    assert item["id"] == done["item_id"] and item["position"] == 1 and "Pat" in item["presenter"]
+    assert {k: item[k] for k in PROPOSAL if k != "target_date"} == {k: v for k, v in PROPOSAL.items() if k != "target_date"}
+    file, = item["documents"]
+    assert admin_client.get(f"/api/agendas/{agenda['id']}/documents/{file['id']}/download").content == b"Map"
+    assert sql("SELECT status, accepted_agenda_id, accepted_item_id FROM council_submissions") == ("accepted", agenda["id"], item["id"])
+
+
+def test_staff_can_choose_another_day_than_the_member_did(admin_client, proposal):
+    done = ok(accept(admin_client, proposal, new_agenda_title="June", new_agenda_date="2031-06-03"))
+    assert get_agenda(admin_client, done["agenda_id"])["meeting_date"] == "2031-06-03"
+
+
+def test_without_a_title_nothing_is_made_and_the_proposal_still_waits(admin_client, proposal):
+    files = stored()
+    for title in ({}, {"new_agenda_title": "  "}):
+        res = accept(admin_client, proposal, **title)
+        assert (res.status_code, res.json()["detail"]) == (400, "Select an existing agenda or provide a title for a new agenda")
+    assert sql("SELECT status, (SELECT count(*) FROM agendas) FROM council_submissions") == ("pending", 0)
+    assert stored() == files and [read_stored(f) for f in files] == [b"Map"]
+
+
+def test_a_second_accept_makes_no_second_agenda(admin_client, proposal):
+    ok(accept(admin_client, proposal, new_agenda_title="May"))
+    assert accept(admin_client, proposal, new_agenda_title="June").status_code == 400
+    assert sql("SELECT count(*), min(title) FROM agendas") == (1, "May")
+
+
+def test_a_member_cannot_accept_a_proposal(member, proposal):
+    assert accept(member, proposal, new_agenda_title="Mine").status_code == 403
+    assert sql("SELECT count(*) FROM agendas")[0] == 0
