@@ -63,6 +63,8 @@ def row_to_contractor(r, today: date) -> dict:
     coi_content_type = r["coi_content_type"] if r["coi_content_type"] else ""
     coi_size_bytes = int(r["coi_size_bytes"]) if r["coi_size_bytes"] else 0
     coi_object_key = r["coi_object_key"] if r["coi_object_key"] else ""
+    # A recorded date decides: once it passes, an older certificate does not make up for it.
+    insured = ins_exp >= today if ins_exp is not None else bool(coi_object_key)
     return {
         "id": r["id"],
         "license_number": r["license_number"],
@@ -84,6 +86,7 @@ def row_to_contractor(r, today: date) -> dict:
         "coi_content_type": coi_content_type,
         "coi_size_bytes": coi_size_bytes,
         "coi_on_file": bool(coi_object_key),
+        "insured": insured,
         "documents": [],
         "compliant": len(issues) == 0,
         "expiring_soon": expiring_soon,
@@ -140,6 +143,7 @@ def check_contractor_compliance(
             "license_type": c["license_type"],
             "status": c["status"],
             "coi_on_file": c["coi_on_file"],
+            "insured": c["insured"],
             "compliant": c["compliant"],
             "expiring_soon": c["expiring_soon"],
             "compliance_issues": c["compliance_issues"],

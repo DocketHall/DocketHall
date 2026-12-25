@@ -416,6 +416,8 @@ export interface Contractor {
   status: 'active' | 'pending' | 'suspended' | 'expired' | 'revoked';
   notes: string;
   coi_on_file: boolean;
+  /** An insurance date that has not passed, or with no date, a certificate on file. */
+  insured: boolean;
   coi_filename: string;
   coi_content_type: string;
   coi_size_bytes: number;
@@ -442,7 +444,7 @@ export interface ContractorCheck {
   /** Someone who does not manage permits gets only the fields that are always there. */
   contractor: (Pick<
     Contractor,
-    'id' | 'license_number' | 'business_name' | 'license_type' | 'status' | 'coi_on_file' | 'compliant'
+    'id' | 'license_number' | 'business_name' | 'license_type' | 'status' | 'coi_on_file' | 'insured' | 'compliant'
     | 'expiring_soon' | 'compliance_issues'
   > & Partial<Contractor>) | null;
 }

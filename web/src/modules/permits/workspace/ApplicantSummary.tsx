@@ -82,6 +82,12 @@ function CertificateBadge({ contractor, isManager }: { contractor: NonNullable<C
   );
 }
 
+/** Compliant only means that nothing recorded has lapsed, so insurance is claimed only when some is recorded. */
+function standingLabel(check: ContractorCheck) {
+  if (!check.compliant) return `Compliance Blocked: ${check.issues.join('; ')}`;
+  return check.contractor?.insured ? 'Licensed & Insured' : 'Licensed';
+}
+
 function ContractorStanding({ check: contractorCheck, isManager }: { check: ContractorCheck; isManager?: boolean }) {
   return (
     <>
@@ -89,7 +95,7 @@ function ContractorStanding({ check: contractorCheck, isManager }: { check: Cont
         className={`gap-left badge ${contractorCheck.compliant ? 'active' : 'disabled'}`}
         title={contractorCheck.issues?.join('; ') || 'Compliant'}
       >
-        {contractorCheck.compliant ? 'Licensed & Insured' : `Compliance Blocked: ${contractorCheck.issues.join('; ')}`}
+        {standingLabel(contractorCheck)}
       </span>
       {contractorCheck.contractor?.coi_on_file && <CertificateBadge contractor={contractorCheck.contractor} isManager={isManager} />}
       {isManager && (
