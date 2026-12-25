@@ -278,7 +278,7 @@ MODULE = CivicModule(
             pages.action_items,
             keys=(
                 "permit-pay-", "permit-info-", "permit-status-", "permit-res-msg-", "permit-step-", "permit-submitted-",
-                "permit-as-built-", "permit-msg-",
+                "permit-as-built-", "permit-msg-", "permit-inspection-",
             ),
         ),
         deadlines=(pages.DEADLINE,),

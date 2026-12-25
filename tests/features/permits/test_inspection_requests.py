@@ -1,0 +1,116 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What an applicant asks for is a request: on a working day, and waiting until staff name an inspector."""
+
+import pytest
+
+from tests.support.clock import set_clock
+from tests.support.payments import ok, sql
+from tests.support.permits import permit_with_status
+
+# Wednesday the 11th of March 2026 in the city.
+WEDNESDAY = "2026-03-11T18:00:00+00:00"
+
+
+@pytest.fixture()
+def sent(monkeypatch):
+    """The emails to applicants about their inspections."""
+    mails = []
+    monkeypatch.setattr("app.modules.permits.inspections.send_direct_email", lambda to, subject, body, **_: mails.append(body))
+    return mails
+
+
+@pytest.fixture()
+def permit(admin_client, applicant_client, monkeypatch):
+    made = permit_with_status(admin_client, applicant_client, "issued")
+    sql("UPDATE users SET email_verified = TRUE")
+    sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT DO NOTHING")
+    set_clock(monkeypatch, WEDNESDAY)
+    return made
+
+
+def ask(client, permit, day="", **more):
+    body = {"inspection_type": "Framing", "scheduled_date": day, **more}
+    return client.post(f"/api/permits/{permit['id']}/inspections", json=body)
+
+
+def requests(client):
+    return [i for i in ok(client.get("/api/notifications/pending"))["items"] if i["key"].startswith("permit-inspection-")]
+
+
+@pytest.mark.parametrize("day", ["2026-03-11", "2026-03-13", "2026-03-16", ""])
+def test_an_applicant_may_ask_for_a_working_day_or_leave_it_to_staff(applicant_client, permit, day):
+    ok(ask(applicant_client, permit, day), 201)
+
+
+@pytest.mark.parametrize(("day", "why"), [
+    ("2026-03-14", "weekends or federal holidays"),
+    ("2026-03-15", "weekends or federal holidays"),
+    ("2026-05-25", "weekends or federal holidays"),
+    ("2026-03-10", "today or a later date"),
+    ("next week", "YYYY-MM-DD"),
+])
+def test_a_day_nobody_inspects_is_refused(applicant_client, permit, day, why):
+    refused = ask(applicant_client, permit, day)
+    assert (refused.status_code, why in refused.json()["detail"]) == (400, True), refused.text
+    assert sql("SELECT count(*) FROM permit_inspections")[0] == 0
+
+
+def test_staff_may_schedule_any_day(admin_client, permit):
+    ok(ask(admin_client, permit, "2026-03-14"), 201)
+
+
+def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client, applicant_client, permit, sent):
+    asked = ok(ask(applicant_client, permit, "2026-03-16"), 201)
+    number = asked["inspections"][-1]["id"]
+    assert sql("SELECT action FROM permit_activity_log ORDER BY id DESC LIMIT 1")[0] == "Inspection Requested"
+    [item] = requests(admin_client)
+    assert (item["key"], item["badge"], item["route"]) == (
+        f"permit-inspection-{number}", "Inspection Request", f"#permits-review/{permit['id']}")
+    assert item["detail"] == "Framing for 2026-03-16 — no inspector yet."
+    assert requests(applicant_client) == []
+
+    url = f"/api/permits/{permit['id']}/inspections/{number}"
+    sent.clear()
+    ok(admin_client.patch(url, json={"inspector": "Lee"}))
+    assert requests(admin_client) == []
+    assert len(sent) == 1
+    # Another inspector, or a note, changes nothing the applicant is waiting for.
+    sent.clear()
+    ok(admin_client.patch(url, json={"inspector": "Sam", "notes": "Ladder"}))
+    assert sent == []
+
+
+def test_a_request_with_no_date_says_so_and_goes_with_inspections(admin_client, applicant_client, permit):
+    ok(ask(applicant_client, permit), 201)
+    assert [i["detail"] for i in requests(admin_client)] == ["Framing — no inspector yet."]
+    sql("UPDATE core_modules SET features = COALESCE(features, '{}'::jsonb) || '{\"inspections\": false}'::jsonb "
+        "WHERE module_id = 'permits'")
+    assert requests(admin_client) == []
+
+
+@pytest.mark.parametrize("change", [{"result": "passed"}, {"inspector": "Lee"}])
+def test_what_is_done_or_given_to_someone_waits_for_nobody(admin_client, permit, change):
+    ok(ask(admin_client, permit, **change), 201)
+    assert requests(admin_client) == []
+
+
+def test_naming_an_inspector_with_a_result_sends_one_email(admin_client, applicant_client, permit, sent):
+    number = ok(ask(applicant_client, permit), 201)["inspections"][-1]["id"]
+    sent.clear()
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{number}", json={"inspector": "Lee", "result": "passed"}))
+    [body] = sent
+    assert "passed" in body

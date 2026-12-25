@@ -44,7 +44,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }: {
   return (
     <div className="card">
       <h2>Inspections &amp; Field Checklists</h2>
-      {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them.</p>}
+      {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them, and an inspector when you leave the box.</p>}
       <InspectionScheduling permit={permit} isManager={isManager} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
 
       {!inspections.length ? (
@@ -69,7 +69,22 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }: {
                       <div>{formatDateOnly(ins.scheduled_date, 'TBD')}</div>
                       {ins.requested_window && <div className="muted fine-print">{ins.requested_window}</div>}
                     </td>
-                    <td>{ins.inspector || '—'}</td>
+                    <td>
+                      {isManager ? (
+                        <input aria-label={`Inspector of ${ins.inspection_type}`}
+                          key={ins.inspector}
+                          className="inline-select"
+                          placeholder="Not assigned"
+                          maxLength={1000}
+                          defaultValue={ins.inspector || ''}
+                          aria-describedby="inspection-autosave-hint"
+                          onBlur={(e) => {
+                            const inspector = e.target.value.trim();
+                            if (inspector !== (ins.inspector || '')) patchInspection(ins, { inspector });
+                          }}
+                        />
+                      ) : (ins.inspector || '—')}
+                    </td>
                     <td>
                       <button
                         type="button"
@@ -95,7 +110,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }: {
                         </select>
                       ) : (
                         <span className={`badge ${ins.result === 'passed' ? 'active' : (ins.result === 'failed' ? 'disabled' : 'draft')}`}>
-                          {ins.result}
+                          {ins.result === 'scheduled' && !ins.inspector ? 'Requested — awaiting staff' : ins.result}
                         </span>
                       )}
                     </td>

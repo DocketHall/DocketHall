@@ -23,6 +23,7 @@ from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
 from ...money import parse_fee_cents
 from ...notification_items import Bell, table_exists
+from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from .fees import compute_permit_ledger_cents
 from .loading import link_counter_applications
@@ -32,6 +33,7 @@ from .notifications import (
     resident_permit_items,
     routed_step_items,
     submitted_permit_items,
+    unassigned_inspection_items,
 )
 from .schema import FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 
@@ -170,6 +172,8 @@ def action_items(bell: Bell) -> list[dict]:
         items += submitted_permit_items(bell.cur)
     if bell.shows("permits_updated", "permits.manage"):
         items += as_built_items(bell.cur)
+        if is_feature_enabled("permits", "inspections"):
+            items += unassigned_inspection_items(bell.cur)
         if has_messages:
             items += permit_feedback_items(bell.cur, bell.username)
     return items

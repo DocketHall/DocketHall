@@ -191,6 +191,7 @@ export interface Inspection {
 /** What PATCH /inspections/{id} accepts from these screens. The server turns an unknown status into pending. */
 export interface InspectionChanges {
   result?: string;
+  inspector?: string;
   notes?: string;
   checklist?: (Omit<ChecklistEntry, 'status'> & { status: string })[];
 }

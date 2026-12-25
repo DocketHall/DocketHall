@@ -22,7 +22,14 @@ import pytest
 import uuid
 from datetime import date, timedelta
 
-from app.civic_time import city_today
+from app.civic_time import city_today, is_business_day
+
+
+def _working_day(day: date) -> str:
+    """The first day from this one that an applicant may ask an inspection for."""
+    while not is_business_day(day):
+        day += timedelta(days=1)
+    return day.isoformat()
 
 
 def test_utility_account_bill_generation_and_pdf(admin_client):
@@ -433,7 +440,7 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     assert issued.json()["issued_at"] is not None
 
     # 3. Resident schedules an inspection on the issued permit
-    sched_date = (date.today() + timedelta(days=3)).isoformat()
+    sched_date = _working_day(date.today() + timedelta(days=3))
     insp_res = applicant_client.post(
         f"/api/permits/{pid}/inspections",
         json={
@@ -462,7 +469,7 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
         f"/api/permits/{pid}/inspections",
         json={
             "inspection_type": "Framing",
-            "scheduled_date": (date.today() + timedelta(days=5)).isoformat(),
+            "scheduled_date": _working_day(date.today() + timedelta(days=5)),
             "requested_window": "Afternoon (12pm-4pm)",
         },
     )
