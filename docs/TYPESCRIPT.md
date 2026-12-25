@@ -20,7 +20,8 @@ In TypeScript files, ESLint leaves `no-undef`, `no-redeclare` and similar rules 
 1. `git mv Thing.jsx Thing.tsx` (`.js` becomes `.ts`, or `.tsx` if it has JSX).
 2. **Leave every import line that names it alone.** `./Thing.jsx` finds `Thing.tsx` in Vite, Vitest and `tsc`; so do `vi.mock` and the script tags in the HTML pages. Keep writing imports the same way in new code: `.js` or `.jsx`, not `.ts` or `.tsx`.
 3. Add types until `npm run typecheck` and `npm run lint` pass.
-4. If the file has an entry in `web/eslint-suppressions.json`, change the file name in its key and nothing else. Never add an entry or raise a count.
+4. If the file is named in `web/eslint-suppressions.json`, `tests/rules/lint_exceptions.json` or `tests/rules/long_files.txt`, change the file name there and nothing else. Never add an entry or raise a count or a length.
+5. A file may be at most 600 lines (`tests/rules/test_file_sizes.py`), types included. If types would take a file past that, put them in the folder's `types.ts`.
 
 Keep tests (`__tests__/`) in JavaScript for now: they are not type-checked, and they show that a conversion changed nothing.
 
