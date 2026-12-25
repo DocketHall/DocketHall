@@ -125,6 +125,38 @@ def link_problems(data: bytes) -> list[str]:
     return problems
 
 
+def target_problems(data: bytes) -> list[str]:
+    """Links too small or too close to press (WCAG 2.5.8). A link with other words on its line is in a sentence.
+
+    A link under 24 x 24 CSS pixels needs a circle that wide around its middle which meets no other link, and no
+    other small link's circle.
+    """
+    problems = []
+    with pymupdf.open(stream=data, filetype="pdf") as pdf:
+        for page in pdf:
+            links = [(link.get("uri") or (link.get("page"), str(link.get("to"))), link["from"] * (96 / 72)) for link in page.get_links()]
+            words = [(pymupdf.Rect(word[:4]) * (96 / 72), word[4]) for word in page.get_text("words")]
+            small = [(to, box) for to, box in links if min(box.width, box.height) < 24]
+            for to, box in small:
+                middle = (box.tl + box.br) / 2
+                in_a_sentence = any(
+                    abs((other.y0 + other.y1) / 2 - middle.y) < box.height / 2 and re.search("[A-Za-z]{2}", text)
+                    and not any((other.tl + other.br) / 2 in linked for _, linked in links)
+                    for other, text in words
+                )
+                if in_a_sentence:
+                    continue
+                for other_to, other in links:
+                    if other_to == to:
+                        continue
+                    nearest = pymupdf.Point(min(max(middle.x, other.x0), other.x1), min(max(middle.y, other.y0), other.y1))
+                    other_small = min(other.width, other.height) < 24
+                    if abs(middle - nearest) < 12 or (other_small and abs(middle - (other.tl + other.br) / 2) < 24):
+                        problems.append(f"page {page.number + 1}: a {box.width:.0f} x {box.height:.0f} px link is too close to another")
+                        break
+    return problems
+
+
 def _light(rgb) -> float:
     linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (v / 255 for v in rgb)]
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
@@ -204,5 +236,5 @@ def structure_problems(data: bytes) -> list[str]:
     reader = PdfReader(io.BytesIO(data))
     return (
         order_problems(reader) + link_problems(data) + contrast_problems(data) + bookmark_problems(reader)
-        + field_problems(reader) + header_problems(reader)
+        + field_problems(reader) + header_problems(reader) + target_problems(data)
     )

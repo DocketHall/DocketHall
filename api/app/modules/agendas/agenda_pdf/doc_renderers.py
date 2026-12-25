@@ -210,6 +210,7 @@ def html_to_pdf_bytes(
     .att-table tbody th {{ font-weight: normal; }}
     .att-table caption {{ text-align: left; font-weight: bold; }}
     .toc, .toc ul {{ list-style-type: none; }}
+    .toc li {{ margin-bottom: 4pt; }}  /* room around each link to press it: WCAG 2.5.8 */
     .toc-page::after {{ content: " (page " target-counter(attr(data-to url), page) ")"; }}
     .draft-watermark {{
       position: fixed;
