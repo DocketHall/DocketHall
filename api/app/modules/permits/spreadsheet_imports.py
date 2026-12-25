@@ -43,6 +43,9 @@ router = APIRouter()
 
 
 MAX_PERMIT_CSV_ROWS = 5000
+# A draft is an applicant's unfinished application. An imported permit has no applicant, so nobody could finish it,
+# and the review queue does not list drafts.
+_PAST_PERMIT_STATUSES = tuple(s for s in STORED_PERMIT_STATUSES if s != "draft")
 
 
 def _read_csv_dict_rows(file: UploadFile) -> list[dict[str, str]]:
@@ -283,11 +286,13 @@ def _permit_choices(r: dict[str, str]) -> list[str]:
     """The status, payment status and kind of a past permit. A blank cell has a default; any other unknown word is refused."""
     chosen = []
     for column, blank, allowed in (
-        ("status", "closed", STORED_PERMIT_STATUSES),
+        ("status", "closed", _PAST_PERMIT_STATUSES),
         ("payment_status", "paid", STORED_PAYMENT_STATUSES),
         ("permit_kind", "construction", PERMIT_KINDS),
     ):
         value = (r.get(column) or blank).lower()
+        if column == "status" and value == "draft":
+            raise ValueError("status 'draft' cannot be imported: a draft is an application its applicant has not finished")
         if value not in allowed:
             raise ValueError(f"invalid {column} '{value}', expected one of: {', '.join(allowed)}")
         chosen.append(value)
