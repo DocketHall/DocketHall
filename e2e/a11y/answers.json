@@ -29,6 +29,11 @@
   "evidence": "On \"Forms & Opinion Polls\", heading \"CITY HALL\", followed by: Directory & Contacts City Info & Quick Links Performance Dashboard Help Ask City Hall",
   "pass": true
  },
+ "00ede56bc3a9f9c6": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Help & Docs\", heading \"311 & CODE ENFORCEMENT\", followed by: Reporting problems and code enforcement Set up 311 and code enforcement Investigate a complaint",
+  "pass": true
+ },
  "00f9191cb9711616": {
   "criterion": "1.3.1",
   "evidence": "On \"Recurring Renewals\": \"0\" (weight 700, 24px), followed by: Contractor Registrations 0",
@@ -127,6 +132,11 @@
  "04263f46f0dc4754": {
   "criterion": "2.4.4",
   "evidence": "Link \"FOIA / Public Records\" in: FOIA / Public Records",
+  "pass": true
+ },
+ "042f370592be7167": {
+  "criterion": "2.4.6",
+  "evidence": "On \"PRM-2026-0002 — Fence Permit: New fence at 18 Test Street\", heading \"Property & Applicant\", followed by: Applicant: Sam Sample (sample-resident) Contact: sa",
   "pass": true
  },
  "044f0c6cc9a88033": {
@@ -502,6 +512,11 @@
  "0c9cf4d4115dc914": {
   "criterion": "1.3.1",
   "evidence": "On \"PRM-2026-0002 — Fence Permit: New fence at 18 Test Street\": \"Status:\" (weight 700, 14.4px), followed by: Fee: TBD (Unpaid)",
+  "pass": true
+ },
+ "0cc4f318e144680b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Export Open Data (JSON)\" in: Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance. Export Open Data (JSON) Export O",
   "pass": true
  },
  "0ceddac20ebe0386": {
@@ -1616,6 +1631,11 @@
   "evidence": "Link \"My Account\" in: Staff / Admin Resident / Member My Account MODULES Expand all Agendas ▸ Permits ▾ Apply for a Permit My Permits Contractor Registration Re",
   "pass": true
  },
+ "2919b19ba4df27dd": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Report an Issue\", heading \"Report an Issue\", followed by: Ask the city to fix something, or report a possible code violation. Both are free and need no acco",
+  "pass": true
+ },
  "29201d98cc40f7fb": {
   "criterion": "2.4.6",
   "evidence": "On \"Ask City Hall\", heading \"NEWS & COMMUNITY\", followed by: News & Blog Notices & Bids Photo Gallery City Calendar",
@@ -1639,6 +1659,11 @@
  "29bc9f46082140fe": {
   "criterion": "2.4.4",
   "evidence": "Link \"Register as a contractor\" in: Register as a contractor",
+  "pass": true
+ },
+ "29defd01ba08c09b": {
+  "criterion": "2.4.6",
+  "evidence": "On \"My Permits\", heading \"My Permits\", followed by: APPLICATION / PERMIT # PARCEL # UNIT ID LOCATION PERMIT TYPE PERMIT USE STATUS ACTIONS PRM-2026-0001 — — 12 ",
   "pass": true
  },
  "29f26607c90cadaf": {
@@ -1884,6 +1909,11 @@
  "2f3b55b0a124ce74": {
   "criterion": "1.3.1",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\": \"admin\" (weight 700, 13.12px), followed by: Dec 24, 2026, 4:50 PM",
+  "pass": true
+ },
+ "2f599131dc0b6afa": {
+  "criterion": "1.3.1",
+  "evidence": "On \"General & Branding\": \"WCAG 2.1 AA Contrast Warning:\" (weight 700, 16px), followed by: Primary Accent (#2563eb) text on Soft Highlight (#e6f0ff): 4.50:1 (WCA",
   "pass": true
  },
  "2f5a2dd32237c460": {
@@ -2146,6 +2176,11 @@
   "evidence": "Link \"← All Public Services\" in: ← All Public Services Pay Utility Bill Look up water/sewer utility statements, municipal or parking citations, license renewals",
   "pass": true
  },
+ "34a1ffcb7dbcc384": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Recurring Renewals\", heading \"Renewal Generation Settings\", followed by: Lookahead Window Next 30 Days (incl. expired in last 90 days) Next 60 Days (incl. e",
+  "pass": true
+ },
  "34a82dda3818159c": {
   "criterion": "2.4.6",
   "evidence": "On \"News, Notices, Bids & Jobs\", group \"Notify DocketHall Users: New Job Application or Bid Plan-Holder Response\", checkbox field labeled \"sample-clerk (clerk@e",
@@ -2350,6 +2385,11 @@
  "38b4fa7067456800": {
   "criterion": "2.4.6",
   "evidence": "On \"License & Other Fees\", date field labeled \"Due Date\"",
+  "pass": true
+ },
+ "38c77f9e9e8d5f62": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Work Orders\", heading \"Public Works & 311 Work Orders (1)\", followed by: Changing a work order’s status saves at once. WO # CATEGORY & ASSET LOCATION & DESC",
   "pass": true
  },
  "38e35c2036841de9": {
@@ -3123,6 +3163,11 @@
   "evidence": "On \"PRM-2026-0002 — Fence Permit: New fence at 18 Test Street\": \"Fee:\" (weight 700, 14.4px), followed by: ",
   "pass": true
  },
+ "4b833deb743cf6ef": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Permit PDF (opens in new tab)\" in: ← Back to Permits PRM-2026-0001 — Fence Permit: New fence at 12 Test Street Submitted Outstanding: Permits Request Revi",
+  "pass": true
+ },
  "4bc36718a290fd55": {
   "criterion": "1.3.1",
   "evidence": "On \"Resident Addresses\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
@@ -3153,6 +3198,11 @@
   "evidence": "In most lists a row shows one button. Its other actions are in the ⋯ menu beside it.",
   "pass": true
  },
+ "4c69a827fb2ee5ee": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Help & Docs\", heading \"ADMINISTRATION\", followed by: Administrators: users, branding, modules and backups Set up a new city Add and manage users Who can do ",
+  "pass": true
+ },
  "4c7c25e38490604f": {
   "criterion": "2.4.4",
   "evidence": "Link \"Report a problem\" in: Report a problem",
@@ -3176,6 +3226,11 @@
  "4d298ea838156981": {
   "criterion": "1.3.1",
   "evidence": "On \"Manage Agendas\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
+  "pass": true
+ },
+ "4d6f60c611a8d802": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Export CSV\" in: Year-End Delinquent Utility Roll (Certify to Property Taxes) Unpaid utility balances over $0.00. Tax Year Export CSV Generate Tax Roll PDF",
   "pass": true
  },
  "4d7a011458c95c00": {
@@ -3261,6 +3316,11 @@
  "4f6e5d8d735dd1b4": {
   "criterion": "2.4.6",
   "evidence": "On \"Permits & Fees\", heading \"New fence\", followed by: Bring: Application form only",
+  "pass": true
+ },
+ "4f722875a08f99f3": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Email & Integrations\", heading \"Outgoing Email Server (SMTP)\", followed by: Configure the municipal or organization SMTP server used to send notifications (",
   "pass": true
  },
  "4f7c8d440ff4d501": {
@@ -3503,6 +3563,11 @@
   "evidence": "Link \"GL Reconciliation\" in: Staff / Admin Resident / Member Simple Full MODULES Expand all Agenda Management ▸ City Permitting Licensing & Compliance ▸ City Co",
   "pass": true
  },
+ "5454666ddfb99fb1": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"App Password (opens in new tab)\" in: Configure the municipal or organization SMTP server used to send notifications (e.g., Amazon SES, Microsoft 365, Goog",
+  "pass": true
+ },
  "548cf3baa695df80": {
   "criterion": "1.3.1",
   "evidence": "On \"My Account\": \"$50.00\" (weight 700, 16px), followed by: Pay at City Hall",
@@ -3706,6 +3771,11 @@
  "5995f532056385f5": {
   "criterion": "2.4.6",
   "evidence": "On \"311 & Code Preferences\", heading \"Ordinance & Enforcement Settings\", followed by: Customize optional local code/statute citations, Notice of Violation compl",
+  "pass": true
+ },
+ "59b30ea3b0e9cf79": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Manage Agendas\", heading \"In-Progress Agendas (1)\", followed by: TITLE BODY DATE TIME ITEMS UPDATED ACTIONS Sample meeting City Council Jan 11, 2027 — 2 Dec",
   "pass": true
  },
  "59b78dbab3ac3ea6": {
@@ -4056,6 +4126,11 @@
  "60ec3c9ccf33299e": {
   "criterion": "2.4.6",
   "evidence": "On \"Forms & Opinion Polls\", heading \"PAYMENTS\", followed by: Pay Utility Bill Pay / Contest Citation",
+  "pass": true
+ },
+ "60f472935e4b1065": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Email & Integrations\", heading \"Outbound Webhooks & Integration Hub\", followed by: Send signed JSON event payloads (X-DocketHall-Signature: sha256=…) to Zap",
   "pass": true
  },
  "60fbf0e009345e4e": {
@@ -4573,9 +4648,19 @@
   "evidence": "On \"News, Notices, Bids & Jobs\", text field labeled \"Title (required)\"",
   "pass": true
  },
+ "6c22ab4c2835e21d": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Download Receipt or Fee Statement PDF (opens in new tab)\" in: Itemized Fee & Escrow Ledger Download Receipt or Fee Statement PDF (opens in new tab) Reques",
+  "pass": true
+ },
  "6c4be0cb071b6051": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Agendas\", heading \"In-Progress Agendas (1)\", followed by: TITLE BODY DATE TIME ITEMS UPDATED ACTIONS Sample meeting City Council Jan 11, 2027 — 2 Dec",
+  "pass": true
+ },
+ "6c55fdb6744e79d9": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Late Fees & Tax Roll\", heading \"Late Fees & Tax Roll\", followed by: Late-Fee Aging City Rule: 5.00% of unpaid balance. Apply Late Fees to Overdue Utility Bi",
   "pass": true
  },
  "6c71941a45fa0d5f": {
@@ -5595,6 +5680,11 @@
   "evidence": "On \"License & Other Fees\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
   "pass": true
  },
+ "848183b76a19cbc7": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Permit PDF (opens in new tab)\" in: ← Back to Permits PRM-2026-0002 — Fence Permit: New fence at 18 Test Street Submitted Outstanding: Permits Permit PDF (",
+  "pass": true
+ },
  "84c97917c2b9e06c": {
   "criterion": "2.4.4",
   "evidence": "Link \"Manage Agendas\" in: Manage Agendas",
@@ -5633,6 +5723,11 @@
  "851fd7335588a6b1": {
   "criterion": "2.4.6",
   "evidence": "On \"News, Notices, Bids & Jobs\", checkbox field labeled \"Pin to top\"",
+  "pass": true
+ },
+ "852e5482b37d1df0": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Property & Parcel Profile →\" in: Property & Applicant Edit Details Applicant: Pat Doe (admin) Contact: pat@example.com · 555-0100 Location: 12 Test Street",
   "pass": true
  },
  "8530d39c4fafd578": {
@@ -5863,6 +5958,11 @@
  "8b5a9fd0eb6485f9": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", text field labeled \"Entra Tenant ID\"",
+  "pass": true
+ },
+ "8b733d56c6d86b3d": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Calendar\", heading \"City Calendar\", followed by: Public meetings, community events, and facility availability. ← Previous December 2026 Next → Mtg: Mee",
   "pass": true
  },
  "8b8e91c2a3b7ee45": {
@@ -7600,6 +7700,11 @@
   "evidence": "On \"Propose Agenda Item\", text field labeled \"Suggested Section (optional)\"",
   "pass": true
  },
+ "b52913fde250f513": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Generate Tax Roll PDF (opens in new tab)\" in: Year-End Delinquent Utility Roll (Certify to Property Taxes) Unpaid utility balances over $0.00. Tax Year Ex",
+  "pass": true
+ },
  "b52c139d36833501": {
   "criterion": "2.4.4",
   "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now Ut",
@@ -7678,6 +7783,11 @@
  "b728d9f2a2381b4a": {
   "criterion": "2.4.4",
   "evidence": "Link \"Complaint Log Book\" in: Complaint Log Book",
+  "pass": true
+ },
+ "b72f4cf03346bee8": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Meter Reader & Billing\", heading \"Utility Bills (1)\", followed by: REF # ACCOUNT # CUSTOMER SERVICE ADDRESS DUE DATE AMOUNT DUE STATUS MAIL STATUS ACTIONS U",
   "pass": true
  },
  "b774b167e6aacb59": {
@@ -8575,6 +8685,11 @@
   "evidence": "On \"City Services & Community Hub\": \"Browse Records →\" (weight 600, 14.4px), followed by: Blog & Community Updates Read city articles, community stories, RSS fe",
   "pass": true
  },
+ "cd24e9f3a1fed8ed": {
+  "criterion": "2.4.6",
+  "evidence": "On \"SLA & Escalations\", heading \"Configured SLA Rules\", followed by: 311 / Complaint Target Resolution complaints Enabled Target (Calendar Days) Warning Window ",
+  "pass": true
+ },
  "cd3ff237d02377cd": {
   "criterion": "1.3.1",
   "evidence": "On \"Issue Citation\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
@@ -8738,6 +8853,11 @@
  "d16b44e77e8fbb76": {
   "criterion": "2.4.6",
   "evidence": "On \"Email & Integrations\", heading \"Unsent Messages (0)\", followed by: Failed email, text and webhook messages are retried automatically, then listed as failed.",
+  "pass": true
+ },
+ "d1932e2381b44c4b": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Export PDF (opens in new tab)\" in: Building Inspector Permit & Fee Report Quarterly or annual issued-permit ledger with valuation, city fee (75% split), p",
   "pass": true
  },
  "d1997b36d4bdef9a": {
@@ -9676,6 +9796,11 @@
   "evidence": "On \"SLA & Escalations\", heading \"Configured SLA Rules\", followed by: 311 / Complaint Target Resolution complaints Enabled Target (Calendar Days) Warning Window ",
   "pass": true
  },
+ "e6aff7723d0421f4": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Download Receipt or Fee Statement PDF (opens in new tab)\" in: Itemized Fee & Escrow Ledger Download Receipt or Fee Statement PDF (opens in new tab) Fees A",
+  "pass": true
+ },
  "e6b4aea176929b3f": {
   "criterion": "2.4.2",
   "evidence": "Title: Recurring Renewals — DocketHall / Main heading: Recurring Renewals",
@@ -9851,6 +9976,11 @@
   "evidence": "On \"Reports & Revenue\": \"2\" (weight 700, 14.4px), followed by: Open Cases: 2",
   "pass": true
  },
+ "ea4946895cc717e5": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"RSS (opens in new tab)\" in: Latest from the Blog RSS (opens in new tab) View All Blog Posts → City Updates Dec 24, 2026, 7:12 PM Welcome to Our Online Cit",
+  "pass": true
+ },
  "ea5dc9e5712637f9": {
   "criterion": "2.4.6",
   "evidence": "On \"Contested & Hearings\", group \"Notify DocketHall Users: Citation Contested / Hearing Requested\", checkbox field labeled \"sample-clerk (clerk@example.com)\"",
@@ -9859,6 +9989,11 @@
  "ea798bdf2b4c7a65": {
   "criterion": "2.4.6",
   "evidence": "On \"Rates & City Rules\", group \"Water & Sewer Rates\", number field labeled \"Sewer Unit Divisor\"",
+  "pass": true
+ },
+ "eaa2bbfda28e1f02": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Reports & Revenue\", heading \"Building Inspector Permit & Fee Report\", followed by: Quarterly or annual issued-permit ledger with valuation, city fee (75% sp",
   "pass": true
  },
  "ead49243fbc8f88a": {
@@ -9979,6 +10114,11 @@
  "ed1313a8ad6bb3f5": {
   "criterion": "2.4.6",
   "evidence": "On \"Complaint Queue & Investigations\", textarea field labeled \"Conduct Description (required)\"",
+  "pass": true
+ },
+ "ed3541e2a0f12888": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Download CSV\" in: Building Inspector Permit & Fee Report Quarterly or annual issued-permit ledger with valuation, city fee (75% split), plan check (75% sp",
   "pass": true
  },
  "ed425687efc32467": {
@@ -10309,6 +10449,16 @@
  "f5f3f7968c170228": {
   "criterion": "2.4.4",
   "evidence": "Link \"Ask City Hall (the AI assistant)\" in: Ask City Hall (the AI assistant)",
+  "pass": true
+ },
+ "f5f54099106aae19": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Recurring Renewals\", heading \"Upcoming & Expired Renewals\", followed by: CATEGORY REFERENCE ENTITY / ADDRESS EXPIRES / DUE WINDOW RENEWAL BILL Rental Housin",
+  "pass": true
+ },
+ "f5fc5efebd438dc9": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Export Open Data (CSV)\" in: Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance. Export Open Data (JSON) Export Op",
   "pass": true
  },
  "f6124b890ef94ed5": {

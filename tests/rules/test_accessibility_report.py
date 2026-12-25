@@ -126,8 +126,11 @@ def test_something_nobody_has_judged_yet_is_not_a_pass():
     reading = [{**CRITERIA[0], "needs": ["judge"]}]
     exam = {"fault-exam": {"criterion": "2.4.7", "way": "judge", "fault": "vague link", "caught": True}}
     read = {"judge-home": {"state": "/", "criteria": ["2.4.7"], "problems": [], "waiting": ["2.4.7"]}}
-    assert result({**exam, **read}, reading) == "Not tested"
-    read["judge-home"]["waiting"] = []
+    read["judge-home"]["items"] = [{"criterion": "2.4.7", "evidence": "Link \"RSS\""}]
+    [row] = report.criterion_results({**exam, **read}, reading)
+    assert row["result"] == "Not tested"
+    assert 'nobody has judged yet: 1, such as: Link "RSS"' in report.build_report([row], "abc", "now")
+    read["judge-home"].update(waiting=[], items=[])
     assert result({**exam, **read}, reading) == "Passed"
 
 

@@ -99,6 +99,7 @@ def criterion_results(evidence: dict[str, Any], criteria: list[dict[str, Any]]) 
             if ran and caught and all(caught) and not waiting:
                 used.append(way)
         missing = [way for way in criterion["needs"] if way not in used]
+        not_judged = sorted({i["evidence"] for e in tested["judge"] for i in e.get("items", []) if i["criterion"] == number})
         if problems:
             result = "Did not pass"
         elif missing:
@@ -107,7 +108,7 @@ def criterion_results(evidence: dict[str, Any], criteria: list[dict[str, Any]]) 
             result = "Passed"
         results.append({
             **criterion, "result": result, "ways": used, "missing": missing, "pages": len(places), "problems": problems,
-            "faultsCaught": sum(planted), "faultsPlanted": len(planted),
+            "faultsCaught": sum(planted), "faultsPlanted": len(planted), "notJudged": not_judged,
         })
     return results
 
@@ -145,6 +146,8 @@ def build_report(results: list[dict[str, Any]], sha: str, now_iso: str, voiceove
             notes.append(f"and {len(r['problems']) - 5} more")
         if r["result"] == "Partly tested":
             notes.append(f"Still to test {' and '.join(WAYS[way] for way in r['missing'])}")
+        if r.get("notJudged"):
+            notes.append(f"New words that nobody has judged yet: {len(r['notJudged'])}, such as: {' '.join(r['notJudged'][0].split())}")
         if r["result"] == "Does not apply":
             notes.append(r["doesNotApply"])
         note = "; ".join(notes).replace("|", "\\|")
