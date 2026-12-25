@@ -51,7 +51,7 @@ describe('looking up and paying', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
     expect(await screen.findByText('Still due: $60.00')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith('/api/payments/bills/public-lookup?q=A-1&verify=%24100.00');
-    expect(screen.getByRole('link', { name: /PDF receipt for bill UTIL-1/ })).toHaveAttribute('href', '/api/payments/public/bills/UTIL-1/receipt.pdf?verify=A-1');
+    expect(screen.getByRole('link', { name: /PDF of bill UTIL-1/ })).toHaveAttribute('href', '/api/payments/public/bills/UTIL-1/receipt.pdf?verify=A-1');
     expect(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' })).toBeInTheDocument();
   });
 
@@ -62,7 +62,7 @@ describe('looking up and paying', () => {
     render(<PayBillsPublicTab />);
     fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Request an accessible version of Receipt for bill UTIL-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Request an accessible version of Bill UTIL-1' }));
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pat@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === '/api/pdf/public/remediation-requests')).toBe(true));

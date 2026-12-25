@@ -160,7 +160,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
       const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
       showToast(
         res.created?.length
-          ? `Created ${res.created.length} draft legal/accessibility page(s). Review and publish them under City Pages.`
+          ? `Created ${res.created.length} draft legal/accessibility ${res.created.length === 1 ? 'page' : 'pages'}. Review and publish them under City Pages.`
           : 'Legal & accessibility pages already present',
         'ok',
       );

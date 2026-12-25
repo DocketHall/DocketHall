@@ -178,7 +178,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
                 const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
                 showToast(
                   res.created?.length
-                    ? `Created ${res.created.length} hidden draft page(s). Review each one, then publish it.`
+                    ? `Created ${res.created.length} hidden draft ${res.created.length === 1 ? 'page' : 'pages'}. Review each one, then publish it.`
                     : 'All legal & accessibility pages already exist',
                   'ok',
                 );

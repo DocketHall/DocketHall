@@ -22,8 +22,15 @@ def test_links_and_headings_with_nothing_in_them_are_left_out():
 def test_each_table_can_be_scrolled_with_the_keyboard():
     table = "<table><tr><th>Fee</th></tr><tr><td><table><tr><td>inner</td></tr></table></td></tr></table>"
     page = render(table + table)
-    assert page.count('<div class="table-scroll" tabindex="0"><table>') == 2
+    for number in (1, 2):
+        assert f'<div class="table-scroll" role="region" aria-label="Table {number}" tabindex="0"><table>' in page
     assert page.count("</table></div>") == 2 and ".table-scroll{overflow-x:auto;}" in page
+
+
+def test_the_box_around_a_table_with_a_caption_is_named_by_it():
+    page = render("<table><caption>Permit fees</caption><tr><th>Fee</th></tr></table>")
+    assert 'role="region" aria-labelledby="table-name-1"' in page
+    assert '<caption id="table-name-1">Permit fees</caption>' in page
 
 
 def test_the_english_around_a_page_in_another_language_is_marked():

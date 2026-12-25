@@ -21,6 +21,15 @@ import { confirmAction } from './ConfirmDialog.jsx';
 
 export const OPEN_BILL_STATUSES = ['unpaid', 'partial'];
 
+// The server heads the PDF "Billing Receipt" only when the city has the money, and "Bill" otherwise.
+const hasReceipt = (status: string) => status === 'paid' || status === 'refunded';
+
+export const billPdfLabel = (status: string, reference: string) =>
+  `PDF ${hasReceipt(status) ? 'receipt for' : 'of'} bill ${reference} (opens in new tab)`;
+
+export const billDocumentTitle = (status: string, reference: string) =>
+  `${hasReceipt(status) ? 'Receipt for bill' : 'Bill'} ${reference}`;
+
 export const BILL_STATUS_LABELS: Record<string, string> = {
   unpaid: 'Unpaid',
   partial: 'Partially paid',

@@ -46,15 +46,20 @@ def _title_of(pdf: bytes) -> str:
         return ""
 
 
-def named_for(title: str, fallback: str, disposition: str = "inline") -> str:
-    """A Content-Disposition naming the file after ``title``, or ``fallback`` (without ".pdf") if there is none."""
-    name = _without_marks(title)[:_MOST_CHARACTERS].strip(" .") or fallback
+def named_for(title: str, fallback: str, disposition: str = "inline", suffix: str = "") -> str:
+    """A Content-Disposition naming the file after ``title``, or ``fallback`` (without ".pdf") if there is none.
+
+    A ``suffix`` says which one of several files with that title this is. A long title is cut to leave room for it.
+    """
+    end = f", {_without_marks(suffix)}" if suffix else ""
+    name = _without_marks(title)[:max(0, _MOST_CHARACTERS - len(end))].strip(" .")
+    name = f"{name}{end}" if name else fallback
     plain = unicodedata.normalize("NFKD", name.replace("\u2014", "-").replace("\u2013", "-"))
     plain = _without_marks(plain.encode("ascii", "ignore").decode()) or fallback  # again: NFKD can make a quote
     header = f'{disposition}; filename="{plain}.pdf"'
     return header if plain == name else f"{header}; filename*=UTF-8''{quote(name, safe='')}.pdf"
 
 
-def named_for_title(pdf: bytes, fallback: str, disposition: str = "inline") -> str:
+def named_for_title(pdf: bytes, fallback: str, disposition: str = "inline", suffix: str = "") -> str:
     """``named_for`` the title written in the PDF itself."""
-    return named_for(_title_of(pdf), fallback, disposition)
+    return named_for(_title_of(pdf), fallback, disposition, suffix)

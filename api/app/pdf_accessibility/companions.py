@@ -1292,7 +1292,7 @@ def _render_companion_html_page(payload: dict[str, Any]) -> str:
     pages = int(payload.get("source_page_count") or 0)
     meta_parts = []
     if pages:
-        meta_parts.append(f"{pages} page(s)")
+        meta_parts.append(f"{pages} page{'' if pages == 1 else 's'}")
     if payload.get("used_ocr"):
         meta_parts.append("Text recognized from a scan")
     if payload.get("reviewed_at"):

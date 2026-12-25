@@ -36,7 +36,8 @@ _UNFINISHED_TEXT = ("Image not copied: no description", "The text on this page c
 # The page has its own h1 and main, and a link or heading with nothing in it has no name
 _EMPTY_ELEMENT_RE = re.compile(r"<(a|h[1-6])(?: [^<>]*)?>\s*</\1>", re.I)
 _OWN_TAG_RE = re.compile(r"<(/?)(h1|main)(?=[\s>])", re.I)
-_TABLE_RE = re.compile(r"<(/?)table(?=[\s>])[^<>]*>", re.I)
+# A table's tag and, when its caption has words in it, the start of that caption
+_TABLE_RE = re.compile(r"<(/?)table(?=[\s>])[^<>]*>(\s*<caption(?=(?:\s[^<>]*)?>\s*[^<\s]))?", re.I)
 
 
 def remember_conversion(source_type: str, source_id: int, result: dict[str, Any]) -> None:
@@ -141,14 +142,21 @@ def own_headings_and_links(body: str) -> str:
 
 def scrollable_tables(body: str) -> str:
     """A wide table scrolls by itself, with the keyboard too, so that the page fits a narrow screen."""
-    depth = 0
+    depth = count = 0
 
     def wrap(tag: re.Match[str]) -> str:
-        nonlocal depth
+        nonlocal depth, count
         if tag.group(1):
             depth -= 1
             return tag.group(0) if depth else f"{tag.group(0)}</div>"
         depth += 1
-        return tag.group(0) if depth > 1 else f'<div class="table-scroll" tabindex="0">{tag.group(0)}'
+        if depth > 1:
+            return tag.group(0)
+        count += 1
+        # The box takes the keyboard's focus, so it needs a name: the table's caption, or else its number
+        name, caption_id = f'aria-label="Table {count}"', ""
+        if tag.group(2):
+            name, caption_id = f'aria-labelledby="table-name-{count}"', f' id="table-name-{count}"'
+        return f'<div class="table-scroll" role="region" {name} tabindex="0">{tag.group(0)}{caption_id}'
 
     return _TABLE_RE.sub(wrap, body)
