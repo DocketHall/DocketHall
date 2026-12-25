@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CouncilPage from '../CouncilPage.jsx';
+import { ToastProvider } from '../../../core/toast.jsx';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -51,6 +52,12 @@ beforeEach(() => {
 
 afterEach(() => { vi.useRealTimers(); });
 
+/** The pop-up notice speaks the success, so the line on screen has no role of its own. */
+async function expectSpoken(line, notice) {
+  expect(screen.getByText(line, { selector: '.ok-msg' })).not.toHaveAttribute('role');
+  await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent(notice));
+}
+
 describe('council submissions', () => {
   it('keeps a saved item open for retrying failed attachments, without submitting it again', async () => {
     let fail = true;
@@ -59,7 +66,7 @@ describe('council submissions', () => {
       if (fail && body.get('file').name === 'b.pdf') throw new Error('Too large');
       return {};
     };
-    render(<CouncilPage />);
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
     await screen.findByText('No submissions yet.');
     fireEvent.change(screen.getByLabelText('Item Title (required)'), { target: { value: 'Trail grant' } });
     fireEvent.change(document.getElementById('cs-files'), { target: { files: [new File(['a'], 'a.pdf'), new File(['b'], 'b.pdf')] } });
@@ -72,15 +79,26 @@ describe('council submissions', () => {
     mockApi.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await screen.findByText('Proposed agenda item updated.');
+    await expectSpoken('Proposed agenda item updated.', 'Submission updated');
     expect(sent('POST').map(([path]) => path)).toEqual(['/api/agendas/council/submissions/7/documents']);
     expect(sent('PATCH')).toEqual([]);
+  });
+
+  it('speaks that a new item was submitted', async () => {
+    routes['POST /api/agendas/council/submissions'] = () => ({ id: 7, status: 'pending' });
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
+    await screen.findByText('No submissions yet.');
+    fireEvent.change(screen.getByLabelText('Item Title (required)'), { target: { value: 'Trail grant' } });
+    fireEvent.submit(document.getElementById('council-submit-form'));
+    await screen.findByText('Agenda item submitted for staff review.');
+    await expectSpoken('Agenda item submitted for staff review.', 'Submitted to staff');
   });
 
   it('sends only the edited fields and keeps a target that is no longer open', async () => {
     routes['GET /api/agendas/council/submissions'] = () => [{
       id: 7, title: 'Trail grant', status: 'pending', target_agenda_id: 99, target_agenda_title: 'Old meeting', documents: [],
     }];
-    render(<CouncilPage />);
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit submission Trail grant' }));
     expect(screen.getByLabelText(/Requested Agenda/)).toHaveValue('99');
     fireEvent.change(screen.getByLabelText('Item Title (required)'), { target: { value: 'Trail grant 2' } });
@@ -96,15 +114,16 @@ describe('council submissions', () => {
 
   it('opens a file, and removes one from a proposal that waits', async () => {
     withFile({ status: 'pending' });
-    render(<CouncilPage />);
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
     expect(await screen.findByRole('link', { name: /map\.pdf/ })).toHaveAttribute('href', '/api/agendas/council/submissions/7/documents/3/download');
     fireEvent.click(screen.getByRole('button', { name: 'Remove map.pdf from Trail grant' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(sent('DELETE')).toEqual([['/api/agendas/council/submissions/7/documents/3', undefined]]));
   });
 
   it('does not say that a proposal declined without a reason still waits', async () => {
     routes['GET /api/agendas/council/submissions'] = () => [{ id: 8, title: 'Trail grant', status: 'declined', review_note: '', documents: [] }];
-    render(<CouncilPage />);
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
     expect(await screen.findByText('Staff gave no reason')).toBeInTheDocument();
     expect(screen.queryByText('Awaiting staff review')).not.toBeInTheDocument();
   });
@@ -112,14 +131,14 @@ describe('council submissions', () => {
   it('shows why a late file was declined', async () => {
     const file = { id: 3, title: 'Map', filename: 'map.pdf', approval_status: 'declined', review_note: 'Too blurry to read.' };
     withFile({ status: 'accepted', documents: [file, { ...file, id: 4, filename: 'plan.pdf', review_note: '' }] });
-    render(<CouncilPage />);
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
     expect(await screen.findAllByText(/Reason:/)).toHaveLength(1);
     expect(screen.getByText(/Reason: Too blurry to read\./)).toHaveTextContent('map.pdf');
   });
 
   it('says that the agenda item was removed, and takes no more files', async () => {
     withFile({ status: 'accepted', accepted_agenda_title: 'April Meeting', item_removed: true });
-    render(<CouncilPage />);
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
     expect(await screen.findByText('Item removed')).toBeInTheDocument();
     expect(screen.queryByText(/Added to/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add Attachment/ })).not.toBeInTheDocument();

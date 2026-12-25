@@ -21,6 +21,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { FormEvent } from 'react';
 import type { Agenda, UpdateAgenda } from '../types.js';
+import { announce } from '../../../core/announce.js';
 
 interface AddItemCardProps {
   agenda: Agenda;
@@ -59,6 +60,7 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
       });
       setTitle(''); setDesc(''); setSection(''); setPresenter(''); setMotion(''); setFiscal(''); setRevision('');
       onAgendaUpdated(updated);
+      announce(`Added item ${title.trim()}`);
     } catch (err) {
       setFormErr(err);
     } finally {

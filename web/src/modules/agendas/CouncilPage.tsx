@@ -211,7 +211,7 @@ export default function CouncilPage({ me = null, onNavigate }: CouncilPageProps)
               </button>
             )}
           </div>
-          {msg.text && !msg.isError && <div className="ok-msg" role="status">{msg.text}</div>}
+          {msg.text && !msg.isError && <div className="ok-msg">{msg.text}</div>}
           <FormError
             error={msg.isError ? (msg.error || msg.text) : null}
             fields={{ title: 'cs-title', section: 'cs-section', target_agenda_id: 'cs-target-agenda', target_date: 'cs-target-date', target_note: 'cs-target-note', recommended_motion: 'cs-motion', fiscal_impact: 'cs-fiscal', description: 'cs-desc' }}

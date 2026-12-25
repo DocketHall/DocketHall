@@ -47,6 +47,7 @@ export default function MeetingDetailsForm({
         if (busy) return;
         if (!Object.keys(changed).length) {
           setSaveMsg({ text: 'No changes to save.', isError: false });
+          announce('No changes to save');
           return;
         }
         const payload = { ...changed };
@@ -165,7 +166,7 @@ export default function MeetingDetailsForm({
         </fieldset>
       )}
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Details</BusyButton>
-      {saveMsg.text && !saveMsg.isError && <span role="status" className="ok-msg flush">{saveMsg.text}</span>}
+      {saveMsg.text && !saveMsg.isError && <span className="ok-msg flush">{saveMsg.text}</span>}
       <FormError error={saveMsg.isError ? (saveMsg.error || saveMsg.text) : null} fields={{ body: 'detail-body-select', meeting_date: 'detail-date-input', meeting_time: 'detail-time-input', media_type: 'detail-media-type', media_url: 'detail-media-url' }} />
     </form>
   );

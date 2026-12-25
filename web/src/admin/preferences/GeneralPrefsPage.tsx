@@ -29,6 +29,7 @@ import ThemeTab from './ThemeTab.jsx';
 import { useBrandingForm } from './useBrandingForm.js';
 import LoadError from '../../core/LoadError.jsx';
 import type { BrandingChange } from './types.js';
+import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 
 const GENERAL_TABS = ['identity', 'homepage', 'theme'];
 const GENERAL_TABS_WITH_UPDATES = [...GENERAL_TABS, 'updates'];
@@ -46,6 +47,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
   const {
     saved, form, setForm, setField, loadError, loadBranding, saving, handleSave, msg, timezoneInUse, images,
   } = useBrandingForm(onBrandingChange);
+  useSpokenMessage(msg);
   const [tab, setTab] = useUrlTab('preferences-general', visibleTabs, 'identity', initialTab);
   usePageTitle(PAGE_TITLES[tab]);
 
@@ -77,7 +79,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
               {saving ? 'Saving…' : 'Save General Preferences'}
             </BusyButton>
             {msg.text && (
-              <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>
+              <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : undefined}>{msg.text}</div>
             )}
           </form>
         </div>

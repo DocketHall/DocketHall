@@ -56,6 +56,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
     e.preventDefault();
     if (!Object.keys(changed).length) {
       setMsg({ text: 'No changes to save.', isError: false });
+      announce('No changes to save');
       return;
     }
     setBusy(true);
@@ -174,7 +175,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
         </div>
         <div className="actions">
           <BusyButton type="submit" className="btn sm primary" aria-label={`Save Item Minutes: item ${item.position}`} busy={busy}>Save Item Minutes</BusyButton>
-          {msg.text && !msg.isError && <span role="status" className="ok-msg flush">{msg.text}</span>}
+          {msg.text && !msg.isError && <span className="ok-msg flush">{msg.text}</span>}
         </div>
         <div>
           <FormError

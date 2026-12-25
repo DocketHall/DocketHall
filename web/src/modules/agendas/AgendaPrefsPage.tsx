@@ -33,6 +33,7 @@ import SectionsEditor from './prefs/SectionsEditor.jsx';
 import usePrefsForm from './prefs/usePrefsForm.js';
 import PrefsTabs from './prefs/PrefsTabs.jsx';
 import type { MeetingTemplate } from './types.js';
+import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 
 const AGENDA_PREF_TABS = ['cover', 'structure', 'templates', 'notifications'];
 
@@ -64,6 +65,7 @@ export default function AgendaPrefsPage({ initialTab = '' }: { initialTab?: stri
   const [tab, setTab] = useUrlTab('preferences-agenda', AGENDA_PREF_TABS, 'cover', initialTab);
   const prefs = usePrefsForm();
   const { msg, loaded, loadErr, saving, loadPrefs, handleSave } = prefs;
+  useSpokenMessage(msg);
   const [templates, setTemplates] = useState<MeetingTemplate[]>([]);
   const [tplLoading, setTplLoading] = useState(true);
   const [tplErr, setTplErr] = useState('');
@@ -115,7 +117,7 @@ export default function AgendaPrefsPage({ initialTab = '' }: { initialTab?: stri
           )}
 
           <BusyButton type="submit" className="btn primary" busy={saving}>Save Preferences</BusyButton>
-          {msg.text && !msg.isError && <div className="ok-msg" role="status">{msg.text}</div>}
+          {msg.text && !msg.isError && <div className="ok-msg">{msg.text}</div>}
           <FormError
             error={msg.isError ? (msg.error || msg.text) : null}
             fields={{ city_name: 'pref-city-name', meeting_location: 'pref-meeting-location', meeting_time: 'pref-meeting-time', other_notes: 'pref-other-notes', footer_disclosures: 'pref-footer-disclosures', posting_notice_hours: 'pref-notice-hours' }}

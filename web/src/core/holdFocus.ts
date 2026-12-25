@@ -19,6 +19,14 @@ import { useLayoutEffect } from 'react';
 import type { RefObject } from 'react';
 import { focusElement } from './useViewFocus.js';
 
+// Raised to call off the looks still waiting.
+let generation = 0;
+
+/** Forget the looks still waiting, so that one test's cannot move the focus in the next. */
+export function dropHeldFocus() {
+  generation += 1;
+}
+
 /**
  * Call before an action that may remove or move the focused control (delete, accept,
  * reorder), then call the returned function when the action is done. If focus was lost
@@ -38,7 +46,9 @@ export function holdFocus(
   const ancestors: HTMLElement[] = [];
   for (let node = control?.parentElement; node; node = node.parentElement) ancestors.push(node);
 
-  return () => setTimeout(() => {
+  let asked = generation;
+  const restore = () => {
+    if (asked !== generation) return;
     const active = document.activeElement;
     if (active && active !== document.body && active.isConnected) return;
     const keyed = key
@@ -51,7 +61,16 @@ export function holdFocus(
       const heading = node.isConnected && node.querySelector<HTMLElement>('h1, h2, h3');
       if (heading && focusElement(heading)) return;
     }
-  }, 0);
+  };
+
+  // Twice: in Safari the first look can come before the list is redrawn, and moving a row drops its focus.
+  return () => {
+    asked = generation;
+    return setTimeout(() => {
+      restore();
+      requestAnimationFrame(() => setTimeout(restore, 0));
+    }, 0);
+  };
 }
 
 const CONTROLS = 'button, a[href]';

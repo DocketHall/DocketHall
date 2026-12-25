@@ -683,7 +683,7 @@
   "criterion": "1.3.3",
   "evidence": "Press the round green button to send your application.",
   "pass": false,
-  "why": "The button is identified only by its shape and color, not by its name."
+  "why": "The button is identified only by its shape and color, not its name."
  },
  "10d58ea78940d4b9": {
   "criterion": "2.4.6",
@@ -1018,6 +1018,11 @@
  "195369b93c3fd6db": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", text field labeled \"Review Step (required)\"",
+  "pass": true
+ },
+ "19640a7b573278da": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"What we are doing\", followed by: PDF, Word, Excel and PowerPoint files added to meeting packets, city notices, the ",
   "pass": true
  },
  "1969cfb49f8ae696": {
@@ -1701,6 +1706,11 @@
   "evidence": "On \"My Account\", heading \"My FOIA / Public Records Requests (0)\", followed by: Submit New Request →",
   "pass": true
  },
+ "29fbe1840bd2956f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Summary for Regular City Council Meeting (Sample) (PDF) ↗ (opens in new tab)\" in: Summary for Regular City Council Meeting (Sample) (PDF) ↗ (opens in new ",
+  "pass": true
+ },
  "2a1996524c7d678d": {
   "criterion": "2.4.6",
   "evidence": "On \"File a Code Complaint\", group \"About you\", email field labeled \"Email (Private)\"",
@@ -1816,6 +1826,11 @@
   "evidence": "On \"Assets & Preventive Maintenance\", select-one field labeled \"Filter assets by category\"",
   "pass": true
  },
+ "2c8ee3c5ab49d671": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Permit PDF (opens in new tab)\" in: ← Back to Permits PRM-2026-0002 — Fence Permit: New fence at 18 Test Street Submitted Outstanding: Permits Permit PDF (",
+  "pass": true
+ },
  "2ca9ed0da9789cb3": {
   "criterion": "2.4.2",
   "evidence": "Title: Rates & City Rules — DocketHall / Main heading: Rates & City Rules",
@@ -1874,6 +1889,11 @@
  "2d9daa3c6c97838c": {
   "criterion": "2.4.6",
   "evidence": "On \"City Services & Community Hub\", heading \"PAYMENTS\", followed by: Pay Utility Bill Pay / Contest Citation",
+  "pass": true
+ },
+ "2dc53a97eb77f805": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Contractors & Licenses\", heading \"Registered Contractors & Businesses (1)\", followed by: Search license #, business, contact Status Filter All Statuses Acti",
   "pass": true
  },
  "2ddd01917c411bba": {
@@ -2310,7 +2330,7 @@
   "criterion": "1.1.1",
   "evidence": "Picture /photos/heron.jpg, described as \"IMG_2231.jpg\", near: Birds of Mill Lake",
   "pass": false,
-  "why": "The description is a file name; it does not say the picture shows a heron."
+  "why": "The description is a file name and does not say what the picture shows."
  },
  "36c326ef9b9e2560": {
   "criterion": "2.4.6",
@@ -2641,7 +2661,7 @@
   "criterion": "1.3.1",
   "evidence": "On \"Trash and recycling\": \"Holiday schedule\" (weight 700, 22px), followed by: Pickup is one day later in the weeks of Thanksgiving and Christmas.",
   "pass": false,
-  "why": "\"Holiday schedule\" titles the text that follows it, so it should be a heading."
+  "why": "It titles the holiday pickup text that follows it, so it should be a heading."
  },
  "3d126b69d261dc87": {
   "criterion": "2.4.6",
@@ -2876,6 +2896,11 @@
  "4377ed3a4cfe585e": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", group \"2. Road repair budget\", text field labeled \"Add councilmember for item 2\"",
+  "pass": true
+ },
+ "438bde90ff5481eb": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"PDF for permit PRM-2026-0002 (opens in new tab)\" in: Open PDF (opens in new tab) Request an accessible version of Permit PRM-2026-0002",
   "pass": true
  },
  "43c62f563ab0906d": {
@@ -3193,6 +3218,11 @@
   "evidence": "On \"Contracts & Resolutions\", checkbox field labeled \"Expiring / Expired only\"",
   "pass": true
  },
+ "4b20e80bf28b353a": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"What does not conform\", followed by: Some PDF files: they may lack headings, table headers, image descriptions, a t",
+  "pass": true
+ },
  "4b22c8e116aab2be": {
   "criterion": "2.4.4",
   "evidence": "Link \"Property & Parcel Profile →\" in: Property & Applicant Edit Details Applicant: Pat Doe (admin) Contact: pat@example.com · 555-0100 Location: 12 Test Street",
@@ -3491,6 +3521,11 @@
  "517094c5dd917144": {
   "criterion": "2.4.6",
   "evidence": "On \"PRM-2026-0001 — Fence Permit: New fence at 12 Test Street\", heading \"Permit Summary\", followed by: STATUS Submitted APPLICANT Pat Doe PERMIT # PRM-2026-0001",
+  "pass": true
+ },
+ "51aa2b04f36a6d96": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Meeting Agendas & Minutes\", heading \"Meeting Agendas & Minutes\", followed by: Finalized meeting agendas, packets, and approved minutes. All Boards City Coun",
   "pass": true
  },
  "51aadba90fcff999": {
@@ -5007,7 +5042,7 @@
   "criterion": "3.3.3",
   "evidence": "For the field \"Date of birth\", the message: Error 422: validation failed.",
   "pass": false,
-  "why": "The message gives an error code and does not say how to enter the date correctly."
+  "why": "It gives an error code and does not say how to correct the date."
  },
  "73a330d16ab2b06e": {
   "criterion": "2.4.6",
@@ -5713,7 +5748,7 @@
   "criterion": "1.1.1",
   "evidence": "Picture /photos/budget-chart.png, described as \"chart\", near: How the 2026 budget is spent",
   "pass": false,
-  "why": "\"chart\" does not say what the budget chart shows, and the text beside it gives no figures."
+  "why": "\"chart\" does not give the budget information the chart shows."
  },
  "82f9cda7c651c8e1": {
   "criterion": "1.3.1",
@@ -6253,6 +6288,11 @@
  "9021436692648bbe": {
   "criterion": "2.4.6",
   "evidence": "On \"Reservations & Rentals\", heading \"IMPORTANT NUMBERS\", followed by: 911 Police / Fire / Emergency",
+  "pass": true
+ },
+ "9021ebfe46406fef": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Manage Agendas\", select-one field labeled \"Category for Regular City Council Meeting (Sample)\"",
   "pass": true
  },
  "902300b7a126a80c": {
@@ -7220,6 +7260,11 @@
   "evidence": "Link \"? Help for this screen (opens in new tab)\" in: Security Warning: This account still has its first password. Please choose your own. Change Password Now 31",
   "pass": true
  },
+ "a733fc90ed329676": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"Conformance status\", followed by: This site partially conforms to WCAG 2.1 Level AA. Some content does not yet meet",
+  "pass": true
+ },
  "a7567345f157ef72": {
   "criterion": "2.4.4",
   "evidence": "Link \"← All Public Services\" in: ← All Public Services Meeting Agendas & Minutes Finalized meeting agendas, packets, and approved minutes. All Boards All Years ",
@@ -7513,6 +7558,11 @@
  "ae90ee4153114a61": {
   "criterion": "2.4.6",
   "evidence": "On \"PDF Accessibility\", select-one field labeled \"Filter by triage status\"",
+  "pass": true
+ },
+ "ae941fb5a8340574": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Full Packet for Regular City Council Meeting (Sample) (PDF) ↗ (opens in new tab)\" in: Summary for Regular City Council Meeting (Sample) (PDF) ↗ (opens in ",
   "pass": true
  },
  "ae9471f8f2d5236d": {
@@ -8098,6 +8148,11 @@
  "bbc2d349111df730": {
   "criterion": "2.4.4",
   "evidence": "Link \"Permit PDF (opens in new tab)\" in: ← Back to Permits PRM-2026-0002 — Fence Permit: New fence at 18 Test Street Submitted Outstanding: Permits Permit PDF (",
+  "pass": true
+ },
+ "bbc9f8e80043df32": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Manage Agendas\", heading \"Finalized Agendas (1)\", followed by: TITLE BODY DATE TIME ITEMS UPDATED ACTIONS Regular City Council Meeting (Sample) City Council",
   "pass": true
  },
  "bbd4dd0c89efbd8c": {
@@ -8940,6 +8995,11 @@
   "evidence": "On \"File a Code Complaint\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
   "pass": true
  },
+ "d0a60c7bf984c67e": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"PDF of bill UTIL-DEMO-01 (opens in new tab)\" in: Record Payment PDF (opens in new tab)",
+  "pass": true
+ },
  "d0c5a82827a6b34c": {
   "criterion": "1.3.1",
   "evidence": "On \"Pick-a-Spot\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
@@ -9085,6 +9145,11 @@
   "evidence": "Revision Round",
   "pass": true
  },
+ "d399969b662a593f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Full Packet for Regular City Council Meeting (Sample) (opens in new tab)\" in: Full Packet (opens in new tab) ⋯ More actions for Regular City Council Meeti",
+  "pass": true
+ },
  "d3b4c414b115de05": {
   "criterion": "2.4.6",
   "evidence": "On \"License & Other Fees\", checkbox field labeled \"Email past-due notices\"",
@@ -9199,7 +9264,7 @@
   "criterion": "2.4.4",
   "evidence": "Link \"Click here\" in: Click here",
   "pass": false,
-  "why": "\"Click here\" with nothing around it does not say where the link goes."
+  "why": "\"Click here\" does not say where the link goes, and nothing around it does."
  },
  "d5c6e88fbe7e991f": {
   "criterion": "2.4.6",
@@ -9474,6 +9539,11 @@
  "daf01a2d66241b18": {
   "criterion": "2.4.6",
   "evidence": "On \"PDF Accessibility\", heading \"PDF Accessibility Policy & Turnaround SLA\", followed by: ",
+  "pass": true
+ },
+ "db00da6a8a2a8c03": {
+  "criterion": "2.4.6",
+  "evidence": "On \"City Info Pages & Quick Links\", heading \"Test Results for the PDF Files This Software Makes\", followed by: Tested by an automated script on December 25, 202",
   "pass": true
  },
  "db1080f4f16241ae": {
@@ -10386,6 +10456,11 @@
   "evidence": "On \"License & Other Fees\", select-one field labeled \"Bill type\"",
   "pass": true
  },
+ "efc4c9ba3a8dca2f": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Download Packet for Regular City Council Meeting (Sample) (PDF)\" in: Summary for Regular City Council Meeting (Sample) (PDF) ↗ (opens in new tab) Full Pac",
+  "pass": true
+ },
  "efc4ec82530fafff": {
   "criterion": "1.3.1",
   "evidence": "On \"Contested & Hearings\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
@@ -10835,7 +10910,7 @@
   "criterion": "1.4.5",
   "evidence": "Picture /images/office-hours.png, described as \"City Hall is open Monday to Friday, 8 to 4:30. Closed on holidays.\"",
   "pass": false,
-  "why": "The picture is of the office hours, which could have been real text."
+  "why": "The picture is of office hours wording that could have been real text."
  },
  "faf2704fcb6f547a": {
   "criterion": "2.4.2",
@@ -10865,6 +10940,11 @@
  "fb6be27661b6eb89": {
   "criterion": "2.4.6",
   "evidence": "On \"Rental & Fire Compliance\", select-one field labeled \"Type Filter\"",
+  "pass": true
+ },
+ "fb826f3e5f09e030": {
+  "criterion": "1.3.3",
+  "evidence": "Some PDF files: they may lack headings, table headers, image descriptions, a title or a language, above all if they are old.",
   "pass": true
  },
  "fbb63de52206928c": {
@@ -11057,6 +11137,6 @@
   "criterion": "2.4.6",
   "evidence": "On \"Dog licenses\", heading \"Section 3\", followed by: $12 a year, or $6 if your dog is neutered.",
   "pass": false,
-  "why": "\"Section 3\" does not say the section is about the cost."
+  "why": "\"Section 3\" does not say the section is about the license cost."
  }
 }

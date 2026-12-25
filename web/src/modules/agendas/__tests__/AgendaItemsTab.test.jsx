@@ -193,6 +193,8 @@ describe('working on the items of an agenda', () => {
     fireEvent.click(button(trigger));
     fill(label, value);
     fireEvent.blur(screen.getByLabelText(label));
+    // The typed words show while saving. "Saved" comes once the server's answer is in.
+    await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Saved'));
     expect(await screen.findByRole('button', { name: new RegExp(`^${value}\\. Click to edit`) })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', `${ITEMS}/1`)).toEqual([{ [field]: value }]);
   });

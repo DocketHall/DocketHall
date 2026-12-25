@@ -30,6 +30,10 @@ const item = { id: 3, title: 'Elm St paving', ordinance_number: 'ORD-1' };
 const ITEM = '/api/agendas/7/items/3';
 let routes;
 
+// A success message is on the page and, a moment later, in the screen reader region too.
+const onPage = { ignore: 'script, style, [data-announcer] > *' };
+const spoken = () => document.getElementById('cd-announcer-polite');
+
 beforeEach(() => {
   mockApi.mockReset();
   routes = { '/api/agendas/7': agenda };
@@ -133,7 +137,8 @@ describe('drafting a document from a template', () => {
     dialog = within(await screen.findByRole('dialog'));
     fireEvent.change(dialog.getByLabelText('New template name'), { target: { value: ' Paving ' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Save Template' }));
-    expect(await screen.findByText('Saved template "Paving".')).toBeInTheDocument();
+    expect(await screen.findByText('Saved template "Paving".', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('Saved template "Paving".'));
     expect(sentBodies(mockApi, 'POST', TEMPLATES)).toEqual([{ name: 'Paving', doc_kind: 'resolution', description: '', body_template: 'My draft' }]);
     expect(screen.getByLabelText('Template')).toHaveValue('3');
   });
@@ -148,7 +153,8 @@ describe('drafting a document from a template', () => {
     expect(body()).toHaveValue('Shorter');
     routes[`PATCH ${TEMPLATES}/2`] = { ...templates[1], body_template: 'Shorter' };
     click('Update Selected Template');
-    expect(await screen.findByText('Updated template "Street ordinance".')).toBeInTheDocument();
+    expect(await screen.findByText('Updated template "Street ordinance".', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('Updated template "Street ordinance".'));
     expect(sentBodies(mockApi, 'PATCH', `${TEMPLATES}/2`)[1]).toEqual({ doc_kind: 'ordinance', body_template: 'Shorter' });
   });
 });
@@ -171,7 +177,8 @@ describe('adopting an ordinance into the code', () => {
     const onCodified = await open();
     routes[`POST ${PATH}`] = { action: 'updated', section_number: '4.05', ordinance_ref: 'ORD-1' };
     click('Adopt & Tag City Code');
-    expect(await screen.findByText('Code section 4.05 updated and tagged with Ordinance ORD-1.')).toBeInTheDocument();
+    expect(await screen.findByText('Code section 4.05 updated and tagged with Ordinance ORD-1.', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('Code section 4.05 updated and tagged with Ordinance ORD-1.'));
     expect(sentBodies(mockApi, 'POST', PATH)).toEqual([{
       chapter_id: 6, section_number: '4.05', section_title: 'Elm St paving', ordinance_number: 'ORD-1', effective_date: '2030-06-04', body: '',
     }]);
@@ -206,7 +213,8 @@ describe('archiving to public records', () => {
     fireEvent.click(screen.getByLabelText('Publish to Public Records portal'));
     routes[`POST ${PATH}`] = { record_id: 9, title: 'Elm St paving', category: 'Contract', copied_files: 2 };
     click('Archive to Public Records');
-    expect(await screen.findByText('Archived "Elm St paving" to Public Records (Contract, 2 attached file(s) copied).')).toBeInTheDocument();
+    expect(await screen.findByText('Archived "Elm St paving" to Public Records (Contract, 2 attached file(s) copied).', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('Archived "Elm St paving" to Public Records (Contract, 2 attached file(s) copied).'));
     expect(sentBodies(mockApi, 'POST', PATH)).toEqual([{
       category: 'Contract', doc_number: 'ORD-1', title: 'Elm St paving', counterparty: 'Oakridge Paving',
       effective_date: '2030-06-04', expiration_date: '2031-06-04', is_public: false,
@@ -220,7 +228,8 @@ describe('archiving to public records', () => {
     expect(screen.getByText('Items can be published once the agenda is finalized.')).toBeInTheDocument();
     routes[`POST ${PATH}`] = { record_id: 9, title: 'Elm St paving', category: 'Contract', copied_files: 0 };
     click('Archive to Public Records');
-    await screen.findByRole('status');
+    expect(await screen.findByText(/^Archived "Elm St paving"/, onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('Archived "Elm St paving"'));
     expect(sentBodies(mockApi, 'POST', PATH)[0].is_public).toBe(false);
   });
 

@@ -23,6 +23,7 @@ import { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
+import { countFound, useResultAnnouncement } from '../../core/useResultAnnouncement.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import DailyInspectionQueue from './DailyInspectionQueue.jsx';
 import ParcelDirectory, { EMPTY_PARCEL } from './ParcelDirectory.jsx';
@@ -111,6 +112,8 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
     () => permits.find(p => p.id === selectedId) || null,
     [permits, selectedId],
   );
+  // Silent while a permit is open: there is no list to count.
+  useResultAnnouncement(`${statusFilter}|${search}`, loaded && !selectedPermit ? countFound(filtered.length, 'permit') : null);
   // Returns focus to the row that was opened when the detail view closes.
   useViewFocus(selectedPermit?.id);
 

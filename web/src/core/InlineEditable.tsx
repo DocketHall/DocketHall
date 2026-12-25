@@ -18,6 +18,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ElementType, KeyboardEvent, SyntheticEvent } from 'react';
 import { useToast } from './toast.jsx';
+import { announce } from './announce.js';
 
 /** The open field's accessible name, worked out from the control's `title`. */
 function editorLabel(title: string, ariaLabel: string, placeholder: string) {
@@ -56,6 +57,15 @@ interface InlineEditableProps {
 }
 
 /**
+ * The words to show. What was typed stands in while it is being saved: focus returns at once, and a screen
+ * reader must not read the old words then.
+ */
+function useShownWhileSaving(value: unknown) {
+  const [saving, setSaving] = useState<string | null>(null);
+  return { display: String(saving ?? value ?? '').trim(), setSaving };
+}
+
+/**
  * Click-to-edit text. `title` is required: it names the control, and the input once open
  * ("Click to edit item title 3" opens a field named "Item title 3").
  */
@@ -80,6 +90,7 @@ export function InlineEditable({
   const doneRef = useRef(false);
   const takeFocusRef = useRef(true);
   const [refused, setRefused] = useState(false);
+  const { display, setSaving } = useShownWhileSaving(value);
   const showToast = useToast();
 
   useEffect(() => {
@@ -98,7 +109,7 @@ export function InlineEditable({
     doneRef.current = false;
     takeFocusRef.current = true;
     setRefused(false);
-    setDraft(value || '');
+    setDraft(display);
     setEditing(true);
   };
 
@@ -123,15 +134,20 @@ export function InlineEditable({
     if (doneRef.current) return;
     const next = draft.trim();
     if (required && !next) { cancel(); return; }
-    if (next === (value || '').trim()) { cancel(); return; }
+    if (next === display) { cancel(); return; }
     doneRef.current = true;
     setEditing(false);
     restoreFocus();
+    setSaving(next);
     try {
       await onSave(next);
+      announce('Saved');
     } catch (err) {
       showToast((err as Error).message, 'error');
       reopen(next);
+    } finally {
+      // A later save may still be on its way; leave its words showing.
+      setSaving((current) => (current === next ? null : current));
     }
   };
 
@@ -153,7 +169,6 @@ export function InlineEditable({
       : <input list={listId || undefined} {...commonProps} />;
   }
 
-  const display = (value || '').trim();
   const triggerLabel = ariaLabel || `${display || placeholder || 'Empty'}. ${title}`;
   return (
     <Tag

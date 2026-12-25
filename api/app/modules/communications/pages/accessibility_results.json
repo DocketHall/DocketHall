@@ -1,6 +1,6 @@
 {
- "tested_at": "2026-12-25T02:35:39Z",
- "version": "0b197bd8",
+ "tested_at": "2026-12-25T20:29:03Z",
+ "version": "5346758a",
  "judge": "Claude Opus 5.6",
  "voiceover": "macOS 26.6.2 with WebKit 27.2",
  "criteria": [
@@ -14,7 +14,7 @@
     "in a browser",
     "by reading it (AI judge)"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -83,7 +83,7 @@
     "in a browser",
     "by reading it (AI judge)"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -95,7 +95,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 229,
+   "places": 233,
    "note": ""
   },
   {
@@ -107,7 +107,7 @@
    "tested": [
     "by reading it (AI judge)"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -119,7 +119,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -131,7 +131,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 229,
+   "places": 233,
    "note": ""
   },
   {
@@ -143,7 +143,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 229,
+   "places": 233,
    "note": ""
   },
   {
@@ -155,7 +155,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -167,7 +167,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 229,
+   "places": 233,
    "note": ""
   },
   {
@@ -179,7 +179,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -191,7 +191,7 @@
    "tested": [
     "by reading it (AI judge)"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -203,7 +203,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -215,7 +215,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -227,7 +227,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -239,7 +239,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 114,
+   "places": 115,
    "note": ""
   },
   {
@@ -251,7 +251,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 116,
+   "places": 119,
    "note": ""
   },
   {
@@ -263,7 +263,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -275,7 +275,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -299,7 +299,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 114,
+   "places": 115,
    "note": ""
   },
   {
@@ -311,7 +311,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 114,
+   "places": 115,
    "note": ""
   },
   {
@@ -324,7 +324,7 @@
     "in a browser",
     "with VoiceOver"
    ],
-   "places": 120,
+   "places": 123,
    "note": ""
   },
   {
@@ -337,7 +337,7 @@
     "in a browser",
     "by reading it (AI judge)"
    ],
-   "places": 117,
+   "places": 120,
    "note": ""
   },
   {
@@ -349,7 +349,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 230,
+   "places": 234,
    "note": ""
   },
   {
@@ -361,7 +361,7 @@
    "tested": [
     "by reading it (AI judge)"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -385,7 +385,7 @@
    "tested": [
     "by reading it (AI judge)"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -397,7 +397,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -409,7 +409,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -421,7 +421,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 114,
+   "places": 115,
    "note": ""
   },
   {
@@ -433,7 +433,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 114,
+   "places": 115,
    "note": ""
   },
   {
@@ -445,7 +445,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 229,
+   "places": 233,
    "note": ""
   },
   {
@@ -457,7 +457,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -469,7 +469,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 116,
    "note": ""
   },
   {
@@ -481,7 +481,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -493,7 +493,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -505,7 +505,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 229,
+   "places": 233,
    "note": ""
   },
   {
@@ -517,7 +517,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 118,
    "note": ""
   },
   {
@@ -529,7 +529,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 114,
+   "places": 115,
    "note": ""
   },
   {
@@ -577,7 +577,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 114,
+   "places": 115,
    "note": ""
   },
   {
@@ -589,7 +589,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 229,
+   "places": 233,
    "note": ""
   },
   {
@@ -602,7 +602,7 @@
     "in a browser",
     "by reading it (AI judge)"
    ],
-   "places": 229,
+   "places": 233,
    "note": ""
   },
   {
@@ -614,7 +614,7 @@
    "tested": [
     "in a browser"
    ],
-   "places": 115,
+   "places": 116,
    "note": ""
   },
   {
@@ -651,7 +651,7 @@
     "in a browser",
     "with VoiceOver"
    ],
-   "places": 240,
+   "places": 251,
    "note": ""
   },
   {
@@ -664,7 +664,7 @@
     "in a browser",
     "with VoiceOver"
    ],
-   "places": 121,
+   "places": 138,
    "note": ""
   }
  ]

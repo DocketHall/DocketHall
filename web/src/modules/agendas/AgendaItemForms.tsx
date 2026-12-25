@@ -22,6 +22,7 @@ import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { Agenda, AgendaItem, DocumentTemplate, UpdateAgenda } from './types.js';
+import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 
 /** What each form for an item of an agenda is given. */
 interface ItemFormProps {
@@ -91,6 +92,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
   const [busy, setBusy] = useState(false);
   const [tplMsg, setTplMsg] = useState('');
   const [err, setErr] = useState<unknown>('');
+  useSpokenMessage(tplMsg);
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
   async function ensureTemplates() {
@@ -237,7 +239,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
           Save as New Template
         </button>
       </div>
-      {tplMsg && <div role="status" className="ok-msg">{tplMsg}</div>}
+      {tplMsg && <div className="ok-msg">{tplMsg}</div>}
       <FormError error={err} fields={{ doc_kind: `tpl-sel-${item.id}`, doc_number: `tpl-num-${item.id}`, title: `tpl-title-${item.id}`, body: `tpl-body-${item.id}`, body_template: `tpl-body-${item.id}`, effective_date: `tpl-date-${item.id}` }} />
     </form>
     {confirmDialog}
@@ -257,6 +259,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  useSpokenMessage(statusMsg);
   const [err, setErr] = useState<unknown>('');
 
   async function ensureChapters() {
@@ -339,7 +342,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
         <span id={`agendaitemforms-adopted-hint-${item.id}`} className="muted small-text">Required for a new section. Leave blank to keep the text of an existing section.</span>
       </div>
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Adopt &amp; Tag City Code</BusyButton>
-      {statusMsg && <div role="status" className="ok-msg">{statusMsg}</div>}
+      {statusMsg && <div className="ok-msg">{statusMsg}</div>}
       <FormError error={err} fields={{ chapter_id: `agendaitemforms-code-chapter-${item.id}`, section_number: `agendaitemforms-section-number-${item.id}`, ordinance_number: `agendaitemforms-ordinance-number-${item.id}`, section_title: `agendaitemforms-code-section-title-${item.id}`, effective_date: `agendaitemforms-effective-date-${item.id}`, body: `agendaitemforms-adopted-code-text-${item.id}` }} />
     </form>
   );
@@ -357,6 +360,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
   const isPublic = finalized && publishChoice;
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  useSpokenMessage(statusMsg);
   const [err, setErr] = useState<unknown>('');
 
   return (
@@ -445,7 +449,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
           {busy ? 'Archiving…' : 'Archive to Public Records'}
         </BusyButton>
       </div>
-      {statusMsg && <div role="status" className="ok-msg">{statusMsg}</div>}
+      {statusMsg && <div className="ok-msg">{statusMsg}</div>}
       <FormError error={err} fields={{ category: `agendaitemforms-record-category-${item.id}`, doc_number: `agendaitemforms-document-number-${item.id}`, title: `agendaitemforms-record-title-${item.id}`, counterparty: `agendaitemforms-counterparty-vendor-optional-${item.id}`, effective_date: `agendaitemforms-effective-date-2-${item.id}`, expiration_date: `agendaitemforms-expiration-date-optional-${item.id}` }} />
     </form>
   );
