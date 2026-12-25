@@ -1,0 +1,163 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import RowActions from '../../../core/RowActions.jsx';
+import { holdFocus } from '../../../core/holdFocus.js';
+import SubmissionFileLink from '../list/SubmissionFileLink.jsx';
+import type { Submission, SubmissionDoc } from '../types.js';
+import type { ShowToast } from '../../../core/toast.jsx';
+
+/** Staff may have declined the proposal, or removed the agenda item made from it. */
+const takesFiles = (s: Submission) => s.status !== 'declined' && !s.item_removed;
+
+function decisionText(s: Submission) {
+  if (s.item_removed) return 'Staff removed the agenda item made from this proposal. To bring it back, ask the clerk or submit a new proposal.';
+  if (s.status === 'declined') return s.review_note || 'Staff gave no reason';
+  return s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review');
+}
+
+interface MySubmissionRowProps {
+  submission: Submission;
+  dragging: boolean;
+  setDragRowId: (id: number | null) => void;
+  uploadSubmissionFiles: (subId: number, files: FileList | null) => Promise<void>;
+  showToast: ShowToast;
+  removeFile: (submission: Submission, doc: SubmissionDoc, restore: () => void) => void;
+  onEdit: (submission: Submission) => void;
+  onDelete: (submission: Submission, restore: () => void) => void;
+}
+
+export default function MySubmissionRow({
+  submission: s, dragging, setDragRowId, uploadSubmissionFiles, showToast, removeFile, onEdit, onDelete,
+}: MySubmissionRowProps) {
+  const reqText = s.target_agenda_title || s.target_date || s.target_note || 'Any upcoming agenda';
+  const docs = Array.isArray(s.documents) ? s.documents : [];
+  return (
+    <tr
+      style={dragging ? { background: 'var(--cd-blue-50)' } : undefined}
+      onDragOver={(e) => {
+        if (takesFiles(s) && Array.from(e.dataTransfer?.types || []).includes('Files')) {
+          e.preventDefault();
+          setDragRowId(s.id);
+        }
+      }}
+      onDragLeave={() => { if (dragging) setDragRowId(null); }}
+      onDrop={async (e) => {
+        if (takesFiles(s) && e.dataTransfer?.files?.length) {
+          e.preventDefault();
+          setDragRowId(null);
+          try {
+            await uploadSubmissionFiles(s.id, e.dataTransfer.files);
+          } catch (err) {
+            // What a failed request or upload throws is an Error.
+            showToast((err as Error).message, 'error');
+          }
+        }
+      }}
+    >
+      <td>{s.title}</td>
+      <td>{reqText}</td>
+      <td>{s.item_removed ? <span className="badge disabled">Item removed</span> : <StatusBadge status={s.status} />}</td>
+      <td>
+        <div className="muted" style={{ fontSize: '.85rem', marginBottom: docs.length ? '.35rem' : 0 }}>
+          {decisionText(s)}
+        </div>
+        {docs.length > 0 && (
+          <ul className="indented-list small-text">
+            {docs.map(d => (
+              <li key={d.id}>
+                <SubmissionFileLink submissionId={s.id} file={d} />
+                {' '}
+                <span className={d.approval_status === 'approved' ? 'badge active' : (d.approval_status === 'declined' ? 'badge disabled' : 'badge draft')}>
+                  {d.approval_status === 'pending' ? 'Pending staff approval' : d.approval_status}
+                </span>
+                {d.approval_status === 'declined' && d.review_note && ` Reason: ${d.review_note}`}
+                {s.status === 'pending' && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      className="btn sm danger"
+                      aria-label={`Remove ${d.filename} from ${s.title}`}
+                      data-focus-group="my-submission-file"
+                      onClick={(e) => removeFile(s, d, holdFocus(e.currentTarget))}
+                    >
+                      Remove
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {takesFiles(s) && (
+              <input
+                id={`sub-file-inp-${s.id}`}
+                type="file"
+                multiple
+                hidden
+                onChange={async (e) => {
+                  try {
+                    await uploadSubmissionFiles(s.id, e.target.files);
+                  } catch (err) {
+                    showToast((err as Error).message, 'error');
+                  } finally {
+                    e.target.value = '';
+                  }
+                }}
+              />
+        )}
+        <RowActions label={`More actions for submission ${s.title || s.id}`} focusGroup="my-submission">
+          {s.status === 'pending' && (
+            <>
+              <button
+                type="button"
+                className="btn sm"
+                aria-label={`Edit submission ${s.title}`}
+                data-focus-key={`submission-edit-${s.id}`}
+                onClick={() => onEdit(s)}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                className="btn sm danger"
+                aria-label={`Delete submission ${s.title}`}
+                data-focus-group="my-submission"
+                onClick={(e) => onDelete(s, holdFocus(e.currentTarget))}
+              >
+                Delete
+              </button>
+            </>
+          )}
+          {takesFiles(s) && (
+              <button
+                type="button"
+                className="btn sm"
+                aria-label={`Add Attachment (or drop on row): ${s.title || `submission ${s.id}`}`}
+                onClick={() => document.getElementById(`sub-file-inp-${s.id}`)?.click()}
+              >
+                + Add Attachment (or drop on row)
+              </button>
+          )}
+        </RowActions>
+      </td>
+    </tr>
+  );
+}
