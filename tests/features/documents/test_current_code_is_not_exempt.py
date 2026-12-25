@@ -17,7 +17,7 @@ def state(section):
 @pytest.mark.parametrize("kind", ["archived_web", "preexisting_document"])
 def test_a_current_section_cannot_get_either_exemption(admin_client, kind):
     section = make_section(admin_client)
-    conditions = {"posted_before_compliance_date": True, "not_in_current_use": True} if kind == "preexisting_document" else EXEMPTION["conditions"]
+    conditions = {"posted_before_compliance_date": True, "not_used_and_not_instructions": True} if kind == "preexisting_document" else EXEMPTION["conditions"]
     refused = admin_client.put(f"/api/pdf/triage/codification/{section}", json={**EXEMPTION, "exemption_type": kind, "conditions": conditions})
     assert refused.status_code == 400 and "current city code" in refused.json()["detail"]
 
