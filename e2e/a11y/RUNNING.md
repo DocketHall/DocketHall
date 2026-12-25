@@ -44,22 +44,25 @@ what really changed, and judges and records only that.
 
 `scripts/wcag-run.sh all --list` prints them. Each is one file, `scripts/wcag-step-<web or pdf>-<number>-<name>.sh`.
 
+These times were measured on 2026-12-25, unless they are called estimates.
+
 | Step | How long | What is used again |
 |---|---|---|
-| `web-10-browser` | @WEB10@ | Nothing: every page is checked |
-| `web-20-judge` | @WEB20@ | Answers for words that did not change |
+| `web-10-browser` | 19 minutes, 14 of them the 430 tests | Nothing: every page is checked |
+| `web-20-judge` | 18 seconds for 22 new items. About 10 minutes for all 2,200 (estimate) | Answers for words that did not change |
 | `web-30-voiceover` | About 35 minutes (estimate) | The whole run, when nothing in `api/`, `web/` or `e2e/voiceover/` changed. Otherwise all of it runs |
 | `web-90-publish` | Seconds | |
-| `pdf-10-samples` | @PDF10@ | Nothing: every sample is made and checked |
-| `pdf-20-judge` | @PDF20@ | Answers for samples that did not change |
+| `pdf-10-samples` | 1 to 2 minutes; 7 on a busy Mac | Nothing: every sample is made and checked |
+| `pdf-20-judge` | 2 to 3 minutes for up to 14 samples; about 5 for all 41 (estimate) | Answers for samples that did not change |
 | `pdf-30-voiceover` | About 5 hours for all 41 samples; 5 to 25 minutes for one (estimates) | Recordings of samples that did not change |
-| `pdf-40-heard` | About 10 minutes (estimate) | Answers for samples that did not change |
-| `pdf-50-layout` | @PDF50@ | Nothing: every sample is turned and reflowed |
-| `pdf-60-reflow-judge` | @PDF60@ | Answers for samples that did not change |
-| `pdf-90-publish` | @PDF90@ | |
+| `pdf-40-heard` | 1 minute for one sample; about 5 for all (estimate) | Answers for samples that did not change |
+| `pdf-50-layout` | 2 minutes | Nothing: every sample is turned and reflowed |
+| `pdf-60-reflow-judge` | Under a minute for one sample; about 3 for all (estimate) | Answers for samples that did not change |
+| `pdf-90-publish` | 10 seconds | |
 
-A full run, with `--fresh`, takes about 7 hours (estimate), most of it the recording of the PDFs. A run before a release
-with a few changed pages and no changed PDF takes about 1 hour 15 minutes (estimate), half of it VoiceOver. `$WCAG_WORK/times.txt` keeps how
+A full run, with `--fresh`, takes about 6 and a half hours (estimate), most of it the recording of the PDFs. A run before a
+release with a few changed pages and no changed PDF takes about 1 hour (estimate), more than half of it VoiceOver on the
+web pages. That run and the recordings are estimated from earlier runs by hand. `$WCAG_WORK/times.txt` keeps how
 long each step took.
 
 Useful options, for any part:

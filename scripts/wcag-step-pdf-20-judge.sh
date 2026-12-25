@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # does: Has fresh AI judges read the PDF samples that changed since they were last judged
 # needs: docker claude
-# time: 10 minutes for up to 42 samples (estimate)
+# time: 3 minutes for up to 14 samples
 source scripts/wcag-lib.sh
 make() {
   local again=() option count
