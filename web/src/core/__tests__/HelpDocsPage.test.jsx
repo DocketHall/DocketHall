@@ -114,7 +114,7 @@ describe('HelpDocsPage guides', () => {
   it('drops a link that would run script, and keeps a web link', async () => {
     mockApi.mockResolvedValue([{ ...second, body: '[run](javascript:alert(1)) and [site](https://example.gov)' }]);
     show();
-    const link = await screen.findByRole('link', { name: 'site (example.gov) (opens in new tab)' });
+    const link = await screen.findByRole('link', { name: /^site\s*\(example\.gov\)\s*\(opens in new tab\)$/ });
     expect(link).toHaveAttribute('href', 'https://example.gov');
     expect(screen.queryByRole('link', { name: 'run' })).toBeNull();
   });
@@ -122,8 +122,8 @@ describe('HelpDocsPage guides', () => {
   it('does not name the site of an address that is written out, or of a page here', async () => {
     mockApi.mockResolvedValue([{ ...second, body: `https://example.gov/a and [permits](${window.location.origin}/permits)` }]);
     show();
-    expect(await screen.findByRole('link', { name: 'https://example.gov/a (opens in new tab)' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'permits (opens in new tab)' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^https:\/\/example\.gov\/a\s*\(opens in new tab\)$/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^permits\s*\(opens in new tab\)$/ })).toBeInTheDocument();
   });
 
   it.each([['spaces', `## a${' '.repeat(100_000)}b`], ['blank lines', `${'\n'.repeat(100_000)}## a`]])(

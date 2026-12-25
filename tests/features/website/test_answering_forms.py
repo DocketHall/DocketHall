@@ -190,7 +190,10 @@ def test_a_closed_hidden_or_unknown_form_takes_no_answers(admin_client, anon_cli
 
 
 def test_the_order_in_which_problems_are_named(admin_client, anon_client):
-    """The sender, then the size, then the kinds of answer, then room on the form, then what is missing."""
+    """The sender, then the size, then the kinds of answer, then what is missing, then room on the form.
+
+    Room comes last, so that a forgotten question does not use up what a visitor may still send to a full form.
+    """
     sql("INSERT INTO city_form_submissions (form_id) SELECT %s FROM generate_series(1, 10000)",
         form := make_form(admin_client, *FIELDS[:1], {"key": "must", "label": "Must", "required": True}, allow_anonymous=False))
     sender = {"submitter_name": "Pat", "submitter_email": "pat@example.com"}
@@ -198,7 +201,8 @@ def test_the_order_in_which_problems_are_named(admin_client, anon_client):
     assert answer(anon_client, form, huge).status_code == 400
     assert answer(anon_client, form, huge, **sender).status_code == 413
     refused(anon_client, form, {"name": ["x"]}, "Invalid value type for 'Name'", ["responses", "name"], **sender)
-    res = answer(anon_client, form, {}, **sender)
+    assert answer(anon_client, form, {}, **sender).status_code == 400
+    res = answer(anon_client, form, {"must": "x"}, **sender)
     assert (res.status_code, res.json()["detail"]) == (429, "Submission limit reached for this form")
 
 
