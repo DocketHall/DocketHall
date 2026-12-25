@@ -397,6 +397,7 @@ def test_a_permit_lists_what_it_is_asked_for_and_still_misses(admin_client, appl
     assert now["missing_documents"] == ["Certificate of Insurance"]
 
     contractor = make_contractor(admin_client)
+    sql("UPDATE contractor_licenses SET coi_object_key = 'insurance/certificate.pdf' WHERE id = %s", contractor["id"])
     insured = ok(applicant_client.post(URL, json=application(chosen, contractor_id=contractor["id"])), 201)
     assert insured["missing_documents"] == ["Owner Letter"]
 
