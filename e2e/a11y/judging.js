@@ -4,7 +4,8 @@
  *   node e2e/a11y/judging.js answers <file>             the saved answers this run may use, for A11Y_ANSWERS
  *   node e2e/a11y/judging.js bundle <results> <out>     one folder for each judge, and the key beside them
  *   node e2e/a11y/judging.js score <out> <judge> <date> keeps what counts in answers.json
- *   node e2e/a11y/judging.js settle <results>           puts the new answers into the results of the browser run
+ *   node e2e/a11y/judging.js settle <results>           puts the new answers into the results of the browser run, and
+ *                                                       ends with 1 when one of them says no
  *
  * Every judge also gets the examples of exam.js, and is not told which they are. Its answers for a criterion count only
  * if it said no to every faulty example of that criterion.
@@ -68,20 +69,36 @@ export function score(key, said) {
 const batches = (out) => fs.readdirSync(out).filter((name) => /^batch\d+$/.test(name)).sort((a, b) => a.slice(5) - b.slice(5));
 const results = (folder) => fs.readdirSync(folder).filter((name) => /^judge-.*\.json$/.test(name)).map((name) => path.join(folder, name));
 
+/** One page's results of the browser run with today's answers. `asked` keeps what had no answer when the page was read. */
+export function settled(found) {
+  const asked = found.asked ?? { items: found.items, problems: found.problems };
+  const { problems, waiting } = judge(asked.items);
+  return { ...found, asked, problems: [...asked.problems, ...problems], waiting: [...new Set(waiting.map((item) => item.criterion))], items: waiting };
+}
+
+/** The items of these results to judge now, and the ids in `again` that these results do not hold. */
+export function toJudge(found, known, { fresh = false, again = [] } = {}) {
+  const items = new Map(found.flatMap((each) => each.asked?.items ?? each.items).map((item) => [item.id, item]));
+  const answered = usable(known, { fresh, again });
+  return { items: [...items.values()].filter((item) => !answered[item.id]), unknown: again.filter((id) => known[id] && !items.has(id)) };
+}
+
+const wanted = () => ({ fresh: Boolean(process.env.WCAG_FRESH), again: (process.env.WCAG_AGAIN || '').split(/\s+/).filter(Boolean) });
+
 const commands = {
   answers(file) {
-    const { WCAG_FRESH, WCAG_AGAIN } = process.env;
-    write(file, usable(read(ANSWERS), { fresh: Boolean(WCAG_FRESH), again: (WCAG_AGAIN || '').split(/\s+/) }));
+    write(file, usable(read(ANSWERS), wanted()));
   },
 
   bundle(folder, out) {
     const found = results(folder);
     if (!found.length) throw new Error(`No results of the browser run in ${folder}`);
-    const waiting = new Map(found.flatMap((file) => read(file).items).map((item) => [item.id, item]));
-    if (!waiting.size) return console.log('Every word and picture has an answer already.');
+    const { items: waiting, unknown } = toJudge(found.map(read), read(ANSWERS), wanted());
+    if (unknown.length) throw new Error(`The last browser run did not keep the words of ${unknown.join(', ')}. Run web-10-browser with the same --again first.`);
+    if (!waiting.length) return console.log('Every word and picture has an answer already.');
     const instructions = fs.readFileSync(path.join(HERE, 'web_judge_prompt.md'), 'utf8').split('\n---\n')[1].trimStart();
     const key = {};
-    const work = share([...waiting.values()]);
+    const work = share(waiting);
     work.forEach((items, number) => {
       const batch = `batch${number + 1}`;
       fs.mkdirSync(path.join(out, batch), { recursive: true });
@@ -91,7 +108,7 @@ const commands = {
       key[batch] = Object.fromEntries(named.map(([name, { id, criterion, evidence, good }]) => [name, { id, criterion, evidence, ...(good !== undefined && { good }) }]));
     });
     write(path.join(out, 'key.json'), key);
-    return console.log(`${waiting.size} items to judge, in ${work.length} folder(s), each with the ${EXAM.length} examples`);
+    return console.log(`${waiting.length} items to judge, in ${work.length} folder(s), each with the ${EXAM.length} examples`);
   },
 
   score(out, name, date) {
@@ -125,11 +142,16 @@ const commands = {
   },
 
   settle(folder) {
+    const explained = new Set(read(path.join(HERE, 'criteria.json')).filter((criterion) => criterion.failure).map((criterion) => criterion.id));
+    const wrong = [];
     for (const file of results(folder)) {
-      const found = read(file);
-      const { problems, waiting } = judge(found.items);
-      write(file, { ...found, problems: [...found.problems, ...problems], waiting: [...new Set(waiting.map((item) => item.criterion))], items: waiting });
+      const found = settled(read(file));
+      write(file, found);
+      wrong.push(...found.problems.filter((problem) => !explained.has(problem.criterion)).map((problem) => `  ${found.state}: ${problem.criterion} ${problem.what}`));
     }
+    if (!wrong.length) return;
+    console.error(`A judge said no. Fix the page, commit and run this again, or use --again with the answer's number if the judge is wrong:\n${wrong.join('\n')}`);
+    process.exitCode = 1;
   },
 };
 

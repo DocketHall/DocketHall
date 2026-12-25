@@ -17,3 +17,4 @@ make() {
 score() { in_docker pdf_changed.py score /work/samples --way judge --out "/work/$(basename "$1")" --judge "$2" --date "$(date +%F)"; }
 run rm -rf "$WCAG_WORK/to-judge"
 judge_round "$WCAG_WORK/pdf-bundle" make score
+in_docker pdf_changed.py refused /work/samples --way judge

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { EXAM } from '../a11y/exam.js';
 import { fingerprint } from '../a11y/judge.js';
-import { score, share, usable } from '../a11y/judging.js';
+import { score, settled, share, toJudge, usable } from '../a11y/judging.js';
 
 /** One title to judge, and the examples about titles. */
 const real = { id: 'abc', criterion: '2.4.2', evidence: 'Title: Parks\nMain heading: Parks' };
@@ -43,6 +43,19 @@ test('every judge gets every example, and each item goes to one judge', () => {
   expect(work).toHaveLength(3);
   for (const each of work) expect(each.filter((item) => 'good' in item)).toHaveLength(EXAM.length);
   expect(work.flat().filter((item) => !('good' in item)).map((item) => item.id).sort()).toEqual(items.map((item) => item.id));
+});
+
+test('a page keeps what was asked about it, so that an answer can be asked for again', () => {
+  const known = EXAM.find((example) => example.good === false);  // an item that answers.json says no to
+  const item = { id: fingerprint(known), criterion: known.criterion, evidence: known.evidence };
+  const page = { state: '/', problems: [], items: [item], waiting: [item.criterion] };
+  const once = settled(page);
+  expect(once).toMatchObject({ items: [], waiting: [], problems: [{ criterion: item.criterion }] });
+  expect(settled(once).problems).toHaveLength(1);
+  const mine = { ...once, asked: { items: [real], problems: [] } };
+  expect(toJudge([mine], { abc: { pass: false } }).items).toEqual([]);
+  expect(toJudge([mine], { abc: { pass: false } }, { again: ['abc'] }).items).toEqual([real]);
+  expect(toJudge([mine], { abc: {}, gone: {} }, { again: ['gone'] }).unknown).toEqual(['gone']);
 });
 
 test('a new round leaves out old answers, but never the examples', () => {

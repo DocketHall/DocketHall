@@ -13,5 +13,6 @@ score() {
     --macos "$(cat "$WCAG_WORK/recording/macos.txt" 2>/dev/null || echo "<version>")"
 }
 judge_round "$WCAG_WORK/heard-bundle" make score
+in_docker pdf_changed.py refused /work/samples --way voiceover
 # Judged, so the next run records only what changes after this.
 [ -n "$WCAG_DRY_RUN" ] || [ ! -d "$WCAG_WORK/recording" ] || put_away "$WCAG_WORK/recording"

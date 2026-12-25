@@ -10,3 +10,4 @@ make() {
 }
 score() { in_docker pdf_changed.py score /work/samples --way reflow_judge --out "/work/$(basename "$1")" --judge "$2" --date "$(date +%F)"; }
 judge_round "$WCAG_WORK/reflow-bundle" make score
+in_docker pdf_changed.py refused /work/samples --way reflow_judge

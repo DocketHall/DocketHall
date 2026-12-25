@@ -11,5 +11,6 @@ score() { run node e2e/a11y/judging.js score "$1" "$2" "$(date +%F)"; }
 status=0
 judge_round "$WCAG_WORK/web-bundle" make score || status=$?
 # What counts is put into the browser run's results, so that no second run is needed.
-case "$status" in 0|3) run node e2e/a11y/judging.js settle "$results" ;; esac
+# It stops here when a judge said no: VoiceOver would only have to be used again after the page is fixed.
+case "$status" in 0|3) run node e2e/a11y/judging.js settle "$results" || exit 1 ;; esac
 exit "$status"
