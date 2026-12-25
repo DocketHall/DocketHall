@@ -143,6 +143,18 @@ def _mark_page_margins_as_decoration(pdf, elements: dict[int, dict]) -> None:
                 item["Type"] = "/Pagination"
 
 
+def _place_figure_boxes(pdf, elements: dict[int, dict]) -> None:
+    """A picture's tag says where on the page it is. WeasyPrint writes that in CSS pixels from the top left, and PDF
+    wants points from the bottom left. A viewer that reflows the page takes the picture from that box."""
+    for element in elements.values():
+        if element.get("S") != "/Figure" or "A" not in element:
+            continue
+        height = pdf.objects[int(element["Pg"].split()[0])]["MediaBox"][3]
+        box = element["A"]["BBox"]
+        left, top, right, bottom = (value * 0.75 for value in box)
+        box[:] = [left, height - bottom, right, height - top]
+
+
 def _kids(element: dict, elements: dict[int, dict]) -> list[dict]:
     return [elements.get(int(k.split()[0]), {}) for k in element.get("K", ()) if isinstance(k, bytes)]
 
@@ -213,6 +225,7 @@ def _tag_contents_lists(pdf, elements: dict[int, dict]) -> None:
 def _finish_tags(_document, pdf) -> None:
     elements = _structure_objects(pdf)
     _add_header_scopes(elements)
+    _place_figure_boxes(pdf, elements)
     _index_element_ids(pdf, elements)
     _tag_contents_lists(pdf, elements)
     _mark_page_margins_as_decoration(pdf, elements)
