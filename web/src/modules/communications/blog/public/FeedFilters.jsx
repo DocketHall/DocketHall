@@ -29,7 +29,7 @@ export default function FeedFilters({
 }) {
   return (
     <>
-      <div className="actions" role="group" aria-label="Filter posts by category" style={{ marginBottom: tags.length ? '.55rem' : 0 }}>
+      <div className="actions" role="group" aria-label="Filter posts by category">
         <button
           type="button"
           aria-pressed={selectedCat === ''}
@@ -52,7 +52,7 @@ export default function FeedFilters({
       </div>
 
       {tags.length > 0 && (
-        <div role="group" aria-label="Filter posts by tag" className="cluster com-tag-filter">
+        <div role="group" aria-label="Filter posts by tag" className="cluster-center gap-above-sm">
           <span className="muted small-text">Tags:</span>
           {selectedTag && (
             <button
@@ -68,7 +68,7 @@ export default function FeedFilters({
               key={t}
               type="button"
               aria-pressed={selectedTag.toLowerCase() === t.toLowerCase()}
-              className={`category-chip${selectedTag.toLowerCase() === t.toLowerCase() ? ' active' : ''} com-mini`}
+              className={`category-chip${selectedTag.toLowerCase() === t.toLowerCase() ? ' active' : ''}`}
               onClick={() => {
                 setSelectedTag((prev) => (prev.toLowerCase() === t.toLowerCase() ? '' : t));
                 selectPostSlug('');

@@ -62,7 +62,7 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
               placeholder={features.bids !== false && features.jobs !== false ? 'Search notices, bids, jobs…' : 'Search notices…'}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className="com-search"
+              className="min-lg"
             />
           </div>
         </div>

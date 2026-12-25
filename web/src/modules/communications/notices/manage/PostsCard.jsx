@@ -39,7 +39,7 @@ export default function PostsCard({ vm }) {
             placeholder="Search posts…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="com-search"
+            className="min-lg"
           />
         </div>
       </div>

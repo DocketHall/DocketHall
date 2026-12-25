@@ -24,7 +24,7 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
     {(formDraft.fields || []).length > 0 && (
       <div className="stack-sm gap-between">
         {formDraft.fields.map((f, idx) => (
-          <div key={`${f.key}-${idx}`} className="panel com-question-row">
+          <div key={`${f.key}-${idx}`} className="panel box-pad between">
             <div>
               {f.section && <span className="muted">[{f.section}] </span>}
               <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}

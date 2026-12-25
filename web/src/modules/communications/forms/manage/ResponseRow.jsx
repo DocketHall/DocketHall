@@ -43,7 +43,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }) {
         <select aria-label={`Status of response #${s.id}`}
           aria-describedby="forms-autosave-hint"
           value={s.status}
-          className="keep-size com-mini"
+          className="keep-size"
           onChange={(e) => updateSubmission(s.id, { status: e.target.value })}
         >
           <option value="new">New</option>
@@ -62,7 +62,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }) {
           <label className="labelled-field">
             <span>Staff notes</span>
             <input aria-label={`Staff notes for response #${s.id}`}
-              className="com-mini input-sm"
+              className="input-sm"
               placeholder="Staff notes…"
               defaultValue={s.staff_notes || ''}
               onBlur={async (e) => {
