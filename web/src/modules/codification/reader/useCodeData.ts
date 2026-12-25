@@ -31,7 +31,7 @@ export function useCompanionIds() {
       .then((d) => {
         const ids = (list?: { source_id: number | string }[]) => new Set((list || []).map((c) => Number(c.source_id)));
         setCompanionIds(ids(d.items));
-        setArchivedEntries(new Map((d.archived || []).map((c: { source_id: number | string; url: string }) => [Number(c.source_id), c.url])));
+        setArchivedEntries(new Map((d.archived || []).map((c: { source_id: number; url: string }) => [Number(c.source_id), c.url])));
       })
       .catch(() => setCompanionIds(new Set()));
   }, []);

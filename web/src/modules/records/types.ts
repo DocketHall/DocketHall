@@ -20,12 +20,19 @@
 /** What a failed request throws: api and publicFetch throw an Error. The casts in catch blocks rely on it. */
 export type Thrown = Error;
 
+export type RecordStatus = 'active' | 'pending' | 'expired' | 'archived' | 'superseded';
+
 export interface RecordFile {
   id: number;
+  document_id: number;
+  title: string;
   filename: string;
+  content_type: string;
   size_bytes: number;
   created_at: string;
-  content_type?: string;
+  /** Staff routes only; empty for staff without records.manage. */
+  uploaded_by?: string;
+  /** The public list only, as are the next three. */
   web_page_url?: string;
   web_only?: boolean;
   archived?: boolean;
@@ -34,39 +41,63 @@ export interface RecordFile {
 
 export interface RepositoryRecord {
   id: number;
-  doc_number?: string;
+  doc_number: string;
   category: string;
   title: string;
-  counterparty?: string;
-  effective_date?: string;
-  expiration_date?: string;
-  renewal_notice_days?: number;
-  status: string;
-  tags?: string;
+  counterparty: string;
+  effective_date: string;
+  expiration_date: string;
+  renewal_notice_days: number;
+  status: RecordStatus;
+  tags: string;
+  /** Staff routes only, as is the author; both empty for staff without records.manage. */
   notes?: string;
-  is_public?: boolean;
-  auto_unpublish_on_expire?: boolean;
-  expiry_flag?: string;
-  created_at?: string;
-  files?: RecordFile[];
+  created_by?: string;
+  is_public: boolean;
+  auto_unpublish_on_expire: boolean;
+  expiry_flag: '' | 'expired' | 'expiring_soon';
+  created_at: string;
+  updated_at: string;
+  files: RecordFile[];
 }
 
+export type FoiaStatus = 'submitted' | 'in_review' | 'ready' | 'fulfilled' | 'denied';
+
+/** A request as the staff routes send it. */
 export interface FoiaRequest {
   id: number;
   request_number: string;
-  requester_name?: string;
-  requester_email?: string;
-  requester_phone?: string;
+  requester_name: string;
+  requester_email: string;
+  requester_phone: string;
   subject: string;
-  description?: string;
-  department?: string;
-  status: string;
-  due_date?: string;
-  assigned_to?: string;
-  fee_estimate?: string;
-  response_notes?: string;
-  fulfillment_filename?: string;
+  description: string;
+  department: string;
+  status: FoiaStatus;
+  due_date: string;
+  assigned_to: string;
+  fee_estimate: string;
+  response_notes: string;
+  fulfillment_filename: string;
+  fulfilled_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
+
+/** A request as My Account lists it. */
+export type AccountRecordsRequest = Pick<
+  FoiaRequest,
+  'id' | 'request_number' | 'subject' | 'department' | 'status' | 'due_date' | 'fee_estimate' | 'fulfillment_filename' | 'created_at' | 'updated_at'
+>;
+
+/** What POST /api/records/requests/public answers. */
+export type RecordsRequestReceipt = Pick<FoiaRequest, 'request_number' | 'subject' | 'status' | 'due_date' | 'created_at'>;
+
+/** What the public lookup by request number answers. */
+export type RecordsRequestStatus = Pick<
+  FoiaRequest,
+  'request_number' | 'subject' | 'department' | 'status' | 'due_date' | 'fee_estimate' | 'response_notes' | 'fulfillment_filename' | 'fulfilled_at' | 'created_at'
+>;
 
 /** The FOIA request open in the dialog: what staff can edit, and which one it is. */
 export interface EditingFoia {

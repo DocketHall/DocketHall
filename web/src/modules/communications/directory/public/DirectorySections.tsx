@@ -19,9 +19,9 @@ import React from 'react';
 import { formatDateOnly } from '../../../../core/api.js';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { safeHttpUrl } from '../../../../core/safeUrl.js';
-import type { BoardSeat, CityLocation, CommunityResource, DirectoryContact, Faq } from '../../types.js';
+import type { CityLocation, CommunityResource, Faq, PublicBoardSeat, PublicContact } from '../../types.js';
 
-export function ContactSections({ elected, staff }: { elected: DirectoryContact[]; staff: DirectoryContact[] }) {
+export function ContactSections({ elected, staff }: { elected: PublicContact[]; staff: PublicContact[] }) {
   return (
     <>
       {elected.length > 0 && (
@@ -170,7 +170,7 @@ export function LocationSection({ locations }: { locations: CityLocation[] }) {
   );
 }
 
-export function BoardSection({ boards }: { boards: BoardSeat[] }) {
+export function BoardSection({ boards }: { boards: PublicBoardSeat[] }) {
   return (
     <>
       {boards.length > 0 && (

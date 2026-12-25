@@ -27,11 +27,11 @@ export async function readCommandStream(
   resp: Response,
   onProgress: (name: string, payload: StreamPayload) => void,
   fallbackError = 'AI request failed',
-): Promise<{ finalPayload: CommandReply | null; streamErr: string | null }> {
+): Promise<{ finalPayload: Partial<CommandReply> | null; streamErr: string | null }> {
   const reader = resp.body!.getReader() // both callers have checked that there is a body;
   const decoder = new TextDecoder();
   let buf = '';
-  let finalPayload: CommandReply | null = null;
+  let finalPayload: Partial<CommandReply> | null = null;
   let streamErr: string | null = null;
 
   while (true) {

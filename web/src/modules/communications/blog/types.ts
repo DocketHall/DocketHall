@@ -17,6 +17,10 @@
 
 /** The shapes of the blog's API data and of the forms that edit it. */
 
+export type CommentPolicy = 'disabled' | 'moderated' | 'open';
+export type RssPolicy = 'always_ask' | 'include' | 'exclude';
+export type CommentStatus = 'pending' | 'approved' | 'rejected';
+
 export interface BlogCategory {
   id: number;
   slug: string;
@@ -25,13 +29,15 @@ export interface BlogCategory {
   header_text: string;
   has_image: boolean;
   image_url: string;
-  comment_policy: string;
+  image_filename: string;
+  comment_policy: CommentPolicy;
   allow_subscriptions: boolean;
-  rss_policy: string;
+  rss_policy: RssPolicy;
   show_on_home: boolean;
   sort_order: number;
   is_public: boolean;
-  updated_at: string | null;
+  created_at: string;
+  updated_at: string;
   post_count: number;
   published_count: number;
 }
@@ -47,37 +53,48 @@ export interface BlogPost {
   author_name: string;
   has_image: boolean;
   image_url: string;
+  image_filename: string;
   image_alt: string;
   image_decorative: boolean;
   is_featured: boolean;
   is_published: boolean;
-  publish_at: string | null;
+  publish_at: string;
   expires_at: string | null;
   include_in_rss: boolean;
   in_rss: boolean;
-  comment_policy_override: string;
-  effective_comment_policy: string;
-  updated_at: string | null;
+  comment_policy_override: CommentPolicy | 'inherit';
+  effective_comment_policy: CommentPolicy;
+  created_at: string;
+  updated_at: string;
   category_slug: string;
   category_name: string;
-  computed_status: string;
+  category_comment_policy: CommentPolicy;
+  category_rss_policy: RssPolicy;
+  category_allow_subscriptions: boolean;
+  category_is_public: boolean;
+  computed_status: 'draft' | 'scheduled' | 'expired' | 'published';
   approved_comment_count: number;
-  /** Sent to staff only, as is the next. */
+  /** Sent to staff only, as are the next two. */
+  created_by?: string;
   pending_comment_count?: number;
   notify_on_publish?: boolean;
 }
 
 export interface PublicComment {
   id: number;
+  post_id: number;
   author_name: string;
   body: string;
-  created_at: string | null;
+  created_at: string;
 }
 
 /** A comment as the moderation queue lists it. */
 export interface QueuedComment extends PublicComment {
   author_email: string;
-  status: string;
+  status: CommentStatus;
+  moderated_by: string;
+  moderated_at: string | null;
+  post_slug: string;
   post_title: string;
   category_name: string;
 }
@@ -90,6 +107,7 @@ export interface CommentQueue {
 /** An article with its approved comments. */
 export interface PostDetail {
   post?: BlogPost;
+  category?: BlogCategory | null;
   comments?: PublicComment[];
 }
 

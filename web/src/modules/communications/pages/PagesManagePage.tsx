@@ -33,7 +33,7 @@ import QuickLinksTab from './QuickLinksTab.jsx';
 import type { CityPage, QuickLink } from '../types.js';
 
 /** A record as its form holds it: the order is text while it is typed. */
-type Draft<T> = Omit<T, 'id' | 'sort_order'> & { sort_order: number | string };
+type Draft<T> = Omit<T, 'id' | 'slug' | 'sort_order'> & { sort_order: number | string };
 export type PageDraft = Draft<CityPage>;
 export type LinkDraft = Draft<QuickLink>;
 

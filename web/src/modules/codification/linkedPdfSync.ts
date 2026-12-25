@@ -16,7 +16,7 @@
  */
 
 import { api } from '../../core/api.js';
-import type { SyncResult } from './types.js';
+import type { SyncPage, SyncResult } from './types.js';
 
 const COUNTS = ['imported', 'children_created', 'children_updated', 'ocr_used_count', 'reformatted', 'skipped'] as const;
 
@@ -25,9 +25,6 @@ export function emptySyncResult(): SyncResult {
   const counts = Object.fromEntries(COUNTS.map((k) => [k, 0])) as Record<typeof COUNTS[number], number>;
   return { ...counts, failed: [], warnings: [] };
 }
-
-/** What one request answers. */
-type SyncPage = Partial<SyncResult> & { next_offset?: number | null; total?: number };
 
 /**
  * Import every linked PDF in one chapter. The server handles a limited number per request,

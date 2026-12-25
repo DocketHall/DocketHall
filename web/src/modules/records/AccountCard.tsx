@@ -22,9 +22,9 @@ import { formatDateOnly } from '../../core/api.js';
 import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 import { responseFileTitle } from './responseFile.js';
 import type { UserPayload } from '../../core/types.js';
-import type { FoiaRequest } from './types.js';
+import type { AccountRecordsRequest } from './types.js';
 
-export default function AccountCard({ user, items: recordsRequests }: { user: UserPayload; items: FoiaRequest[] }) {
+export default function AccountCard({ user, items: recordsRequests }: { user: UserPayload; items: AccountRecordsRequest[] }) {
   return (
     <div className="card">
       <div className="cluster-between">

@@ -16,12 +16,15 @@
  */
 
 import { formatDate } from '../../../../core/api.js';
-import type { CityForm, FormSubmission } from '../../types.js';
+import type { CityForm, FormSubmission, SubmissionStatus } from '../../types.js';
 
 const NOT_FORWARDED: Record<string, string> = {
   waiting: 'Waiting to be forwarded by email',
   not_sent: 'Not forwarded by email',
 };
+
+/** The values of the status menu below. */
+const STATUS_OPTIONS: Record<string, SubmissionStatus> = { new: 'new', reviewed: 'reviewed', archived: 'archived' };
 
 interface ResponseRowProps {
   s: FormSubmission;
@@ -51,7 +54,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
           aria-describedby="forms-autosave-hint"
           value={s.status}
           className="keep-size"
-          onChange={(e) => updateSubmission(s.id, { status: e.target.value })}
+          onChange={(e) => updateSubmission(s.id, { status: STATUS_OPTIONS[e.target.value] })}
         >
           <option value="new">New</option>
           <option value="reviewed">Reviewed</option>
