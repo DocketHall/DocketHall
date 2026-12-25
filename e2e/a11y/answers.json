@@ -1521,6 +1521,11 @@
   "evidence": "Link \"Download CSV Template\" in: Upload CSV to Generate Utility Bills Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Se",
   "pass": true
  },
+ "24c60b0f1225c68d": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Pay Utility Bill\", text field labeled \"Second detail from your bill\", explained by \"With an Account #: a Reference #, or your street number or last name (fo",
+  "pass": true
+ },
  "24d983678065e9fe": {
   "criterion": "2.4.6",
   "evidence": "On \"Forms & Opinion Polls\", heading \"Forms & Opinion Polls\", followed by: View Public Forms & Polls (opens in new tab)",
@@ -1865,6 +1870,12 @@
   "criterion": "2.4.6",
   "evidence": "On \"SLA & Escalations\", select-one field labeled \"Filter SLA alerts\"",
   "pass": true
+ },
+ "2d0de7925780c653": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Pay / Contest Citation\", text field labeled \"Second detail from your bill\", explained by \"With an Account #: a Reference #, or your street number or last na",
+  "pass": false,
+  "why": "On a page for paying or contesting a citation, the label and its explanation ask for details from a utility bill, so it is not clear what a person with a citation should enter."
  },
  "2d2fc0b3ab5469fc": {
   "criterion": "2.4.6",
@@ -6268,6 +6279,11 @@
  "8f51886d0f08427e": {
   "criterion": "3.3.3",
   "evidence": "For the field \"Permit Type\", the message: Please select an item in the list.",
+  "pass": true
+ },
+ "8f63e0d9c82351cc": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Pay Bills\", text field labeled \"Second detail from your bill\", explained by \"With an Account #: a Reference #, or your street number or last name (for a bus",
   "pass": true
  },
  "8f7fcf0f30bfb31f": {

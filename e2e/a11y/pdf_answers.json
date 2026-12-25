@@ -1462,22 +1462,6 @@
      "pass": true
     }
    },
-   "voiceover": {
-    "1.3.1": {
-     "pass": true
-    },
-    "1.3.2": {
-     "pass": true
-    },
-    "4.1.2": {
-     "pass": true
-    }
-   },
-   "viewer_limits": {
-    "1.3.1": "Chrome says the city name and address are headings, and says the level 2 heading \"Official Verification\" is level 3. Chrome does not say the column or row header with a cell when moving through tables, only its position.",
-    "1.3.2": "Chrome says the page footer before the QR code picture.",
-    "4.1.2": "Chrome makes a link of the plain verification web address, which is not a link in the file."
-   },
    "orientation": {
     "1.3.4": {
      "pass": true
@@ -1492,6 +1476,22 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome says 'City of Oakridge' (level 2) and the address line (level 3) are headings though they are tagged as a paragraph, says 'Official Verification' is level 3 when it is tagged level 2, and does not join row headers to their cells or the caption to the table; Preview and Safari read these right.",
+    "1.3.2": "Chrome says the page footer 'Page 1 of 1' between the verification text and the QR code picture; Preview and Safari do not.",
+    "4.1.2": "Chrome turns the plain-text Verify address into a link named by its address, though the file has no links."
    }
   },
   "a119029448d0798c": {
@@ -3440,6 +3440,33 @@
     },
     {
      "batch": "batch3",
+     "criterion": "4.1.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "1.3.1",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "1.3.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
      "criterion": "4.1.2",
      "faulty": 2,
      "missed": [],

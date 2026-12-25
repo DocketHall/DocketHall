@@ -1,7 +1,6 @@
 ##### Preview
 === full read-through ===
-[open] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus
-[h] heading level 1 Certificate of Compliance — RENTAL
+[h] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus / heading level 1 Certificate of Compliance — RENTAL
 [prev] 1 Town Sq · 651-555-0100
 [prev] City of Oakridge
 --- from the top ---
@@ -36,8 +35,7 @@
 [next] Verify: https://city.example.gov/api/permits/public/verify?code=sample
 [next] QR code to verify this certificate online image
 === title: window chooser ===
-[open] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus
-[windows] compliance underscore certificate.pdf – 1 page window 1 window 1 system dialog
+[windows] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus / compliance underscore certificate.pdf – 1 page window 1 window 1 system dialog
 === rotor lists ===
 [open] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 Certificate of Compliance — RENTAL
@@ -54,9 +52,8 @@
 (rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
 [esc] Closing Heading menu / heading level 1 Certificate of Compliance — RENTAL
 === table moves ===
-[open] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus
 --- table 1 ---
-[t] Compliance Program Details table
+[t] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus / Compliance Program Details table
 [in] In Compliance Program Details table No selection.column 1 of 2Program Type
 [down] Property Address column 1, row 2
 [down] Parcel ID slash Units column 1, row 3
@@ -102,9 +99,8 @@
 
 ##### Safari
 === full read-through ===
-[open] Safari Untitled window image
-[next] toolbar / web content
-[next] Page 1 containing City of Oakridge
+[next] Safari Untitled window image / toolbar
+[next] web content / Page 1 containing City of Oakridge
 [in] In Page 1 containing City of Oakridge 11 items City of Oakridge
 [next] 1 Town Sq · 651-555-0100
 [next] heading level 1 Certificate of Compliance — RENTAL
@@ -139,11 +135,10 @@
 [out] Out of Page 1 containing City of Oakridge
 [next] Page 1 containing City of Oakridge
 === title: window chooser ===
-[open] Safari Untitled window image
-[windows] compliance underscore certificate.pdf window 1 window 1 system dialog / web content
+[windows] Safari Untitled window image / compliance underscore certificate.pdf window 1 window 1 system dialog / web content
 === rotor lists ===
-[next] Weather widget
-[next] Safari Untitled window image / toolbar
+[open] Safari Untitled window image / web content
+[next] toolbar
 [next] Page 1 containing City of Oakridge
 [in] In Page 1 containing City of Oakridge 11 items City of Oakridge
 [h] heading level 1 Certificate of Compliance — RENTAL
@@ -223,7 +218,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[wait] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 2 City of Oakridge
 [prev] Page 1 region
 [prev] end of banner
@@ -267,10 +262,10 @@
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
+[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [windows] Compliance Certificate CMP-2027-0003 - Google Chrome for Testing window 1 window 1 system dialog
 === rotor lists ===
-[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
 [h] heading level 2 City of Oakridge
 [rotor] Links menu / On item https://city.example.gov/api/permits/public/verify?code=sample
 [adown] https://city.example.gov/api/permits/public/verify?code=sample
