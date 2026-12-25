@@ -30,6 +30,7 @@ from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import blank, data_table_html, esc, kv_table_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
 from ...rows import Conn, Row
+from .certificate_rule import has_certificate_status, latest_inspections, missing_pass
 from .inspections import require_inspections_enabled
 from .loading import check_permit_access, get_permit_or_404
 from .models import CertificateOverrideIn
@@ -49,27 +50,8 @@ _OVERRIDE_TEXT = (
 )
 
 
-def _latest_inspections(permit: dict) -> list[dict]:
-    """The latest inspection of each type. Cancelled ones do not count."""
-    latest: dict[str, dict] = {}
-    for idx, i in enumerate(permit["inspections"]):
-        if i["result"] != "cancelled":
-            latest[(i["inspection_type"] or "").strip().lower() or f"__row_{idx}"] = i
-    return list(latest.values())
-
-
-def _missing_pass(permit: dict) -> str:
-    """Why the inspections do not support a certificate, or ""."""
-    results = {i["result"] for i in _latest_inspections(permit)}
-    if "passed" not in results:
-        return "At least one passed inspection is required before issuing Certificate of Occupancy / Completion."
-    if results & {"failed", "scheduled", "partial"}:
-        return "All active inspections must pass before issuing Certificate of Occupancy / Completion."
-    return ""
-
-
 def _require_issued(permit: dict) -> None:
-    if permit["status"] not in ("issued", "closed"):
+    if not has_certificate_status(permit["status"]):
         raise HTTPException(
             status_code=400,
             detail="Certificate of Occupancy / Completion is only available after a permit is Issued or Closed.",
@@ -88,7 +70,7 @@ def issue_certificate_without_passing(
         conn.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         permit = get_permit_or_404(conn, permit_id)
         _require_issued(permit)
-        if not _missing_pass(permit):
+        if not missing_pass(permit["inspections"]):
             raise HTTPException(status_code=409, detail="Every inspection has passed. Open the certificate; no reason is needed.")
         conn.execute(
             "UPDATE permits SET certificate_override_reason = %s, certificate_override_by = %s, "
@@ -117,7 +99,7 @@ def get_certificate_of_occupancy(
         permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         check_permit_access(permit, user)
         _require_issued(permit)
-        missing = _missing_pass(permit)
+        missing = missing_pass(permit["inspections"])
         if missing and not permit["certificate_override_at"]:
             raise HTTPException(status_code=400, detail=missing)
         body = letterhead_html(conn) + _certificate_html(conn, permit, passed=not missing)
@@ -162,7 +144,7 @@ def _certificate_html(conn: Conn, permit: dict, *, passed: bool) -> str:
         title, text = "Certificate of Occupancy", _OVERRIDE_TEXT
         latest = [
             [i["inspection_type"], when(i), i["inspector"] or "Not recorded", (i["result"] or "Not recorded").capitalize()]
-            for i in _latest_inspections(permit)
+            for i in latest_inspections(permit["inspections"])
         ]
         inspections = "<h2>Latest Inspection Results</h2>" + (
             data_table_html(["Inspection Type", "Date", "Inspector", "Result"], latest)

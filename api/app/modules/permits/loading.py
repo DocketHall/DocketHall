@@ -25,11 +25,12 @@ from ...auth.roles import has_permission
 from ...rows import Conn, Row
 from ...civic_time import city_today
 from . import related_records as related
+from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
 from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents
 from .schema import _DEFAULT_PORTAL_SETTINGS
 from .workflow import effective_workflow_template
-from ...registry import permit_types_sold_by_modules
+from ...registry import is_feature_enabled, permit_types_sold_by_modules
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -231,6 +232,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
     today = city_today(conn)
+    inspections_on = is_feature_enabled("permits", "inspections")
     out = []
     for r in rows:
         documents = docs_by_permit.get(r["id"], [])
@@ -241,6 +243,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
         ]
         f_entries = fees.get(r["id"], [])
         checklist = _document_checklist(r, documents, checklists.get(r["permit_use_id"], []), insured)
+        inspections = insp_by_permit.get(r["id"], [])
         out.append({
             **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today),
             "linked_permits": permit_links,
@@ -249,7 +252,10 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "document_checklist": checklist,
             "missing_documents": [i["name"] for i in checklist if i["required"] and not i["done"]],
             "workflow_steps": wf_by_permit.get(r["id"], []),
-            "inspections": insp_by_permit.get(r["id"], []),
+            "inspections": inspections,
+            "certificate_of_occupancy": certificate_state(
+                r["status"], inspections, r["certificate_override_at"], inspections_on=inspections_on
+            ),
             "messages": msgs_by_permit.get(r["id"], []),
             "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],
             "fee_entries": f_entries,

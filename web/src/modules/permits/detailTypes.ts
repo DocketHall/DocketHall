@@ -292,6 +292,8 @@ export interface PermitDetail {
   requires_as_built: boolean;
   parcel_verified: boolean;
   certificate_override_at: string | null;
+  /** The server's answer on the certificate of occupancy; see certificate_rule.py. */
+  certificate_of_occupancy: 'passed' | 'override' | 'needs_reason' | '';
   statutory_clock: StatutoryClockData;
   linked_permits: LinkedPermit[];
   unmet_prerequisites: LinkedPermit[];

@@ -207,7 +207,8 @@ describe('paying the balance due', () => {
 describe('staff actions', () => {
   const PERMIT = '/api/permits/42';
   const settled = { ...permit, contractor_id: null, contractor_name: '', contractor_license: '', fee_amount: '', fee_summary: { fees_assessed_cents: 0, balance_due_cents: 0 } };
-  const issued = { ...settled, status: 'issued' };
+  const issued = { ...settled, status: 'issued', certificate_of_occupancy: 'needs_reason' };
+  const certified = { ...issued, certificate_of_occupancy: 'passed' };
   const staff = [
     { id: 1, username: 'pat', role: 'admin_staff', title: 'City Engineer', email: 'pat@example.com', can_manage_permits: true },
     { id: 2, username: 'sam', role: 'non_admin_staff', title: '', email: '', can_manage_permits: false },
@@ -348,8 +349,8 @@ describe('staff actions', () => {
       expect(saveReview()).toHaveAttribute('title', 'Waiting on approved As-Built drawing.');
     });
 
-    it('is offered once every inspection has passed', async () => {
-      const passed = { ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }], fee_summary: { balance_due_cents: 0, escrow_held_cents: 25000 } };
+    it('is offered once the server says the inspections passed', async () => {
+      const passed = { ...certified, fee_summary: { balance_due_cents: 0, escrow_held_cents: 25000 } };
       await show(passed, { [`PATCH ${PERMIT}`]: patched(passed) });
       expect(screen.getByText(/Ready for Closeout/).parentElement).toHaveTextContent('$250.00 remaining in escrow');
       click('Mark Permit Closed');
@@ -358,27 +359,13 @@ describe('staff actions', () => {
       expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
     });
 
-    it('counts only the latest inspection of a kind, and none that were cancelled', async () => {
-      const inspections = [
-        { id: 1, inspection_type: 'Final', result: 'failed' }, { id: 2, inspection_type: 'Framing', result: 'cancelled' }, { id: 3, inspection_type: 'Final', result: 'passed' },
-      ];
-      await show({ ...issued, inspections });
-      expect(screen.getByRole('button', { name: 'Mark Permit Closed' })).toBeInTheDocument();
-    });
-
-    it('is not offered when an inspection failed after passing', async () => {
-      await show({ ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }, { id: 2, inspection_type: 'Final', result: 'failed' }] });
-      expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
-    });
-
-    it('is not offered while an inspection is open', async () => {
-      const inspections = [{ id: 1, inspection_type: 'Framing', result: 'passed' }, { id: 2, inspection_type: 'Final', result: 'scheduled' }];
-      await show({ ...issued, inspections });
+    it.each(['needs_reason', 'override', ''])('is not offered when the server says "%s"', async (state) => {
+      await show({ ...issued, certificate_of_occupancy: state });
       expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
     });
 
     it('says why it was refused', async () => {
-      await show({ ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] }, { [`PATCH ${PERMIT}`]: fail(400, 'Balance due of $40.00 remains unpaid.') });
+      await show(certified, { [`PATCH ${PERMIT}`]: fail(400, 'Balance due of $40.00 remains unpaid.') });
       click('Mark Permit Closed');
       expect(await screen.findByRole('alert')).toHaveTextContent('Balance due of $40.00 remains unpaid.');
     });
@@ -661,20 +648,25 @@ describe('staff actions', () => {
       expect(open).toHaveBeenCalledWith('/api/permits/42/receipt', '_blank', 'noopener,noreferrer');
     });
 
-    it('opens the certificate when the latest result of every inspection is a pass', async () => {
-      const inspections = [
-        { id: 1, inspection_type: 'Final', result: 'failed' }, { id: 2, inspection_type: 'final ', result: 'passed' }, { id: 3, inspection_type: 'Framing', result: 'cancelled' },
-      ];
-      await show({ ...issued, inspections });
+    it('opens the certificate when the inspections passed', async () => {
+      await show(certified);
       choose(CERTIFICATE);
       await waitFor(() => expect(open).toHaveBeenCalledWith('/api/permits/42/certificate-of-occupancy', '_blank', 'noopener,noreferrer'));
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it.each([
+      ['passed', true], ['override', true], ['needs_reason', false], ['', false],
+    ])('when the server says "%s", offers an applicant the certificate: %s', async (state, offered) => {
+      await show({ ...issued, certificate_of_occupancy: state }, {}, false);
+      click('More permit actions');
+      expect(screen.queryByRole('menuitem', { name: CERTIFICATE }) !== null).toBe(offered);
+    });
+
     it('asks for a reason before issuing a certificate without passed inspections', async () => {
       const failed = { ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }] };
       const CERT = `${PERMIT}/certificate-of-occupancy`;
-      await show(failed, { [`POST ${CERT}`]: { ...failed, certificate_override_at: '2026-04-01T00:00:00Z' } });
+      await show(failed, { [`POST ${CERT}`]: { ...failed, certificate_of_occupancy: 'override' } });
       choose(CERTIFICATE);
       expect(await screen.findByRole('dialog')).toHaveTextContent('Not every inspection on this permit has passed.');
       await cancelled();
@@ -691,7 +683,7 @@ describe('staff actions', () => {
     });
 
     it('opens a certificate that was already issued without asking again', async () => {
-      await show({ ...issued, certificate_override_at: '2026-04-01T00:00:00Z', inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }] });
+      await show({ ...issued, certificate_of_occupancy: 'override' });
       choose(CERTIFICATE);
       await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -714,7 +706,7 @@ describe('across the workspace', () => {
   const tab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
 
   it('offers no certificate of occupancy while permit inspections are off', async () => {
-    const done = { ...permit, status: 'issued', inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] };
+    const done = { ...permit, status: 'issued', certificate_of_occupancy: 'passed' };
     await show(done);
     expect(screen.getByText(/Ready for Closeout/)).toBeInTheDocument();
     cleanup();
@@ -787,13 +779,13 @@ describe('accessible versions of the permit PDFs', () => {
   };
 
   it('offers the applicant every PDF they can open', async () => {
-    render(<PermitDetailWorkspace permit={{ ...permit, status: 'issued', certificate_override_at: '2026-12-01T12:00:00Z' }} onUpdated={vi.fn()} onBack={vi.fn()} />);
+    render(<PermitDetailWorkspace permit={{ ...permit, status: 'issued', certificate_of_occupancy: 'override' }} onUpdated={vi.fn()} onBack={vi.fn()} />);
     await act(async () => {});
     expect(choices()).toEqual(['Permit summary', 'Receipt or fee statement', 'Certificate of occupancy']);
   });
 
   it('leaves out a certificate there is none of yet', async () => {
-    render(<PermitDetailWorkspace permit={{ ...permit, status: 'issued' }} onUpdated={vi.fn()} onBack={vi.fn()} />);
+    render(<PermitDetailWorkspace permit={{ ...permit, status: 'issued', certificate_of_occupancy: 'needs_reason' }} onUpdated={vi.fn()} onBack={vi.fn()} />);
     await act(async () => {});
     expect(choices()).toEqual(['Permit summary', 'Receipt or fee statement']);
   });
