@@ -42,6 +42,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 
 | Message | What to do |
 | --- | --- |
+| Enter a reason for overriding the issuance checks | Fill in why the permit is being issued although something holds it back |
 | Balance due remains unpaid | Record the payment, or check the override option to close |
 | Prerequisite permit(s) must be approved before issuance | Finish the listed permits first |
 | An escrow deposit is required before issuance | Record the deposit under Fees and Escrow |

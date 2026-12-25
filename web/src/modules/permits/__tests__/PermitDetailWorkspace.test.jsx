@@ -321,9 +321,37 @@ describe('staff actions', () => {
       await act(async () => {});
       expect(callsTo(PERMIT, 'PATCH')).toHaveLength(0);
       check('Override readiness & compliance checks and issue anyway');
+      type('Reason for Override (required)', ' Variance heard last week ');
       fireEvent.click(saveReview());
       await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'issued', override_compliance: true, override_gates: true }]);
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([
+        { status: 'issued', override_compliance: true, override_gates: true, override_reason: 'Variance heard last week' },
+      ]);
+    });
+
+    it('will not override a check without a reason', async () => {
+      await show(gated, {});
+      type('Status', 'issued');
+      check('Override readiness & compliance checks and issue anyway');
+      type('Reason for Override (required)', '   ');
+      fireEvent.click(saveReview());
+      await act(async () => {});
+      const field = screen.getByLabelText('Reason for Override (required)');
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      expect(field).toHaveAccessibleDescription(/Enter a reason for overriding the issuance checks\./);
+      expect(callsTo(PERMIT, 'PATCH')).toHaveLength(0);
+    });
+
+    it('asks for a reason when only the server knows what holds the permit', async () => {
+      const refusal = Object.assign(fail(400, 'Enter a reason for overriding the issuance checks.'), {
+        detail: [{ loc: ['body', 'override_reason'], msg: 'Enter a reason for overriding the issuance checks.' }],
+      });
+      await show({ ...settled, workflow_steps: gated.workflow_steps }, { [`PATCH ${PERMIT}`]: () => Promise.reject(refusal) });
+      type('Status', 'issued');
+      check('Override readiness & compliance checks and issue anyway');
+      expect(screen.queryByLabelText('Reason for Override (required)')).toBeNull();
+      fireEvent.click(saveReview());
+      expect(await screen.findByLabelText('Reason for Override (required)')).toBeInTheDocument();
     });
 
     it('needs no override when nothing is missing', async () => {

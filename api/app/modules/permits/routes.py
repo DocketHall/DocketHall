@@ -260,6 +260,7 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
                 override_compliance=body.override_compliance,
                 override_gates=body.override_gates,
                 override_unpaid_balance=body.override_unpaid_balance,
+                override_reason=body.override_reason,
                 set_expiration=body.expires_at is None,
                 log_activity=False,
             )

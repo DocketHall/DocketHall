@@ -18,10 +18,10 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import FormError, { errorFields } from '../../../core/FormError.jsx';
 import { api, formatMoney } from '../../../core/api.js';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
-import { issuanceIssuesFor } from './issuanceIssues.js';
+import { issuanceIssuesFor, overrideNeedsReason } from './issuanceIssues.js';
 import type { ChangeEvent } from 'react';
 import type { ContractorCheck, PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
 import type { ReviewValues } from './usePermitForms.js';
@@ -132,6 +132,26 @@ function ReadinessCheck({ issues, overrideChecks, setOverrideChecks }: {
   );
 }
 
+/** Kept outside the warning above, which is announced again whenever its content changes. */
+function OverrideReason({ reason, setReason }: { reason: string; setReason: (reason: string) => void }) {
+  return (
+    <div className="field form-block">
+      <label htmlFor="permitdetailworkspace-override-reason">Reason for Override (required)</label>
+      <textarea
+        id="permitdetailworkspace-override-reason"
+        name="override_reason"
+        rows={2}
+        maxLength={2000}
+        aria-required="true"
+        aria-describedby="permitdetailworkspace-override-reason-hint"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <span id="permitdetailworkspace-override-reason-hint" className="muted fine-print">Staff can read this. Applicants cannot.</span>
+    </div>
+  );
+}
+
 function UnpaidBalanceWarning({ balanceCents, overrideUnpaidBalance, setOverrideUnpaidBalance }: {
   balanceCents: number; overrideUnpaidBalance: boolean; setOverrideUnpaidBalance: (override: boolean) => void;
 }) {
@@ -166,13 +186,29 @@ interface Review {
   setOverrideChecks: (override: boolean) => void;
   overrideUnpaidBalance: boolean;
   setOverrideUnpaidBalance: (override: boolean) => void;
+  overrideReason: string;
+  setOverrideReason: (reason: string) => void;
 }
 
-async function saveReview({ permit, review, setReviewError, setBusy, onUpdated, showToast, overrideChecks, overrideUnpaidBalance }: Review) {
+const REASON_MISSING = 'Enter a reason for overriding the issuance checks.';
+
+/** Whether to ask why. The server's word counts too, in case this screen did not know what holds the permit. */
+function asksForReason({ permit, review, reviewError, contractorCheck, overrideChecks }: Review) {
+  if (!overrideChecks || review.form.status !== 'issued' || permit.status === 'issued') return false;
+  return overrideNeedsReason(permit, contractorCheck) || errorFields(reviewError).some((f) => f.name === 'override_reason');
+}
+
+async function saveReview(props: Review) {
+  const { permit, review, setReviewError, setBusy, onUpdated, showToast, overrideChecks, overrideUnpaidBalance, overrideReason } = props;
   setReviewError(null);
   const changed = review.changes();
   if (!Object.keys(changed).length) {
     showToast('No changes to save');
+    return;
+  }
+  const needsReason = asksForReason(props);
+  if (needsReason && !overrideReason.trim()) {
+    setReviewError({ message: REASON_MISSING, detail: [{ loc: ['body', 'override_reason'], msg: REASON_MISSING }] });
     return;
   }
   setBusy(true);
@@ -182,6 +218,7 @@ async function saveReview({ permit, review, setReviewError, setBusy, onUpdated, 
       body: JSON.stringify({
         ...changed,
         ...(overrideChecks ? { override_compliance: true, override_gates: true } : {}),
+        ...(needsReason ? { override_reason: overrideReason.trim() } : {}),
         ...(overrideUnpaidBalance ? { override_unpaid_balance: true } : {}),
       }),
     });
@@ -198,7 +235,7 @@ async function saveReview({ permit, review, setReviewError, setBusy, onUpdated, 
 export default function ReviewForm(props: Review) {
   const {
     permit, review, reviewError, busy, amountDue, contractorCheck, outstandingTags, setSendReviewOpen,
-    overrideChecks, setOverrideChecks, overrideUnpaidBalance, setOverrideUnpaidBalance,
+    overrideChecks, setOverrideChecks, overrideUnpaidBalance, setOverrideUnpaidBalance, overrideReason, setOverrideReason,
   } = props;
   const { status, fee_amount: fee, payment_status: payStatus } = review.form;
   const setReview: SetReview = (key) => (e) => {
@@ -224,6 +261,7 @@ export default function ReviewForm(props: Review) {
       {issuanceIssues.length > 0 && (
         <ReadinessCheck issues={issuanceIssues} overrideChecks={overrideChecks} setOverrideChecks={setOverrideChecks} />
       )}
+      {asksForReason(props) && <OverrideReason reason={overrideReason} setReason={setOverrideReason} />}
       {unpaidClose && (
         <UnpaidBalanceWarning balanceCents={balanceCents} overrideUnpaidBalance={overrideUnpaidBalance} setOverrideUnpaidBalance={setOverrideUnpaidBalance} />
       )}

@@ -201,7 +201,7 @@ def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     assert exc.value.status_code == 400 and prereq["permit_number"] in exc.value.detail
 
     with pool.connection() as conn, conn.transaction():
-        change = apply_permit_status_change(conn, p["id"], "issued", user, override_gates=True, review_notes="Approved by phone")
+        change = apply_permit_status_change(conn, p["id"], "issued", user, override_gates=True, override_reason="Agreed by phone", review_notes="Approved by phone")
     assert change["changed"] and change["previous_status"] == "submitted"
     out = admin_client.get(f"/api/permits/{p['id']}").json()
     assert out["status"] == "issued" and out["issued_at"] and out["expires_at"] and out["review_notes"] == "Approved by phone"

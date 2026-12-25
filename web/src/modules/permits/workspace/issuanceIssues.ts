@@ -41,6 +41,16 @@ function feeIssues({ permit, fee, feeChanged, payStatus, amountDue }: Decision) 
   return issues;
 }
 
+/**
+ * Whether the server holds back issuing, so that overriding it needs a reason. An unpaid fee and unfinished
+ * steps only warn on this screen.
+ */
+export function overrideNeedsReason(permit: PermitDetail, contractorCheck?: ContractorCheck | null) {
+  return (permit.unmet_prerequisites || []).length > 0
+    || Number(permit.fee_summary?.escrow_due_cents || 0) > 0
+    || Boolean(contractorCheck?.matched && !contractorCheck.compliant);
+}
+
 /** What still stands between this permit and being issued. */
 export function issuanceIssuesFor({ permit, status, fee, feeChanged, payStatus, amountDue, contractorCheck }: Decision & {
   status: string; contractorCheck?: ContractorCheck | null;
