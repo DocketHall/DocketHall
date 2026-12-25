@@ -182,3 +182,13 @@ def test_a_proposal_whose_item_was_removed_says_so_and_takes_no_files(admin_clie
     for client in (member, admin_client):
         refused = attach(client, proposal)
         assert refused.status_code == 400 and "was removed" in refused.json()["detail"]
+
+
+def test_deleting_a_proposal_keeps_the_files_of_the_others(member, proposal):
+    before = stored()
+    other = ok(member.post(URL, json={"title": "Bench"}), 201)["id"]
+    ok(attach(member, proposal, "gone.txt"), 201)
+    kept = ok(attach(member, other, "bench.txt", b"Bench"), 201)["id"]
+    ok(member.delete(f"{URL}/{proposal}"))
+    assert member.get(f"{file_url(other, kept)}/download").content == b"Bench"
+    assert len(stored() - before) == 1
