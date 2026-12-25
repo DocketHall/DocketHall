@@ -54,7 +54,11 @@ To try one file while you work on it (a Python file under `api/app`), with the q
 
 `--tests tests/features/payments/test_late_fees.py` uses those tests instead of the whole area's, which starts much sooner.
 
-The result is in the summary of each job. It never fails the build:
+The result is in the summary of each job. Bugs that get past never fail the build. Instead, a weekly run or a manual run
+on `main` opens an issue named for its week, such as “Planted bugs: week 105700”. It says how many got past in each area,
+lists them, and names any area that did not finish. Running the same week again updates that issue while it is open. Close
+it once you have dealt with the list. No issue is opened from a pull request or another branch, nor when every area
+finished and nothing got past.
 
 - **No test noticed**: add a test that fails with that change. Some changes make no difference that anyone could see; leave those.
 - **No test of this area runs the line**: start there.
