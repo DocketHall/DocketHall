@@ -174,3 +174,122 @@ def test_one_issue_per_week_is_opened_or_updated(tmp_path, issue, worth_opening,
     subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], check=True, cwd=tmp_path,
                    env={"PATH": f"{tmp_path}:{os.environ['PATH']}", "TITLE": "t", "OPEN": worth_opening})
     assert (tmp_path / "calls").read_text().replace("issue list\n", "").strip() == did
+
+
+# ------------------------------------------------------------------ a pull request
+
+BEFORE = "def fee(a, b):\n    if a is None:\n        return 0\n    total = a + b\n    return total\n"
+
+
+def repository(tmp_path, after, before=BEFORE):
+    """A repository with one commit of ``before``, and ``after`` not yet committed."""
+    def git(*arguments):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments],
+                       cwd=tmp_path, check=True, capture_output=True)
+    app = tmp_path / "api/app"
+    app.mkdir(parents=True)
+    (app / "fees.py").write_text(before)
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "before")
+    (app / "fees.py").write_text(after)
+    return tmp_path
+
+
+def test_only_the_changed_lines_get_bugs(tmp_path):
+    root = repository(tmp_path, BEFORE.replace("a + b", "a - b"))
+    assert plant_bugs.changed_lines("HEAD", root) == {"api/app/fees.py": {4}}
+    assert [b.what for b in plant_bugs.changed_bugs("HEAD", root).bugs] == ["changed “-” to “+” in a - b"]
+
+
+def test_a_change_outside_the_app_gives_nothing_to_try(tmp_path):
+    root = repository(tmp_path, BEFORE)
+    (root / "other.py").write_text("x = 1 + 2\n")
+    assert plant_bugs.changed_bugs("HEAD", root).bugs == []
+
+
+@pytest.mark.parametrize("marked", [
+    "    total = a - b  # harmless: the caller takes the size of it\n",
+    "    # harmless: the caller takes the size of it\n    total = a - b\n",
+])
+def test_a_marked_bug_is_not_tried_and_its_reason_is_listed(tmp_path, marked):
+    changes = plant_bugs.changed_bugs("HEAD", repository(tmp_path, BEFORE.replace("    total = a + b\n", marked)))
+    assert changes.bugs == [] and [reason for _, reason in changes.harmless] == ["the caller takes the size of it"]
+    said = plant_bugs.changes_report(changes, None, [])
+    assert "Passed" in said and "the caller takes the size of it" in said
+
+
+@pytest.mark.parametrize("mark", ["# harmless", "# harmless:", "# harmless:   "])
+def test_a_mark_without_a_reason_does_not_count(tmp_path, mark):
+    changes = plant_bugs.changed_bugs("HEAD", repository(tmp_path, BEFORE.replace("a + b", f"a - b  {mark}")))
+    assert len(changes.bugs) == len(changes.unexplained) == 1 and changes.harmless == []
+
+
+def test_a_mark_at_the_end_of_another_line_does_not_count(tmp_path):
+    after = BEFORE.replace("return 0\n", "return 0  # harmless: about this line\n").replace("a + b", "a - b")
+    assert len(plant_bugs.changed_bugs("HEAD", repository(tmp_path, after)).bugs) == 1
+
+
+def test_a_query_over_several_lines_can_be_marked_above_its_statement(tmp_path):
+    before = 'def f(conn):\n    pass\n'
+    after = 'def f(conn):\n    # harmless: the table has one row\n    conn.execute(\n        """DELETE FROM a\n        WHERE city = %s"""\n    )\n'
+    changes = plant_bugs.changed_bugs("HEAD", repository(tmp_path, after, before))
+    assert changes.bugs == [] and len(changes.harmless) == 1
+
+
+def a_bug():
+    return plant_bugs.bugs_in("api/app/payments/late_fees.py", b"x = a < b\n")[0]
+
+
+def test_tests_the_change_touches_are_tried_first_and_then_those_of_the_same_part():
+    names = ["tests/rules/test_a.py::t", "tests/features/payments/test_b.py::t", "tests/platform/test_new.py::t"]
+    tests = plant_bugs.Tests(dict(zip(names, (1.0, 2.0, 3.0), strict=True)), [],
+                             {"api/app/payments/late_fees.py": {1: {f"{n}|run" for n in names}}},
+                             rank=plant_bugs.closeness({"tests/platform/test_new.py"}))
+    assert tests.for_bug(a_bug()) == [names[2], names[1], names[0]]
+
+
+def test_the_tests_of_each_share_are_put_together(tmp_path):
+    for number in (1, 2):
+        share = plant_bugs.Tests({f"t{number}": 1.0}, [f"f{number}"], {"a.py": {3: {f"t{number}|run"}}, "b.py": {1: {"x|run"}}})
+        plant_bugs.save_measured(share, {"a.py"}, tmp_path / f"{number}.json")
+    tests = plant_bugs.load_measured(tmp_path)
+    assert tests.by_line == {"a.py": {3: {"t1|run", "t2|run"}}}
+    assert tests.seconds == {"t1": 1.0, "t2": 1.0} and tests.failing == ["f1", "f2"]
+
+
+def test_a_bug_is_not_settled_when_a_test_that_might_notice_was_not_tried():
+    bug = a_bug()
+    broken = plant_bugs.Tests({}, ["t"], {bug.path: {1: {"t|run"}}})
+    fine = plant_bugs.Tests({}, [])
+    missed = plant_bugs.Result(bug, "missed")
+    assert plant_bugs.settle(missed, fine).verdict == "missed"
+    assert plant_bugs.settle(missed, broken).verdict == plant_bugs.UNSETTLED
+    assert plant_bugs.settle(plant_bugs.Result(bug, "not run"), broken).verdict == plant_bugs.UNSETTLED
+    assert plant_bugs.settle(plant_bugs.Result(bug, "missed", left_out=2), fine).verdict == plant_bugs.UNSETTLED
+    assert plant_bugs.settle(plant_bugs.Result(bug, "noticed"), broken).verdict == "noticed"
+
+
+def test_the_summary_of_a_change_says_what_got_past_what_was_not_tried_and_what_fails_already():
+    tried, untried = a_bug(), plant_bugs.bugs_in("api/app/z.py", b"y = c > d\n")[0]
+    changes = plant_bugs.Changes([tried, untried])
+    said = plant_bugs.changes_report(changes, plant_bugs.Tests({}, ["tests/x.py::t"]), [plant_bugs.Result(tried, "not run")])
+    assert "Failed. 1 of 2" in said and "No test runs the line" in said and "Not tried: 1" in said
+    assert "api/app/z.py, line 1" in said and "tests fail without any bug" in said and "tests/x.py::t" in said
+    passed = plant_bugs.changes_report(changes, plant_bugs.Tests({}, []), [plant_bugs.Result(tried, "broke")])
+    assert "Passed. No bug got past" in passed and "Broke the app: 1" in passed
+
+
+CHANGES = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/planted-bugs-on-changes.yml").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(("bugs", "results", "passes"), [
+    ("0", "success skipped skipped", True), ("3", "success success success", True), ("3", "success success failure", False),
+    ("3", "success failure skipped", False), ("", "failure skipped skipped", False), ("3", "success skipped skipped", False),
+])
+def test_the_one_result_of_a_pull_request(bugs, results, passes):
+    assert CHANGES["permissions"] == {"contents": "read"}
+    assert all("permissions" not in job for job in CHANGES["jobs"].values())
+    step = CHANGES["jobs"]["planted-bugs-in-changes"]["steps"][0]
+    done = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env={"BUGS": bugs, "RESULTS": results}, capture_output=True)
+    assert (done.returncode == 0) is passes

@@ -1,0 +1,167 @@
+name: Planted bugs in changes
+
+# Plants small bugs only in the lines of api/app that a pull request changes, and fails if one gets past the tests.
+# See "Planted bugs" in tests/README.md. A pull request that changes no app code is done after the first job.
+# Otherwise three jobs run the whole backend suite to learn which tests run which lines, and one plants the bugs.
+on:
+  pull_request:  # every base branch, so a stacked pull request is checked against the branch below it
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      bugs: ${{ steps.plan.outputs.bugs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the merge of the pull request, and the tip of its base to compare with
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Count the bugs that the changed lines give
+        id: plan
+        run: python scripts/plant_bugs.py --changed-since HEAD^1 --plan
+
+  measure:
+    name: run the tests (${{ matrix.shard }})
+    needs: find
+    if: needs.find.outputs.bugs != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+        env:
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: api/requirements*.txt
+      - name: Install API & dev test dependencies
+        run: pip install --require-hashes -r api/requirements-dev.txt
+      # As in ci.yml: several test cities at once need more locks than the default.
+      - name: Give PostgreSQL room for the locks of several test cities at once
+        env:
+          SERVER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$SERVER" psql -U civicdesk -d civicdesk_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
+          docker restart "$SERVER"
+          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U civicdesk -d civicdesk_test; do sleep 1; done'
+      - name: Run this job's share of the tests on the unchanged app, noting which lines each runs
+        env:
+          CIVICDESK_TEST_PG: "1"
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+          TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          SHARD: ${{ matrix.shard }}
+        run: python scripts/plant_bugs.py --changed-since HEAD^1 --measure "measured/$SHARD.json" --processes 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: measured-${{ matrix.shard }}
+          path: measured/${{ matrix.shard }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  plant:
+    needs: [find, measure]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+        env:
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: api/requirements*.txt
+      - name: Install API & dev test dependencies
+        run: pip install --require-hashes -r api/requirements-dev.txt
+      - name: Give PostgreSQL room for the locks of several test cities at once
+        env:
+          SERVER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$SERVER" psql -U civicdesk -d civicdesk_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
+          docker restart "$SERVER"
+          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U civicdesk -d civicdesk_test; do sleep 1; done'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: measured-*
+          path: measured
+          merge-multiple: true
+      - name: Plant the bugs, and fail if one gets past
+        env:
+          CIVICDESK_TEST_PG: "1"
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+        # Starts no bug after 20 minutes. The summary lists what was not tried, which does not fail the check.
+        run: python scripts/plant_bugs.py --changed-since HEAD^1 --measured measured --processes 4 --minutes 20
+
+  # The one result, so that a single check can be required.
+  planted-bugs-in-changes:
+    needs: [find, measure, plant]
+    if: ${{ !cancelled() }}  # a skipped check counts as passed, so run and fail instead
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require that no planted bug got past
+        env:
+          BUGS: ${{ needs.find.outputs.bugs }}
+          RESULTS: ${{ needs.find.result }} ${{ needs.measure.result }} ${{ needs.plant.result }}
+        run: |
+          echo "bugs: $BUGS; find, measure, plant: $RESULTS"
+          if [ "$BUGS" = "0" ]; then
+            [ "$RESULTS" = "success skipped skipped" ]
+          else
+            [ "$RESULTS" = "success success success" ]
+          fi
