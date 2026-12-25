@@ -124,17 +124,72 @@ def _sum_ledger(entries) -> tuple[Counter[str], int]:
     return totals, paid_fee_rows
 
 
+def _money_received(entries) -> int:
+    """Cents taken in, before refunds.
+
+    A fee line is marked paid once nothing is owed on it, also when a waiver or a lowered fee covered part.
+    So paid lines stand for money only where no payment records it, and never for an amount forgiven.
+    """
+    totals, paid_fee_rows = _sum_ledger(entries)
+    payments = totals["payment"]
+    if not payments:
+        return min(paid_fee_rows, max(0, totals["fee"] + totals["adjustment"] - totals["waiver"]))
+    forgiven = any(
+        e["entry_type"] == "waiver" or (e["entry_type"] == "adjustment" and int(e["amount_cents"] or 0) < 0)
+        for e in entries
+    )
+    return payments if forgiven else max(payments, paid_fee_rows)
+
+
+def owed_on_fees_marked_paid(entries) -> int:
+    """Cents to record as received when staff mark a fee paid: waived amounts are not money."""
+    totals, paid_fee_rows = _sum_ledger(entries)
+    charged = totals["fee"] + totals["adjustment"] - totals["waiver"]
+    return max(0, min(paid_fee_rows, charged) - totals["payment"])
+
+
+def record_marked_paid_money(conn: Conn, permit_id: int, recorded_by: str) -> None:
+    """Give money known only from fees marked paid its own payment entry.
+
+    Call this before a ledger change: a later payment, waiver or new calculation would otherwise hide it.
+    """
+    rows = conn.execute(
+        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
+        (permit_id,),
+    ).fetchall()
+    cents = _money_received(rows) - _sum_ledger(rows)[0]["payment"]
+    if cents <= 0:
+        return
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, description, amount_cents, payment_method, recorded_by, status, paid_at) "
+        "VALUES (%s, 'payment', 'Payment for fees marked paid', %s, 'counter', %s, 'paid', "
+        "COALESCE((SELECT MAX(paid_at) FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee'), now()))",
+        (permit_id, cents, recorded_by, permit_id),
+    )
+
+
+def reopen_paid_fees(conn: Conn, permit_id: int) -> None:
+    """Mark paid fees unpaid after a waiver or lowered fee is taken back; syncing the totals marks them again if covered."""
+    conn.execute(
+        "UPDATE permit_fee_entries SET status = 'unpaid', paid_at = NULL "
+        "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'paid'",
+        (permit_id,),
+    )
+
+
 def compute_permit_ledger_cents(entries) -> dict[str, int]:
     """Compute permit fee, adjustment, waiver, payment, refund, and escrow totals in integer cents.
 
     Each entry is a dict or a database row with entry_type, amount_cents and status.
     """
+    entries = list(entries)
     totals, paid_fee_rows = _sum_ledger(entries)
     waivers, refunds = totals["waiver"], totals["refund"]
     escrow_dep, escrow_ref = totals["escrow_deposit"], totals["escrow_refund"]
 
     fees_assessed = max(0, totals["fee"] + totals["adjustment"])
-    gross_payments = max(totals["payment"], paid_fee_rows)
+    gross_payments = _money_received(entries)
     net_payments = max(0, gross_payments - refunds)
     balance_due = max(0, fees_assessed - waivers - net_payments)
     return {
@@ -236,6 +291,7 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str,
             status_code=400,
             detail=f"Enter a fee amount{least}. To charge nothing, waive the fees under Fees & Escrow.",
         )
+    record_marked_paid_money(conn, permit_id, username)
     conn.execute(
         "INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, recorded_by) "
         "VALUES (%s, 'adjustment', 'other', %s, %s, %s)",

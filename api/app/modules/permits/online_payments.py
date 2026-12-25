@@ -24,7 +24,7 @@ from ...payable import UNDERPAID, Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
 from ...rows import Conn
 from . import status_changes
-from .fees import compute_permit_ledger_cents
+from .fees import compute_permit_ledger_cents, record_marked_paid_money
 from .schema import UNPAYABLE_PERMIT_STATUSES
 
 
@@ -127,6 +127,7 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
     ).fetchone()
     if not prev:
         return None
+    record_marked_paid_money(conn, item_id, "stripe")
     bal_cents = permit_balance_cents(conn, item_id, prev[0])
     if paid_amount_cents is not None and paid_amount_cents <= 0:
         raise HTTPException(status_code=400, detail=UNDERPAID)
