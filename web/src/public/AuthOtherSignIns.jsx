@@ -51,7 +51,8 @@ export function DemoSignIn({ busy, setBusy, setError, setInfo, nextUrl, safeNext
       });
       if (r.ok) {
         clearClientSessionCaches();
-        location.replace(demoLanding(role, nextUrl, safeNext));
+        const dest = demoLanding(role, nextUrl, safeNext);
+        location.replace(dest);
         return;
       }
       const data = await r.json().catch(() => ({}));
