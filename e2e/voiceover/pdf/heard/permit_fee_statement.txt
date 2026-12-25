@@ -1,0 +1,123 @@
+##### Preview
+=== full read-through ===
+[open] Preview permit underscore fee underscore statement.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Fee Statement
+[prev] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[prev] City of Oakridge
+--- from the top ---
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Fee Statement
+[next] Permit Number:
+[next] PRM-2026-0001
+[next] · Printed: December 25, 2026
+[next] Permit Details table No selection.
+[in] In Permit Details table No selection.column 1 of 2Applicant
+[next] column 2 of 2Alex Applicant
+[next] column 1 of 2Property Address
+[next] column 2 of 285487 Pay St
+[next] column 1 of 2Permit Type slash Use
+[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[next] column 1 of 2Overall Payment Status
+[next] column 2 of 2Unpaid
+[next] Unpaid column 2, row 4
+[out] Out of Permit Details table
+[next] heading level 2 Summary
+[next] table No selection.
+[in] In table No selection.column 1 of 2Total Fees Assessed
+[next] column 2 of 2$100.00
+[next] column 1 of 2Waivers slash Credits
+[next] column 2 of 2$0.00
+[next] column 1 of 2Payments Received
+[next] column 2 of 2$0.00
+[next] column 1 of 2Balance Due
+[next] column 2 of 2$100.00
+[next] column 1 of 2Escrow Still Due
+[next] column 2 of 2$0.00
+[next] column 1 of 2Escrow Deposited
+[next] column 2 of 2$0.00
+[next] column 1 of 2Escrow Refunded slash Released
+[next] column 2 of 2$0.00
+[next] column 1 of 2Current Escrow Held
+[next] column 2 of 2$0.00
+[next] $0.00 column 2, row 8
+[out] Out of table
+[next] table No selection.
+=== title: window chooser ===
+[open] Preview permit underscore fee underscore statement.pdf – 1 page window document group has keyboard focus
+[windows] permit underscore fee underscore statement.pdf – 1 page window 1 window
+=== rotor lists ===
+[open] Preview permit underscore fee underscore statement.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Fee Statement
+[rotor] Heading menu / On item 1: Fee Statement
+[adown] 2: Summary
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: Fee Statement
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Fee Statement
+=== table moves ===
+[open] Preview permit underscore fee underscore statement.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Permit Details table
+[in] In Permit Details table No selection.column 1 of 2Applicant
+[down] Property Address column 1, row 2
+[down] Permit Type slash Use column 1, row 3
+[down] Overall Payment Status column 1, row 4
+[next] column 2 of 2Unpaid
+[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
+[moveUp] Property Address85487 Pay St
+[moveUp] ApplicantAlex Applicant
+[moveUp] Alex Applicant column 2, row 1
+[next] column 1 of 2Property Address
+[down] Permit Type slash Use column 1, row 3
+[down] Overall Payment Status column 1, row 4
+[prev] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[prev] column 1 of 2Permit Type slash Use
+[prev] column 2 of 285487 Pay St
+[moveUp] ApplicantAlex Applicant
+[moveUp] Alex Applicant column 2, row 1
+[out] Out of Permit Details table
+--- table 2 ---
+[t] table No selection.
+[in] In table No selection.column 1 of 2Total Fees Assessed
+[down] Waivers slash Credits column 1, row 2
+[down] Payments Received column 1, row 3
+[down] Balance Due column 1, row 4
+[down] Escrow Still Due column 1, row 5
+[down] Escrow Deposited column 1, row 6
+[down] Escrow Refunded slash Released column 1, row 7
+[down] Current Escrow Held column 1, row 8
+[next] column 2 of 2$0.00
+[moveUp] Escrow Refunded / Released$0.00
+[moveUp] Escrow Deposited$0.00
+[moveUp] Escrow Still Due$0.00
+[moveUp] Balance Due$100.00
+[moveUp] Payments Received$0.00
+[moveUp] Waivers / Credits$0.00
+[moveUp] Total Fees Assessed$100.00
+[moveUp] $100.00 column 2, row 1
+[next] column 1 of 2Waivers slash Credits
+[down] Payments Received column 1, row 3
+[down] Balance Due column 1, row 4
+[down] Escrow Still Due column 1, row 5
+[down] Escrow Deposited column 1, row 6
+[down] Escrow Refunded slash Released column 1, row 7
+[down] Current Escrow Held column 1, row 8
+[prev] column 2 of 2$0.00
+[prev] column 1 of 2Escrow Refunded slash Released
+[prev] column 2 of 2$0.00
+[moveUp] Escrow Still Due$0.00
+[moveUp] Balance Due$100.00
+[moveUp] Payments Received$0.00
+[moveUp] Waivers / Credits$0.00
+[moveUp] Total Fees Assessed$100.00
+[moveUp] $100.00 column 2, row 1
+[out] Out of table
+--- table 3 ---
+[t] Last table table
+(no further table found)
+=== end ===

@@ -1,0 +1,1003 @@
+##### Preview
+=== full read-through ===
+[open] Preview agenda underscore packet.pdf – Page 1 of 9 window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[prev] Exampleville — City Council
+--- from the top ---
+[next] heading level 1 City Council Regular Meeting
+[next] Date:
+[next] 2027-03-01
+[next] Time:
+[next] 6:30 PM
+[next] Finalized:
+[next] 2027-02-20
+[next] heading level 2 Table of Contents
+[next] heading level 3 NEW BUSINESS
+[next] level 1 link 1. Variance request
+[next] (page 2)
+[next] level 1 link 1.1 Comprehensive plan [ PDF]
+[next] (page 3)
+[next] level 1 link 1.2 Staff report [ DOCX]
+[next] (page 4)
+[next] level 1 link 1.3 Drainage slides [ PPTX]
+[next] (page 5)
+[next] level 1 link 1.4 Budget [ XLSX]
+[next] (page 6)
+[next] level 1 link 1.5 Fees [ CSV]
+[next] (page 7)
+[next] level 1 link 1.6 Note [ TEXT]
+[next] (page 8)
+[next] level 1 link 1.7 Trail map [ PNG]
+[next] (page 9)
+[next] Page 2 Exampleville — City Council — New Business — AGENDA ITEM 1
+[next] heading level 2 1. Variance request
+[next] Lake Street variance.
+[next] Presenter:
+[next] Planner
+[next] Recommended Motion:
+[next] Approve.
+[next] Fiscal Impact:
+[next] None
+[next] Page 3 heading level 3 1.1 Comprehensive plan
+[next] This attachment is a separate file and is not copied into this packet (PDF, 1 page).
+[next] link Open Comprehensive plan (PDF, 1 page)
+[next] https://oakridge.example.gov/api/agendas/public/7/documents/1/file
+[next] Page 4 heading level 3 1.2 Staff report
+[next] Source file: report.docx
+[next] heading level 4 Staff Report
+[next] heading level 5 Background
+[next] The applicant asks for a variance.
+[next] content list 1 item
+[next] bullet Lake Street frontage group (1 of 1)
+[next] end of content list
+[next] content list 2 items
+[next] (a) First condition group (1 of 2)
+[next] (b) Second condition group (2 of 2)
+[next] end of content list
+[next] table No selection.
+[in] In table No selection. Fee column 1, row 1
+[next] Amount column 2, row 1
+[next] FeePermit
+[next] Amount$100
+[next] FeeAppeal
+[next] Amount$125
+[next] $125 column 2, row 3
+[out] Out of table
+[next] Site plan showing a setback of 12 feet from Lake Street image
+[next] Page 5 heading level 3 1.3 Drainage slides
+[next] Presentation: slides.pptx
+[next] heading level 4 Slide 1: Drainage project
+[next] content list 1 item
+[next] bullet Replace the culvert group (1 of 1)
+[next] end of content list
+[next] Photo of the flooded culvert on Oak Road image
+[next] Page 6 heading level 3 1.4 Budget
+[next] Spreadsheet: budget.xlsx
+[next] heading level 4 Budget
+[next] Annual budget report
+[next] Columns 2 to 8 of 14 table No selection.
+[in] In Columns 2 to 8 of 14 table No selection. Column 1 column 1, row 1
+[next] Column 2 column 2, row 1
+[next] Column 3 column 3, row 1
+[next] Column 4 column 4, row 1
+[next] Column 5 column 5, row 1
+[next] Column 6 column 6, row 1
+[next] Column 7 column 7, row 1
+[next] Column 8 column 8, row 1
+[next] Column 1value-1
+[next] Column 2value-2
+[next] Column 3value-3
+[next] Column 4value-4
+[next] Column 5value-5
+[next] Column 6value-6
+[next] Column 7value-7
+[next] Column 8value-8
+[next] value-8 column 8, row 2
+[out] Out of Columns 2 to 8 of 14 table
+[next] Columns 9 to 14 of 14 table No selection.
+[in] In Columns 9 to 14 of 14 table No selection. Column 1 column 1, row 1
+[next] Column 9 column 2, row 1
+[next] Column 10 column 3, row 1
+[next] Column 11 column 4, row 1
+[next] Column 12 column 5, row 1
+[next] Column 13 column 6, row 1
+[next] Column 14 column 7, row 1
+[next] Column 1value-1
+[next] Column 9value-9
+[next] Column 10value-10
+[next] Column 11value-11
+[next] Column 12value-12
+[next] Column 13value-13
+[next] Column 14value-14
+[next] value-14 column 7, row 2
+[out] Out of Columns 9 to 14 of 14 table
+[next] Page 7 heading level 3 1.5 Fees
+[next] table No selection.
+[in] In table No selection. Fee column 1, row 1
+[next] Amount column 2, row 1
+[next] FeePermit
+[next] Amount100
+[next] 100 column 2, row 2
+[out] Out of table
+[next] Page 8 heading level 3 1.6 Note
+[next] A short note.
+[next] Page 9 heading level 3 1.7 Trail map
+[next] Map of the proposed trail from City Hall to the lake image
+=== title: window chooser ===
+[open] Preview agenda underscore packet.pdf – Page 1 of 9 window document group has keyboard focus
+[windows] agenda underscore packet.pdf – Page 1 of 9 window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview agenda underscore packet.pdf – Page 1 of 9 window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[rotor] Heading menu / On item 1: City Council Regular Meeting
+[adown] 2: Table of Contents
+[adown] 3: NEW BUSINESS
+[adown] 2: 1. Variance request
+[adown] 3: 1.1 Comprehensive plan
+[adown] 3: 1.2 Staff report
+[adown] 4: Staff Report
+[adown] 5: Background
+[adown] 3: 1.3 Drainage slides
+[adown] 4: Slide 1: Drainage project
+[adown] 3: 1.4 Budget
+[adown] 4: Budget
+[adown] 3: 1.5 Fees
+[adown] 3: 1.6 Note
+[adown] 3: 1.7 Trail map
+[aright] Link menu / On item 1. Variance request
+[adown] 1.1 Comprehensive plan [ PDF]
+[adown] 1.2 Staff report [ DOCX]
+[adown] 1.3 Drainage slides [ PPTX]
+[adown] 1.4 Budget [ XLSX]
+[adown] 1.5 Fees [ CSV]
+[adown] 1.6 Note [ TEXT]
+[adown] 1.7 Trail map [ PNG]
+[adown] Open Comprehensive plan (PDF, 1 page)
+[aright] Image menu / On item Site plan showing a setback of 12 feet from Lake Street
+[adown] Photo of the flooded culvert on Oak Road
+[adown] Map of the proposed trail from City Hall to the lake
+[aright] Table menu / On item on page 3
+[adown] on page 5
+[adown] on page 6
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Content Chooser menu / No items in Content Chooser menu
+[aright] Heading menu / On item 1: City Council Regular Meeting
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu, Content Chooser menu)
+[esc] Closing Heading menu / heading level 1 City Council Regular Meeting
+=== table moves ===
+--- table 1 ---
+[t] Preview agenda underscore packet.pdf – Page 1 of 9 window document group has keyboard focus / Page 4 containing
+[in] In Page 4 containing heading level 3 1.2 Staff report 9 items heading level 3 1.2 Staff report
+(could not go into it)
+--- table 2 ---
+[t] table No selection.
+[in] In table No selection. Fee column 1, row 1
+[down] Permit
+[down] Appeal
+[down] Appeal column 1, row 3
+[next] Amount$125
+[moveUp] $100
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] FeePermit
+[down] Appeal
+[down] Appeal column 1, row 3
+[prev] Amount$100
+[prev] FeePermit
+[prev] Amount column 2, row 1
+[moveUp] Amount column 2, row 1
+[out] Out of table
+--- table 3 ---
+[t] Page 6 containing heading level 3 1.4 Budget
+[in] In Page 6 containing heading level 3 1.4 Budget 6 items heading level 3 1.4 Budget
+(could not go into it)
+--- table 4 ---
+[t] Columns 2 to 8 of 14 table No selection.
+[in] In Columns 2 to 8 of 14 table No selection. Column 1 column 1, row 1
+[down] value-1
+[down] value-1 column 1, row 2
+[next] Column 2value-2
+[moveUp] Column 2
+[moveUp] Column 2 column 2, row 1
+[next] Column 3 column 3, row 1
+[down] value-1value-3
+[down] value-3 column 3, row 2
+[prev] Column 2value-2
+[prev] Column 1value-1
+[prev] Column 8 column 8, row 1
+[moveUp] Column 8 column 8, row 1
+[out] Out of Columns 2 to 8 of 14 table
+--- table 5 ---
+[t] Columns 9 to 14 of 14 table No selection.
+[in] In Columns 9 to 14 of 14 table No selection. Column 1 column 1, row 1
+[down] value-1
+[down] value-1 column 1, row 2
+[next] Column 9value-9
+[moveUp] Column 9
+[moveUp] Column 9 column 2, row 1
+[next] Column 10 column 3, row 1
+[down] value-1value-10
+[down] value-10 column 3, row 2
+[prev] Column 9value-9
+[prev] Column 1value-1
+[prev] Column 14 column 7, row 1
+[moveUp] Column 14 column 7, row 1
+[out] Out of Columns 9 to 14 of 14 table
+--- table 6 ---
+[t] table No selection. / Fee cell Fee
+[down] Permit
+[down] Permit column 1, row 2
+[next] Amount100
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] FeePermit
+[down] Permit column 1, row 2
+[prev] Amount column 2, row 1
+[prev] Fee column 1, row 1
+[moveUp] Fee column 1, row 1
+[out] Out of table
+--- table 7 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Safari
+=== full read-through ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
+[next] heading level 1 City Council Regular Meeting
+[next] Date:
+[next] 2027-03-01
+[next] Time:
+[next] 6:30 PM
+[next] Finalized:
+[next] 2027-02-20
+[next] heading level 2 Table of Contents
+[next] heading level 3 NEW BUSINESS
+[next] level 1 link 1. Variance request
+[next] (page 2)
+[next] level 1 link 1.1 Comprehensive plan [ PDF]
+[next] (page 3)
+[next] level 1 link 1.2 Staff report [ DOCX]
+[next] (page 4)
+[next] level 1 link 1.3 Drainage slides [ PPTX]
+[next] (page 5)
+[next] level 1 link 1.4 Budget [ XLSX]
+[next] (page 6)
+[next] level 1 link 1.5 Fees [ CSV]
+[next] (page 7)
+[next] level 1 link 1.6 Note [ TEXT]
+[next] (page 8)
+[next] level 1 link 1.7 Trail map [ PNG]
+[next] (page 9)
+[out] Out of Page 1 containing Exampleville — City Council
+[next] Page 2 containing Exampleville — City Council — New Business — AGENDA ITEM 1
+[in] In Page 2 containing Exampleville — City Council — New Business — AGENDA ITEM 1 9 items Exampleville — City Council — New Business — AGENDA ITEM 1
+[next] heading level 2 1. Variance request
+[next] Lake Street variance.
+[next] Presenter:
+[next] Planner
+[next] Recommended Motion:
+[next] Approve.
+[next] Fiscal Impact:
+[next] None
+[out] Out of Page 2 containing Exampleville — City Council — New Business — AGENDA ITEM 1
+[next] Page 3 containing heading level 3 1.1 Comprehensive plan
+[in] In Page 3 containing heading level 3 1.1 Comprehensive plan 4 items heading level 3 1.1 Comprehensive plan
+[next] This attachment is a separate file and is not copied into this packet (PDF, 1 page).
+[next] link Open Comprehensive plan (PDF, 1 page)
+[next] https://oakridge.example.gov/api/agendas/public/7/documents/1/file
+[out] Out of Page 3 containing heading level 3 1.1 Comprehensive plan
+[next] Page 4 containing heading level 3 1.2 Staff report
+[in] In Page 4 containing heading level 3 1.2 Staff report 9 items heading level 3 1.2 Staff report
+[next] Source file: report.docx
+[next] heading level 4 Staff Report
+[next] heading level 5 Background
+[next] The applicant asks for a variance.
+[next] content list
+[in] In content list group (1 of 1)
+[in] In group (1 of 1) 2 items bullet
+[next] Lake Street frontage
+[out] Out of group (1 of 1)
+[next] bullet Lake Street frontage group (1 of 1)
+[out] Out of content list
+[next] content list
+[next] table No selection.
+[in] In table No selection. Fee column 1, row 1
+[next] Amount column 2, row 1
+[next] FeePermit
+[next] Amount$100
+[next] FeeAppeal
+[next] Amount$125
+[next] $125 column 2, row 3
+[out] Out of table
+[next] Site plan showing a setback of 12 feet from Lake Street image
+[out] Out of Page 4 containing heading level 3 1.2 Staff report
+[next] Page 5 containing heading level 3 1.3 Drainage slides
+[in] In Page 5 containing heading level 3 1.3 Drainage slides 5 items heading level 3 1.3 Drainage slides
+[next] Presentation: slides.pptx
+[next] heading level 4 Slide 1: Drainage project
+[next] content list
+[in] In content list group (1 of 1)
+[in] In group (1 of 1) 2 items bullet
+[next] Replace the culvert
+[out] Out of group (1 of 1)
+[next] bullet Replace the culvert group (1 of 1)
+[out] Out of content list
+[next] Photo of the flooded culvert on Oak Road image
+[out] Out of Page 5 containing heading level 3 1.3 Drainage slides
+[next] Page 6 containing heading level 3 1.4 Budget
+[in] In Page 6 containing heading level 3 1.4 Budget 6 items heading level 3 1.4 Budget
+[next] Spreadsheet: budget.xlsx
+[next] heading level 4 Budget
+[next] Annual budget report
+[next] Columns 2 to 8 of 14 table No selection.
+[in] In Columns 2 to 8 of 14 table No selection. Column 1 column 1, row 1
+[next] Column 2 column 2, row 1
+[next] Column 3 column 3, row 1
+[next] Column 4 column 4, row 1
+[next] Column 5 column 5, row 1
+[next] Column 6 column 6, row 1
+[next] Column 7 column 7, row 1
+[next] Column 8 column 8, row 1
+[next] Column 1value-1
+[next] Column 2value-2
+[next] Column 3value-3
+[next] Column 4value-4
+[next] Column 5value-5
+[next] Column 6value-6
+[next] Column 7value-7
+[next] Column 8value-8
+[next] value-8 column 8, row 2
+[out] Out of Columns 2 to 8 of 14 table
+[next] Columns 9 to 14 of 14 table No selection.
+[in] In Columns 9 to 14 of 14 table No selection. Column 1 column 1, row 1
+[next] Column 9 column 2, row 1
+[next] Column 10 column 3, row 1
+[next] Column 11 column 4, row 1
+[next] Column 12 column 5, row 1
+[next] Column 13 column 6, row 1
+[next] Column 14 column 7, row 1
+[next] Column 1value-1
+[next] Column 9value-9
+[next] Column 10value-10
+[next] Column 11value-11
+[next] Column 12value-12
+[next] Column 13value-13
+[next] Column 14value-14
+[next] value-14 column 7, row 2
+[out] Out of Columns 9 to 14 of 14 table
+[next] Columns 9 to 14 of 14 table No selection.
+[out] Out of Page 6 containing heading level 3 1.4 Budget
+[next] Page 7 containing heading level 3 1.5 Fees
+[in] In Page 7 containing heading level 3 1.5 Fees 2 items heading level 3 1.5 Fees
+[next] table No selection.
+[in] In table No selection. Fee column 1, row 1
+[next] Amount column 2, row 1
+[next] FeePermit
+[next] Amount100
+[next] 100 column 2, row 2
+[out] Out of table
+[next] table No selection.
+[out] Out of Page 7 containing heading level 3 1.5 Fees
+[next] Page 8 containing heading level 3 1.6 Note
+[in] In Page 8 containing heading level 3 1.6 Note 2 items heading level 3 1.6 Note
+[next] A short note.
+[out] Out of Page 8 containing heading level 3 1.6 Note
+[next] Page 9 containing heading level 3 1.7 Trail map
+[in] In Page 9 containing heading level 3 1.7 Trail map 2 items heading level 3 1.7 Trail map
+[next] Map of the proposed trail from City Hall to the lake image
+[out] Out of Page 9 containing heading level 3 1.7 Trail map
+[next] Page 9 containing heading level 3 1.7 Trail map
+=== title: window chooser ===
+[open] Safari Untitled window image
+[windows] agenda underscore packet.pdf window 1 window 1 system dialog / web content
+=== rotor lists ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
+[h] heading level 1 City Council Regular Meeting
+[rotor] Window Spots menu
+(rotor menus offered: Window Spots menu)
+[esc] Closing Window Spots menu / heading level 1 City Council Regular Meeting
+--- Item Chooser, typed: heading ---
+[chooser] Item Chooser menu
+[type] City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1
+[adown] Table of Contents heading level 2
+[adown] NEW BUSINESS heading level 3
+[adown] 1. Variance request heading level 2
+[adown] 1.1 Comprehensive plan heading level 3
+[adown] 1.2 Staff report heading level 3
+[adown] Staff Report heading level 4
+[adown] Background heading level 5
+[adown] 1.3 Drainage slides heading level 3
+[adown] Slide 1: Drainage project heading level 4
+[adown] 1.4 Budget heading level 3
+[adown] Budget heading level 4
+[adown] 1.5 Fees heading level 3
+[adown] 1.6 Note heading level 3
+[adown] 1.7 Trail map heading level 3
+[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+--- Item Chooser, typed: link ---
+[chooser] Item Chooser menu
+[type] Exampleville — City Council / Finalized: / 1. Variance request level 1 link / 1. Variance request level 1
+[adown] 1.1 Comprehensive plan [ PDF] level 1
+[adown] 1.2 Staff report [ DOCX] level 1 link
+[adown] 1.3 Drainage slides [ PPTX] level 1
+[adown] 1.4 Budget [ XLSX] level 1
+[adown] 1.5 Fees [ CSV] level 1
+[adown] 1.6 Note [ TEXT] level 1
+[adown] 1.7 Trail map [ PNG] level 1 link
+[adown] Open Comprehensive plan (PDF, 1 page)
+[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+--- Item Chooser, typed: table ---
+[chooser] Item Chooser menu
+[type] Exampleville — City Council / Table of Contents heading level 2 / Table of Contents heading level 2 / Table of Contents heading level 2 / Table of Contents heading level 2
+[adown] Table of Contents
+[adown] table
+[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+--- Item Chooser, typed: image ---
+[chooser] Item Chooser menu
+[type] Exampleville — City Council / Time: / Site plan showing a setback of 12 feet from Lake Street image / Site plan showing a setback of 12 feet from Lake Street image / Site plan showing a setback of 12 feet from Lake Street image
+[adown] Photo of the flooded culvert on Oak Road image
+[adown] Map of the proposed trail from City Hall to the lake image
+[adown] image
+[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+=== jumps: next heading ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
+[h] heading level 1 City Council Regular Meeting
+[h] heading level 2 Table of Contents
+[h] heading level 3 NEW BUSINESS
+[h] heading level 2 1. Variance request
+[h] heading level 3 1.1 Comprehensive plan
+[h] heading level 3 1.2 Staff report
+[h] heading level 4 Staff Report
+[h] heading level 5 Background
+[h] heading level 3 1.3 Drainage slides
+[h] heading level 4 Slide 1: Drainage project
+[h] heading level 3 1.4 Budget
+[h] heading level 4 Budget
+[h] Searching Safari / Safari not responding
+[h] Safari not responding
+=== jumps: next link ===
+[open] Safari Untitled window image / Last heading heading level 4 Budget
+[next] toolbar / web content
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
+[l] 1. Variance request level 1 link
+[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.1 Comprehensive plan [ PDF] level 1 link
+[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.2 Staff report [ DOCX] level 1 link
+[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.3 Drainage slides [ PPTX] level 1 link
+[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.4 Budget [ XLSX] level 1 link
+[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.5 Fees [ CSV] level 1 link
+[l] 1.6 Note [ TEXT] level 1 link / actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space.
+[l] 1.7 Trail map [ PNG] level 1 link
+[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / Open Comprehensive plan (PDF, 1 page) link
+[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space.
+[l] Searching Safari / Safari not responding
+[l] Safari not responding
+=== jumps: next picture ===
+[open] Safari Untitled window image / Last link Open Comprehensive plan (PDF, 1 page) link
+[next] toolbar / web content
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
+[g] Site plan showing a setback of 12 feet from Lake Street image
+[g] Photo of the flooded culvert on Oak Road image
+[g] Searching Safari / Safari not responding
+[g] Safari not responding
+=== table moves ===
+[open] Safari Untitled window image / Last image Photo of the flooded culvert on Oak Road image
+[next] toolbar / web content
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
+--- table 1 ---
+[t] table
+[in] In table No selection. Fee column 1, row 1
+[down] Permit
+[down] Appeal
+[down] Appeal column 1, row 3
+[next] Amount$125
+[moveUp] $100
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] FeePermit
+[down] Appeal
+[down] Appeal column 1, row 3
+[prev] Amount$100
+[prev] FeePermit
+[prev] Amount column 2, row 1
+[moveUp] Amount column 2, row 1
+[out] Out of table
+--- table 2 ---
+[t] Columns 2 to 8 of 14 table
+[in] In Columns 2 to 8 of 14 table No selection. Column 1 column 1, row 1
+[down] value-1
+[down] value-1 column 1, row 2
+[next] Column 2value-2
+[moveUp] Column 2
+[moveUp] Column 2 column 2, row 1
+[next] Column 3 column 3, row 1
+[down] value-1value-3
+[down] value-3 column 3, row 2
+[prev] Column 2value-2
+[prev] Column 1value-1
+[prev] Column 8 column 8, row 1
+[moveUp] Column 8 column 8, row 1
+[out] Out of Columns 2 to 8 of 14 table
+--- table 3 ---
+[t] Columns 9 to 14 of 14 table
+[in] In Columns 9 to 14 of 14 table No selection. Column 1 column 1, row 1
+[down] value-1
+[down] value-1 column 1, row 2
+[next] Column 9value-9
+[moveUp] Column 9
+[moveUp] Column 9 column 2, row 1
+[next] Column 10 column 3, row 1
+[down] value-1value-10
+[down] value-10 column 3, row 2
+[prev] Column 9value-9
+[prev] Column 1value-1
+[prev] Column 14 column 7, row 1
+[moveUp] Column 14 column 7, row 1
+[out] Out of Columns 9 to 14 of 14 table
+--- table 4 ---
+[t] table
+[in] In table No selection. Fee column 1, row 1
+[down] Permit
+[down] Permit column 1, row 2
+[next] Amount100
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] FeePermit
+[down] Permit column 1, row 2
+[prev] Amount column 2, row 1
+[prev] Fee column 1, row 1
+[moveUp] Fee column 1, row 1
+[out] Out of table
+--- table 5 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Chrome
+=== full read-through ===
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 4 Exampleville — City Council
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 9 pages group
+--- from the top ---
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 4 Exampleville — City Council
+[next] heading level 1 City Council Regular Meeting
+[next] Date: 2027-03-01 Time: 6:30 PM Finalized: 2027-02-20
+[next] heading level 3 Table of Contents
+[next] heading level 4 NEW BUSINESS
+[next] link 1. Variance request
+[next] (page 2)
+[next] link 1.1 Comprehensive plan [ PDF]
+[next] (page 3)
+[next] link 1.2 Staff report [ DOCX]
+[next] (page 4)
+[next] link 1.3 Drainage slides [ PPTX]
+[next] (page 5)
+[next] link 1.4 Budget [ XLSX]
+[next] (page 6)
+[next] link 1.5 Fees [ CSV]
+[next] (page 7)
+[next] link 1.6 Note [ TEXT]
+[next] (page 8)
+[next] link 1.7 Trail map [ PNG]
+[next] (page 9)
+[next] Page 1 of 9
+[next] end of Page 1 region
+[next] Page 2 region
+[next] heading level 4 Exampleville — City Council — New Business — AGENDA ITEM 1
+[next] heading level 3 1. Variance request
+[next] Lake Street variance. Presenter: Planner Recommended Motion: Approve. Fiscal Impact: None
+[next] Page 2 of 9
+[next] end of Page 2 region
+[next] Page 3 region
+[next] heading level 3 1.1 Comprehensive plan
+[next] This attachment is a separate file and is not copied into this packet (PDF, 1 page).
+[next] heading level 3 level 2 link Open Comprehensive plan (PDF, 1 page)
+[next] heading level 4 level 3 link https://oakridge.example.gov/api/agendas/public/7/documents/1/file
+[next] Page 3 of 9
+[next] end of Page 3 region
+[next] Page 4 region
+[next] heading level 2 1.2 Staff report
+[next] heading level 3 Source file: report.docx
+[next] heading level 2 Staff Report
+[next] heading level 3 Background
+[next] heading level 2 The applicant asks for a variance. Lake Street frontage (a) First condition (b) Second condition
+[next] bullet
+[next] table 2 columns, 3 rows
+[next] Fee column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 3 Permit column 1 of 2
+[next] $100 column 2 of 2
+[next] row 3 of 3 Appeal column 1 of 2
+[next] $125 column 2 of 2
+[next] end of table
+[next] heading level 3 Page 4 of 9 level 2 Site plan showing a setback of 12 feet from Lake Street image 2 items
+[next] end of Page 4 region
+[next] Page 5 region
+[next] heading level 3 1.3 Drainage slides
+[next] heading level 4 Presentation: slides.pptx
+[next] heading level 3 Slide 1: Drainage project
+[next] list 1 item
+[next] bullet Replace the culvert
+[next] end of list
+[next] Page 5 of 9
+[next] Photo of the flooded culvert on Oak Road image
+[next] end of Page 5 region
+[next] Page 6 region
+[next] heading level 2 1.4 Budget
+[next] heading level 3 Spreadsheet: budget.xlsx
+[next] heading level 2 Budget
+[next] heading level 2 Annual budget report
+[next] heading level 4 Columns 2 to 8 of 14
+[next] table 8 columns, 2 rows
+[next] Column 1 column 1 of 8
+[next] Column 2 column 2 of 8
+[next] Column 3 column 3 of 8
+[next] Column 4 column 4 of 8
+[next] Column 5 column 5 of 8
+[next] Column 6 column 6 of 8
+[next] Column 7 column 7 of 8
+[next] Column 8 column 8 of 8
+[next] row 2 of 2 value-1 column 1 of 8
+[next] value-2 column 2 of 8
+[next] value-3 column 3 of 8
+[next] value-4 column 4 of 8
+[next] value-5 column 5 of 8
+[next] value-6 column 6 of 8
+[next] value-7 column 7 of 8
+[next] value-8 column 8 of 8
+[next] end of table
+[next] heading level 4 Columns 9 to 14 of 14
+[next] table 7 columns, 2 rows
+[next] Column 1 column 1 of 7
+[next] Column 9 column 2 of 7
+[next] Column 10 column 3 of 7
+[next] Column 11 column 4 of 7
+[next] Column 12 column 5 of 7
+[next] Column 13 column 6 of 7
+[next] Column 14 column 7 of 7
+[next] row 2 of 2 value-1 column 1 of 7
+[next] value-9 column 2 of 7
+[next] value-10 column 3 of 7
+[next] value-11 column 4 of 7
+[next] value-12 column 5 of 7
+[next] value-13 column 6 of 7
+[next] value-14 column 7 of 7
+[next] end of table
+[next] heading level 3 Page 6 of 9
+[next] end of Page 6 region
+[next] Page 7 region
+[next] heading level 2 1.5 Fees
+[next] table 2 columns, 2 rows
+[next] Fee column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 2 Permit column 1 of 2
+[next] 100 column 2 of 2
+[next] end of table
+[next] heading level 3 Page 7 of 9
+[next] end of Page 7 region
+[next] Page 8 region
+[next] heading level 2 1.6 Note
+[next] A short note.
+[next] Page 8 of 9
+[next] end of Page 8 region
+[next] Page 9 region
+[next] heading level 3 1.7 Trail map
+[next] heading level 3 Page 9 of 9 level 2 Map of the proposed trail from City Hall to the lake image 2 items
+[next] end of Page 9 region
+[next] end of PDF document containing 9 pages group
+=== title: window chooser ===
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] City Council Regular Meeting — Packet (2027-03-01) - Google Chrome for Testing window 1 window 1 system dialog
+=== rotor lists ===
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 4 Exampleville — City Council
+[rotor] Links menu / On item 1. Variance request
+[adown] 1.1 Comprehensive plan [ PDF]
+[adown] 1.2 Staff report [ DOCX]
+[adown] 1.3 Drainage slides [ PPTX]
+[adown] 1.4 Budget [ XLSX]
+[adown] 1.5 Fees [ CSV]
+[adown] 1.6 Note [ TEXT]
+[adown] 1.7 Trail map [ PNG]
+[adown] Open Comprehensive plan (PDF, 1 page) level 2
+[adown] https://oakridge.example.gov/api/agendas/public/7/documents/1/file level 3
+[aright] Headings menu / On item 1: City Council Regular Meeting
+[adown] 3: Table of Contents
+[adown] 4: NEW BUSINESS
+[adown] 4: Exampleville — City Council — New Business — AGENDA ITEM 1
+[adown] 3: 1. Variance request
+[adown] 3: 1.1 Comprehensive plan
+[adown] 3: Open Comprehensive plan (PDF, 1 page)
+[adown] 4: https://oakridge.example.gov/api/agendas/public/7/documents/1/file
+[adown] 2: 1.2 Staff report
+[adown] 3: Source file: report.docx
+[adown] 2: Staff Report
+[adown] 3: Background
+[adown] 2: The applicant asks for a variance. Lake Street frontage (a) First condition (b) Second condition
+[adown] 3: Page 4 of 9
+[adown] 3: 1.3 Drainage slides
+[adown] 4: Presentation: slides.pptx
+[adown] 3: Slide 1: Drainage project
+[adown] 2: 1.4 Budget
+[adown] 3: Spreadsheet: budget.xlsx
+[adown] 2: Budget
+[adown] 2: Annual budget report
+[adown] 4: Columns 2 to 8 of 14
+[adown] 4: Columns 9 to 14 of 14
+[adown] 3: Page 6 of 9
+[adown] 2: 1.5 Fees
+[adown] 3: Page 7 of 9
+[adown] 2: 1.6 Note
+[adown] 3: 1.7 Trail map
+[adown] 3: Page 9 of 9
+[aright] Form Controls menu / No items in Form Controls menu
+[aright] Tables menu / On item 2 columns, 3 rows
+[adown] 8 columns, 2 rows
+[adown] 7 columns, 2 rows
+[adown] 2 columns, 2 rows
+[aright] Landmarks menu / On item Page 2 region
+[adown] Page 3 region
+[adown] Page 4 region
+[adown] Page 5 region
+[adown] Page 6 region
+[adown] Page 7 region
+[adown] Page 8 region
+[adown] Page 9 region
+[aright] Frames menu
+[aright] Window Spots menu
+[aright] Links menu / On item 1. Variance request
+(rotor menus offered: Links menu, Headings menu, Form Controls menu, Tables menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Links menu / heading level 4 Exampleville — City Council
+=== end ===
+
+##### Chrome, table moves
+=== table moves ===
+[wait] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
+[h] heading level 4 Exampleville — City Council
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 9 pages group
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 4 Exampleville — City Council
+[next] heading level 1 City Council Regular Meeting
+[next] Date: 2027-03-01 Time: 6:30 PM Finalized: 2027-02-20
+[next] heading level 3 Table of Contents
+[next] heading level 4 NEW BUSINESS
+[next] link 1. Variance request
+[next] (page 2)
+[next] link 1.1 Comprehensive plan [ PDF]
+[next] (page 3)
+[next] link 1.2 Staff report [ DOCX]
+[next] (page 4)
+[next] link 1.3 Drainage slides [ PPTX]
+[next] (page 5)
+[next] link 1.4 Budget [ XLSX]
+[next] (page 6)
+[next] link 1.5 Fees [ CSV]
+[next] (page 7)
+[next] link 1.6 Note [ TEXT]
+[next] (page 8)
+[next] link 1.7 Trail map [ PNG]
+[next] (page 9)
+[next] Page 1 of 9
+[next] end of Page 1 region
+[next] Page 2 region
+[next] heading level 4 Exampleville — City Council — New Business — AGENDA ITEM 1
+[next] heading level 3 1. Variance request
+[next] Lake Street variance. Presenter: Planner Recommended Motion: Approve. Fiscal Impact: None
+[next] Page 2 of 9
+[next] end of Page 2 region
+[next] Page 3 region
+[next] heading level 3 1.1 Comprehensive plan
+[next] This attachment is a separate file and is not copied into this packet (PDF, 1 page).
+[next] heading level 3 level 2 link Open Comprehensive plan (PDF, 1 page)
+[next] heading level 4 level 3 link https://oakridge.example.gov/api/agendas/public/7/documents/1/file
+[next] Page 3 of 9
+[next] end of Page 3 region
+[next] Page 4 region
+[next] heading level 2 1.2 Staff report
+[next] heading level 3 Source file: report.docx
+[next] heading level 2 Staff Report
+[next] heading level 3 Background
+[next] heading level 2 The applicant asks for a variance. Lake Street frontage (a) First condition (b) Second condition
+[next] bullet
+[next] table 2 columns, 3 rows
+--- table 1 ---
+[in] In table column 1 of 2Fee row 1 of 3 column 1 of 2
+[down] row 2 of 3 Permit
+[down] row 3 of 3 Appeal
+[down] row 1 of 3 Amount
+[down] row 2 of 3 $100
+[down] row 3 of 3 $125
+[down] end of table
+[prev] row 3 of 3 $125 column 2 of 2
+[prev] Appeal column 1 of 2
+[prev] row 2 of 3 $100 column 2 of 2
+[moveUp] row 1 of 3 Amount
+[moveUp] row 3 of 3 Appeal
+[moveUp] row 2 of 3 Permit
+[moveUp] row 1 of 3 Fee
+[moveUp] table 2 columns, 3 rows
+[next] Fee column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 3 Permit column 1 of 2
+[next] $100 column 2 of 2
+[next] row 3 of 3 Appeal column 1 of 2
+[next] $125 column 2 of 2
+[next] end of table
+[next] heading level 3 Page 4 of 9 level 2 Site plan showing a setback of 12 feet from Lake Street image 2 items
+[next] end of Page 4 region
+[next] Page 5 region
+[next] heading level 3 1.3 Drainage slides
+[next] heading level 4 Presentation: slides.pptx
+[next] heading level 3 Slide 1: Drainage project
+[next] list 1 item
+[next] bullet Replace the culvert
+[next] end of list
+[next] Page 5 of 9
+[next] Photo of the flooded culvert on Oak Road image
+[next] end of Page 5 region
+[next] Page 6 region
+[next] heading level 2 1.4 Budget
+[next] heading level 3 Spreadsheet: budget.xlsx
+[next] heading level 2 Budget
+[next] heading level 2 Annual budget report
+[next] heading level 4 Columns 2 to 8 of 14
+[next] table 8 columns, 2 rows
+--- table 2 ---
+[in] In table column 1 of 8Column 1 row 1 of 2 column 1 of 8
+[down] row 2 of 2 value-1
+[down] row 1 of 2 Column 2
+[down] row 2 of 2 value-2
+[down] row 1 of 2 Column 3
+[down] row 2 of 2 value-3
+[down] row 1 of 2 Column 4
+[down] row 2 of 2 value-4
+[down] row 1 of 2 Column 5
+[down] row 2 of 2 value-5
+[down] row 1 of 2 Column 6
+[down] row 2 of 2 value-6
+[down] row 1 of 2 Column 7
+[down] row 2 of 2 value-7
+[down] row 1 of 2 Column 8
+[down] row 2 of 2 value-8
+[down] end of table
+[prev] row 2 of 2 value-8 column 8 of 8
+[prev] value-7 column 7 of 8
+[prev] value-6 column 6 of 8
+[moveUp] row 1 of 2 Column 6
+[moveUp] row 2 of 2 value-5
+[moveUp] row 1 of 2 Column 5
+[moveUp] row 2 of 2 value-4
+[moveUp] row 1 of 2 Column 4
+[moveUp] row 2 of 2 value-3
+[moveUp] row 1 of 2 Column 3
+[moveUp] row 2 of 2 value-2
+[moveUp] row 1 of 2 Column 2
+[moveUp] row 2 of 2 value-1
+[moveUp] row 1 of 2 Column 1
+[moveUp] table 8 columns, 2 rows
+[next] Column 1 column 1 of 8
+[next] Column 2 column 2 of 8
+[next] Column 3 column 3 of 8
+[next] Column 4 column 4 of 8
+[next] Column 5 column 5 of 8
+[next] Column 6 column 6 of 8
+[next] Column 7 column 7 of 8
+[next] Column 8 column 8 of 8
+[next] row 2 of 2 value-1 column 1 of 8
+[next] value-2 column 2 of 8
+[next] value-3 column 3 of 8
+[next] value-4 column 4 of 8
+[next] value-5 column 5 of 8
+[next] value-6 column 6 of 8
+[next] value-7 column 7 of 8
+[next] value-8 column 8 of 8
+[next] end of table
+[next] heading level 4 Columns 9 to 14 of 14
+[next] table 7 columns, 2 rows
+--- table 3 ---
+[in] In table column 1 of 7Column 1 row 1 of 2 column 1 of 7
+[down] row 2 of 2 value-1
+[down] row 1 of 2 Column 9
+[down] row 2 of 2 value-9
+[down] row 1 of 2 Column 10
+[down] row 2 of 2 value-10
+[down] row 1 of 2 Column 11
+[down] row 2 of 2 value-11
+[down] row 1 of 2 Column 12
+[down] row 2 of 2 value-12
+[down] row 1 of 2 Column 13
+[down] row 2 of 2 value-13
+[down] row 1 of 2 Column 14
+[down] row 2 of 2 value-14
+[down] end of table
+[prev] row 2 of 2 value-14 column 7 of 7
+[prev] value-13 column 6 of 7
+[prev] value-12 column 5 of 7
+[moveUp] row 1 of 2 Column 12
+[moveUp] row 2 of 2 value-11
+[moveUp] row 1 of 2 Column 11
+[moveUp] row 2 of 2 value-10
+[moveUp] row 1 of 2 Column 10
+[moveUp] row 2 of 2 value-9
+[moveUp] row 1 of 2 Column 9
+[moveUp] row 2 of 2 value-1
+[moveUp] row 1 of 2 Column 1
+[moveUp] table 7 columns, 2 rows
+[next] Column 1 column 1 of 7
+[next] Column 9 column 2 of 7
+[next] Column 10 column 3 of 7
+[next] Column 11 column 4 of 7
+[next] Column 12 column 5 of 7
+[next] Column 13 column 6 of 7
+[next] Column 14 column 7 of 7
+[next] row 2 of 2 value-1 column 1 of 7
+[next] value-9 column 2 of 7
+[next] value-10 column 3 of 7
+[next] value-11 column 4 of 7
+[next] value-12 column 5 of 7
+[next] value-13 column 6 of 7
+[next] value-14 column 7 of 7
+[next] end of table
+[next] heading level 3 Page 6 of 9
+[next] end of Page 6 region
+[next] Page 7 region
+[next] heading level 2 1.5 Fees
+[next] table 2 columns, 2 rows
+--- table 4 ---
+[in] In table column 1 of 2Fee row 1 of 2 column 1 of 2
+[down] row 2 of 2 Permit
+[down] row 1 of 2 Amount
+[down] row 2 of 2 100
+[down] end of table
+[prev] row 2 of 2 100 column 2 of 2
+[prev] Permit column 1 of 2
+[prev] row 1 of 2 Amount column 2 of 2
+[moveUp] row 2 of 2 Permit
+[moveUp] row 1 of 2 Fee
+[moveUp] table 2 columns, 2 rows
+[next] Fee column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 2 Permit column 1 of 2
+[next] 100 column 2 of 2
+[next] end of table
+[next] heading level 3 Page 7 of 9
+[next] end of Page 7 region
+[next] Page 8 region
+[next] heading level 2 1.6 Note
+[next] A short note.
+[next] Page 8 of 9
+[next] end of Page 8 region
+[next] Page 9 region
+[next] heading level 3 1.7 Trail map
+[next] heading level 3 Page 9 of 9 level 2 Map of the proposed trail from City Hall to the lake image 2 items
+[next] end of Page 9 region
+[next] end of PDF document containing 9 pages group
+=== end ===

@@ -1,0 +1,346 @@
+##### Preview
+=== full read-through ===
+[open] Preview code underscore book.pdf – Page 1 of 2 window document group has keyboard focus
+[h] heading level 1 Exampleville — Municipal City Code
+[prev] heading level 1 Exampleville — Municipal City Code
+--- from the top ---
+[next] heading level 2 Table of Contents
+[next] level 1 link Chapter 1 — General Provisions
+[next] (page 2)
+[next] level 1 link Sec. 101 — Title
+[next] (page 2)
+[next] level 1 link Sec. 101.1 — Scope
+[next] (page 2)
+[next] level 1 link Sec. 101.1.1 — Limits
+[next] (page 2)
+[next] level 1 link Sec. 102 — Floodplain
+[next] (page 2)
+[next] Page 2 heading level 1 Chapter 1 — General Provisions
+[next] heading level 2 Sec. 101 — Title
+[next] content list 1 item
+[next] 1. General rule.
+[next] content list 2 items
+[next] a. First case. group (1 of 2)
+[next] b. Second case.
+[next] content list 1 item
+[next] (1) Detail. Continuation of the detail. group (1 of 1)
+[next] end of content list sublevel
+[next] end of content list
+[next] table No selection.
+[in] In table No selection. Fee column 1, row 1
+[next] Amount column 2, row 1
+[next] FeePermit
+[next] Amount$100
+[next] $100 column 2, row 2
+[out] Out of table
+[next] heading level 3 Sec. 101.1 — Scope
+[next] Applies citywide.
+[next] heading level 4 Sec. 101.1.1 — Limits
+[next] None.
+[next] heading level 2 Sec. 102 — Floodplain
+[next] The full text of this section is a separate file (PDF, 1 page).
+[next] link Open Sec. 102 — Floodplain (PDF, 1 page)
+[next] https://city.example.gov/api/codification/sections/4/pdf
+=== title: window chooser ===
+[open] Preview code underscore book.pdf – Page 1 of 2 window document group has keyboard focus
+[windows] code underscore book.pdf – Page 1 of 2 window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview code underscore book.pdf – Page 1 of 2 window document group has keyboard focus
+[h] heading level 1 Exampleville — Municipal City Code
+[rotor] Heading menu / On item 1: Exampleville — Municipal City Code
+[adown] 2: Table of Contents
+[adown] 1: Chapter 1 — General Provisions
+[adown] 2: Sec. 101 — Title
+[adown] 3: Sec. 101.1 — Scope
+[adown] 4: Sec. 101.1.1 — Limits
+[adown] 2: Sec. 102 — Floodplain
+[aright] Link menu / On item Chapter 1 — General Provisions
+[adown] Sec. 101 — Title
+[adown] Sec. 101.1 — Scope
+[adown] Sec. 101.1.1 — Limits
+[adown] Sec. 102 — Floodplain
+[adown] Open Sec. 102 — Floodplain (PDF, 1 page)
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 1
+[adown] on page 1
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Content Chooser menu / No items in Content Chooser menu
+[aright] Heading menu / On item 1: Exampleville — Municipal City Code
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu, Content Chooser menu)
+[esc] Closing Heading menu / heading level 1 Exampleville — Municipal City Code
+=== table moves ===
+[open] Preview code underscore book.pdf – Page 1 of 2 window document group has keyboard focus
+--- table 1 ---
+[t] table / Fee cell Fee
+[down] Permit
+[down] Permit column 1, row 2
+[next] Amount$100
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] FeePermit
+[down] Permit column 1, row 2
+[prev] Amount column 2, row 1
+[prev] Fee column 1, row 1
+[moveUp] Fee column 1, row 1
+[out] Out of table
+--- table 2 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Safari
+=== full read-through ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing heading level 1 Exampleville — Municipal City Code
+[in] In Page 1 containing heading level 1 Exampleville — Municipal City Code 12 items heading level 1 Exampleville — Municipal City Code
+[next] heading level 2 Table of Contents
+[next] level 1 link Chapter 1 — General Provisions / actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space.
+[next] (page 2)
+[next] level 1 link Sec. 101 — Title
+[next] (page 2)
+[next] level 1 link Sec. 101.1 — Scope
+[next] (page 2)
+[next] level 1 link Sec. 101.1.1 — Limits
+[next] (page 2)
+[next] level 1 link Sec. 102 — Floodplain
+[next] (page 2)
+[out] Out of Page 1 containing heading level 1 Exampleville — Municipal City Code
+[next] Page 2 containing heading level 1 Chapter 1 — General Provisions
+[in] In Page 2 containing heading level 1 Chapter 1 — General Provisions 12 items heading level 1 Chapter 1 — General Provisions
+[next] heading level 2 Sec. 101 — Title
+[next] content list
+[in] In content list group (1 of 1)
+[in] In group (1 of 1) 2 items 1. General rule.
+[next] content list
+[in] In content list group (1 of 2)
+[in] In text a. First case.
+[next] a.
+[next] First
+[next] case.
+[next] table No selection.
+[in] In table No selection. Fee column 1, row 1
+[next] Amount column 2, row 1
+[next] FeePermit
+[next] Amount$100
+[next] $100 column 2, row 2
+[out] Out of table
+[next] heading level 3 Sec. 101.1 — Scope
+[next] Applies citywide.
+[next] heading level 4 Sec. 101.1.1 — Limits
+[next] None.
+[next] heading level 2 Sec. 102 — Floodplain
+[next] The full text of this section is a separate file (PDF, 1 page).
+[next] link Open Sec. 102 — Floodplain (PDF, 1 page)
+[next] https://city.example.gov/api/codification/sections/4/pdf
+[out] Out of Page 2 containing heading level 1 Chapter 1 — General Provisions
+[next] Page 2 containing heading level 1 Chapter 1 — General Provisions
+=== title: window chooser ===
+[open] Safari Untitled window image
+[windows] code underscore book.pdf window 1 window 1 system dialog / web content
+=== rotor lists ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing heading level 1 Exampleville — Municipal City Code
+[in] In Page 1 containing heading level 1 Exampleville — Municipal City Code 12 items heading level 1 Exampleville — Municipal City Code
+[h] heading level 2 Table of Contents
+[rotor] Window Spots menu
+(rotor menus offered: Window Spots menu)
+[esc] Closing Window Spots menu / heading level 2 Table of Contents
+--- Item Chooser, typed: heading ---
+[chooser] Item Chooser menu
+[type] Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1
+[adown] Table of Contents heading level 2
+[adown] Chapter 1 — General Provisions heading level 1
+[adown] Sec. 101 — Title heading level 2
+[adown] Sec. 101.1 — Scope heading level 3
+[adown] Sec. 101.1.1 — Limits heading level 4
+[adown] Sec. 102 — Floodplain heading level 2
+[esc] Closing Item Chooser menu / heading level 2 Table of Contents
+--- Item Chooser, typed: link ---
+[chooser] Item Chooser menu
+[type] Exampleville — Municipal City Code heading level 1 / Chapter 1 — General Provisions level 1 / Chapter 1 — General Provisions level 1 / Chapter 1 — General Provisions level 1 link
+[adown] Sec. 101 — Title level 1 link
+[adown] Sec. 101.1 — Scope level 1
+[adown] Sec. 101.1.1 — Limits level 1
+[adown] Sec. 102 — Floodplain level 1 link
+[adown] Open Sec. 102 — Floodplain (PDF, 1 page)
+[adown] Open Sec. 102 — Floodplain (PDF, 1 page) link
+[adown] Open Sec. 102 — Floodplain (PDF, 1 page)
+[esc] Closing Item Chooser menu / heading level 2 Table of Contents
+--- Item Chooser, typed: table ---
+[chooser] Item Chooser menu
+[type] Exampleville — Municipal City Code heading level 1 / Table of Contents heading level 2 / Table of Contents heading level 2 / Table of Contents heading level 2 / Table of Contents heading level 2
+[adown] Table of Contents
+[adown] table
+[esc] Closing Item Chooser menu / heading level 2 Table of Contents
+--- Item Chooser, typed: image ---
+[chooser] Item Chooser menu
+[type] Exampleville — Municipal City Code heading level 1 / Sec. 101.1.1 — Limits level 1 / image / image / image
+[adown] image
+[esc] Closing Item Chooser menu / heading level 2 Table of Contents
+(next heading, next link and next picture: not pressed)
+=== table moves ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing heading level 1 Exampleville — Municipal City Code
+[in] In Page 1 containing heading level 1 Exampleville — Municipal City Code 12 items heading level 1 Exampleville — Municipal City Code
+--- table 1 ---
+[t] Searching Safari
+[in] Safari not responding
+(could not go into it)
+--- table 2 ---
+[t] Safari not responding
+[in] Safari not responding
+(could not go into it)
+--- table 3 ---
+[t] Safari not responding / table
+[in] In table No selection. Fee column 1, row 1
+[down] Permit
+[down] Permit column 1, row 2
+[next] Amount$100
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] FeePermit
+[down] Permit column 1, row 2
+[prev] Amount column 2, row 1
+[prev] Fee column 1, row 1
+[moveUp] Fee column 1, row 1
+[out] Out of table
+--- table 4 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Chrome
+=== full read-through ===
+[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window frame has keyboard focus
+[h] heading level 2 Exampleville — Municipal City Code
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 2 pages group
+--- from the top ---
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 2 Exampleville — Municipal City Code
+[next] heading level 3 Table of Contents
+[next] link Chapter 1 — General Provisions
+[next] (page 2)
+[next] link Sec. 101 — Title
+[next] (page 2)
+[next] link Sec. 101.1 — Scope
+[next] (page 2)
+[next] link Sec. 101.1.1 — Limits
+[next] (page 2)
+[next] link Sec. 102 — Floodplain
+[next] (page 2)
+[next] Page 1 of 2
+[next] end of Page 1 region
+[next] Page 2 region
+[next] heading level 2 Chapter 1 — General Provisions
+[next] heading level 3 Sec. 101 — Title
+[next] 1. General rule.
+[next] list 2 items
+[next] a. First case. 1 of 2
+[next] b. Second case. (1) Detail. 2 of 2
+[next] end of list
+[next] Continuation of the detail.
+[next] table 2 columns, 2 rows
+[next] Fee column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 2 Permit column 1 of 2
+[next] $100 column 2 of 2
+[next] end of table
+[next] heading level 4 Sec. 101.1 — Scope
+[next] Applies citywide. Sec. 101.1.1 — Limits None. Sec. 102 — Floodplain The full text of this section is a separate file (PDF, 1 page).
+[next] link Open Sec. 102 — Floodplain (PDF, 1 page)
+[next] link https://city.example.gov/api/codification/sections/4/pdf
+[next] Page 2 of 2
+[next] end of Page 2 region
+[next] end of PDF document containing 2 pages group
+=== title: window chooser ===
+[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] Exampleville — Municipal City Code - Google Chrome for Testing window 1 window 1 system dialog
+=== rotor lists ===
+[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window web content has keyboard focus
+[h] heading level 2 Exampleville — Municipal City Code
+[rotor] Links menu / On item Chapter 1 — General Provisions
+[adown] Sec. 101 — Title
+[adown] Sec. 101.1 — Scope
+[adown] Sec. 101.1.1 — Limits
+[adown] Sec. 102 — Floodplain
+[adown] Open Sec. 102 — Floodplain (PDF, 1 page)
+[adown] https://city.example.gov/api/codification/sections/4/pdf
+[aright] Headings menu / On item 3: Table of Contents
+[adown] 2: Chapter 1 — General Provisions
+[adown] 3: Sec. 101 — Title
+[adown] 4: Sec. 101.1 — Scope
+[aright] Form Controls menu / No items in Form Controls menu
+[aright] Tables menu / On item 2 columns, 2 rows
+[adown] 2 columns, 2 rows
+[aright] Landmarks menu / On item Page 2 region
+[adown] Page 2 region
+[aright] Frames menu
+[aright] Window Spots menu
+[aright] Links menu / On item Chapter 1 — General Provisions
+(rotor menus offered: Links menu, Headings menu, Form Controls menu, Tables menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Links menu / heading level 2 Exampleville — Municipal City Code
+=== end ===
+
+##### Chrome, table moves
+=== table moves ===
+[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window web content has keyboard focus
+[h] heading level 2 Exampleville — Municipal City Code
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 2 pages group
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 2 Exampleville — Municipal City Code
+[next] heading level 3 Table of Contents
+[next] link Chapter 1 — General Provisions
+[next] (page 2)
+[next] link Sec. 101 — Title
+[next] (page 2)
+[next] link Sec. 101.1 — Scope
+[next] (page 2)
+[next] link Sec. 101.1.1 — Limits
+[next] (page 2)
+[next] link Sec. 102 — Floodplain
+[next] (page 2)
+[next] Page 1 of 2
+[next] end of Page 1 region
+[next] Page 2 region
+[next] heading level 2 Chapter 1 — General Provisions
+[next] heading level 3 Sec. 101 — Title
+[next] 1. General rule.
+[next] list 2 items
+[next] a. First case. 1 of 2
+[next] b. Second case. (1) Detail. 2 of 2
+[next] end of list
+[next] Continuation of the detail.
+[next] table 2 columns, 2 rows
+--- table 1 ---
+[in] In table column 1 of 2Fee row 1 of 2 column 1 of 2
+[down] row 2 of 2 Permit
+[down] row 1 of 2 Amount
+[down] row 2 of 2 $100
+[down] end of table
+[prev] row 2 of 2 $100 column 2 of 2
+[prev] Permit column 1 of 2
+[prev] row 1 of 2 Amount column 2 of 2
+[moveUp] row 2 of 2 Permit
+[moveUp] row 1 of 2 Fee
+[moveUp] table 2 columns, 2 rows
+[out] Page 2 region
+[next] end of PDF document containing 2 pages group
+=== end ===

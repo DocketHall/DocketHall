@@ -1,0 +1,425 @@
+##### Preview
+=== full read-through ===
+[open] Preview certificate underscore of underscore occupancy.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Certificate of Occupancy & Completion
+[prev] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[prev] City of Oakridge
+--- from the top ---
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Certificate of Occupancy & Completion
+[next] Permit Number:
+[next] PRM-2026-0001
+[next] This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes.
+[next] Certificate Details table No selection.
+[in] In Certificate Details table No selection.column 1 of 2Property Address
+[next] column 2 of 285487 Pay St
+[next] column 1 of 2Parcel ID slash Owner
+[next] column 2 of 2Not recorded
+[next] column 1 of 2Applicant
+[next] column 2 of 2Alex Applicant
+[next] column 1 of 2Permit Type slash Use
+[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[next] column 1 of 2Contractor
+[next] column 2 of 2None listed
+[next] column 1 of 2Permit Issued
+[next] column 2 of 2Not recorded
+[next] column 1 of 2Certificate Date
+[next] column 2 of 2December 25, 2026
+[next] December 25, 2026 column 2, row 7
+[out] Out of Certificate Details table
+[next] heading level 2 Completed & Passed Inspections
+[next] table No selection.
+[in] In table No selection. Inspection Type column 1, row 1
+[next] Date column 2, row 1
+[next] Inspector column 3, row 1
+[next] Notes column 4, row 1
+[next] Inspection TypeFinal
+[next] DateDecember 25, 2026
+[next] InspectorNot recorded
+[next] NotesPassed
+[next] Passed column 4, row 2
+[out] Out of table
+[next] Authorized Municipal Official: Date:
+[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
+=== title: window chooser ===
+[open] Preview certificate underscore of underscore occupancy.pdf – 1 page window document group has keyboard focus
+[windows] certificate underscore of underscore occupancy.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview certificate underscore of underscore occupancy.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Certificate of Occupancy & Completion
+[rotor] Heading menu / On item 1: Certificate of Occupancy & Completion
+[adown] 2: Completed & Passed Inspections
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: Certificate of Occupancy & Completion
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Certificate of Occupancy & Completion
+=== table moves ===
+[open] Preview certificate underscore of underscore occupancy.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Certificate Details table
+[in] In Certificate Details table No selection.column 1 of 2Property Address
+[down] Parcel ID slash Owner column 1, row 2
+[down] Applicant column 1, row 3
+[down] Permit Type slash Use column 1, row 4
+[down] Contractor column 1, row 5
+[down] Permit Issued column 1, row 6
+[down] Certificate Date column 1, row 7
+[next] column 2 of 2December 25, 2026
+[moveUp] Permit IssuedNot recorded
+[moveUp] ContractorNone listed
+[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
+[moveUp] ApplicantAlex Applicant
+[moveUp] Parcel ID / OwnerNot recorded
+[moveUp] Property Address85487 Pay St
+[moveUp] 85487 Pay St column 2, row 1
+[next] column 1 of 2Parcel ID slash Owner
+[down] Applicant column 1, row 3
+[down] Permit Type slash Use column 1, row 4
+[down] Contractor column 1, row 5
+[down] Permit Issued column 1, row 6
+[down] Certificate Date column 1, row 7
+[prev] column 2 of 2Not recorded
+[prev] column 1 of 2Permit Issued
+[prev] column 2 of 2None listed
+[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
+[moveUp] ApplicantAlex Applicant
+[moveUp] Parcel ID / OwnerNot recorded
+[moveUp] Property Address85487 Pay St
+[moveUp] 85487 Pay St column 2, row 1
+[out] Out of Certificate Details table
+--- table 2 ---
+[t] table No selection.
+[in] In table No selection. Inspection Type column 1, row 1
+[down] Final
+[down] Final column 1, row 2
+[next] DateDecember 25, 2026
+[moveUp] Date
+[moveUp] Date column 2, row 1
+[next] Inspector column 3, row 1
+[down] FinalNot recorded
+[down] Not recorded column 3, row 2
+[prev] DateDecember 25, 2026
+[prev] Inspection TypeFinal
+[prev] Notes column 4, row 1
+[moveUp] Notes column 4, row 1
+[out] Out of table
+--- table 3 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Safari
+=== full read-through ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing City of Oakridge
+[in] In Page 1 containing City of Oakridge 11 items City of Oakridge
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Certificate of Occupancy & Completion
+[next] Permit Number:
+[next] PRM-2026-0001
+[next] This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes.
+[next] Certificate Details table No selection.
+[in] In Certificate Details table No selection.column 1 of 2Property Address
+[next] column 2 of 285487 Pay St
+[next] column 1 of 2Parcel ID slash Owner
+[next] column 2 of 2Not recorded
+[next] column 1 of 2Applicant
+[next] column 2 of 2Alex Applicant
+[next] column 1 of 2Permit Type slash Use
+[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[next] column 1 of 2Contractor
+[next] column 2 of 2None listed
+[next] column 1 of 2Permit Issued
+[next] column 2 of 2Not recorded
+[next] column 1 of 2Certificate Date
+[next] column 2 of 2December 25, 2026
+[next] December 25, 2026 column 2, row 7
+[out] Out of Certificate Details table
+[next] heading level 2 Completed & Passed Inspections
+[next] table No selection.
+[in] In table No selection. Inspection Type column 1, row 1
+[next] Date column 2, row 1
+[next] Inspector column 3, row 1
+[next] Notes column 4, row 1
+[next] Inspection TypeFinal
+[next] DateDecember 25, 2026
+[next] InspectorNot recorded
+[next] NotesPassed
+[next] Passed column 4, row 2
+[out] Out of table
+[next] Authorized Municipal Official: Date:
+[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
+[out] Out of Page 1 containing City of Oakridge
+[next] Page 1 containing City of Oakridge
+=== title: window chooser ===
+[open] Safari Untitled window image
+[windows] certificate underscore of underscore occupancy.pdf window 1 window 1 system dialog / web content
+=== rotor lists ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing City of Oakridge
+[in] In Page 1 containing City of Oakridge 11 items City of Oakridge
+[h] heading level 1 Certificate of Occupancy & Completion
+[rotor] Window Spots menu
+(rotor menus offered: Window Spots menu)
+[esc] Closing Window Spots menu / heading level 1 Certificate of Occupancy & Completion
+--- Item Chooser, typed: heading ---
+[chooser] Item Chooser menu
+[type] Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1
+[adown] Completed & Passed Inspections heading level 2
+[esc] Closing Item Chooser menu / heading level 1 Certificate of Occupancy & Completion
+--- Item Chooser, typed: link ---
+[chooser] Item Chooser menu
+[type] Certificate of Occupancy & Completion heading level 1 / This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes. / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 Certificate of Occupancy & Completion
+--- Item Chooser, typed: table ---
+[chooser] Item Chooser menu
+[type] City of Oakridge / This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes. / table / table / table
+[adown] table
+[esc] Closing Item Chooser menu / heading level 1 Certificate of Occupancy & Completion
+--- Item Chooser, typed: image ---
+[chooser] Item Chooser menu
+[type] City of Oakridge / image / image / image / image
+[adown] image
+[esc] Closing Item Chooser menu / heading level 1 Certificate of Occupancy & Completion
+(next heading, next link and next picture: not pressed)
+=== table moves ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing City of Oakridge
+[in] In Page 1 containing City of Oakridge 11 items City of Oakridge
+--- table 1 ---
+[t] Certificate Details table
+[in] In Certificate Details table No selection.column 1 of 2Property Address
+[down] Parcel ID slash Owner column 1, row 2
+[down] Applicant column 1, row 3
+[down] Permit Type slash Use column 1, row 4
+[down] Contractor column 1, row 5
+[down] Permit Issued column 1, row 6
+[down] Certificate Date column 1, row 7
+[next] column 2 of 2December 25, 2026
+[moveUp] Permit IssuedNot recorded
+[moveUp] ContractorNone listed
+[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
+[moveUp] ApplicantAlex Applicant
+[moveUp] Parcel ID / OwnerNot recorded
+[moveUp] Property Address85487 Pay St
+[moveUp] 85487 Pay St column 2, row 1
+[next] column 1 of 2Parcel ID slash Owner
+[down] Applicant column 1, row 3
+[down] Permit Type slash Use column 1, row 4
+[down] Contractor column 1, row 5
+[down] Permit Issued column 1, row 6
+[down] Certificate Date column 1, row 7
+[prev] column 2 of 2Not recorded
+[prev] column 1 of 2Permit Issued
+[prev] column 2 of 2None listed
+[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
+[moveUp] ApplicantAlex Applicant
+[moveUp] Parcel ID / OwnerNot recorded
+[moveUp] Property Address85487 Pay St
+[moveUp] 85487 Pay St column 2, row 1
+[out] Out of Certificate Details table
+--- table 2 ---
+[t] table
+[in] In table No selection. Inspection Type column 1, row 1
+[down] Final
+[down] Final column 1, row 2
+[next] DateDecember 25, 2026
+[moveUp] Date
+[moveUp] Date column 2, row 1
+[next] Inspector column 3, row 1
+[down] FinalNot recorded
+[down] Not recorded column 3, row 2
+[prev] DateDecember 25, 2026
+[prev] Inspection TypeFinal
+[prev] Notes column 4, row 1
+[moveUp] Notes column 4, row 1
+[out] Out of table
+--- table 3 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Chrome
+=== full read-through ===
+[open] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window web content has keyboard focus
+[h] heading level 3 City of Oakridge
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+--- from the top ---
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 3 City of Oakridge
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 2 Certificate of Occupancy & Completion
+[next] Permit Number: PRM-2026-0001 This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes. Certificate Details
+[next] table 2 columns, 7 rows
+[next] Property Address column 1 of 2
+[next] 85487 Pay St column 2 of 2
+[next] row 2 of 7 Parcel ID slash Owner column 1 of 2
+[next] Not recorded column 2 of 2
+[next] row 3 of 7 Applicant column 1 of 2
+[next] Alex Applicant column 2 of 2
+[next] row 4 of 7 Permit Type slash Use column 1 of 2
+[next] Type A2AE55C8 — Use A2AE55C8 column 2 of 2
+[next] row 5 of 7 Contractor column 1 of 2
+[next] None listed column 2 of 2
+[next] row 6 of 7 Permit Issued column 1 of 2
+[next] Not recorded column 2 of 2
+[next] row 7 of 7 Certificate Date column 1 of 2
+[next] December 25, 2026 column 2 of 2
+[next] end of table
+[next] heading level 3 Completed & Passed Inspections
+[next] table 4 columns, 2 rows
+[next] Inspection Type column 1 of 4
+[next] Date column 2 of 4
+[next] Inspector column 3 of 4
+[next] Notes column 4 of 4
+[next] row 2 of 2 Final column 1 of 4
+[next] December 25, 2026 column 2 of 4
+[next] Not recorded column 3 of 4
+[next] Passed column 4 of 4
+[next] end of table
+[next] Authorized Municipal Official: Date: To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or
+[next] link access@oakridge.example.gov
+[next] .
+[next] Page 1 of 1
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== title: window chooser ===
+[open] Finder desktop Calendar widget
+[wait] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] Certificate of Occupancy — PRM-2026-0001 - Google Chrome for Testing window 1 window 1 system dialog
+=== rotor lists ===
+[open] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
+[h] heading level 3 City of Oakridge
+[rotor] Links menu / On item access@oakridge.example.gov
+[adown] access@oakridge.example.gov
+[aright] Headings menu / On item 2: Certificate of Occupancy & Completion
+[adown] 3: Completed & Passed Inspections
+[aright] Form Controls menu / No items in Form Controls menu
+[aright] Tables menu / On item 2 columns, 7 rows
+[adown] 4 columns, 2 rows
+[aright] Landmarks menu
+[adown] banner
+[adown] Page 1 region
+[aright] Frames menu
+[aright] Window Spots menu
+[aright] Links menu / On item access@oakridge.example.gov
+(rotor menus offered: Links menu, Headings menu, Form Controls menu, Tables menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Links menu / heading level 3 City of Oakridge
+=== end ===
+
+##### Chrome, table moves
+=== table moves ===
+[open] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window web content has keyboard focus
+[h] heading level 3 City of Oakridge
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 3 City of Oakridge
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 2 Certificate of Occupancy & Completion
+[next] Permit Number: PRM-2026-0001 This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes. Certificate Details
+[next] table 2 columns, 7 rows
+--- table 1 ---
+[in] In table column 1 of 2Property Address row 1 of 7 column 1 of 2
+[down] row 2 of 7 Parcel ID slash Owner
+[down] row 3 of 7 Applicant
+[down] row 4 of 7 Permit Type slash Use
+[down] row 5 of 7 Contractor
+[down] row 6 of 7 Permit Issued
+[down] row 7 of 7 Certificate Date
+[down] row 1 of 7 85487 Pay St
+[down] row 2 of 7 Not recorded
+[down] row 3 of 7 Alex Applicant
+[down] row 4 of 7 Type A2AE55C8 — Use A2AE55C8
+[down] row 5 of 7 None listed
+[down] row 6 of 7 Not recorded
+[down] row 7 of 7 December 25, 2026
+[down] end of table
+[prev] row 7 of 7 December 25, 2026 column 2 of 2
+[prev] Certificate Date column 1 of 2
+[prev] row 6 of 7 Not recorded column 2 of 2
+[moveUp] row 5 of 7 None listed
+[moveUp] row 4 of 7 Type A2AE55C8 — Use A2AE55C8
+[moveUp] row 3 of 7 Alex Applicant
+[moveUp] row 2 of 7 Not recorded
+[moveUp] row 1 of 7 85487 Pay St
+[moveUp] row 7 of 7 Certificate Date
+[moveUp] row 6 of 7 Permit Issued
+[moveUp] row 5 of 7 Contractor
+[moveUp] row 4 of 7 Permit Type slash Use
+[moveUp] row 3 of 7 Applicant
+[moveUp] row 2 of 7 Parcel ID slash Owner
+[moveUp] row 1 of 7 Property Address
+[moveUp] table 2 columns, 7 rows
+[next] Property Address column 1 of 2
+[next] 85487 Pay St column 2 of 2
+[next] row 2 of 7 Parcel ID slash Owner column 1 of 2
+[next] Not recorded column 2 of 2
+[next] row 3 of 7 Applicant column 1 of 2
+[next] Alex Applicant column 2 of 2
+[next] row 4 of 7 Permit Type slash Use column 1 of 2
+[next] Type A2AE55C8 — Use A2AE55C8 column 2 of 2
+[next] row 5 of 7 Contractor column 1 of 2
+[next] None listed column 2 of 2
+[next] row 6 of 7 Permit Issued column 1 of 2
+[next] Not recorded column 2 of 2
+[next] row 7 of 7 Certificate Date column 1 of 2
+[next] December 25, 2026 column 2 of 2
+[next] end of table
+[next] heading level 3 Completed & Passed Inspections
+[next] table 4 columns, 2 rows
+--- table 2 ---
+[in] In table column 1 of 4Inspection Type row 1 of 2 column 1 of 4
+[down] row 2 of 2 Final
+[down] row 1 of 2 Date
+[down] row 2 of 2 December 25, 2026
+[down] row 1 of 2 Inspector
+[down] row 2 of 2 Not recorded
+[down] row 1 of 2 Notes
+[down] row 2 of 2 Passed
+[down] end of table
+[prev] row 2 of 2 Passed column 4 of 4
+[prev] Not recorded column 3 of 4
+[prev] December 25, 2026 column 2 of 4
+[moveUp] row 1 of 2 Date
+[moveUp] row 2 of 2 Final
+[moveUp] row 1 of 2 Inspection Type
+[moveUp] table 4 columns, 2 rows
+[next] Inspection Type column 1 of 4
+[next] Date column 2 of 4
+[next] Inspector column 3 of 4
+[next] Notes column 4 of 4
+[next] row 2 of 2 Final column 1 of 4
+[next] December 25, 2026 column 2 of 4
+[next] Not recorded column 3 of 4
+[next] Passed column 4 of 4
+[next] end of table
+[next] Authorized Municipal Official: Date: To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or
+[next] link access@oakridge.example.gov
+[next] .
+[next] Page 1 of 1
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== end ===

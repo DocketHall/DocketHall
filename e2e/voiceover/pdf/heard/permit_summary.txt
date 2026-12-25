@@ -1,0 +1,510 @@
+##### Preview
+=== full read-through ===
+[open] Preview permit underscore summary.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Permit PRM-2026-0001
+[prev] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[prev] City of Oakridge
+--- from the top ---
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Permit PRM-2026-0001
+[next] Status:
+[next] Issued
+[next] Permit Summary table No selection.
+[in] In Permit Summary table No selection.column 1 of 2Permit Type
+[next] column 2 of 2Type A2AE55C8
+[next] column 1 of 2Permit Use
+[next] column 2 of 2Use A2AE55C8
+[next] column 1 of 2Project Name
+[next] column 2 of 2Porch
+[next] column 1 of 2Applicant
+[next] column 2 of 2Alex Applicant
+[next] column 1 of 2Email slash Phone
+[next] column 2 of 2Not given
+[next] column 1 of 2Property Address
+[next] column 2 of 285487 Pay St
+[next] column 1 of 2Building slash Suite
+[next] column 2 of 2None listed
+[next] column 1 of 2Parcel ID slash Owner
+[next] column 2 of 2Not recorded
+[next] column 1 of 2Contractor
+[next] column 2 of 2None listed
+[next] column 1 of 2Estimated Value
+[next] column 2 of 2Not given
+[next] column 1 of 2Fee slash Payment
+[next] column 2 of 2$100.00 (Paid)
+[next] column 1 of 2Submitted
+[next] column 2 of 2December 25, 2026 at 9:04 AM
+[next] column 1 of 2Issued
+[next] column 2 of 2Not issued
+[next] column 1 of 2Closed
+[next] column 2 of 2Not closed
+[next] Not closed column 2, row 14
+[out] Out of Permit Summary table
+[next] heading level 2 Project Description
+[next] A new porch. Built of cedar.
+[next] heading level 2 Workflow Reviews
+[next] content list 1 item
+[next] bullet Staff Review & Approval (Permits): in progress group (1 of 1)
+[next] end of content list
+[next] heading level 2 Inspections
+[next] content list 1 item
+[next] bullet Final (unscheduled): passed group (1 of 1)
+[next] end of content list
+[next] heading level 2 Official Verification
+[next] Permit PRM-2026-0001 (Issued)
+[next] Authorized Official:
+[next] Verify: https://oakridge.example.gov/api/permits/public/verify?code=ce43024b3ce94e2390a070ebeeaaee6e
+[next] QR code to verify this permit online image
+=== title: window chooser ===
+[open] Preview permit underscore summary.pdf – 1 page window document group has keyboard focus
+[windows] permit underscore summary.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview permit underscore summary.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Permit PRM-2026-0001
+[rotor] Heading menu / On item 1: Permit PRM-2026-0001
+[adown] 2: Project Description
+[adown] 2: Workflow Reviews
+[adown] 2: Inspections
+[adown] 2: Official Verification
+[aright] Link menu / No items in Link menu
+[aright] Image menu / On item QR code to verify this permit online
+[adown] QR code to verify this permit online
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: Permit PRM-2026-0001
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Permit PRM-2026-0001
+=== table moves ===
+[open] Preview permit underscore summary.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Permit Summary table
+[in] In Permit Summary table No selection.column 1 of 2Permit Type
+[down] Permit Use column 1, row 2
+[down] Project Name column 1, row 3
+[down] Applicant column 1, row 4
+[down] Email slash Phone column 1, row 5
+[down] Property Address column 1, row 6
+[down] Building slash Suite column 1, row 7
+[down] Parcel ID slash Owner column 1, row 8
+[down] Contractor column 1, row 9
+[down] Estimated Value column 1, row 10
+[down] Fee slash Payment column 1, row 11
+[down] Submitted column 1, row 12
+[down] Issued column 1, row 13
+[down] Closed column 1, row 14
+[next] column 2 of 2Not closed
+[moveUp] IssuedNot issued
+[moveUp] SubmittedDecember 25, 2026 at 9:04 AM
+[moveUp] Fee / Payment$100.00 (Paid)
+[moveUp] Estimated ValueNot given
+[moveUp] ContractorNone listed
+[moveUp] Parcel ID / OwnerNot recorded
+[moveUp] Building / SuiteNone listed
+[moveUp] Property Address85487 Pay St
+[moveUp] Email / PhoneNot given
+[moveUp] ApplicantAlex Applicant
+[moveUp] Project NamePorch
+[moveUp] Permit UseUse A2AE55C8
+[moveUp] Permit TypeType A2AE55C8
+[moveUp] Type A2AE55C8 column 2, row 1
+[next] column 1 of 2Permit Use
+[down] Project Name column 1, row 3
+[down] Applicant column 1, row 4
+[down] Email slash Phone column 1, row 5
+[down] Property Address column 1, row 6
+[down] Building slash Suite column 1, row 7
+[down] Parcel ID slash Owner column 1, row 8
+[down] Contractor column 1, row 9
+[down] Estimated Value column 1, row 10
+[down] Fee slash Payment column 1, row 11
+[down] Submitted column 1, row 12
+[down] Issued column 1, row 13
+[down] Closed column 1, row 14
+[prev] column 2 of 2Not issued
+[prev] column 1 of 2Issued
+[prev] column 2 of 2December 25, 2026 at 9:04 AM
+[moveUp] Fee / Payment$100.00 (Paid)
+[moveUp] Estimated ValueNot given
+[moveUp] ContractorNone listed
+[moveUp] Parcel ID / OwnerNot recorded
+[moveUp] Building / SuiteNone listed
+[moveUp] Property Address85487 Pay St
+[moveUp] Email / PhoneNot given
+[moveUp] ApplicantAlex Applicant
+[moveUp] Project NamePorch
+[moveUp] Permit UseUse A2AE55C8
+[moveUp] Permit TypeType A2AE55C8
+[moveUp] Type A2AE55C8 column 2, row 1
+[out] Out of Permit Summary table
+--- table 2 ---
+[t] Last table Permit Summary table
+(no further table found)
+=== end ===
+
+##### Safari
+=== full read-through ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing City of Oakridge
+[in] In Page 1 containing City of Oakridge 17 items City of Oakridge
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Permit PRM-2026-0001
+[next] Status:
+[next] Issued
+[next] Permit Summary table No selection.
+[in] In Permit Summary table No selection.column 1 of 2Permit Type
+[next] column 2 of 2Type A2AE55C8
+[next] column 1 of 2Permit Use
+[next] column 2 of 2Use A2AE55C8
+[next] column 1 of 2Project Name
+[next] column 2 of 2Porch
+[next] column 1 of 2Applicant
+[next] column 2 of 2Alex Applicant
+[next] column 1 of 2Email slash Phone
+[next] column 2 of 2Not given
+[next] column 1 of 2Property Address
+[next] column 2 of 285487 Pay St
+[next] column 1 of 2Building slash Suite
+[next] column 2 of 2None listed
+[next] column 1 of 2Parcel ID slash Owner
+[next] column 2 of 2Not recorded
+[next] column 1 of 2Contractor
+[next] column 2 of 2None listed
+[next] column 1 of 2Estimated Value
+[next] column 2 of 2Not given
+[next] column 1 of 2Fee slash Payment
+[next] column 2 of 2$100.00 (Paid)
+[next] column 1 of 2Submitted
+[next] column 2 of 2December 25, 2026 at 9:04 AM
+[next] column 1 of 2Issued
+[next] column 2 of 2Not issued
+[next] column 1 of 2Closed
+[next] column 2 of 2Not closed
+[next] Not closed column 2, row 14
+[out] Out of Permit Summary table
+[next] heading level 2 Project Description
+[next] A new porch. Built of cedar.
+[next] heading level 2 Workflow Reviews
+[next] content list
+[in] In content list group (1 of 1)
+[in] In group (1 of 1) 2 items bullet
+[next] Staff Review & Approval (Permits): in progress
+[out] Out of group (1 of 1)
+[next] bullet Staff Review & Approval (Permits): in progress group (1 of 1)
+[out] Out of content list
+[next] heading level 2 Inspections
+[next] content list
+[in] In content list group (1 of 1)
+[in] In group (1 of 1) 2 items bullet
+[next] Final (unscheduled): passed
+[out] Out of group (1 of 1)
+[next] bullet Final (unscheduled): passed group (1 of 1)
+[out] Out of content list
+[next] heading level 2 Official Verification
+[next] Permit PRM-2026-0001 (Issued)
+[next] Authorized Official:
+[next] Verify: https://oakridge.example.gov/api/permits/public/verify?code=ce43024b3ce94e2390a070ebeeaaee6e
+[next] QR code to verify this permit online image
+[out] Out of Page 1 containing City of Oakridge
+[next] Page 1 containing City of Oakridge
+=== title: window chooser ===
+[open] Safari Untitled window image
+[windows] permit underscore summary.pdf window 1 window 1 system dialog / web content
+=== rotor lists ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing City of Oakridge
+[in] In Page 1 containing City of Oakridge 17 items City of Oakridge
+[h] heading level 1 Permit PRM-2026-0001
+[rotor] Window Spots menu
+(rotor menus offered: Window Spots menu)
+[esc] Closing Window Spots menu / heading level 1 Permit PRM-2026-0001
+--- Item Chooser, typed: heading ---
+[chooser] Item Chooser menu
+[type] Permit PRM-2026-0001 heading level 1 / Permit PRM-2026-0001 heading level 1 / Permit PRM-2026-0001 heading level 1 / Permit PRM-2026-0001 heading level 1 / Permit PRM-2026-0001 heading level 1 / Permit PRM-2026-0001 heading level 1 / Permit PRM-2026-0001 heading level 1
+[adown] Project Description heading level 2
+[adown] Workflow Reviews heading level 2
+[adown] Inspections heading level 2
+[adown] Official Verification heading level 2
+[esc] Closing Item Chooser menu / heading level 1 Permit PRM-2026-0001
+--- Item Chooser, typed: link ---
+[chooser] Item Chooser menu
+[type] Permit PRM-2026-0001 heading level 1 / Applicant cell / QR code to verify this permit online image / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 Permit PRM-2026-0001
+--- Item Chooser, typed: table ---
+[chooser] Item Chooser menu
+[type] City of Oakridge / Status: / table / table / table
+[adown] table
+[esc] Closing Item Chooser menu / heading level 1 Permit PRM-2026-0001
+--- Item Chooser, typed: image ---
+[chooser] Item Chooser menu
+[type] City of Oakridge / Estimated Value cell (1 of 2) / Estimated Value cell (1 of 2) / QR code to verify this permit online image / QR code to verify this permit online image
+[adown] image
+[esc] Closing Item Chooser menu / heading level 1 Permit PRM-2026-0001
+(next heading, next link and next picture: not pressed)
+=== table moves ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing City of Oakridge
+[in] In Page 1 containing City of Oakridge 17 items City of Oakridge
+--- table 1 ---
+[t] Permit Summary table
+[in] In Permit Summary table No selection.column 1 of 2Permit Type
+[down] Permit Use column 1, row 2
+[down] Project Name column 1, row 3
+[down] Applicant column 1, row 4
+[down] Email slash Phone column 1, row 5
+[down] Property Address column 1, row 6
+[down] Building slash Suite column 1, row 7
+[down] Parcel ID slash Owner column 1, row 8
+[down] Contractor column 1, row 9
+[down] Estimated Value column 1, row 10
+[down] Fee slash Payment column 1, row 11
+[down] Submitted column 1, row 12
+[down] Issued column 1, row 13
+[down] Closed column 1, row 14
+[next] column 2 of 2Not closed
+[moveUp] IssuedNot issued
+[moveUp] SubmittedDecember 25, 2026 at 9:04 AM
+[moveUp] Fee / Payment$100.00 (Paid)
+[moveUp] Estimated ValueNot given
+[moveUp] ContractorNone listed
+[moveUp] Parcel ID / OwnerNot recorded
+[moveUp] Building / SuiteNone listed
+[moveUp] Property Address85487 Pay St
+[moveUp] Email / PhoneNot given
+[moveUp] ApplicantAlex Applicant
+[moveUp] Project NamePorch
+[moveUp] Permit UseUse A2AE55C8
+[moveUp] Permit TypeType A2AE55C8
+[moveUp] Type A2AE55C8 column 2, row 1
+[next] column 1 of 2Permit Use
+[down] Project Name column 1, row 3
+[down] Applicant column 1, row 4
+[down] Email slash Phone column 1, row 5
+[down] Property Address column 1, row 6
+[down] Building slash Suite column 1, row 7
+[down] Parcel ID slash Owner column 1, row 8
+[down] Contractor column 1, row 9
+[down] Estimated Value column 1, row 10
+[down] Fee slash Payment column 1, row 11
+[down] Submitted column 1, row 12
+[down] Issued column 1, row 13
+[down] Closed column 1, row 14
+[prev] column 2 of 2Not issued
+[prev] column 1 of 2Issued
+[prev] column 2 of 2December 25, 2026 at 9:04 AM
+[moveUp] Fee / Payment$100.00 (Paid)
+[moveUp] Estimated ValueNot given
+[moveUp] ContractorNone listed
+[moveUp] Parcel ID / OwnerNot recorded
+[moveUp] Building / SuiteNone listed
+[moveUp] Property Address85487 Pay St
+[moveUp] Email / PhoneNot given
+[moveUp] ApplicantAlex Applicant
+[moveUp] Project NamePorch
+[moveUp] Permit UseUse A2AE55C8
+[moveUp] Permit TypeType A2AE55C8
+[moveUp] Type A2AE55C8 column 2, row 1
+[out] Out of Permit Summary table
+--- table 2 ---
+[t] Last table Permit Summary table
+(no further table found)
+=== end ===
+
+##### Chrome
+=== full read-through ===
+[open] Google Chrome for Testing permit underscore summary.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 2 City of Oakridge
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+--- from the top ---
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 2 City of Oakridge
+[next] heading level 3 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Permit PRM-2026-0001
+[next] Status: Issued Permit Summary
+[next] table 2 columns, 14 rows
+[next] Permit Type column 1 of 2
+[next] Type A2AE55C8 column 2 of 2
+[next] row 2 of 14 Permit Use column 1 of 2
+[next] Use A2AE55C8 column 2 of 2
+[next] row 3 of 14 Project Name column 1 of 2
+[next] Porch column 2 of 2
+[next] row 4 of 14 Applicant column 1 of 2
+[next] Alex Applicant column 2 of 2
+[next] row 5 of 14 Email slash Phone column 1 of 2
+[next] Not given column 2 of 2
+[next] row 6 of 14 Property Address column 1 of 2
+[next] 85487 Pay St column 2 of 2
+[next] row 7 of 14 Building slash Suite column 1 of 2
+[next] None listed column 2 of 2
+[next] row 8 of 14 Parcel ID slash Owner column 1 of 2
+[next] Not recorded column 2 of 2
+[next] row 9 of 14 Contractor column 1 of 2
+[next] None listed column 2 of 2
+[next] row 10 of 14 Estimated Value column 1 of 2
+[next] Not given column 2 of 2
+[next] row 11 of 14 Fee slash Payment column 1 of 2
+[next] $100.00 (Paid) column 2 of 2
+[next] row 12 of 14 Submitted column 1 of 2
+[next] December 25, 2026 at 9:04 AM column 2 of 2
+[next] row 13 of 14 Issued column 1 of 2
+[next] Not issued column 2 of 2
+[next] row 14 of 14 Closed column 1 of 2
+[next] Not closed column 2 of 2
+[next] end of table
+[next] heading level 2 Project Description
+[next] A new porch. Built of cedar.
+[next] heading level 2 Workflow Reviews
+[next] Staff Review & Approval (Permits): in progress
+[next] bullet
+[next] heading level 2 Inspections
+[next] Final (unscheduled): passed
+[next] bullet
+[next] heading level 3 Official Verification
+[next] Permit PRM-2026-0001 (Issued) Authorized Official: Verify:
+[next] link https://oakridge.example.gov/api/permits/public/verify?code=ce43024b3ce94e2390a070ebeeaaee6e
+[next] Page 1 of 1
+[next] QR code to verify this permit online image
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== title: window chooser ===
+[open] Google Chrome for Testing permit underscore summary.pdf - Google Chrome for Testing window web content has keyboard focus
+[windows] Permit PRM-2026-0001 - Google Chrome for Testing window 1 window 1 system dialog
+=== rotor lists ===
+[open] Google Chrome for Testing permit underscore summary.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 2 City of Oakridge
+[rotor] Links menu / On item https://oakridge.example.gov/api/permits/public/verify?code=ce43024b3ce94e2390a070ebeeaaee6e
+[adown] https://oakridge.example.gov/api/permits/public/verify?code=ce43024b3ce94e2390a070ebeeaaee6e
+[aright] Headings menu / On item 3: 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[adown] 1: Permit PRM-2026-0001
+[adown] 2: Project Description
+[adown] 2: Workflow Reviews
+[adown] 2: Inspections
+[adown] 3: Official Verification
+[aright] Form Controls menu / No items in Form Controls menu
+[aright] Tables menu / On item 2 columns, 14 rows
+[adown] 2 columns, 14 rows
+[aright] Landmarks menu
+[adown] banner
+[adown] Page 1 region
+[aright] Frames menu
+[aright] Window Spots menu
+[aright] Links menu / On item https://oakridge.example.gov/api/permits/public/verify?code=ce43024b3ce94e2390a070ebeeaaee6e
+(rotor menus offered: Links menu, Headings menu, Form Controls menu, Tables menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Links menu / heading level 2 City of Oakridge
+=== end ===
+
+##### Chrome, table moves
+=== table moves ===
+[open] Google Chrome for Testing permit underscore summary.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 2 City of Oakridge
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 2 City of Oakridge
+[next] heading level 3 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Permit PRM-2026-0001
+[next] Status: Issued Permit Summary
+[next] table 2 columns, 14 rows
+--- table 1 ---
+[in] In table column 1 of 2Permit Type row 1 of 14 column 1 of 2
+[down] row 2 of 14 Permit Use
+[down] row 3 of 14 Project Name
+[down] row 4 of 14 Applicant
+[down] row 5 of 14 Email slash Phone
+[down] row 6 of 14 Property Address
+[down] row 7 of 14 Building slash Suite
+[down] row 8 of 14 Parcel ID slash Owner
+[down] row 9 of 14 Contractor
+[down] row 10 of 14 Estimated Value
+[down] row 11 of 14 Fee slash Payment
+[down] row 12 of 14 Submitted
+[down] row 13 of 14 Issued
+[down] row 14 of 14 Closed
+[down] row 1 of 14 Type A2AE55C8
+[down] row 2 of 14 Use A2AE55C8
+[down] row 3 of 14 Porch
+[down] row 4 of 14 Alex Applicant
+[down] row 5 of 14 Not given
+[down] row 6 of 14 85487 Pay St
+[down] row 7 of 14 None listed
+[down] row 8 of 14 Not recorded
+[down] row 9 of 14 None listed
+[down] row 10 of 14 Not given
+[down] row 11 of 14 $100.00 (Paid)
+[down] row 12 of 14 December 25, 2026 at 9:04 AM
+[down] row 13 of 14 Not issued
+[down] row 14 of 14 Not closed
+[down] end of table
+[prev] row 14 of 14 Not closed column 2 of 2
+[prev] Closed column 1 of 2
+[prev] row 13 of 14 Not issued column 2 of 2
+[moveUp] row 12 of 14 December 25, 2026 at 9:04 AM
+[moveUp] row 11 of 14 $100.00 (Paid)
+[moveUp] row 10 of 14 Not given
+[moveUp] row 9 of 14 None listed
+[moveUp] row 8 of 14 Not recorded
+[moveUp] row 7 of 14 None listed
+[moveUp] row 6 of 14 85487 Pay St
+[moveUp] row 5 of 14 Not given
+[moveUp] row 4 of 14 Alex Applicant
+[moveUp] row 3 of 14 Porch
+[moveUp] row 2 of 14 Use A2AE55C8
+[moveUp] row 1 of 14 Type A2AE55C8
+[moveUp] row 14 of 14 Closed
+[moveUp] row 13 of 14 Issued
+[moveUp] row 12 of 14 Submitted
+[moveUp] row 11 of 14 Fee slash Payment
+[moveUp] row 10 of 14 Estimated Value
+[moveUp] row 9 of 14 Contractor
+[moveUp] row 8 of 14 Parcel ID slash Owner
+[moveUp] row 7 of 14 Building slash Suite
+[next] None listed column 2 of 2
+[next] row 8 of 14 Parcel ID slash Owner column 1 of 2
+[next] Not recorded column 2 of 2
+[next] row 9 of 14 Contractor column 1 of 2
+[next] None listed column 2 of 2
+[next] row 10 of 14 Estimated Value column 1 of 2
+[next] Not given column 2 of 2
+[next] row 11 of 14 Fee slash Payment column 1 of 2
+[next] $100.00 (Paid) column 2 of 2
+[next] row 12 of 14 Submitted column 1 of 2
+[next] December 25, 2026 at 9:04 AM column 2 of 2
+[next] row 13 of 14 Issued column 1 of 2
+[next] Not issued column 2 of 2
+[next] row 14 of 14 Closed column 1 of 2
+[next] Not closed column 2 of 2
+[next] end of table
+[next] heading level 2 Project Description
+[next] A new porch. Built of cedar.
+[next] heading level 2 Workflow Reviews
+[next] Staff Review & Approval (Permits): in progress
+[next] bullet
+[next] heading level 2 Inspections
+[next] Final (unscheduled): passed
+[next] bullet
+[next] heading level 3 Official Verification
+[next] Permit PRM-2026-0001 (Issued) Authorized Official: Verify:
+[next] link https://oakridge.example.gov/api/permits/public/verify?code=ce43024b3ce94e2390a070ebeeaaee6e
+[next] Page 1 of 1
+[next] QR code to verify this permit online image
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== end ===

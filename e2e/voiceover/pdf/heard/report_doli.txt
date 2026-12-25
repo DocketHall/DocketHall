@@ -1,0 +1,127 @@
+##### Preview
+=== full read-through ===
+[open] Preview report underscore doli.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 City of Oakridge — Building Inspector Permit & Fee Report
+[prev] heading level 1 City of Oakridge — Building Inspector Permit & Fee Report
+--- from the top ---
+[next] 2026 Annual · Permits: 3 · Total Inspector Fees: $225.00
+[next] table No selection.
+[in] In table No selection. Permit number column 1, row 1
+[next] Permit Type column 2, row 1
+[next] Name column 3, row 1
+[next] Project Address column 4, row 1
+[next] Issued column 5, row 1
+[next] Valuation column 6, row 1
+[next] City Fee column 7, row 1
+[next] City Fee (75 percent ) column 8, row 1
+[next] Plan Ck. column 9, row 1
+[next] Plan Ck. (75 percent ) column 10, row 1
+[next] Surcharge column 11, row 1
+[next] Paid column 12, row 1
+[next] Finaled column 13, row 1
+[next] Permit #PRM-2026-0001
+[next] Permit TypeType A2AE55C8
+[next] NameAlex Applicant
+[next] Project Address85487 Pay St
+[next] Issued12 slash 25 slash 2026
+[next] ValuationN slash A
+[next] City Fee$100.00
+[next] City Fee (75%)$75.00
+[next] Plan Ck.$0.00
+[next] Plan Ck. (75%)$0.00
+[next] Surcharge$1.00
+[next] PaidYes
+[next] FinaledNot finaled
+[next] Permit #PRM-2026-0002
+[next] Permit TypeType 1BB21FAD
+[next] NameAlex Applicant
+[next] Project Address81011 Pay St
+[next] Issued12 slash 25 slash 2026
+[next] ValuationN slash A
+[next] City Fee$100.00
+[next] City Fee (75%)$75.00
+[next] Plan Ck.$0.00
+[next] Plan Ck. (75%)$0.00
+[next] Surcharge$1.00
+[next] PaidNo
+[next] FinaledNot finaled
+[next] Permit #PRM-2026-0004
+[next] Permit TypeType C9B8144E
+[next] NameAlex Applicant
+[next] Project Address63200 Pay St
+[next] Issued12 slash 25 slash 2026
+[next] Valuation$12,000.00
+[next] City Fee$100.00
+[next] City Fee (75%)$75.00
+[next] Plan Ck.$0.00
+[next] Plan Ck. (75%)$0.00
+[next] Surcharge$6.00
+[next] PaidNo
+[next] FinaledNot finaled
+[next] Permit #Total
+[next] Permit Typeempty cell
+[next] Nameempty cell
+[next] Project Addressempty cell
+[next] Issuedempty cell
+[next] Valuation$12,000.00
+[next] City Fee$300.00
+[next] City Fee (75%)$225.00
+[next] Plan Ck.$0.00
+[next] Plan Ck. (75%)$0.00
+[next] Surcharge$8.00
+[next] Paidempty cell
+[next] Finaledempty cell
+[next] empty cell column 13, row 5
+[out] Out of table
+[next] table No selection.
+=== title: window chooser ===
+[open] Preview report underscore doli.pdf – 1 page window document group has keyboard focus
+[windows] report underscore doli.pdf – 1 page window 1 window
+=== rotor lists ===
+[open] Preview report underscore doli.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 City of Oakridge — Building Inspector Permit & Fee Report
+[rotor] Heading menu
+[adown] 1: City of Oakridge — Building Inspector Permit & Fee Report
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 City of Oakridge — Building Inspector Permit & Fee Report
+=== table moves ===
+[open] Preview report underscore doli.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] table
+[in] In table No selection. Permit number column 1, row 1
+[down] PRM-2026-0001
+[down] PRM-2026-0002
+[down] PRM-2026-0004
+[down] Total
+[down] Total column 1, row 5
+[next] Permit Typeempty cell
+[moveUp] PRM-2026-0004Type C9B8144E
+[moveUp] PRM-2026-0002Type 1BB21FAD
+[moveUp] PRM-2026-0001Type A2AE55C8
+[moveUp] Permit Type
+[moveUp] Permit Type column 2, row 1
+[next] Name column 3, row 1
+[down] PRM-2026-0001Alex Applicant
+[down] PRM-2026-0002Alex Applicant
+[down] PRM-2026-0004Alex Applicant
+[down] Totalempty cell
+[down] empty cell column 3, row 5
+[prev] Permit Typeempty cell
+[prev] Permit #Total
+[prev] FinaledNot finaled
+[moveUp] PRM-2026-0002Not finaled
+[moveUp] PRM-2026-0001Not finaled
+[moveUp] Finaled
+[moveUp] Finaled column 13, row 1
+[out] Out of table
+--- table 2 ---
+[t] Last table table
+(no further table found)
+=== end ===
