@@ -200,11 +200,11 @@ shows each file in a phone-sized window, upright, sideways and upright again. Ev
 each time. Planted: a file that asks the reader to turn the phone, a file with a script, and a viewer whose layout
 stays as wide as a sideways screen. No real phone or tablet is turned, and other viewers are not tried.
 
-**Reflow (1.4.10).** The PDF viewers in web browsers do not reflow. `pdf_layout/derive.js` therefore makes a web
+**Reflow (1.4.10).** No PDF viewer's reflow view is tried. `pdf_layout/derive.js` instead makes a web
 page from each file's tags alone, read with PDF.js, much as a reflow view does. The script measures it 320 CSS px
 wide (WCAG's equal of 400% zoom). Words or pictures that are not on it count as lost, unless they are page numbers or
 repeat words in the tags. Only a table with header cells may scroll sideways. Planted: words outside the tags, a
-wide table without header cells, and a picture whose tag gives the wrong place. Then run three new judges as in step 3,
+wide table without header cells, an image outside the tags, and a picture whose tag gives the wrong place. Then run three new judges as in step 3,
 with the same words, on `bundle/batch1` to `batch3` (this `bundle` folder is made again by `check`; their
 instructions are [`pdf_reflow_prompt.md`](pdf_reflow_prompt.md)), and:
 
