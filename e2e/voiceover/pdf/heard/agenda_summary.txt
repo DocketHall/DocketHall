@@ -1,0 +1,206 @@
+##### Preview
+=== full read-through ===
+[open] Preview agenda underscore summary.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[prev] Exampleville — City Council
+--- from the top ---
+[next] heading level 1 City Council Regular Meeting
+[next] Date:
+[next] 2027-03-01
+[next] Time:
+[next] 6:30 PM
+[next] Finalized:
+[next] 2027-02-20
+[next] heading level 2 New Business
+[next] heading level 3 1. Variance request
+[next] Lake Street variance.
+[next] Presenter:
+[next] Planner
+[next] Recommended Motion:
+[next] Approve.
+[next] Fiscal Impact:
+[next] None
+[next] content list 7 items
+[next] bullet 1.1 Comprehensive plan [ PDF] group (1 of 7)
+[next] bullet 1.2 Staff report [ DOCX] group (2 of 7)
+[next] bullet 1.3 Drainage slides [ PPTX] group (3 of 7)
+[next] bullet 1.4 Budget [ XLSX] group (4 of 7)
+[next] bullet 1.5 Fees [ CSV] group (5 of 7)
+[next] bullet 1.6 Note [ TEXT] group (6 of 7)
+[next] bullet 1.7 Trail map [ PNG] group (7 of 7)
+[next] end of content list
+[next] content list
+=== title: window chooser ===
+[open] Preview agenda underscore summary.pdf – 1 page window document group has keyboard focus
+[windows] agenda underscore summary.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview agenda underscore summary.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[rotor] Heading menu / On item 1: City Council Regular Meeting
+[adown] 2: New Business
+[adown] 3: 1. Variance request
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / No items in Table menu
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: City Council Regular Meeting
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 City Council Regular Meeting
+=== table moves ===
+[open] Preview agenda underscore summary.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===
+
+##### Safari
+=== full read-through ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
+[next] heading level 1 City Council Regular Meeting
+[next] Date:
+[next] 2027-03-01
+[next] Time:
+[next] 6:30 PM
+[next] Finalized:
+[next] 2027-02-20
+[next] heading level 2 New Business
+[next] heading level 3 1. Variance request
+[next] Lake Street variance.
+[next] Presenter:
+[next] Planner
+[next] Recommended Motion:
+[next] Approve.
+[next] Fiscal Impact:
+[next] None
+[next] content list
+[in] In content list group (1 of 7)
+[in] In group (1 of 7) 2 items bullet
+[next] 1.1 Comprehensive plan [ PDF]
+[out] Out of group (1 of 7)
+[next] bullet 1.2 Staff report [ DOCX] group (2 of 7)
+[next] bullet 1.3 Drainage slides [ PPTX] group (3 of 7)
+[next] bullet 1.4 Budget [ XLSX] group (4 of 7)
+[next] bullet 1.5 Fees [ CSV] group (5 of 7)
+[next] bullet 1.6 Note [ TEXT] group (6 of 7)
+[next] bullet 1.7 Trail map [ PNG] group (7 of 7)
+[out] Out of content list
+[next] content list
+[out] Out of Page 1 containing Exampleville — City Council
+[next] Page 1 containing Exampleville — City Council
+=== title: window chooser ===
+[open] Safari Untitled window image / web content
+[windows] agenda underscore summary.pdf window 1 window 1 system dialog
+=== rotor lists ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
+[h] heading level 1 City Council Regular Meeting
+[rotor] Window Spots menu
+(rotor menus offered: Window Spots menu)
+[esc] Closing Window Spots menu / heading level 1 City Council Regular Meeting
+--- Item Chooser, typed: heading ---
+[chooser] Item Chooser menu
+[type] City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1
+[adown] New Business heading level 2
+[adown] 1. Variance request heading level 3
+[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+--- Item Chooser, typed: link ---
+[chooser] Item Chooser menu
+[type] Exampleville — City Council / Finalized: / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+--- Item Chooser, typed: table ---
+[chooser] Item Chooser menu
+[type] Exampleville — City Council / Tab Group picker menu button / Tab Group picker menu button / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+--- Item Chooser, typed: image ---
+[chooser] Item Chooser menu
+[type] Exampleville — City Council / Time: / image / image / image
+[adown] image
+[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+=== jumps: next heading ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
+[h] heading level 1 City Council Regular Meeting
+[h] heading level 2 New Business
+[h] heading level 3 1. Variance request
+[h] Last heading heading level 3 1. Variance request
+=== jumps: next link ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
+[l] Link not found
+=== jumps: next picture ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
+[g] image
+[g] Last image image
+=== table moves ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing Exampleville — City Council
+[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===
+
+##### Chrome
+=== full read-through ===
+[open] Google Chrome for Testing agenda underscore summary.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 3 Exampleville — City Council
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+--- from the top ---
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 3 Exampleville — City Council
+[next] heading level 1 City Council Regular Meeting
+[next] Date: 2027-03-01 Time: 6:30 PM Finalized: 2027-02-20
+[next] heading level 2 New Business
+[next] heading level 3 1. Variance request
+[next] heading level 4 Lake Street variance.
+[next] Presenter: Planner
+[next] Recommended Motion: Approve.
+[next] Fiscal Impact: None
+[next] 1.1 Comprehensive plan [ PDF] 1.2 Staff report [ DOCX] 1.3 Drainage slides [ PPTX] 1.4 Budget [ XLSX] 1.5 Fees [ CSV] 1.6 Note [ TEXT] 1.7 Trail map [ PNG]
+[next] bullet bullet bullet bullet bullet bullet bullet
+[next] Page 1 of 1
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== title: window chooser ===
+[open] Google Chrome for Testing agenda underscore summary.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] City Council Regular Meeting — Summary (2027-03-01) - Google Chrome for Testing window 1 window 1 system dialog
+=== rotor lists ===
+[open] Google Chrome for Testing agenda underscore summary.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 3 Exampleville — City Council
+[rotor] Headings menu / On item 1: City Council Regular Meeting
+[adown] 2: New Business
+[adown] 3: 1. Variance request
+[adown] 4: Lake Street variance.
+[aright] Form Controls menu / No items in Form Controls menu
+[aright] Landmarks menu
+[adown] banner
+[adown] Page 1 region
+[aright] Frames menu
+[aright] Window Spots menu
+[aright] Headings menu / On item 1: City Council Regular Meeting
+(rotor menus offered: Headings menu, Form Controls menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Headings menu / heading level 3 Exampleville — City Council
+=== end ===

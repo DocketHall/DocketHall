@@ -1,0 +1,67 @@
+##### Preview
+=== full read-through ===
+[open] Preview tax underscore roll.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Year-End Delinquent Utility Assessment Roll — Pending Certification (2026)
+[prev] City Municipal Utility
+--- from the top ---
+[next] heading level 1 Year-End Delinquent Utility Assessment Roll — Pending Certification (2026)
+[next] Submitted to: County Auditor slash Treasurer · Accounts: 1 · Total Assessment: $900.00
+[next] table No selection.
+[in] In table No selection. Parcel ID column 1, row 1
+[next] Service Address column 2, row 1
+[next] Account number column 3, row 1
+[next] Customer slash Owner column 4, row 1
+[next] Balance column 5, row 1
+[next] Admin Fee column 6, row 1
+[next] Total column 7, row 1
+[next] Parcel IDPAR-1
+[next] Service Address1 Elm St
+[next] Account #A-1
+[next] Customer / OwnerWater Customer
+[next] Balance$900.00
+[next] Admin Fee$0.00
+[next] Total$900.00
+[next] $900.00 column 7, row 2
+[out] Out of table
+[next] I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.
+[next] Signature: Date:
+[next] City Clerk slash Utility Billing Officer
+=== title: window chooser ===
+[open] Preview tax underscore roll.pdf – 1 page window document group has keyboard focus
+[windows] tax underscore roll.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview tax underscore roll.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Year-End Delinquent Utility Assessment Roll — Pending Certification (2026)
+[rotor] Heading menu
+[adown] 1: Year-End Delinquent Utility Assessment Roll — Pending Certification (2026)
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Year-End Delinquent Utility Assessment Roll — Pending Certification (2026)
+=== table moves ===
+[open] Preview tax underscore roll.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] table
+[in] In table No selection. Parcel ID column 1, row 1
+[down] PAR-1
+[down] PAR-1 column 1, row 2
+[next] Service Address1 Elm St
+[moveUp] Service Address
+[moveUp] Service Address column 2, row 1
+[next] Account number column 3, row 1
+[down] PAR-1A-1
+[down] A-1 column 3, row 2
+[prev] Service Address1 Elm St
+[prev] Parcel IDPAR-1
+[prev] Total column 7, row 1
+[moveUp] Total column 7, row 1
+[out] Out of table
+--- table 2 ---
+[t] Last table table
+(no further table found)
+=== end ===

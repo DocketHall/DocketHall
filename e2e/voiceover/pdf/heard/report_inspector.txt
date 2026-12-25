@@ -1,0 +1,107 @@
+##### Preview
+=== full read-through ===
+[open] Preview report underscore inspector.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Active Building Inspection Summary
+[prev] heading level 1 Active Building Inspection Summary
+--- from the top ---
+[next] Inspector: All · Filter: all · Total: 4 (grouped by status & street)
+[next] table No selection.
+[in] In table No selection. Permit number column 1, row 1
+[next] Address column 2, row 1
+[next] Applicant slash Contractor column 3, row 1
+[next] Permit Type column 4, row 1
+[next] Scope column 5, row 1
+[next] Issued column 6, row 1
+[next] Pending Inspections column 7, row 1
+[next] As-Built column 8, row 1
+[next] Staff Note column 9, row 1
+[next] Permit #PRM-2026-0004
+[next] Address63200 Pay St
+[next] Applicant / ContractorAlex Applicant
+[next] Permit TypeType C9B8144E — Use C9B8144E
+[next] ScopeNot given
+[next] Issued2026-12-25
+[next] Pending InspectionsNone
+[next] As-Builtnot required
+[next] Staff NoteNone
+[next] Permit #PRM-2026-0002
+[next] Address81011 Pay St
+[next] Applicant / ContractorAlex Applicant
+[next] Permit TypeType 1BB21FAD — Use 1BB21FAD
+[next] ScopeNot given
+[next] IssuedNot issued
+[next] Pending InspectionsNone
+[next] As-Builtnot required
+[next] Staff NoteNone
+[next] Permit #PRM-2026-0001
+[next] Address85487 Pay St
+[next] Applicant / ContractorAlex Applicant
+[next] Permit TypeType A2AE55C8 — Use A2AE55C8
+[next] ScopeA new porch. Built of cedar.
+[next] IssuedNot issued
+[next] Pending InspectionsNone
+[next] As-Builtnot required
+[next] Staff NoteNone
+[next] Permit #PRM-2026-0003
+[next] Address47380 Pay St
+[next] Applicant / ContractorAlex Applicant
+[next] Permit TypeType C065686E — Use C065686E
+[next] ScopeNot given
+[next] IssuedNot issued
+[next] Pending InspectionsNone
+[next] As-Builtnot required
+[next] Staff NoteNone
+[next] None column 9, row 5
+[out] Out of table
+[next] table No selection.
+=== title: window chooser ===
+[open] Preview report underscore inspector.pdf – 1 page window document group has keyboard focus
+[windows] report underscore inspector.pdf – 1 page window 1 window
+=== rotor lists ===
+[open] Preview report underscore inspector.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Active Building Inspection Summary
+[rotor] Heading menu
+[adown] 1: Active Building Inspection Summary
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Active Building Inspection Summary
+=== table moves ===
+[open] Preview report underscore inspector.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] table
+[in] In table No selection. Permit number column 1, row 1
+[down] PRM-2026-0004
+[down] PRM-2026-0002
+[down] PRM-2026-0001
+[down] PRM-2026-0003
+[down] PRM-2026-0003 column 1, row 5
+[next] Address47380 Pay St
+[moveUp] PRM-2026-000185487 Pay St
+[moveUp] PRM-2026-000281011 Pay St
+[moveUp] PRM-2026-000463200 Pay St
+[moveUp] Address
+[moveUp] Address column 2, row 1
+[next] Applicant slash Contractor column 3, row 1
+[down] PRM-2026-0004Alex Applicant
+[down] PRM-2026-0002Alex Applicant
+[down] PRM-2026-0001Alex Applicant
+[down] PRM-2026-0003Alex Applicant
+[down] Alex Applicant column 3, row 5
+[prev] Address47380 Pay St
+[prev] Permit #PRM-2026-0003
+[prev] Staff NoteNone
+[moveUp] PRM-2026-0002None
+[moveUp] PRM-2026-0004None
+[moveUp] Staff Note
+[moveUp] Staff Note column 9, row 1
+[out] Out of table
+--- table 2 ---
+[t] Last table table
+(no further table found)
+=== end ===
