@@ -50,6 +50,12 @@ def refuse_blank_names(license_number: str | None, business_name: str | None) ->
         raise HTTPException(status_code=400, detail="License number and business name are required")
 
 
+def contractor_update_summary(contractor_id: int, was: str, became: str) -> str:
+    """What the audit log says about a changed registration."""
+    summary = f"Updated contractor #{contractor_id}"
+    return summary if was == became else f"{summary}: status {was} -> {became}"
+
+
 def row_to_contractor(r, today: date) -> dict:
     issues: list[str] = []
     status = r["status"] or "active"

@@ -36,6 +36,7 @@ from .contractors import (
     _CONTRACTOR_COLS,
     attach_contractor_documents,
     check_contractor_compliance,
+    contractor_update_summary,
     refuse_blank_names,
     row_to_contractor,
 )
@@ -230,7 +231,7 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
         ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur["insurance_expires_at"]
         bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur["bond_expires_at"]
         try:
-            row = conn.execute(
+            row = returned_row(conn.execute(
                 "UPDATE contractor_licenses SET "
                 "license_number = COALESCE(%s, license_number), "
                 "business_name = COALESCE(%s, business_name), "
@@ -270,10 +271,10 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
                     body.notes.strip() if body.notes is not None else None,
                     contractor_id,
                 ),
-            ).fetchone()
+            ))
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="Contractor license number already exists") from None
-        record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), f"Updated contractor #{contractor_id}", conn=conn)
+        record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), contractor_update_summary(contractor_id, cur["status"], row["status"]), conn=conn)
     return row_to_contractor(row, city_today())
 
 
