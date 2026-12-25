@@ -23,7 +23,7 @@ export default function RefundFields({ payment }) {
     <div className="field">
       <label htmlFor="pay-modal-reason">Refund Reason (optional)</label>
       <input id="pay-modal-reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Overpayment / Returned check" />
-      <label className="cor-check-line">
+      <label className="check-option gap-above-sm">
         <input type="checkbox" checked={cancelDebt && isFullRefund} disabled={!isFullRefund} onChange={(e) => setCancelDebt(e.target.checked)} />
         Also cancel this bill (nothing more is owed)
       </label>

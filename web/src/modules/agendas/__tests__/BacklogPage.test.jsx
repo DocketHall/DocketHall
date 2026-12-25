@@ -262,6 +262,10 @@ describe('a refused change', () => {
 
 describe('putting an item on an agenda', () => {
   const assign = `${BACKLOG}/1/assign`;
+  const assignTo = (choice) => {
+    fill('Assign Repair the bridge to agenda', choice);
+    fireEvent.click(screen.getByRole('button', { name: 'Add: Assign Repair the bridge to agenda' }));
+  };
   const choices = (title) => within(screen.getByLabelText(`Assign ${title} to agenda`)).getAllByRole('option').map((o) => o.value);
 
   it('offers only agendas that are not finalized, and no copy of a repeating item', async () => {
@@ -272,7 +276,7 @@ describe('putting an item on an agenda', () => {
 
   it('sends nothing when the move is cancelled', async () => {
     await open();
-    fill('Assign Repair the bridge to agenda', 'move:7');
+    assignTo('move:7');
     expect(await screen.findByRole('dialog', { name: 'Add "Repair the bridge" to "June Meeting"?' })).toBeInTheDocument();
     await answer('Cancel');
     expect(apiCalls(mockApi, 'POST', assign)).toHaveLength(0);
@@ -284,7 +288,7 @@ describe('putting an item on an agenda', () => {
     const onAgendasChanged = vi.fn();
     routes[`POST ${assign}`] = () => { items = items.slice(1); return items; };
     await open({ onNavigate, onAgendasChanged });
-    fill('Assign Repair the bridge to agenda', 'move:7');
+    assignTo('move:7');
     await answer('Add');
     await waitFor(() => expect(titles()).toEqual(['Approve minutes', 'Budget hearing']));
     expect(sentBodies(mockApi, 'POST', assign)).toEqual([{ target_agenda_id: 7, copy: false }]);
@@ -296,7 +300,7 @@ describe('putting an item on an agenda', () => {
   it('copies the item and keeps it in the backlog', async () => {
     routes[`POST ${assign}`] = () => items;
     await open();
-    fill('Assign Repair the bridge to agenda', 'copy:7');
+    assignTo('copy:7');
     await answer('Copy');
     expect(await screen.findByText('Copied "Repair the bridge" to agenda')).toBeInTheDocument();
     expect(sentBodies(mockApi, 'POST', assign)).toEqual([{ target_agenda_id: 7, copy: true }]);
@@ -306,7 +310,7 @@ describe('putting an item on an agenda', () => {
   it('shows why the agenda refused the item', async () => {
     routes[`POST ${assign}`] = new Error('This agenda is finalized and cannot be changed. An administrator can reopen it.');
     await open();
-    fill('Assign Repair the bridge to agenda', 'move:7');
+    assignTo('move:7');
     await answer('Add');
     expect(await screen.findByRole('alert')).toHaveTextContent('This agenda is finalized and cannot be changed. An administrator can reopen it.');
     expect(titles()).toContain('Repair the bridge');

@@ -24,7 +24,7 @@ export function hasCategoryHeader(c, canEdit) {
 
 export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
   return (
-    <div className="card com-category-head">
+    <div className="card flush-bottom">
       <div className="between gap-below-sm">
         <h2 className="card-title">{activeCategoryObj.name}</h2>
         {canEdit && (
@@ -41,7 +41,7 @@ export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
         <img
           src={`${activeCategoryObj.image_url}?v=${activeCategoryObj.updated_at || ''}`}
           alt=""
-          className="com-banner"
+          className="com-cover"
         />
       )}
       {activeCategoryObj.description && (

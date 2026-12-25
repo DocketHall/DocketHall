@@ -117,7 +117,7 @@ describe('recording an entry', () => {
     expect(screen.queryByLabelText('Category')).toBeNull();
     type('Description (required)', 'Permit fee');
     type('Amount ($) (required)', '200');
-    type('Method', 'Check');
+    type('Payment Method', 'Check');
     type('Ref / Check #', '77');
     click('+ Add Fee / Entry');
     await message('Ledger entry recorded');

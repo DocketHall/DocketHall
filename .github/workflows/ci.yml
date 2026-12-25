@@ -228,18 +228,33 @@ jobs:
             civicdesk-api:ci
           docker run -d --name web --network ci-net -p 8080:8080 civicdesk-web:ci
           for i in $(seq 1 30); do curl -sf http://localhost:8080/api/health >/dev/null && break; sleep 2; done
-      - name: Install Playwright & run E2E + full A11y suite
+      - name: Install Playwright
+        id: playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install chromium --with-deps
+      # First, on the sample data alone: what the judge has read must not depend on what other tests leave behind.
+      - name: Check every page against WCAG
+        working-directory: e2e
+        env:
+          CIVICDESK_LIVE_URL: http://localhost:8080
+          A11Y_EVIDENCE_DIR: a11y-results  # outside test-results, which each run of Playwright empties
+        run: |
+          jar="$(mktemp)"
+          curl -sSf -o /dev/null -c "$jar" -H 'X-Requested-With: fetch' --json '{"username":"admin","password":"admin"}' "$CIVICDESK_LIVE_URL/api/login"
+          curl -sSf -b "$jar" -H 'X-Requested-With: fetch' -X POST "$CIVICDESK_LIVE_URL/api/backup/seed-demo"
+          docker exec -i db psql -q -v ON_ERROR_STOP=1 -U civicdesk -d civicdesk < a11y/sample.sql
+          npx playwright test --project wcag --workers 4
+      - name: Run the other browser tests
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
         working-directory: e2e
         env:
           CIVICDESK_LIVE_URL: http://localhost:8080
           FAKE_STRIPE_URL: http://localhost:8090
-          A11Y_EVIDENCE_DIR: a11y-results  # outside test-results, which each run of Playwright empties
         run: |
-          npm ci
-          npx playwright install chromium --with-deps
           npx playwright test --project chromium-desktop --project chromium-mobile
           npx playwright test --project tasks --workers 4
-          npx playwright test --project wcag --workers 4
       - name: Report the result for each WCAG criterion
         if: always()
         run: python3 scripts/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts/a11y

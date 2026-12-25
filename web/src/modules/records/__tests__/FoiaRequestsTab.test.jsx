@@ -50,7 +50,7 @@ describe('FoiaRequestsTab', () => {
     expect(screen.getByRole('combobox', { name: 'Status for FOIA request PRR-3' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Edit FOIA request PRR-3' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete FOIA request PRR-3' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Upload Packet')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Upload Packet for /)).not.toBeInTheDocument();
   });
 
   it('saves a status as soon as it is chosen', async () => {
@@ -88,7 +88,7 @@ describe('FoiaRequestsTab', () => {
     vi.mocked(api).mockResolvedValue({ ...REQUEST, fulfillment_filename: 'packet.pdf' });
     render(<Tab />);
     const file = new File(['%PDF-1.7'], 'packet.pdf', { type: 'application/pdf' });
-    fireEvent.change(screen.getByLabelText('Upload Packet'), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText(/^Upload Packet for /), { target: { files: [file] } });
     expect(await screen.findByRole('link', { name: /^packet\.pdf\s*\(opens in new tab\)$/ }))
       .toHaveAttribute('href', '/api/records/requests/3/fulfillment-file');
     const [path, opts] = vi.mocked(api).mock.calls[0];

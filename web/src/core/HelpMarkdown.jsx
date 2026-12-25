@@ -79,11 +79,11 @@ export default function HelpMarkdown({ body, guides, onOpenGuide }) {
       return safe ? <img src={safe} alt={alt || ''} /> : <span>{alt || ''}</span>;
     },
     table: ({ children }) => (
-      <div className="help-table" role="region" aria-label="Guide data" tabIndex={0}><table aria-label="Guide data">{children}</table></div>
+      <div className="scroll-x" role="region" aria-label="Guide data" tabIndex={0}><table aria-label="Guide data">{children}</table></div>
     ),
   };
   return (
-    <div className="help-body">
+    <div className="rich-content column-narrow">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{tidy(body)}</ReactMarkdown>
     </div>
   );

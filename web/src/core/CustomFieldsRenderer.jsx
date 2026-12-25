@@ -82,10 +82,10 @@ export default function CustomFieldsRenderer({
   }
 
   return (
-    <div className="custom-fields">
+    <div className="stack-lg">
       {sections.map((sec, secIdx) => (
         <div key={sec.title} className="form-section" role="group" aria-labelledby={`${uid}-section-${secIdx}`}>
-          <h3 id={`${uid}-section-${secIdx}`} className="form-section-title">{sec.title}</h3>
+          <h3 id={`${uid}-section-${secIdx}`} className="block-title">{sec.title}</h3>
           {sec.items.map((f) => {
             const key = f.key;
             const ftype = f.type || 'text';
@@ -99,7 +99,7 @@ export default function CustomFieldsRenderer({
               const explanation = obj.explanation || '';
               return (
                 <Question key={key} field={f} helpId={helpId}>
-                  <div className="custom-question-choices inline">
+                  <div className="cluster">
                     {['yes', 'no'].map((opt, optIdx) => (
                       <label key={opt} className="check">
                         <input
@@ -134,7 +134,7 @@ export default function CustomFieldsRenderer({
               const opts = Array.isArray(f.options) ? f.options : [];
               return (
                 <Question key={key} field={f} helpId={helpId}>
-                  <div className="custom-question-choices">
+                  <div className="stack-md">
                     {opts.map((opt, optIdx) => (
                       <label key={opt} className="check">
                         <input
@@ -206,7 +206,7 @@ export default function CustomFieldsRenderer({
                                     value={rv[col] || ''}
                                     onChange={(e) => updateCell(rname, col, e.target.value)}
                                     placeholder="—"
-                                    className="cor-matrix-input"
+                                    className="input-xs"
                                   />
                                 </td>
                               ))}

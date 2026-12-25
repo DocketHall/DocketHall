@@ -21,6 +21,7 @@ import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useLoad } from '../../core/useLoad.js';
+import LoadError from '../../core/LoadError.jsx';
 
 const KINDS = { email: 'Email', sms: 'Text message', webhook: 'Webhook' };
 
@@ -64,9 +65,7 @@ export default function UnsentMessagesCard() {
         Failed email, text and webhook messages are retried automatically, then listed as failed. {data.waiting || 0} waiting to be sent.
       </p>
       {loadError ? (
-        <div className="error-msg" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
-        </div>
+        <LoadError message={loadError} onRetry={load} />
       ) : !messages.length ? (
         <div className="empty-state">No messages have failed.</div>
       ) : (

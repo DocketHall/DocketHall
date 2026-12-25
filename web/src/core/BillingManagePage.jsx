@@ -66,7 +66,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   return (
     <section id={`section-${sectionKey}`} className="shrinkable">
       <div className="gap-below">
-        <h1 className="cor-flush">{pageTitle}</h1>
+        <h1 className="flush">{pageTitle}</h1>
         <p className="muted subtitle">
           {pageSubtitle}
         </p>

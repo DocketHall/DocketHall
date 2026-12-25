@@ -26,7 +26,8 @@ import React from 'react';
 export default function SearchForm({ label, resultsId, className = 'icon-row', children }) {
   const show = (e) => {
     e.preventDefault();
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    // Off the box, so that the keyboard goes away, but not nowhere: Tab must go on from here.
+    e.currentTarget.querySelector('button[type=submit]')?.focus({ preventScroll: true });
     if (resultsId) document.getElementById(resultsId)?.scrollIntoView?.({ block: 'start' });
   };
   return (

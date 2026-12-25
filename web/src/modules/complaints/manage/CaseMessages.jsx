@@ -22,7 +22,7 @@ import { formatDate } from '../../../core/api.js';
 export default function CaseMessages({ selected, msgText, setMsgText, msgInternal, setMsgInternal, error, actions }) {
   const { sendingMsg, handleSendMessage } = actions;
   return (
-    <details open={(selected.messages || []).length > 0} className="cmp-section">
+    <details open={(selected.messages || []).length > 0} className="divided">
       <summary className="disclosure gap-below-sm">
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>
@@ -30,15 +30,9 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
       {(selected.messages || []).map((m) => (
         <div
           key={m.id}
-          style={{
-            background: m.is_internal ? 'var(--cd-amber-100)' : 'var(--cd-slate-50)',
-            border: '1px solid var(--cd-slate-200)',
-            borderRadius: 6,
-            padding: '6px 10px',
-            fontSize: '.8125rem',
-          }}
+          className={`${m.is_internal ? 'box-warn' : 'surface'} box-pad small-text`}
         >
-          <div className="cmp-message-head">
+          <div className="head-row">
             <strong>{m.sender_username} {m.is_internal ? '(Internal Note)' : ''}</strong>
             <span className="muted small-text">{formatDate(m.created_at)}</span>
           </div>
@@ -50,17 +44,16 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
         className="stack-md"
       >
         <label className="labelled-field">
-          <span>Write an update</span>
-          <textarea aria-label="Write an update for the complainant or an internal staff note"
+          <span>Write an update for the complainant or an internal staff note</span>
+          <textarea
             rows={2}
-            placeholder="Write an update for the complainant or an internal staff note..."
             data-field="body"
             value={msgText}
             onChange={(e) => setMsgText(e.target.value)}
           />
         </label>
         <div className="cluster-between">
-          <label className="cmp-check">
+          <label className="check-option">
             <input
               type="checkbox"
               className="fit-width"

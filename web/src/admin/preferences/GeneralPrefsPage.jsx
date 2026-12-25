@@ -27,6 +27,7 @@ import IdentityTab from './IdentityTab.jsx';
 import SystemUpdatesCard from './SystemUpdatesCard.jsx';
 import ThemeTab from './ThemeTab.jsx';
 import { useBrandingForm } from './useBrandingForm.js';
+import LoadError from '../../core/LoadError.jsx';
 
 const GENERAL_TABS = ['identity', 'homepage', 'theme'];
 const GENERAL_TABS_WITH_UPDATES = [...GENERAL_TABS, 'updates'];
@@ -49,10 +50,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
       {tab !== 'updates' && (
         <div className="card">
           {loadError && (
-            <div className="error-msg gap-below" role="alert">
-              The current settings could not be loaded, so nothing can be saved yet. {loadError}{' '}
-              <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
-            </div>
+            <LoadError message={`The current settings could not be loaded, so nothing can be saved yet. ${loadError}`} onRetry={loadBranding} />
           )}
           <form data-no-unsaved onSubmit={handleSave}>
             {tab === 'identity' && (

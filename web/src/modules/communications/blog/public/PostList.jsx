@@ -53,7 +53,7 @@ export default function PostList({
   }
   return (
     <>
-      <div className="blog-card-grid">
+      <div className="card-grid">
         {postsPg.pageItems.map((p) => (
           <PostCard key={p.id} p={p} canEdit={canEdit} onEdit={onEdit} onRead={onRead} />
         ))}

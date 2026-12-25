@@ -26,10 +26,10 @@ export function ContactSections({ elected, staff }) {
       {elected.length > 0 && (
         <div>
           <h2 className="panel-title">City Council &amp; Elected Officials</h2>
-          <ul className="card-grid com-plain-list">
+          <ul className="card-grid">
             {elected.map((c) => (
               <li key={c.id} className="surface box-pad">
-                <h3 className="com-item-title">{c.name}</h3>
+                <h3 className="block-title flush-bottom">{c.name}</h3>
                 {c.title_role && <div className="muted small-text">{c.title_role}</div>}
                 {c.email && <div className="small-text gap-above-sm"><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
                 {c.phone && <div className="small-text gap-above-sm"><a href={`tel:${c.phone}`} className="tap-link">{c.phone}</a></div>}
@@ -42,10 +42,10 @@ export function ContactSections({ elected, staff }) {
       {staff.length > 0 && (
         <div>
           <h2 className="panel-title">City Staff &amp; Departments</h2>
-          <ul className="card-grid com-plain-list">
+          <ul className="card-grid">
             {staff.map((c) => (
               <li key={c.id} className="panel box-pad">
-                <h3 className="com-item-title">{c.name}</h3>
+                <h3 className="block-title flush-bottom">{c.name}</h3>
                 {(c.title_role || c.department) && (
                   <div className="muted small-text">
                     {[c.title_role, c.department].filter(Boolean).join(' · ')}
@@ -97,19 +97,14 @@ export function ResourceSection({ resources, categories: resourceCategories, res
           {resources.length === 0 ? (
             <EmptyState>No matching resources in this category.</EmptyState>
           ) : (
-            <ul className="card-grid com-plain-list">
+            <ul className="card-grid">
               {resources.map((r) => (
                 <li
                   key={r.id}
-                  style={{
-                    border: r.is_featured ? '1.5px solid var(--cd-cyan-600)' : '1px solid var(--cd-slate-200)',
-                    borderRadius: 8,
-                    padding: '.8rem',
-                    background: r.is_featured ? 'var(--cd-teal-50)' : 'var(--cd-white)',
-                  }}
+                  className={`${r.is_featured ? 'box-info' : 'panel'} box-pad`}
                 >
                   <div className="between align-top gap-sm">
-                    <h3 className="com-item-title">{r.name}</h3>
+                    <h3 className="block-title flush-bottom">{r.name}</h3>
                     <span className="badge neutral small-text">{r.category}</span>
                   </div>
                   {r.description && (
@@ -138,11 +133,11 @@ export function LocationSection({ locations }) {
       {locations.length > 0 && (
         <div>
           <h2 className="panel-title">City Locations, Parks &amp; Trails</h2>
-          <ul className="card-grid com-plain-list">
+          <ul className="card-grid">
             {locations.map((loc) => (
               <li key={loc.id} className="panel box-pad">
                 <div className="between align-top gap-sm">
-                  <h3 className="com-item-title">{loc.name}</h3>
+                  <h3 className="block-title flush-bottom">{loc.name}</h3>
                   <span className="badge neutral small-text">{loc.category}</span>
                 </div>
                 {loc.description && <p className="muted-small gap-below-sm flush-top">{loc.description}</p>}
@@ -173,11 +168,11 @@ export function BoardSection({ boards }) {
       {boards.length > 0 && (
         <div>
           <h2 className="panel-title">Boards &amp; Commissions</h2>
-          <ul className="card-grid com-plain-list">
+          <ul className="card-grid">
             {boards.map((b) => (
-              <li key={b.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.75rem', background: b.is_vacant ? 'var(--cd-amber-50)' : 'var(--cd-white)' }}>
+              <li key={b.id} className={`${b.is_vacant ? 'box-warn' : 'panel'} box-pad`}>
                 <div className="between gap-sm">
-                  <h3 className="com-item-title">{b.board_name}</h3>
+                  <h3 className="block-title flush-bottom">{b.board_name}</h3>
                   {b.is_vacant && <span className="badge draft">Vacant Seat</span>}
                 </div>
                 {b.seat_name && <div className="muted small-text">{b.seat_name}</div>}
@@ -207,9 +202,9 @@ export function FaqSection({ groups: faqGroups }) {
                   {grp.category}
                 </h3>
                 {grp.items.map((fq) => (
-                  <details key={fq.id} className="com-faq">
+                  <details key={fq.id} className="divided">
                     <summary className="disclosure">{fq.question}</summary>
-                    <p className="com-answer">{fq.answer}</p>
+                    <p className="muted keep-lines gap-around">{fq.answer}</p>
                   </details>
                 ))}
               </div>

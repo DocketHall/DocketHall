@@ -18,6 +18,7 @@
 import React from 'react';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import { ROLE_LABELS, api, formatDate } from '../../core/api.js';
+import SelectThenApply from '../../core/SelectThenApply.jsx';
 import UserActions from './UserActions.jsx';
 import UserGrantsCell from './UserGrantsCell.jsx';
 
@@ -86,18 +87,19 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
           {u.role === 'admin' ? (
             ROLE_LABELS.admin
           ) : (
-            <select
+            <SelectThenApply
               value={u.role}
-              aria-label={`User type for ${u.username}`}
+              label={`User type for ${u.username}`}
+              action="Change"
               className="text-xs"
-              onChange={(e) => changeRole(u, e.target.value)}
+              onApply={(role) => changeRole(u, role)}
             >
               <option value="council_member">Council Member</option>
               <option value="admin_staff">Administrative Staff</option>
               <option value="non_admin_staff">Non-Administrative Staff</option>
               <option value="applicant">Applicant / Citizen</option>
               <option value="read_only">Read-Only</option>
-            </select>
+            </SelectThenApply>
           )}
         </td>
       <UserGrantsCell user={u} permByKey={permByKey} openGrantsModal={openGrantsModal} />

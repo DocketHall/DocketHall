@@ -54,7 +54,7 @@ describe('ComplaintPrefsPage', () => {
     routes['PUT /api/complaints/settings'] = () => reply({});
     render(<ComplaintPrefsPage />);
     fireEvent.change(await screen.findByLabelText('Who Hears Appeals of a Notice'), { target: { value: 'Board of Appeals' } });
-    fireEvent.change(screen.getByLabelText('Days to Ask for a Hearing'), { target: { value: '21' } });
+    fireEvent.change(screen.getByLabelText(/^Days to Ask for a Hearing/), { target: { value: '21' } });
     fireEvent.change(screen.getByLabelText(/^How to Ask for a Hearing/), { target: { value: 'Write to the clerk.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Complaint Settings' }));
     await waitFor(() => expect(sent('PUT /api/complaints/settings')).toHaveLength(1));

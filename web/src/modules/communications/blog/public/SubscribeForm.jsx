@@ -26,12 +26,11 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
     >
       <div className="row inline-row">
         <label className="labelled-field">
-          <span>Enter your email</span>
-          <input aria-label="Enter your email for new blog post alerts"
+          <span>Enter your email for new blog post alerts (required)</span>
+          <input
             type="email"
             autoComplete="email"
             required
-            placeholder="Enter your email for new blog post alerts…"
             value={subEmail}
             onChange={(e) => setSubEmail(e.target.value)}
             className="field-lg"

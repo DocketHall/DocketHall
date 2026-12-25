@@ -21,30 +21,28 @@ import { api, formatDateOnly } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { announce } from '../../../core/announce.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import SelectThenApply from '../../../core/SelectThenApply.jsx';
 
 /** Put the item on an agenda, mark it done or reopen it, or delete it. */
 export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAgendasChanged, onNavigate }) {
   const showToast = useToast();
   return (
     <div className="actions">
-      <select
+      <SelectThenApply
         className="btn sm fit-width"
-        defaultValue=""
-        aria-label={`Assign ${it.title} to agenda`}
+        label={`Assign ${it.title} to agenda`}
+        action="Add"
         data-focus-group="backlog-assign"
-        onChange={async (e) => {
-          const val = e.target.value;
-          if (!val) return;
+        onApply={async (val, select) => {
           const [mode, idStr] = val.split(':');
           const agendaId = Number(idStr);
           const copy = mode === 'copy';
-          const select = e.target;
           const restore = holdFocus(select);
           const agendaTitle = agendas.find((a) => a.id === agendaId)?.title || 'the agenda';
           if (!(await confirmAction({
             message: `${copy ? 'Copy' : 'Add'} "${it.title}" to "${agendaTitle}"?`,
             confirmLabel: copy ? 'Copy' : 'Add',
-          }))) { select.value = ''; return; }
+          }))) return;
           try {
             await api(`/api/agendas/backlog/${it.id}/assign`, {
               method: 'POST',
@@ -59,8 +57,6 @@ export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAge
             restore();
           } catch (err) {
             showToast(err.message, 'error');
-          } finally {
-            select.value = '';
           }
         }}
       >
@@ -85,7 +81,7 @@ export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAge
             )}
           </>
         )}
-      </select>
+      </SelectThenApply>
       <button
         type="button"
         className="btn sm"

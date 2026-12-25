@@ -24,7 +24,7 @@ export default function PdfExportChecklist({ defaultOpen = false }) {
         Before You Export: Clerk Accessible PDF Checklist
       </summary>
       <div className="subtitle">
-        <ul className="cor-checklist-list">
+        <ul className="indented-list">
           <li><strong>Word / Google Docs / InDesign:</strong> Use built-in Heading styles (Heading 1 → 2 → 3), real lists, and real tables with header rows (never layout tables or screenshots of tables).</li>
           <li><strong>Alt text:</strong> Add descriptive alt text to logos, seals, maps, charts, and photos.</li>
           <li><strong>Metadata:</strong> Set Document Title and Language (e.g., <code>en-US</code>) before exporting.</li>

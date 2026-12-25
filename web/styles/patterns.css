@@ -143,3 +143,8 @@ button.item:hover { border-color: var(--ui-link); }
 .scroll-y { max-height: 320px; overflow-y: auto; }
 .indent-rule { padding-left: 1rem; border-left: 2px solid var(--ui-line); }
 .check-option > input { flex-shrink: 0; }
+
+/* The same boxes when they are a list or links. */
+ul.card-grid { margin: 0; padding: 0; list-style: none; }
+a.item { text-decoration: none; }
+a.item:hover { border-color: var(--ui-link); }

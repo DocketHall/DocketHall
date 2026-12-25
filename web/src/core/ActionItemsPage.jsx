@@ -37,6 +37,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
   const [search, setSearch] = useState('');
   const [busyKey, setBusyKey] = useState('');
   const headingRef = useRef(null);
+  const searchRef = useRef(/** @type {HTMLInputElement | null} */ (null));
 
   const loadPending = useCallback(async () => {
     if (!me) {
@@ -178,14 +179,15 @@ export default function ActionItemsPage({ me, onNavigate }) {
         >
           <div className="between gap-lg">
             <input
+              ref={searchRef}
               type="search"
               aria-label="Filter action items"
               placeholder="Search action items…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="cor-search-input"
+              className="field-lg"
             />
-            <div className="actions cor-tight-actions">
+            <div className="actions">
               {[
                 { id: 'all', label: 'All Severities' },
                 { id: 'urgent', label: `Urgent (${urgentCount})` },
@@ -204,7 +206,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           </div>
 
           {categories.length > 1 && (
-            <div className="actions cor-tight-actions">
+            <div className="actions">
               <button
                 type="button"
                 className={`category-chip${categoryFilter === 'all' ? ' active' : ''}`} aria-pressed={categoryFilter === 'all'}
@@ -243,6 +245,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 setCategoryFilter('all');
                 setSeverityFilter('all');
                 setSearch('');
+                searchRef.current?.focus();  // the button is about to go
               }}
             >
               Clear Filters
@@ -287,7 +290,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 )}
               </div>
 
-              <div className="cor-task-title">{readableDates(it.title)}</div>
+              <h2 className="plain-heading item-title">{readableDates(it.title)}</h2>
               {it.detail && (
                 <div className="muted gap-between">
                   {readableDates(it.detail)}

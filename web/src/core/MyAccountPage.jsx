@@ -32,6 +32,7 @@ import { isInstalled, switchedOnParts } from './myAccount/accountParts.js';
 import { unpaidItemsOf } from './myAccount/unpaidItems.js';
 import { useAccountActions } from './myAccount/useAccountActions.js';
 import { useAccountSummary } from './myAccount/useAccountSummary.js';
+import LoadError from './LoadError.jsx';
 
 const SHARED_TITLES = { bills: 'Bills & Citations', forms: 'Forms & Alerts' };
 
@@ -68,9 +69,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     return (
       <div className="card">
         <h1>My Account</h1>
-        <div className="error-msg" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
-        </div>
+        <LoadError message={loadError} onRetry={load} />
       </div>
     );
   }
@@ -81,9 +80,9 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const page = parts.find((part) => part.page?.id === tab)?.page;
   if (page) {
     return (
-      <div className="cor-one-column gap-lg">
+      <div className="single-column">
         <div>
-          <h1 className="cor-flush">{page.title}</h1>
+          <h1 className="flush">{page.title}</h1>
           <p className="muted subtitle">{page.text}</p>
         </div>
         <page.Page userEmail={user.email || ''} />
@@ -94,15 +93,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   return (
     <div>
       {loadError && (
-        <div className="error-msg" role="alert">
-          {loadError} This page may be out of date. <button type="button" className="btn sm" onClick={load}>Try again</button>
-        </div>
+        <LoadError message={`${loadError} This page may be out of date.`} onRetry={load} />
       )}
       {data.unavailable?.length > 0 && (
-        <div className="error-msg" role="alert">
-          These could not be loaded, so what you see here may be incomplete: {data.unavailable.join(', ')}.{' '}
-          <button type="button" className="btn sm" onClick={load}>Try again</button>
-        </div>
+        <LoadError message={`These could not be loaded, so what you see here may be incomplete: ${data.unavailable.join(', ')}.`} onRetry={load} />
       )}
       <AccountHeader
         user={user}
@@ -135,7 +129,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       <AccountTabs tab={tab} setTab={setTab} parts={parts} data={data} />
 
-      <div {...tabPanelAttrs('account', tab)} className="cor-one-column">
+      <div {...tabPanelAttrs('account', tab)} className="single-column">
         <AccountSections tab={tab} user={user} data={data} parts={parts} onNavigate={onNavigate} />
       </div>
     </div>

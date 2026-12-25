@@ -41,7 +41,7 @@ def complaint_items(cur: Cursor, can_view_private_complaints: bool) -> list[dict
         cname = row["complainant_name"]
         is_anon = row["is_anonymous"]
         created_at = row["created_at"]
-        title = f"{cnum} · {addr}" if (addr or "").strip() else cnum
+        title = f"{cnum} · {addr}" if (addr or "").strip() else f"Complaint {cnum}"
         who = ((cname or "").strip() or "a resident") if (can_view_private_complaints and not is_anon) else "a resident"
         items.append({
             "key": f"complaint-{cid}",

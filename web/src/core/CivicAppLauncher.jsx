@@ -125,10 +125,10 @@ export default function CivicAppLauncher({
           id={panelId}
           role="dialog"
           aria-label="City services and apps"
-          className="civic-launcher-popover"
+          className="popover"
         >
-          <div className="civic-launcher-section-label">City Services</div>
-          <div className="civic-launcher-grid">
+          <div className="kicker">City Services</div>
+          <div className="card-grid">
             {apps.map((item) => {
               const isCurrent = activeId && item.id === activeId;
               const href = item.href || `/${item.id === 'home' ? '' : item.id}`;
@@ -136,7 +136,7 @@ export default function CivicAppLauncher({
                 <a
                   key={item.id}
                   href={href}
-                  className="civic-launcher-tile"
+                  className="menu-item"
                   aria-current={isCurrent ? 'page' : undefined}
                   onClick={(e) => {
                     if (onSelectApp && item.id && !item.external) {
@@ -157,14 +157,13 @@ export default function CivicAppLauncher({
 
           {workspaceLinks.length > 0 && (
             <>
-              <hr className="civic-launcher-divider" />
-              <div className="civic-launcher-section-label">My Workspace</div>
-              <div className="civic-launcher-grid">
+              <div className="kicker divided">My Workspace</div>
+              <div className="card-grid">
                 {workspaceLinks.map((item) => (
                   <a
                     key={item.href}
                     href={item.href}
-                    className="civic-launcher-tile"
+                    className="menu-item"
                     onClick={() => setOpen(false)}
                   >
                     <ServiceIcon id={item.id} size={20} badge />
@@ -177,8 +176,7 @@ export default function CivicAppLauncher({
 
           {ecosystemLinks.length > 0 && (
             <>
-              <hr className="civic-launcher-divider" />
-              <div className="civic-launcher-section-label">City Links</div>
+              <div className="kicker divided">City Links</div>
               <div className="stack-sm">
                 {ecosystemLinks.map((lnk) => (
                   <a
@@ -186,7 +184,7 @@ export default function CivicAppLauncher({
                     href={lnk.href}
                     target="_blank"
                     rel="noreferrer"
-                    className="account-menu-item"
+                    className="menu-item"
                     onClick={() => setOpen(false)}
                   >
                     <span>{lnk.label}</span>

@@ -37,7 +37,7 @@ export default function AlbumCard({ alb, selectedAlbumId, setSelectedAlbumId, ed
         />
       )}
       <div className="between">
-        <strong>{alb.title}</strong>
+        <h2 className="plain-heading">{alb.title}</h2>
         <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
       </div>
       {alb.description && <div className="muted small-text">{alb.description}</div>}

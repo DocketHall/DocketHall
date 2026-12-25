@@ -29,8 +29,6 @@
 @import './styles/layout-chrome.css';
 @import './styles/components-pages.css';
 @import './styles/components-records.css';
-@import './styles/components-permit-workspace.css';
-@import './styles/components-permit-catalog.css';
 @import './styles/components-reports.css';
 @import './styles/patterns.css';
 @import './styles/shared-ui.css';
@@ -40,6 +38,5 @@
 @import './styles/area-communications.css';
 @import './styles/area-core.css';
 @import './styles/area-permits.css';
-@import './styles/area-complaints.css';
 @import './styles/area-home.css';
 @import './styles/area-services.css';

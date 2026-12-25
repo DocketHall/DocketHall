@@ -43,7 +43,7 @@ export default function QueueView({ vm }) {
             </button>
           ))}
         </div>
-        <label className="labelled-field prm-route-filter">
+        <label className="labelled-field narrow">
           <span>Search permit or address</span>
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>

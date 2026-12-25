@@ -5,7 +5,7 @@ import path from 'node:path';
 import { voiceOver } from '@guidepup/guidepup';
 import { applicationIdMap } from '@guidepup/playwright/lib/applicationIdMap.js';
 import { navigateVoiceOverToWebContent } from '@guidepup/playwright/lib/navigateVoiceOverToWebContent.js';
-import { test as base } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { Speech } from './speech.js';
 
 /**
@@ -25,6 +25,12 @@ function removeLeftSettings() {
 createRequire(import.meta.url)('@guidepup/guidepup/lib/constants.js').DEFAULT_TIMEOUT = 45_000;
 
 const STARTS = 2;
+
+/** How a test tells save-results.js something. */
+export const note = (type, value) => ({ type, description: JSON.stringify(value) });
+
+/** For a test's details: the WCAG criteria it gives evidence for. */
+export const evidenceFor = (...criteria) => ({ annotation: note('criteria', criteria) });
 
 /**
  * Playwright's test with `voiceOver`, which presses its keys, and `speech`, which hears it.
@@ -57,12 +63,21 @@ export const test = base.extend({
     await testInfo.attach('speech.json', { body: JSON.stringify(screenReader.raw.slice(from), null, 1), contentType: 'application/json' });
   }, { auto: true }],
 
-  voiceOver: async ({ speech, page, browserName }, use) => {
+  voiceOver: async ({ speech, page, browser, browserName }, use, testInfo) => {
     // Finish hearing the page itself, so that the next thing said is about what the test does.
     voiceOver.navigateToWebContent = (options = {}) => speech.during(() => navigateVoiceOverToWebContent({
       voiceOver, page, applicationId: applicationIdMap[browserName], ...options,
     }));
+    testInfo.annotations.push(note('browser', `${browserName === 'webkit' ? 'WebKit' : browserName} ${browser.version()}`));
     await use(voiceOver);
+  },
+
+  /** Save these problems for the report, and fail the test without stopping it. */
+  report: async ({}, use, testInfo) => {
+    await use((problems) => {
+      testInfo.annotations.push(...problems.map((problem) => note('problem', problem)));
+      expect.soft(problems).toEqual([]);
+    });
   },
 });
 

@@ -22,6 +22,7 @@ import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
+import LoadError from '../../core/LoadError.jsx';
 
 export default function ModulesPage({ onModulesChanged }) {
   const [modules, setModules] = useState([]);
@@ -146,9 +147,7 @@ export default function ModulesPage({ onModulesChanged }) {
       <h1>Manage Modules</h1>
       <FormError error={saveError} />
       {loadError && (
-        <div className="error-msg gap-below" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={reload}>Try again</button>
-        </div>
+        <LoadError message={loadError} onRetry={reload} />
       )}
 
       {presets.length > 0 && (
@@ -164,7 +163,7 @@ export default function ModulesPage({ onModulesChanged }) {
                 className="panel box-pad stack-md"
               >
                 <div>
-                  <div className="strong">{p.label}</div>
+                  <h3 className="plain-heading">{p.label}</h3>
                   <div className="muted small-text">{p.description}</div>
                   <div className="muted small-text gap-above">
                     {p.enabled_modules.length} modules active
@@ -224,7 +223,7 @@ export default function ModulesPage({ onModulesChanged }) {
                           type="button"
                           className="btn sm"
                           aria-expanded={isOpen}
-                          aria-label={`${isOpen ? 'Hide' : 'Configure'} ${m.name} capabilities (${onCount} of ${feats.length} on)`}
+                          aria-label={`${isOpen ? 'Hide' : 'Configure'} (${onCount}/${feats.length}): ${m.name} capabilities, ${onCount} of ${feats.length} on`}
                           onClick={() => setExpanded(prev => ({ ...prev, [m.id]: !prev[m.id] }))}
                         >
                           {isOpen ? 'Hide' : 'Configure'} ({onCount}/{feats.length})
@@ -264,7 +263,6 @@ export default function ModulesPage({ onModulesChanged }) {
                             >
                               <input
                                 type="checkbox"
-                                aria-label={f.label}
                                 checked={!!f.enabled}
                                 disabled={busyIds.has(`${m.id}:${f.key}`)}
                                 onChange={() => handleFeatureToggle(m, f)}

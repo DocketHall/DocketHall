@@ -28,6 +28,7 @@ import { useNoticeEditing } from './manage/useNoticeEditing.js';
 import NoticeForm from './manage/NoticeForm.jsx';
 import PostsCard from './manage/PostsCard.jsx';
 import NoticeResponses from './manage/NoticeResponses.jsx';
+import { guardNavigation } from '../../../core/unsavedChanges.js';
 
 export default function NoticesManagePage({ me = null, initialTab = '', initialNoticeId = null }) {
   const state = useNoticesState({ me, initialTab });
@@ -79,7 +80,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
         <h1 className="flush">News, Notices, Bids &amp; Jobs</h1>
         <div className="actions">
           {tab !== 'create' && (
-            <button type="button" className="btn primary" onClick={() => { if (editingId) stopEditing(); setTab('create'); }}>
+            <button type="button" className="btn primary" onClick={() => guardNavigation(() => { if (editingId) stopEditing(); setTab('create'); })}>
               + Create Post
             </button>
           )}

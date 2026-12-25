@@ -22,6 +22,7 @@ import { loadKnownContact } from '../../core/contactPrefill.js';
 import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import ApplicantFields from './apply/ApplicantFields.jsx';
 import ApplicationSummary from './apply/ApplicationSummary.jsx';
 import ApplicationSection from './apply/ApplicationSection.jsx';
@@ -152,7 +153,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             <ApplicationSection section="certification" title="Certification">
               <label className="check">
                 <input type="checkbox" name="accepted_terms" required checked={form.acceptedTerms} onChange={(e) => form.setAcceptedTerms(e.target.checked)} />
-                <span>{certification(forSomeoneElse)}</span>
+                <span>{certification(forSomeoneElse)}<RequiredMark /></span>
               </label>
             </ApplicationSection>
 

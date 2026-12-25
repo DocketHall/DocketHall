@@ -546,7 +546,8 @@ describe('email notifications', () => {
     await show();
     fireEvent.click(screen.getByRole('tab', { name: 'Email Notifications' }));
     expect(await screen.findByRole('group', { name: 'New Permit Application Submitted' })).toBeInTheDocument();
-    expect(screen.getAllByRole('group').map((g) => within(g).getAllByRole('checkbox').length)).toEqual([2, 2, 2, 2]);
+    const events = screen.getAllByRole('group').filter((g) => !g.matches('[role=group] [role=group]'));
+    expect(events.map((g) => within(g).getAllByRole('checkbox').length)).toEqual([2, 2, 2, 2]);
   });
 });
 

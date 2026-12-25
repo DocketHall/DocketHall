@@ -60,10 +60,10 @@ export default function MyComplaintsPage({ onNavigate }) {
             {items.map((c) => (
               <div
                 key={c.id}
-                className="cmp-record"
+                className="panel box-pad stack-md"
               >
                 <div className="between">
-                  <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
+                  <h2 className="plain-heading">{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</h2>
                   <ComplaintStatusBadge status={c.status} />
                 </div>
                 <div className="muted small-text">
@@ -71,20 +71,20 @@ export default function MyComplaintsPage({ onNavigate }) {
                 </div>
                 <div>{c.conduct_description}</div>
                 {c.investigation_report && (
-                  <div className="cmp-note small-text">
+                  <div className="surface box-pad small-text">
                     <strong>Investigation Report:</strong> {c.investigation_report}
                   </div>
                 )}
                 {c.final_resolution && (
-                  <div className="cmp-note cmp-note-success small-text">
+                  <div className="box-success box-pad small-text">
                     <strong>Final Resolution:</strong> {c.final_resolution}
                   </div>
                 )}
-                <div className="cmp-section list-grid">
-                  <strong className="small-text">Messages ({(c.messages || []).length})</strong>
+                <div className="divided list-grid">
+                  <div className="small-text"><h3 className="plain-heading">Messages ({(c.messages || []).length})</h3></div>
                   {(c.messages || []).map((m) => (
-                    <div key={m.id} className="cmp-note small-text">
-                      <div className="cmp-message-head">
+                    <div key={m.id} className="surface box-pad small-text">
+                      <div className="head-row">
                         <strong>{m.sender_username || 'City Staff'}</strong>
                         <span className="muted small-text">{formatDate(m.created_at)}</span>
                       </div>

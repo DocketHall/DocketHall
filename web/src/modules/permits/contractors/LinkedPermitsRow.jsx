@@ -20,7 +20,7 @@ import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 export default function LinkedPermitsRow({ c, permitsByCid }) {
   return (
     <tr>
-      <td colSpan={5} className="prm-subrow">
+      <td colSpan={5} className="surface box-pad-sm">
         <strong className="subheading">
           Linked Permits for {c.business_name}
         </strong>

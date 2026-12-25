@@ -22,6 +22,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { EVIDENCE_TYPES, EvidencePrivacy } from '../EvidenceUpload.jsx';
+import SentConfirmation from '../../../core/SentConfirmation.jsx';
 
 function IncidentFields({ filing, presets, me }) {
   const {
@@ -69,9 +70,9 @@ function LocationFields({ filing }) {
   const { compLat, setCompLat, compLng, setCompLng, pinComplaintLocation } = filing;
 
   return (
-    <details className="form-more" open={Boolean(compLat || compLng) || undefined}>
-      <summary>Add a map location (optional)</summary>
-      <div className="form-more-body">
+    <details open={Boolean(compLat || compLng) || undefined}>
+      <summary className="disclosure text-link">Add a map location (optional)</summary>
+      <div className="stack gap-above">
         <p className="field-hint">Use this when there is no street address, such as a spot in a park. Your device will ask before it shares where you are.</p>
         <div className="form-actions">
           <button type="button" className="btn" onClick={pinComplaintLocation}>Pin My GPS Location</button>
@@ -97,7 +98,7 @@ function ComplainantFields({ filing, me }) {
   const noReply = isAnonymous || (!complainantEmail.trim() && !complainantPhone.trim());
 
   return (
-    <fieldset className="form-section boxed">
+    <fieldset className="form-section">
       <legend>About you</legend>
       <p className="field-hint">Confidential: your details are never shown in the public log.</p>
       <label className="check">
@@ -174,15 +175,12 @@ export default function ComplaintForm({ me, onRequireAuth, filing, presets, head
         fields={{ conduct_description: 'pub-complaint-conduct', complainant_email: 'pub-complaint-email', date_observed: 'pub-complaint-date', latitude: 'pub-complaint-lat', longitude: 'pub-complaint-lng' }}
       />
       {formMsg.text && !formMsg.isError && (
-        <div className="form-success">
-          {formMsg.number ? (
-            <>
-              <h3>Complaint filed</h3>
-              <p>{formMsg.text}</p>
-              <p>Keep the number <span className="reference">{formMsg.number}</span>: it is how you check on this complaint under Complaint Log Book.</p>
-            </>
-          ) : <p>{formMsg.text}</p>}
-        </div>
+        formMsg.number ? (
+          <SentConfirmation key={formMsg.number} heading={<>Complaint <span className="reference">{formMsg.number}</span> filed</>}>
+            <p>{formMsg.text}</p>
+            <p>Keep the number: it is how you check on this complaint under Complaint Log Book.</p>
+          </SentConfirmation>
+        ) : <div className="form-success"><p>{formMsg.text}</p></div>
       )}
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={submitting}>

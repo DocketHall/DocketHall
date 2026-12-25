@@ -59,7 +59,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
             placeholder="Address, PIN, or owner"
             value={parcelFilter}
             onChange={(e) => setParcelFilter(e.target.value)}
-            className="prm-compact-input prm-saved-filter"
+            className="input-sm"
           />
         </div>
         {showTable && (
@@ -70,7 +70,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
       </div>
       {showTable && (
         <>
-          <div className="prm-saved-list">
+          <div className="panel scroll-y gap-above-sm">
             {filtered.length === 0 ? (
               <div className="muted small-text box-pad-sm">
                 No saved parcels match &ldquo;{q}&rdquo;.

@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { cancelWaitingMessages } from '../core/announce.js';
+
+// A spoken message waits over a second after the focus moves (core/announce.js).
+configure({ asyncUtilTimeout: 3000 });
 
 if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'function') {
   const store = new Map();

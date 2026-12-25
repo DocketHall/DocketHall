@@ -24,6 +24,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import RowActions from '../../core/RowActions.jsx';
+import LoadError from '../../core/LoadError.jsx';
 
 export default function WebhooksTab() {
   const showToast = useToast();
@@ -204,9 +205,7 @@ export default function WebhooksTab() {
           <BusyButton type="button" className="btn sm" onClick={loadWebhooks} busy={loading}>Refresh</BusyButton>
         </div>
         {loadError ? (
-          <div className="error-msg" role="alert">
-            {loadError} <button type="button" className="btn sm" onClick={loadWebhooks}>Try again</button>
-          </div>
+          <LoadError message={loadError} onRetry={loadWebhooks} />
         ) : !webhooks.length ? (
           <div className="empty-state">No outbound webhooks configured yet.</div>
         ) : (

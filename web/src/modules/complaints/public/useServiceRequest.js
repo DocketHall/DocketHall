@@ -70,7 +70,6 @@ export function useServiceRequest(me) {
         fallback: 'Unable to submit 311 service request.',
       });
       setWoDone(done);
-      announce(`Request sent. Your work order number is ${done.work_order_number}.`);
       // Kept for the next request and the next form, and the number is ready to check.
       saveKnownContact({ name: woForm.reporter_name, email: woForm.reporter_email });
       setWoLookupNum(done.work_order_number || '');

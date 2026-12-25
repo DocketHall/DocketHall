@@ -11,6 +11,7 @@ import { api } from './api.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
+import LoadError from './LoadError.jsx';
 
 const STEPS = [
   { key: 'identity', title: '1. City Identity' },
@@ -60,10 +61,7 @@ function IdentityStep({ form, setField, timezoneInUse, ready, saving, loadError,
         />
       </div>
       {loadError && (
-        <div className="error-msg" role="alert">
-          The current settings could not be loaded. {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
-        </div>
+        <LoadError message={`The current settings could not be loaded. ${loadError}`} onRetry={loadBranding} />
       )}
       <div className="actions">
         <BusyButton type="submit" className="btn primary" busy={saving || !ready}>
@@ -189,7 +187,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 1 && (
           <div className="stack">
-            <p className="muted cor-flush">
+            <p className="muted flush">
               Enable only the modules your municipality uses (Agendas, Permits, Code Enforcement, Records, Calendar, Utilities, Forms, Codification).
             </p>
             <div className="actions">
@@ -203,7 +201,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 2 && (
           <div className="stack">
-            <p className="muted cor-flush">
+            <p className="muted flush">
               SMTP Email Status:{' '}
               <span className={`badge ${emailStatus === 'configured' ? 'active' : 'draft'}`}>
                 {EMAIL_STATUS_LABELS[emailStatus]}
@@ -220,7 +218,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 3 && (
           <div className="stack">
-            <p className="muted cor-flush">
+            <p className="muted flush">
               Publish standard Accessibility Statement (WCAG 2.1 AA), Privacy Policy, and Portal Terms of Use pages in one click.
             </p>
             <div className="actions">
@@ -234,7 +232,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 4 && (
           <div className="stack">
-            <p className="muted cor-flush">
+            <p className="muted flush">
               Invite staff &amp; council members, or import existing parcels, contractors, and historical permits via CSV.
             </p>
             <div className="actions">

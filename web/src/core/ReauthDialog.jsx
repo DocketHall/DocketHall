@@ -91,7 +91,7 @@ export default function ReauthDialogHost() {
       onClose={() => finish(false)}
     >
       <div className="modal-card sm">
-        <h2 id="reauth-title" className="cor-flush-top">Confirm your password</h2>
+        <h2 id="reauth-title" className="flush-top">Confirm your password</h2>
         <p className="muted">For security, please confirm your password to continue with this change.</p>
         <form onSubmit={submit}>
           <div className="field">

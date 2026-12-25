@@ -12,6 +12,7 @@ import StatementBatches from './StatementBatches.jsx';
 import UtilityBills from './UtilityBills.jsx';
 import RecordPaymentForm from './RecordPaymentForm.jsx';
 import { useViewFocus } from '../../../core/useViewFocus.js';
+import LoadError from '../../../core/LoadError.jsx';
 
 export default function BatchBilling({ vm }) {
   const { csvImportOn, mailProgress, listsError, loadBatchesAndBills, batches, mailingBatchId, handleMailBatch, paymentBill } = vm;
@@ -24,9 +25,7 @@ export default function BatchBilling({ vm }) {
 
       {mailProgress && <p role="status" className="flush">{mailProgress}</p>}
       {listsError && (
-        <div className="error-msg" role="alert">
-          {listsError} <button type="button" className="btn sm" onClick={loadBatchesAndBills}>Try again</button>
-        </div>
+        <LoadError message={listsError} onRetry={loadBatchesAndBills} />
       )}
 
           {batches.length > 0 && (

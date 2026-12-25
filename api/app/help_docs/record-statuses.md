@@ -53,7 +53,7 @@ Screen: [**Manage Agendas**](/app/agendas). Categories are set in [**Agenda Pref
 | In-Progress Agendas | Being prepared, not public |
 | Finalized Agendas | Public and locked |
 
-Moving an agenda into a Final category publishes it. A later change marks it **Amended**.
+To move an agenda, open it, pick the new choice under **Agenda Category** and press **Save**. Moving it into a Final category publishes it. A later change marks it **Amended**.
 
 ## Citations and bills
 

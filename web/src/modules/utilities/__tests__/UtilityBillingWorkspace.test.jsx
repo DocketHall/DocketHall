@@ -170,7 +170,7 @@ describe('utility batches', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Record Payment for bill UTIL-3' })).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Record Payment for bill UTIL-4' })).toBeNull();
 
-    const input = screen.getByLabelText('Upload meter readings CSV file');
+    const input = screen.getByLabelText('Meter readings CSV file');
     fireEvent.change(input, { target: { files: [new File(['x'], 'u.csv', { type: 'text/csv' })] } });
     fireEvent.submit(input.closest('form'));
     expect(await screen.findByText('Row 4 (A-9): Invalid due_date')).toBeInTheDocument();

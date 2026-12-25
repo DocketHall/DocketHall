@@ -8,14 +8,20 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-import datetime
 import json
 import pathlib
 import subprocess
+import time
 from typing import Any
 
 
-RESULTS = ("Passed", "Partly tested", "Did not pass", "Not tested")
+RESULTS = ("Passed", "Partly tested", "Did not pass", "Does not apply", "Not tested")
+
+# The ways to test, by the names criteria.json uses, and the kind of evidence file each one saves
+WAYS = {"page": "in a browser", "judge": "by reading it (AI judge)", "screen reader": "with VoiceOver"}
+# The model that gave the answers in e2e/a11y/answers.json. Change it here when another one judges.
+JUDGE = "Claude Opus 5.6"
+FILES = {"page": "state-", "judge": "judge-", "screen reader": "voiceover-"}
 
 
 def _git_sha() -> str:
@@ -37,63 +43,114 @@ def _load_json_dir(input_dir: pathlib.Path) -> dict[str, Any]:
     return bundle
 
 
-CRITERIA = pathlib.Path(__file__).resolve().parent.parent / "e2e" / "a11y" / "criteria.json"
+E2E = pathlib.Path(__file__).resolve().parent.parent / "e2e"
+CRITERIA = E2E / "a11y" / "criteria.json"
+VOICEOVER = E2E / "voiceover" / "results.json"  # from e2e/voiceover/run-in-vm.sh, because VoiceOver cannot run in CI
 
 
-def criterion_results(evidence: dict[str, Any], criteria: list[dict[str, str]]) -> list[dict[str, Any]]:
+def load_voiceover(path: pathlib.Path) -> dict[str, Any] | None:
+    """The last saved run of the VoiceOver tests, or None if there is none. A damaged file is an error."""
+    if not path.exists():
+        return None
+    try:
+        run = json.loads(path.read_text(encoding="utf-8"))
+        return {key: run[key] for key in ("tested", "macOS", "browser", "commit", "appBuilt", "evidence")}
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"The VoiceOver results in {path} cannot be read: {exc!r}") from exc
+
+
+def voiceover_line(run: dict[str, Any] | None) -> str:
+    if run is None:
+        used = "not used."
+    else:
+        used = (
+            f"used on {run['tested'][:10]}, on macOS {run['macOS']} with {run['browser']}, at commit `{run['commit']}` "
+            f"(app built {run['appBuilt']})."
+        )
+    return f"**VoiceOver:** {used} Windows screen readers, such as NVDA and JAWS, were not tested."
+
+
+def criterion_results(evidence: dict[str, Any], criteria: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """One result for each WCAG criterion. Nothing passes without evidence, or on a check not shown to work.
 
-    A check is shown to work when every fault planted for it was caught (e2e/a11y/faults.js).
+    A criterion says which ways of testing it `needs`. It passes when every one of them was used and found
+    nothing. A way counts once every fault planted for it was caught.
     """
-    pages = [e for name, e in evidence.items() if name.startswith("state-")]
-    faults = [e for name, e in evidence.items() if name.startswith("fault-")]
-    broken = [name for name, e in evidence.items() if name.startswith(("state-", "fault-")) and "error" in e]
+    broken = [name for name, e in evidence.items() if name.startswith((*FILES.values(), "fault-")) and "error" in e]
     if broken:
         raise ValueError(f"These results cannot be read: {', '.join(broken)}")
+    tested = {way: [e for name, e in evidence.items() if name.startswith(prefix)] for way, prefix in FILES.items()}
+    faults = [e for name, e in evidence.items() if name.startswith("fault-")]
 
     results = []
     for criterion in criteria:
         number = criterion["id"]
-        tested = [p for p in pages if number in p["criteria"]]
-        problems = [{"page": p["state"], "what": q["what"]} for p in tested for q in p["problems"] if q["criterion"] == number]
-        planted = [f["caught"] for f in faults if f["criterion"] == number]
-        still_to_test = criterion.get("stillToTest", "")
+        if "doesNotApply" in criterion:
+            results.append({**criterion, "result": "Does not apply", "ways": [], "missing": [], "pages": 0, "problems": [], "faultsCaught": 0, "faultsPlanted": 0})
+            continue
+        used, problems, places, planted = [], [], set(), []
+        for way in criterion["needs"]:
+            ran = [e for e in tested[way] if number in e["criteria"]]
+            caught = [f["caught"] for f in faults if f["criterion"] == number and f.get("way", "page") == way]
+            problems += [{"page": e["state"], "what": q["what"]} for e in ran for q in e["problems"] if q["criterion"] == number]
+            waiting = any(number in e.get("waiting", []) for e in ran)
+            places |= {e["state"] for e in ran}
+            planted += caught
+            if ran and caught and all(caught) and not waiting:
+                used.append(way)
+        missing = [way for way in criterion["needs"] if way not in used]
         if problems:
             result = "Did not pass"
-        elif not tested or not planted or not all(planted):
-            result = "Not tested"
+        elif missing:
+            result = "Partly tested" if used else "Not tested"
         else:
-            result = "Partly tested" if still_to_test else "Passed"
+            result = "Passed"
         results.append({
-            **criterion, "result": result, "pages": len(tested), "problems": problems,
+            **criterion, "result": result, "ways": used, "missing": missing, "pages": len(places), "problems": problems,
             "faultsCaught": sum(planted), "faultsPlanted": len(planted),
         })
     return results
 
 
-def build_report(results: list[dict[str, Any]], sha: str, now_iso: str) -> str:
-    counts = Counter(r["result"] for r in results)
+def count_lines(results: list[dict[str, Any]]) -> list[str]:
+    """How many criteria of each version of WCAG have each result."""
+    lines = []
+    for version, rows in (("2.2", results), ("2.1", [r for r in results if r.get("newIn") != "2.2"])):
+        counts = Counter(r["result"] for r in rows)
+        lines.append(f"**WCAG {version}:** {len(rows)} criteria. " + ", ".join(f"{name}: {counts[name]}" for name in RESULTS) + ".  ")
+    return lines
+
+
+def build_report(results: list[dict[str, Any]], sha: str, now_iso: str, voiceover: dict[str, Any] | None = None) -> str:
     lines = [
         "# WCAG 2.2 Level A and AA: test results",
         "",
         f"**Commit:** `{sha}`  ",
         f"**Tested:** `{now_iso}`  ",
-        f"**Criteria:** {len(results)}. " + ", ".join(f"{name}: {counts[name]}" for name in RESULTS) + ".",
+        *count_lines(results),
+        f"{voiceover_line(voiceover)}  ",
+        f"**AI judge:** {JUDGE} read the words and pictures that no script can judge. No person has checked its answers.",
         "",
         "These are DocketHall's own automated tests, on test data. They are not an independent audit, and they do not cover what a city uploads.",
         "",
-        "| Criterion | Level | Result | Pages and dialogs | Planted faults caught | Notes |",
-        "|---|---|---|---|---|---|",
+        "WCAG 2.2 adds the criteria marked \"new in 2.2\". WCAG 2.1 also has 4.1.1 Parsing, which is not counted here: WCAG 2.2 removed it, "
+        "and W3C now treats it as always met by HTML pages.",
+        "",
+        "| Criterion | Level | Result | Tested | Pages and tasks | Planted faults caught | Notes |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in results:
         notes = [f"{p['page']}: {p['what']}" for p in r["problems"][:5]]
         if len(r["problems"]) > 5:
             notes.append(f"and {len(r['problems']) - 5} more")
         if r["result"] == "Partly tested":
-            notes.append(f"Still to test: {r['stillToTest']}")
+            notes.append(f"Still to test {' and '.join(WAYS[way] for way in r['missing'])}")
+        if r["result"] == "Does not apply":
+            notes.append(r["doesNotApply"])
         note = "; ".join(notes).replace("|", "\\|")
+        new = f" (new in {r['newIn']})" if "newIn" in r else ""
         lines.append(
-            f"| {r['id']} {r['title']} | {r['level']} | {r['result']} | {r['pages']} "
+            f"| {r['id']} {r['title']}{new} | {r['level']} | {r['result']} | {', '.join(WAYS[way] for way in r['ways'])} | {r['pages']} "
             f"| {r['faultsCaught']} of {r['faultsPlanted']} | {note} |",
         )
     return "\n".join([*lines, ""])
@@ -102,12 +159,14 @@ def build_report(results: list[dict[str, Any]], sha: str, now_iso: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Report the accessibility test results for each WCAG criterion.")
     parser.add_argument("--input", default="e2e/a11y-results", help="Directory containing JSON evidence files")
+    parser.add_argument("--voiceover", default=str(VOICEOVER), help="The saved results of the VoiceOver tests")
     parser.add_argument("--out", default="artifacts", help="Output directory")
     args = parser.parse_args()
 
     sha = _git_sha()
-    now_iso = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    evidence = _load_json_dir(pathlib.Path(args.input))
+    now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    voiceover = load_voiceover(pathlib.Path(args.voiceover))
+    evidence = {**_load_json_dir(pathlib.Path(args.input)), **(voiceover["evidence"] if voiceover else {})}
     out_dir = pathlib.Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -117,7 +176,7 @@ def main() -> int:
     results = criterion_results(evidence, json.loads(CRITERIA.read_text(encoding="utf-8")))
     (out_dir / "wcag-results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     report_out = out_dir / "WCAG_RESULTS.md"
-    report_out.write_text(build_report(results, sha, now_iso), encoding="utf-8")
+    report_out.write_text(build_report(results, sha, now_iso, voiceover), encoding="utf-8")
 
     print(f"Wrote {json_out} ({len(evidence)} suite artifact(s))")
     print(f"Wrote {report_out}")

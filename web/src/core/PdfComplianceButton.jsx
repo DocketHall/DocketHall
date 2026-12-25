@@ -83,7 +83,7 @@ export default function PdfComplianceButton({
         >
           <div className="modal-card md">
             <div className="between gap-below">
-              <h2 id={titleId} className="cor-flush">PDF Accessibility Check</h2>
+              <h2 id={titleId} className="flush">PDF Accessibility Check</h2>
               <span className={`badge ${result.summary === 'Non-Compliant' ? 'disabled' : 'draft'}`}>
                 {result.summary}
               </span>
@@ -94,7 +94,7 @@ export default function PdfComplianceButton({
             <p className="small-text gap-below-sm flush-top">
               Automatic checks cannot prove a document is accessible. A person still has to review it.
             </p>
-            <div role="region" aria-label="Check results" tabIndex={0} className="cor-check-results">
+            <div role="region" aria-label="Check results" tabIndex={0} className="stack-md scroll-y">
               {(result.checks || []).map((c) => {
                 const borderLeft = c.status === 'fail' ? '4px solid var(--cd-red-600)' : (c.status === 'warn' ? '4px solid var(--cd-amber-600)' : '4px solid var(--cd-green-600)');
                 const bg = c.status === 'fail' ? 'var(--cd-red-50)' : (c.status === 'warn' ? 'var(--cd-amber-50)' : 'var(--cd-slate-50)');
@@ -121,7 +121,7 @@ export default function PdfComplianceButton({
             <div className="gap-above">
               <PdfExportChecklist />
             </div>
-            <div className="modal-footer cor-footer-split">
+            <div className="modal-footer justify-between">
               <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={documentUrlFor(url)} me={me} />
               <button type="button" className="btn primary" onClick={() => setResult(null)}>
                 Close

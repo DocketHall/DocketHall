@@ -314,11 +314,13 @@ describe('running an agenda from its page', () => {
       acceptChanges();
       await open();
       fill('Agenda Category', 'Finalized Agendas');
+      fireEvent.click(button('Save: Agenda Category'));
       expect(await screen.findByText(/publishes the packet and notifies subscribers/)).toBeInTheDocument();
       await answer('Cancel');
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([]);
       expect(screen.getByLabelText('Agenda Category')).toHaveValue('In-Progress Agendas');
       fill('Agenda Category', 'Finalized Agendas');
+      fireEvent.click(button('Save: Agenda Category'));
       await answer('Finalize');
       await waitFor(() => expect(screen.getByLabelText('Agenda Category')).toHaveValue('Finalized Agendas'));
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'Finalized Agendas' }]);
@@ -328,6 +330,7 @@ describe('running an agenda from its page', () => {
       routes[`PATCH ${PAGE}`] = new ApiError('Add an image description before publishing: item 1 "Map"', 400);
       await open();
       fill('Agenda Category', 'Finalized Agendas');
+      fireEvent.click(button('Save: Agenda Category'));
       await answer('Finalize');
       expect(await screen.findByRole('alert')).toHaveTextContent('Add an image description before publishing');
       expect(screen.getByLabelText('Agenda Category')).toHaveValue('In-Progress Agendas');
@@ -338,10 +341,12 @@ describe('running an agenda from its page', () => {
       routes[`PATCH ${PAGE}`] = new ApiError('Only an administrator can un-finalize a finalized agenda', 403);
       await open();
       fill('Agenda Category', 'In-Progress Agendas');
+      fireEvent.click(button('Save: Agenda Category'));
       expect(await screen.findByRole('dialog')).toHaveTextContent(/may affect published\/distributed materials/);
       await answer('Cancel');
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([]);
       fill('Agenda Category', 'In-Progress Agendas');
+      fireEvent.click(button('Save: Agenda Category'));
       fireEvent.submit((await screen.findByRole('dialog')).querySelector('form'));
       expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can un-finalize');
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'In-Progress Agendas' }]);
