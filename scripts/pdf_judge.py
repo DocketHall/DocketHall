@@ -114,14 +114,14 @@ def main() -> None:
     mark.add_argument("--date", required=True)
     mark.add_argument("--heard", help='for what VoiceOver said: the screen reader and viewers, in words. Scores bundle-heard answers')
     heard = commands.add_parser("bundle-heard")
-    heard.add_argument("samples", type=pathlib.Path, help="the very files VoiceOver read")
+    heard.add_argument("recording", type=pathlib.Path, help="the folder record.sh wrote, with the files VoiceOver read in samples/")
     heard.add_argument("out", type=pathlib.Path)
     heard.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
     if args.command == "bundle-heard":
         import pdf_judge_heard
 
-        pdf_judge_heard.bundle(args.samples, args.out, args.seed)
+        pdf_judge_heard.bundle(args.recording / "samples", args.out, args.seed)
         return
     if args.command == "bundle":
         bundle(args.samples, args.out, args.batches, args.seed)
@@ -133,6 +133,8 @@ def main() -> None:
         raise SystemExit(f"No answers yet from: {', '.join(missing)}")
     way = "voiceover" if args.heard else "judge"
     found = score(key, answers, way, ("1.3.1", "1.3.2", "4.1.2") if args.heard else CRITERIA)
+    if not found["answers"]:
+        raise SystemExit("No answer counts: every judge missed a planted fault. The saved answers are left as they were.")
     save(found, way, args.judge, args.date, **({"heard": args.heard} if args.heard else {}))
     for row in found["exam"]:
         if row["missed"] or row["good_refused"]:
