@@ -38,6 +38,7 @@ def send_contractor_renewal_reminders(
     """Send renewal reminder emails to contractors whose license, insurance or bond is expired or expires within 30 days, or who have no insurance on record.
 
     A registration that waits for review gets none: nobody at the city has looked at it yet.
+    A revoked one gets none either: sending documents would not restore it.
     """
     require_not_demo_mode("Sending contractor renewal reminders")
 
@@ -51,7 +52,7 @@ def send_contractor_renewal_reminders(
             )
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM contractor_licenses WHERE status <> 'pending'").format(sql.SQL(_CONTRACTOR_COLS))
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE status NOT IN ('pending', 'revoked')").format(sql.SQL(_CONTRACTOR_COLS))
         ).fetchall()
     today = city_today()
     ctrs = [row_to_contractor(r, today) for r in rows]

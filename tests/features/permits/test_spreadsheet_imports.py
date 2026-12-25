@@ -99,7 +99,7 @@ def _contractor(license_number):
 FULL_HEADER = "license_number,business_name,status,license_type,contact_name,email,phone,address"
 
 
-@pytest.mark.parametrize("status", ["pending", "suspended", "expired"])
+@pytest.mark.parametrize("status", ["pending", "suspended", "expired", "revoked"])
 def test_importing_a_contractor_again_with_blanks_keeps_what_is_stored(admin_client, status):
     _import_contractors(admin_client, FULL_HEADER, f"L-1,Oakridge Builders,{status},Electrical,Sam Lee,sam@example.com,555-0100,1 Elm St")
     stored = [status, "Electrical", "Sam Lee", "sam@example.com", "555-0100", "1 Elm St"]
@@ -116,12 +116,12 @@ def test_an_unknown_status_is_reported_and_the_row_changes_nothing(admin_client)
     before = list(_contractor("L-1"))
     answer = _import_contractors(
         admin_client, FULL_HEADER,
-        "L-1,New Name,revoked,Plumbing,Pat,pat@example.com,555-0199,2 Elm St",
+        "L-1,New Name,banned,Plumbing,Pat,pat@example.com,555-0199,2 Elm St",
         "L-2,Pat Homes,actve,,,,,",
         "L-3,Elm Homes,,,,,,",
     )
     assert (answer["imported"], answer["skipped"]) == (1, 2)
-    assert [e.split(",")[0] for e in answer["errors"]] == ["Row 2: invalid status 'revoked'", "Row 3: invalid status 'actve'"]
+    assert [e.split(",")[0] for e in answer["errors"]] == ["Row 2: invalid status 'banned'", "Row 3: invalid status 'actve'"]
     assert list(_contractor("L-1")) == before
     assert _contractor("L-2") is None
     assert list(_contractor("L-3")) == ["active", "General Contractor", "", "", "", ""]

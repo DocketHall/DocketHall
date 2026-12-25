@@ -39,6 +39,7 @@ export default function ContractorDirectory({ vm }: { vm: Contractors }) {
             <option value="pending">Pending</option>
             <option value="suspended">Suspended</option>
             <option value="expired">Expired</option>
+            <option value="revoked">Revoked</option>
           </select>
           </label>
         </div>
