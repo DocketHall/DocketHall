@@ -53,3 +53,8 @@ def test_a_key_set_on_the_server_is_still_reported(admin_client, configured, mon
     monkeypatch.setenv("GEMINI_API_KEY", "server-key-12345")
     answer = admin_client.delete("/api/ai/config").json()
     assert (answer["configured"], answer["source"]) == (True, "env")
+
+
+def test_a_mistyped_provider_removes_no_key(admin_client, configured):
+    assert admin_client.delete("/api/ai/config?provider=gemni").status_code == 422
+    assert admin_client.get("/api/ai/status").json()["gemini_configured"] is True

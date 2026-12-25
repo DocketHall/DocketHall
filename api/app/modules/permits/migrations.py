@@ -65,4 +65,12 @@ MIGRATIONS = (
         ALTER TABLE permit_fee_entries ADD COLUMN paid_fee_id BIGINT;
         """,
     ),
+    Migration(
+        "0005",
+        "license_number_any_case",
+        # Licenses are looked up whatever the letter case, so no two may differ only in that.
+        """
+        CREATE UNIQUE INDEX contractor_licenses_number_any_case_uniq ON contractor_licenses (LOWER(license_number));
+        """,
+    ),
 )
