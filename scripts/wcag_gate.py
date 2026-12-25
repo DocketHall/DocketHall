@@ -49,7 +49,7 @@ PARTS["voiceover"] = {
     "not": PARTS["web"]["not"], "evidence": ["e2e/voiceover/results.json"], "published": "", "criteria": "",
 }
 # Made by a run, or not part of what is tested
-NEVER = [RECORD, f"{PAGES}/*accessibility_results.json", "*/README.md", "*/PDF_TESTING.md", "web/src/*.test.*", "web/src/test/*"]
+NEVER = [RECORD, f"{PAGES}/*accessibility_results.json", "*/README.md", "*/RUNNING.md", "*/PDF_TESTING.md", "web/src/*.test.*", "web/src/test/*"]
 
 
 def _match(name: str, patterns: Iterable[str]) -> bool:
