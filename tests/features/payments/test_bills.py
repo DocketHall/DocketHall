@@ -24,6 +24,7 @@ import pytest
 from app.db import pool
 from app.payments import bill_access
 from app.payments import bills as bills_mod
+from app.payments.bill_fields import BillLineItemIn
 from fastapi import HTTPException
 from pydantic import ValidationError
 
@@ -59,6 +60,7 @@ def _create_bill(client, **over) -> dict:
         ("Oakdale Properties LLC", "412 Oak Ave", "properties", False),
         ("Oakdale Properties LLC", "412 Oak Ave", "oakdale properties", True),
         ("Doe Jane M", "412 Oak Ave", "m", False),
+        ("Jane Doe, PhD", "412 Oak Ave", "doe", True),  # what follows the comma is a title, not a first name
     ],
 )
 def test_account_lookup_proof(name, address, proof, accepted):
@@ -283,3 +285,20 @@ def test_a_refused_bill_names_the_field_for_the_form_and_not_in_its_words(admin_
     res = admin_client.post("/api/payments/bills", json={"bill_type": "citation", "amount_due": "$5.00", **change})
     assert res.status_code == 400
     assert [(e["loc"], e["msg"]) for e in res.json()["detail"]] == [(["body", field], words)]
+
+
+def test_an_edit_is_checked_against_the_bill_named(admin_client):
+    older = make_bill(admin_client)
+    sql("UPDATE municipal_bills SET payment_status = 'rolled_over' WHERE id = %s", older["id"])
+    bill = make_bill(admin_client)
+    res = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"amount_due": "50"})
+    assert res.status_code == 200, res.text
+
+
+def test_a_bill_that_does_not_exist_cannot_be_changed(admin_client):
+    assert admin_client.patch("/api/payments/bills/999999", json={"notes": "x"}).status_code == 404
+
+
+def test_a_line_of_a_bill_needs_more_than_spaces_for_its_name():
+    with pytest.raises(ValidationError, match="cannot be empty"):
+        BillLineItemIn(label="   ", amount="1.00")

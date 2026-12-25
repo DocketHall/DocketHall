@@ -184,3 +184,22 @@ def test_a_dispute_names_the_permit_that_was_paid_for(admin_client, applicant_cl
         pay("permit", permit["id"])
     ok(deliver(anon_client, dispute()))
     assert [reference for _, reference, *_ in listed(admin_client)] == [second["permit_number"]]
+
+
+def test_a_refund_adds_nothing_to_a_held_payment_that_staff_have_handled(admin_client, anon_client, pay, stripe):
+    bill = make_bill(admin_client)
+    sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", bill["id"])
+    pay("bill", bill["id"])
+    [held] = ok(admin_client.get("/api/payments/unapplied"))
+    ok(admin_client.post(f"/api/payments/unapplied/{held['id']}/resolve", json={"action": "refunded"}))
+    stripe.refunds = [refund(cents=10000)]
+    ok(deliver(anon_client, REFUNDED))
+    assert sql("SELECT reason FROM unapplied_payments WHERE id = %s", held["id"]) == (held["reason"],)
+
+
+def test_a_dispute_is_listed_against_the_bill_that_was_paid_with_it(admin_client, anon_client, pay):
+    earlier, disputed = make_bill(admin_client), make_bill(admin_client)
+    pay("bill", earlier["id"])
+    pay("bill", disputed["id"])
+    ok(deliver(anon_client, dispute()))
+    assert listed(admin_client)[0][1] == disputed["reference_number"]

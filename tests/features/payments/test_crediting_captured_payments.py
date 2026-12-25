@@ -119,3 +119,46 @@ def test_money_for_something_no_longer_on_file_is_held(admin_client):
     assert _settle("reservation", 999999999, session, 100) == "unapplied"
     [kept] = [p for p in ok(admin_client.get("/api/payments/unapplied")) if p["session_id"] == session]
     assert kept["reason"] == "reservation is no longer on file"
+
+
+def test_money_for_a_rolled_over_statement_skips_a_newer_one_that_is_settled(admin_client):
+    account = f"ACCT-{uid()}"
+    rolled_over, owed, settled = (make_bill(admin_client, bill_type="utility", account_number=account) for _ in range(3))
+    for bill, status in ((rolled_over, "rolled_over"), (settled, "paid")):
+        sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
+    assert _settle("bill", rolled_over["id"], _session(), 10000) == "applied"
+    assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", owed["id"]) == ("paid",)
+
+
+def test_a_captured_payment_of_nothing_leaves_the_bill_as_it_was(admin_client):
+    bill, session = make_bill(admin_client), _session()
+    assert _settle("bill", bill["id"], session, 0) == "unapplied"
+    assert sql("SELECT payment_status, amount_paid_cents FROM municipal_bills WHERE id = %s", bill["id"]) == ("unpaid", None)
+
+
+def _credit_what_is_owed(bill):
+    """Credit a payment that states no amount."""
+    from app.db import pool
+    from app.payments.stripe_routes import _mark_item_paid
+
+    with pool.connection() as conn, conn.transaction():
+        assert _mark_item_paid(conn, "bill", bill["id"], _session()) == bill["id"]
+    return sql("SELECT payment_status, amount_paid_cents FROM municipal_bills WHERE id = %s", bill["id"])
+
+
+def _payments(bill):
+    return sql("SELECT array_agg(amount_cents ORDER BY id) FROM bill_transactions WHERE bill_id = %s", bill["id"])[0]
+
+
+def test_a_payment_with_no_amount_stated_credits_only_what_is_still_owed(admin_client):
+    bill = make_bill(admin_client)
+    ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "40"}))
+    assert _credit_what_is_owed(bill) == ("paid", 10000)
+    assert _payments(bill) == [4000, 6000]
+
+
+def test_no_payment_of_nothing_is_written_down(admin_client):
+    bill = make_bill(admin_client)
+    sql("UPDATE municipal_bills SET payment_status = 'partial', amount_paid_cents = 10000 WHERE id = %s", bill["id"])
+    assert _credit_what_is_owed(bill) == ("paid", 10000)
+    assert _payments(bill) is None

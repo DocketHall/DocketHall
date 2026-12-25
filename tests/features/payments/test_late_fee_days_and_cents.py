@@ -146,3 +146,11 @@ def test_what_a_statement_says_is_due_after_the_due_date_is_what_is_charged(admi
             "account_id": made["id"], "due_date": "2026-01-10", "line_items_override": [{"label": "Water", "amount": amount}]}), 201)
         ok(admin_client.post(UTILITIES))
         assert f"${cents(bill) / 100:.2f}" == bill["statement_meta"]["after_due_date_amount"], amount
+
+
+def test_a_bill_with_nothing_left_to_pay_gets_no_flat_fee(admin_client):
+    bill = make_bill(admin_client, due_date="2026-01-10")
+    sql("UPDATE municipal_bills SET payment_status = 'partial', amount_paid_cents = 10000 WHERE id = %s", bill["id"])
+    res = ok(admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "15"}))
+    assert res["applied"] == 0
+    assert sql("SELECT amount_due_cents FROM municipal_bills WHERE id = %s", bill["id"]) == (10000,)

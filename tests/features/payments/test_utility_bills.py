@@ -131,3 +131,11 @@ class UtilityBillsTests(unittest.TestCase):
         self.assertTrue(single_pdf.startswith(b"%PDF-1."))
         self.assertTrue(batch_pdf.startswith(b"%PDF-1."))
         self.assertGreater(len(batch_pdf), len(single_pdf))
+
+
+def test_a_statement_has_no_line_for_what_is_not_charged():
+    settings = {"fixed_charges": [
+        {"label": "STATE SURCHARGE", "amount": 3.81}, {"label": "DROPPED FEE", "amount": 0}, {"label": "  ", "amount": 5},
+    ]}
+    res = calculate_utility_charges(settings, outside_city=False, water_consumption=1000)
+    assert [it["label"] for it in res["line_items"]] == ["STATE SURCHARGE"]

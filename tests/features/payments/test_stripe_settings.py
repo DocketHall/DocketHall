@@ -122,3 +122,8 @@ def test_an_endless_answer_from_stripe_is_cut_off(admin_client, monkeypatch):
 def test_a_change_of_settings_is_in_the_audit_log(admin_client):
     ok(admin_client.put(URL, json={"external_payment_url": "https://pay.example"}))
     assert sql("SELECT count(*) FROM core_audit_log WHERE action = 'integrations.stripe_update'")[0] == 1
+
+
+def test_online_payments_cannot_be_switched_on_without_a_secret_key(admin_client):
+    res = admin_client.put(URL, json={"enabled": True, "webhook_secret": "whsec_1"})
+    assert res.status_code == 400 and "Secret Key is required" in res.json()["detail"]

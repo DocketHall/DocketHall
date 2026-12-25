@@ -213,7 +213,7 @@ class LateFeesTests(unittest.TestCase):
                 raise AssertionError("DB must not be queried when allowed_bill_types is None")
 
         with self.assertRaises(ValueError):
-            late_fees.apply_late_fees_impl(_BoomConn(), flat_cents=500, pct=0.0, allowed_bill_types=None)
+            late_fees.apply_late_fees_impl(_BoomConn(), flat_cents=500, pct=0.0, send_emails=False, allowed_bill_types=None)
 
         executed: list[tuple[str, tuple]] = []
 

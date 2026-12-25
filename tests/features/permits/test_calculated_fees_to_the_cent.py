@@ -16,6 +16,8 @@
 
 import pytest
 
+from app.modules.permits.fees import normalize_valuation_brackets
+from app.modules.permits.schema import DEFAULT_VALUATION_BRACKETS
 from tests.support.payments import make_permit, ok, sql
 
 BRACKETS = [{"max_valuation": None, "base_fee": 29.5, "excess_over": 500, "rate_per_unit": 3.05, "unit_size": 100}]
@@ -89,3 +91,8 @@ def test_a_new_calculation_replaces_the_fees_of_that_permit_only(admin_client, a
     again = calculate(admin_client, permit, square_feet=100, plan_review_pct=0, add_to_ledger=True)
     assert again["fee_summary"]["fees_assessed_cents"] == 2500
     assert [e["amount_cents"] for e in ok(admin_client.get(f"/api/permits/{neighbor['id']}"))["fee_entries"]] == [2250]
+
+
+@pytest.mark.parametrize("saved", [None, []])
+def test_the_standard_brackets_are_used_when_none_are_saved(saved):
+    assert normalize_valuation_brackets(saved) == DEFAULT_VALUATION_BRACKETS
