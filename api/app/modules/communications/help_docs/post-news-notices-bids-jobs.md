@@ -24,7 +24,7 @@ Staff with the **Manage City News, Public Notices, Bids & Jobs** permission. The
 1. Open [**News, Notices, Bids & Jobs**](/app/notices-manage) and select **+ Create Post**.
 2. Enter **Title** and choose **Category**: **City News**, **Public Notice**, **Bid / RFP** or **Job Opening**.
 3. Fill in **Short Summary (shown on list cards)**, **Full Details** and **Contact / How to Apply or Submit**.
-4. To attach a file, upload it or enter a web address under **Attachment / PDF (URL or Upload)**. A picture also needs an **Image description**. Fix any accessibility warning about a PDF.
+4. To attach a file, upload it or enter a web address under **Attachment / PDF (URL or Upload)**. A picture also needs an **Image description**. Fix any accessibility warning about a PDF, Word or Excel file. For a Word or Excel file, the list of posts also shows an **Accessibility warning** that opens to say what is wrong.
 5. For bids and jobs, set **Deadline Date (Bids/Jobs)**. Set **Auto-Hide After Date** if the post should disappear.
 6. Choose **Pin to top** if it should stay first.
 7. Leave **Published on Public Portal** checked, or clear it to save a draft. Select **Publish Post**.

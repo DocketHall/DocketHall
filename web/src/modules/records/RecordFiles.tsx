@@ -17,6 +17,8 @@
 
 import EmptyState from '../../core/EmptyState.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
+import FileCheckNote from '../../core/FileCheckNote.jsx';
+import { isOfficeFile } from '../../core/fileProblems.js';
 import { formatDate, formatSize } from '../../core/api.js';
 import type { ComponentType, CSSProperties } from 'react';
 import type { UserPayload } from '../../core/types.js';
@@ -99,6 +101,8 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
                 <div className="muted small-text">
                   {formatSize(f.size_bytes)} · {formatDate(f.created_at)}
                 </div>
+                {/* A PDF has the Check PDF button. */}
+                {isOfficeFile(f.filename) && <FileCheckNote url={`/api/records/files/${f.id}/accessibility`} name={f.filename} />}
               </div>
               <div className="row-fixed">
                 {(f.content_type === 'application/pdf' || /\.pdf$/i.test(f.filename || '')) && (

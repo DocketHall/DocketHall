@@ -78,7 +78,8 @@ export function getLinkTextWarnings(text: unknown, { isStandaloneLabel = false }
  * user-friendly accessibility warnings (e.g. scanned image PDF without text layer).
  */
 export async function checkPdfFileBeforeUpload(file: File | null | undefined) {
-  if (!file || !/\.pdf$/i.test(file.name || '')) return null;
+  // The server refuses the old Office types outright, so there is nothing to warn about first.
+  if (!file || !/\.(pdf|docx|xlsx|pptx)$/i.test(file.name || '')) return null;
   try {
     const fd = new FormData();
     fd.append('file', file);

@@ -20,6 +20,8 @@ import { api, formatDate, formatDateOnly } from '../../../../core/api.js';
 import { announce } from '../../../../core/announce.js';
 import { holdFocus } from '../../../../core/holdFocus.js';
 import RowActions from '../../../../core/RowActions.jsx';
+import FileCheckNote from '../../../../core/FileCheckNote.jsx';
+import { isOfficeFile } from '../../../../core/fileProblems.js';
 import { CATEGORY_LABELS } from './constants.js';
 import type { Notice } from '../../types.js';
 
@@ -37,6 +39,10 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
         <strong>{n.title}</strong>
         {n.is_pinned && <span className="badge gap-left tone-warn">Pinned</span>}
         {n.summary && <div className="muted small-text">{n.summary}</div>}
+        {/* The address changes when the post does, so a replaced file of the same name is checked again. */}
+        {n.attachment_url === `/api/notices/public/${n.id}/attachment` && isOfficeFile(n.attachment_filename) && (
+          <FileCheckNote url={`/api/notices/${n.id}/attachment/accessibility?v=${encodeURIComponent(n.updated_at || '')}`} name={n.attachment_filename!} />
+        )}
       </td>
       <td><span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span></td>
       <td className="muted small-text">

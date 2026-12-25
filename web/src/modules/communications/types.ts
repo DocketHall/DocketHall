@@ -170,6 +170,7 @@ export interface Notice {
   attachment_alt: string;
   attachment_filename?: string;
   attachment_size_bytes?: number;
+  updated_at?: string | null;
   deadline_at: string | null;
   expires_at: string | null;
   publish_at: string;

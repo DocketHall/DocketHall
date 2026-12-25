@@ -22,6 +22,9 @@ const CHECKED = /\.(pdf|docx?|xlsx?|pptx?)$/i;
 const answers = new Map<string, Promise<string[]>>();
 let queue: Promise<unknown> = Promise.resolve();
 
+/** Word, Excel and PowerPoint files, old types too. */
+export const isOfficeFile = (name: string | null | undefined) => /\.(docx?|xlsx?|pptx?)$/i.test(name || '');
+
 export const isCheckedFile = (name: string | null | undefined) => CHECKED.test(name || '');
 
 /** What is wrong with a stored file, in plain words. A file does not change, so each is asked about once. */

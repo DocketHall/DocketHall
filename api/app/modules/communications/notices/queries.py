@@ -112,6 +112,13 @@ def public_attachment(conn: Conn, notice_id: int) -> Row | None:
     ).fetchone()
 
 
+def stored_attachment(conn: Conn, notice_id: int) -> Row | None:
+    """The attachment of any notice, for staff."""
+    return conn.execute(
+        "SELECT attachment_key, attachment_filename FROM city_notices WHERE id = %s", (notice_id,),
+    ).fetchone()
+
+
 def insert_notice(conn: Conn, values: dict) -> Row:
     return insert_row(conn, "city_notices", values, NOTICE_COLS)
 

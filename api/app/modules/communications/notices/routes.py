@@ -117,6 +117,11 @@ async def upload_notice_attachment(
     return await run_in_threadpool(store)
 
 
+@router.get("/{notice_id}/attachment/accessibility")
+def notice_attachment_problems(notice_id: int, _: dict = Depends(require_permission("notices.manage"))):
+    return attachments.attachment_problems(notice_id)
+
+
 @router.get("/public/{notice_id}/attachment", dependencies=[Depends(require_public_card_enabled("notices"))])
 def download_notice_attachment(notice_id: int):
     found = attachments.public_file(notice_id)
