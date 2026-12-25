@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { isConnectionError } from './storage.js';
 import type { LoadedQueue } from './useQueueLoading.js';
 
@@ -73,10 +73,12 @@ export function useInspectionSync(state: LoadedQueue) {
     }
   };
 
-  useEffect(() => {
+  // Send what is waiting when the connection returns, not after every save or new syncAll.
+  const sendWaiting = useEffectEvent(() => {
     if (online && pendingIds.size > 0) syncAll();
-    // Send what is waiting when the connection returns, not after every save or new syncAll.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    sendWaiting();
   }, [online]);
 
   return { ...state, pendingPhotos, pendingIds, syncAll };
