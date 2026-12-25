@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from tests.support.payments import WEBHOOK_SECRET, deliver, event, ok, sql
+from tests.support.payments import ok, sql
 
 
 def _permit(admin, fee_cents: int = 10000) -> int:
@@ -326,11 +326,14 @@ def test_a_waived_permit_is_not_marked_paid_on_the_state_report(admin_client):
     assert (row["paid"], row["is_paid"], row["paid_mark"]) == (0, False, "")
 
 
-def test_an_online_payment_of_nothing_leaves_the_permit_unpaid(admin_client, anon_client, monkeypatch):
-    from app import stripe_api
+def test_a_payment_of_nothing_is_not_credited_to_a_permit(admin_client):
+    from fastapi import HTTPException
 
-    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    from app.db import pool
+    from app.modules.permits.online_payments import PERMIT_PAYMENTS
+
     pid = _permit(admin_client)
-    ok(deliver(anon_client, event("permit", pid, 0)))
+    with pytest.raises(HTTPException), pool.connection() as conn, conn.transaction():
+        PERMIT_PAYMENTS.record_payment(conn, pid, "cs_test_nothing", 0)
     permit = _get(admin_client, pid)
     assert (permit["payment_status"], _payments(permit)) == ("unpaid", [])
