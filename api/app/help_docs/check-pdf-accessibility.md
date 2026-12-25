@@ -40,7 +40,7 @@ Automatic checks can find nothing in a file that a screen reader user still cann
 1. Open [**PDF Accessibility**](/app/pdf-accessibility).
 2. On the **Stored Files** tab, select **Rescan PDFs**.
 3. Read the findings. Select **Check More PDFs** to go further.
-4. Select **Fix metadata and OCR** to set the title and add text to scanned pages. This does not add headings or table structure. A message shows what changed and what is still wrong.
+4. Select **Fix metadata and OCR** beside a PDF to set the title and add text to scanned pages. This does not add headings or table structure. A message shows what changed and what is still wrong.
    - A fix does not guess the document's language, and it does not make headings or bookmarks.
    - Text read from a scanned page can be wrong. Check names, amounts and dates.
    - A title that does not match the record can mean that the wrong file was attached.
@@ -51,16 +51,16 @@ Automatic checks can find nothing in a file that a screen reader user still cann
 
 ### Files that are only checked
 
-Permit documents, property surveys, contractor documents, complaint files and records-request responses are private. The list shows what the checks find, and you cannot change them or publish a web version there. Open each from its own screen, where an **Accessibility warning** also shows. Confidential complaint files are not listed. No upload from a resident is refused.
+Permit documents, property surveys, contractor documents and records-request responses are private. Complaint files are also private, unless a file is made public. The list shows what the checks find. You cannot change these files from the list or publish a web version of them. The permit, property, contractor and complaint screens show an **Accessibility warning** for a file with a problem. When you upload a records-request response that has a problem, you are asked whether to send it. Confidential complaint files are not listed. No upload from a resident is refused for accessibility.
 
 ### Publish a web version
 
-1. Select **Web version** beside the file. The PDF is converted, and nothing is published yet.
+1. Select **Web version** beside a PDF. The PDF is converted, and nothing is published yet. Files that are only checked do not have this button.
 2. Compare the text with the PDF and correct it. Automatic conversion makes mistakes, so an unchanged conversion cannot be approved, and changes to spacing or styling do not count. Add anything listed as not converted, and replace any note such as "Image not copied: no description". Enter the language as a short code, such as en or es.
-3. Select **Save as Draft**.
+3. Select **Save as Draft**. A web version cannot be approved while a table in it has no header cells.
 4. Under **What you checked**, select each check you made, and confirm each item that did not convert.
 5. Under **What residents get**, choose one:
-   - **Publish as a web page and retire the PDF**: residents can no longer open the PDF. Staff keep it.
+   - **Publish as a web page and retire the PDF**: residents can no longer open the PDF, but staff still can. This choice is only for records and notice files.
    - **Keep both public**: write why the PDF cannot be fixed or retired.
 6. Select **Approve & Publish**.
 
@@ -73,13 +73,13 @@ An exemption needs the document's date, every condition and a reason. The docume
 
 ### Other tasks
 
-1. To check a new file before you post it, use the **Check a File** tab.
-2. Answer residents on the **Accessibility Requests** tab: **Start**, then **Mark Fulfilled** or **Decline**. Each request shows the day it is due, in the city's time zone. The last two send an email with your resolution note, if the person gave an email address. The page tells you whether an email was sent. When the document has a published web version, the **Mark Fulfilled** email links to it. Otherwise the email has no link and no file, so send the accessible copy yourself or say in the note where to find it. New requests appear on this tab and under the notification bell. Each one is also emailed to the **Contact email** on the **Policy & SLA** tab.
+1. To check a new PDF before you post it, use the **Check a File** tab.
+2. Answer residents on the **Accessibility Requests** tab: **Start**, then **Mark Fulfilled** or **Decline**. Each request shows the day it is due, in the city's time zone. The last two send an email with your resolution note, if the person gave an email address. The page tells you whether an email was sent. When the document has a published web version, the **Mark Fulfilled** email links to it. Otherwise the email has no link and no file, so send the accessible copy yourself or say in the note where to find it. New requests appear on this tab and under the notification bell. If the **Policy & SLA** tab has a **Contact email**, each new request is also emailed there.
 3. On the **Policy & SLA** tab, set whether files that fail the checks can be published, and how many business days you allow for a request. Weekends and federal holidays do not count.
 
 ### Show the accessibility test results
 
-Your public accessibility statement can show how DocketHall did on each WCAG criterion, and when it was tested. The PDF files DocketHall makes have their own results, in a second table. There, **Not tested** often means that testing is not finished: a script may have checked part of it, and other checks are still needed. The **Notes** column lists them. The results change by themselves when DocketHall is updated.
+Your public accessibility statement can show how DocketHall did on each WCAG criterion, and when it was tested. The PDF files DocketHall makes have their own results, in a second table. In the PDF table, the result **Not tested** usually means that testing is not finished: a script may have checked part of it, but other checks are still needed. The **Notes** column lists those checks. The results change by themselves when DocketHall is updated.
 
 1. To keep your own text, open [**City Pages & Quick Links**](/app/pages-manage) and edit the accessibility statement. Type `{{accessibility_results}}` on a line of its own, where the summary should appear, and save the page. The full tables appear at the end of the statement.
 2. To start over with the current text instead, select **Use the current accessibility statement template** on the **Policy & SLA** tab. This replaces everything on the page.
@@ -88,7 +88,7 @@ The tests cover DocketHall itself and, in part, the PDF files it makes, which su
 
 ## What happens next
 
-Under the strict publishing rule, a file must pass the automatic checks before it can be published. Exempt files show an **Archived** label to residents.
+Under the strict publishing rule, a PDF, Word, Excel or PowerPoint file that fails the checks is refused when it is added to a meeting packet, a city notice, the city code or public records. An administrator can accept most such files by giving a reason. Other uploads are not refused for accessibility, and files already stored stay as they are. Exempt files show an **Archived** label to residents.
 
 ## How to undo it
 
@@ -102,7 +102,17 @@ Under the strict publishing rule, a file must pass the automatic checks before i
 - A finalized file cannot be changed: it is locked. Publish a web version instead.
 - Changing or replacing a file takes its web version offline and removes its exemption. Review the web version, save it again and approve it.
 - A Word or other non-PDF file needs work: fix it in the program that made it.
+- An old .doc, .xls or .ppt file added to a meeting packet, city notice or public record is refused: save it as .docx, .xlsx or .pptx and upload it again.
+- A locked PDF is not checked, even if it opens without a password. It counts as failing. Save a copy without the lock and upload that.
 - A file is not listed: packets, minutes and code book PDFs that DocketHall makes itself are not listed. They are made with headings and tables each time the content changes. A notice file on another website is not listed either, because DocketHall does not store it. Check it on that website.
+- The list also leaves out some stored files:
+   - Word, Excel and PowerPoint files on agenda items
+   - files of a proposal that is not yet on an agenda
+   - confidential complaint files
+   - pictures, and text, CSV and ZIP files
+   - proof of address and spot order files
+   - files from modules that are turned off
+   - kinds of file that you lack permission to manage
 
 ## Related
 

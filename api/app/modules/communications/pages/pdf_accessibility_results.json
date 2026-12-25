@@ -1,6 +1,6 @@
 {
- "tested_at": "2026-12-25T05:21:46Z",
- "version": "2dfc452e",
+ "tested_at": "2026-12-25T13:30:35Z",
+ "version": "d53b783d",
  "kinds": [
   {
    "id": "agenda_packet",
@@ -111,7 +111,7 @@
     "tax_roll": "Not tested",
     "form": "Not tested"
    },
-   "note": "A script found a description on each picture that a screen reader announces. Still needed: a review by an AI model."
+   "note": "A script found that each picture a screen reader announces has a description. Still needed: a review by an AI model."
   },
   {
    "id": "1.2.1",
