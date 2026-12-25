@@ -110,7 +110,7 @@ class ApplicantUploadTests(unittest.TestCase):
             patch.object(pdocs, "validate_document_upload", return_value="application/pdf"),
             patch.object(pdocs, "document_storage", return_value=MagicMock()),
             patch.object(pdocs, "document_bucket", return_value="b"),
-            patch.object(pdocs, "_find_or_create_parcel_for_permit", return_value=None),
+            patch.object(pdocs, "find_or_create_parcel_for_permit", return_value=None),
             patch.object(pdocs, "notify_permit_staff"),
             patch.object(pdocs, "send_direct_email", email_mock),
         ):
@@ -143,7 +143,7 @@ class ApplicantUploadTests(unittest.TestCase):
             patch.object(pdocs, "validate_document_upload", return_value="application/pdf"),
             patch.object(pdocs, "document_storage", return_value=MagicMock()),
             patch.object(pdocs, "document_bucket", return_value="b"),
-            patch.object(pdocs, "_find_or_create_parcel_for_permit", return_value=None),
+            patch.object(pdocs, "find_or_create_parcel_for_permit", return_value=None),
             patch.object(pdocs, "notify_permit_staff"),
             patch.object(pdocs, "send_direct_email"),
         ):

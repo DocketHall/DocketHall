@@ -1,0 +1,216 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The operational report over permits, fees and compliance, and the daily digest drawn from it."""
+import logging
+from datetime import date
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from psycopg import sql
+
+from ... import rate_limit, tenancy
+from ...audit import record_audit
+from ...auth.config import is_demo_mode, require_not_demo_mode
+from ...auth.roles import has_permission
+from ...auth.sessions import require_permission
+from ...civic_time import city_timezone, city_today
+from ...db import pool
+from ...mail import send_notification_email
+from ...money import parse_estimate_dollars
+from ...offers import CodeCases
+from ...registry import find_offer, is_feature_enabled, is_module_enabled
+from ...rows import Conn, Row
+from .compliance_rows import row_to_comp_program
+from .contractors import _CONTRACTOR_COLS, row_to_contractor
+from .fees import compute_permit_ledger_cents
+from .loading import compute_statutory_clock
+from .queries import _COMP_COLS
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
+    by_status: dict[str, int] = {}
+    by_type: dict[str, int] = {}
+    by_month: dict[str, dict[str, Any]] = {}
+    turnaround_days: list[float] = []
+    total_est_value = 0.0
+    stat_overdue = 0
+    stat_warning = 0
+
+    for pr in rows:
+        st = pr["status"] or "submitted"
+        by_status[st] = by_status.get(st, 0) + 1
+        pt = pr["permit_type_name"] or "Other"
+        by_type[pt] = by_type.get(pt, 0) + 1
+        val = parse_estimate_dollars(pr["estimated_value"])
+        total_est_value += val
+        if pr["created_at"]:
+            ym = pr["created_at"].astimezone(tz).strftime("%Y-%m")
+            bucket = by_month.setdefault(ym, {"month": ym, "count": 0, "estimated_value": 0.0})
+            bucket["count"] += 1
+            bucket["estimated_value"] += val
+        if pr["created_at"] and pr["issued_at"]:
+            turnaround_days.append(max(0.0, (pr["issued_at"] - pr["created_at"]).total_seconds() / 86400.0))
+        sc = compute_statutory_clock(pr["planning_data"] if isinstance(pr["planning_data"], dict) else {}, st, today)
+        if sc["urgency"] == "overdue":
+            stat_overdue += 1
+        elif sc["urgency"] == "warning":
+            stat_warning += 1
+
+    return {
+        "total": len(rows),
+        "open": sum(v for k, v in by_status.items() if k not in ("issued", "denied", "closed")),
+        "issued": by_status.get("issued", 0) + by_status.get("closed", 0),
+        "avg_turnaround_days": round(sum(turnaround_days) / len(turnaround_days), 1) if turnaround_days else None,
+        "total_estimated_value": round(total_est_value, 2),
+        "by_status": [{"status": k, "count": v} for k, v in sorted(by_status.items())],
+        "by_type": [{"type": k, "count": v} for k, v in sorted(by_type.items(), key=lambda x: -x[1])],
+        "by_month": [by_month[k] for k in sorted(by_month.keys())[-12:]],
+        "statutory_overdue": stat_overdue,
+        "statutory_warning": stat_warning,
+    }
+
+
+def _revenue(conn: Conn) -> dict[str, int]:
+    # Per permit, so that a waived fee is not outstanding and an overpayment does not hide another balance.
+    ledgers: dict[int, list[Row]] = {}
+    for entry in conn.execute(
+        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries ORDER BY id"
+    ).fetchall():
+        ledgers.setdefault(entry["permit_id"], []).append(entry)
+    revenue: dict[str, int] = dict.fromkeys(compute_permit_ledger_cents([]), 0)
+    for entries in ledgers.values():
+        for key, cents in compute_permit_ledger_cents(entries).items():
+            revenue[key] += cents
+    return revenue
+
+
+def _inspection_counts(conn: Conn) -> dict:
+    insp_rows = conn.execute("SELECT result, COUNT(*) AS n FROM permit_inspections GROUP BY result").fetchall()
+    insp_by_result = {r["result"]: int(r["n"]) for r in insp_rows}
+    return {
+        "scheduled": insp_by_result.get("scheduled", 0),
+        "passed": insp_by_result.get("passed", 0),
+        "failed": insp_by_result.get("failed", 0),
+        "partial": insp_by_result.get("partial", 0),
+    }
+
+
+def _contractor_counts(conn: Conn, today: date) -> dict:
+    ctr_rows = conn.execute(
+        sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
+    ).fetchall()
+    ctrs = [row_to_contractor(r, today) for r in ctr_rows]
+    return {
+        "total": len(ctrs),
+        "compliant": sum(1 for c in ctrs if c["compliant"]),
+        "blocked": sum(1 for c in ctrs if not c["compliant"]),
+        "expiring_soon": sum(1 for c in ctrs if c["expiring_soon"]),
+    }
+
+
+def _program_counts(conn: Conn, today: date) -> dict:
+    comp_rows = conn.execute(
+        sql.SQL("SELECT {} FROM recurring_compliance_programs").format(sql.SQL(_COMP_COLS))
+    ).fetchall()
+    comps = [row_to_comp_program(r, today) for r in comp_rows]
+    return {
+        "total": len(comps),
+        "overdue": sum(1 for c in comps if c["due_status"] == "overdue"),
+        "due_soon": sum(1 for c in comps if c["due_status"] == "due_soon"),
+        "ok": sum(1 for c in comps if c["due_status"] == "ok"),
+    }
+
+
+def _code_enforcement_totals(conn: Conn, today: date, include: bool) -> dict:
+    code_enf = {"total": 0, "open": 0, "overdue": 0}
+    cases = find_offer(CodeCases) if include else None
+    if cases:
+        try:
+            code_enf = cases.totals(conn, today)._asdict()
+        except Exception:
+            logger.debug("Code enforcement summary skipped in operational report", exc_info=True)
+    return code_enf
+
+
+def build_operational_report(conn: Conn, *, include_code_enforcement: bool = True) -> dict:
+    p_rows = conn.execute(
+        "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
+        "FROM permits ORDER BY id ASC"
+    ).fetchall()
+    today = city_today(conn)
+    tz = city_timezone(conn)
+    return {
+        "permits": _permit_summary(p_rows, today, tz),
+        "revenue": _revenue(conn),
+        "inspections": _inspection_counts(conn),
+        "contractors": _contractor_counts(conn, today),
+        "compliance_programs": _program_counts(conn, today),
+        "code_enforcement": _code_enforcement_totals(conn, today, include_code_enforcement),
+    }
+
+
+def run_daily_compliance_digest(
+    request: Request | None = None,
+    *,
+    include_code_enforcement: bool = True,
+) -> dict:
+    if is_demo_mode() or not is_module_enabled("permits"):
+        return {"sent": False, "items": 0}
+    with pool.connection() as conn:
+        rep = build_operational_report(conn, include_code_enforcement=include_code_enforcement)
+    lines = []
+    if rep["permits"]["statutory_overdue"] or rep["permits"]["statutory_warning"]:
+        lines.append(f"• Planning Statutory Clocks: {rep['permits']['statutory_overdue']} overdue, {rep['permits']['statutory_warning']} due <= 14 days")
+    if is_feature_enabled("licensing", "contractors") and (rep["contractors"]["blocked"] or rep["contractors"]["expiring_soon"]):
+        lines.append(f"• Contractor Licenses: {rep['contractors']['blocked']} blocked/expired, {rep['contractors']['expiring_soon']} expiring <= 30 days")
+    if is_feature_enabled("licensing", "compliance_programs") and (rep["compliance_programs"]["overdue"] or rep["compliance_programs"]["due_soon"]):
+        lines.append(f"• Rental & Fire Compliance: {rep['compliance_programs']['overdue']} overdue, {rep['compliance_programs']['due_soon']} due <= 30 days")
+    if is_feature_enabled("complaints", "nov_enforcement") and rep["code_enforcement"]["overdue"]:
+        lines.append(f"• Code Enforcement Deadlines: {rep['code_enforcement']['overdue']} overdue NOV/reinspection case(s)")
+    if not lines:
+        return {"sent": False, "items": 0}
+    send_notification_email(
+        "permits_updated",
+        "[DocketHall] Daily Municipal Compliance & Deadline Digest",
+        "Daily operational summary of items needing attention:\n\n" + "\n".join(lines),
+        link_path="/app#permits-reports",
+        request=request,
+    )
+    return {"sent": True, "items": len(lines), "summary": lines}
+
+
+@router.post("/reports/send-daily-digest")
+def trigger_daily_digest(
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    require_not_demo_mode("Sending daily compliance digest")
+
+    if rate_limit.is_rate_limiting_enabled():
+        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        allowed, _, _ = rate_limit.rate_limiter.check("permits_daily_digest", tenant, 1, 300)
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Daily compliance digest was recently sent. Please wait a few minutes before retrying.",
+            )
+    can_ce = has_permission(user, "complaints.manage")
+    res = run_daily_compliance_digest(request=request, include_code_enforcement=can_ce)
+    record_audit(user["username"], "permits.daily_digest", "permits", "digest", f"Sent={res['sent']}, items={res['items']}")
+    return res

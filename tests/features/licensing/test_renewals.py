@@ -59,10 +59,10 @@ class RenewalsTests(unittest.TestCase):
                 RenewalsGenerateIn(default_license_fee=bad)
 
     def test_bulk_reminders_require_not_demo_mode(self):
-        from app.modules.permits.compliance import send_compliance_program_reminders, send_contractor_renewal_reminders
+        from app.modules.permits.reminder_routes import send_compliance_program_reminders, send_contractor_renewal_reminders
 
         for fn in (send_contractor_renewal_reminders, send_compliance_program_reminders):
-            with patch("app.modules.permits.compliance.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
+            with patch("app.modules.permits.reminder_routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
                 with self.assertRaises(HTTPException) as ctx:
                     fn(MagicMock(), {"username": "admin", "role": "admin"})
                 self.assertEqual(ctx.exception.status_code, 403)

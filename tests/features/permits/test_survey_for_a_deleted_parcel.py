@@ -20,10 +20,10 @@ from tests.support.payments import sql
 
 
 def test_a_parcel_deleted_during_the_upload_is_reported_as_missing(admin_client, monkeypatch):
-    from app.modules.permits import documents
+    from app.modules.permits import surveys
 
     parcel = sql("INSERT INTO permit_parcels (parcel_id, address) VALUES ('P-9', '12 Elm St') RETURNING id")[0]
-    store = documents.staged_object
+    store = surveys.staged_object
 
     @contextmanager
     def deleted_meanwhile(*args, **kwargs):
@@ -31,7 +31,7 @@ def test_a_parcel_deleted_during_the_upload_is_reported_as_missing(admin_client,
             sql("DELETE FROM permit_parcels WHERE id = %s", parcel)
             yield staged
 
-    monkeypatch.setattr(documents, "staged_object", deleted_meanwhile)
+    monkeypatch.setattr(surveys, "staged_object", deleted_meanwhile)
     res = admin_client.post(f"/api/permits/parcels/{parcel}/surveys", files={"file": ("survey.pdf", b"%PDF-1.4\n%%EOF", "application/pdf")})
     assert res.status_code == 404, res.text
     assert res.json()["detail"] == "Parcel not found"

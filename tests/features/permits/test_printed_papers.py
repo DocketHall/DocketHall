@@ -217,9 +217,9 @@ def test_the_summary_keeps_typed_lines_and_prints_local_times(admin_client, appl
 
 
 def test_anyone_with_the_printed_code_sees_only_number_address_and_status(admin_client, applicant_client, anon_client, monkeypatch):
-    from app.modules.permits import documents
+    from app.modules.permits import permit_pdf
 
-    monkeypatch.setattr(documents, "resolve_tenant_base_url", lambda: "https://oakridge.example.com")
+    monkeypatch.setattr(permit_pdf, "resolve_tenant_base_url", lambda: "https://oakridge.example.com")
     permit = permit_with_status(admin_client, applicant_client, "issued")
     code = sql("SELECT verify_code FROM permits WHERE id = %s", permit["id"])[0]
     assert f"https://oakridge.example.com/api/permits/public/verify?code={code}" in words(applicant_client, permit, "pdf")
@@ -231,14 +231,14 @@ def test_anyone_with_the_printed_code_sees_only_number_address_and_status(admin_
 
 
 def test_each_permit_prints_its_own_code_and_none_without_a_site_address(admin_client, applicant_client, monkeypatch):
-    from app.modules.permits import documents
+    from app.modules.permits import permit_pdf
 
     permits = [permit_with_status(admin_client, applicant_client, "issued") for _ in range(2)]
     codes = [sql("SELECT verify_code FROM permits WHERE id = %s", permit["id"])[0] for permit in permits]
-    monkeypatch.setattr(documents, "resolve_tenant_base_url", lambda: "https://oakridge.example.com")
+    monkeypatch.setattr(permit_pdf, "resolve_tenant_base_url", lambda: "https://oakridge.example.com")
     for permit, code in zip(permits, codes, strict=True):
         assert f"verify?code={code}" in words(applicant_client, permit, "pdf")
-    monkeypatch.setattr(documents, "resolve_tenant_base_url", lambda: "")
+    monkeypatch.setattr(permit_pdf, "resolve_tenant_base_url", lambda: "")
     assert "verify?code=" not in words(applicant_client, permits[0], "pdf")
 
 
