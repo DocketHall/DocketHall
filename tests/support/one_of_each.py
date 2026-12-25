@@ -94,6 +94,7 @@ def requests_that_say_enough(made) -> dict[str, dict]:
         "PATCH /api/users/{user_id}": {"title": "Clerk"},
         "PUT /api/my-account/addresses/{address_id}": {"label": "Home", "line1": "12 Oak St", "city": "Oakridge", "state": "MN", "zip_code": "55000", "connection": "owner"},
         "PUT /api/docs/{slug}": {"title": "Guide", "body": "Text", "audience": "staff"},
+        "PUT /api/pdf/companions/{source_type}/{source_id}": {"title": "Plan", "html_content": "<p>Text</p>"},
         "POST /api/pdf/companions/{source_type}/{source_id}/approve": checked,
         "PUT /api/pdf/triage/{source_type}/{source_id}": {"triage_status": "active"},
         "POST /api/pdf/reviews/{source_type}/{source_id}": {"note": "Read every page with a screen reader."},

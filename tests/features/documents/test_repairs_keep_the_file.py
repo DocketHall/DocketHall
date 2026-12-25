@@ -16,6 +16,7 @@
 
 import base64
 import io
+import shutil
 
 import pymupdf
 import pytest
@@ -73,7 +74,10 @@ def what_is_in(raw: bytes) -> dict:
         }
 
 
-@pytest.mark.parametrize("scanned_page", [False, True], ids=["details", "ocr"])
+@pytest.mark.parametrize("scanned_page", [
+    pytest.param(False, id="details"),
+    pytest.param(True, id="ocr", marks=pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract binary not installed")),
+])
 def test_a_repair_keeps_tags_links_form_fields_and_language(scanned_page):
     raw = rich_pdf(scanned_page)
     before = what_is_in(raw)
