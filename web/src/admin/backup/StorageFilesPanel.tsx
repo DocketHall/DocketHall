@@ -97,10 +97,15 @@ export default function StorageFilesPanel() {
         method: 'POST',
         body: JSON.stringify({ grace_hours: Number(graceHours), dry_run: false }),
       });
-      showToast(
-        `Purged ${res.deleted_count} orphaned file(s) (${formatBytes(res.freed_bytes)} freed).`,
-        'ok'
-      );
+      const purged = `Purged ${res.deleted_count} orphaned file(s) (${formatBytes(res.freed_bytes)} freed).`;
+      if (res.failed_count) {
+        showToast(
+          `${purged} ${res.failed_count} file(s) could not be deleted and are still in storage. Select Purge Orphaned to try again. If it fails again, have your server administrator check the server log.`,
+          'error'
+        );
+      } else {
+        showToast(purged, 'ok');
+      }
       await loadStorage();
     } catch (err) {
       showToast((err as Error).message || 'Purge failed', 'error');
