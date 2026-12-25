@@ -1,0 +1,590 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Plants small bugs in a copy of the app and says which ones no test noticed.
+
+Coverage shows that a line ran in a test, not that the test would fail if the line were wrong. This makes a line wrong
+(``<`` becomes ``<=``, a check is skipped, a condition leaves a query) and runs the tests that use it. If they still
+pass, a real mistake there would pass too. See "Planted bugs" in tests/README.md.
+
+The bugs are worked out from the code, so new code gets them too. Each belongs to one week of a cycle of
+``WEEKS_IN_CYCLE``, and the files take turns, so running out of time skips no file.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import html
+import io
+import json
+import os
+import queue
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import tokenize
+import zlib
+from collections import Counter, defaultdict
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WEEKS_IN_CYCLE = 4
+# Tests are run quickest first, and those past this many seconds are left out. The report says when that happened.
+MOST_TEST_SECONDS = 90
+
+# What each area changes, and the tests that should notice. Paths are relative to api/app and tests.
+AREAS: dict[str, tuple[list[str], list[str]]] = {
+    "money": (
+        ["money.py", "payments", "modules/permits/fees.py", "modules/permits/fee_routes.py", "modules/utilities/rates.py",
+         "modules/utilities/billing.py", "modules/utilities/balances.py", "modules/utilities/tax_certification.py"],
+        ["features/payments", "features/permits/test_fees.py", "features/permits/test_fee_override.py",
+         "features/permits/test_item_fees.py", "features/permits/test_calculated_fees_to_the_cent.py",
+         "features/permits/test_review_and_fees.py", "features/permits/test_payment_requests.py",
+         "features/permits/test_contact_and_amounts.py", "features/permits/test_printed_papers.py"],
+    ),
+    "sign-in": (
+        ["auth", "sign_in", "sso.py", "users.py", "lookup_guard.py", "rate_limit.py", "confirm_pages.py"],
+        ["features/accounts", "platform/test_rate_limits.py", "platform/test_lookup_limits.py",
+         "platform/test_lockout_cleanup.py", "platform/test_email_confirmation.py", "platform/test_forgetting_expired_rows.py"],
+    ),
+    "who sees what": (
+        ["auth/roles.py", "tenancy.py", "tenant_state.py", "db.py", "storage.py", "feature_gate.py", "my_account.py", "residency.py",
+         "residency_routes.py", "modules/complaints/messages.py", "modules/agendas/council_submissions.py",
+         "modules/permits/loading.py", "modules/permits/certificates.py"],
+        ["platform/test_other_peoples_records.py", "platform/test_city_separation.py", "platform/test_tenancy.py",
+         "platform/test_tenant_history.py", "platform/test_storage.py", "platform/test_stored_files.py",
+         "platform/test_object_keys.py", "platform/test_public_privacy.py", "platform/test_every_feature_switch.py",
+         "platform/test_city_base_url.py", "platform/test_city_addresses.py", "platform/test_database_login.py",
+         "features/accounts/test_role_permissions.py", "features/accounts/test_verified_addresses.py",
+         "features/accounts/test_saved_addresses.py", "features/complaints/test_messages.py",
+         "features/complaints/test_who_sees_what.py", "features/agendas/test_files_on_proposals.py",
+         "features/agendas/test_council_submissions.py", "features/agendas/test_deciding_proposals.py",
+         "features/agendas/test_who_may_propose.py", "features/permits/test_printed_papers.py",
+         "features/permits/test_drafts.py", "features/permits/test_links_and_renewals.py"],
+    ),
+    "deletion": (
+        ["audit.py", "outbox.py", "backup/offsite.py", "backup/storage_admin.py", "modules/complaints/retention.py",
+         "modules/records/queries.py", "modules/reservations/queries.py"],
+        ["features/backup", "features/records", "features/complaints/test_deleting_a_complaint.py",
+         "platform/test_forgetting_expired_rows.py", "platform/test_audit_entries.py", "platform/test_audit_log.py",
+         "features/calendar", "features/integrations/test_outbox.py", "features/integrations/test_webhook_deliveries.py",
+         "features/integrations/test_webhooks.py", "platform/test_worker.py"],
+    ),
+}
+
+
+# ------------------------------------------------------------------ working out the bugs
+
+
+@dataclass(frozen=True)
+class Bug:
+    path: str  # from the top of the repository
+    line: int
+    what: str  # what was changed, in plain words
+    start: int  # the bytes replaced
+    end: int
+    new: str
+    lines: range  # the statement it is in, to find the tests that ran it
+    key: str = ""  # stays the same while the function around it does not change
+
+    def applied(self, source: bytes) -> bytes:
+        return source[: self.start] + self.new.encode() + source[self.end :]
+
+
+_FLIPS: dict[type, tuple[str, str]] = {
+    ast.Lt: ("<", "<="), ast.LtE: ("<=", "<"), ast.Gt: (">", ">="), ast.GtE: (">=", ">"), ast.Eq: ("==", "!="),
+    ast.NotEq: ("!=", "=="), ast.Is: ("is", "is not"), ast.IsNot: ("is not", "is"), ast.In: ("in", "not in"), ast.NotIn: ("not in", "in"),
+}
+_LOOKS_LIKE_SQL = re.compile(r"\b(SELECT\b.*\bFROM|UPDATE\b.*\bSET|DELETE FROM|INSERT INTO)\b|^\s*(WHERE|AND)\s", re.DOTALL)
+_SQL_CONDITION = re.compile(
+    r"\b(?:WHERE|AND)\s+(.+?)(?=\s+(?:AND|OR|ORDER BY|GROUP BY|LIMIT|RETURNING|FOR UPDATE|FOR SHARE|UNION|ON CONFLICT|THEN)\b|;|\s*$)"
+)
+_WHOLE_CONDITION = re.compile(r"(<>|<=|>=|=|<|>|\bIS\b|\bIN\b|\bLIKE\b|\bILIKE\b)\s*[^\s<>=].*$|^(NOT )?\w[\w.]*$")
+# Not with now(): no test, and no person, meets that very microsecond.
+_SQL_BOUNDARY = re.compile(r"(?<=\s)(<=|>=|<|>)(?=\s(?!now\(\)))")
+_ONLY_ROW = re.compile(r"^(\w+\.)?id = 1$")  # a table with a single row, so the condition never matters
+_NAMES_A_LIMIT = re.compile(r"^_?[A-Z][A-Z0-9_]*$")
+
+
+class _Finder(ast.NodeVisitor):
+    def __init__(self, path: str, source: bytes):
+        self.path, self.source, self.found = path, source, []
+        starts, at = [0], 0
+        for line in source.splitlines(keepends=True):
+            at += len(line)
+            starts.append(at)
+        self._starts = starts
+        self._function = ""
+        self._lines = range(0)
+
+    def _at(self, line: int, column: int) -> int:
+        return self._starts[line - 1] + column
+
+    def _span(self, node) -> tuple[int, int]:
+        return self._at(node.lineno, node.col_offset), self._at(node.end_lineno, node.end_col_offset)
+
+    def _add(self, line: int, what: str, start: int, end: int, new: str) -> None:
+        self.found.append(Bug(self.path, line, what, start, end, new, self._lines, self._function))
+
+    def _text(self, node) -> str:
+        start, end = self._span(node)
+        text = " ".join(self.source[start:end].decode().split())
+        return text if len(text) <= 120 else f"{text[:117]}…"
+
+    def visit(self, node):
+        if isinstance(node, ast.stmt):
+            before = self._lines
+            body = getattr(node, "body", None)
+            last = body[0].lineno - 1 if isinstance(body, list) and body else node.end_lineno
+            self._lines = range(node.lineno, max(last, node.lineno) + 1)
+            super().visit(node)
+            self._lines = before
+        else:
+            super().visit(node)
+
+    def _function_def(self, node) -> None:
+        before, self._function = self._function, f"{self._function}.{node.name}"
+        for statement in node.body:  # not the decorators and defaults: test_route_access.py checks those on every route
+            self.visit(statement)
+        self._function = before
+
+    visit_FunctionDef = visit_AsyncFunctionDef = _function_def
+
+    def visit_Assert(self, node) -> None:
+        """Not a rule of the app."""
+
+    def visit_Expr(self, node) -> None:
+        call = node.value
+        if isinstance(call, ast.Constant):
+            return  # a docstring
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and ast.unparse(call.func.value) in ("logger", "logging"):
+            return
+        self.generic_visit(node)
+
+    def visit_If(self, node) -> None:
+        if isinstance(node.body[-1], ast.Raise | ast.Return) and ast.unparse(node.test) != "TYPE_CHECKING":
+            start, end = self._span(node.test)
+            ends_with = "refusal" if isinstance(node.body[-1], ast.Raise) else "early return"
+            self._add(node.lineno, f"skipped the {ends_with} when {self._text(node.test)}", start, end, "False")
+        self.generic_visit(node)
+
+    def visit_Compare(self, node) -> None:
+        left = node.left
+        for op, right in zip(node.ops, node.comparators, strict=True):
+            old, new = _FLIPS[type(op)]
+            start, end = self._span(left)[1], self._span(right)[0]
+            found = re.search(rb"(?<![\w<>=!])" + rb"\s+".join(old.encode().split()) + rb"(?![\w<>=])", self.source[start:end])
+            if found:
+                self._add(right.lineno, f"changed “{old}” to “{new}” in {self._text(node)}", start + found.start(), start + found.end(), new)
+            left = right
+        self.generic_visit(node)
+
+    def visit_BoolOp(self, node) -> None:
+        old, new = ("and", "or") if isinstance(node.op, ast.And) else ("or", "and")
+        if isinstance(node.op, ast.And):  # “x or default” gives a value more often than it decides something
+            start, end = self._span(node.values[0])[1], self._span(node.values[1])[0]
+            found = re.search(rb"\band\b", self.source[start:end])
+            if found:
+                self._add(node.values[1].lineno, f"changed “{old}” to “{new}” in {self._text(node)}", start + found.start(), start + found.end(), new)
+        self.generic_visit(node)
+
+    def visit_BinOp(self, node) -> None:
+        if isinstance(node.op, ast.Add | ast.Sub) and not any(
+            isinstance(part, ast.JoinedStr) or (isinstance(part, ast.Constant) and isinstance(part.value, str))
+            for part in (node.left, node.right)
+        ):
+            old, new = ("+", "-") if isinstance(node.op, ast.Add) else ("-", "+")
+            start, end = self._span(node.left)[1], self._span(node.right)[0]
+            at = self.source.find(old.encode(), start, end)
+            if at >= 0:
+                self._add(node.right.lineno, f"changed “{old}” to “{new}” in {self._text(node)}", at, at + 1, new)
+        self.generic_visit(node)
+
+    def visit_Assign(self, node) -> None:
+        name = node.targets[0].id if isinstance(node.targets[0], ast.Name) else ""
+        value = node.value
+        if not self._function and _NAMES_A_LIMIT.match(name) and isinstance(value, ast.Constant) and type(value.value) is int:
+            self._add(node.lineno, f"doubled {name}, which is {value.value}", *self._span(value), f"({value.value} * 2 + 1)")
+        self.generic_visit(node)
+
+    def visit_Attribute(self, node) -> None:
+        if node.attr in ("ROUND_HALF_UP", "ROUND_HALF_EVEN"):
+            self._rounding(node, node.end_lineno, self._span(node)[1] - len(node.attr))
+        self.generic_visit(node)
+
+    def visit_Name(self, node) -> None:
+        if node.id == "ROUND_HALF_UP":
+            self._rounding(node, node.lineno, self._span(node)[0])
+
+    def _rounding(self, node, line: int, start: int) -> None:
+        self._add(line, "rounded down instead of to the nearest", start, self._span(node)[1], "'ROUND_DOWN'" if isinstance(node, ast.Name) else "ROUND_DOWN")
+
+    def visit_Constant(self, node) -> None:
+        if isinstance(node.value, str) and _LOOKS_LIKE_SQL.search(node.value):
+            self._query(node)
+
+    def visit_JoinedStr(self, node) -> None:
+        if _LOOKS_LIKE_SQL.search("".join(p.value if isinstance(p, ast.Constant) else "x" for p in node.values)):
+            self._query(node)
+
+    def _query(self, node) -> None:
+        """Bugs in the text of a query. Each piece of a string split over several lines is read by itself."""
+        start, end = self._span(node)
+        for line, at, text in _string_pieces(self.source[start:end]):
+            at += start
+            line += node.lineno - 1
+            for found in _SQL_CONDITION.finditer(text):
+                condition = found[1]
+                if (
+                    condition.count("(") != condition.count(")") or "BETWEEN" in text[: found.end()] or "{" in condition
+                    or not _WHOLE_CONDITION.search(condition) or _ONLY_ROW.match(condition)
+                ):
+                    continue
+                # “OR TRUE” keeps the query's parameters, so it still runs.
+                self._add(line, f"dropped the condition “{condition}” from the query", at + len(text[: found.start(1)].encode()),
+                          at + len(text[: found.end(1)].encode()), f"({condition} OR TRUE)")
+            for found in _SQL_BOUNDARY.finditer(text):
+                new = {"<": "<=", "<=": "<", ">": ">=", ">=": ">"}[found[1]]
+                near = " ".join(text[max(0, found.start() - 40) : found.end() + 25].split())
+                self._add(line, f"changed “{found[1]}” to “{new}” in the query “{near}”", at + len(text[: found.start()].encode()),
+                          at + len(text[: found.end()].encode()), new)
+
+
+def _string_pieces(source: bytes) -> Iterator[tuple[int, int, str]]:
+    """Each piece of string text in an expression: its line, where it starts in bytes, and the text."""
+    wrapped = b"(" + source + b")"  # so that a string over several lines is one expression
+    lines = wrapped.splitlines(keepends=True)
+    for token in tokenize.tokenize(io.BytesIO(wrapped).readline):
+        name = tokenize.tok_name[token.type]
+        if name not in ("STRING", "FSTRING_MIDDLE") or "\\" in token.string:
+            continue
+        row, column = token.start
+        offset = sum(map(len, lines[: row - 1])) + len(lines[row - 1].decode()[:column].encode()) - 1
+        text = token.string
+        if name == "STRING":
+            opening = re.match(r"[a-zA-Z]*(\"\"\"|'''|\"|')", text)
+            if not opening:
+                continue
+            offset += opening.end()
+            text = text[opening.end() : -len(opening[1])]
+        for number, one in enumerate(text.split("\n")):
+            size = len(one.encode())
+            if source[offset : offset + size] == one.encode():  # not so after a doubled brace in an f-string
+                yield row + number, offset, one
+            offset += size + 1
+
+
+def bugs_in(path: str, source: bytes) -> list[Bug]:
+    """Every bug this can plant in one file, each of which leaves it readable as Python."""
+    finder = _Finder(path, source)
+    finder.visit(ast.parse(source))
+    seen: Counter[str] = Counter()
+    bugs = []
+    for bug in finder.found:
+        try:
+            ast.parse(bug.applied(source))
+        except SyntaxError:
+            continue
+        name = f"{bug.path}{bug.key}|{bug.what}"
+        seen[name] += 1
+        bugs.append(Bug(**{**bug.__dict__, "key": f"{name}|{seen[name]}"}))
+    return bugs
+
+
+def _hash(text: str) -> int:
+    return zlib.crc32(text.encode())
+
+
+def this_week() -> int:
+    return (datetime.now(UTC).date().toordinal() - 1) // 7
+
+
+def choose(bugs: list[Bug], week: int | None) -> list[Bug]:
+    """This week's bugs, or all of them, taking one from each file in turn so that running out of time skips no file."""
+    cycle = 0 if week is None else week // WEEKS_IN_CYCLE
+    if week is not None:
+        bugs = [b for b in bugs if _hash(b.key) % WEEKS_IN_CYCLE == week % WEEKS_IN_CYCLE]
+    by_file: dict[str, list[Bug]] = defaultdict(list)
+    # A different order in each cycle: what the time did not reach comes earlier in another.
+    for bug in sorted(bugs, key=lambda b: _hash(f"{cycle}|{b.key}")):
+        by_file[bug.path].append(bug)
+    turns = [(place / len(of_file), place, bug) for of_file in by_file.values() for place, bug in enumerate(of_file)]
+    return [bug for *_, bug in sorted(turns, key=lambda t: (t[1] > 0, t[0], t[2].path))]
+
+
+# ------------------------------------------------------------------ inside pytest (loaded with -p plant_bugs)
+
+_reports: dict[str, dict] = {}
+
+
+def pytest_collection_modifyitems(items):
+    """Keep the chosen tests, in the chosen order."""
+    chosen = os.environ.get("PLANT_BUGS_TESTS")
+    if chosen:
+        order = {name: place for place, name in enumerate(json.loads(Path(chosen).read_text()))}
+        items[:] = sorted((i for i in items if i.nodeid in order), key=lambda i: order[i.nodeid])
+
+
+def pytest_runtest_logreport(report):
+    seen = _reports.setdefault(report.nodeid, {"seconds": 0.0, "failed": "", "text": ""})
+    seen["seconds"] += report.duration
+    if report.failed and not seen["failed"]:
+        seen["failed"], seen["text"] = report.when, str(report.longrepr)[-20_000:]
+
+
+def pytest_sessionfinish(session):
+    if os.environ.get("PLANT_BUGS_RESULT") and not hasattr(session.config, "workerinput"):
+        Path(os.environ["PLANT_BUGS_RESULT"]).write_text(json.dumps(_reports))
+
+
+# ------------------------------------------------------------------ running the tests
+
+NOTICED, MISSED, NOT_RUN, BROKE = "noticed", "missed", "not run", "broke"
+# The app never started, or PostgreSQL could not read the query: nothing was learned about the tests.
+_NEVER_STARTED = re.compile(r"conftest\.py:\d+: in (api_app|api_client|_baseline|_modules)\b")
+_UNREADABLE_QUERY = re.compile(
+    r"psycopg\.errors\.(SyntaxError|UndefinedFunction|UndefinedColumn|IndeterminateDatatype|DatatypeMismatch|AmbiguousColumn)")
+
+
+@dataclass
+class Result:
+    bug: Bug
+    verdict: str
+    detail: str = ""
+
+
+@dataclass
+class Tests:
+    """What the tests do before anything is changed."""
+    seconds: dict[str, float]
+    failing: list[str]
+    by_line: dict[str, dict[int, set[str]]] = field(default_factory=dict)
+
+    def for_bug(self, bug: Bug) -> list[str]:
+        """The tests that ran this statement, quickest first. All of them if it only ran while the app started."""
+        ran = self.by_line.get(bug.path, {})
+        contexts = set().union(*(ran.get(line, set()) for line in bug.lines))
+        names = {c.rpartition("|")[0] for c in contexts if c.endswith("|run")}
+        if contexts and not names:
+            names = set(self.seconds)
+        return sorted(names & set(self.seconds), key=lambda n: (self.seconds[n], n))
+
+
+def _pytest(tree: Path, arguments: list[str], result: Path, *, timeout: float | None = None, **env: str) -> tuple[int | None, dict, str]:
+    """Run pytest in a copy. Gives its exit code (None when it was stopped), what each test did, and its last words."""
+    result.unlink(missing_ok=True)
+    process = subprocess.Popen(
+        [sys.executable, "-m", "pytest", "-q", "--no-header", "--tb=short", "-p", "plant_bugs", "-p", "no:cacheprovider", *arguments],
+        cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
+        env={**os.environ, "PYTHONPATH": str(tree / "scripts"), "PLANT_BUGS_RESULT": str(result), "PYTHONDONTWRITEBYTECODE": "1", **env},
+    )
+    try:
+        said, _ = process.communicate(timeout=timeout)
+        code: int | None = process.returncode
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        said, _ = process.communicate()
+        code = None
+    return code, json.loads(result.read_text()) if result.exists() else {}, said[-3000:]
+
+
+def _copy(root: Path, to: Path) -> Path:
+    shutil.copytree(root, to, symlinks=True, ignore=shutil.ignore_patterns(".git", "node_modules", "__pycache__", ".*_cache", "test-results"))
+    return to
+
+
+def try_unchanged(tree: Path, work: Path, paths: list[str], processes: int) -> Tests:
+    """Run the area's tests on the app as it is, noting how long each takes and which lines it runs."""
+    from coverage import CoverageData
+
+    data = work / "coverage"
+    # The newer way of measuring cannot tell which test ran a line.
+    code, reports, said = _pytest(
+        tree, [*paths, "-n", str(processes), "--cov=api/app", "--cov-context=test", "--cov-report=", "--cov-fail-under=0"],
+        work / "unchanged.json", COVERAGE_FILE=str(data), COVERAGE_CORE="ctrace")
+    if code not in (0, 1) or not reports:
+        raise SystemExit(f"The tests did not run on the unchanged app:\n{said}")
+    measured = CoverageData(basename=str(data))
+    measured.read()
+    tests = Tests({n: r["seconds"] for n, r in reports.items() if not r["failed"]}, sorted(n for n, r in reports.items() if r["failed"]))
+    for file in measured.measured_files():
+        try:
+            name = Path(file).resolve().relative_to(tree.resolve()).as_posix()
+        except ValueError:
+            continue
+        tests.by_line[name] = {line: set(found) for line, found in measured.contexts_by_lineno(file).items()}
+    return tests
+
+
+def try_bug(bug: Bug, tree: Path, work: Path, tests: Tests, database: str) -> Result:
+    names = tests.for_bug(bug)
+    if not names:
+        return Result(bug, NOT_RUN)
+    chosen, seconds = [], 0.0
+    for name in names:
+        seconds += tests.seconds[name]
+        if chosen and seconds > MOST_TEST_SECONDS:
+            break
+        chosen.append(name)
+    left_out = len(names) - len(chosen)
+    selected = work / f"{database}.tests.json"
+    selected.write_text(json.dumps(chosen))
+    file = tree / bug.path
+    source = file.read_bytes()
+    file.write_bytes(bug.applied(source))
+    try:
+        code, reports, said = _pytest(
+            tree, ["-x", "-p", "no:randomly", *sorted({n.partition("::")[0] for n in chosen})], work / f"{database}.result.json",
+            timeout=60 + 4 * MOST_TEST_SECONDS, POSTGRES_DB=database, PLANT_BUGS_TESTS=str(selected))
+    finally:
+        file.write_bytes(source)
+    if code is None:
+        return Result(bug, NOTICED, "the tests never finished")
+    if code == 0:
+        return Result(bug, MISSED, f"{len(chosen)} tests ran this line and passed" + (f"; {left_out} slower ones were not tried" if left_out else ""))
+    failed = next(((n, r) for n, r in reports.items() if r["failed"]), None)
+    if failed is None or (failed[1]["failed"] == "setup" and _NEVER_STARTED.search(failed[1]["text"])):
+        return Result(bug, BROKE, "the app did not start" if failed else f"the tests could not be read: {said.strip().splitlines()[-1:]}")
+    if _UNREADABLE_QUERY.search(failed[1]["text"]):
+        return Result(bug, BROKE, "the query was no longer valid")
+    return Result(bug, NOTICED, failed[0])
+
+
+def run(bugs: list[Bug], paths: list[str], processes: int, minutes: float) -> tuple[Tests, list[Result]]:
+    sys.path[:0] = [str(ROOT), str(ROOT / "api")]
+    from tests.support.database import create_worker_database
+
+    stop_at = time.monotonic() + minutes * 60
+    results: list[Result] = []
+    waiting: queue.SimpleQueue[Bug] = queue.SimpleQueue()
+    for bug in bugs:
+        waiting.put(bug)
+    with tempfile.TemporaryDirectory(prefix="planted-bugs-") as made:
+        work = Path(made)
+        trees = [_copy(ROOT, work / f"copy{n}") for n in range(processes)]
+        tests = try_unchanged(trees[0], work, paths, processes)
+        print(f"{len(tests.seconds)} tests pass on the unchanged app. Trying up to {len(bugs)} bugs.", flush=True)
+
+        def work_through(number: int) -> None:
+            while time.monotonic() < stop_at:
+                try:
+                    bug = waiting.get_nowait()
+                except queue.Empty:
+                    return
+                database = create_worker_database(f"bug{number}")
+                result = try_bug(bug, trees[number], work, tests, database)
+                results.append(result)
+                print(f"{result.verdict:8} {bug.path}:{bug.line} {bug.what}  [{result.detail}]", flush=True)
+
+        with ThreadPoolExecutor(processes) as threads:
+            for worker in [threads.submit(work_through, n) for n in range(processes)]:
+                worker.result()
+    return tests, results
+
+
+# ------------------------------------------------------------------ saying what was found
+
+
+def _listed(results: list[Result]) -> list[str]:
+    lines = []
+    for result in sorted(results, key=lambda r: (r.bug.path, r.bug.line)):
+        detail = f"<br/>{html.escape(result.detail)}" if result.detail else ""
+        lines.append(f"- **{result.bug.path}, line {result.bug.line}**<br/><code>{html.escape(result.bug.what)}</code>{detail}")
+    return lines
+
+
+def report(title: str, tests: Tests, results: list[Result], planned: int) -> str:
+    of = {v: [r for r in results if r.verdict == v] for v in (MISSED, NOT_RUN, NOTICED, BROKE)}
+    lines = [
+        f"## Planted bugs: {title}", "",
+        f"**{len(of[MISSED]) + len(of[NOT_RUN])} of {len(results) - len(of[BROKE])} bugs got past the tests.** "
+        f"The tests noticed {len(of[NOTICED])}.", "",
+    ]
+    if planned > len(results):
+        lines += [f"Time ran out before {planned - len(results)} more could be tried.", ""]
+    if tests.failing:
+        lines += [f"{len(tests.failing)} tests fail without any bug, so they were left out:", *(f"- `{name}`" for name in tests.failing), ""]
+    if of[MISSED]:
+        lines += ["### No test noticed", "", "A few of these may change nothing that anyone could see. For the rest, a test is missing.", "",
+                  *_listed(of[MISSED]), ""]
+    if of[NOT_RUN]:
+        lines += ["### No test of this area runs the line", "", *_listed(of[NOT_RUN]), ""]
+    if of[BROKE]:
+        lines += ["### Not counted", "", "These broke the app or a query outright, so they say nothing about the tests.", "", *_listed(of[BROKE]), ""]
+    if of[NOTICED]:
+        lines += ["<details><summary>Noticed</summary>", "", *_listed(of[NOTICED]), "", "</details>", ""]
+    return "\n".join(lines)
+
+
+def area_files(area: str) -> list[str]:
+    found: list[str] = []
+    # A file named by itself in another area belongs to that one, whose tests check it.
+    elsewhere = {ROOT / "api/app" / target for other in AREAS if other != area for target in AREAS[other][0]}
+    for target in AREAS[area][0]:
+        path = ROOT / "api/app" / target
+        files = sorted(path.rglob("*.py")) if path.is_dir() else [path]
+        # Tables and sample rows are checked by the upgrade tests; request models by test_input_sizes.py.
+        found += [f.relative_to(ROOT).as_posix() for f in files if f not in elsewhere and f.name not in ("schema.py", "migrations.py", "models.py", "sample.py")]
+    return found
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--area", choices=AREAS, help="which part of the app; not needed with --file")
+    parser.add_argument("--file", help="plant bugs only in this file, all of them unless --week is given")
+    parser.add_argument("--tests", nargs="+", help="run these tests instead of the area's")
+    parser.add_argument("--week", type=int, help="the week to do, as a number; this week when only --area is given")
+    parser.add_argument("--minutes", type=float, default=30, help="start no more bugs after this long, counting the first run of the tests (default 30)")
+    parser.add_argument("--processes", type=int, default=2, help="bugs tried at once (default 2)")
+    parser.add_argument("--list", action="store_true", help="only show the bugs")
+    given = parser.parse_args()
+
+    area = given.area
+    if given.file:
+        area = area or next((a for a in AREAS if given.file in area_files(a)), None)
+        if not area and not given.tests:
+            parser.error("No area has this file, so say which tests to run with --tests")
+    elif not area:
+        parser.error("Give --area or --file")
+    week = given.week if given.week is not None or given.file else this_week()
+    files = [given.file] if given.file else area_files(area)
+    bugs = choose([bug for f in files for bug in bugs_in(f, (ROOT / f).read_bytes())], week)
+    if given.list:
+        for bug in bugs:
+            print(f"{bug.path}:{bug.line} {bug.what}")
+        print(f"{len(bugs)} bugs")
+        return
+    tests, results = run(bugs, given.tests or [f"tests/{t}" for t in AREAS[area][1]], given.processes, given.minutes)
+    text = report(given.file or f"{area}, week {week}", tests, results, len(bugs))
+    print(text)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+            summary.write(text)
+        missed = sum(r.verdict in (MISSED, NOT_RUN) for r in results)
+        if missed:
+            print(f"::warning title=Planted bugs ({area})::{missed} bugs got past the tests. The job summary lists them.")
+
+
+if __name__ == "__main__":
+    main()

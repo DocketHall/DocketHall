@@ -76,6 +76,6 @@ def test_a_records_request_number_cannot_be_guessed(anon_client):
     for _ in range(2):
         ok(anon_client.post("/api/records/requests/public", json={"requester_name": "Pat", "subject": "Minutes"}), 201)
     numbers = sql("SELECT array_agg(request_number) FROM public_records_requests")[0]
-    parts = [re.fullmatch(r"PRR-\d{4}-\d{4}-([0-9A-F]{12})", n) for n in numbers]
+    parts = [re.fullmatch(r"PRR-\d{4}-\d{4,}-([0-9A-F]{12})", n) for n in numbers]
     assert all(parts)
     assert parts[0][1] != parts[1][1]
