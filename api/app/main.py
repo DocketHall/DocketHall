@@ -40,6 +40,7 @@ from . import (
     outbox,
     payments,
     registry,
+    registry_routes,
     residency_routes,
     search,
     sla,
@@ -169,7 +170,7 @@ app.include_router(notifications.router)
 app.include_router(subscriptions.router)
 app.include_router(docs.router)
 app.include_router(backup.router)
-app.include_router(registry.router)
+app.include_router(registry_routes.router)
 app.include_router(search.router)
 app.include_router(updates.router)
 app.include_router(ai_assistant.router)

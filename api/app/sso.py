@@ -5,23 +5,17 @@
 
 import base64
 import hashlib
-import json
 import logging
 import re
 import secrets
-import threading
 import time
 from typing import Literal, NamedTuple
 from urllib.parse import quote, urlencode, urlsplit
-import urllib.request
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
-from . import http_client
 from .audit import record_audit
 from .auth.platform_support import is_reserved_platform_username
 from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, require_not_demo_mode
@@ -34,6 +28,7 @@ from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .mail import get_app_base_url
 from .sso_models import SsoProvidersOut
+from .sso_oidc import exchange_o365_code, validate_o365_tenant_id, verify_rs256_id_token
 from .rows import Conn, Row, returned_row
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
@@ -41,37 +36,13 @@ from psycopg.types.json import Jsonb
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["sso"])
 
-_UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-_TENANT_DOMAIN_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$")
-_CONSUMERS_TENANT_ID = "9188040d-6c67-4c5b-b112-36a304b66dad"
-_MAX_OIDC_RESP_BYTES = 1024 * 1024
-
-
-def _validate_o365_tenant_id(tid: str) -> str:
-    clean = (tid or "").strip()
-    if not clean:
-        return ""
-    low = clean.lower()
-    if low in ("common", "organizations", "consumers"):
-        return low
-    if _UUID_RE.match(clean) or _TENANT_DOMAIN_RE.match(clean):
-        return clean
-    raise ValueError("Invalid Microsoft 365 Tenant ID format")
-
-
-def _subject_key(tenant_id: str, oid: str) -> str:
-    return f"{tenant_id.strip().lower()}:{oid.strip()}"
-
 _PROVIDER_KEY = "o365_sso"
 _STATE_COOKIE = "dockethall_oidc_state"
 _STATE_TTL_SEC = 600
 
 
-def _b64u_decode(data: str) -> bytes:
-    rem = len(data) % 4
-    if rem:
-        data += "=" * (4 - rem)
-    return base64.urlsafe_b64decode(data.encode("ascii"))
+def _subject_key(tenant_id: str, oid: str) -> str:
+    return f"{tenant_id.strip().lower()}:{oid.strip()}"
 
 
 def _b64u_encode(raw: bytes) -> str:
@@ -147,7 +118,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
         **body.model_dump(include=body.model_fields_set),
     })
     try:
-        tid = _validate_o365_tenant_id(body.tenant_id)
+        tid = validate_o365_tenant_id(body.tenant_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     cid = body.client_id.strip()
@@ -195,137 +166,6 @@ def list_sso_providers():
     return {"o365_enabled": _is_o365_ready(cfg)}
 
 
-def _exchange_o365_code(tenant_id: str, client_id: str, client_secret: str, code: str, redirect_uri: str, code_verifier: str) -> dict:
-    tid = _validate_o365_tenant_id(tenant_id)
-    if not tid:
-        raise ValueError("Missing tenant_id")
-    token_url = f"https://login.microsoftonline.com/{tid}/oauth2/v2.0/token"
-    body = urlencode({
-        "client_id": client_id,
-        "client_secret": client_secret,
-        "grant_type": "authorization_code",
-        "code": code,
-        "redirect_uri": redirect_uri,
-        "code_verifier": code_verifier,
-        "scope": "openid profile email",
-    }).encode("utf-8")
-    req = urllib.request.Request(token_url, data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
-    with http_client.vendor_urlopen(http_client.MICROSOFT, req) as resp:
-        raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
-        if len(raw) > _MAX_OIDC_RESP_BYTES:
-            raise ValueError("OIDC token response too large")
-        return json.loads(raw.decode("utf-8"))
-
-
-_JWKS_CACHE: dict[str, tuple[float, dict]] = {}
-_JWKS_CACHE_LOCK = threading.Lock()
-_JWKS_CACHE_TTL_SECONDS = 1800
-
-
-def _fetch_o365_jwks(tenant_id: str, *, force_refresh: bool = False) -> dict:
-    tid = _validate_o365_tenant_id(tenant_id)
-    if not tid:
-        raise ValueError("Missing tenant_id")
-    now = time.monotonic()
-    if not force_refresh:
-        with _JWKS_CACHE_LOCK:
-            cached = _JWKS_CACHE.get(tid)
-        if cached and (now - cached[0]) < _JWKS_CACHE_TTL_SECONDS:
-            return cached[1]
-    jwks_url = f"https://login.microsoftonline.com/{tid}/discovery/v2.0/keys"
-    with http_client.vendor_urlopen(http_client.MICROSOFT, jwks_url) as resp:
-        raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
-        if len(raw) > _MAX_OIDC_RESP_BYTES:
-            raise ValueError("OIDC JWKS response too large")
-        data = json.loads(raw.decode("utf-8"))
-    with _JWKS_CACHE_LOCK:
-        _JWKS_CACHE[tid] = (now, data)
-    return data
-
-
-def _resolve_o365_tenant_guid(tenant_id: str) -> str:
-    """Resolve a domain-based Entra ID tenant (e.g. contoso.onmicrosoft.com) to its tenant GUID."""
-    tid = _validate_o365_tenant_id(tenant_id)
-    if not tid:
-        raise ValueError("Missing tenant_id")
-    if _UUID_RE.match(tid):
-        return tid.lower()
-    disc_url = f"https://login.microsoftonline.com/{tid}/v2.0/.well-known/openid-configuration"
-    with http_client.vendor_urlopen(http_client.MICROSOFT, disc_url) as resp:
-        raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
-        if len(raw) > _MAX_OIDC_RESP_BYTES:
-            raise ValueError("OIDC discovery response too large")
-        doc = json.loads(raw.decode("utf-8"))
-    issuer = str(doc.get("issuer") or "").strip()
-    m = re.match(r"^https://login\.microsoftonline\.com/([0-9a-fA-F-]{36})/v2\.0/?$", issuer)
-    if not m or not _UUID_RE.match(m.group(1)):
-        raise ValueError("Unable to resolve tenant GUID from OIDC discovery document")
-    return m.group(1).lower()
-
-
-def _verify_rs256_signature(parts: list[str], header: dict, sig: bytes, tenant_id: str) -> None:
-    """Raise unless one of the tenant's published keys signed the token."""
-    if header.get("alg") != "RS256":
-        raise ValueError("Unsupported JWT algorithm")
-    kid = header.get("kid")
-    jwks = _fetch_o365_jwks(tenant_id)
-    jwk = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
-    if not jwk:
-        jwks = _fetch_o365_jwks(tenant_id, force_refresh=True)
-        jwk = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
-    if not jwk or "n" not in jwk or "e" not in jwk:
-        raise ValueError("Signing key not found in Microsoft JWKS")
-
-    n = int.from_bytes(_b64u_decode(jwk["n"]), "big")
-    e = int.from_bytes(_b64u_decode(jwk["e"]), "big")
-    pub_key = rsa.RSAPublicNumbers(e, n).public_key()
-    signing_input = f"{parts[0]}.{parts[1]}".encode("ascii")
-    pub_key.verify(sig, signing_input, padding.PKCS1v15(), hashes.SHA256())
-
-
-def _check_token_tenant(configured: str, token_tid: str) -> None:
-    """Raise unless the token's tenant is one these settings accept."""
-    cfg_tid = configured.strip().lower()
-    if not _UUID_RE.match(token_tid):
-        raise ValueError("Invalid or missing tenant ID in id_token")
-    if cfg_tid not in ("common", "organizations", "consumers"):
-        expected_tid = cfg_tid if _UUID_RE.match(cfg_tid) else _resolve_o365_tenant_guid(cfg_tid)
-        if token_tid != expected_tid:
-            raise ValueError("Tenant mismatch in id_token")
-    elif cfg_tid == "organizations" and token_tid == _CONSUMERS_TENANT_ID:
-        raise ValueError("Personal consumer accounts are not allowed for organizations tenant")
-
-
-def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dict:
-    parts = id_token.split(".")
-    if len(parts) != 3:
-        raise ValueError("Malformed id_token")
-    header = json.loads(_b64u_decode(parts[0]))
-    claims = json.loads(_b64u_decode(parts[1]))
-    sig = _b64u_decode(parts[2])
-    _verify_rs256_signature(parts, header, sig, cfg["tenant_id"])
-
-    now = time.time()
-    if claims.get("aud") != cfg["client_id"]:
-        raise ValueError("Invalid token audience")
-    if int(claims.get("exp", 0)) < now - 30:
-        raise ValueError("Expired id_token")
-    if claims.get("nbf") is not None and int(claims["nbf"]) > now + 30:
-        raise ValueError("id_token not yet valid")
-    if claims.get("nonce") != expected_nonce:
-        raise ValueError("Invalid OIDC nonce")
-    token_tid = str(claims.get("tid") or "").strip().lower()
-    _check_token_tenant(cfg["tenant_id"], token_tid)
-    iss = str(claims.get("iss") or "").strip()
-    expected_issuers = {
-        f"https://login.microsoftonline.com/{token_tid}/v2.0",
-        f"https://sts.windows.net/{token_tid}/",
-    }
-    if not iss or iss not in expected_issuers:
-        raise ValueError("Invalid token issuer")
-    return claims
-
-
 # Where a sign-in may return to: the same rule as safeAppRedirectPath in web/src/core/safeUrl.js.
 _RETURN_PATH_RE = re.compile(r"/(?:app|permits|code)(?:/.*)?")
 _REWRITTEN_PATH_RE = re.compile(r"//|/\.{1,2}(?:/|$)|%2e|%2f", re.IGNORECASE)
@@ -358,7 +198,7 @@ def o365_login_start(request: Request, next: str = Query("/app", max_length=512)
     if not _is_o365_ready(cfg):
         raise HTTPException(status_code=400, detail="Microsoft 365 SSO is not enabled")
     try:
-        safe_tid = _validate_o365_tenant_id(cfg["tenant_id"])
+        safe_tid = validate_o365_tenant_id(cfg["tenant_id"])
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid Microsoft 365 Tenant ID configured") from None
 
@@ -445,10 +285,10 @@ def _verify_o365_code(request: Request, code: str, entry: dict) -> tuple[dict, d
         raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured for Microsoft 365 SSO")
     redirect_uri = f"{base}/api/auth/o365/callback"
     try:
-        tok = _exchange_o365_code(
+        tok = exchange_o365_code(
             cfg["tenant_id"], cfg["client_id"], cfg["client_secret"], code, redirect_uri, entry["verifier"]
         )
-        claims = _verify_rs256_id_token(tok.get("id_token", ""), cfg, entry["nonce"])
+        claims = verify_rs256_id_token(tok.get("id_token", ""), cfg, entry["nonce"])
     except Exception as exc:
         logger.warning("Microsoft 365 verification failed: %s", exc)
         raise HTTPException(status_code=401, detail="Microsoft 365 verification failed") from exc

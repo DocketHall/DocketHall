@@ -29,12 +29,12 @@ TENANT = "11111111-1111-1111-1111-111111111111"
     (-60, 300, True), (None, 300, True), (10, 300, True), (3600, 7200, False), (-7200, -3600, False),
 ])
 def test_a_token_is_accepted_only_while_it_is_valid(api_client, monkeypatch, start, end, accepted):
-    from app import sso
+    from app import sso_oidc
     from cryptography.hazmat.primitives.asymmetric import rsa
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     numbers = key.public_key().public_numbers()
-    monkeypatch.setattr(sso, "_fetch_o365_jwks", lambda *_a, **_k: {"keys": [
+    monkeypatch.setattr(sso_oidc, "_fetch_o365_jwks", lambda *_a, **_k: {"keys": [
         {"kid": "k1", "n": _b64u(numbers.n.to_bytes(256, "big")), "e": _b64u(numbers.e.to_bytes(3, "big"))}]})
     now = int(time.time())
     claims = {"aud": "client", "exp": now + end, "nonce": "nonce", "tid": TENANT, "iss": f"https://login.microsoftonline.com/{TENANT}/v2.0"}
@@ -42,7 +42,7 @@ def test_a_token_is_accepted_only_while_it_is_valid(api_client, monkeypatch, sta
         claims["nbf"] = now + start
 
     def verify():
-        return sso._verify_rs256_id_token(_make_signed_jwt(key, "k1", claims), {"tenant_id": TENANT, "client_id": "client"}, "nonce")
+        return sso_oidc.verify_rs256_id_token(_make_signed_jwt(key, "k1", claims), {"tenant_id": TENANT, "client_id": "client"}, "nonce")
 
     if accepted:
         assert verify()["aud"] == "client"

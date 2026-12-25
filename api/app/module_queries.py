@@ -33,3 +33,13 @@ def save_module(conn: Conn, module_id: str, enabled: bool | None, features: dict
         "RETURNING enabled",
         (module_id, enabled, Jsonb(features), enabled),
     ))[0]
+
+
+def save_preset(conn: Conn, module_id: str, enabled: bool, features: dict) -> None:
+    """Set a module's switch and all its feature switches to what a preset says."""
+    conn.execute(
+        "INSERT INTO core_modules (module_id, enabled, features, updated_at) "
+        "VALUES (%s, %s, %s, now()) "
+        "ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, features = EXCLUDED.features, updated_at = now()",
+        (module_id, enabled, Jsonb(features)),
+    )

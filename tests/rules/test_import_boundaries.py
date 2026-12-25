@@ -41,7 +41,7 @@ LAYERS = {
     """,
     "services": """
         auth body_guard feature_gate integration_queries integrations job_runs lookup_guard mail mail_server module_answers module_checks module_parts module_queries notification_items offers outbox
-        payable payment_links pdf pdf_accessibility positions public_limits public_names rate_limit registry registry_models reserve_links residency saved_contact site_settings
+        payable payment_links pdf pdf_accessibility positions public_limits public_names rate_limit registry registry_models registry_routes reserve_links residency saved_contact site_settings
         stripe_api subscriptions subscriptions_models tool_helpers user_queries webhook_delivery webhooks
     """,
     "features": """
@@ -49,7 +49,7 @@ LAYERS = {
     """,
     "app": """
         ai_assistant audit_routes background backup city_modules main main_models middleware modules
-        my_account new_city notifications residency_routes search search_models sign_in sso sso_models startup updates upgrade_check users worker
+        my_account new_city notifications residency_routes search search_models sign_in sso sso_models sso_oidc startup updates upgrade_check users worker
     """,
 }
 LAYER_OF = {name: rank for rank, names in enumerate(LAYERS.values()) for name in names.split()}

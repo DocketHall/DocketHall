@@ -16,7 +16,7 @@
 """Photo Gallery module definition."""
 from ...module_parts import BackupTable, Files, PublicCard, PublicSite, StoredFiles
 from ...registry import CivicModule
-from . import routes, schema
+from . import public_routes, routes, schema
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -47,7 +47,7 @@ MODULE = CivicModule(
     name="Photo Gallery",
     description="Organize municipal photos into albums with alt text, captions, display schedules, likes, and slideshow viewing, and insert photos into blog posts and pages.",
     position=130,
-    routers=[routes.router],
+    routers=[public_routes.router, routes.router],
     tables=schema.TABLES,
     backup_tables=BACKUP_TABLES,
     permissions=[
