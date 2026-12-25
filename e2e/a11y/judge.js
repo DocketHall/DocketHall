@@ -25,7 +25,8 @@ const CHANGING = [
 const steady = (text) => CHANGING.reduce((t, words) => t.replace(words, '#'), text).replace(/\s+/g, ' ').trim();
 export const fingerprint = (item) => crypto.createHash('sha256').update(`${item.criterion}\n${steady(item.key ?? item.evidence)}`).digest('hex').slice(0, 16);
 
-const FILE = path.join(import.meta.dirname, 'answers.json');
+// A run that judges everything again names a file without the old answers. See judging.js.
+const FILE = process.env.A11Y_ANSWERS || path.join(import.meta.dirname, 'answers.json');
 export const answers = () => (fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {});
 
 /**
