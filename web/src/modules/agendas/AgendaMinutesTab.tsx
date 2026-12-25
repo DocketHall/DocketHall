@@ -28,8 +28,20 @@ import SendForApprovalDialog from './minutes/SendForApprovalDialog.jsx';
 import useMinutesPdf from './minutes/useMinutesPdf.js';
 import useOrdinanceHistory from './minutes/useOrdinanceHistory.js';
 import useSendForApproval from './minutes/useSendForApproval.js';
+import type { FormEvent } from 'react';
+import type { FieldValues } from '../../core/formFields.js';
+import type { UserPayload } from '../../core/types.js';
+import type { Agenda, FormMessage, UpdateAgenda } from './types.js';
 
-export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, onReload, onNavigate }) {
+interface AgendaMinutesTabProps {
+  me?: UserPayload | null;
+  agenda: Agenda;
+  onAgendaUpdated?: UpdateAgenda;
+  onReload?: () => Promise<void>;
+  onNavigate?: (hash: string) => void;
+}
+
+export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, onReload, onNavigate }: AgendaMinutesTabProps) {
   const saved = {
     minutes_attendance: agenda.minutes_attendance || '',
     minutes_notes: agenda.minutes_notes || '',
@@ -37,12 +49,12 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
   };
   const edits = useRecordEdits(agenda.id, saved);
   const { changed, setValues, markSaved } = edits;
-  const values = /** @type {typeof saved} */ (edits.values);
+  const values = edits.values as typeof saved;
   const [savingMeta, setSavingMeta] = useState(false);
-  const [rosterMembers, setRosterMembers] = useState([]);
+  const [rosterMembers, setRosterMembers] = useState<string[]>([]);
   const [rosterErr, setRosterErr] = useState('');
   const [generating, setGenerating] = useState(false);
-  const [msg, setMsg] = useState(/** @type {import('./types.js').FormMessage} */ ({ text: '', isError: false }));
+  const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   const history = useOrdinanceHistory();
   const approval = useSendForApproval({ agenda, setMsg });
   const pdf = useMinutesPdf({ me, agenda, onAgendaUpdated, onReload, setMsg });
@@ -55,7 +67,7 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
   }, []);
   useEffect(() => { loadRoster(); }, [loadRoster]);
 
-  async function saveMeta(fields) {
+  async function saveMeta(fields: FieldValues) {
     const updated = await api(`/api/agendas/${agenda.id}`, {
       method: 'PATCH',
       body: JSON.stringify(trimmed(fields)),
@@ -75,13 +87,14 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
       setMsg({ text: 'Auto-generated draft minutes from motions and roll-call votes.', isError: false });
       announce('Draft minutes generated');
     } catch (err) {
-      setMsg({ text: err.message, isError: true, error: err });
+      // What a failed request or upload throws is an Error.
+      setMsg({ text: (err as Error).message, isError: true, error: err });
     } finally {
       setGenerating(false);
     }
   }
 
-  const handleMetaSave = async (e) => {
+  const handleMetaSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!Object.keys(changed).length) {
       setMsg({ text: 'No changes to save.', isError: false });
@@ -94,14 +107,15 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
       setMsg({ text: 'Saved.', isError: false });
       announce('Attendance and notes saved');
     } catch (err) {
-      setMsg({ text: err.message, isError: true, error: err });
+      // What a failed request or upload throws is an Error.
+      setMsg({ text: (err as Error).message, isError: true, error: err });
     } finally {
       setSavingMeta(false);
     }
   };
 
   const items = agenda.items || [];
-  let lastSec = null;
+  let lastSec: string | null = null;
 
   return (
     <div id="agenda-minutes-pane">

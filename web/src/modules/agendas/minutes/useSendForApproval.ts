@@ -37,7 +37,7 @@ export default function useSendForApproval({ agenda, setMsg }: SendSource) {
   const [sendMotion, setSendMotion] = useState('');
   const [sendSectionsList, setSendSectionsList] = useState<string[]>([]);
   const [sendingApproval, setSendingApproval] = useState(false);
-  const [sentTargetInfo, setSentTargetInfo] = useState<{ item_title: string; target_agenda_title: string } | null>(null);
+  const [sentTargetInfo, setSentTargetInfo] = useState<{ item_title: string; target_agenda_id: number; target_agenda_title: string } | null>(null);
   const [sendErr, setSendErr] = useState<Error | string | null>(null);
 
   async function openSendForApprovalModal() {

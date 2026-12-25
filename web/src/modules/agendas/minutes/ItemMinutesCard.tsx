@@ -22,16 +22,25 @@ import { useRecordEdits } from '../../../core/recordForm.js';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import type { FormEvent } from 'react';
+import type { AgendaItem, FormMessage, UpdateAgenda } from '../types.js';
 
-export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
+interface ItemMinutesCardProps {
+  agendaId: number;
+  item: AgendaItem;
+  rosterMembers: string[];
+  onSaved?: UpdateAgenda;
+}
+
+export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }: ItemMinutesCardProps) {
   const saved = itemMinutes(item);
   const edits = useRecordEdits(item.id, saved);
   const { changed, setValues, markSaved } = edits;
-  const values = /** @type {typeof saved} */ (edits.values);
-  const [addedMembers, setAddedMembers] = useState([]);
+  const values = edits.values as typeof saved;
+  const [addedMembers, setAddedMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(/** @type {import('../types.js').FormMessage} */ ({ text: '', isError: false }));
+  const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   const rollCall = rollCallRows(values.minutes_roll_call, [...rosterMembers, ...addedMembers]);
 
   function addMemberToRollCall() {
@@ -43,7 +52,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
     setNewMember('');
   }
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!Object.keys(changed).length) {
       setMsg({ text: 'No changes to save.', isError: false });
@@ -61,7 +70,8 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
       setMsg({ text: 'Saved.', isError: false });
       announce(`Minutes saved for item ${item.position}`);
     } catch (err) {
-      setMsg({ text: err.message, isError: true, error: err });
+      // What a failed request or upload throws is an Error.
+      setMsg({ text: (err as Error).message, isError: true, error: err });
     } finally {
       setBusy(false);
     }

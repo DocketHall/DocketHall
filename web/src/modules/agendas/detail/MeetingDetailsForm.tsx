@@ -21,11 +21,22 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import type useMeetingDetails from './useMeetingDetails.js';
+import type { Agenda, UpdateAgenda } from '../types.js';
+
+interface MeetingDetailsFormProps extends ReturnType<typeof useMeetingDetails> {
+  agenda: Agenda;
+  setAgenda: UpdateAgenda;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+  bodyOpts: string[];
+  unreadableTime: string;
+}
 
 export default function MeetingDetailsForm({
   agenda, setAgenda, details, changed, setDetails, markSaved, busy, setBusy,
   saveMsg, setSaveMsg, changeCaptions, bodyOpts, unreadableTime,
-}) {
+}: MeetingDetailsFormProps) {
   return (
     <form
       data-no-unsaved // AgendaDetailPage declares these
@@ -53,7 +64,8 @@ export default function MeetingDetailsForm({
           setSaveMsg({ text: 'Saved.', isError: false });
           announce('Meeting details saved');
         } catch (err) {
-          setSaveMsg({ text: err.message, isError: true, error: err });
+          // What a failed request or upload throws is an Error.
+          setSaveMsg({ text: (err as Error).message, isError: true, error: err });
         } finally {
           setBusy(false);
         }

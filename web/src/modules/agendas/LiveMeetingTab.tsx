@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
 import { rollCallRows } from './rollCall.js';
 import { announce } from '../../core/announce.js';
@@ -56,11 +56,12 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
     announcedItemRef.current = activeItemId;
     if (item) announce(`Now on item ${idx + 1} of ${items.length}: ${item.title}`);
   });
-  useEffect(() => {
-    if (broadcasting) syncLiveBoard({ live_item_id: activeItemId });
-  // Toggling the broadcast sends its own update; this one follows the clerk from item to item.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeItemId, syncLiveBoard]);
+  // Toggling the broadcast sends its own update; this one follows the clerk from item to item,
+  // so it reads whether the board is broadcasting without running again when that changes.
+  const followItem = useEffectEvent((itemId: typeof activeItemId) => {
+    if (broadcasting) syncLiveBoard({ live_item_id: itemId });
+  });
+  useEffect(() => { followItem(activeItemId); }, [activeItemId, syncLiveBoard]);
 
   useEffect(() => {
     if (idx >= items.length && items.length > 0) {

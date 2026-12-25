@@ -18,12 +18,33 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import type { FormEvent } from 'react';
+import type { FieldValues } from '../../../core/formFields.js';
+import type { Agenda, FormMessage } from '../types.js';
+import type useMinutesPdf from './useMinutesPdf.js';
+import type useOrdinanceHistory from './useOrdinanceHistory.js';
+import type useSendForApproval from './useSendForApproval.js';
+
+interface AttendanceCardProps {
+  agenda: Agenda;
+  values: Pick<Agenda, 'minutes_attendance' | 'minutes_notes' | 'minutes_status'>;
+  setValues: (patch: FieldValues) => void;
+  msg: FormMessage;
+  savingMeta: boolean;
+  generating: boolean;
+  handleMetaSave: (e: FormEvent) => void;
+  handleGenerateDraft: () => void;
+  approval: ReturnType<typeof useSendForApproval>;
+  history: ReturnType<typeof useOrdinanceHistory>;
+  pdf: ReturnType<typeof useMinutesPdf>;
+  onNavigate?: (hash: string) => void;
+}
 
 /** Attendance, general notes and approval status, with the actions on the whole minutes. */
 export default function AttendanceCard({
   agenda, values, setValues, msg, savingMeta, generating, handleMetaSave, handleGenerateDraft,
   approval, history, pdf, onNavigate,
-}) {
+}: AttendanceCardProps) {
   const { openSendForApprovalModal, sentTargetInfo } = approval;
   const { showOrdinances, toggleOrdinances } = history;
   const { uploadingMinutes, handleUploadMinutesPdf, handleRevertMinutesPdf } = pdf;

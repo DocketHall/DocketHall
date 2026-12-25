@@ -21,11 +21,25 @@ import { api } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
+import type { Agenda, AgendaItem, DocumentTemplate, UpdateAgenda } from './types.js';
 
-export function InlineTextDocForm({ agendaId, itemId, onUploaded }) {
+/** What each form for an item of an agenda is given. */
+interface ItemFormProps {
+  agenda: Agenda;
+  item: AgendaItem;
+}
+
+/** A code chapter as `/api/codification/admin` lists it, with what the picker shows. */
+interface CodeChapterChoice {
+  id: number;
+  code_prefix: string;
+  title: string;
+}
+
+export function InlineTextDocForm({ agendaId, itemId, onUploaded }: { agendaId: number; itemId: number; onUploaded: UpdateAgenda }) {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<unknown>('');
   const [busy, setBusy] = useState(false);
 
   return (
@@ -65,8 +79,8 @@ export function InlineTextDocForm({ agendaId, itemId, onUploaded }) {
   );
 }
 
-export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
-  const [templates, setTemplates] = useState([]);
+export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormProps & { onGenerated: UpdateAgenda }) {
+  const [templates, setTemplates] = useState<DocumentTemplate[]>([]);
   const [selectedTplId, setSelectedTplId] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [docKind, setDocKind] = useState('resolution');
@@ -76,7 +90,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [tplMsg, setTplMsg] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<unknown>('');
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
   async function ensureTemplates() {
@@ -231,8 +245,8 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   );
 }
 
-export function AdoptToCodeForm({ agenda, item, onCodified }) {
-  const [chapters, setChapters] = useState([]);
+export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { onCodified: UpdateAgenda }) {
+  const [chapters, setChapters] = useState<CodeChapterChoice[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [chapterId, setChapterId] = useState('');
   const [sectionNumber, setSectionNumber] = useState('');
@@ -243,7 +257,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<unknown>('');
 
   async function ensureChapters() {
     if (loaded) return;
@@ -331,7 +345,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
   );
 }
 
-export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
+export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps & { onArchived: UpdateAgenda }) {
   const [category, setCategory] = useState('Resolution');
   const [docNumber, setDocNumber] = useState(item.ordinance_number || '');
   const [title, setTitle] = useState(item.title || '');
@@ -343,7 +357,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
   const isPublic = finalized && publishChoice;
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<unknown>('');
 
   return (
     <form
