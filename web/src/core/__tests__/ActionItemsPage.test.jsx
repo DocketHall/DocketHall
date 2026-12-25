@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ActionItemsPage from '../ActionItemsPage.jsx';
 import { ToastProvider } from '../toast.jsx';
@@ -129,7 +129,6 @@ describe('ActionItemsPage Resolve All', () => {
   it('is a plain button after the items, and asks first', async () => {
     const items = [{ key: 'a:1', category: 'agendas', severity: 'normal', badge: 'Agenda', title: 'Trail grant', route: '#x' }];
     mockApi.mockImplementation((path) => Promise.resolve(path === '/api/notifications/pending' ? { items } : {}));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<ToastProvider><ActionItemsPage me={{ id: 1, username: 'clerk' }} /></ToastProvider>);
 
     const item = await screen.findByText('Trail grant');
@@ -137,7 +136,9 @@ describe('ActionItemsPage Resolve All', () => {
     expect(resolveAll).not.toHaveClass('primary');
     expect(item.compareDocumentPosition(resolveAll)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     fireEvent.click(resolveAll);
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith('Mark 1 action item(s) shown here as resolved?'));
+    // ToastProvider mounts the dialog that asks.
+    const dialog = await screen.findByRole('dialog', { name: 'Mark 1 action item(s) shown here as resolved?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve-all', expect.anything());
   });
 });
