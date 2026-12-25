@@ -173,9 +173,11 @@ def import_contractors_csv(
                 skipped += 1
                 errors.append(f"Row {idx}: license_number and business_name are required")
                 continue
-            st = (r.get("status") or "active").strip().lower()
-            if st not in CONTRACTOR_STATUSES:
-                st = "active"
+            st = (r.get("status") or "").strip().lower()
+            if st and st not in CONTRACTOR_STATUSES:
+                skipped += 1
+                errors.append(f"Row {idx}: invalid status '{st}', expected one of: {', '.join(CONTRACTOR_STATUSES)}")
+                continue
             exp_raw = (r.get("license_expires_at") or "").strip()
             lic_exp = None
             if exp_raw:
@@ -203,14 +205,20 @@ def import_contractors_csv(
                 (lic,),
             ).fetchone()
             if existing:
+                # A blank cell, or a column the file does not have, keeps what is stored.
                 conn.execute(
-                    "UPDATE contractor_licenses SET business_name = %s, license_type = %s, contact_name = %s, "
-                    "email = %s, phone = %s, address = %s, license_expires_at = COALESCE(%s, license_expires_at), "
+                    "UPDATE contractor_licenses SET business_name = %s, "
+                    "license_type = COALESCE(NULLIF(%s, ''), license_type), "
+                    "contact_name = COALESCE(NULLIF(%s, ''), contact_name), "
+                    "email = COALESCE(NULLIF(%s, ''), email), "
+                    "phone = COALESCE(NULLIF(%s, ''), phone), "
+                    "address = COALESCE(NULLIF(%s, ''), address), "
+                    "license_expires_at = COALESCE(%s, license_expires_at), "
                     "insurance_expires_at = COALESCE(%s, insurance_expires_at), "
-                    "status = %s, updated_at = now() WHERE id = %s",
+                    "status = COALESCE(NULLIF(%s, ''), status), updated_at = now() WHERE id = %s",
                     (
                         biz,
-                        r.get("license_type") or "General Contractor",
+                        r.get("license_type", ""),
                         r.get("contact_name", ""),
                         clean_email,
                         r.get("phone", ""),
@@ -237,7 +245,7 @@ def import_contractors_csv(
                         r.get("address", ""),
                         lic_exp,
                         ins_exp,
-                        st,
+                        st or "active",
                     ),
                 )
             imported += 1
