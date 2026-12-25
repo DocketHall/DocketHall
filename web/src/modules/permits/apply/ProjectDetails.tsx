@@ -51,6 +51,9 @@ export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, s
   // Said on leaving the field, not while the amount is still being typed.
   const [valueLeft, setValueLeft] = useState(false);
   const valueProblem = valueLeft ? projectValueProblem(estValue) : '';
+  const valueHint = valueProblem
+    ? <span className="error-msg" role="alert">{valueProblem}</span>
+    : 'One amount in dollars. Your best estimate is fine.';
   return (
     <>
       <Field label={labels.project_description} required={isReq('project_description')}>
@@ -65,11 +68,7 @@ export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, s
         />
       </Field>
       {showValue && (
-        <Field
-          label={labels.estimated_value}
-          required={isReq('estimated_value')}
-          hint={valueProblem ? <span className="error-msg" role="alert">{valueProblem}</span> : 'One amount in dollars. Your best estimate is fine.'}
-        >
+        <Field label={labels.estimated_value} required={isReq('estimated_value')} hint={valueHint}>
           <input
             id="perm-value"
             name="estimated_value"

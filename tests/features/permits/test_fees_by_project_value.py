@@ -172,7 +172,7 @@ def test_correcting_the_value_bills_it_again(admin_client, applicant_client, sta
     changed = edit(admin_client, permit, estimated_value="$3,000")
     assert fee_lines(changed) == [
         ("Calculated Permit Fee (Valuation $3,000)", 8325), ("Plan Review Fee (65%)", 5411), ("State Building Permit Surcharge", 100)]
-    assert changed["fee_amount"] == "$137.36"
+    assert changed["fee_amount"] == "$138.36"
     assert fee_lines(seen(admin_client, other)) == BILL
 
 
@@ -180,7 +180,7 @@ def test_the_applicants_own_correction_bills_it_again(admin_client, applicant_cl
     permit = apply(applicant_client, choice(admin_client))
     sql("UPDATE permits SET status = 'needs_info' WHERE id = %s", permit["id"])
     changed = ok(applicant_client.patch(f"{URL}/{permit['id']}/draft", json={"estimated_value": "$3,000"}))
-    assert changed["fee_amount"] == "$137.36"
+    assert changed["fee_amount"] == "$138.36"
 
 
 def test_saving_the_same_value_changes_no_fee(admin_client, applicant_client):

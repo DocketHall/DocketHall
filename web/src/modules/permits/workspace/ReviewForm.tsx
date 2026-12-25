@@ -120,7 +120,7 @@ function ReadinessCheck({ issues, approving, overrideChecks, setOverrideChecks }
 }) {
   return (
     <div role="alert" className="notice warning">
-      <strong>{approving ? 'Approval' : 'Issuance'} Readiness Check:</strong>
+      <strong>{approving ? 'Approval Readiness Check:' : 'Issuance Readiness Check:'}</strong>
       <ul className="indented-list">
         {issues.map((iss, idx) => <li key={idx}>{iss}</li>)}
       </ul>
