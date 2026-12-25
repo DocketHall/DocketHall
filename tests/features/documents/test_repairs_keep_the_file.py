@@ -27,7 +27,7 @@ from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObjec
 
 from app.pdf.check_worker import analyze_structure
 from app.pdf.ua import render_pdf_ua
-from app.pdf_accessibility import remediate
+from app.pdf_accessibility import remediate, stored_files
 from tests.support.integrations import stored
 from tests.support.payments import ok, sql
 
@@ -156,7 +156,7 @@ def test_an_empty_signature_field_does_not_stop_a_repair():
 
 
 def test_a_repair_that_would_pass_the_size_limit_changes_nothing(monkeypatch):
-    monkeypatch.setattr(remediate, "_MAX_PDF_BYTES", 100)
+    monkeypatch.setattr(stored_files, "MAX_PDF_BYTES", 100)
     with pytest.raises(HTTPException) as refused:
         remediate.remediate_pdf_bytes(titled(""), title="Agreement")
     assert refused.value.status_code == 413
