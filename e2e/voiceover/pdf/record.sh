@@ -12,11 +12,24 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 export TART="${TART:-tart}"
 VM="${VOICEOVER_VM:-voiceover}"
 BATCH="${BATCH:-2}"
+# The recording keeps the very files VoiceOver reads, because the judge must be shown the same ones.
+mkdir -p "$OUT/samples"
+for file in "$SAMPLES"/*.pdf; do
+  name=$(basename "$file" .pdf)
+  if [ -e "$OUT/samples/$name.pdf" ] && [ -e "$OUT/preview/$name.txt" ] && ! cmp -s "$file" "$OUT/samples/$name.pdf"; then
+    echo "$name.pdf changed since it was recorded. Delete its notes, or start a new recording folder." >&2
+    exit 1
+  fi
+  cp "$file" "$OUT/samples/$name.pdf"
+done
+SAMPLES="$OUT/samples"
+for _ in $(seq 90); do "$TART" exec "$VM" true 2>/dev/null && break; sleep 2; done
 # The kinds that residents and applicants receive
 PUBLIC="agenda_packet agenda_summary agenda_minutes resolution code_book code_section permit_summary permit_receipt certificate_of_occupancy utility_bill_receipt utility_statement compliance_certificate"
 TABLES="agenda_packet code_book certificate_of_occupancy utility_bill_receipt utility_statement compliance_certificate permit_receipt permit_summary"
 # Chrome for Testing, which Playwright installed inside the machine
-CHROME="${VOICEOVER_CHROME:-$("$TART" exec "$VM" /bin/zsh -c 'ls -d ~/Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64/*.app | tail -1')}"
+CHROME="${VOICEOVER_CHROME:-$("$TART" exec "$VM" /bin/zsh -c 'ls -d ~/Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64/*.app 2>/dev/null | tail -1')}"
+[ -n "$CHROME" ] || { echo "Chrome for Testing is not in the machine. See e2e/a11y/PDF_TESTING.md, step 4." >&2; exit 1; }
 
 run() { # app parts folder names...
   local app=$1 parts=$2 dir=$3 files=() name
@@ -42,4 +55,8 @@ run Safari read+title+lists+jumps+tables "$OUT/safari" $PUBLIC
 run "$CHROME" read+title+lists "$OUT/chrome" $PUBLIC
 run "$CHROME" chrometables "$OUT/chrome/table-moves" $TABLES  # Chrome needs its own way through tables
 run Preview read+title+lists+tables "$OUT/preview" "${rest[@]}"
+unfinished=$(cd "$OUT" && for file in preview/*.txt safari/*.txt chrome/*.txt chrome/table-moves/*.txt; do
+  grep -qx '=== end ===' "$file" || echo "$file"; done)
+slow=$(grep -l "Preview is not responding" "$OUT"/preview/*.txt || true)
+[ -z "$unfinished$slow" ] || { printf 'Delete these notes and run this again:\n%s\n%s\n' "$unfinished" "$slow" >&2; exit 1; }
 echo "Recording ended."
