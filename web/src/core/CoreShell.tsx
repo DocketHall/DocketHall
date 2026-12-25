@@ -24,6 +24,7 @@ import PageBody from './shell/PageBody.jsx';
 import PageTopline from './shell/PageTopline.jsx';
 import PasswordDialog, { usePasswordDialog } from './shell/PasswordDialog.jsx';
 import { resolveRoute } from './shell/resolveRoute.js';
+import type { RouteContext } from './shell/resolveRoute.js';
 import { AccountBanners, SessionBanners } from './shell/ShellBanners.jsx';
 import ShellFooter from './shell/ShellFooter.jsx';
 import ShellHeader from './shell/ShellHeader.jsx';
@@ -42,7 +43,7 @@ import { useSession } from './shell/useSession.js';
 import { useWorkspaceData } from './shell/useWorkspaceData.js';
 
 /** The lookup in admin/routes.js, which knows what it is given. */
-type FindAdminPage = (basePath: string, subSeg: string, context: never) => unknown;
+type FindAdminPage = NonNullable<RouteContext['findAdminPage']>;
 
 /** The first page this person works from. */
 function homeSectionFor(me: { role?: string } | null | undefined, staffModuleMenus: ModuleMenuData[]) {

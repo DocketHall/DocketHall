@@ -40,7 +40,7 @@ const ITEM_LABELS: Record<string, string> = {
 
 /** What an online payment was for, such as "Bill UTIL-1", or "Garden plot #3" for something a module sells. */
 export function paidItemLabel({ item_type: type, item_id: id, reference_number: reference }: {
-  item_type: string; item_id: number | string; reference_number?: string | null;
+  item_type: string; item_id: number | string | null; reference_number?: string | null;
 }) {
   const label = ITEM_LABELS[type] || type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
   return `${label} ${reference || `#${id}`}`;

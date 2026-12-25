@@ -21,13 +21,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
-import type { ComponentType } from 'react';
 import type { CustomData, CustomField, PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
-
-// The renderer is JavaScript, where the default `fields = []` reads as a list that holds nothing.
-const FieldsRenderer = CustomFieldsRenderer as ComponentType<{
-  fields?: CustomField[]; value: CustomData; onChange: (value: CustomData) => void; readOnly?: boolean; idPrefix?: string;
-}>;
 
 export default function SupplementalForm({ permit, isManager, customForm, customFieldDefs, busy, setBusy, onUpdated, showToast }: {
   permit: PermitDetail; isManager?: boolean; customForm: RecordForm<CustomData>; customFieldDefs: CustomField[];
@@ -67,7 +61,7 @@ export default function SupplementalForm({ permit, isManager, customForm, custom
         )}
       </div>
       <FormError error={saveError} />
-      <FieldsRenderer
+      <CustomFieldsRenderer
         fields={
           customFieldDefs.length > 0
             ? customFieldDefs

@@ -26,7 +26,6 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 import CitationHearingQueue from './CitationHearingQueue.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import CitationHearingReview from './CitationHearingReview.jsx';
-import type { ComponentType, RefCallback } from 'react';
 import type { CitationBill, Thrown } from './types.js';
 
 const CITATION_NOTIFICATION_EVENTS = [
@@ -50,12 +49,8 @@ function decisionLimit(citation: CitationBill) {
   return reason ? Math.max(0, MAX_NOTES - withReason(reason, '').length) : MAX_NOTES;
 }
 
-// The card is JavaScript, and strict mode reads its default `events = []` as never[].
-const NotificationsCard = ModuleNotificationsCard as ComponentType<{ moduleId: string; title?: string; events?: typeof CITATION_NOTIFICATION_EVENTS }>;
-
 export default function CitationsContestsTab() {
-  // useKeepFocus is JavaScript: strict mode reads its callback ref as one that only takes null.
-  const keepRef = useKeepFocus() as RefCallback<HTMLDivElement>;
+  const keepRef = useKeepFocus();
   const showToast = useToast();
   const [citations, setCitations] = useState<CitationBill[]>([]);
   const [loading, setLoading] = useState(true);
@@ -186,7 +181,7 @@ export default function CitationsContestsTab() {
         />
       )}
 
-      <NotificationsCard
+      <ModuleNotificationsCard
         moduleId="citations"
         title="Citation Notifications"
         events={CITATION_NOTIFICATION_EVENTS}

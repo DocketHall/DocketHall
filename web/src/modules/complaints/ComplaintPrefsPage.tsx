@@ -26,7 +26,7 @@ import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
-import type { ChangeEvent, ComponentType, FormEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import type { Edit, Thrown } from './types.js';
 
 const COMPLAINT_NOTIFICATION_EVENTS = [
@@ -56,9 +56,6 @@ interface ComplaintSettings {
   hearing_instructions?: string;
   ordinance_presets?: string[];
 }
-
-// The card is JavaScript, and strict mode reads its default `events = []` as never[].
-const NotificationsCard = ModuleNotificationsCard as ComponentType<{ moduleId: string; title?: string; events?: typeof COMPLAINT_NOTIFICATION_EVENTS }>;
 
 const settingsToForm = (s: ComplaintSettings) => ({
   code_citation: s.code_citation || '',
@@ -222,7 +219,7 @@ export default function ComplaintPrefsPage() {
         </form>
         )}
       </div>
-      <NotificationsCard
+      <ModuleNotificationsCard
         moduleId="complaints"
         title="Complaint Email Notifications"
         events={COMPLAINT_NOTIFICATION_EVENTS.filter(

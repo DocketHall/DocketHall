@@ -51,9 +51,6 @@ const SLA_EVENTS = [
 const RULE_FIELDS: (keyof SlaRule)[] = ['target_days', 'warning_days', 'escalation_email', 'auto_escalate', 'enabled'];
 const sameRule = (a: SlaRule, b: Partial<SlaRule>) => RULE_FIELDS.every((k) => String(a[k] ?? '').trim() === String(b[k] ?? '').trim());
 
-// ModuleNotificationsCard.jsx takes its `events` default, [], to mean a list that is always empty.
-const NotificationsCard = ModuleNotificationsCard as React.ComponentType<{ moduleId: string; title: string; events: typeof SLA_EVENTS }>;
-
 /** `Number('')` is 0, which for the warning window is a value the server accepts. */
 function blankDays(rule: SlaRule) {
   const fields: ['target_days' | 'warning_days', string][] = [['target_days', 'Enter the target in days.'], ['warning_days', 'Enter how many days before the target to warn. Use 0 for no early warning.']];
@@ -207,7 +204,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
       )}
 
       {tab === 'rules' && (
-        <NotificationsCard moduleId="sla" title="Digest Recipients" events={SLA_EVENTS} />
+        <ModuleNotificationsCard moduleId="sla" title="Digest Recipients" events={SLA_EVENTS} />
       )}
 
       {tab === 'alerts' && (

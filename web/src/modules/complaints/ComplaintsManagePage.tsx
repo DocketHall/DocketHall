@@ -41,7 +41,6 @@ import { useCodeSections } from './manage/useCodeSections.js';
 import { useDocumentActions } from './manage/useDocumentActions.js';
 import { useManageLists } from './manage/useManageLists.js';
 import { useOralIntake } from './manage/useOralIntake.js';
-import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
 import type { Complaint, WorkOrder } from './types.js';
@@ -82,8 +81,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   const loadAll = queue.reload;
   const items: Complaint[] = queue.items;
   const woList: WorkOrder[] = workOrders.items;
-  // usePagedList is JavaScript, and strict mode reads its empty list as never[].
-  const setWoList = workOrders.setItems as Dispatch<SetStateAction<WorkOrder[]>>;
+  const setWoList = workOrders.setItems;
 
   useCaseRefresh({ items, applyCase, loadAll, selectedIdRef });
   const { codeSections, codeSectionsFailed } = useCodeSections();

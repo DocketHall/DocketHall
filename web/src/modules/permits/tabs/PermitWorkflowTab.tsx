@@ -23,15 +23,9 @@ import WorkflowActiveReviews from './WorkflowActiveReviews.jsx';
 import WorkflowStepForm from './WorkflowStepForm.jsx';
 import WorkflowStepsTable from './WorkflowStepsTable.jsx';
 import PermitMessages from './PermitMessages.jsx';
-import type { ComponentType } from 'react';
-import type { PermitDetail, StaffUser, WorkflowStep } from '../detailTypes.js';
+import type { PermitDetail, StaffUser } from '../detailTypes.js';
 
-// The form is JavaScript, where the default `step = null` reads as never a step.
-const ChangesForm = RequestChangesForm as ComponentType<{
-  permit: PermitDetail; step?: WorkflowStep; onUpdated: (permit: PermitDetail) => void; onClose: () => void;
-}>;
-
-export function outstandingReviewTags(permit: Pick<PermitDetail, 'workflow_steps'> | null | undefined) {
+export function outstandingReviewTags(permit: Partial<Pick<PermitDetail, 'workflow_steps'>> | null | undefined) {
   const steps = permit?.workflow_steps || [];
   return steps
     .filter((w) => w.status === 'in_progress' && (w.department || w.assigned_to))
@@ -92,7 +86,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         {isManager && changesStep && (
           <div className="gap-below">
             <strong>Request changes: {changesStep.step_name}</strong>
-            <ChangesForm key={changesStep.id} permit={permit} step={changesStep} onUpdated={onUpdated} onClose={() => setChangesStepId(null)} />
+            <RequestChangesForm key={changesStep.id} permit={permit} step={changesStep} onUpdated={onUpdated} onClose={() => setChangesStepId(null)} />
           </div>
         )}
 

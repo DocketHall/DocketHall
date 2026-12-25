@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type RefCallback } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
@@ -59,7 +59,7 @@ interface ComplianceProgramsPageProps {
 }
 
 export default function ComplianceProgramsPage({ initialTab = '', me = null }: ComplianceProgramsPageProps) {
-  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
+  const keepRef = useKeepFocus();
   const [items, setItems] = useState<ComplianceProgram[]>([]);
   const [tab, setTab] = useUrlTab('compliance-programs', COMPLIANCE_TABS, 'directory', initialTab);
   const [q, setQ] = useState('');

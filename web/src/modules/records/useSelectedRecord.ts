@@ -40,8 +40,7 @@ export function useSelectedRecord() {
     if (!updated?.id || selectedIdRef.current !== updated.id) return;
     setSelected(updated);
     setEdit((prev) => (prev
-      // rebaseEdit is JavaScript and says only `object`; it returns the same fields it was given.
-      ? rebaseEdit({ base: { ...prev.base, ...sent }, form: prev.form }, recordToForm(updated)) as { base: RecordForm; form: RecordForm }
+      ? rebaseEdit({ base: { ...prev.base, ...sent }, form: prev.form }, recordToForm(updated))
       : prev));
   }, []);
 

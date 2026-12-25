@@ -35,6 +35,7 @@ import { useGeminiSettings } from './useGeminiSettings.js';
 import { useGoogleSettings } from './useGoogleSettings.js';
 import { useO365Settings } from './useO365Settings.js';
 import { useSettingsLoader } from './useSettingsLoader.js';
+import type { SettingsSection } from './useSettingsLoader.js';
 import { useSubscribers } from './useSubscribers.js';
 
 const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'print_mail', 'webhooks', 'google', 'gemini', 'o365'];
@@ -74,7 +75,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }: Integ
       {loadErrors[tab] && (
         <div className="error-msg gap-below" role="alert">
           The saved settings could not be loaded, so they cannot be changed yet. {loadErrors[tab]}{' '}
-          <button type="button" className="btn sm" onClick={() => loadConfig([tab])}>Try again</button>
+          <button type="button" className="btn sm" onClick={() => loadConfig([tab as SettingsSection]) /* only a section has a load error */}>Try again</button>
         </div>
       )}
 

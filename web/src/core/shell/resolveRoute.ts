@@ -35,16 +35,16 @@ export interface RouteContext {
   frontendMods: Record<string, FrontendModule>;
   navigate: (hash: string) => void;
   setBadge: (name: string, count: number) => void;
-  findAdminPage?: (basePath: string, subSeg: string, ctx: RouteContext) => Page | null | undefined;
+  findAdminPage?: (basePath: string, subSeg: string, ctx: RouteContext & { me: UserPayload }) => Page | null | undefined;
   // For the pages in src/admin.
   isAdmin?: boolean;
   canManageSettings?: boolean;
   canCheckPdfs?: boolean;
   canVerifyAddresses?: boolean;
   permissionsCatalog?: JsonAnswer[];
-  applyBranding?: (branding: { cityTitle?: string; hasLogo?: boolean; logoVer?: number; demoMode?: boolean }) => void;
+  applyBranding: (branding: { cityTitle?: string; hasLogo?: boolean; logoVer?: number; demoMode?: boolean }) => void;
   reminderDays?: number;
-  refreshBackupBanner?: () => unknown;
+  refreshBackupBanner: () => unknown;
   reloadModules?: () => unknown;
 }
 
@@ -97,7 +97,7 @@ export function resolveRoute(ctx: RouteContext) {
   if (!ctx.me) return null;
   const routePath = ctx.hash.split('?')[0];
   const [basePath, subSeg = ''] = routePath.split('/');
-  return ctx.findAdminPage?.(basePath, subSeg, ctx)
+  return ctx.findAdminPage?.(basePath, subSeg, ctx as RouteContext & { me: UserPayload }) // there is a user by now
     || feesPage(basePath, subSeg, ctx)
     || personalPage(basePath, subSeg, ctx)
     || modulePage(basePath, ctx);

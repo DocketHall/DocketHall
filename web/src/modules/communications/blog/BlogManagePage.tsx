@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useRef, useState, type Ref } from 'react';
+import { useRef, useState } from 'react';
 import { useToast } from '../../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../../core/useUrlTab.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
@@ -76,7 +76,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
   usePageTitle(editPostId ? `Editing: ${postForm.title}` : ({ posts: 'Posts', categories: 'Categories', comments: 'Comments', settings: 'Settings' } as Record<string, string>)[tab]);
 
   return (
-    <section ref={keepRef as Ref<HTMLElement> /* useKeepFocus is JavaScript, typed from its empty start */} id="section-blog-manage">
+    <section ref={keepRef} id="section-blog-manage">
       <BlogManageHeader tab={tab} setTab={setTab} postCount={posts.length} categoryCount={categories.length} pendingCount={pendingCount} />
 
       {tab === 'posts' && (

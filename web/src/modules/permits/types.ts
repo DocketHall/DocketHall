@@ -20,15 +20,9 @@
  */
 
 import type { PermitPayload } from '../../core/types.js';
+import type { WorkflowStep } from './detailTypes.js';
 
-export interface WorkflowStep {
-  id: number;
-  status: string;
-  step_name?: string;
-  assigned_to?: string | null;
-  department?: string | null;
-  notes?: string | null;
-}
+export type { WorkflowStep };
 
 /** A review step still being waited on, as outstandingReviewTags describes it. */
 export interface ReviewTag {
@@ -77,7 +71,7 @@ export interface ScheduledInspection {
 /** A permit type, as the catalog sends it. */
 export interface CatalogType {
   id: number;
-  name?: string | null;
+  name: string;
   description?: string | null;
   kind?: string;
   pricing_mode?: string;
@@ -91,7 +85,7 @@ export interface CatalogType {
 export interface CatalogUse {
   id: number;
   permit_type_id: number;
-  name?: string | null;
+  name: string;
   description?: string | null;
   fee_amount?: string | null;
   upfront_fee_cents?: number | null;
@@ -123,26 +117,6 @@ export interface Parcel {
   zoning_district?: string | null;
   latitude?: number | null;
   longitude?: number | null;
-}
-
-/** What the property page itself reads of a profile; its cards read the rest. */
-export interface PropertyProfile {
-  parcel?: Parcel | null;
-}
-
-/** The parcel form of the property page. `original` is the saved parcel being changed, if there is one. */
-export interface EditingParcel {
-  parcel_id: string;
-  address: string;
-  owner_name: string;
-  lot: string;
-  block: string;
-  section: string;
-  zoning_district: string;
-  building_name: string;
-  suite_name: string;
-  notes: string;
-  original?: Parcel | null;
 }
 
 /** The new-parcel form: every input holds text. */

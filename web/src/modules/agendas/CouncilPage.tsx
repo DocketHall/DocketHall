@@ -36,7 +36,7 @@ import { fieldsToPayload, toPayload } from './council/proposalFields.js';
 import useProposalDraft from './council/useProposalDraft.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
-import type { FormMessage, Submission, SubmissionDoc, TargetAgenda } from './types.js';
+import type { FormMessage, Submission, SubmissionDoc, TargetAgenda, UploadCheck } from './types.js';
 
 interface CouncilPageProps {
   me?: UserPayload | null;
@@ -56,7 +56,7 @@ export default function CouncilPage({ me = null, onNavigate }: CouncilPageProps)
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   const showToast = useToast();
   const { uploadFile, overrideDialog } = usePdfUpload(me);
-  const warnStored = (check: unknown, file: File) => warnUploadCheck(check, file, showToast);
+  const warnStored = (check: UploadCheck | null | undefined, file: File) => warnUploadCheck(check, file, showToast);
   const formHeadingRef = useViewFocus(editingId);
   usePageTitle(editing ? `Edit proposal: ${editing.title}` : '');
 

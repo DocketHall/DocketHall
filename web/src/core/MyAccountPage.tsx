@@ -16,7 +16,7 @@
  */
 
 import React, { useContext, useMemo } from 'react';
-import type { AccountData, AccountPart, AccountUser, Navigate } from './componentTypes.js';
+import type { AccountPart, AccountUser, Navigate } from './componentTypes.js';
 import { tabPanelAttrs } from './a11y.js';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -53,8 +53,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
   );
   const [tab, setTab] = useUrlTab('my-account', tabs, 'all', initialTab);
   usePageTitle(SHARED_TITLES[tab] || ownTabs.find((t) => t.id === tab)?.label);
-  // The hook's state starts as null, which strict checking reads as a summary that never arrives.
-  const account = useAccountSummary() as Omit<ReturnType<typeof useAccountSummary>, 'data'> & { data: AccountData | null };
+  const account = useAccountSummary();
   const { data, loading, loadError, load } = account;
   const actions = useAccountActions(account);
 

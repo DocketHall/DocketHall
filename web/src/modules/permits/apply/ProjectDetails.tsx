@@ -19,15 +19,9 @@ import React from 'react';
 import Field from '../../../core/Field.jsx';
 import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
 import { permitName, prerequisiteChoices } from './prerequisites.js';
-import type { ComponentType } from 'react';
-import type { CustomData, CustomField, PermitType } from '../detailTypes.js';
+import type { PermitType } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 import type { Labels } from './applicationLabels.js';
-
-// The renderer is JavaScript, where the default `fields = []` reads as a list that holds nothing.
-const FieldsRenderer = CustomFieldsRenderer as ComponentType<{
-  fields?: CustomField[]; value: CustomData; onChange: (value: CustomData) => void;
-}>;
 
 function PrerequisiteField({ form, labels }: { form: ApplicationForm; labels: Labels }) {
   const { prerequisitePermitId, setPrerequisitePermitId } = form;
@@ -47,7 +41,7 @@ function PrerequisiteField({ form, labels }: { form: ApplicationForm; labels: La
 }
 
 export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, showValue, selectedType }: {
-  form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; isAnnualLicense: boolean; showValue?: boolean; selectedType?: PermitType;
+  form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; isAnnualLicense: boolean; showValue?: boolean; selectedType?: PermitType | null;
 }) {
   const {
     correcting, projectName, projectDesc, estValue, customData,
@@ -84,7 +78,7 @@ export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, s
       {!correcting && <PrerequisiteField form={form} labels={labels} />}
 
       {(selectedType?.custom_fields || []).length > 0 && (
-        <FieldsRenderer
+        <CustomFieldsRenderer
           fields={selectedType!.custom_fields} // the line above found some
           value={customData}
           onChange={setCustomData}

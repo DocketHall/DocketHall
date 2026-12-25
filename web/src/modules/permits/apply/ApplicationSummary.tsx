@@ -22,7 +22,7 @@ import type { PermitType, PermitUse } from '../detailTypes.js';
 import type { QueuedDoc } from './useApplicationFields.js';
 
 export default function ApplicationSummary({ selectedType, selectedUse, queuedDocs }: {
-  selectedType?: PermitType; selectedUse?: PermitUse; queuedDocs: QueuedDoc[];
+  selectedType?: PermitType | null; selectedUse?: PermitUse | null; queuedDocs: QueuedDoc[];
 }) {
   return (
     <aside className="card permit-summary-card" aria-label="Application Summary">

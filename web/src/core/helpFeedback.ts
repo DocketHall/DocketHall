@@ -19,14 +19,14 @@ import { useEffect } from 'react';
 import { publicRequest } from './publicRequest.js';
 
 /** Send one anonymous count. Feedback that cannot be sent is not the reader's problem. */
-export function sendHelpFeedback(kind, subject) {
+export function sendHelpFeedback(kind: string, subject: string) {
   return publicRequest('/api/docs/feedback', {
     method: 'POST', credentials: 'same-origin', json: { kind, subject: subject.slice(0, 80) },
   }).catch(() => {});
 }
 
 /** Count a search that found nothing, once the reader has stopped typing. */
-export function useRecordMiss(query, found) {
+export function useRecordMiss(query: string, found: number) {
   useEffect(() => {
     const words = query.trim();
     if (words.length < 3 || found > 0) return undefined;

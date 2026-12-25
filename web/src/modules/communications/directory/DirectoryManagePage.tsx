@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useMemo, type Ref } from 'react';
+import { useMemo } from 'react';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { useFeature } from '../../../core/features.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
@@ -43,7 +43,7 @@ export default function DirectoryManagePage({ initialTab = '' }: { initialTab?: 
   usePageTitle(({ contacts: 'Directory', resources: 'Local Resources', boards: 'Boards and Commissions', locations: 'Locations and Parks', faqs: 'FAQs' } as Record<string, string>)[tab]);
 
   return (
-    <section ref={keepRef as Ref<HTMLElement> /* useKeepFocus is JavaScript, typed from its empty start */} id="section-directory-manage">
+    <section ref={keepRef} id="section-directory-manage">
       <div className="between gap-below">
         <h1 className="flush">{tab === 'boards' ? 'Boards & Commissions' : tab === 'faqs' ? 'Public FAQs' : 'Directory & Locations'}</h1>
         <a href="/directory" target="_blank" rel="noreferrer" className="btn sm">View Public Directory<span className="sr-only"> (opens in new tab)</span></a>

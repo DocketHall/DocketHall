@@ -24,7 +24,7 @@ import type { ApplicationForm } from './useApplicationFields.js';
 import type { Labels } from './applicationLabels.js';
 
 export function TypeAndUseSelects({ catalog, form, labels, availableUses, selectedType }: {
-  catalog: Catalog; form: ApplicationForm; labels: Labels; availableUses: PermitUse[]; selectedType?: PermitType;
+  catalog: Catalog; form: ApplicationForm; labels: Labels; availableUses: PermitUse[]; selectedType?: PermitType | null;
 }) {
   const { typeId, useId, setTypeId, setUseId } = form;
   return (
@@ -59,7 +59,7 @@ export function TypeAndUseSelects({ catalog, form, labels, availableUses, select
   );
 }
 
-export function PermitNotices({ selectedType, selectedUse }: { selectedType?: PermitType; selectedUse?: PermitUse }) {
+export function PermitNotices({ selectedType, selectedUse }: { selectedType?: PermitType | null; selectedUse?: PermitUse | null }) {
   return (
     <>
       {selectedType?.comes_with_purchase && (

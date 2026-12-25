@@ -23,7 +23,7 @@ import { documentChecklist } from './missingDocuments.js';
 import type { ChecklistItem, PermitUse } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 
-export default function SupportingDocuments({ form, selectedUse }: { form: ApplicationForm; selectedUse?: PermitUse }) {
+export default function SupportingDocuments({ form, selectedUse }: { form: ApplicationForm; selectedUse?: PermitUse | null }) {
   const { queuedDocs, setQueuedDocs, draftDocs, performedBy, contractorCheck } = form;
   const contractorInsured = performedBy === 'contractor' && contractorCheck?.contractor?.coi_on_file;
   const [docCategory, setDocCategory] = useState('Certificate of Insurance');

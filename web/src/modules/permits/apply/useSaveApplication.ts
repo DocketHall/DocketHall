@@ -32,7 +32,7 @@ function confirmWithout(missing: string[]) {
 }
 
 export function useSaveApplication({ form, selectedUse, forSomeoneElse, showToast, onNavigate }: {
-  form: ApplicationForm; selectedUse?: PermitUse; forSomeoneElse: boolean; showToast: ShowToast;
+  form: ApplicationForm; selectedUse?: PermitUse | null; forSomeoneElse: boolean; showToast: ShowToast;
   onNavigate: (hash: string) => void;
 }) {
   return async (asDraft: boolean) => {

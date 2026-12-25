@@ -45,15 +45,3 @@ export interface ResidencyRules {
   owner_years: number | string;
   renter_years: number | string;
 }
-
-/** What core/usePagedList.js returns, for the rows of one list. */
-export interface PagedList<Row> {
-  items: Row[];
-  setItems: (update: (rows: Row[]) => Row[]) => void;
-  error: string;
-  loading: boolean;
-  loaded: boolean;
-  hasMore: boolean;
-  reload: () => unknown;
-  loadMore: () => unknown;
-}

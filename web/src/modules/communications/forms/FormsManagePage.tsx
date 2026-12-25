@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useRef, type Ref } from 'react';
+import { useCallback, useRef } from 'react';
 import type { CityForm } from '../types.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { handleTabListKeyDown } from '../../../core/a11y.js';
@@ -69,7 +69,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
   const { forms, tab, setTab, selectedForm, openNewForm } = vm;
 
   return (
-    <section ref={keepRef as Ref<HTMLElement> /* useKeepFocus is JavaScript, typed from its empty start */} id="section-forms-manage">
+    <section ref={keepRef} id="section-forms-manage">
       <div className="between gap-below">
         <h1 className="flush">Forms &amp; Opinion Polls</h1>
         <div className="actions">
@@ -104,7 +104,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       <ModuleNotificationsCard
         moduleId="forms"
         title="Forms & Polls Email Notifications"
-        events={FORM_NOTIFICATION_EVENTS as never[] /* the card is JavaScript, typed from its empty default */}
+        events={FORM_NOTIFICATION_EVENTS}
       />
       )}
     </section>

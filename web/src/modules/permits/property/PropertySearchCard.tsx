@@ -19,20 +19,7 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
 import SavedParcels from './SavedParcels.jsx';
-import type { ComponentType } from 'react';
 import type { Parcel } from '../detailTypes.js';
-
-// The search box is JavaScript, where the default `parcels = null` reads as never a list.
-const ParcelSearch = ParcelAutocompleteInput as ComponentType<{
-  id: string;
-  type?: string;
-  placeholder?: string;
-  value: string;
-  onChange: (value: string) => void;
-  onSelect: (parcel: Partial<Parcel>) => void;
-  parcels?: Parcel[];
-  listboxLabel?: string;
-}>;
 
 export default function PropertySearchCard({
   parcelId, setParcelId, address, setAddress, allParcels, loading, parcelsError, loadParcels, loadProfile, openParcel, onAdd,
@@ -53,7 +40,7 @@ export default function PropertySearchCard({
       >
         <div className="field field-sm">
           <label htmlFor="prop-pid">Parcel ID</label>
-          <ParcelSearch
+          <ParcelAutocompleteInput
             id="prop-pid"
             placeholder="e.g. 12-030-21-01"
             value={parcelId}
@@ -65,7 +52,7 @@ export default function PropertySearchCard({
         </div>
         <div className="field field-main">
           <label htmlFor="prop-addr">Street Address</label>
-          <ParcelSearch
+          <ParcelAutocompleteInput
             id="prop-addr"
             placeholder="e.g. 312 Cedar Lane"
             value={address}

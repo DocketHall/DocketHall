@@ -118,7 +118,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
       <ModuleNotificationsCard
         moduleId="notices"
         title="News & Notices Email Notifications"
-        events={NOTICE_NOTIFICATION_EVENTS as never[] /* the card is JavaScript, typed from its empty default */}
+        events={NOTICE_NOTIFICATION_EVENTS}
       />
       )}
       {overrideDialog}

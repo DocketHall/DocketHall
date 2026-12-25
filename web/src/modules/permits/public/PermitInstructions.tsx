@@ -17,7 +17,7 @@
 
 import React from 'react';
 import { safeHttpUrl, isExternalHttpUrl } from '../../../core/safeUrl.js';
-import type { PortalSettings } from '../detailTypes.js';
+import type { PortalSettings } from '../types.js'; // as the public catalog sends them
 
 /** The city's own notes on applying and paying, above the permit search. */
 export default function PermitInstructions({ settings: s }: { settings: Partial<PortalSettings> }) {

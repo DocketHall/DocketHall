@@ -17,7 +17,7 @@
 
 /** What GET /api/my-account/summary sends (api/app/my_account.py). */
 
-import type { BillPayload, JsonAnswer, UserPayload } from '../types.js';
+import type { AccountUser, BillRecord, ModuleList } from '../componentTypes.js';
 
 export interface AddressChecks {
   enabled: boolean;
@@ -25,18 +25,23 @@ export interface AddressChecks {
   must_live_there?: boolean;
 }
 
-export interface AccountSummary {
-  user: UserPayload;
-  address_checks?: AddressChecks;
+/** `/api/my-account/summary`. Each module adds lists of its own, under names core does not know. */
+export interface AccountData {
+  [list: string]: unknown;
+  user?: AccountUser;
+  counts?: Record<string, number | undefined>;
+  bills?: BillRecord[];
+  subscriptions?: { topic: string; label?: string }[];
+  form_submissions?: unknown[];
+  module_lists?: ModuleList[];
   enabled_modules?: string[];
+  unavailable?: string[];
+  address_checks?: AddressChecks;
   stripe_enabled?: boolean;
-  external_payment_url?: string;
-  bills?: (BillPayload & { bill_type: string })[];
-  /** Also a list for each module with a part on the page, under the name it gives there. */
-  [list: string]: JsonAnswer;
+  external_payment_url?: string | null;
 }
 
-/** Something on the account that can be paid online. */
+/** Something on the account that can be paid online, with where to look at it. */
 export interface UnpaidItem {
   key: string;
   item_type: string;
@@ -47,5 +52,5 @@ export interface UnpaidItem {
   reference_number?: string;
   detail?: string;
   service_address?: string;
-  view?: { label: string; to?: string; tab?: string; href?: string };
+  view: { label: string; to?: string; tab?: string; href?: string };
 }

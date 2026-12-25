@@ -27,11 +27,11 @@ const IDLE = { loading: false, error: '', hasMore: false, loaded: false };
  * @param loadPage Memoized; a new identity reloads the list.
  * @param opts pageSize is the server's page limit
  */
-export function usePagedList(
-  loadPage: (offset: number) => Promise<JsonAnswer[]>,
+export function usePagedList<Row extends { id?: unknown } = JsonAnswer>(
+  loadPage: (offset: number) => Promise<Row[]>,
   { pageSize, enabled = true, delay = 0 }: { pageSize: number; enabled?: boolean; delay?: number },
 ) {
-  const [items, setItems] = useState<JsonAnswer[]>([]);
+  const [items, setItems] = useState<Row[]>([]);
   const [state, setState] = useState(IDLE);
   const seqRef = useRef(0);
   const countRef = useRef(0);

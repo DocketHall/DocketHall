@@ -15,6 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+/** The accessibility check the server ran while it stored a file. */
+export interface UploadCheck {
+  compliant?: boolean;
+  reason?: string;
+}
+
 /** A document attached to an agenda or backlog item. */
 export interface AgendaDoc {
   id: number;
@@ -25,7 +31,7 @@ export interface AgendaDoc {
   size_bytes: number;
   alt_text?: string;
   /** Only in the answer to an upload. */
-  upload_check?: unknown;
+  upload_check?: UploadCheck | null;
 }
 
 /** One member's vote, as the server stores it. */

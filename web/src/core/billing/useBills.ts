@@ -19,12 +19,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
 import { BILLS_PAGE_SIZE } from './constants.js';
-import type { BillPayload } from '../types.js';
+import type { BillRecord } from '../componentTypes.js';
 
 /** The ledger's bills, newest first, narrowed by the filters and fetched a page at a time. */
 export function useBills(allTypes: string) {
   const showToast = useToast();
-  const [bills, setBills] = useState<BillPayload[]>([]);
+  const [bills, setBills] = useState<BillRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [hasMore, setHasMore] = useState(false);
@@ -35,7 +35,7 @@ export function useBills(allTypes: string) {
 
   const billsSeqRef = useRef(0);
 
-  const fetchBills = useCallback(async (offset: number): Promise<BillPayload[]> => {
+  const fetchBills = useCallback(async (offset: number): Promise<BillRecord[]> => {
     const params = new URLSearchParams({ limit: String(BILLS_PAGE_SIZE) });
     if (offset) params.set('offset', String(offset));
     if (typeFilter) params.set('bill_type', typeFilter);

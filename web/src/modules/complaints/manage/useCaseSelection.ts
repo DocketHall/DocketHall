@@ -36,8 +36,7 @@ export function useCaseSelection() {
     if (!updated?.id || selectedIdRef.current !== updated.id) return;
     setSelected(updated);
     setEdit((prev) => (prev
-      // rebaseEdit is JavaScript and says only `object`; it returns the same fields it was given.
-      ? rebaseEdit({ base: { ...prev.base, ...sent }, form: prev.form }, caseToForm(updated)) as Edit<CaseEditForm>
+      ? rebaseEdit({ base: { ...prev.base, ...sent }, form: prev.form }, caseToForm(updated))
       : prev));
   }, []);
 

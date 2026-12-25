@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { RefCallback } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
@@ -25,7 +24,7 @@ import ContractorForm from './contractors/ContractorForm.jsx';
 import ContractorDirectory from './contractors/ContractorDirectory.jsx';
 
 export default function ContractorsManagePage({ initialTab = '' }: { initialTab?: string }) {
-  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
+  const keepRef = useKeepFocus();
   const vm = useContractors(initialTab);
   const { items, tab, setTab, editId, form, showToast, compliantCount, nonCompliantCount, expiringCount } = vm;
 

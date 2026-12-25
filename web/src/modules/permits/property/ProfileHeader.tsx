@@ -22,7 +22,7 @@ import type { PropertyProfile } from '../detailTypes.js';
 const EDIT_FIELDS = ['parcel_id', 'address', 'owner_name', 'lot', 'block', 'section', 'zoning_district', 'building_name', 'suite_name', 'notes'] as const;
 
 /** The edit form's values, with the registered parcel they were taken from. */
-export type EditingParcel = Record<(typeof EDIT_FIELDS)[number], string> & { original: PropertyProfile['parcel'] | null };
+export type EditingParcel = Record<(typeof EDIT_FIELDS)[number], string> & { original?: PropertyProfile['parcel'] | null };
 
 /** What the edit form starts with for the open parcel. */
 function editValues(parcel: PropertyProfile['parcel']): EditingParcel {

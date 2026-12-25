@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState, type FormEvent, type Ref } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../../../core/api.js';
 import { changedFields, formPayload } from '../../../core/formFields.js';
 import { scrollBehavior, handleTabListKeyDown } from '../../../core/a11y.js';
@@ -164,7 +164,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
   usePageTitle(({ pages: 'Info Pages', links: 'Quick Links' } as Record<string, string>)[tab]);
 
   return (
-    <section ref={keepRef as Ref<HTMLElement> /* useKeepFocus is JavaScript, typed from its empty start */} id="section-pages-manage">
+    <section ref={keepRef} id="section-pages-manage">
       <div className="between gap-below">
         <h1 className="flush">City Pages &amp; Quick Links</h1>
         <div className="actions">

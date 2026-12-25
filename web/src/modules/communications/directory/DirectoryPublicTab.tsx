@@ -43,8 +43,7 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
     delay: q ? 150 : 0,
     fallback: 'The directory could not be loaded.',
   });
-  // usePublicResource is JavaScript, typed from its empty start.
-  const loaded = directory.data as Partial<PublicDirectory> | null;
+  const loaded = directory.data;
   const data: PublicDirectory = { contacts: [], faqs: [], resources: [], boards: [], locations: [], ...loaded };
 
   const entryCount = data.contacts.length + data.faqs.length + data.resources.length + data.boards.length + data.locations.length;

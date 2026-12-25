@@ -455,7 +455,7 @@ export function BlogSettingsTab({
           <ModuleNotificationsCard
             moduleId="blog"
             title="Blog Email Notifications"
-            events={events as never[] /* the card is JavaScript, typed from its empty default */}
+            events={events}
           />
         </>
   );

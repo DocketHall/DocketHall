@@ -38,16 +38,12 @@ import { useSelectedRecord } from './useSelectedRecord.js';
 import {
   EMPTY_FORM, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays,
 } from './recordFields.js';
-import type { ComponentType, RefCallback, Dispatch, FormEvent, SetStateAction } from 'react';
+import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { EditingFoia, FoiaRequest, RepositoryRecord, Thrown } from './types.js';
 
-// The card is JavaScript, and strict mode reads its default `events = []` as never[].
-const NotificationsCard = ModuleNotificationsCard as ComponentType<{ moduleId: string; title?: string; events?: typeof RECORDS_NOTIFICATION_EVENTS }>;
-
 export default function RecordsPage({ me, initialTab = '', initialId = null }: { me?: UserPayload | null; initialTab?: string; initialId?: number | null }) {
-  // useKeepFocus is JavaScript: strict mode reads its callback ref as one that only takes null.
-  const keepRef = useKeepFocus() as RefCallback<HTMLDivElement>;
+  const keepRef = useKeepFocus();
   const showToast = useToast();
   const canManage = hasPermission(me, 'records.manage');
 
@@ -73,8 +69,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
   const loadRecords = list.reload;
   const items: RepositoryRecord[] = list.items;
   const foiaItems: FoiaRequest[] = lists.foiaItems;
-  // usePagedList is JavaScript, and strict mode reads its empty list as never[].
-  const setFoiaItems = lists.setFoiaItems as Dispatch<SetStateAction<FoiaRequest[]>>;
+  const setFoiaItems = lists.setFoiaItems;
 
   useEffect(() => {
     const fresh = items.find((x) => x.id === selectedIdRef.current);
@@ -183,7 +178,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
       )}
 
       {tab === 'notifications' && canManage && (
-        <NotificationsCard
+        <ModuleNotificationsCard
           moduleId="records"
           title={foiaOn ? 'Records & FOIA Email Notifications' : 'Records Email Notifications'}
           events={RECORDS_NOTIFICATION_EVENTS.filter((e) => foiaOn || e.key !== 'records_foia')}

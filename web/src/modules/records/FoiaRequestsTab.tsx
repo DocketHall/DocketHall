@@ -28,7 +28,6 @@ import { fetchAllPages } from '../../core/fetchAllPages.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { confirmFileToSend } from '../../core/confirmFileToSend.js';
-import type { Dispatch, SetStateAction } from 'react';
 import type { useToast } from '../../core/toast.jsx';
 import type { useRecordLists } from './useRecordLists.js';
 import type { EditingFoia, FoiaRequest, Thrown } from './types.js';
@@ -40,8 +39,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
   showToast: ReturnType<typeof useToast>;
 }) {
   const foiaItems: FoiaRequest[] = list.items;
-  // usePagedList is JavaScript, and strict mode reads its empty list as never[].
-  const setFoiaItems = list.setItems as Dispatch<SetStateAction<FoiaRequest[]>>;
+  const setFoiaItems = list.setItems;
   const pg = usePagination(foiaItems, 25);
   const [exporting, setExporting] = useState(false);
 

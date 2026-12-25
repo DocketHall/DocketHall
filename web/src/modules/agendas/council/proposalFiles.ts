@@ -15,16 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { UploadCheck } from '../types.js';
+
 interface FailedFile {
   file: File;
   message: string;
 }
 
 export async function uploadFiles(
-  uploadFile: (url: string, file: File) => Promise<{ upload_check?: unknown } | null | undefined>,
+  uploadFile: (url: string, file: File) => Promise<{ upload_check?: UploadCheck | null } | null | undefined>,
   subId: number,
   files: File[],
-  onStored: (check: unknown, file: File) => void,
+  onStored: (check: UploadCheck | null | undefined, file: File) => void,
 ) {
   const failed: FailedFile[] = [];
   for (const file of files) {

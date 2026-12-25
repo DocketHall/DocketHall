@@ -22,14 +22,14 @@ import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
 import { EMPTY_FORM } from './constants.js';
 import type { Ledger } from './constants.js';
-import type { BillPayload } from '../types.js';
+import type { BillForm, BillRecord } from '../componentTypes.js';
 
 /** The new-bill form. Held by the page so that a half-filled bill survives a change of tab. */
 export function useCreateBill({ ledger, setTab, loadBills }: {
   ledger: Ledger; setTab: (tab: string) => void; loadBills: () => unknown;
 }) {
   const showToast = useToast();
-  const [form, setForm] = useState({ ...EMPTY_FORM, bill_type: ledger.types[0] });
+  const [form, setForm] = useState<BillForm>({ ...EMPTY_FORM, bill_type: ledger.types[0] });
   const [lineItemsText, setLineItemsText] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -43,7 +43,7 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
   };
 
   /** Start a bill with the payer of an earlier one, asking first if a bill is already half typed. */
-  const billAgain = async (bill: BillPayload) => {
+  const billAgain = async (bill: BillRecord) => {
     const fields = Object.keys(EMPTY_FORM) as (keyof typeof EMPTY_FORM)[];  // Object.keys says only string
     const started = lineItemsText.trim() || fields.some((key) => key !== 'bill_type' && form[key].trim());
     if (started && !(await confirmAction({

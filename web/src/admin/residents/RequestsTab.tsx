@@ -26,7 +26,7 @@ import { CONNECTIONS, PROOF_KINDS } from '../../core/savedAddresses.js';
 import { useToast } from '../../core/toast.jsx';
 import { usePagedList } from '../../core/usePagedList.js';
 import ReasonForm from './ReasonForm.jsx';
-import type { PagedList, ResidencyRequest } from './types.js';
+import type { ResidencyRequest } from './types.js';
 
 const PAGE = 50;
 const BASE = '/api/residency/requests';
@@ -112,8 +112,7 @@ export default function RequestsTab() {
   const showToast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
   const load = useCallback((offset: number) => api<{ requests: ResidencyRequest[] }>(`${BASE}?limit=${PAGE}&offset=${offset}`).then((d) => d.requests), []);
-  // usePagedList.js does not say what its rows are.
-  const list = usePagedList(load, { pageSize: PAGE }) as unknown as PagedList<ResidencyRequest>;
+  const list = usePagedList(load, { pageSize: PAGE });
 
   const onDone = (request: ResidencyRequest, said: string) => {
     showToast(said, 'success');

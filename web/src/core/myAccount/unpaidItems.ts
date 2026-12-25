@@ -17,10 +17,10 @@
 
 import { OPEN_BILL_STATUSES, centsToAmount, remainingCents } from '../billPayments.js';
 
-import type { AccountPart } from './accountParts.js';
-import type { AccountSummary, UnpaidItem } from './types.js';
+import type { AccountPart } from '../componentTypes.js';
+import type { AccountData, UnpaidItem } from './types.js';
 
-const billItems = (data: AccountSummary): UnpaidItem[] => (data.bills || [])
+const billItems = (data: AccountData): UnpaidItem[] => (data.bills || [])
   .filter((b) => OPEN_BILL_STATUSES.includes(b.payment_status) && remainingCents(b) > 0)
   .map((b) => ({
     key: `bill-${b.id}`,
@@ -36,7 +36,7 @@ const billItems = (data: AccountSummary): UnpaidItem[] => (data.bills || [])
   }));
 
 /** Everything on the account that checkout would take payment for. */
-export function unpaidItemsOf(data: AccountSummary | null | undefined, parts: Pick<AccountPart, 'unpaid'>[]): UnpaidItem[] {
+export function unpaidItemsOf(data: AccountData | null | undefined, parts: Pick<AccountPart, 'unpaid'>[]): UnpaidItem[] {
   if (!data) return [];
   return [...parts.flatMap((part) => part.unpaid?.(data) || []), ...billItems(data)];
 }

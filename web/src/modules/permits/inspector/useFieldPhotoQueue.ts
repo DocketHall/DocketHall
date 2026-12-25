@@ -87,7 +87,7 @@ export function useFieldPhotoQueue(state: InspectorState) {
           updateDrafts((d) => ({ ...d, [inspId]: { ...d[inspId], photos: [] } }));
         } catch { /* stays in the draft until the photo store works */ }
       }
-      const stored = await fieldPhotoStore.list(scope).catch(() => []);
+      const stored = await fieldPhotoStore.list(scope).catch(() => []) as FieldPhoto[]; // this screen wrote them
       if (active) setPhotos((prev) => [...stored, ...prev.filter((p) => !stored.some((q: FieldPhoto) => q.id === p.id))]);
     })();
     return () => { active = false; };

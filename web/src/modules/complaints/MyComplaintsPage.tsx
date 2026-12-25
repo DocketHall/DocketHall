@@ -25,7 +25,6 @@ import { usePagedList } from '../../core/usePagedList.js';
 import { ComplaintStatusBadge } from './constants.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import type { Dispatch, SetStateAction } from 'react';
 import type { Complaint } from './types.js';
 
 export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
@@ -33,8 +32,7 @@ export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section:
   const loadMine = useCallback(async (): Promise<Complaint[]> => (await api<{ items?: Complaint[] }>('/api/complaints/mine')).items || [], []);
   const mine = usePagedList(loadMine, { pageSize: Infinity });
   const { loading } = mine;
-  // usePagedList is JavaScript, and strict mode reads its empty list as never[].
-  const setItems = mine.setItems as Dispatch<SetStateAction<Complaint[]>>;
+  const setItems = mine.setItems;
   const items: Complaint[] = mine.items;
   const [replyById, setReplyById] = useState<Record<number, string>>({});
   const [sendingId, setSendingId] = useState<number | null>(null);

@@ -25,7 +25,7 @@ import { PROOF_KINDS } from '../../core/savedAddresses.js';
 import { useToast } from '../../core/toast.jsx';
 import { usePagedList } from '../../core/usePagedList.js';
 import ReasonForm from './ReasonForm.jsx';
-import type { PagedList, ResidencyRecord } from './types.js';
+import type { ResidencyRecord } from './types.js';
 
 const PAGE = 50;
 const PROOF = Object.fromEntries(PROOF_KINDS);
@@ -40,8 +40,7 @@ export default function VerifiedTab() {
     (offset: number) => api<{ people: ResidencyRecord[] }>(`/api/residency/verified?${new URLSearchParams({ search, limit: String(PAGE), offset: String(offset) })}`).then((d) => d.people),
     [search],
   );
-  // usePagedList.js does not say what its rows are.
-  const list = usePagedList(load, { pageSize: PAGE, delay: search ? 250 : 0 }) as unknown as PagedList<ResidencyRecord>;
+  const list = usePagedList(load, { pageSize: PAGE, delay: search ? 250 : 0 });
 
   const end = async (person: ResidencyRecord, reason: string) => {
     await api(`/api/residency/verified/${person.id}/end`, { method: 'POST', body: JSON.stringify({ reason }) });

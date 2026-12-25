@@ -29,8 +29,7 @@ import { useAlbumEditor, useAlbumSelection, usePhotoEditor, usePhotoList } from 
 import { usePhotoActions } from './usePhotoActions.js';
 
 export default function GalleryManagePage({ initialAlbumId = null }: { initialAlbumId?: number | null }) {
-  // useKeepFocus is JavaScript: its useState(null) hides that the setter is a ref callback.
-  const keepRef = useKeepFocus() as (node: HTMLElement | null) => void;
+  const keepRef = useKeepFocus();
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const selection = useAlbumSelection(initialAlbumId);

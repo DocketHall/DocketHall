@@ -25,10 +25,6 @@ import { FIELD_TABS, inspectorStorageKeys, readJsonStorage } from './storage.js'
 import type { ChecklistEntry, MapParcel, Me } from '../detailTypes.js';
 import type { Drafts, FieldPhoto, QueuedInspection } from './storage.js';
 
-type ItemIdHook = (
-  baseSection: string, initialId?: number | null, options?: { within?: string; closed?: string },
-) => [number | null, (id: number | null, options?: { skipUrl?: boolean; guard?: boolean }) => void];
-
 export type InspectorState = ReturnType<typeof useInspectorState>;
 
 export function useInspectorState({ me, initialTab, initialInspectionId }: {
@@ -40,8 +36,7 @@ export function useInspectorState({ me, initialTab, initialInspectionId }: {
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [tab, setTab] = useUrlTab('field-inspector', FIELD_TABS, 'today', initialTab);
   const [search, setSearch] = useState('');
-  // The hook is JavaScript, where the pair it returns reads as an array of either.
-  const [selectedId, setSelectedId] = (useUrlItemId as ItemIdHook)(`field-inspector/${tab}`, initialInspectionId, {
+  const [selectedId, setSelectedId] = useUrlItemId(`field-inspector/${tab}`, initialInspectionId, {
     within: 'field-inspector', closed: tab === 'today' ? 'field-inspector' : `field-inspector/${tab}`,
   });
   const [loading, setLoading] = useState(true);

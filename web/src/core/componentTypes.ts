@@ -20,7 +20,9 @@
  */
 
 import type { ComponentType, Dispatch, FormEvent, Ref, SetStateAction } from 'react';
+import type { Page } from './shell/resolveRoute.js';
 import type { SavedAddress } from './savedAddresses.js';
+import type { AccountData, UnpaidItem } from './myAccount/types.js';
 import type { BillPayload, UserPayload } from './types.js';
 
 export type Setter<T> = Dispatch<SetStateAction<T>>;
@@ -29,7 +31,8 @@ export type Setter<T> = Dispatch<SetStateAction<T>>;
 export type Navigate = (hash: string) => void;
 
 /** A row of `/api/payments/bills`. The type can be one this file does not name, so it is read as text. */
-export interface BillRecord extends Omit<BillPayload, 'bill_type' | 'due_date' | 'amount_paid'> {
+export interface BillRecord extends Omit<BillPayload,
+  'bill_type' | 'due_date' | 'amount_paid' | 'account_number' | 'payer_email' | 'service_address' | 'description' | 'gl_account_code'> {
   bill_type: string;
   amount_paid?: string | null;
   due_date?: string | null;
@@ -42,23 +45,11 @@ export interface BillRecord extends Omit<BillPayload, 'bill_type' | 'due_date' |
   dispute_status?: string | null;
 }
 
-/** One entry of LEDGERS in billing/constants. */
-export interface Ledger {
-  types: string[];
-  noun: string;
-  create: string;
-  description: string;
-  lines: string;
-}
-
-/** What the server says about verifying addresses (`address_checks`). */
-export interface AddressChecks {
-  enabled?: boolean;
-  must_live_there?: boolean;
-}
+export type { Ledger } from './billing/constants.js';
+export type { AccountData, AddressChecks, UnpaidItem } from './myAccount/types.js';
 
 /** The person on My Account: the summary's `user`. */
-export interface AccountUser extends Omit<UserPayload, 'id' | 'email'> {
+export interface AccountUser extends Omit<UserPayload, 'id' | 'email' | 'first_name' | 'last_name'> {
   id?: number;
   first_name?: string | null;
   last_name?: string | null;
@@ -74,42 +65,19 @@ export interface ModuleList {
   items: { title: string; detail?: string | null; status?: string | null; href?: string | null }[];
 }
 
-/** `/api/my-account/summary`. Each module adds lists of its own, under names core does not know. */
-export interface AccountData {
-  [list: string]: unknown;
-  user?: AccountUser;
-  counts?: Record<string, number | undefined>;
-  bills?: BillRecord[];
-  subscriptions?: { topic: string; label?: string }[];
-  form_submissions?: unknown[];
-  module_lists?: ModuleList[];
-  enabled_modules?: string[];
-  unavailable?: string[];
-  address_checks?: AddressChecks;
-  stripe_enabled?: boolean;
-  external_payment_url?: string | null;
-}
-
-/** Something a person still has to pay, with where to look at it. */
-export interface UnpaidItem {
-  key: string;
-  label: string;
-  detail?: string;
-  fee_amount: string;
-  reference_number?: string;
-  service_address?: string;
-  view: { label: string; href?: string; to?: string; tab?: string };
-}
-
 export interface AccountCardProps {
   user: AccountUser;
   // Each module's card reads its own kind of row.
   items: never[];
 }
 
-/** What a module adds to My Account, from its account file. */
+/** What a module adds to My Account, from its account file, as listed in myAccount/accountParts. */
 export interface AccountPart {
   moduleId: string;
+  order: number;
+  feature?: string;
+  needs?: string;
+  unpaid?: (data: AccountData) => UnpaidItem[];
   tab?: { id: string; label: string; list: string; Card: ComponentType<AccountCardProps> };
   page?: { id: string; label: string; title: string; text: string; Page: ComponentType<{ userEmail: string }> };
   forms?: { list: string; Card: ComponentType<AccountCardProps> };
@@ -144,7 +112,7 @@ export interface ModuleMenuData {
   items: NavItem[];
 }
 
-export type OpenSubmenus = Record<string, boolean | undefined>;
+export type OpenSubmenus = Record<string, boolean>;
 
 export type NavView = 'staff' | 'member';
 
@@ -357,7 +325,7 @@ export interface ActiveNavMeta {
 
 export interface ResolvedPage {
   // The props are the page's own, handed to it as they came.
-  component?: ComponentType<object> | null;
+  component?: Page['component'] | null;
   props?: object;
 }
 

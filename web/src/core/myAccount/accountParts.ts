@@ -15,9 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { ComponentType } from 'react';
-import type { JsonAnswer } from '../types.js';
-import type { AccountSummary, UnpaidItem } from './types.js';
+import type { AccountPart } from '../componentTypes.js';
 
 /**
  * What each module adds to My Account, from src/modules/<module id>/account.jsx. Each may export:
@@ -33,23 +31,7 @@ import type { AccountSummary, UnpaidItem } from './types.js';
  *   - page: { id, title, text, Page }, which fills My Account
  *   - forms: { list, Card }, above the alert subscriptions
  */
-/** What a module's account.jsx may export, as listed above. */
-export interface AccountPart {
-  order: number;
-  feature?: string;
-  needs?: string;
-  tiles?: (data: AccountSummary) => { label: string; value: JsonAnswer; detail?: string; to?: string; tab?: string }[];
-  tab?: { id: string; label: string; list: string; Card: ComponentType<{ user: JsonAnswer; items: JsonAnswer[] }> };
-  links?: (data: AccountSummary) => JsonAnswer;
-  manages?: string;
-  matches?: string;
-  shortcut?: { label: string; href: string };
-  unpaid?: (data: AccountSummary) => UnpaidItem[];
-  page?: { id: string; title: string; text: string; Page: ComponentType<JsonAnswer> };
-  forms?: { list: string; Card: ComponentType<JsonAnswer> };
-}
-
-const PARTS = Object.entries(import.meta.glob<AccountPart>('../../modules/*/account.{jsx,tsx}', { eager: true, import: 'default' }))
+const PARTS = Object.entries(import.meta.glob<Omit<AccountPart, 'moduleId'>>('../../modules/*/account.{jsx,tsx}', { eager: true, import: 'default' }))
   .map(([path, part]) => ({ moduleId: path.split('/').at(-2)!, ...part }))  // the pattern puts a folder there
   .sort((a, b) => a.order - b.order);
 

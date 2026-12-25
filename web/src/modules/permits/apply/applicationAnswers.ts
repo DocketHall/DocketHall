@@ -26,7 +26,7 @@ const PERFORMED_BY: Record<string, string> = { contractor: 'Performed by Contrac
 
 type Answer = [string, string | undefined];
 
-interface Shown { labels: Labels; selectedType?: PermitType; showProperty: boolean }
+interface Shown { labels: Labels; selectedType?: PermitType | null; showProperty: boolean }
 
 function contractorAnswers(form: ApplicationForm, labels: Labels): Answer[] {
   const { performedBy, contractorName, contractorLicense } = form;
@@ -54,7 +54,7 @@ function projectAnswers(form: ApplicationForm, { labels, selectedType, showPrope
  */
 export function applicationAnswers(
   form: ApplicationForm,
-  { labels, selectedType, selectedUse, showProperty, forSomeoneElse }: Shown & { selectedUse?: PermitUse; forSomeoneElse: boolean },
+  { labels, selectedType, selectedUse, showProperty, forSomeoneElse }: Shown & { selectedUse?: PermitUse | null; forSomeoneElse: boolean },
 ): { id: string; title: string; fixed?: boolean; answers: Answer[] }[] {
   const files = [
     ...form.draftDocs.map((d): Answer => [d.category, d.name]),

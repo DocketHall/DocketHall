@@ -72,7 +72,7 @@ export interface TemplateStep {
 export interface PermitType {
   id: number;
   name: string;
-  description?: string;
+  description?: string | null;
   kind?: string;
   expiration_rule?: string;
   required_fields?: string[];
@@ -104,8 +104,8 @@ export interface PermitUse {
   id: number;
   permit_type_id: number;
   name: string;
-  description?: string;
-  fee_amount?: string;
+  description?: string | null;
+  fee_amount?: string | null;
   requires_plans?: boolean;
   requires_coi?: boolean;
   requires_survey?: boolean;
@@ -320,7 +320,7 @@ export interface ContractorDocument {
   id: number;
   doc_category?: string;
   title?: string;
-  filename?: string;
+  filename: string;
   revision_round?: number;
   is_superseded?: boolean;
 }
@@ -428,7 +428,7 @@ export interface PropertyProfile {
   surveys?: Survey[];
 }
 
-/** What `useRecordForm` hands back, for one set of values. The hook itself is JavaScript. */
+/** What `useRecordForm` hands back, for one set of values. */
 export interface RecordForm<T> {
   form: T;
   setForm: Dispatch<SetStateAction<T>>;

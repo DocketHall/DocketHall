@@ -20,12 +20,12 @@ import { sendHelpFeedback } from './helpFeedback.js';
 import { focusElement } from './useViewFocus.js';
 
 // Give it `key={slug}`, so that each guide asks afresh.
-export default function HelpFeedback({ slug }) {
+export default function HelpFeedback({ slug }: { slug: string }) {
   const [answered, setAnswered] = useState(false);
-  const statusRef = useRef(null);
+  const statusRef = useRef<HTMLSpanElement>(null);
   // The buttons are gone once one is pressed.
   useEffect(() => { if (answered) focusElement(statusRef.current); }, [answered]);
-  const answer = (kind) => { setAnswered(true); sendHelpFeedback(kind, slug); };
+  const answer = (kind: string) => { setAnswered(true); sendHelpFeedback(kind, slug); };
   return (
     <div className="cluster-center divided help-no-print">
       <span ref={statusRef} role="status">{answered ? 'Thank you for telling us.' : 'Was this helpful?'}</span>
