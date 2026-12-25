@@ -206,6 +206,8 @@ def note_for(criterion: dict[str, Any], results: set[str], whys: list[str]) -> s
         return " ".join(scripts + [DONE_BY[way] for way in criterion["needs"] if way in ASKED])
     if whys:
         return criterion.get("failure", " ".join(dict.fromkeys(whys)))
+    if "Not tested" in results and "Passed" in results:
+        return "Where it is not tested, a sample has changed since it was judged or recorded."
     if results != {"Not tested"}:
         return ""
     missing = [STILL[way] for way in criterion["needs"] if way != "script"]
