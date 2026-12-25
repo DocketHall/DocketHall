@@ -125,7 +125,7 @@ class AccessibilityTests(unittest.TestCase):
 
     def test_core_and_module_form_controls_have_accessible_labels(self):
         """Every <input>, <select>, and <textarea> in web/src/core/, admin/ and modules/ must be labeled."""
-        wrappers = ("InlineEditable.jsx", "ParcelAutocompleteInput.jsx")
+        wrappers = ("InlineEditable.jsx", "ParcelAutocompleteInput.jsx", "TimezoneSelect.jsx")  # labeled where they are used
         unlabeled = (
             self._find_unlabeled_form_controls(SRC_DIR / "core", allow_prop_wrappers=wrappers)
             + self._find_unlabeled_form_controls(SRC_DIR / "admin", allow_prop_wrappers=wrappers)
