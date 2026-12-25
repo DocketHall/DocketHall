@@ -27,20 +27,20 @@ import { useLoad } from '../../core/useLoad.js';
 
 const URL = '/api/payments/automation-settings';
 
-/** `/api/payments/automation-settings`. The numbers are text while being typed. */
+/** `/api/payments/automation-settings`. In the form the numbers are text while being typed. */
 interface LateFeeSettings {
   auto_late_fees_enabled: boolean;
   send_emails: boolean;
   flat_fee: string;
-  percent_fee: number | string;
-  grace_days: number | string;
-  delinquency_notice_days: number | string;
-  own_rules?: string[];
+  percent_fee: number;
+  grace_days: number;
+  delinquency_notice_days: number;
+  own_rules: string[];
 }
 
-type LateFeeForm = LateFeeSettings & { kind: string };
-
 type NumberName = 'percent_fee' | 'grace_days' | 'delinquency_notice_days';
+
+type LateFeeForm = Omit<LateFeeSettings, NumberName> & Record<NumberName, number | string> & { kind: string };
 
 /** The form's own values. A flat fee is used before a percentage, so one that is set is the fee charged. */
 function toForm(saved: LateFeeSettings): LateFeeForm {

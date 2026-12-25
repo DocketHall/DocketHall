@@ -29,7 +29,7 @@ export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (wa
   const [settingsErr, setSettingsErr] = useState('');
   const [slaDays, setSlaDays] = useState(5);
   const [settingsBusy, setSettingsBusy] = useState(false);
-  const [settings, setSettings] = useState<PolicySettings>({});
+  const [settings, setSettings] = useState<Partial<PolicySettings>>({});
   const [saveError, setSaveError] = useState<unknown>(null);
 
   const loadSettings = useCallback(async () => {

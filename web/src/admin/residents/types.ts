@@ -15,20 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+export type Connection = 'owner' | 'renter' | 'manager' | 'business' | 'other';
+
+export type ProofKind = 'utility_bill' | 'lease' | 'tax_statement' | 'photo_id' | 'other';
+
 /** A verification request or verified address as staff see it (api/app/residency_routes.py, `_for_staff`). */
 export interface ResidencyRecord {
   id: number;
   name: string;
   email: string;
-  phone: string | null;
+  phone: string;
   address: string;
-  connection: string;
+  connection: Connection;
   lives_there: boolean;
-  proof_kind: string;
+  proof_kind: ProofKind;
   has_file: boolean;
-  file_name: string | null;
+  file_name: string;
   requested_at: string;
-  decided_by: string | null;
+  /** This and the two dates are "" until staff have decided. */
+  decided_by: string;
   decided_at: string;
   expires_on: string;
 }

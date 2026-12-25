@@ -20,7 +20,7 @@ import type React from 'react';
 import { api } from '../../core/api.js';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { CUSTOM } from './constants.js';
-import type { CatalogPermission, Position, TemporaryPassword, TypePermissions } from './types.js';
+import type { CatalogPermission, Position, TemporaryPassword, TypePermissions, PositionsAnswer, CreatedUser } from './types.js';
 
 /**
  * The Add User form, and the positions it and the grants dialog choose from. It lives in the page
@@ -46,7 +46,7 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
 
   // Modules can be turned on or off while this page is open, which changes what a position grants.
   useEffect(() => {
-    api<{ positions?: Position[]; type_permissions?: TypePermissions } | null>('/api/users/positions')
+    api<PositionsAnswer | null>('/api/users/positions')
       .then((data) => {
         setPositions(Array.isArray(data?.positions) ? data.positions : []);
         setTypePermissions(data?.type_permissions || {});
@@ -74,7 +74,7 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
     e.preventDefault();
     setErr(null);
     try {
-      const created = await api<{ username: string; generated_password: string }>('/api/users', {
+      const created = await api<CreatedUser>('/api/users', {
         method: 'POST',
         body: JSON.stringify({
           email: email.trim(),

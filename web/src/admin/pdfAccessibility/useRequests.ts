@@ -20,7 +20,7 @@ import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { REQUEST_LABELS } from './constants.js';
-import type { RemediationRequest } from './types.js';
+import type { RemediationRequest, UpdatedRemediationRequest } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 
 const QUESTIONS: Partial<Record<string, [string, string]>> = {
@@ -69,7 +69,7 @@ export function useRequests({ loadAudit, showToast }: { loadAudit: () => Promise
     }))) return;
     setRequestResult('');
     try {
-      const res = await api<{ result_emailed?: boolean } | null>(`/api/pdf/remediation-requests/${reqItem.id}`, {
+      const res = await api<UpdatedRemediationRequest | null>(`/api/pdf/remediation-requests/${reqItem.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           status: nextStatus,

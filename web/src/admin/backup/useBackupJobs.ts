@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, downloadOffsiteSnapshot } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import type { OffsiteRun, RetentionRun } from './types.js';
 
 /** Running a backup or a cleanup now, and downloading a snapshot. */
 export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
@@ -35,7 +36,7 @@ export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
     setRunningOffsite(true);
     setOffsiteError('');
     try {
-      const res = await api<{ object_key: string }>('/api/backup/run-offsite', { method: 'POST' });
+      const res = await api<OffsiteRun>('/api/backup/run-offsite', { method: 'POST' });
       showToast(`Uploaded offsite snapshot (${res.object_key})`, 'ok');
       await onRefreshBackupBanner?.();
       await refreshAfterJob();
@@ -53,7 +54,7 @@ export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
     if (!(await confirmAction('Run record retention cleanup now? Closed records older than the configured retention years will be permanently removed.'))) return;
     setRunningRetention(true);
     try {
-      const res = await api<{ complaints_pruned: number; foia_pruned: number; audit_pruned: number }>('/api/backup/run-retention', { method: 'POST' });
+      const res = await api<RetentionRun>('/api/backup/run-retention', { method: 'POST' });
       showToast(`Retention cleanup complete (Complaints: ${res.complaints_pruned}, FOIA: ${res.foia_pruned}, Audit: ${res.audit_pruned})`, 'ok');
       await refreshAfterJob();
     } catch (err) {

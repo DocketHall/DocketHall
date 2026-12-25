@@ -34,11 +34,44 @@ export interface BrandingForm extends Record<TextKey | ThemeKey, string> {
   home_hidden_cards: string[];
 }
 
-export interface BrandingSettings extends Partial<BrandingForm> {
-  city_timezone_effective?: string;
-  has_city_logo?: boolean;
-  has_hero_image?: boolean;
+/** The saved general settings (api/app/site_settings/queries.py, `load_site_settings`). */
+export interface SiteSettings extends Record<Exclude<TextKey, 'city_timezone'> | ThemeKey, string> {
+  alert_enabled: boolean;
+  alert_level: string;
+  home_hidden_cards: string[];
+  home_blog_enabled: boolean;
+  home_blog_count: number;
+  home_blog_style: 'cards' | 'full';
+  home_blog_position: 'above_services' | 'below_services';
+  home_blog_heading: string;
+  has_city_logo: boolean;
+  has_hero_image: boolean;
 }
+
+/** Where the images are stored. Sent after a change, but not by `GET /api/branding`. */
+export interface StoredSiteSettings extends SiteSettings {
+  city_logo_key: string;
+  hero_image_key: string;
+}
+
+interface TimeZoneSettings {
+  /** "" when none is chosen. */
+  city_timezone: string;
+  /** What dates use now, including the default. */
+  city_timezone_effective: string;
+}
+
+/** `GET /api/branding`. */
+export interface BrandingAnswer extends SiteSettings, TimeZoneSettings {
+  demo_mode: boolean;
+  managed_hosting: boolean;
+}
+
+/** `PUT /api/branding`. */
+export interface SavedBranding extends StoredSiteSettings, TimeZoneSettings {}
+
+/** The part of the settings that fills the form. */
+export type BrandingSettings = Partial<BrandingForm>;
 
 export type SetField = <K extends keyof BrandingForm>(key: K, value: BrandingForm[K]) => void;
 
@@ -56,15 +89,26 @@ export interface BrandingChange {
   logoVer: number;
 }
 
+export interface RecentCommit {
+  sha: string;
+  full_sha: string;
+  message: string;
+  date: string;
+  url: string;
+}
+
 /** `/api/system/updates` (api/app/updates.py). */
 export interface SystemUpdateInfo {
   repo: string;
   current_commit: string;
   latest_commit: string;
+  latest_message: string;
+  latest_date: string;
   update_available: boolean;
-  recent_commits: { sha: string; full_sha: string; message: string }[];
+  recent_commits: RecentCommit[];
   github_error: string;
   upgrade_supported: boolean;
-  upgrade_status: { state?: string; message?: string } | null;
+  /** What the host's updater last wrote, or `idle`. */
+  upgrade_status: { state?: string; message?: string; requested_by?: string; requested_at?: string; interrupted?: boolean };
   upgrade_log: string;
 }

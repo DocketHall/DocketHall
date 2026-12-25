@@ -109,7 +109,7 @@ export function useEmailSettings(showToast: ShowToast) {
     setEmailMsg({ text: 'Sending test email…', isError: false });
     setEmailBusy(true);
     try {
-      const res = await api<{ config?: EmailConfig; message: string }>('/api/integrations/email/test', {
+      const res = await api<{ ok: true; config: EmailConfig; message: string }>('/api/integrations/email/test', {
         method: 'POST',
         body: JSON.stringify({ to_email: testRecipient.trim() }),
       });

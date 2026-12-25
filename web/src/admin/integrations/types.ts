@@ -23,54 +23,93 @@ export interface StatusLine {
   isError: boolean;
 }
 
+/**
+ * `/api/integrations/email`. Under managed hosting, a city's own administrator is sent only the first
+ * group of fields, with `managed`.
+ */
 export interface EmailConfig {
+  provider: string;
+  managed?: true;
+  enabled: boolean;
+  configured: boolean;
+  has_password: boolean;
   smtp_host?: string;
   smtp_port?: number;
   smtp_username?: string;
   sender_email?: string;
-  enabled?: boolean;
-  configured?: boolean;
-  has_password?: boolean;
   password_masked?: string;
   validated_at?: string | null;
   last_status?: string;
+  updated_by?: string;
+  updated_at?: string | null;
 }
 
+/** `/api/integrations/google-cloud`, with the same shorter answer under managed hosting. */
 export interface GoogleConfig {
+  provider: string;
+  managed?: true;
+  enabled: boolean;
+  has_api_key: boolean;
   project_id?: string;
-  enabled?: boolean;
-  has_api_key?: boolean;
   api_key_masked?: string;
   validated_at?: string | null;
   last_status?: string;
+  updated_by?: string;
+  updated_at?: string | null;
 }
 
-export interface AiConfig {
-  configured?: boolean;
-  gemini_configured?: boolean;
-  meta_configured?: boolean;
-  model?: string;
-  source?: string;
-  daily_spend_limit_usd?: number | null;
-  external_search_urls?: string[];
-  available_models?: string[];
-  today_spend_usd?: number;
-  today_requests?: number;
+/** What every answer about the assistant's settings holds (`DELETE /api/ai/config` sends no more). */
+export interface AiKeys {
+  configured: boolean;
+  gemini_configured: boolean;
+  meta_configured: boolean;
+  model: string;
+  /** The origin of the key of the chosen model. */
+  source: AiKeySource;
 }
+
+export type AiKeySource = 'integrations' | 'env' | 'none';
+
+/** `PUT /api/ai/config`. */
+export interface AiSaved extends AiKeys {
+  gemini_source: AiKeySource;
+  meta_source: AiKeySource;
+  daily_spend_limit_usd: number;
+  external_search_urls: string[];
+}
+
+/** `/api/ai/status`. */
+export interface AiStatus extends AiSaved {
+  enabled: boolean;
+  can_configure: boolean;
+  allowed_tools_count: number;
+  available_models: string[];
+  today_spend_usd: number;
+  today_requests: number;
+  /** Null when there is no daily limit. */
+  budget_remaining_usd: number | null;
+}
+
+/** The settings as the screen holds them: the status, brought up to date by later answers. */
+export type AiConfig = AiKeys & Partial<Omit<AiStatus, keyof AiKeys>>;
 
 export interface O365Config {
-  enabled?: boolean;
-  tenant_id?: string;
-  client_id?: string;
-  allowed_domains?: string;
-  auto_provision?: boolean;
-  default_role?: string;
-  has_client_secret?: boolean;
-  redirect_uri?: string;
+  enabled: boolean;
+  tenant_id: string;
+  client_id: string;
+  allowed_domains: string;
+  auto_provision: boolean;
+  default_role: string;
+  has_client_secret: boolean;
+  redirect_uri: string;
 }
 
+/** `/api/integrations/print-mail`, with the same shorter answer under managed hosting. */
 export interface PrintMailConfig {
-  enabled?: boolean;
+  provider: string;
+  managed?: true;
+  enabled: boolean;
+  has_api_key: boolean;
   vendor?: MailVendor;
   api_url?: string;
   from_name?: string;
@@ -80,27 +119,38 @@ export interface PrintMailConfig {
   from_zip?: string;
   address_placement?: string;
   color?: boolean;
-  has_api_key?: boolean;
   api_key_masked?: string;
   has_webhook_secret?: boolean;
+  webhook_secret_masked?: string;
+  last_status?: string;
+  updated_by?: string;
+  updated_at?: string | null;
 }
 
 export type MailVendor = 'lob' | 'postgrid' | 'custom_webhook';
 
+/** `/api/payments/admin/stripe`. */
 export interface StripeConfig {
-  publishable_key?: string;
-  currency?: string;
-  external_payment_url?: string;
-  enabled?: boolean;
-  has_secret_key?: boolean;
-  secret_key_masked?: string;
-  has_webhook_secret?: boolean;
-  last_status?: string;
+  provider: string;
+  enabled: boolean;
+  has_secret_key: boolean;
+  secret_key_masked: string;
+  publishable_key: string;
+  has_webhook_secret: boolean;
+  webhook_secret_masked: string;
+  currency: string;
+  external_payment_url: string;
+  validated_at: string | null;
+  last_status: string;
+  updated_by: string;
+  updated_at: string | null;
 }
 
 export interface SubscriptionTopic {
   id: string;
+  module_id: string;
   label: string;
+  description: string;
 }
 
 export interface Subscriber {
@@ -109,7 +159,7 @@ export interface Subscriber {
   topic: string;
   topic_label: string;
   is_active: boolean;
-  created_at: string | null;
+  created_at: string;
 }
 
 /** `/api/subscriptions`. */
@@ -124,18 +174,32 @@ export interface Webhook {
   id: number;
   name: string;
   target_url: string;
+  has_secret: boolean;
   secret_preview: string;
   events: string[];
   enabled: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A new webhook: the only answer that holds the signing secret. */
+export interface CreatedWebhook extends Webhook {
+  signing_secret: string;
 }
 
 export interface WebhookDelivery {
   id: number;
+  webhook_id: number;
+  /** Empty in the answer to a test delivery. */
   webhook_name: string;
   event_type: string;
+  payload: Record<string, unknown>;
   status_code: number | null;
+  response_body: string;
   success: boolean;
-  error_message: string | null;
+  /** Empty when nothing went wrong. */
+  error_message: string;
   delivered_at: string;
 }
 
@@ -144,14 +208,32 @@ export interface WebhookEvent {
   label: string;
 }
 
+/** `/api/integrations/webhooks`. Under managed hosting the lists are empty and only counted. */
+export interface WebhookOverview {
+  managed?: true;
+  webhook_count?: number;
+  events: WebhookEvent[];
+  webhooks: Webhook[];
+  recent_deliveries: WebhookDelivery[];
+}
+
 export interface OutboxMessage {
   id: number;
   kind: 'email' | 'sms' | 'webhook';
   subject: string;
   recipient: string;
-  status: string;
+  status: 'pending' | 'failed';
   attempts: number;
   last_error: string;
   created_at: string;
+  /** Null once no further attempt will be made. */
+  next_attempt_at: string | null;
   can_retry: boolean;
+}
+
+/** `/api/integrations/outbox`. */
+export interface Outbox {
+  waiting: number;
+  failed: number;
+  messages: OutboxMessage[];
 }

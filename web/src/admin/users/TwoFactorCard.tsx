@@ -21,12 +21,7 @@ import RequiredMark from '../../core/RequiredMark.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
-
-/** What `/api/auth/totp/setup` sends. */
-interface TotpSetup {
-  secret: string;
-  qr_svg?: string;
-}
+import type { TotpSetup } from './types.js';
 
 interface TwoFactorCardProps {
   enabled: boolean;

@@ -32,12 +32,7 @@ import SlaRuleForm from './SlaRuleForm.jsx';
 import SlaTabs from './SlaTabs.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import SlaAlertsCard from './SlaAlertsCard.jsx';
-import type { SlaAlert, SlaRule, SlaSummary } from './types.js';
-
-interface SlaAlerts {
-  summary: SlaSummary;
-  alerts: SlaAlert[];
-}
+import type { DigestRun, SlaAlerts, SlaRule } from './types.js';
 
 const SLA_TABS = ['alerts', 'rules'];
 const SLA_EVENTS = [
@@ -80,7 +75,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
 
   const fetchAll = useCallback(async () => {
     const [rRes, aRes] = await Promise.all([
-      api<{ rules?: SlaRule[] }>('/api/sla/rules'),
+      api<{ rules: SlaRule[] }>('/api/sla/rules'),
       api<SlaAlerts | null>('/api/sla/alerts'),
     ]);
     setRules(rRes.rules || []);
@@ -135,7 +130,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
   async function runDigestNow() {
     setRunningDigest(true);
     try {
-      const res = await api<{ sent: boolean; recipient_count: number; overdue_count: number; warning_count: number }>('/api/sla/run-digest', { method: 'POST' });
+      const res = await api<DigestRun>('/api/sla/run-digest', { method: 'POST' });
       if (res.sent) {
         toast(`Escalation digest queued for ${res.recipient_count} recipient(s) (${res.overdue_count} overdue, ${res.warning_count} approaching)`);
       } else if (res.overdue_count || res.warning_count) {

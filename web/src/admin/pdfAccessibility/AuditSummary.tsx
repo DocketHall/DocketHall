@@ -30,7 +30,7 @@ function Total({ label, color = undefined, children }: { label: string; color?: 
   );
 }
 
-export default function AuditSummary({ auditSummary }: { auditSummary: AuditTotals }) {
+export default function AuditSummary({ auditSummary }: { auditSummary: Partial<AuditTotals> }) {
   return (
     <>
       <div
