@@ -183,6 +183,43 @@ The pass rule is the same as in step 3. A criterion fails when the file is at fa
 tags clearly hold and another app reads it right, that is recorded under `viewer_limits` in `pdf_answers.json`, and
 the statement's list of viewer limits in `docs/ACCESSIBILITY_STATEMENT.md` must say so.
 
+## Orientation and reflow
+
+These need Node, and `npm ci` in `e2e/` with `npx playwright install chromium`. Make the samples first (step 1).
+
+```bash
+scripts/pdf-in-docker.sh "$WORK" pdf_layout.py planted /work/planted
+node e2e/a11y/pdf_layout/run.mjs "$WORK/planted" "$WORK/planted-seen"
+node e2e/a11y/pdf_layout/run.mjs "$WORK/samples" "$WORK/seen"
+scripts/pdf-in-docker.sh "$WORK" pdf_layout.py check /work --date "$(date +%F)"
+```
+
+**Orientation (1.3.4).** A script looks in each file for anything that could hold it to one way round: a script, an
+action of its own on opening, a form that lays itself out, or words such as "turn your phone sideways". PDF.js then
+shows each file in a phone-sized window, upright, sideways and upright again. Every page and word must fit the width
+each time. Planted: a file that asks the reader to turn the phone, a file with a script, and a viewer whose layout
+stays as wide as a sideways screen. No real phone or tablet is turned, and other viewers are not tried.
+
+**Reflow (1.4.10).** The PDF viewers in web browsers do not reflow. `pdf_layout/derive.js` therefore makes a web
+page from each file's tags alone, read with PDF.js, much as a reflow view does. The script measures it 320 CSS px
+wide (WCAG's equal of 400% zoom). Words or pictures that are not on it count as lost, unless they are page numbers or
+repeat words in the tags. Only a table with header cells may scroll sideways. Planted: words outside the tags, a
+wide table without header cells, and a picture whose tag gives the wrong place. Then run three new judges as in step 3,
+with the same words, on `bundle/batch1` to `batch3` (this `bundle` folder is made again by `check`; their
+instructions are [`pdf_reflow_prompt.md`](pdf_reflow_prompt.md)), and:
+
+```bash
+scripts/pdf-in-docker.sh "$WORK" pdf_layout.py score /work --judge "Claude Opus 5.6" --date "$(date +%F)"
+```
+
+This shows that the tags hold what a reflow view needs. It does not show how any one reflow viewer, such as Adobe
+Acrobat's, draws them: none was tried.
+
+**Text spacing (1.4.12)** is listed as not applying. W3C's guide to documents (WCAG2ICT) says the criterion "only
+applies to non-web documents and software that are implemented using markup languages and allow the user to modify
+these text spacing properties", and a PDF is neither. The reflow script also applies the web tests' wider spacing to
+the narrow page, as an extra. That tries the page made from the tags, not the PDF.
+
 ## 6. Publish the results and update the statement
 
 To see the results without saving them, run the command below without `--publish`; it writes
@@ -213,7 +250,7 @@ to layout or color, even though the fingerprint may not change.
 
 The tests do not cover these, and the statement must not claim them:
 
-- Orientation (1.3.4), reflow (1.4.10) and text spacing (1.4.12) on a real device or viewer.
+- Orientation (1.3.4) on a real phone or tablet, and reflow (1.4.10) in a real viewer's reflow view.
 - The keyboard without a screen reader: 2.1.1, 2.1.2, 2.4.3, 2.4.7 and 2.4.11.
 - A person who uses a screen reader, listening. Nobody has.
 - Windows screen readers, Adobe Acrobat, Firefox, and Google Chrome itself (Chrome for Testing was used).
