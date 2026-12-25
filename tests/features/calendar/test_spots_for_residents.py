@@ -141,6 +141,13 @@ def test_a_sale_for_residents_needs_addresses_to_be_verified(admin_client, sale)
     assert refused.status_code == 400 and "Turn on address verification" in refused.text
 
 
+def pays(admin_client, anon_client, order, cents=4000):
+    """The state of the order after a card payment, and how many payments wait for staff."""
+    body = event("spot_order", order["id"], cents)
+    assert deliver(anon_client, body, secret="whsec_spots").status_code in (200, 400)
+    return sql("SELECT status FROM spot_orders WHERE id = %s", order["id"])[0], len(held_money(admin_client, body["data"]["object"]["id"]))
+
+
 def test_a_late_payment_cannot_take_a_household_past_its_limit(admin_client, anon_client, sale):
     period, spots = sale(household_limit=1)
     one = neighbor(admin_client)
@@ -148,11 +155,42 @@ def test_a_late_payment_cannot_take_a_household_past_its_limit(admin_client, ano
     sql("UPDATE spot_orders SET hold_expires_at = now() - interval '1 minute' WHERE id = %s", late["id"])
     second = ok(hold(one, period, spots[1:2]), 201)
 
-    def pays(order):
-        body = event("spot_order", order["id"], 4000)
-        assert deliver(anon_client, body, secret="whsec_spots").status_code in (200, 400)
-        return sql("SELECT status FROM spot_orders WHERE id = %s", order["id"])[0], len(held_money(admin_client, body["data"]["object"]["id"]))
-
-    assert pays(late) == ("expired", 1)  # the money waits for staff
+    assert pays(admin_client, anon_client, late) == ("expired", 1)  # the money waits for staff
     ok(one.delete(f"{SPOTS}/public/orders/{second['order_number']}"))
-    assert pays(late) == ("confirmed", 0)
+    assert pays(admin_client, anon_client, late) == ("confirmed", 0)
+
+
+def test_a_late_payment_does_not_count_the_spots_of_other_households(admin_client, anon_client, sale):
+    period, spots = sale(household_limit=1)
+    late, other = (ok(hold(neighbor(admin_client, f"{n} Oak Street"), period, [spot]), 201) for n, spot in ((12, spots[0]), (14, spots[1])))
+    sql("UPDATE spot_orders SET hold_expires_at = now() - interval '1 minute' WHERE id IN (%s, %s)", late["id"], other["id"])
+    ok(hold(neighbor(admin_client, "16 Oak Street"), period, spots[2:3]), 201)
+    assert sql("SELECT count(*) FROM spot_bookings WHERE status = 'expired'")[0] == 2
+    assert pays(admin_client, anon_client, late) == ("confirmed", 0)
+
+
+def test_a_payment_must_cover_its_own_order(admin_client, anon_client, sale):
+    period, spots = sale()
+    one = neighbor(admin_client)
+    small, large = ok(hold(one, period, spots[:1]), 201), ok(hold(one, period, spots[1:3]), 201)
+    assert pays(admin_client, anon_client, large) == ("held", 1)
+    assert pays(admin_client, anon_client, small) == ("confirmed", 0)
+
+
+def test_a_payment_waits_for_other_orders_of_the_same_household_only(admin_client, sale, monkeypatch):
+    from app.db import pool
+    from app.modules.spots import queries
+
+    period, spots = sale(household_limit=2)
+    orders = [ok(hold(neighbor(admin_client, f"{n} Oak Street"), period, [spot]), 201)["id"] for n, spot in ((12, spots[0]), (14, spots[1]))]
+    sold = {"period_id": period, "spot_ids": spots[2:3], "name": "Visitor", "phone": "651-555-0142", "payment_method": "cash", "application_received": True}
+    ok(admin_client.post(f"{SPOTS}/orders", json=sold), 201)
+    counter = sql("SELECT max(id) FROM spot_orders")[0]
+    keys = [sql("SELECT household_key FROM spot_orders WHERE id = %s", n)[0] for n in (*orders, counter)]
+    assert keys[0] != keys[1] and all(keys[:2]) and not keys[2]
+    locked = []
+    monkeypatch.setattr(queries, "lock_household", lambda _conn, *household: locked.append(household))
+    with pool.connection() as conn:
+        for number in (*orders, counter):
+            queries.lock_household_of(conn, number)
+    assert locked == [(period, keys[0]), (period, keys[1])]

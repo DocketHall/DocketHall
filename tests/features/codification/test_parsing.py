@@ -268,3 +268,13 @@ def test_the_pictures_of_a_text_full_of_brackets_are_found_quickly():
     start = time.process_time()
     assert image_alt_warnings("![" * 50_000 + "![image](/a.png)") == ['1 image(s) need a real description of what they show. Current text: "image"']
     assert time.process_time() - start < 1
+
+
+def test_a_heading_is_followed_up_to_its_longest_length(monkeypatch):
+    from app.modules.codification.parser import first_heading
+
+    page = ["Sec. 1 Rules of", "all kinds"]
+    start, title = len("Sec. 1 "), len("Rules of")
+    for longest, end in ((title, len(" ".join(page))), (title - 1, len(page[0]))):
+        monkeypatch.setattr(first_heading, "_MAX_HEADING_CHARS", longest)
+        assert first_heading._end_of_heading(" ".join(page), start, ["\n".join(page)]) == end

@@ -35,7 +35,8 @@ def _mark_spot_order_paid(conn: Conn, item_id: int, session_id: str, paid_amount
     """Credit a spot order and confirm its spots."""
     queries.lock_household_of(conn, item_id)
     prev = conn.execute(
-        "SELECT total_cents, status FROM spot_orders WHERE id = %s AND payment_status = 'unpaid' "
+        "SELECT total_cents, status FROM spot_orders WHERE id = %s "
+        "AND payment_status = 'unpaid' "  # harmless: a paid order never has these states, and confirm_order asks again
         "AND status IN ('held', 'awaiting_payment', 'expired') FOR UPDATE",
         (item_id,),
     ).fetchone()

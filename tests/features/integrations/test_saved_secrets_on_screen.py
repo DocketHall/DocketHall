@@ -22,6 +22,7 @@ from tests.support.payments import ok, sql
 
 @pytest.mark.parametrize(("key", "shown"), [
     ("", ""), ("abcd1234", "••••••••"), ("abcd-efgh-ijkl-1234", "••••••••"),
+    ("abcd-efgh-ijkl-12345", "abcd••••••••2345"),
     ("sk_live_0123456789abcdef", "sk_l••••••••cdef"),
 ])
 def test_only_a_long_key_shows_its_ends(key, shown):
