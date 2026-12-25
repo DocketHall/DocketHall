@@ -18,6 +18,7 @@
 
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
+import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { SETTINGS_TEXT_FIELDS } from './constants.js';
@@ -68,15 +69,17 @@ function ContactFields({ settings, setSettings }) {
           />
         </div>
       ))}
-      <div className="field">
-        <label htmlFor="pdf-compliance-date">Compliance date (April 26, 2027 for 50,000 residents or more, 2028 for smaller)</label>
+      <Field
+        label="Compliance date"
+        hint="April 26, 2027 is used unless you change it. April 26, 2028 may apply to your city: the ADA rule gives that date to governments with fewer than 50,000 people and to special district governments. Ask your city attorney."
+      >
         <input
           id="pdf-compliance-date"
           type="date"
           value={settings.compliance_date || ''}
           onChange={(e) => { const { value } = e.target; setSettings((prev) => ({ ...prev, compliance_date: value })); }}
         />
-      </div>
+      </Field>
     </>
   );
 }
