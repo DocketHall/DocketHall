@@ -19,7 +19,7 @@ import pytest
 
 from tests.support.payments import ok
 
-ASKING = [("/api/ai/command/stream", {"prompt": "Hello"}), ("/api/ai/confirm", {"pending_actions": []})]
+ASKING = [("/api/ai/command/stream", {"prompt": "Hello"}), ("/api/ai/confirm", {"pending_actions": [{"tool": "create_page", "confirm_token": "token-1234567890"}]})]
 
 
 def test_someone_not_signed_in_is_asked_to_sign_in(anon_client):
