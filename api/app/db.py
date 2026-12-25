@@ -194,6 +194,23 @@ class _Held:
 _held: ContextVar[_Held | None] = ContextVar("held_connection", default=None)
 
 
+def _end_transaction(conn: Conn, *, failed: bool) -> None:
+    """Save or undo what a piece of work left open."""
+    try:
+        if not conn.autocommit:
+            tx_status = conn.info.transaction_status
+            if failed or tx_status == psycopg.pq.TransactionStatus.INERROR:
+                conn.rollback()
+            elif tx_status == psycopg.pq.TransactionStatus.INTRANS:
+                conn.commit()
+    except Exception:
+        logger.warning("Failed cleaning up transaction state; closing connection", exc_info=True)
+        with suppress(Exception):
+            conn.close()
+        if not failed:
+            raise  # a commit that failed must not look like a save
+
+
 class _TenantAwarePool:
     """Drop-in wrapper around ConnectionPool that applies the active tenant schema."""
 
@@ -241,17 +258,7 @@ class _TenantAwarePool:
                 exc_occurred = True
                 raise
             finally:
-                try:
-                    if not conn.autocommit:
-                        tx_status = conn.info.transaction_status
-                        if exc_occurred or tx_status == psycopg.pq.TransactionStatus.INERROR:
-                            conn.rollback()
-                        elif tx_status == psycopg.pq.TransactionStatus.INTRANS:
-                            conn.commit()
-                except Exception:
-                    logger.warning("Failed cleaning up transaction state; closing connection", exc_info=True)
-                    with suppress(Exception):
-                        conn.close()
+                _end_transaction(conn, failed=exc_occurred)
                 if schema != "public":
                     try:
                         conn.execute("SET search_path TO public")

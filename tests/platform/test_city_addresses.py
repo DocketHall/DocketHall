@@ -63,10 +63,19 @@ def test_the_city_header_counts_only_when_the_server_allows_it(api_client, monke
         assert resolve_tenant_for_request("other.example.com", city[0]) != city
 
 
-@pytest.mark.parametrize("name", ["public", "admin", "Oak ridge", "../oakridge", ""])
+@pytest.mark.parametrize("name", ["public", "admin", "Oak ridge", "../oakridge", "", "oak\x00ridge"])
 def test_reserved_and_malformed_names_are_no_city(api_client, monkeypatch, name):
     from app.tenancy import resolve_active_tenant_by_slug
 
     with another_city(monkeypatch) as city:
         assert resolve_active_tenant_by_slug("OAKRIDGE") == city
         assert resolve_active_tenant_by_slug(name) is None
+
+
+@pytest.mark.parametrize("name", ["", "information_schema", "tenant_Oak", "tenant_oak; DROP SCHEMA public", "public, tenant_oak"])
+def test_only_a_citys_own_tables_can_be_chosen(name):
+    from app.tenant_state import get_current_tenant_schema, tenant_context
+
+    with pytest.raises(ValueError), tenant_context("oak", name):
+        pass
+    assert get_current_tenant_schema() == "public"

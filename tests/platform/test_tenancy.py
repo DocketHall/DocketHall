@@ -27,6 +27,7 @@ from types import SimpleNamespace
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
+import psycopg
 from app import db as db_mod
 from app import mail
 from app import main, tenancy
@@ -35,6 +36,8 @@ from app.mail import get_app_base_url
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.requests import Request
+from tests.support.payments import sql
+from tests.support.platform import another_city
 from tests.support.rows import row
 
 class _FakeResult:
@@ -144,6 +147,36 @@ def test_unconfigured_base_url_ignores_request_origin(admin_client, anon_client,
 def test_platform_tenants_requires_auth(anon_client, applicant_client):
     assert anon_client.get("/api/platform/tenants").status_code in (401, 403, 404, 503)
     assert applicant_client.get("/api/platform/tenants").status_code in (401, 403, 404, 503)
+
+
+def test_only_the_platform_token_opens_the_list_of_cities(anon_client, monkeypatch):
+    with another_city(monkeypatch):
+        def listed(**headers):
+            return anon_client.get("/api/platform/tenants", headers=headers).status_code
+
+        assert listed(**{"X-Platform-Token": "token"}) == 200
+        for wrong in ({}, {"X-Platform-Token": ""}, {"X-Platform-Token": "toke"}, {"X-Platform-Token": "another"}):
+            assert listed(**wrong) == 403, wrong
+        monkeypatch.delenv("PLATFORM_ADMIN_TOKEN")
+        monkeypatch.delenv("PLATFORM_ADMIN_TOKEN_FILE", raising=False)
+        assert listed() == listed(**{"X-Platform-Token": "token"}) == 503
+
+
+def test_a_city_cannot_be_made_twice(anon_client, monkeypatch):
+    with another_city(monkeypatch):
+        again = anon_client.post("/api/platform/tenants", headers={"X-Platform-Token": "token"}, json={"slug": "oakridge"})
+        assert (again.status_code, again.json()["detail"]) == (409, "Tenant 'oakridge' already exists")
+
+
+def test_a_save_that_fails_at_the_end_is_reported(api_client):
+    """Some rules are only checked when the work is saved, and so is a lost connection only found then."""
+    sql("CREATE SCHEMA broken")
+    sql("CREATE TABLE broken.once (n INT UNIQUE DEFERRABLE INITIALLY DEFERRED)")
+    for city in (("default", "public"), ("oak", "tenant_oak")):
+        with tenancy.tenant_context(*city), pytest.raises(psycopg.errors.UniqueViolation):
+            with db_mod.pool.connection() as conn:
+                conn.execute("INSERT INTO broken.once VALUES (1), (1)")
+    assert sql("SELECT count(*) FROM broken.once") == (0,)
 
 
 def test_unknown_tenant_header_handled_cleanly(anon_client):

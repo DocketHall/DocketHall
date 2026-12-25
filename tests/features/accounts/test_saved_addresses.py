@@ -24,7 +24,7 @@ import pytest
 from tests.support.accounts import make_user, sign_in
 from tests.support.backup import download_archive, rebuild, restore, rows
 from tests.support.payments import make_bill, ok, sql
-from tests.support.platform import another_city, browser
+from tests.support.platform import another_city, browser, sign_up
 
 PROFILE = "/api/my-account/profile"
 ADDRESSES = "/api/my-account/addresses"
@@ -113,6 +113,11 @@ def test_nobody_else_can_change_or_delete_an_address(resident, neighbor, admin_c
         assert other.delete(f"{ADDRESSES}/{home['id']}").status_code == 404
     assert saved(resident) == [home]
     assert saved(neighbor) == [theirs], "A refused change must not touch the caller's own mailing address"
+
+
+def test_a_verified_email_address_is_not_sent_another_link(api_client):
+    res = ok(sign_up().post("/api/my-account/verify-email/request"))
+    assert (res["already_verified"], res["message"]) == (True, "Your email address is already verified.")
 
 
 def test_signing_in_is_needed(anon_client):

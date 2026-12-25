@@ -288,6 +288,16 @@ def test_escrow_is_asked_for_when_applying(admin_client, applicant_client):
     made = ok(applicant_client.post(URL, json=application(choice(admin_client, use={"escrow_cents": 90000}))), 201)
     assert sql("SELECT escrow_required_cents FROM permits WHERE id = %s", made["id"]) == (90000,)
     assert made["fee_summary"]["escrow_due_cents"] == 90000
+    deposit = {"entry_type": "escrow_deposit", "description": "Check", "amount_dollars": 500}
+    after = ok(admin_client.post(f"{URL}/{made['id']}/fees", json=deposit), 201)
+    assert after["fee_summary"]["escrow_due_cents"] == 40000
+
+
+def test_the_catalog_has_standard_wording_when_none_is_saved(admin_client):
+    sql("DELETE FROM permit_portal_settings")
+    settings = ok(admin_client.get(f"{URL}/admin/catalog"))["settings"]
+    assert settings["payment_instructions"].startswith("Payment may be made online")
+    assert settings["valuation_brackets"]
 
 
 # ------------------------------------------------------------------ who is told

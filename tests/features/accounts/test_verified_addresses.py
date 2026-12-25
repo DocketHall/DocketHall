@@ -302,6 +302,30 @@ def test_someone_whose_approval_was_ended_no_longer_counts_at_the_address(reside
     assert waiting(clerk)[0]["hints"] == []
 
 
+def test_someone_elses_approval_at_the_same_home_does_not_make_a_person_a_resident(resident, clerk, rules):
+    rules(must_live_there=False)
+    landlord_home = add(resident)
+    ask(resident, landlord_home, lives_there="false")
+    approve(clerk)
+    tenant = person(last_name="Roe")
+    tenant_home = add(tenant)
+    ask(tenant, tenant_home)
+    approve(clerk)
+    rules()  # only those who live there count
+    assert standing(tenant, tenant_home)["is_resident"]
+    now = standing(resident, landlord_home)
+    assert (now["state"], now["is_resident"]) == ("verified", False)
+
+
+def test_one_person_can_send_only_so_many_requests_a_day(resident, monkeypatch):
+    from app import residency_routes
+
+    monkeypatch.setattr(residency_routes, "REQUESTS_PER_DAY", 1)
+    ask(resident, add(resident))
+    second = send(resident, add(resident, line1="99 Elm Street"))
+    assert second.status_code == 429 and int(second.headers["retry-after"]) > 0
+
+
 def test_the_bell_shows_requests_to_those_who_may_decide(resident, clerk, admin_client):
     ask(resident, add(resident))
     for client, count in ((clerk, 1), (admin_client, 1), (resident, 0)):

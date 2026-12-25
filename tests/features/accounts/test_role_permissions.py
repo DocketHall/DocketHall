@@ -64,3 +64,17 @@ def test_any_one_of_the_permissions_opens_a_guarded_route(monkeypatch):
     user = {"permissions": ["settings.manage"]}
     monkeypatch.setattr(auth_sessions, "current_user", lambda _request: user)
     assert auth_sessions.require_permission("records.manage", "settings.manage")(object()) is user
+
+
+@pytest.mark.parametrize(("role", "extra", "does"), [
+    ("admin", [], True),
+    ("admin_staff", [], True),
+    ("non_admin_staff", [], False),
+    ("non_admin_staff", ["permits.manage"], True),
+    ("applicant", ["permits.manage"], False),
+    ("read_only", ["permits.manage"], False),
+    ("council_member", ["permits.manage"], False),
+])
+def test_staff_tools_are_offered_to_those_with_staff_work(role, extra, does):
+    user = {"role": role, "permissions": auth_roles.effective_permissions(role, extra)}
+    assert auth_roles.does_staff_work(user) is does

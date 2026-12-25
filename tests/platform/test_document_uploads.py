@@ -117,6 +117,10 @@ class DocumentUploadsTests(unittest.TestCase):
             validate_document_upload("photo.webp", b"RIFF\x24\x00\x00\x00WEBP"),
             "image/webp",
         )
+        # The shortest start that can name a HEIC image.
+        self.assertEqual(validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftypheic"), "image/heic")
+        with self.assertRaises(HTTPException):
+            validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftyphei")
         self.assertEqual(
             validate_document_upload("report.docx", b"PK\x03\x04\x14\x00\x00\x00"),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

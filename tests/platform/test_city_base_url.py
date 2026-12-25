@@ -21,6 +21,22 @@ import os
 import unittest
 from unittest.mock import MagicMock, patch
 
+from tests.support.payments import sql
+from tests.support.platform import another_city
+
+
+def test_a_suspended_citys_own_domain_is_not_used_in_links(api_client, monkeypatch):
+    from app.tenancy import resolve_tenant_base_url, tenant_context
+
+    monkeypatch.setenv("APP_BASE_URL", "https://portal.example.com")
+    monkeypatch.setenv("TENANT_BASE_DOMAIN", "example.com")
+    with another_city(monkeypatch) as city:
+        sql("UPDATE public.platform_tenants SET custom_domain = 'oakridge.example.gov' WHERE slug = 'oakridge'")
+        with tenant_context(*city):
+            assert resolve_tenant_base_url() == "https://oakridge.example.gov"
+        sql("UPDATE public.platform_tenants SET status = 'suspended' WHERE slug = 'oakridge'")
+        with tenant_context(*city):
+            assert resolve_tenant_base_url() == "https://oakridge.example.com"
 
 
 class CityBaseUrlTests(unittest.TestCase):
