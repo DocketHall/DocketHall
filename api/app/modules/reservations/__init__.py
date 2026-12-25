@@ -16,7 +16,8 @@
 """Reservations & Rentals module definition: facilities and programs."""
 from ...module_parts import Account, AccountList, Alerts, BackupTable, BellItems, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
-from . import pages, routes, schema, tools
+from ...search_words import SERVICE
+from . import pages, routes, schema, search, tools
 from .bookings import PUBLIC_BOOKINGS
 from .city_use import FACILITY_RENTALS
 from .migrations import MIGRATIONS
@@ -95,7 +96,7 @@ MODULE = CivicModule(
             ],
         },
     ],
-    public=PublicSite(cards=(PublicCard("reservations", "/reserve"),)),
+    public=PublicSite(cards=(PublicCard("reservations", "/reserve"),), search=search.search, search_tier=SERVICE),
     account=Account(lists=(AccountList("reservations", pages.account_reservations, pages.reservation_totals),)),
     alerts=Alerts(
         webhooks={"program.registered": "Parks & Rec Program Registration"},

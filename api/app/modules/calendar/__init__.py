@@ -16,6 +16,7 @@
 """City Calendar module definition."""
 from ...module_parts import Alerts, BackupTable, PublicCard, PublicSite
 from ...registry import CivicModule
+from ...search_words import RECORD
 from . import routes, schema, search, tools
 from .gatherings import CITY_GATHERINGS
 
@@ -54,7 +55,7 @@ MODULE = CivicModule(
             ],
         },
     ],
-    public=PublicSite(cards=(PublicCard("calendar", "/calendar"),), search=search.search),
+    public=PublicSite(cards=(PublicCard("calendar", "/calendar"),), search=search.search, search_tier=RECORD),
     alerts=Alerts(groups=("calendar",)),
     assistant_tools=tools.TOOLS,
     offers=(CITY_GATHERINGS,),

@@ -16,6 +16,7 @@
 """Municipal Codification module definition."""
 from ...module_parts import AlertTopic, Alerts, BackupTable, EmbeddedFiles, Files, PublicCard, PublicSite, SavedCopies, StoredFiles
 from ...registry import CivicModule
+from ...search_words import REFERENCE
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
 from .migrations import MIGRATIONS
@@ -80,7 +81,7 @@ MODULE = CivicModule(
         ("GET", "/api/codification/public", 60, 60),
         ("GET", "/api/codification/sections/*/pdf", 20, 60),
     ],
-    public=PublicSite(cards=(PublicCard("codification", "/code"),), search=parts.search),
+    public=PublicSite(cards=(PublicCard("codification", "/code"),), search=parts.search, search_tier=REFERENCE),
     alerts=Alerts(
         topics=(AlertTopic("codification", "City Code Updates", "Get notified when municipal code sections are added or amended.", "codification.manage"),),
     ),

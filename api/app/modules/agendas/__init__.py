@@ -18,6 +18,7 @@ from ...module_parts import (
     AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite, SavedCopies, StoredFiles,
 )
 from ...registry import CivicModule
+from ...search_words import RECORD
 from .queries import CITY_GATHERINGS, AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
 from .migrations import MIGRATIONS
 from .stored_pdfs import STORED_PDFS
@@ -195,6 +196,7 @@ MODULE = CivicModule(
     public=PublicSite(
         cards=(PublicCard("agendas", "/agendas", preview=pages.preview_agenda),),
         search=pages.search,
+        search_tier=RECORD,
         figures=pages.public_figures,
     ),
     alerts=Alerts(

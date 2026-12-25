@@ -15,6 +15,10 @@ DocketHall puts meeting agendas, permits, city code, public records, service req
 - The workspace is where you sign in. The workspace menu shows only what your account is allowed to use.
 - In most lists a row shows one button. Its other actions are in the ⋯ menu beside it.
 
+## Search
+
+The search on the home page looks through services, city pages, permits, the city code and meetings. It also tries everyday words for the same thing, so **Search** for "garbage" finds a page about trash. Services and pages are listed before the city code and meetings.
+
 ## Your account
 
 Open the account menu at the top right:

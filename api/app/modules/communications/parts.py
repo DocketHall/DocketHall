@@ -16,6 +16,7 @@
 
 """What the website and communications add to the shared pages: search, figures, the bell and My Account."""
 from .blog.notifications import blog_comment_items
+from ...search_words import INFORMATION, RECORD
 from ...civic_time import CITY_TODAY_SQL
 from .notices.categories import off_notice_categories
 from .forms import form_submission_items
@@ -37,6 +38,7 @@ def _search_pages(conn: Conn, like: str) -> list[dict]:
     ).fetchall():
         results.append({
             "module_id": "pages",
+            "tier": INFORMATION,
             "module_label": "City Info",
             "title": r["title"],
             "subtitle": r["summary"] or r["category"] or "",
@@ -50,6 +52,7 @@ def _search_pages(conn: Conn, like: str) -> list[dict]:
     ).fetchall():
         results.append({
             "module_id": "pages",
+            "tier": INFORMATION,
             "module_label": "Quick Link",
             "title": r["label"],
             "subtitle": r["description"] or r["url"],
@@ -71,6 +74,7 @@ def _search_notices(conn: Conn, like: str) -> list[dict]:
     ).fetchall():
         results.append({
             "module_id": "notices",
+            "tier": RECORD,
             "module_label": "Notice / News",
             "title": r["title"],
             "subtitle": r["summary"] or r["category"].replace("_", " ").title(),
@@ -93,6 +97,7 @@ def _search_blog(conn: Conn, like: str) -> list[dict]:
     ).fetchall():
         results.append({
             "module_id": "blog",
+            "tier": RECORD,
             "module_label": "Blog Post",
             "title": r["title"],
             "subtitle": r["lead_in"] or r["name"],
