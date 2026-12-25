@@ -77,6 +77,17 @@ def audited(admin, notice):
     return next(i for i in ok(admin.get("/api/pdf/audit?module=City%20Notices"))["items"] if i["source_id"] == notice)
 
 
+def test_saving_a_new_draft_keeps_the_review_notes_unless_it_sends_its_own(admin_client, notice):
+    def save(**extra):
+        return ok(admin_client.put(web_version(notice), json={"title": "Water rates", "html_content": "<p>Newer rates.</p>", **extra}))
+
+    reviewed = publish(admin_client, notice)["review_notes"]
+    assert reviewed
+    assert save()["review_notes"] == reviewed
+    assert save(review_notes=["Check the totals"])["review_notes"] == ["Check the totals"]
+    assert save(review_notes=[])["review_notes"] == []
+
+
 # ------------------------------------------------------------------ requests from residents
 def test_a_request_needs_a_way_to_reply_but_no_name(anon_client):
     before = sql("SELECT count(*) FROM pdf_remediation_requests")[0]
