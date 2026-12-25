@@ -51,7 +51,7 @@ export default function PendingActions({ message: m, index: i, busy, handleConfi
       role="group"
       aria-label="Proposed changes"
       tabIndex={-1}
-      className="surface svc-lookup-result"
+      className="surface box-pad small-text gap-above-sm"
     >
       <div className="kicker">
         {m.pendingActions.length > 1 ? 'Proposed Changes (confirm each one, from the top):' : 'Proposed Change:'}
@@ -64,7 +64,7 @@ export default function PendingActions({ message: m, index: i, busy, handleConfi
               <ProposedAction action={pa} />
               {pa.error && <div role="alert" className="text-error">{pa.error}</div>}
               {pa.state ? <Outcome action={pa} onNavigate={onNavigate} /> : (
-                <div className="flex gap-xs">
+                <div className="cluster">
                   <BusyButton
                     type="button"
                     className="btn sm primary"

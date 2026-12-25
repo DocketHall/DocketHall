@@ -22,7 +22,7 @@ import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersi
 export default function RecordCard({ me = null, r, updatingIds }) {
   return (
     <article
-      className="svc-tile"
+      className="card stack flush"
     >
       <div>
         <div className="cluster-center gap-below-sm">
@@ -43,7 +43,7 @@ export default function RecordCard({ me = null, r, updatingIds }) {
         )}
       </div>
       {(r.files || []).length > 0 && (
-        <div className="svc-tile-links">
+        <div className="link-list card-actions">
           {r.files.map((f) => (
             <div key={f.id} className="cluster-center">
               {f.web_page_url && (

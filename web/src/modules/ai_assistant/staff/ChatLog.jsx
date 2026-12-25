@@ -22,7 +22,7 @@ export default function ChatLog({ listRef, chatEndRef, messages, busy, thinking,
   return (
   <div
     ref={listRef}
-    className="svc-ai-log svc-ai-log-staff"
+    className="stack-md box-pad surface scroll-y svc-ai-log"
   >
     {messages.length === 0 ? (
       <div className="muted small-text">

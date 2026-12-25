@@ -21,7 +21,7 @@ import { CATEGORIES, STATUSES } from './recordFields.js';
 export default function NewRecordFields({ newForm, setNewForm }) {
   return (
     <div
-      className="svc-field-grid"
+      className="card-grid"
     >
       <label>
         <div className="muted small-text">Document #</div>

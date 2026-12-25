@@ -24,7 +24,7 @@ export default function EventForm({ form, saveEvent, closeEvent }) {
   return (
     <form
       onSubmit={saveEvent}
-      className="svc-form"
+      className="stack gap-below"
     >
       <div className="row">
         <div className="field field-main">

@@ -79,6 +79,3 @@
 .form-success .reference { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; overflow-wrap: anywhere; }
 
 /* The public records request: asking and checking are two forms in one tinted panel. */
-.foia-panel { display: grid; gap: 1.25rem; margin-bottom: 1rem; padding: 1.1rem; border: 1px solid var(--cd-border-interactive); border-radius: 12px; background: var(--cd-slate-50); }
-.foia-panel > form + form { padding-top: 1.25rem; border-top: 1px solid #cbd5e1; }
-.foia-panel h2 { font-size: 1.08rem; }

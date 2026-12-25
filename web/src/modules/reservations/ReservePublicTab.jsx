@@ -54,9 +54,9 @@ function CardGroup({ heading, cards, onSelect }) {
   return (
     <section aria-label={heading}>
       <h2 className="panel-title">{heading}</h2>
-      <div className="svc-tiles">
+      <div className="list-grid">
         {cards.map((c) => (
-          <div key={c.slug} className="card">
+          <div key={c.slug} className="card flush">
             <h3 className="panel-title wrap-anywhere">
               <a href={reservePath(c.slug)} onClick={(e) => { e.preventDefault(); onSelect(c.slug); }}>{c.name}</a>
             </h3>
@@ -72,7 +72,7 @@ function CardGroup({ heading, cards, onSelect }) {
 function ItemHeader({ name, description, price }) {
   return (
     <div>
-      <h1 className="svc-hero-title">{name}</h1>
+      <h1 className="flush-top gap-below-sm">{name}</h1>
       {description && <p className="gap-below-sm flush-top wrap-anywhere keep-lines">{description}</p>}
       {price && <p className="strong flush-top flush-bottom">{price}</p>}
     </div>
