@@ -125,3 +125,36 @@ def test_nobody_sees_bills_for_an_email_they_have_not_confirmed(admin_client, ro
     assert ok(client.get("/api/my-account/summary"))["bills"] == []
     sql("UPDATE users SET email_verified = TRUE WHERE id = %s", user["id"])
     assert len(ok(client.get("/api/my-account/summary"))["bills"]) == 1
+
+
+def test_disabling_an_account_ends_its_sessions_for_good(admin_client):
+    user = make_user("admin_staff")
+    client = sign_in(user["username"])
+    ok(edit(admin_client, user, title="Clerk"))
+    ok(client.get("/api/me"))  # other changes do not sign anyone out
+    ok(edit(admin_client, user, is_active=False))
+    ok(edit(admin_client, user, is_active=True))
+    assert client.get("/api/me").status_code == 401
+
+
+def test_an_edit_that_changes_nothing_is_refused_and_not_recorded(admin_client):
+    res = edit(admin_client, make_user())
+    assert res.status_code == 400 and "No fields" in res.json()["detail"]
+    assert sql("SELECT count(*) FROM core_audit_log WHERE action = 'user.updated'")[0] == 0
+
+
+def test_a_new_password_goes_to_the_account_it_was_asked_for(admin_client):
+    for user in (make_user("admin_staff"), make_user("admin_staff")):
+        earlier = sign_in(user["username"])
+        given = ok(admin_client.post(f"/api/users/{user['id']}/reset-password"))
+        assert (given["id"], given["username"]) == (user["id"], user["username"])
+        assert earlier.get("/api/me").status_code == 401
+        sign_in(user["username"], given["generated_password"])
+
+
+def test_an_administrators_password_is_not_reset_by_another(admin_client):
+    make_user("admin_staff")
+    other = make_user("admin")
+    assert admin_client.post(f"/api/users/{other['id']}/reset-password").status_code == 403
+    assert user_field(other["id"], "password_hash") == other["password_hash"]
+    assert admin_client.post("/api/users/99999999/reset-password").status_code == 404

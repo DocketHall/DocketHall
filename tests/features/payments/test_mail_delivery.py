@@ -106,6 +106,23 @@ def test_a_statement_is_marked_before_it_is_handed_over(admin_client, mail_on, m
     assert stored(batch["bills"][0]) == ("mailed", "ltr_1")
 
 
+def test_only_the_letter_that_failed_is_marked_failed(admin_client, mail_on, monkeypatch):
+    from app.modules.utilities import mailing as utility_mailing
+
+    batch = import_batch(admin_client, rows=2)
+    good, bad = batch["bills"]
+
+    def send(*args):
+        if args[-1] == bad["reference_number"]:
+            raise OSError("no answer")
+        return "ltr_1"
+
+    monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", send)
+    done = ok(mail(admin_client, batch))
+    assert (done["sent_count"], done["failed_count"]) == (1, 1)
+    assert (stored(good)[0], stored(bad)[0]) == ("mailed", "failed")
+
+
 def test_demo_sites_mail_nothing(admin_client, letters, monkeypatch):
     batch = import_batch(admin_client)
     monkeypatch.setenv("DEMO_MODE", "true")

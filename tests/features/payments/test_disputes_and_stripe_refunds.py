@@ -176,3 +176,11 @@ def test_only_the_department_sees_and_settles_a_dispute(admin_client, anon_clien
     ok(utilities.post(url, json={"note": "Sent our evidence"}))
     assert utilities.post(url, json={"note": "Again"}).status_code == 409
     assert listed(utilities) == []
+
+
+def test_a_dispute_names_the_permit_that_was_paid_for(admin_client, applicant_client, anon_client, pay):
+    first, second = (make_permit(admin_client, applicant_client) for _ in range(2))
+    for permit in (first, second):
+        pay("permit", permit["id"])
+    ok(deliver(anon_client, dispute()))
+    assert [reference for _, reference, *_ in listed(admin_client)] == [second["permit_number"]]

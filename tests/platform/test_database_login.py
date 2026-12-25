@@ -85,3 +85,13 @@ def test_the_administrator_login_can_still_be_chosen(monkeypatch):
     monkeypatch.setattr(db, "_use_app_role", True)
     db._prepare_app_role()
     assert "dockethall_app" not in db._pool_conninfo()
+
+
+def test_a_lock_is_held_by_one_process_at_a_time(api_client):
+    """Otherwise two copies of the app would both run the daily jobs."""
+    from app.db import advisory_lock
+
+    with advisory_lock(987654) as first, advisory_lock(987654) as second:
+        assert (first, second) == (True, False)
+    with advisory_lock(987654) as later:
+        assert later is True

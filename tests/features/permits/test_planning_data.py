@@ -65,6 +65,8 @@ class PlanningDataTests(unittest.TestCase):
         self.assertLessEqual(len(cleaned["abutting_owners"][0]["address"]), 200)
         self.assertLessEqual(len(cleaned["abutting_owners"][0]["parcel_id"]), 200)
 
+        most = clean_planning_data({"abutting_owners": [{"name": "N"} for _ in range(500)]})
+        self.assertEqual(len(most["abutting_owners"]), 500)
         with self.assertRaises(HTTPException) as ctx:
             clean_planning_data({"abutting_owners": [{"name": "N"} for _ in range(501)]})
         self.assertEqual(ctx.exception.status_code, 400)

@@ -20,7 +20,7 @@ import pytest
 
 from tests.support.agendas import finalize, make_agenda
 from tests.support.complaints import staff
-from tests.support.payments import ok
+from tests.support.payments import ok, sql
 
 URL = "/api/agendas/council/submissions"
 
@@ -54,6 +54,16 @@ def test_the_permission_lets_them_propose(api_app):
 
 def test_council_members_propose_without_a_grant(api_app):
     assert proposes(staff(api_app, role="council_member")) == 201
+
+
+def test_a_member_has_at_most_25_proposals_waiting(api_app, admin_client):
+    member, another = (staff(api_app, role="council_member") for _ in range(2))
+    sql("INSERT INTO council_submissions (submitted_by, title) SELECT u.id, 'Bench' FROM users u, generate_series(1, 24) WHERE u.username = %s",
+        ok(member.get("/api/me"))["username"])
+    assert [proposes(member), proposes(member), proposes(another)] == [201, 429, 201]
+    decided = ok(member.get(URL))[0]["id"]
+    ok(admin_client.post(f"{URL}/{decided}/decline", json={}))
+    assert [proposes(member), proposes(member)] == [201, 429]
 
 
 def test_whoever_may_propose_may_read_what_is_final(api_app, finished):

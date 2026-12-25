@@ -56,6 +56,14 @@ def test_a_proposal_is_decided_once(admin_client, proposal, first, second):
     assert sql("SELECT status FROM council_submissions") == (decided,)
 
 
+def test_the_proposal_that_was_accepted_is_the_one_on_the_agenda(admin_client, member, proposal):
+    another = ok(member.post(URL, json={"title": "Bench"}), 201)["id"]
+    agenda = make_agenda(admin_client)
+    ok(accept(admin_client, another, agenda))
+    assert [item["title"] for item in get_agenda(admin_client, agenda["id"])["items"]] == ["Bench"]
+    assert {p["title"]: p["status"] for p in ok(member.get(URL))} == {"Crosswalk": "pending", "Bench": "accepted"}
+
+
 ACTIONS = {
     "accept": lambda admin, member, url, agenda: admin.post(f"{url}/accept", json={"agenda_id": agenda["id"]}),
     "decline": lambda admin, member, url, agenda: admin.post(f"{url}/decline", json={}),

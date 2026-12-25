@@ -63,12 +63,14 @@ A city can upgrade directly to a new release from any release of the **two years
 
 ### Making a release
 
-The release workflow publishes nothing for a `v*` tag that is not listed. Before tagging:
+The release workflow publishes nothing for a `v*` tag that is not listed, or whose commit has no passing CI run other
+than a pull request's (pull requests skip the WCAG check). A newer push cancels a branch's run; if the commit to be
+tagged has none, run `gh workflow run ci.yml --ref <branch or tag>` while it is the tip. Before tagging:
 
 1. Download the `saved-release` artifact from the CI run of the commit to be released: `gh run download <run-id> -n saved-release -D /tmp/saved-release`. It holds a small city with made-up records.
 2. Run `python3 scripts/supported_releases.py add v1.1.0 --saved /tmp/saved-release`. Add `--date` if it will not be released today.
 3. Commit `scripts/supported-releases.json` and `tests/releases/v1.1.0/` through a pull request. If a migration is merged in the meantime, start again from step 1.
-4. Tag the merged commit.
+4. Once CI has passed on the merged commit's branch, tag it.
 
 Bring the entry and files of a patch release made on a `release/*` branch to `main` as well. Never remove an entry younger than two years.
 

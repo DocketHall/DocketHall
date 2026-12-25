@@ -202,6 +202,18 @@ def test_anyone_with_the_printed_code_sees_only_number_address_and_status(admin_
     assert "Alex Applicant" not in res.text and permit["permit_type_name"] not in res.text
 
 
+def test_each_permit_prints_its_own_code_and_none_without_a_site_address(admin_client, applicant_client, monkeypatch):
+    from app.modules.permits import documents
+
+    permits = [permit_with_status(admin_client, applicant_client, "issued") for _ in range(2)]
+    codes = [sql("SELECT verify_code FROM permits WHERE id = %s", permit["id"])[0] for permit in permits]
+    monkeypatch.setattr(documents, "resolve_tenant_base_url", lambda: "https://oakridge.example.com")
+    for permit, code in zip(permits, codes, strict=True):
+        assert f"verify?code={code}" in words(applicant_client, permit, "pdf")
+    monkeypatch.setattr(documents, "resolve_tenant_base_url", lambda: "")
+    assert "verify?code=" not in words(applicant_client, permits[0], "pdf")
+
+
 def test_a_compliance_certificate_can_be_checked_too(admin_client, anon_client):
     program = ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": "1 Main St", "owner_name": "Kim Owner"}), 201)
     code = sql("SELECT verify_code FROM recurring_compliance_programs WHERE id = %s", program["id"])[0]

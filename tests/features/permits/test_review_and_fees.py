@@ -144,6 +144,14 @@ def test_counter_payment_is_stored_as_paid_and_cannot_be_deleted(admin_client):
         assert admin_client.delete(f"/api/permits/{p['id']}/fees/{entry['id']}").status_code == 409
 
 
+def test_a_recorded_payment_cannot_be_changed(admin_client):
+    url = f"/api/permits/{_permit(admin_client, fee='$100.00')['id']}/fees"
+    out = _ok(admin_client.post(url, json={"entry_type": "payment", "description": "Check", "amount_dollars": 40}), 201)
+    payment = next(e for e in out["fee_entries"] if e["entry_type"] == "payment")
+    assert admin_client.patch(f"{url}/{payment['id']}", json={"amount_dollars": 100}).status_code == 409
+    assert _ok(admin_client.get(url.removesuffix("/fees")))["fee_summary"]["payments_cents"] == 4000
+
+
 def test_refund_corrects_a_payment_and_cannot_exceed_it(admin_client):
     p = _permit(admin_client, fee="$50.00")
     url = f"/api/permits/{p['id']}/fees"

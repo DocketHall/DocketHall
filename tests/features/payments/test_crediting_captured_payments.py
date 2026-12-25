@@ -34,6 +34,10 @@ def _reservation_status(reservation):
     return sql("SELECT payment_status FROM facility_reservations WHERE id = %s", reservation["id"])[0]
 
 
+def _audit_note(bill):
+    return sql("SELECT summary FROM core_audit_log WHERE action = 'payment.bill_paid' AND target_id = %s", str(bill["id"]))[0]
+
+
 def test_a_session_is_credited_only_once(admin_client):
     reservation, session = make_reservation(), _session()
     assert _settle("reservation", reservation["id"], session, 8000) == "applied"
@@ -91,6 +95,23 @@ def test_paying_a_rolled_over_statement_credits_the_one_that_carries_it(admin_cl
     status = "SELECT payment_status FROM municipal_bills WHERE id = %s"
     assert sql(status, old["id"]) == ("rolled_over",)
     assert sql(status, new["id"]) == ("paid",)
+    assert _audit_note(new).endswith(f"(paid on rolled-over bill #{old['id']})")
+
+
+def test_the_audit_log_names_another_bill_only_when_there_was_one(admin_client):
+    bill = make_bill(admin_client)
+    assert _settle("bill", bill["id"], _session(), 10000) == "applied"
+    assert _audit_note(bill) == f"bill #{bill['id']} in a test"
+
+
+def test_money_for_a_rolled_over_statement_never_goes_to_an_older_bill(admin_client):
+    account, session = f"ACCT-{uid()}", _session()
+    older, rolled_over, newest = (make_bill(admin_client, bill_type="utility", account_number=account) for _ in range(3))
+    for bill, status in ((older, "unpaid"), (rolled_over, "rolled_over"), (newest, "paid")):
+        sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
+    assert _settle("bill", rolled_over["id"], session, 10000) == "unapplied"
+    assert len(held(admin_client, session)) == 1
+    assert sql("SELECT payment_status, amount_paid_cents FROM municipal_bills WHERE id = %s", older["id"]) == ("unpaid", None)
 
 
 def test_money_for_something_no_longer_on_file_is_held(admin_client):

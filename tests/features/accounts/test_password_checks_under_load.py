@@ -121,3 +121,18 @@ def test_wrong_codes_lock_the_account_like_wrong_passwords(api_client, lockouts)
     body = {"username": user["username"], "password": PASSWORD, "totp_code": "abc"}
     codes = [browser().post("/api/login", json=body).status_code for _ in range(lockouts.login_tracker.max_failures + 1)]
     assert codes == [401] * lockouts.login_tracker.max_failures + [429]
+
+
+@pytest.mark.parametrize("action", ["enable", "disable"])
+def test_two_factor_stays_as_it_was_if_the_password_changes_during_the_check(api_client, while_hashing, action):
+    from app import crypto
+    from app.auth import two_factor
+
+    secret, was_on = base64.b32encode(secrets.token_bytes(20)).decode(), action == "disable"
+    user = make_user("admin", totp_secret=crypto.encrypt_secret(secret), totp_enabled=was_on)
+    code = two_factor._totp_code(secret, int(time.time()) // 30)
+    client = sign_in(user["username"], totp_code=code)
+    sql("UPDATE users SET totp_last_step = 0 WHERE id = %s", user["id"])
+    while_hashing.during = lambda: sql("UPDATE users SET password_hash = 'changed' WHERE id = %s", user["id"])
+    assert client.post(f"/api/auth/totp/{action}", json={"password": PASSWORD, "code": code}).status_code == 401
+    assert user_field(user["id"], "totp_enabled") is was_on
