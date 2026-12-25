@@ -21,6 +21,8 @@ pass, a real mistake there would pass too. See "Planted bugs" in tests/README.md
 
 The bugs are worked out from the code, so new code gets them too. Each belongs to one week of a cycle of
 ``WEEKS_IN_CYCLE``, and the files take turns, so running out of time skips no file.
+
+Each area of a weekly run saves what got past (``--save``), and ``--issue`` puts them together for one GitHub issue.
 """
 
 from __future__ import annotations
@@ -52,6 +54,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WEEKS_IN_CYCLE = 4
 # Tests are run quickest first, and those past this many seconds are left out. The report says when that happened.
 MOST_TEST_SECONDS = 90
+# GitHub refuses a longer issue body than 65,536 characters.
+MOST_ISSUE_CHARACTERS = 65_000
 
 # What each area changes, and the tests that should notice. Paths are relative to api/app and tests.
 AREAS: dict[str, tuple[list[str], list[str]]] = {
@@ -540,6 +544,62 @@ def report(title: str, tests: Tests, results: list[Result], planned: int) -> str
     return "\n".join(lines)
 
 
+def saved(area: str, week: int | None, results: list[Result], planned: int) -> dict:
+    """What one area of a run hands on to the issue."""
+    past = sorted((r for r in results if r.verdict in (MISSED, NOT_RUN)), key=lambda r: (r.bug.path, r.bug.line))
+    return {
+        "area": area, "week": week, "tried": sum(r.verdict != BROKE for r in results), "untried": planned - len(results),
+        "past": [{"path": r.bug.path, "line": r.bug.line, "what": r.bug.what, "run": r.verdict == MISSED} for r in past],
+    }
+
+
+def _code(text: str) -> str:
+    """Text from the code as a code span, where GitHub reads no markdown and mentions nobody."""
+    text = " ".join(text.split())
+    fence = "`" * (max(map(len, re.findall("`+", text)), default=0) + 1)
+    space = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{space}{text}{space}{fence}"
+
+
+def issue_body(areas: dict[str, dict], run_url: str) -> str:
+    """The issue for one run, from what each area saved. An area of ``AREAS`` that saved nothing did not finish."""
+    lines = [f"The tests let these planted bugs past. [The run]({run_url}) has each area's full summary.", ""]
+    unfinished = [area for area in AREAS if area not in areas]
+    if unfinished:
+        lines += [f"**Did not finish: {', '.join(unfinished)}.** Nothing is known about what got past there.", ""]
+    for area, found in ((area, areas[area]) for area in AREAS if area in areas):
+        untried = f" Time ran out before {found['untried']} more could be tried." if found["untried"] else ""
+        lines.append(f"- {area}: {len(found['past'])} of {found['tried']} got past.{untried}")
+    lines += ["", "See “Planted bugs” in tests/README.md for what to do with them."]
+    listed = []
+    for area in AREAS:
+        past = areas.get(area, {}).get("past", [])
+        if past:
+            listed.append(f"\n### {area}\n")
+        for bug in past:
+            unrun = "" if bug["run"] else " (no test of this area runs the line)"
+            listed.append(f"- {_code(bug['path'])}, line {bug['line']}: {_code(bug['what'])}{unrun}")
+    size = len("\n".join(lines))
+    room = MOST_ISSUE_CHARACTERS - 200  # for the sentence that says some are left out
+    for place, line in enumerate(listed):
+        size += len(line) + 1
+        if size > room:
+            left = sum(rest.startswith("- ") for rest in listed[place:])
+            lines += ["", f"{left} more are not listed here, to fit GitHub's limit. The job summaries have them all."]
+            break
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+def write_issue(folder: Path, body: Path, week: int, run_url: str) -> str:
+    """Write the issue's text from the saved areas. Gives the lines the workflow reads: its title, and whether to open one."""
+    areas = {found["area"]: found for found in (json.loads(f.read_text(encoding="utf-8")) for f in sorted(folder.glob("*.json")))}
+    week = max((found["week"] for found in areas.values()), default=week)
+    body.write_text(issue_body(areas, run_url), encoding="utf-8")
+    worth_opening = any(area not in areas or areas[area]["past"] for area in AREAS)
+    return f"title=Planted bugs: week {week}\nopen={str(worth_opening).lower()}"
+
+
 def area_files(area: str) -> list[str]:
     found: list[str] = []
     # A file named by itself in another area belongs to that one, whose tests check it.
@@ -552,6 +612,21 @@ def area_files(area: str) -> list[str]:
     return found
 
 
+def _say(given: argparse.Namespace, area: str, week: int | None, tests: Tests, results: list[Result], planned: int) -> None:
+    """Print what was found, and leave it where the workflow reads it."""
+    text = report(given.file or f"{area}, week {week}", tests, results, planned)
+    print(text)
+    if given.save:
+        given.save.parent.mkdir(parents=True, exist_ok=True)
+        given.save.write_text(json.dumps(saved(area, week, results, planned)), encoding="utf-8")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+            summary.write(text)
+        missed = sum(r.verdict in (MISSED, NOT_RUN) for r in results)
+        if missed:
+            print(f"::warning title=Planted bugs ({area})::{missed} bugs got past the tests. The job summary lists them.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--area", choices=AREAS, help="which part of the app; not needed with --file")
@@ -561,8 +636,17 @@ def main() -> None:
     parser.add_argument("--minutes", type=float, default=30, help="start no more bugs after this long, counting the first run of the tests (default 30)")
     parser.add_argument("--processes", type=int, default=2, help="bugs tried at once (default 2)")
     parser.add_argument("--list", action="store_true", help="only show the bugs")
+    parser.add_argument("--save", type=Path, help="also write what got past to this file, for --issue")
+    parser.add_argument("--issue", type=Path, help="plant nothing: write the issue for the areas saved in this folder")
+    parser.add_argument("--body", type=Path, help="where --issue writes the issue's text")
     given = parser.parse_args()
 
+    if given.issue:
+        if not given.body:
+            parser.error("--issue needs --body")
+        week = given.week if given.week is not None else this_week()
+        print(write_issue(given.issue, given.body, week, os.environ.get("RUN_URL", "")))
+        return
     area = given.area
     if given.file:
         area = area or next((a for a in AREAS if given.file in area_files(a)), None)
@@ -579,14 +663,7 @@ def main() -> None:
         print(f"{len(bugs)} bugs")
         return
     tests, results = run(bugs, given.tests or [f"tests/{t}" for t in AREAS[area][1]], given.processes, given.minutes)
-    text = report(given.file or f"{area}, week {week}", tests, results, len(bugs))
-    print(text)
-    if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-            summary.write(text)
-        missed = sum(r.verdict in (MISSED, NOT_RUN) for r in results)
-        if missed:
-            print(f"::warning title=Planted bugs ({area})::{missed} bugs got past the tests. The job summary lists them.")
+    _say(given, area, week, tests, results, len(bugs))
 
 
 if __name__ == "__main__":

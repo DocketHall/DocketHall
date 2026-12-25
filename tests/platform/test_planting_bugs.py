@@ -17,9 +17,13 @@
 """The bugs that scripts/plant_bugs.py makes for its weekly run."""
 
 import ast
+import json
+import os
+import subprocess
 
 import plant_bugs
 import pytest
+import yaml
 
 SOURCE = '''
 """Says WHERE a = 1 AND b = 2, but is no query."""
@@ -97,3 +101,76 @@ def test_the_report_counts_what_no_test_noticed_and_leaves_out_what_broke():
     text = plant_bugs.report("money", plant_bugs.Tests({}, []), results, planned=6)
     assert "2 of 3 bugs got past the tests" in text and "2 more could be tried" in text
     assert "a.py, line 1" in text and "a &lt; b" in text
+
+
+WORKFLOW = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/planted-bugs.yml").read_text(encoding="utf-8"))
+
+
+def area_results(area, past=1, what="a < b", path="api/app/a.py"):
+    bug = plant_bugs.Bug(path, 3, what, 0, 0, "", range(0))
+    results = [plant_bugs.Result(bug, "missed")] * past + [plant_bugs.Result(bug, "noticed"), plant_bugs.Result(bug, "broke")]
+    return plant_bugs.saved(area, 7, results, planned=len(results) + 2)
+
+
+def test_the_issue_counts_each_area_and_names_those_that_did_not_finish(tmp_path):
+    (tmp_path / "money.json").write_text(json.dumps(area_results("money", past=2)))
+    said = plant_bugs.write_issue(tmp_path, tmp_path / "issue.md", 1, "https://run")
+    body = (tmp_path / "issue.md").read_text(encoding="utf-8")
+    assert said == "title=Planted bugs: week 7\nopen=true"
+    assert "Did not finish: sign-in, who sees what, deletion." in body and "(https://run)" in body
+    assert "- money: 2 of 3 got past. Time ran out before 2 more could be tried." in body
+    assert body.count("- `api/app/a.py`, line 3: `a < b`") == 2
+
+
+def test_no_issue_is_opened_when_every_area_finished_and_nothing_got_past(tmp_path):
+    for area in plant_bugs.AREAS:
+        (tmp_path / f"{area}.json").write_text(json.dumps(area_results(area, past=0)))
+    assert plant_bugs.write_issue(tmp_path, tmp_path / "issue.md", 1, "u").endswith("open=false")
+    assert "Did not finish" not in (tmp_path / "issue.md").read_text(encoding="utf-8")
+
+
+def test_a_run_where_no_area_finished_still_opens_an_issue(tmp_path):
+    assert plant_bugs.write_issue(tmp_path / "none", tmp_path / "issue.md", 9, "u") == "title=Planted bugs: week 9\nopen=true"
+
+
+@pytest.mark.parametrize(("text", "span"), [
+    ("x == '@someone <b>'", "`x == '@someone <b>'`"),
+    ("a ` b", "``a ` b``"),
+    ("`` @team", "``` `` @team ```"),
+    ("one\n\n### two", "`one ### two`"),
+])
+def test_text_from_the_code_cannot_mention_anyone_or_break_the_issue(text, span):
+    body = plant_bugs.issue_body({"money": area_results("money", what=text)}, "u")
+    assert f"line 3: {span}\n" in body
+
+
+def test_a_long_list_is_cut_to_fit_and_says_how_much_is_left_out():
+    areas = {area: area_results(area, past=600, what="a" * 100) for area in plant_bugs.AREAS}
+    body = plant_bugs.issue_body(areas, "u")
+    assert len(body) <= plant_bugs.MOST_ISSUE_CHARACTERS < 65_536
+    listed = body.count("- `api/app/a.py`")
+    assert listed > 300 and f"{2400 - listed} more are not listed here" in body
+
+
+def test_only_the_report_job_may_write_issues_and_only_for_main():
+    assert WORKFLOW["permissions"] == {"contents": "read"}
+    assert "permissions" not in WORKFLOW["jobs"]["plant"]
+    report = WORKFLOW["jobs"]["report"]
+    assert report["permissions"] == {"contents": "read", "issues": "write"}
+    assert report["needs"] == "plant"
+    assert " ".join(report["if"].split()) == (
+        "${{ !cancelled() && github.ref == 'refs/heads/main' "
+        "&& (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}")
+
+
+@pytest.mark.parametrize(("issue", "worth_opening", "did"), [
+    ("", "true", "issue create"), ("7", "true", "issue edit"), ("7", "false", "issue edit"), ("", "false", ""),
+])
+def test_one_issue_per_week_is_opened_or_updated(tmp_path, issue, worth_opening, did):
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\necho "$1 $2" >> "{tmp_path}/calls"\n[ "$2" != list ] || printf "%s" "{issue}"\n')
+    gh.chmod(0o755)
+    step = next(s for s in WORKFLOW["jobs"]["report"]["steps"] if s.get("name") == "Open or update this week's issue")
+    subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], check=True, cwd=tmp_path,
+                   env={"PATH": f"{tmp_path}:{os.environ['PATH']}", "TITLE": "t", "OPEN": worth_opening})
+    assert (tmp_path / "calls").read_text().replace("issue list\n", "").strip() == did
