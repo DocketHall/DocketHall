@@ -29,6 +29,8 @@ ignore = [
 "api/app/sign_in/account_writes.py" = ["S105"]
 "api/app/pdf/ocr.py" = ["S603", "S607"]
 "scripts/**" = ["S603", "S607", "DTZ005", "DTZ011"]
+# Starts viewers and a screen inside a throwaway container
+"e2e/pdf-keys/**" = ["S603", "S607", "S108"]
 # Nested ifs here follow the shape of the syntax tree being walked.
 "scripts/security_guard.py" = ["SIM102"]
 # Stand-ins must take the real signature (ARG); nested or one-line forms read better in tests.
