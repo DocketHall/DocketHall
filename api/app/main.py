@@ -52,7 +52,9 @@ from . import (
     users,
 )
 from .pdf import check as pdf_check
-from .pdf_accessibility import archive as pdf_archive, companions as pdf_companions, remediate as pdf_remediate
+from .pdf_accessibility import archive as pdf_archive, public_routes as pdf_public, remediate as pdf_remediate
+from .pdf_accessibility import remediation_requests as pdf_requests, review_routes as pdf_reviews
+from .pdf_accessibility import settings_routes as pdf_settings, web_version_routes as pdf_web_versions
 from .sign_in import routes as auth_routes
 from .auth import (
     roles as auth_roles,
@@ -154,7 +156,11 @@ app.include_router(sla.router)
 app.include_router(payments.router)
 app.include_router(pdf_check.router)
 app.include_router(pdf_remediate.router, prefix="/api/pdf", tags=["pdf"])
-app.include_router(pdf_companions.router)
+app.include_router(pdf_web_versions.router)
+app.include_router(pdf_reviews.router)
+app.include_router(pdf_requests.router)
+app.include_router(pdf_settings.router)
+app.include_router(pdf_public.router)
 app.include_router(pdf_archive.router)
 app.include_router(my_account.router)
 app.include_router(residency_routes.my_router)

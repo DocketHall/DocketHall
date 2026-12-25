@@ -28,7 +28,7 @@ from ..civic_time import city_timezone, city_today
 from ..db import pool
 from ..field_errors import field_error
 from ..rows import Conn
-from .remediate import stored_pdf_kind
+from .stored_files import stored_pdf_kind
 from .status import compliance_date
 
 ARCHIVE_PATH = "/api/pdf/public/archive"

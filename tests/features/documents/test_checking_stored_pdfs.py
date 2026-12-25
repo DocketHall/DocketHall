@@ -33,11 +33,11 @@ def check(client, **params):
 
 
 def test_one_check_stops_after_reading_enough(admin_client, notices, monkeypatch):
-    from app.pdf_accessibility import remediate as pdf_remediate
+    from app.pdf_accessibility import stored_audit
 
     whole = ok(check(admin_client))["summary"]
     assert (whole["scanned"], whole["truncated"], whole["next_offset"]) == (2, False, None)
-    monkeypatch.setattr(pdf_remediate, "_MAX_AUDIT_TOTAL_BYTES", 10)
+    monkeypatch.setattr(stored_audit, "_MAX_AUDIT_TOTAL_BYTES", 10)
     part = ok(check(admin_client))["summary"]
     assert (part["scanned"], part["truncated"], part["next_offset"]) == (1, True, 1)
 

@@ -37,6 +37,36 @@ _ALLOWED_A11Y_ATTRS = frozenset({"scope", "colspan", "rowspan", "aria-label", "l
 TAG_STRIP_RE = re.compile(r"<[^<>]+>")
 
 
+def _image_html(attrs: list[tuple[str, str | None]]) -> str:
+    """An embedded picture with a description, or "" for any other."""
+    given = {(k or "").lower(): (v or "").strip() for k, v in attrs}
+    if not given.get("alt") or not _DATA_IMAGE_RE.match(given.get("src", "")):
+        return ""
+    return f'<img src="{given["src"]}" alt="{html.escape(given["alt"], quote=True)}" />'
+
+
+def _is_allowed_value(name: str, value: str) -> bool:
+    if name == "href":
+        return value.lower().startswith(("http://", "https://", "mailto:", "#"))
+    if name == "scope":
+        return value.lower() in ("col", "row", "colgroup", "rowgroup")
+    if name in ("colspan", "rowspan"):
+        return value.isdigit()
+    return True
+
+
+def _clean_attributes(attrs: list[tuple[str, str | None]]) -> str:
+    clean: list[str] = []
+    for k, v in attrs:
+        ak = (k or "").lower()
+        if ak not in _ALLOWED_A11Y_ATTRS or v is None:
+            continue
+        val = v.strip()
+        if _is_allowed_value(ak, val):
+            clean.append(f' {ak}="{html.escape(val, quote=True)}"')
+    return "".join(clean)
+
+
 class _SemanticHtmlSanitizer(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -45,38 +75,20 @@ class _SemanticHtmlSanitizer(HTMLParser):
         self._open_stack: list[str] = []
         self._open_counts: Counter[str] = Counter()  # so a stray end tag does not search the whole stack
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:  # noqa: C901
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         t = (tag or "").lower()
         if t in _DROP_CONTENT_TAGS:
             self._skip_depth += 1
             return
         if self._skip_depth or t not in _ALLOWED_A11Y_TAGS:
             return
-        clean_attrs: list[str] = []
         if t == "img":
-            given = {(k or "").lower(): (v or "").strip() for k, v in attrs}
-            if not given.get("alt") or not _DATA_IMAGE_RE.match(given.get("src", "")):
-                return
-            self._out.append(f'<img src="{given["src"]}" alt="{html.escape(given["alt"], quote=True)}" />')
-            return
-        for k, v in attrs:
-            ak = (k or "").lower()
-            if ak not in _ALLOWED_A11Y_ATTRS or v is None:
-                continue
-            val = v.strip()
-            if ak == "href":
-                low = val.lower()
-                if not (low.startswith("http://") or low.startswith("https://") or low.startswith("mailto:") or low.startswith("#")):
-                    continue
-            elif ak == "scope" and val.lower() not in ("col", "row", "colgroup", "rowgroup"):  # noqa: SIM114
-                continue
-            elif ak in ("colspan", "rowspan") and not val.isdigit():
-                continue
-            clean_attrs.append(f' {ak}="{html.escape(val, quote=True)}"')
-        if t in _VOID_A11Y_TAGS:
-            self._out.append(f"<{t}{''.join(clean_attrs)} />")
+            if image := _image_html(attrs):
+                self._out.append(image)
+        elif t in _VOID_A11Y_TAGS:
+            self._out.append(f"<{t}{_clean_attributes(attrs)} />")
         else:
-            self._out.append(f"<{t}{''.join(clean_attrs)}>")
+            self._out.append(f"<{t}{_clean_attributes(attrs)}>")
             self._open_stack.append(t)
             self._open_counts[t] += 1
 

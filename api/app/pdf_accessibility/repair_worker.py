@@ -279,66 +279,85 @@ def _drops_text(pdf_bytes: bytes, reader: PdfReader, structure: dict[str, Any], 
         return left_out_of_tree(doc, number, reader, structure)
 
 
-def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:  # noqa: C901, PLR0912
+def _tagged_page_gaps(number: int, figures: list[dict], images: int) -> list[tuple[str, str]]:
+    """What the pictures of a tagged page leave out, going by the figures its tags describe."""
+    found: list[tuple[str, str]] = []
+    described = [f for f in figures if f["alt"] and not is_placeholder_alt(f["alt"])]
+    if len(figures) > len(described):
+        found.append((f"figures-{number}",
+                      f"Page {number}: {len(figures) - len(described)} image(s) have no usable description. Add them with a description."))
+    if len(described) > images:
+        found.append((f"drawings-{number}",
+                      f"Page {number}: a chart or drawing was not copied. Check that its description says what it shows."))
+    if images > len(figures):
+        found.append((f"images-{number}", f"Page {number}: an image outside the tags was not converted."))
+    return found
+
+
+def _untagged_page_gaps(number: int, page, images: int) -> list[tuple[str, str]]:
+    """The pictures and ruled tables that page text alone does not carry over."""
+    found: list[tuple[str, str]] = []
+    if images:
+        found.append((f"images-{number}",
+                      f"Page {number}: {images} image(s) were not converted. Add them with a description, or confirm they are decoration."))
+    if number <= _MAX_TABLE_SCAN_PAGES and page.get_drawings():
+        try:
+            tables = [t for t in page.find_tables(strategy="lines_strict").tables if t.row_count >= 2 and t.col_count >= 2]
+        except Exception:
+            logger.debug("Could not find tables on a page", exc_info=True)
+            tables = []
+        if tables:
+            found.append((f"tables-{number}", f"Page {number}: {len(tables)} table(s) were not converted. Rebuild each with header cells."))
+    return found
+
+
+def _page_gaps(pdf_bytes: bytes, reader: PdfReader, structure: dict[str, Any] | None, pictures: set[int]) -> list[tuple[str, str]]:
+    """What is left out page by page. ``structure`` is None for a file without usable tags."""
+    found: list[tuple[str, str]] = []
+    by_page = _figures_by_page(structure["figures"]) if structure else {}
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+        for number, page in enumerate(doc, 1):
+            if number in pictures:
+                continue
+            images = _meaningful_images(page)
+            if structure:
+                if _drops_text(pdf_bytes, reader, structure, number):
+                    found.append((f"untagged-{number}",
+                                  f"Page {number}: some text is not in the document's tags and was left out. Add it if it matters."))
+                found += _tagged_page_gaps(number, by_page.get(number, []), images)
+            else:
+                found += _untagged_page_gaps(number, page, images)
+    return found
+
+
+def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:
     """What a web version cannot be trusted to carry over, for a person to handle one by one.
 
     Computed from the file alone (no OCR), so conversion and approval always agree.
     """
 
-    gaps: list[dict[str, str]] = []
-
-    def add(gap_id: str, message: str) -> None:
-        gaps.append({"id": gap_id, "message": message})
-
     reader = PdfReader(io.BytesIO(pdf_bytes))
     if reader.is_encrypted:
-        return gaps
+        return []
     if len(reader.pages) > _MAX_WEB_VERSION_PAGES:
-        add("too-long", f"The PDF has more than {_MAX_WEB_VERSION_PAGES} pages. Compare the whole web version with it by hand.")
-        return gaps
+        message = f"The PDF has more than {_MAX_WEB_VERSION_PAGES} pages. Compare the whole web version with it by hand."
+        return [{"id": "too-long", "message": message}]
     root = reader.root_object
     tagged = "/StructTreeRoot" in root
     structure: dict[str, Any] = analyze_structure(reader) if tagged else {"content_refs": 0, "figures": [], "tables": []}
     tagged = tagged and bool(structure["content_refs"])
     # A picture stays one after a repair hid recognised text behind it
     pictures = {*image_only_pages(pdf_bytes)[0], *recognised_pages(pdf_bytes)}
-    for number in sorted(pictures):
-        add(f"page-{number}", f"Page {number} is a picture. Check that all of its text and images are in the web version.")
-    by_page = _figures_by_page(structure["figures"]) if tagged else {}
-    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
-        for number, page in enumerate(doc, 1):
-            if number in pictures:
-                continue
-            images = _meaningful_images(page)
-            if tagged:
-                if _drops_text(pdf_bytes, reader, structure, number):
-                    add(f"untagged-{number}", f"Page {number}: some text is not in the document's tags and was left out. Add it if it matters.")
-                figures = by_page.get(number, [])
-                described = [f for f in figures if f["alt"] and not is_placeholder_alt(f["alt"])]
-                if len(figures) > len(described):
-                    add(f"figures-{number}",
-                        f"Page {number}: {len(figures) - len(described)} image(s) have no usable description. Add them with a description.")
-                if len(described) > images:
-                    add(f"drawings-{number}",
-                        f"Page {number}: a chart or drawing was not copied. Check that its description says what it shows.")
-                if images > len(figures):
-                    add(f"images-{number}", f"Page {number}: an image outside the tags was not converted.")
-            else:
-                if images:
-                    add(f"images-{number}", f"Page {number}: {images} image(s) were not converted. Add them with a description, or confirm they are decoration.")
-                if number <= _MAX_TABLE_SCAN_PAGES and page.get_drawings():
-                    try:
-                        found = [t for t in page.find_tables(strategy="lines_strict").tables if t.row_count >= 2 and t.col_count >= 2]
-                    except Exception:
-                        logger.debug("Could not find tables on a page", exc_info=True)
-                        found = []
-                    if found:
-                        add(f"tables-{number}", f"Page {number}: {len(found)} table(s) were not converted. Rebuild each with header cells.")
+    found = [
+        (f"page-{number}", f"Page {number} is a picture. Check that all of its text and images are in the web version.")
+        for number in sorted(pictures)
+    ]
+    found += _page_gaps(pdf_bytes, reader, structure if tagged else None, pictures)
     if tagged:
         for index, table in enumerate(structure["tables"], 1):
             if not table["headers"] and table_needs_headers(table):
-                add(f"table-{index}", f"Page {table['page'] or '?'}: a table has no header cells. Mark its header cells.")
-    return gaps
+                found.append((f"table-{index}", f"Page {table['page'] or '?'}: a table has no header cells. Mark its header cells."))
+    return [{"id": gap_id, "message": message} for gap_id, message in found]
 
 
 def _data_image(block: dict, budget: list[int]) -> str:
@@ -407,7 +426,84 @@ def _heading_level(tagged: int, above: list[int]) -> int:
     return min(6, len(above) + 1)
 
 
-def _tagged_block_html(block: dict, ctx: dict) -> str:  # noqa: C901, PLR0912, PLR0915
+def _inner_html(children: list[dict], ctx: dict) -> str:
+    return " ".join(part for part in (_tagged_block_html(c, ctx) for c in children) if part).strip()
+
+
+def _link_html(block: dict, ctx: dict) -> str:
+    address = _link_address(block, ctx["links"])
+    ctx["in_link"] = bool(address)
+    body = _inner_html(block.get("blocks", []), ctx)
+    ctx["in_link"] = False
+    return f'<a href="{html.escape(address, quote=True)}">{body}</a>' if address and body else body
+
+
+def _figure_html(children: list[dict], ctx: dict) -> str:
+    alts = ctx["alts"]
+    alt = alts.pop(0) if alts else ""
+    image = next((c for c in children if c.get("type") == 1), None)
+    if image is None and ctx["images"]:
+        image = ctx["images"].pop(0)
+    elif image is not None and image in ctx["images"]:
+        ctx["images"].remove(image)
+    src = _data_image(image, ctx["budget"]) if image and alt else ""
+    if src:
+        return f'<figure><img src="{src}" alt="{html.escape(alt, quote=True)}"></figure>'
+    label = html.escape(alt) if alt else "no description"
+    return f"<figure><figcaption>Image not copied: {label}</figcaption></figure>"
+
+
+def _list_html(children: list[dict], ctx: dict) -> str:
+    items = [c for c in children if c.get("type") == 2 and _std_role(c) == "LI"]
+    labels = [_plain_of(g) for i in items for g in i.get("blocks", []) if _std_role(g) == "Lbl"]
+    tag = "ol" if labels and all(re.match(r"^\(?[0-9A-Za-z]{1,4}[.)]", x.strip()) for x in labels) else "ul"
+    body = _inner_html(children, ctx)
+    return f"<{tag}>{body}</{tag}>" if body else ""
+
+
+def _list_item_html(children: list[dict], ctx: dict) -> str:
+    parts = [_tagged_block_html(c, ctx) for c in children if _std_role(c) != "Lbl" or c.get("type") != 2]
+    body = " ".join(p for p in parts if p)
+    return f"<li>{body}</li>" if body else ""
+
+
+def _table_row_html(children: list[dict], ctx: dict) -> str:
+    cells = []
+    for child in children:
+        cell = _std_role(child)
+        if cell not in ("TH", "TD"):
+            continue
+        text = _tagged_block_html(child, ctx)
+        if cell == "TH":
+            cells.append(f'<th scope="{ctx["scope"]}">{text}</th>')
+        else:
+            cells.append(f"<td>{text}</td>")
+    return f"<tr>{''.join(cells)}</tr>" if cells else ""
+
+
+def _table_html(children: list[dict], ctx: dict) -> str:
+    previous = ctx["scope"]
+    rows = [c for c in children if _std_role(c) == "TR"]
+    parts = []
+    for child in children:
+        child_role = _std_role(child)
+        if child_role in ("THead", "TBody", "TFoot"):
+            ctx["scope"] = "col" if child_role == "THead" else "row"
+        elif child_role == "TR":
+            first = rows and child is rows[0]
+            all_headers = all(_std_role(c) == "TH" for c in child.get("blocks", []) if c.get("type") == 2)
+            ctx["scope"] = "col" if first and all_headers else "row"
+        parts.append(_tagged_block_html(child, ctx))
+    ctx["scope"] = previous
+    body = "".join(parts)
+    return f"<table>{body}</table>" if body else ""
+
+
+_ROLE_HTML = {"Figure": _figure_html, "L": _list_html, "LI": _list_item_html, "TR": _table_row_html, "Table": _table_html}
+_ROLE_WRAPPERS = {"P": "p", "THead": "thead", "TBody": "tbody", "TFoot": "tfoot", "Caption": "caption", "BlockQuote": "blockquote"}
+
+
+def _tagged_block_html(block: dict, ctx: dict) -> str:
     """HTML for one MuPDF structure or text block, keeping the roles the PDF's tags give."""
     if block.get("type") == 0:
         return html.escape(_block_text(block))
@@ -415,75 +511,17 @@ def _tagged_block_html(block: dict, ctx: dict) -> str:  # noqa: C901, PLR0912, P
         return ""
     role = _std_role(block)
     children = block.get("blocks", [])
-
-    def inner() -> str:
-        return " ".join(part for part in (_tagged_block_html(c, ctx) for c in children) if part).strip()
-
     if role == "Link" and not ctx["in_link"]:
-        address = _link_address(block, ctx["links"])
-        ctx["in_link"] = bool(address)
-        body = inner()
-        ctx["in_link"] = False
-        return f'<a href="{html.escape(address, quote=True)}">{body}</a>' if address and body else body
-    if role == "Figure":
-        alts = ctx["alts"]
-        alt = alts.pop(0) if alts else ""
-        image = next((c for c in children if c.get("type") == 1), None)
-        if image is None and ctx["images"]:
-            image = ctx["images"].pop(0)
-        elif image is not None and image in ctx["images"]:
-            ctx["images"].remove(image)
-        src = _data_image(image, ctx["budget"]) if image and alt else ""
-        if src:
-            return f'<figure><img src="{src}" alt="{html.escape(alt, quote=True)}"></figure>'
-        label = html.escape(alt) if alt else "no description"
-        return f"<figure><figcaption>Image not copied: {label}</figcaption></figure>"
-    if role == "L":
-        items = [c for c in children if c.get("type") == 2 and _std_role(c) == "LI"]
-        labels = [_plain_of(g) for i in items for g in i.get("blocks", []) if _std_role(g) == "Lbl"]
-        tag = "ol" if labels and all(re.match(r"^\(?[0-9A-Za-z]{1,4}[.)]", x.strip()) for x in labels) else "ul"
-        body = inner()
-        return f"<{tag}>{body}</{tag}>" if body else ""
-    if role == "LI":
-        parts = [_tagged_block_html(c, ctx) for c in children if _std_role(c) != "Lbl" or c.get("type") != 2]
-        body = " ".join(p for p in parts if p)
-        return f"<li>{body}</li>" if body else ""
-    if role == "TR":
-        cells = []
-        for child in children:
-            cell = _std_role(child)
-            if cell not in ("TH", "TD"):
-                continue
-            text = _tagged_block_html(child, ctx)
-            if cell == "TH":
-                cells.append(f'<th scope="{ctx["scope"]}">{text}</th>')
-            else:
-                cells.append(f"<td>{text}</td>")
-        return f"<tr>{''.join(cells)}</tr>" if cells else ""
-    if role == "Table":
-        previous = ctx["scope"]
-        rows = [c for c in children if _std_role(c) == "TR"]
-        parts = []
-        for child in children:
-            child_role = _std_role(child)
-            if child_role in ("THead", "TBody", "TFoot"):
-                ctx["scope"] = "col" if child_role == "THead" else "row"
-            elif child_role == "TR":
-                first = rows and child is rows[0]
-                all_headers = all(_std_role(c) == "TH" for c in child.get("blocks", []) if c.get("type") == 2)
-                ctx["scope"] = "col" if first and all_headers else "row"
-            parts.append(_tagged_block_html(child, ctx))
-        ctx["scope"] = previous
-        body = "".join(parts)
-        return f"<table>{body}</table>" if body else ""
-    body = inner()
+        return _link_html(block, ctx)
+    if role in _ROLE_HTML:
+        return _ROLE_HTML[role](children, ctx)
+    body = _inner_html(children, ctx)
     if not body:
         return ""
     if role in ("H", "Title") or re.fullmatch(r"H[1-6]", role):
         level = _heading_level(int(role[1]) if role[1:].isdigit() else 1, ctx["headings"])
         return f"<h{level}>{body}</h{level}>"
-    wrappers = {"P": "p", "THead": "thead", "TBody": "tbody", "TFoot": "tfoot", "Caption": "caption", "BlockQuote": "blockquote"}
-    wrapper = wrappers.get(role)
+    wrapper = _ROLE_WRAPPERS.get(role)
     return f"<{wrapper}>{body}</{wrapper}>" if wrapper else body
 
 

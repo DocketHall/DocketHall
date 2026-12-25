@@ -41,7 +41,7 @@ _TABLE_RE = re.compile(r"<(/?)table(?=[\s>])[^<>]*>(\s*<caption(?=(?:\s[^<>]*)?>
 
 
 def remember_conversion(source_type: str, source_id: int, result: dict[str, Any]) -> None:
-    """Keep what the conversion produced, so that approving it unread can be refused (companions.py)."""
+    """Keep what the conversion produced, so that approving it unread can be refused (web_version_routes.py)."""
     made = conversion_fingerprint(result["html"])
     with pool.connection() as conn:
         conn.execute(
