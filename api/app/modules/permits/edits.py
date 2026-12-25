@@ -203,14 +203,22 @@ def field_names(fields: list[str]) -> str:
     return ", ".join(dict.fromkeys("contractor" if f == "contractor_id" else f.replace("_", " ") for f in fields))
 
 
+def _custom_changes(before: dict, after: dict) -> list[str]:
+    return _changed_keys(before["custom_data"], after["custom_data"])
+
+
+def _planning_changes(before: dict, after: dict) -> list[str]:
+    # Cleaned on both sides, so that keys the form adds with nothing in them do not count.
+    return _changed_keys(clean_planning_data(before["planning_data"]), clean_planning_data(after["planning_data"]))
+
+
 def describe_form_changes(before: dict, after: dict) -> list[str]:
     """Which custom fields and planning entries changed."""
     changes: list[str] = []
-    custom = _changed_keys(before["custom_data"], after["custom_data"])
+    custom = _custom_changes(before, after)
     if custom:
         changes.append(f"Custom Fields Updated ({field_names(custom)})")
-    # Cleaned on both sides, so that keys the form adds with nothing in them do not count.
-    planning = _changed_keys(clean_planning_data(before["planning_data"]), clean_planning_data(after["planning_data"]))
+    planning = _planning_changes(before, after)
     if planning:
         changes.append(f"Planning Data Updated ({field_names(planning)})")
     return changes
@@ -243,14 +251,13 @@ def describe_detail_changes(
         changes.append(f"Application Details Updated ({field_names(changed)})")
         email_changes.append("Updated Fields: " + field_names(changed))
     changes.extend(describe_form_changes(cur, saved))
-    if body.expires_at is not None and saved["expires_at"] != cur["expires_at"]:
-        changes.append(f"Expiration Date -> {saved['expires_at'] or '(cleared)'}")
-    if body.custom_data is not None:
+    if _custom_changes(cur, saved):
         email_changes.append("Custom Application Fields updated")
-    if body.planning_data is not None:
+    if _planning_changes(cur, saved):
         email_changes.append("Planning & Zoning Data updated")
-    if body.expires_at is not None:
-        email_changes.append(f"Expiration Date: {body.expires_at.strip() or '(cleared)'}")
+    if saved["expires_at"] != cur["expires_at"]:
+        changes.append(f"Expiration Date -> {saved['expires_at'] or '(cleared)'}")
+        email_changes.append(f"Expiration Date: {saved['expires_at'] or '(cleared)'}")
     if body.assessment_final_date is not None and body.assessment_final_date.strip() != (cur["assessment_final_date"] or ""):
         label = f"Assessment Final Date -> {body.assessment_final_date.strip() or '(cleared)'}"
         changes.append(label)
