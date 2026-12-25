@@ -44,6 +44,36 @@ const EMPTY_PROFILE: ContractorProfileForm = {
 
 type MineResponse = { contractor?: ContractorRegistration | null } | null;
 
+interface ActionsProps {
+  contractor: ContractorRegistration | null;
+  saving: boolean;
+  uploadingCoi: boolean;
+  onCoiUpload: (e: ChangeEvent<HTMLInputElement>) => void;
+}
+
+/** Saving the registration and sending a new certificate. */
+function ProfileActions({ contractor, saving, uploadingCoi, onCoiUpload }: ActionsProps) {
+  return (
+    <div className="actions">
+      <BusyButton type="submit" className="btn primary" busy={saving}>
+        {saving ? 'Saving…' : (contractor ? 'Save Registration Updates' : 'Submit Contractor Registration')}
+      </BusyButton>
+      {contractor && (
+        <label className="btn" style={{ cursor: uploadingCoi ? 'wait' : 'pointer', marginBottom: 0 }}>
+          {uploadingCoi ? 'Uploading COI…' : (contractor.coi_on_file ? 'Upload New COI' : 'Upload COI')}
+          <input
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg"
+            className="sr-only"
+            aria-disabled={uploadingCoi || undefined}
+            onChange={(e) => { if (!uploadingCoi) onCoiUpload(e); }}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: string }) {
   const showToast = useToast();
   const [saveError, setSaveError] = useState<unknown>(null);
@@ -130,31 +160,28 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     );
   }
 
+  // The server refuses changes and uploads for these, so neither is offered.
+  const locked = contractor?.status === 'suspended' || contractor?.status === 'revoked';
+
   return (
     <div className="card">
       <ContractorRegistrationStatus contractor={contractor} />
+      {locked && (
+        <p id="self-ctr-locked" className="box-warn box-pad-sm gap-below text-warn">
+          Your registration is {contractor.status}, so it cannot be changed or given new documents online. Contact City Hall for reinstatement.
+        </p>
+      )}
 
       <form onSubmit={handleSave}>
         <FormError error={saveError} fields={{ business_name: 'self-ctr-biz', license_number: 'self-ctr-lic', license_type: 'self-ctr-type', contact_name: 'self-ctr-contact', email: 'self-ctr-email', phone: 'self-ctr-phone', address: 'self-ctr-addr', license_expires_at: 'self-ctr-lic-exp', insurance_carrier: 'self-ctr-ins-carrier', insurance_policy_no: 'self-ctr-ins-pol', insurance_expires_at: 'self-ctr-ins-exp', bond_amount: 'self-ctr-bond', bond_expires_at: 'self-ctr-bond-exp' }} />
-        <ContractorProfileFields form={form} setForm={setForm} userEmail={userEmail} />
+        <fieldset className="form-section" disabled={locked} aria-describedby={locked ? 'self-ctr-locked' : undefined}>
+          <legend className="sr-only">Registration details</legend>
+          <ContractorProfileFields form={form} setForm={setForm} userEmail={userEmail} />
+        </fieldset>
 
-        <div className="actions">
-          <BusyButton type="submit" className="btn primary" busy={saving}>
-            {saving ? 'Saving…' : (contractor ? 'Save Registration Updates' : 'Submit Contractor Registration')}
-          </BusyButton>
-          {contractor && (
-            <label className="btn" style={{ cursor: uploadingCoi ? 'wait' : 'pointer', marginBottom: 0 }}>
-              {uploadingCoi ? 'Uploading COI…' : (contractor.coi_on_file ? 'Upload New COI' : 'Upload COI')}
-              <input
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg"
-                className="sr-only"
-                aria-disabled={uploadingCoi || undefined}
-                onChange={(e) => { if (!uploadingCoi) handleCoiUpload(e); }}
-              />
-            </label>
-          )}
-        </div>
+        {!locked && (
+          <ProfileActions contractor={contractor} saving={saving} uploadingCoi={uploadingCoi} onCoiUpload={handleCoiUpload} />
+        )}
       </form>
       <FormError error={coiError} />
 

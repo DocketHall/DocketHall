@@ -38,7 +38,7 @@ Enter the old values and save again. It will need review again.
 
 ## If something goes wrong
 
-- Your registration is revoked or suspended: it cannot be changed online. Contact City Hall.
+- Your registration is revoked or suspended: it cannot be changed online, so the page shows your details without the buttons to save or upload. Contact City Hall.
 - "Use the verified email address of your account": verify your address, or change it in your account settings, and try again.
 - A file is refused: use a PDF, PNG or JPG.
 
