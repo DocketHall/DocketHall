@@ -23,7 +23,7 @@ from app.modules.permits.sold_permits import issue_sold_permit, revoke_sold_perm
 from app.offers import SoldPermit
 from app import stripe_api
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_permit, ok, sql, uid
-from tests.support.permits import make_contractor
+from tests.support.permits import catch_mail, make_contractor
 
 
 def summaries(action):
@@ -176,3 +176,22 @@ def test_a_workflow_step_is_recorded_only_when_it_changes_and_without_the_note(a
     ]
     assert sql("SELECT status, assigned_to, notes FROM permit_workflow_steps WHERE id = %s", other_step) == ("pending", "", "")
     assert admin_client.patch(f"{url}/999999", json={"notes": "x"}).status_code == 404
+
+
+def test_staff_are_told_only_of_what_really_changed(admin_client, permit, monkeypatch):
+    mail = catch_mail(monkeypatch)
+
+    def told():
+        return [body for to, _, body in mail if to == "permits_updated"]
+
+    form = {"expires_at": "2099-05-01", "custom_data": {"fence_height": "6"}, "planning_data": {"complete_date": "2030-01-02"}}
+    lines = ("Expiration Date: 2099-05-01", "Custom Application Fields updated", "Planning & Zoning Data updated")
+    edit(admin_client, permit, **form)
+    [first] = told()
+    assert all(line in first for line in lines)
+    edit(admin_client, permit, **form)  # the whole form sent back unchanged tells nobody
+    assert len(told()) == 1
+    edit(admin_client, permit, **form, owner_name="Sam Owner")
+    assert "owner name" in told()[1] and not any(line in told()[1] for line in lines)
+    edit(admin_client, permit, expires_at="")
+    assert "Expiration Date: (cleared)" in told()[2]
