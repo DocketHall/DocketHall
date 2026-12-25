@@ -59,3 +59,17 @@ describe('MyPermitsPage', () => {
     expect(await screen.findByRole('button', { name: 'Request an accessible version of Permit PRM-2026-0042' })).toBeInTheDocument();
   });
 });
+
+it.each([
+  ['offers the applicant no renewal after a revoked one', [], false],
+  ['still offers it to staff who manage permits', ['permits.manage'], true],
+])('%s', async (_, permissions, offered) => {
+  serve({ 'GET /api/permits/mine': [{ ...permit, status: 'issued', permit_kind: 'annual_license', renewal_revoked: true }] });
+  render(<MyPermitsPage onNavigate={vi.fn()} me={{ permissions }} />);
+  await screen.findByRole('button', { name: 'Open permit PRM-2026-0042' });
+  expect(screen.queryByText('To renew, contact City Hall.') === null).toBe(offered);
+  if (offered) expect(await findRowAction(/Renew permit/)).toBeInTheDocument();
+  else {
+    await expect(findRowAction(/Renew permit/)).rejects.toThrow();
+  }
+});

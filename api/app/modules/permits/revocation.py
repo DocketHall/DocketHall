@@ -68,3 +68,11 @@ def follow_contractor_status(conn: Conn, contractor_id: int, status: str, *, act
             actor, "bill.reopened", "municipal_bills", str(bill["id"]),
             f"{bill['reference_number']}: open again, the contractor is no longer revoked", conn=conn,
         )
+
+
+def waive_bill_of_renewed_license(conn: Conn, permit_id: int, *, actor: str) -> None:
+    """A revoked renewal is final, so the city no longer asks for the fee to renew the license it renewed."""
+    row = conn.execute("SELECT renewed_from_id FROM permits WHERE id = %s", (permit_id,)).fetchone()
+    # A permit that renewed none has None here, which no bill's reference holds.
+    waived = waive_for_revocation(conn, f"REN-LIC-{row['renewed_from_id'] if row else None}-")
+    _audit_waived(conn, waived, actor=actor, why="waived, the renewal of this license was revoked")

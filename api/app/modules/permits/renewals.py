@@ -31,6 +31,7 @@ from ...payments.bill_queries import insert_bill_if_new
 from ...mail import send_direct_email, send_notification_email
 from ...registry import is_feature_enabled, is_module_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 from .sold_permits import refuse_if_sold_by_module
+from .related_records import revoked_renewals
 from .notices import (
     applicant_notice_allowed,
     build_payment_context,
@@ -51,8 +52,9 @@ router = APIRouter()
 
 
 _RENEWABLE_PERMIT_STATUSES = frozenset({"approved", "issued", "closed", "expired"})
-# A renewal with one of these never took effect, so the permit is still due. A closed or expired renewal did;
-# and after a revoked one the city does not bill the holder for the permit it renewed.
+# A renewal with one of these never took effect, so the permit is still due. A closed or expired renewal did.
+# A revoked one is left out on purpose: a revocation is final, so the holder gets no reminder and no new bill
+# for the permit it renewed, and only staff can start another renewal of it.
 _FAILED_RENEWAL_STATUSES = ("denied", "withdrawn", "cancelled")
 
 
@@ -74,6 +76,8 @@ def renew_permit(
             )
         refuse_if_sold_by_module(conn, src.get("permit_type_id"))
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
+        if not has_permission(user, "permits.manage") and revoked_renewals(conn, [permit_id]):
+            raise HTTPException(status_code=403, detail="The renewal of this permit was revoked. Contact City Hall to renew it.")
         existing_renewal = conn.execute(
             "SELECT id, permit_number FROM permits "
             "WHERE renewed_from_id = %s AND status <> ALL(%s) "

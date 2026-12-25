@@ -32,6 +32,7 @@ The server also does this by itself once a day, looking 60 days ahead, with emai
 
 - A bill is created once per item per year. Items that already have one are skipped.
 - Bills appear under [**License & Other Fees**](/app/license-fees).
+- A revoked renewal is final. The license it renewed gets no reminder and no new bill, its open renewal bill is waived, and money already paid stays recorded. The holder cannot renew it online. To let them renew, select **Renew** yourself in the [**Permit Review Queue**](/app/permits-review). A renewal that was denied, withdrawn or cancelled leaves the license due as before.
 - Paying a bill does not change an expiration date. Update the license, program or permit yourself. For an annual license permit, select **Renew** in the [**Permit Review Queue**](/app/permits-review).
 
 ## How to undo it
