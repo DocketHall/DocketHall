@@ -11,7 +11,5 @@
   "api/app/pdf_accessibility/remediate.py": 1,
   "api/app/pdf_accessibility/repair_worker.py": 2,
   "api/app/pdf_accessibility/safe_html.py": 1,
-  "web/src/modules/communications/PagesAndFormsPublicTabs.jsx": 2,
-  "web/src/modules/complaints/ComplaintLogPage.jsx": 2,
   "web/src/public/PayBillsPublicTab.jsx": 2
 }

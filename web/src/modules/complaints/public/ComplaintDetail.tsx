@@ -16,12 +16,20 @@
  */
 
 import React from 'react';
+import type { Ref } from 'react';
+import type { Complaint } from '../types.js';
 import { formatDate } from '../../../core/api.js';
 import { ComplaintStatusBadge } from '../constants.jsx';
 import { isPdf } from '../../../core/isPdf.js';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 
-export default function ComplaintDetail({ complaint: selected, headingRef: detailHeadingRef, onClose }) {
+interface ComplaintDetailProps {
+  complaint: Complaint;
+  headingRef?: Ref<HTMLHeadingElement>;
+  onClose: () => void;
+}
+
+export default function ComplaintDetail({ complaint: selected, headingRef: detailHeadingRef, onClose }: ComplaintDetailProps) {
   return (
     <div className="panel box-pad stack-md">
       <div className="between">
@@ -42,7 +50,7 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
           <strong>Final Resolution:</strong> {selected.final_resolution}
         </div>
       )}
-      {(selected.messages || []).length > 0 && (
+      {selected.messages && selected.messages.length > 0 && (
         <div>
           <strong>Updates:</strong>
           <div className="list-grid gap-above-sm">
@@ -58,7 +66,7 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
           </div>
         </div>
       )}
-      {(selected.documents || []).length > 0 && (
+      {selected.documents && selected.documents.length > 0 && (
         <div>
           <strong>Public Documents:</strong>
           <ul className="sublist">

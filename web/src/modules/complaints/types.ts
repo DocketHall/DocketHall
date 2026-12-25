@@ -79,6 +79,11 @@ export interface Complaint extends ComplaintPayload {
   nov_issued_at?: string;
   nov_observed_violation?: string;
   nov_compliance_deadline?: string;
+  nov_issuing_official?: string;
+  nov_violation_datetime?: string;
+  nov_required_action?: string;
+  date_observed?: string;
+  intake_channel?: string;
   is_overdue?: boolean;
   restricted_document_count?: number;
   /** Given once, to whoever filed, for adding attachments. */
