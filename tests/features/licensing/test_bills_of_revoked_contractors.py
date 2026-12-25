@@ -48,6 +48,8 @@ def test_revoking_waives_open_renewal_bills_and_reinstating_opens_them(admin_cli
     unpaid, part = renewal_bill(admin_client, contractor, 2098), renewal_bill(admin_client, contractor, 2099)
     paid = renewal_bill(admin_client, contractor, 2097)
     theirs = renewal_bill(admin_client, other)
+    nothing_paid, paid_late = renewal_bill(admin_client, contractor, 2095), renewal_bill(admin_client, contractor, 2096)
+    sql("UPDATE municipal_bills SET amount_paid_cents = 0 WHERE id = %s", nothing_paid["id"])
     pay(admin_client, part, "40.00")
     pay(admin_client, paid, "100.00")
 
@@ -65,7 +67,13 @@ def test_revoking_waives_open_renewal_bills_and_reinstating_opens_them(admin_cli
     [[summary, _]] = audited("bill.waived", unpaid)
     assert summary.endswith("registration is revoked")
 
+    # A payment that was already on its way can settle a waived bill. Reinstating must not open it again.
+    sql("UPDATE municipal_bills SET payment_status = 'paid', amount_paid_cents = 10000 WHERE id = %s", paid_late["id"])
+    set_status(admin_client, other, "revoked")
     set_status(admin_client, contractor, "active")
+    assert state(theirs)[0] == "waived"
+    assert state(paid_late)[0] == "paid"
+    assert state(nothing_paid) == ("unpaid", 0, False)
     assert state(unpaid) == ("unpaid", None, False)
     assert state(part) == ("partial", 4000, False)
     assert state(paid) == ("paid", 10000, False)

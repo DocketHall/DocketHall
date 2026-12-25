@@ -83,7 +83,9 @@ def test_a_renewal_must_meet_the_rules_of_today(admin_client, applicant_client):
 def test_a_permit_is_renewed_again_only_after_the_last_renewal_ended(admin_client, applicant_client, status):
     permit = permit_with_status(admin_client, applicant_client, "issued")
     set_status(ok(renew(applicant_client, permit), 201), status)
-    assert renew(applicant_client, permit).status_code == (409 if status in ("submitted", "approved", "issued") else 201)
+    # A revoked renewal is final: the applicant is sent to the office.
+    expected = 409 if status in ("submitted", "approved", "issued") else 403 if status == "revoked" else 201
+    assert renew(applicant_client, permit).status_code == expected
 
 
 class LinksAndRenewalsTests(unittest.TestCase):
