@@ -110,5 +110,4 @@ export interface SystemUpdateInfo {
   upgrade_supported: boolean;
   /** What the host's updater last wrote, or `idle`. */
   upgrade_status: { state?: string; message?: string; requested_by?: string; requested_at?: string; interrupted?: boolean };
-  upgrade_log: string;
 }

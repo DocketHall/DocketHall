@@ -228,4 +228,6 @@ def test_interrupted_upgrade_can_be_started_again(tmp_path, monkeypatch):
     assert updates._read_upgrade_state()[1]["state"] == "running"
     old = time.time() - 7200
     os.utime(status, (old, old))
-    assert updates._read_upgrade_state()[1]["state"] == "failed"
+    state = updates._read_upgrade_state()[1]
+    assert state["state"] == "failed"
+    assert "/var/log/civicdesk/upgrade.log" in state["message"]

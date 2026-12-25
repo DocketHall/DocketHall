@@ -50,7 +50,7 @@ class UpgradesTests(unittest.TestCase):
             with (
                 patch.object(updates, "UPGRADE_DIR", tmpdir),
                 patch.object(updates, "require_not_demo_mode"),
-                patch.object(updates, "_read_upgrade_state", return_value=(True, {}, "")),
+                patch.object(updates, "_read_upgrade_state", return_value=(True, {})),
                 patch.object(updates, "record_audit"),
             ):
                 res = updates.trigger_system_upgrade(user={"username": "admin1"}, _reauth={})
@@ -76,10 +76,13 @@ class UpgradesTests(unittest.TestCase):
             os.symlink(secret_file, upgrade_dir / "status.json")
 
             with patch.object(updates, "UPGRADE_DIR", str(upgrade_dir)):
-                supported, status_data, log_tail = updates._read_upgrade_state()
+                supported, status_data = updates._read_upgrade_state()
                 self.assertTrue(supported)
                 self.assertEqual(status_data, {"state": "idle"})
-                self.assertEqual(log_tail, "")
+                with patch.object(updates, "_cached_github_commits", return_value=([], "")):
+                    answer = updates.get_system_updates(_={})
+                self.assertNotIn("upgrade_log", answer)
+                self.assertNotIn("should not be read", json.dumps(answer))
 
     def test_upgrades_use_verified_releases_and_keep_the_callers_settings(self) -> None:
         key_file = ROOT / "scripts" / "release-signing-key.asc"

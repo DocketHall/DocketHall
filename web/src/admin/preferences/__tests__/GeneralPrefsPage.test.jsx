@@ -314,7 +314,7 @@ describe('the logo and banner', () => {
 describe('system updates', () => {
   const info = {
     repo: 'example/dockethall', current_commit: 'aaa1111', latest_commit: 'bbb2222', update_available: true, github_error: '', upgrade_supported: true,
-    upgrade_status: { state: 'idle' }, upgrade_log: '', recent_commits: [{ sha: 'bbb2222', full_sha: 'bbb2222ffff', message: 'Fix the fee table', date: '', url: '' }],
+    upgrade_status: { state: 'idle' }, recent_commits: [{ sha: 'bbb2222', full_sha: 'bbb2222ffff', message: 'Fix the fee table', date: '', url: '' }],
   };
   const UPDATES = '/api/system/updates';
   const openUpdates = (answer, props = {}) => openPage({}, { [UPDATES]: answer }, { initialTab: 'updates', ...props });
@@ -365,10 +365,9 @@ describe('system updates', () => {
     expect(await screen.findByText(/queued — Waiting for the host/)).toBeInTheDocument();
     await settle(); // the page starts checking only after it has drawn this
     expect(screen.getByRole('button', { name: 'Upgrading…' })).toHaveAttribute('aria-disabled', 'true');
-    routes[UPDATES] = { ...info, current_commit: 'bbb2222', update_available: false, upgrade_status: { state: 'done', message: '' }, upgrade_log: 'All services restarted' };
+    routes[UPDATES] = { ...info, current_commit: 'bbb2222', update_available: false, upgrade_status: { state: 'done', message: '' } };
     await act(async () => { vi.advanceTimersByTime(3000); });
     expect(await screen.findByText('Up to Date')).toBeInTheDocument();
-    expect(screen.getByLabelText('Upgrade log')).toHaveTextContent('All services restarted');
     const checks = calls('GET', UPDATES).length;
     await act(async () => { vi.advanceTimersByTime(9000); });
     expect(calls('GET', UPDATES)).toHaveLength(checks);
