@@ -32,7 +32,7 @@ jobs:
         run: python scripts/plant_bugs.py --changed-since HEAD^1 --plan
 
   measure:
-    name: run the tests (${{ matrix.shard }})
+    name: run the tests
     needs: find
     if: needs.find.outputs.bugs != '0'
     runs-on: ubuntu-latest
