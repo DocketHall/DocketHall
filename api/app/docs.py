@@ -39,7 +39,7 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
 from .docs_models import PublicGuideOut
 from .slugs import slugify
-from .rows import Row, returned_row
+from .rows import Conn, Row, returned_row
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
@@ -76,6 +76,10 @@ CREATE TABLE core_help_feedback (
 
 # Anyone may send feedback, so the number of different search phrases kept has a ceiling.
 _MAX_SEARCHES_KEPT = 500
+
+# Every reader's list of guides holds the city's own in full, so together they have a ceiling too.
+_MAX_CITY_GUIDES = 300
+_MAX_CITY_GUIDE_TEXT = 5_000_000
 
 _COLUMNS = "id, slug, title, category, audience, sort_order, body, is_published, base_hash, updated_by, created_at, updated_at"
 
@@ -247,7 +251,8 @@ _FILLER = {"a", "an", "the", "i", "do", "how", "to", "can", "my", "of", "in", "o
 
 
 # HelpMarkdown.jsx reads the same links on the help pages.
-_GUIDE_LINK_RE = re.compile(r"\[([^\]]+)\]\((?:\./)?([a-z0-9][a-z0-9-]*)\.md(#[a-z0-9-]+)?\)")
+# Words without "[", so that a text full of them does not take a time that grows with its square.
+_GUIDE_LINK_RE = re.compile(r"\[([^\[\]]+)\]\((?:\./)?([a-z0-9][a-z0-9-]*)\.md(#[a-z0-9-]+)?\)")
 
 
 def _with_links_for(body: str, base: str, slugs: set[str]) -> str:
@@ -354,6 +359,14 @@ def _taken(slug: str) -> HTTPException:
     return HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists")
 
 
+def _refuse_too_much(conn: Conn, slug: str, body: str) -> None:
+    others = returned_row(conn.execute(
+        "SELECT count(*) AS guides, COALESCE(sum(length(body)), 0) AS text FROM core_help_guides WHERE slug <> %s", (slug,)
+    ))
+    if others["guides"] >= _MAX_CITY_GUIDES or others["text"] + len(body) > _MAX_CITY_GUIDE_TEXT:
+        raise HTTPException(status_code=409, detail="The help guides are full. Delete or shorten one first.")
+
+
 @router.post("", status_code=201)
 def create_doc(
     body: DocIn,
@@ -367,6 +380,7 @@ def create_doc(
         raise _taken(slug)
     try:
         with pool.connection() as conn:
+            _refuse_too_much(conn, slug, body.body)
             row = returned_row(conn.execute(
                 "INSERT INTO core_help_guides "
                 "(slug, title, category, audience, sort_order, body, is_published, updated_by) "
@@ -400,6 +414,7 @@ def update_doc(
     try:
         with pool.connection() as conn:
             row: Row | None
+            _refuse_too_much(conn, slug, body.body)
             if builtin:
                 row = returned_row(conn.execute(
                     "INSERT INTO core_help_guides "

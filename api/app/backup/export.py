@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Writes an archive: the tables, the copies for people to read and the stored files."""
+from contextlib import suppress
 import hashlib
 import json
 import logging
@@ -246,7 +247,11 @@ def _write_stored_files(
     storage_client = document_storage()
     bucket = document_bucket()
     warnings = _add_embedded_file_keys(storage_client, bucket, object_keys)
-    for key in object_keys:
+    for named in object_keys:
+        key = named
+        if not named.lstrip("/").startswith("tenants/"):
+            with suppress(ValueError):  # Some rows name the file without the city's folder.
+                key = tenant_object_key(named)
         if key in seen_keys:
             continue
         problem = _export_key_problem(key, current_slug)

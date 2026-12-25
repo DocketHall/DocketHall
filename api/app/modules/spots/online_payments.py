@@ -16,14 +16,15 @@
 """Paying online for reserved spots."""
 from __future__ import annotations
 
-import hmac
 import time
 
 from fastapi import HTTPException
 
+from ...env import constant_time_equal
 from ...payable import Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
 from ...rows import Conn
+from . import queries
 from .links import spot_order_page
 from .orders import confirm_order, send_confirmation
 from .queries import MAX_HOLD
@@ -32,8 +33,9 @@ from .queries import MAX_HOLD
 
 def _mark_spot_order_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> int | None:
     """Credit a spot order and confirm its spots."""
+    queries.lock_household_of(conn, item_id)
     prev = conn.execute(
-        "SELECT total_cents FROM spot_orders WHERE id = %s AND payment_status = 'unpaid' "
+        "SELECT total_cents, status FROM spot_orders WHERE id = %s AND payment_status = 'unpaid' "
         "AND status IN ('held', 'awaiting_payment', 'expired') FOR UPDATE",
         (item_id,),
     ).fetchone()
@@ -41,6 +43,9 @@ def _mark_spot_order_paid(conn: Conn, item_id: int, session_id: str, paid_amount
         return None
     if paid_amount_cents is not None and paid_amount_cents < prev[0]:
         raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+    # A bank payment can arrive after the hold ran out, when the household may have reserved others.
+    if prev["status"] == "expired" and queries.is_over_household_limit(conn, item_id):
+        raise HTTPException(status_code=400, detail="The household reserved other spots before payment arrived")
     if confirm_order(conn, item_id, method="stripe", reference=session_id, actor="stripe"):
         send_confirmation(item_id, conn=conn)
         return item_id
@@ -61,7 +66,7 @@ def _spot_order_charge(conn: Conn, item_id: int, reference_number: str, _user: d
         (item_id, MAX_HOLD),
     ).fetchone()
     provided_ref = reference_number.strip().upper()
-    if not row or not provided_ref or not hmac.compare_digest(provided_ref, row["order_number"]):
+    if not row or not provided_ref or not constant_time_equal(provided_ref, row["order_number"]):
         raise HTTPException(status_code=404, detail="This hold has ended. Please choose your spots again.")
     if row["details_completed_at"] is None:
         raise HTTPException(status_code=400, detail="Complete the application details before paying")

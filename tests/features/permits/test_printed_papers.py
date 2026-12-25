@@ -308,3 +308,39 @@ def test_a_row_taller_than_a_page_is_still_printed_in_full():
     printed = _table_pages([["before", "x"], ["tall", "\n".join(f"line{n}." for n in range(150))], ["after", "x"]])
     text = "".join(printed)
     assert all(f"line{n}." in text for n in range(150)) and "before" in text and "after" in text
+
+
+def test_a_certificate_issued_with_a_reason_ends_when_an_inspection_fails_later(admin_client, applicant_client):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    url = f"/api/permits/{permit['id']}/certificate-of-occupancy"
+    for result in ("failed", "partial"):
+        ok(admin_client.post(url, json={"reason": "Temporary use agreed"}))
+        assert applicant_client.get(url).status_code == 200
+        inspect(admin_client, permit, result)
+        assert applicant_client.get(url).status_code == 400, result
+    ok(admin_client.post(url, json={"reason": "Agreed again"}))
+    inspect(admin_client, permit, "scheduled", "Framing")
+    assert applicant_client.get(url).status_code == 200
+    visit = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])[0]
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "failed"}))
+    assert applicant_client.get(url).status_code == 400
+
+
+def test_what_an_applicant_wrote_is_not_printed_as_an_inspectors_words(admin_client, applicant_client):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    asked = ok(applicant_client.post(f"/api/permits/{permit['id']}/inspections",
+                                     json={"inspection_type": "Final", "notes": "Seconddwellingapproved"}), 201)
+    [visit] = asked["inspections"]
+    assert visit["notes"] == "From the applicant: Seconddwellingapproved"
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit['id']}", json={"result": "passed"}))
+    assert "Seconddwelling" not in words(applicant_client, permit, "certificate-of-occupancy")
+
+
+def test_an_owner_name_typed_by_an_applicant_does_not_become_a_property_record(admin_client, applicant_client):
+    from app.db import pool
+    from app.modules.permits.surveys import find_or_create_parcel_for_permit
+
+    permit = make_permit(admin_client, applicant_client, owner_name="Pat Pretender")
+    with pool.connection() as conn:
+        parcel = find_or_create_parcel_for_permit(conn, permit, allow_create=True)
+    assert sql("SELECT owner_name FROM permit_parcels WHERE id = %s", parcel) == ("",)

@@ -119,3 +119,15 @@ class BlogRulesTests(unittest.TestCase):
         self.assertEqual(items[0].findtext("description"), "Scheduled maintenance <Phase 1>")
         cats = [el.text for el in items[0].findall("category")]
         self.assertEqual(cats, ["City Updates", "Water", "Streets"])
+
+
+def test_the_summary_of_a_text_full_of_brackets_is_made_quickly():
+    import time
+
+    from app.modules.communications.blog.rules import _strip_markdown_summary
+
+    assert _strip_markdown_summary("{color:red}See{/color} ![a map](/m.png) and [rules](/r)") == "See a map and rules"
+    start = time.process_time()
+    for piece in ("![", "[a](", "{color:"):
+        _strip_markdown_summary(piece * 30_000)
+    assert time.process_time() - start < 1

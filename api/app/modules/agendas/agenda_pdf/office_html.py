@@ -207,7 +207,9 @@ def table_html(rows: list[list[dict]], header_rows: int, *, caption: str = "") -
     A wide table is printed in parts, and each repeats the first column so that its rows have names.
     """
     placed, width = _placed(rows)
-    if not _COLUMNS_PER_TABLE < width <= _MOST_COLUMNS_SPLIT:
+    # The parts repeat these cells. Tables inside tables would multiply at every level, and pictures are large.
+    repeated = (cell["html"] for row in placed for column, cell in row if column == 0 or cell.get("colspan", 1) > 1)
+    if not _COLUMNS_PER_TABLE < width <= _MOST_COLUMNS_SPLIT or any("<table" in html or "<img" in html for html in repeated):
         return _one_table(rows, header_rows, caption)
     step = _COLUMNS_PER_TABLE - 1
     parts = []

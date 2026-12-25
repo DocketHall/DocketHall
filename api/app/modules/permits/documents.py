@@ -23,9 +23,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
 
-from ... import storage
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -40,12 +38,12 @@ from ...storage import (
     document_bucket,
     document_storage,
     remove_storage_objects,
-    safe_inline_media_type,
     staged_object,
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
 from . import permit_pdf, queries, surveys
+from .file_downloads import send_private_file
 from .loading import check_permit_access, get_permit_or_404
 from .notices import notify_permit_staff
 from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
@@ -319,23 +317,8 @@ def download_permit_document(
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    obj = storage.get_object_or_404(document_bucket(), row["object_key"], detail="Document file not found in storage")
-    try:
-        data = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
-    finally:
-        obj.close()
-        obj.release_conn()
-
-    safe_fn = _SAFE_FILENAME_RE.sub("_", row["filename"] or "document").strip("._") or "document"
-    media_type, disp = safe_inline_media_type(data, row["content_type"])
-    return Response(
-        content=data,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'{disp}; filename="{safe_fn}"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
+    return send_private_file(
+        row["object_key"], row["filename"], row["content_type"], unnamed="document", missing="Document file not found in storage",
     )
 
 

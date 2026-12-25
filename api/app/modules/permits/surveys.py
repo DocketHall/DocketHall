@@ -23,9 +23,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
 
-from ... import storage
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -38,11 +36,11 @@ from ...storage import (
     ALLOWED_PERMIT_DOCUMENT_EXTS,
     document_bucket,
     document_storage,
-    safe_inline_media_type,
     staged_object,
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
+from .file_downloads import send_private_file
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -71,9 +69,9 @@ def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: 
         return None
     gen_pid = pid_str or f"ADDR-{permit['id']}"
     row = conn.execute(
-        "INSERT INTO permit_parcels (parcel_id, address, owner_name) "
-        "VALUES (%s, %s, %s) ON CONFLICT (parcel_id) DO NOTHING RETURNING id",
-        (gen_pid, addr_str, (permit.get("owner_name") or "").strip()),
+        # The owner stays empty: the applicant typed that name, and a property record must not repeat it as a fact.
+        "INSERT INTO permit_parcels (parcel_id, address) VALUES (%s, %s) ON CONFLICT (parcel_id) DO NOTHING RETURNING id",
+        (gen_pid, addr_str),
     ).fetchone()
     if row:
         return row["id"]
@@ -276,20 +274,6 @@ def download_property_survey(
             ).fetchone()
             if not owns:
                 raise HTTPException(status_code=403, detail="Access denied")
-    resp = storage.get_object_or_404(document_bucket(), row["object_key"], detail="Survey file not found in storage")
-    try:
-        data = storage.read_object_limited(resp, 50 * 1024 * 1024, detail="Document exceeds size limit")
-    finally:
-        resp.close()
-        resp.release_conn()
-    safe_name = _SAFE_FILENAME_RE.sub("_", row["filename"] or "survey.pdf").strip("._") or "survey.pdf"
-    media_type, disp = safe_inline_media_type(data, row["content_type"])
-    return Response(
-        content=data,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'{disp}; filename="{safe_name}"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
+    return send_private_file(
+        row["object_key"], row["filename"], row["content_type"], unnamed="survey.pdf", missing="Survey file not found in storage",
     )

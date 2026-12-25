@@ -202,7 +202,7 @@ async def upload_council_submission_document(
     data = await read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
     if not data:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
-    safe_name, content_type = validate_doc(file.filename or "document", data)
+    safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "document", data)
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     attachment = _Attachment(data, safe_name, content_type, doc_title, hashlib.sha256(data).hexdigest())
     return await run_in_threadpool(_store_attachment, sub_id, attachment, override_reason, request, user)

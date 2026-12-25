@@ -76,3 +76,16 @@ def test_a_program_registration(admin_client, anon_client, mail):
         ok(anon_client.post(f"/api/calendar/programs/{program}/register", json={
             "participant_name": f"Kid {n}", "contact_email": "pat@example.com"}), 201)
     assert mail == ["pat@example.com"] * 3
+
+
+def test_plus_addresses_share_one_mailboxs_limit(monkeypatch):
+    from app import rate_limit
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    rate_limit.rate_limiter.reset()
+    try:
+        asked = [rate_limit.check_public_confirm_email_rate_limit(a) for a in ("pat@example.com", "pat+1@example.com", "Pat+2@example.com", "pat+3@example.com")]
+        assert asked == [True, True, True, False]
+        assert rate_limit.check_public_confirm_email_rate_limit("sam@example.com")
+    finally:
+        rate_limit.rate_limiter.reset()

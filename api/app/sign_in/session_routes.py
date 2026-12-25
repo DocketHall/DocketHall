@@ -34,6 +34,7 @@ from ..auth.platform_support import (
     platform_token_auth_time,
     raise_platform_totp,
     revoke_platform_token,
+    verify_platform_token,
 )
 from ..auth.roles import does_staff_work
 from ..auth.sessions import (
@@ -213,7 +214,8 @@ def logout(request: Request, response: Response):
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         if token.startswith("ps."):
-            revoke_platform_token(token)
+            if verify_platform_token(token):  # anybody can send a made-up one, and each would be kept
+                revoke_platform_token(token)
         else:
             with pool.connection() as conn:
                 session_queries.end_session(conn, token)

@@ -340,6 +340,32 @@ def test_a_link_inside_the_file_store_cannot_lead_out_of_it(tmp_path):
         client.get_object("records", "way-out/secret.pdf")
 
 
+def _proof_of_address(client) -> str:
+    """Asks to verify an address. Gives the name of the stored proof."""
+    ok(client.put("/api/residency/settings", json={
+        "enabled": True, "connections": ["owner"], "must_live_there": True, "owner_years": 3, "renter_years": 1}))
+    home = ok(client.post("/api/my-account/addresses", json={
+        "label": "Home", "line1": "12 Oak Street", "city": "Oakridge", "state": "MN", "zip_code": "55000", "connection": "owner"}), 201)["addresses"][0]["id"]
+    ok(client.post(f"/api/my-account/addresses/{home}/verification", data={"proof_kind": "utility_bill", "lives_there": "true"},
+                   files={"file": ("bill.pdf", PDF, "application/pdf")}), 201)
+    return sql("SELECT proof_file_key FROM address_verifications ORDER BY id DESC")[0]
+
+
+def _buyers_file(admin) -> str:
+    """Reserves a spot and sends a file with the application. Gives the name of the stored file."""
+    spots = "/api/calendar/spots"
+    made = ok(admin.post(f"{spots}/maps", json={"name": f"Harbor {uid()}"}), 201)["id"]
+    [group] = ok(admin.post(f"{spots}/maps/{made}/groups", json={"rows": 1, "cols": 1}), 201)["groups"]
+    period = ok(admin.post(f"{spots}/periods", json={
+        "name": "Season", "sales_open_at": "2020-03-01T08:00", "starts_at": "2031-04-01T00:00", "ends_at": "2031-10-31T23:59",
+        "price_cents": 4000, "map_ids": [made], "pay_later_days": 7}), 201)["id"]
+    order = ok(admin.post(f"{spots}/public/orders", json={
+        "period_id": period, "spot_ids": [group["spots"][0]["id"]], "name": "Pat", "phone": "651-555-0142"}), 201)
+    ok(admin.post(f"{spots}/public/orders/{order['order_number']}/details", data={"payload": "{}"},
+                  files={"file": ("proof.pdf", PDF, "application/pdf")}))
+    return sql("SELECT attachment_key FROM spot_orders ORDER BY id DESC")[0]
+
+
 def test_every_file_of_a_city_is_kept_under_its_own_name(api_app, test_storage_dir, monkeypatch):
     from app import tenancy
 
@@ -356,6 +382,8 @@ def test_every_file_of_a_city_is_kept_under_its_own_name(api_app, test_storage_d
         for make, table, key in SLOTS.values():
             assert _upload_picture(admin, make(admin)) == 200
             assert sql(f"SELECT {key} FROM {table} ORDER BY id DESC LIMIT 1")[0].startswith(f"tenants/{slug}/")
+        assert _proof_of_address(admin).startswith(f"tenants/{slug}/")
+        assert _buyers_file(admin).startswith(f"tenants/{slug}/")
         section = _section(admin)
         image = ok(admin.post(f"/api/codification/sections/{section}/images", files={"file": ("p.png", picture(), "image/png")}))
         assert admin.get(image["url"]).status_code == 200

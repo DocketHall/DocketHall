@@ -31,6 +31,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..env import constant_time_equal
 from ..rows import Conn
 from ..audit import record_audit
 from ..auth.sessions import current_user, require_admin, require_admin_recent_reauth
@@ -425,7 +426,7 @@ def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
         return False
     signed = f"{ts}.".encode() + payload
     expected = hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).hexdigest()
-    return any(hmac.compare_digest(expected, v1) for v1 in v1_sigs)
+    return any(constant_time_equal(expected, v1) for v1 in v1_sigs)
 
 
 MAX_STRIPE_WEBHOOK_BYTES = 1024 * 1024
@@ -485,8 +486,13 @@ def _process_stripe_webhook(raw: bytes, signature: str) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
 
-    obj = ((event.get("data") or {}).get("object") or {}) if isinstance(event, dict) else {}
-    meta = obj.get("metadata") or {}
+    def inside(parent: dict, key: str) -> dict:
+        value = parent.get(key)
+        return value if isinstance(value, dict) else {}
+
+    # Nothing here is trusted yet: it only says which city's secret to check the signature with.
+    obj = inside(inside(event if isinstance(event, dict) else {}, "data"), "object")
+    meta = inside(obj, "metadata")
     t_slug, schema = _webhook_city(meta)
 
     with tenant_context(t_slug, schema):

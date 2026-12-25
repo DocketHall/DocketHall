@@ -37,7 +37,7 @@ from ...audit import record_audit
 from ...auth.config import is_demo_mode, require_not_demo_mode
 from ...crypto import decrypt_config_secrets, decrypt_secret
 from ...db import pool
-from ...env import read_env_or_file
+from ...env import constant_time_equal, read_env_or_file
 from ...integration_queries import saved_providers
 from ...payments import _BILL_COLS, render_utility_statement_pdf, row_to_bill
 from ...pdf_accessibility.status import other_format_html
@@ -412,7 +412,7 @@ def _signature_matches(secret: str, headers: Mapping[str, str], raw_body: bytes)
             return False
         signed_payload = f"{ts}.".encode() + raw_body
         expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
-        return any(hmac.compare_digest(v1, expected) for v1 in v1_sigs)
+        return any(constant_time_equal(v1, expected) for v1 in v1_sigs)
     except ValueError:
         return False
 
@@ -434,7 +434,7 @@ def _require_verified_webhook(headers: Mapping[str, str], raw_body: bytes) -> No
         and vendor == "custom_webhook"
         and bool(cfg.get("allow_static_webhook_secret", False))
         and provided_secret
-        and hmac.compare_digest(provided_secret, secret)
+        and constant_time_equal(provided_secret, secret)
     ):
         verified = True
     if not verified:

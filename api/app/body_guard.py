@@ -64,7 +64,13 @@ MAX_LARGE_BODIES_PER_CLIENT = 4
 MAX_RESIDENT_LARGE_BODIES = 4
 MAX_LARGE_BODIES_PER_RESIDENT = 2
 
-# A body that holds a slot has to keep arriving: this long to start with, then at this rate on average.
+# A form keeps its text and its files under 1 MB in memory until the request ends. Those too small for a slot share this
+# much, and visitors and residents leave some of it to staff.
+MAX_FORM_MEMORY = 256 * _MIB
+MAX_RESIDENT_FORM_MEMORY = 192 * _MIB
+MAX_FORM_MEMORY_PER_CLIENT = 48 * _MIB
+
+# A body that holds a slot, or a share of that memory, has to keep arriving: this long to start with, then at this rate on average.
 # At the slowest rate a 512 MB backup takes about four and a half hours.
 TRANSFER_GRACE_SECONDS = 60.0
 MIN_BYTES_PER_SECOND = 32 * 1024
@@ -112,6 +118,7 @@ class BodyGuardMiddleware:
         # Only touched from the event loop, so no lock is needed.
         self._active: dict[str, int] = {}
         self._active_residents = 0
+        self._form_memory: dict[str, int] = {}
         self._upload_routes: list[tuple[set[str], re.Pattern[str]]] | None = None
 
     def _takes_file(self, scope) -> bool:
@@ -160,6 +167,26 @@ class BodyGuardMiddleware:
         if not staff:
             self._active_residents -= 1
 
+    def _take_memory(self, client: str, staff: bool, size: int) -> None:
+        mine = self._form_memory.get(client, 0) + size
+        if mine > MAX_FORM_MEMORY_PER_CLIENT:
+            raise HTTPException(
+                status_code=429, detail="Too many uploads at once. Wait for one to finish.", headers={"Retry-After": "30"},
+            )
+        if sum(self._form_memory.values()) + size > (MAX_FORM_MEMORY if staff else MAX_RESIDENT_FORM_MEMORY):
+            raise HTTPException(
+                status_code=503, detail="The server is busy with other uploads. Please try again shortly.",
+                headers={"Retry-After": "30"},
+            )
+        self._form_memory[client] = mine
+
+    def _release_memory(self, client: str, size: int) -> None:
+        left = self._form_memory.get(client, 0) - size
+        if left > 0:
+            self._form_memory[client] = left
+        else:
+            self._form_memory.pop(client, None)
+
     async def __call__(self, scope, receive, send) -> None:
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
             await self.app(scope, receive, send)
@@ -198,6 +225,8 @@ class _IncomingBody:
         self.checked_user = False
         self.staff = False
         self.slot: str | None = None
+        self.held = 0
+        self.holder = ""
         self.received = 0
         self.waited = 0.0
         self.complete = False
@@ -226,6 +255,16 @@ class _IncomingBody:
         if size > self.large and self.slot is None:
             self.guard._take_slot(self.client, self.staff)
             self.slot = self.client
+            self._release_memory()
+        elif self.multipart and self.slot is None and size > max(self.held, BODY_BYTES):
+            self.holder = self.holder or self.client
+            self.guard._take_memory(self.holder, self.staff, size - self.held)
+            self.held = size
+
+    def _release_memory(self) -> None:
+        if self.held:
+            self.guard._release_memory(self.holder, self.held)
+            self.held = 0
 
     async def receive(self):
         if self.complete:  # What is left to wait for is the visitor leaving.
@@ -233,7 +272,7 @@ class _IncomingBody:
         allowed = TRANSFER_GRACE_SECONDS + self.received / MIN_BYTES_PER_SECOND - self.waited
         started = time.monotonic()
         try:
-            with anyio.fail_after(max(allowed, 0) if self.slot is not None else None):
+            with anyio.fail_after(max(allowed, 0) if self.slot is not None or self.held else None):
                 message = await self._receive()
         except TimeoutError as exc:
             raise HTTPException(
@@ -248,5 +287,6 @@ class _IncomingBody:
         return message
 
     def release(self) -> None:
+        self._release_memory()
         if self.slot is not None:
             self.guard._release_slot(self.slot, self.staff)

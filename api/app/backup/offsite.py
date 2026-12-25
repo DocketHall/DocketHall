@@ -382,7 +382,8 @@ def _prune_snapshots(client, bucket: str, full_prefix: str, cfg: dict) -> int:
     objs = sorted(
         (
             o for o in client.list_objects(bucket, prefix=full_prefix, recursive=True)
-            if _SCHEDULED_BACKUP_RE.fullmatch(o.object_name.removeprefix(full_prefix))
+            # A city's own storage puts tenants/<city>/ before the prefix.
+            if _SCHEDULED_BACKUP_RE.fullmatch(name := o.object_name.rsplit("/", 1)[-1]) and o.object_name.endswith(full_prefix + name)
         ),
         key=lambda o: o.object_name,  # the name holds the time it was made
         reverse=True,

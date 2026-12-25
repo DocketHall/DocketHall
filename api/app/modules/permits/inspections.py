@@ -28,6 +28,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...mail import send_direct_email
 from ...registry import is_feature_enabled
+from ...rows import Conn
 from . import queries
 from .notices import (
     notify_permit_staff,
@@ -88,6 +89,13 @@ def list_inspection_queue(
 
 
 _MAX_INSPECTIONS_PER_PERMIT = env_settings.max_inspections_per_permit
+# Put before what an applicant wrote, so that it is never taken for an inspector's words.
+APPLICANT_NOTE = "From the applicant: "
+
+
+def _withdraw_certificate_override(conn: Conn, permit_id: int) -> None:
+    """A certificate issued without passing does not cover a later bad result: staff decide again."""
+    conn.execute("UPDATE permits SET certificate_override_at = NULL WHERE id = %s", (permit_id,))
 
 
 def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, request: Request | None = None) -> dict:
@@ -123,6 +131,9 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
         applicant_email = resolve_applicant_email(conn, permit)
+        notes = body.notes.strip()
+        if notes and not is_mgr:
+            notes = f"{APPLICANT_NOTE}{notes}"
         comp_val = sql.SQL("now()") if result in ("passed", "failed", "partial") else sql.SQL("NULL")
         conn.execute(
             sql.SQL(
@@ -136,10 +147,12 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                 body.requested_window.strip(),
                 body.inspector.strip() if is_mgr else "",
                 result,
-                body.notes.strip(),
+                notes,
                 json.dumps(checklist),
             ),
         )
+        if result in ("failed", "partial"):
+            _withdraw_certificate_override(conn, permit_id)
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, %s, %s, %s)",
@@ -234,6 +247,8 @@ def edit_inspection(
             (permit_id, user["username"], f"{row['inspection_type']} -> {row['result']}"),
         )
         record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {row['result']}", conn=conn)
+        if row["result"] in ("failed", "partial") and before and before["result"] != row["result"]:
+            _withdraw_certificate_override(conn, permit_id)
         if row["result"] == "passed":
             maybe_trigger_as_built_pending(conn, permit_id)
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))

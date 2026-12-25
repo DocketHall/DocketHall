@@ -133,3 +133,41 @@ def test_the_packet_shows_slides_in_the_order_of_the_presentation(admin_client):
     assert packet.status_code == 200, packet.text
     text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(packet.content)).pages)
     assert text.index("Slide 1: Goals") < text.index("Slide 2: Costs")
+
+
+def test_a_council_members_file_is_checked_without_stopping_other_requests(admin_client, monkeypatch):
+    import threading
+
+    from app.modules.agendas import helpers
+
+    seen = {}
+    real = helpers.is_readable_office_file
+
+    def check(ext, data):
+        import asyncio
+
+        try:
+            asyncio.get_running_loop()
+            seen["in the event loop"] = True
+        except RuntimeError:
+            seen["in the event loop"] = False
+        seen["thread"] = threading.current_thread().name
+        return real(ext, data)
+
+    monkeypatch.setattr(helpers, "is_readable_office_file", check)
+    ok(send(admin_client, council_proposal(admin_client), "plan.docx", GOOD["plan.docx"]), 201)
+    assert seen["in the event loop"] is False, seen
+
+
+def test_millions_of_empty_elements_are_not_kept_in_memory():
+    import tracemalloc
+
+    from app.modules.agendas.office_files import is_readable_office_file
+
+    data = office.archive({"word/document.xml": f"<a>{'<b/>' * 200_000}</a>"})
+    tracemalloc.start()
+    try:
+        assert is_readable_office_file(".docx", data)
+        assert tracemalloc.get_traced_memory()[1] < 5_000_000
+    finally:
+        tracemalloc.stop()

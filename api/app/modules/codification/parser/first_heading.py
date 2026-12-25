@@ -30,6 +30,7 @@ from .ocr_and_clean import (
 )
 
 _MAX_TITLE_LINE_CHARS = 95
+_MAX_HEADING_CHARS = 300
 
 
 def split_heading_and_body(rest: str) -> tuple[str, str]:
@@ -81,6 +82,8 @@ def _end_of_heading(paragraph: str, start: int, pages_text: list[str]) -> int | 
         return None
     end = len(lines[first])
     for line in lines[first + 1:]:
+        if end - start > _MAX_HEADING_CHARS:
+            break  # far too long for a title, and each line would read it all again
         if not paragraph.startswith(line, end + 1) or not _heading_goes_on(paragraph[start:end].strip(), line):
             break
         end += 1 + len(line)

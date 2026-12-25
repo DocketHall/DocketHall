@@ -57,12 +57,15 @@ def tell_staff(conn: Conn, contact: dict[str, Any], request_id: int, answer_by: 
 
 
 def send_result(conn: Conn, contact: dict[str, Any], request: dict[str, Any], web_version: str) -> bool:
-    """Tell the person who asked how it ended, with a link to the web version when there is one."""
+    """Tell the person who asked how it ended, with a link to the web version when there is one.
+
+    Anyone may have asked in this person's name, so the document title that was typed is not repeated.
+    """
     ready = request["status"] == "fulfilled"
     outcome = "is ready" if ready else "could not be completed as requested"
     base = mail.get_app_base_url() if ready and web_version else ""
     lines = [
-        f"Your accessibility request #{request['id']} for \"{request['document_title']}\" {outcome}.",
+        f"Your request #{request['id']} for an accessible version of a document {outcome}.",
         f"Read the accessible version: {base}{web_version}" if base else "",
         request["resolution_note"],
         _questions(contact),

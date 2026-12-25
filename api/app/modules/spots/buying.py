@@ -42,6 +42,7 @@ from ...public_limits import visitor_key
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
 from ...storage import get_storage_client, remove_storage_objects, staged_object
+from ...tenancy import tenant_object_key
 from . import queries
 from .layout import load_map
 from .links import period_link_name
@@ -364,7 +365,7 @@ def save_application(number: str, application: Application, attachment: Attachme
         _find(conn, number)  # refuse unknown numbers before storing anything
     if attachment is None:
         return _save_application(number, application, "", "")[0]
-    key = f"spot-orders/{uuid.uuid4().hex}{os.path.splitext(attachment.filename)[1].lower()}"
+    key = tenant_object_key(f"spot-orders/{uuid.uuid4().hex}{os.path.splitext(attachment.filename)[1].lower()}")
     raw = attachment.content
     with staged_object(
         get_storage_client(), attachment_bucket(), key, io.BytesIO(raw), length=len(raw), content_type=attachment.content_type

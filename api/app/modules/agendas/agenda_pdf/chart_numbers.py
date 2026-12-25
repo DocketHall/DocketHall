@@ -29,6 +29,15 @@ _A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _C = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
 
 
+# Excel allows no longer number format.
+_MAX_FORMAT_CHARS = 255
+# More than a packet shows of one document.
+_MAX_POINTS = 10_000
+_MAX_LABEL_LEVELS = 10
+# A label of an outer level is repeated at every point below it.
+_MAX_JOINED_LABEL_CHARS = 200
+
+
 @dataclass
 class ChartTable:
     """``labels`` and each column's values are keyed by the number of the point."""
@@ -52,13 +61,15 @@ def _date_text(value: float, code: str, epoch) -> str:
 
 def number_text(raw: str, code: str, epoch=CALENDAR_WINDOWS_1900) -> str:
     """A stored number as the chart's number format shows it: dates, percent, currency sign, decimals."""
+    if len(code) > _MAX_FORMAT_CHARS:
+        code = "General"
     try:
         value = float(raw)
         if is_date_format(code):
             return _date_text(value, code, epoch)
     except (ValueError, OverflowError, TypeError):
         return raw  # such as #N/A
-    shown = re.sub(r"\[\$([^\]-]*)[^\]]*\]", r"\1", code.split(";")[0])
+    shown = re.sub(r"\[\$([^\[\]-]*)(?:-[^\[\]]*)?\]", r"\1", code.split(";")[0])
     sign = next((c for c in shown if c in "$€£¥"), "")
     shown = re.sub(r'"[^"]*"|\\.|\[[^\]]*\]', "", shown)
     percent = "%" if "%" in shown else ""
@@ -83,7 +94,7 @@ def _points(holder, epoch) -> dict[int, str]:
         code = cache.findtext(f"{_C}formatCode") or "General"
         numeric = cache.tag in (f"{_C}numCache", f"{_C}numLit")
         points = {}
-        for point in cache.findall(f"{_C}pt"):
+        for point in cache.findall(f"{_C}pt")[:_MAX_POINTS]:
             text = (point.findtext(f"{_C}v") or "").strip()
             points[int(point.get("idx") or 0)] = number_text(text, point.get("formatCode") or code, epoch) if numeric else text
         levels.append(points)
@@ -91,12 +102,12 @@ def _points(holder, epoch) -> dict[int, str]:
         return {}
     # Labels in several levels: the first is the closest to the axis, and an outer one holds until the next
     labels = dict(sorted(levels[0].items()))
-    for outer in levels[1:]:
+    for outer in levels[1:_MAX_LABEL_LEVELS]:
         starts, current = sorted(outer.items(), reverse=True), ""
         for index in labels:
             while starts and starts[-1][0] <= index:
                 current = starts.pop()[1]
-            labels[index] = f"{current}, {labels[index]}" if current else labels[index]
+            labels[index] = (f"{current}, {labels[index]}" if current else labels[index])[:_MAX_JOINED_LABEL_CHARS]
     return labels
 
 

@@ -19,7 +19,7 @@ import pytest
 
 from app import stripe_api
 from tests.support.accounts import make_user, sign_in
-from tests.support.payments import ok, sql
+from tests.support.payments import deliver, event, held as held_money, ok, sql
 
 SPOTS = "/api/calendar/spots"
 RULES = {"enabled": True, "connections": ["owner", "renter"], "must_live_there": True, "owner_years": 3, "renter_years": 1}
@@ -139,3 +139,20 @@ def test_a_sale_for_residents_needs_addresses_to_be_verified(admin_client, sale)
     ok(admin_client.put("/api/residency/settings", json={**RULES, "enabled": False}))
     refused = admin_client.put(url, json={**body, "residents_only": True})
     assert refused.status_code == 400 and "Turn on address verification" in refused.text
+
+
+def test_a_late_payment_cannot_take_a_household_past_its_limit(admin_client, anon_client, sale):
+    period, spots = sale(household_limit=1)
+    one = neighbor(admin_client)
+    late = ok(hold(one, period, spots[:1]), 201)
+    sql("UPDATE spot_orders SET hold_expires_at = now() - interval '1 minute' WHERE id = %s", late["id"])
+    second = ok(hold(one, period, spots[1:2]), 201)
+
+    def pays(order):
+        body = event("spot_order", order["id"], 4000)
+        assert deliver(anon_client, body, secret="whsec_spots").status_code in (200, 400)
+        return sql("SELECT status FROM spot_orders WHERE id = %s", order["id"])[0], len(held_money(admin_client, body["data"]["object"]["id"]))
+
+    assert pays(late) == ("expired", 1)  # the money waits for staff
+    ok(one.delete(f"{SPOTS}/public/orders/{second['order_number']}"))
+    assert pays(late) == ("confirmed", 0)

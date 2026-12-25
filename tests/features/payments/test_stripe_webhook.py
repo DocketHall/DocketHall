@@ -15,6 +15,7 @@
 
 """Money arriving from Stripe: what is trusted, and what each payment settles."""
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -197,3 +198,14 @@ def test_the_payers_own_confirmation_checks_currency_and_city(admin_client, anon
     session = event("bill", bill["id"], 10000, tenant="other-city")["data"]["object"]
     assert anon_client.post("/api/payments/verify-session", json={"session_id": session["id"]}).status_code == 403
     assert bill_state(bill)[0] == "unpaid"
+
+
+@pytest.mark.parametrize("body", [[], {"data": []}, {"data": {"object": "x"}}, {"data": {"object": {"metadata": [1]}}}])
+def test_a_delivery_of_another_shape_is_refused_like_any_untrusted_one(anon_client, body):
+    res = anon_client.post("/api/payments/webhook", json=body)
+    assert (res.status_code, res.json()["detail"]) == (400, "Invalid Stripe webhook request")
+
+
+def test_a_signature_with_other_letters_is_refused(anon_client):
+    res = anon_client.post("/api/payments/webhook", json=event("bill", 1, 100), headers={"stripe-signature": f"t={int(time.time())},v1=é".encode()})
+    assert res.status_code == 400

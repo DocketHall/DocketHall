@@ -104,6 +104,8 @@ def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_cli
         assert created.status_code == 201, created.text
         hook = created.json()
         assert hook["signing_secret"] == secret
+        listed = admin_client.get("/api/integrations/webhooks").json()["webhooks"]
+        assert [h["secret_preview"] for h in listed if h["id"] == hook["id"]] == ["test••••••••2345"]
 
         # Test ping endpoint
         ping = admin_client.post(f"/api/integrations/webhooks/{hook['id']}/test")

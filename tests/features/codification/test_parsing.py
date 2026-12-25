@@ -247,3 +247,24 @@ class ParsingTests(unittest.TestCase):
         child_nums = [c["section_number"] for c in sec["children"]]
         self.assertIn("801.010", child_nums)
         self.assertIn("801.020", child_nums)
+
+
+def test_a_page_of_lines_that_all_look_like_a_heading_is_read_quickly():
+    import time
+
+    from app.modules.codification.parser.first_heading import read_first_heading
+
+    page = "Sec. 1.2 Rules of\n" + "All of\n" * 20_000
+    start = time.process_time()
+    read_first_heading([" ".join(page.split())], "", "", [page])
+    assert time.process_time() - start < 1
+
+
+def test_the_pictures_of_a_text_full_of_brackets_are_found_quickly():
+    import time
+
+    from app.modules.codification.pictures import image_alt_warnings
+
+    start = time.process_time()
+    assert image_alt_warnings("![" * 50_000 + "![image](/a.png)") == ['1 image(s) need a real description of what they show. Current text: "image"']
+    assert time.process_time() - start < 1
