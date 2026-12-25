@@ -42,6 +42,7 @@ const SECTION_TO_ICON = {
   'resident-addresses': 'users',
   'preferences-backup': 'backup',
   'license-fees': 'pay',
+  'automatic-late-fees': 'pay',
   'my-account': 'account',
   home: 'workspace',
   ...SECTION_ICONS,

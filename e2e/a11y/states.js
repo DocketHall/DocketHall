@@ -20,7 +20,7 @@ export const STATES = [
   ...pages('staff', [
     '/app/users', '/app/modules', '/app/integrations', '/app/audit', '/app/preferences-general', '/app/sla-rules',
     '/app/preferences-backup', '/app/pdf-accessibility', '/app/action-items', '/app/help', '/app/my-account',
-    '/app/resident-addresses',
+    '/app/resident-addresses', '/app/automatic-late-fees',
     '/app/license-fees', '/app/agendas', '/app/agendas/queue', '/app/council', '/app/finalized-agendas',
     '/app/preferences-agenda', '/app/codification-admin', '/app/permits-review', '/app/permits-apply',
     '/app/my-permits', '/app/properties', '/app/field-inspector', '/app/permits-reports', '/app/preferences-permits',

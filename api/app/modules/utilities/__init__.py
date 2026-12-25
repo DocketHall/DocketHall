@@ -18,7 +18,7 @@ from ...payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
 from ...module_parts import BackupTable, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
-from . import balances, routes, schema, tools
+from . import balances, billing, routes, schema, tools
 from .address_records import ADDRESS_RECORDS
 
 BACKUP_TABLES: list[BackupTable] = [
@@ -79,7 +79,7 @@ MODULE = CivicModule(
         {"key": "utilities.manage", "label": "Manage Utility Accounts & Billing Statements"},
     ],
     features=[
-        {"key": "late_fees", "label": "Automated Late-Fee Aging", "description": "Apply flat or percentage late fees to past-due utility accounts.", "default": True, "routes": [r"^/api/utilities/apply-late-fees$"]},
+        {"key": "late_fees", "label": "Utility Late Fees", "description": "Charge late fees on overdue utility bills, by hand or automatically.", "default": True, "routes": [r"^/api/utilities/apply-late-fees$"]},
         {"key": "csv_import", "label": "Batch CSV Statement Import", "description": "Bulk-import monthly utility billing cycles from CSV.", "default": True, "routes": [r"^/api/utilities/(import-csv|csv-template)$"]},
     ],
     nav_groups=[
@@ -114,6 +114,7 @@ MODULE = CivicModule(
                 public_card="utilities",
                 amount_is_proof=True,
                 late_fee_feature="late_fees",
+                late_fee_rule=billing.late_fee_rule,
                 import_feature="csv_import",
                 accounts=BilledAccounts(
                     lock=balances.lock_utility_accounts, carry_forward=balances.carry_charge_forward

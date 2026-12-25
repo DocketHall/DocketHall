@@ -85,6 +85,15 @@ class BilledAccounts:
     carry_forward: Callable[[Conn, str, Decimal], None]
 
 
+class LateFeeRule(NamedTuple):
+    """What an overdue bill is charged: ``flat_cents``, else ``percent`` of what is still owed, or both."""
+
+    flat_cents: int
+    percent: float
+    grace_days: int
+    combine: bool = False
+
+
 @dataclass(frozen=True)
 class FeeLines:
     """Fees a module charges without a bill, for the reconciliation report (``Billing.fee_lines``).
@@ -128,6 +137,9 @@ class BillKind:
     account_in_reference: bool = False
     # Switches in the module's ``features`` that also turn off late fees and CSV imports.
     late_fee_feature: str = ""
+    # The module's own rule for late fees, when it has one: its bills may print it. The daily job then uses it instead
+    # of the rule on the Automatic Late Fees page.
+    late_fee_rule: Callable[[Conn], LateFeeRule] | None = None
     import_feature: str = ""
     # When each bill belongs to an account whose balance follows it.
     accounts: BilledAccounts | None = None

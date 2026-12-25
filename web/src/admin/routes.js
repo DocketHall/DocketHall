@@ -27,6 +27,7 @@ const AuditLogPage = React.lazy(() => import('./audit/AuditLogPage.jsx'));
 const GeneralPrefsPage = React.lazy(() => import('./preferences/GeneralPrefsPage.jsx'));
 const BackupRestorePage = React.lazy(() => import('./backup/BackupRestorePage.jsx'));
 const SlaEscalationPage = React.lazy(() => import('./deadlines/SlaEscalationPage.jsx'));
+const LateFeesPage = React.lazy(() => import('./lateFees/LateFeesPage.jsx'));
 const PdfAccessibilityPage = React.lazy(() => import('./pdfAccessibility/PdfAccessibilityPage.jsx'));
 
 /** Pages for the system administrator alone. */
@@ -61,6 +62,9 @@ function settingsPage(basePath, subSeg, ctx) {
   if (basePath === 'sla-rules' && canManageSettings) return page(SlaEscalationPage, { onNavigate: navigate, initialTab: subSeg }, 'sla-rules');
   if (basePath === 'resident-addresses' && (canVerifyAddresses || canManageSettings)) {
     return page(ResidentAddressesPage, { canVerifyAddresses, canManageSettings, initialTab: subSeg }, 'resident-addresses');
+  }
+  if (basePath === 'automatic-late-fees' && hasPermission(me, 'billing.manage')) {
+    return page(LateFeesPage, {}, 'automatic-late-fees');
   }
   if (basePath === 'preferences-backup' && canManageSettings) return backupPage(subSeg, ctx);
   if (basePath === 'pdf-accessibility' && canCheckPdfs) {

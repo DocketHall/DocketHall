@@ -20,7 +20,7 @@ import ServiceIcon from '../ServiceIcon.jsx';
 import NavLink from './NavLink.jsx';
 import { ADVANCED_SECTIONS } from './constants.js';
 
-function adminGroups({ isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses }) {
+function adminGroups({ isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, canManageBilling }) {
   const adminGroups = [
     {
       id: 'admin-site-access',
@@ -39,6 +39,7 @@ function adminGroups({ isAdmin, canManageSettings, canCheckPdfs, canVerifyAddres
       items: [
         canCheckPdfs && { section: 'pdf-accessibility', label: 'PDF Accessibility' },
         canManageSettings && { section: 'sla-rules', label: 'SLA & Escalations' },
+        canManageBilling && { section: 'automatic-late-fees', label: 'Automatic Late Fees' },
         isAdmin && { section: 'audit', label: 'Audit Log' },
         canManageSettings && { section: 'preferences-backup', label: 'Backup & Restore' },
       ].filter(Boolean),
