@@ -35,12 +35,8 @@ from .notices import (
 )
 from .loading import check_permit_access, get_permit_or_404
 from .workflow import maybe_trigger_as_built_pending
-from .models import (
-    InspectionIn,
-    InspectionPatch,
-    clean_checklist,
-    default_checklist_for,
-)
+from .inspection_checklists import clean_checklist, default_checklist_for
+from .models import InspectionIn, InspectionPatch
 from .schema import INSPECTION_RESULTS
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 

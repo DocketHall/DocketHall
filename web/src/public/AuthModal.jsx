@@ -18,13 +18,27 @@
 import React, { useEffect, useState, useRef } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
 import { safeAppRedirectPath } from '../core/safeUrl.js';
-import { ApiError, clearClientSessionCaches, formatApiError } from '../core/api.js';
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import LiveStatus from '../core/LiveStatus.jsx';
-import { publicData, publicRequest } from '../core/publicRequest.js';
+import { publicData } from '../core/publicRequest.js';
+import AuthFields from './AuthFields.jsx';
+import AuthStepLinks from './AuthStepLinks.jsx';
+import { DemoSignIn, MicrosoftSignIn } from './AuthOtherSignIns.jsx';
+import { confirmPasswordReset, requestPasswordReset, signInOrRegister } from './authRequests.js';
 
-const MARK = <span aria-hidden="true"> *</span>;
+const HEADINGS = {
+  login: 'Sign In to DocketHall',
+  register: 'Create Applicant Account',
+  forgot: 'Reset Your Password',
+  reset: 'Choose a New Password',
+};
+const SUBMIT_LABELS = {
+  login: 'Sign In',
+  register: 'Create Account',
+  forgot: 'Send Reset Link',
+  reset: 'Save New Password',
+};
 
 /**
  * @param {{ open: boolean, initialRegister?: boolean, initialResetToken?: string, nextUrl?: string,
@@ -41,7 +55,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   const [identifier, setIdentifier] = useState('');
   const [resetToken, setResetToken] = useState(initialResetToken || '');
   const [info, setInfo] = useState('');
-  const [error, setError] = useState(/** @type {string | ApiError} */ (''));
+  const [error, setError] = useState(/** @type {string | import('../core/api.js').ApiError} */ (''));
   const [busy, setBusy] = useState(false);
   const [needsCode, setNeedsCode] = useState(false);
   const [totpCode, setTotpCode] = useState('');
@@ -89,71 +103,17 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     setBusy(true);
     try {
       if (mode === 'forgot') {
-        const r = await publicRequest('/api/password-reset/request', {
-          method: 'POST',
-          credentials: 'same-origin',
-          json: { identifier: identifier.trim() },
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          setError(new ApiError(formatApiError(data, 'Unable to request password reset.'), r.status, data?.detail));
-        } else {
-          setInfo(data.message || 'If an active account matches, a reset link has been sent.');
-        }
-        return;
-      }
-
-      if (mode === 'reset') {
-        if (password !== confirmPassword) {
-          setError(new ApiError('Passwords do not match.', 400, [{ loc: ['body', 'confirm_password'], msg: 'Passwords do not match.' }]));
-          return;
-        }
-        const r = await publicRequest('/api/password-reset/confirm', {
-          method: 'POST',
-          credentials: 'same-origin',
-          json: { token: resetToken, new_password: password },
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          setError(new ApiError(formatApiError(data, 'Invalid or expired reset link.'), r.status, data?.detail));
-          return;
-        }
-        setUsername(data.username || '');
-        setPassword('');
-        setConfirmPassword('');
-        setResetToken('');
-        setMode('login');
-        setInfo('Password updated. You can now sign in with your new password.');
-        return;
-      }
-
-      const registerMode = mode === 'register';
-      const endpoint = registerMode ? '/api/register' : '/api/login';
-      const r = await publicRequest(endpoint, {
-        method: 'POST',
-        credentials: 'same-origin',
-        json: registerMode
-          ? { first_name: firstName.trim(), last_name: lastName.trim(), email: email.trim(), password }
-          : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) },
-      });
-      if (r.ok) {
-        clearClientSessionCaches({ signingInAs: registerMode ? email : username });
-        location.replace(safeNext);
-        return;
-      }
-      const data = await r.json().catch(() => ({}));
-      if (r.status === 429) {
-        setError('Too many attempts. Please wait a minute.');
-      } else if (!registerMode && (r.headers?.get?.('X-TOTP-Required') || /TOTP verification code required/i.test(String(data.detail || '')))) {
-        setNeedsCode(true);
-        setError(needsCode ? 'Enter the code from your authenticator app.' : '');
-        setInfo('Enter the 6-digit code from your authenticator app to finish signing in.');
+        await requestPasswordReset(identifier, { setError, setInfo });
+      } else if (mode === 'reset') {
+        await confirmPasswordReset(
+          { password, confirmPassword, resetToken },
+          { setUsername, setPassword, setConfirmPassword, setResetToken, setMode, setError, setInfo },
+        );
       } else {
-        // A rejected sign-in concerns both credentials; other errors name their own field.
-        const detail = !registerMode && r.status === 401 && !needsCode
-          ? [{ loc: ['body', 'username'] }, { loc: ['body', 'password'] }]
-          : data?.detail;
-        setError(new ApiError(formatApiError(data, registerMode ? 'Registration failed.' : 'Invalid email or password.'), r.status, detail));
+        await signInOrRegister(
+          { registerMode: mode === 'register', firstName, lastName, email, username, password, needsCode, totpCode, safeNext },
+          { setNeedsCode, setError, setInfo },
+        );
       }
     } catch {
       setError('Unable to reach the server.');
@@ -162,220 +122,42 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     }
   }
 
-  const heading =
-    mode === 'register'
-      ? 'Create Applicant Account'
-      : mode === 'forgot'
-        ? 'Reset Your Password'
-        : mode === 'reset'
-          ? 'Choose a New Password'
-          : 'Sign In to DocketHall';
-
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="auth-modal-title" onClose={onClose}>
       <div className="modal-card sm">
       <div className="modal-header">
-        <h2 id="auth-modal-title">{heading}</h2>
+        <h2 id="auth-modal-title">{HEADINGS[mode]}</h2>
         <button type="button" className="btn sm" data-dialog-close="" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
       {reason && mode === 'login' && (
         <p className="muted small-text flush-top">{reason}</p>
       )}
       {demoMode && mode === 'login' && (
-        <div className="ruled gap-below">
-          <div className="subheading">
-            One-Click Demo Sign In
-          </div>
-          <div className="cluster">
-            {[
-              ['clerk', 'Try as City Clerk'],
-              ['inspector', 'Try as Inspector'],
-              ['council', 'Try as Council Member'],
-              ['resident', 'Try as Resident'],
-              ['admin', 'Try as Admin'],
-            ].map(([role, label]) => (
-              <button
-                key={role}
-                type="button"
-                className="btn sm"
-                aria-disabled={busy || undefined}
-                onClick={async () => {
-                  if (busy) return;
-                  setError('');
-                  setInfo('');
-                  setBusy(true);
-                  try {
-                    const r = await publicRequest('/api/demo-login', {
-                      method: 'POST',
-                      credentials: 'same-origin',
-                      json: { role },
-                    });
-                    if (r.ok) {
-                      clearClientSessionCaches();
-                      const dest = role === 'resident' && (!nextUrl || nextUrl === '/app')
-                        ? '/'
-                        : (role === 'inspector' ? '/app#field-inspector' : (role === 'council' ? '/app#council' : safeNext));
-                      location.replace(dest);
-                      return;
-                    }
-                    const data = await r.json().catch(() => ({}));
-                    setError(formatApiError(data, 'Demo sign in failed.'));
-                  } catch {
-                    setError('Unable to reach the server.');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <DemoSignIn busy={busy} setBusy={setBusy} setError={setError} setInfo={setInfo} nextUrl={nextUrl} safeNext={safeNext} />
       )}
-      {o365Enabled && mode === 'login' && (
-        <div className="ruled gap-below">
-          <a
-            href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
-            className="btn"
-          >
-            <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true" className="gap-right">
-              <rect x="1" y="1" width="9" height="9" fill="#f25022" />
-              <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
-              <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
-              <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
-            </svg>
-            <span>Sign in with Microsoft</span>
-          </a>
-        </div>
-      )}
+      {o365Enabled && mode === 'login' && <MicrosoftSignIn safeNext={safeNext} />}
       <form ref={formRef} onSubmit={handleSubmit}>
-        {mode === 'forgot' ? (
-          <div className="field">
-            <label htmlFor="auth-ident">Username or Email Address{MARK}</label>
-            <input
-              id="auth-ident"
-              required
-              autoComplete="username"
-              placeholder="you@example.com"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-            />
-          </div>
-        ) : mode === 'reset' ? (
-          <>
-            <div className="field">
-              <label htmlFor="auth-new-pw">New Password (at least 8 characters){MARK}</label>
-              <input
-                id="auth-new-pw"
-                type="password"
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="auth-confirm-pw">Confirm New Password{MARK}</label>
-              <input
-                id="auth-confirm-pw"
-                type="password"
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-            </div>
-          </>
-        ) : (
-          <>
-            {mode === 'register' && (
-              <>
-                <div className="field">
-                  <label htmlFor="auth-first-name">First Name{MARK}</label>
-                  <input
-                    id="auth-first-name"
-                    required
-                    maxLength={100}
-                    autoComplete="given-name"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="auth-last-name">Last Name</label>
-                  <input
-                    id="auth-last-name"
-                    maxLength={100}
-                    autoComplete="family-name"
-                    aria-describedby="auth-last-name-hint"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                  />
-                  <p className="field-hint" id="auth-last-name-hint">Leave this empty if you use one name.</p>
-                </div>
-              </>
-            )}
-            {mode === 'register' ? (
-              <div className="field">
-                <label htmlFor="auth-email">Email Address{MARK}</label>
-                <input
-                  id="auth-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-            ) : (
-              <div className="field">
-                <label htmlFor="auth-username">Email or Username{MARK}</label>
-                <input
-                  id="auth-username"
-                  required
-                  autoComplete="username"
-                  placeholder="you@example.com"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                />
-              </div>
-            )}
-            <div className="field">
-              <label htmlFor="auth-password">
-                {mode === 'register' ? 'Password (at least 8 characters)' : 'Password'}{MARK}
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                minLength={mode === 'register' ? 8 : 1}
-                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            {mode === 'login' && needsCode && (
-              <div className="field">
-                <label htmlFor="auth-totp">Authenticator Code{MARK}</label>
-                <input
-                  ref={totpRef}
-                  id="auth-totp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  maxLength={16}
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                />
-              </div>
-            )}
-          </>
-        )}
+        <AuthFields
+          mode={mode}
+          identifier={identifier}
+          setIdentifier={setIdentifier}
+          password={password}
+          setPassword={setPassword}
+          confirmPassword={confirmPassword}
+          setConfirmPassword={setConfirmPassword}
+          firstName={firstName}
+          setFirstName={setFirstName}
+          lastName={lastName}
+          setLastName={setLastName}
+          email={email}
+          setEmail={setEmail}
+          username={username}
+          setUsername={setUsername}
+          needsCode={needsCode}
+          totpRef={totpRef}
+          totpCode={totpCode}
+          setTotpCode={setTotpCode}
+        />
         <FormError
           error={error}
           fields={{
@@ -394,66 +176,25 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         <div className="dialog-actions gap-above">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <BusyButton type="submit" className="btn primary" busy={busy}>
-            {busy
-              ? 'Please wait…'
-              : mode === 'register'
-                ? 'Create Account'
-                : mode === 'forgot'
-                  ? 'Send Reset Link'
-                  : mode === 'reset'
-                    ? 'Save New Password'
-                    : 'Sign In'}
+            {busy ? 'Please wait…' : SUBMIT_LABELS[mode]}
           </BusyButton>
         </div>
       </form>
       <div className="muted-small gap-above">
         Fields marked with * are required.
       </div>
-      <div className="link-list gap-above">
-        {mode === 'login' && (
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => {
-              // What was typed is carried to the next step, so nobody types it twice.
-              setIdentifier((prev) => prev || username.trim());
-              setMode('forgot');
-              setError('');
-              setInfo('');
-            }}
-          >
-            Forgot password?
-          </button>
-        )}
-        {(mode === 'forgot' || mode === 'reset') ? (
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => {
-              setUsername((prev) => prev || identifier.trim());
-              setMode('login');
-              setError('');
-              setInfo('');
-            }}
-          >
-            Back to Sign In
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => {
-              if (mode === 'register') setUsername((prev) => prev || email.trim());
-              else if (username.includes('@')) setEmail((prev) => prev || username.trim());
-              setMode((v) => (v === 'register' ? 'login' : 'register'));
-              setError('');
-              setInfo('');
-            }}
-          >
-            {mode === 'register' ? 'Already have an account? Sign in' : 'New here? Create an account'}
-          </button>
-        )}
-      </div>
+      <AuthStepLinks
+        mode={mode}
+        setMode={setMode}
+        username={username}
+        setUsername={setUsername}
+        email={email}
+        setEmail={setEmail}
+        identifier={identifier}
+        setIdentifier={setIdentifier}
+        setError={setError}
+        setInfo={setInfo}
+      />
       </div>
     </ModalDialog>
   );

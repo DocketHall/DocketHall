@@ -70,7 +70,7 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/payments/test_oversized_answers.py"],
     ),
     "who sees what": (
-        ["auth/roles.py", "tenancy.py", "tenant_state.py", "db.py", "storage.py", "feature_gate.py", "my_account.py", "residency.py",
+        ["auth/roles.py", "tenancy.py", "tenant_state.py", "db.py", "storage", "feature_gate.py", "my_account.py", "residency.py",
          "residency_routes.py", "modules/complaints/messages.py", "modules/agendas/council_submissions.py",
          "modules/permits/loading.py", "modules/permits/certificates.py"],
         ["platform/test_other_peoples_records.py", "platform/test_city_separation.py", "platform/test_tenancy.py",

@@ -25,6 +25,61 @@ function isSafeLinkUrl(raw) {
   return /^(https?:\/\/|mailto:|\/|#)/i.test(s);
 }
 
+function renderImage(match, key) {
+  const alt = match[1] || '';
+  const imgUrl = match[2] || '';
+  if (!isSafeImageUrl(imgUrl)) return match[0];
+  return (
+    <img
+      key={key}
+      src={imgUrl}
+      alt={alt}
+    />
+  );
+}
+
+function renderLink(label, href, key) {
+  if (!isSafeLinkUrl(href)) return label;
+  const isExternal = isExternalHttpUrl(href);
+  return (
+    <a
+      key={key}
+      href={href}
+      target={isExternal ? '_blank' : undefined}
+      rel={isExternal ? 'noreferrer' : undefined}
+    >
+      {label}
+    </a>
+  );
+}
+
+function renderColor(color, text, key, quote) {
+  const inner = renderInline(text, `${key}-c`, quote);
+  // A colour that cannot be read on this background is ignored (WCAG 1.4.3).
+  if (isReadableColor(color, surfaceColor(quote))) {
+    return <span key={key} style={{ color }}>{inner}</span>;
+  }
+  return <React.Fragment key={key}>{inner}</React.Fragment>;
+}
+
+function renderLang(lang, text, key, quote) {
+  const inner = renderInline(text, `${key}-l`, quote);
+  return isValidLang(lang)
+    ? <span key={key} lang={lang}>{inner}</span>
+    : <React.Fragment key={key}>{inner}</React.Fragment>;
+}
+
+/** The node for one match of the inline pattern in `renderInline`. */
+function renderToken(match, key, quote) {
+  if (match[1] !== undefined || match[2] !== undefined) return renderImage(match, key);
+  if (match[3] !== undefined && match[4] !== undefined) return renderLink(match[3], match[4], key);
+  if (match[5] !== undefined && match[6] !== undefined) return renderColor(match[5].trim(), match[6], key, quote);
+  if (match[7] !== undefined) return <strong key={key}>{renderInline(match[7], `${key}-b`, quote)}</strong>;
+  if (match[8] !== undefined) return <em key={key}>{renderInline(match[8], `${key}-i`, quote)}</em>;
+  if (match[9] !== undefined) return <code key={key}>{match[9]}</code>;
+  return renderLang(match[10], match[11], key, quote);
+}
+
 function renderInline(text, keyPrefix = 'in', quote = false) {
   const src = String(text || '');
   const nodes = [];
@@ -37,60 +92,7 @@ function renderInline(text, keyPrefix = 'in', quote = false) {
     if (match.index > lastIdx) {
       nodes.push(src.slice(lastIdx, match.index));
     }
-    const key = `${keyPrefix}-${idx++}`;
-    if (match[1] !== undefined || match[2] !== undefined) {
-      const alt = match[1] || '';
-      const imgUrl = match[2] || '';
-      if (isSafeImageUrl(imgUrl)) {
-        nodes.push(
-          <img
-            key={key}
-            src={imgUrl}
-            alt={alt}
-          />
-        );
-      } else {
-        nodes.push(match[0]);
-      }
-    } else if (match[3] !== undefined && match[4] !== undefined) {
-      const label = match[3];
-      const href = match[4];
-      if (isSafeLinkUrl(href)) {
-        const isExternal = isExternalHttpUrl(href);
-        nodes.push(
-          <a
-            key={key}
-            href={href}
-            target={isExternal ? '_blank' : undefined}
-            rel={isExternal ? 'noreferrer' : undefined}
-          >
-            {label}
-          </a>
-        );
-      } else {
-        nodes.push(label);
-      }
-    } else if (match[5] !== undefined && match[6] !== undefined) {
-      const color = match[5].trim();
-      const inner = renderInline(match[6], `${key}-c`, quote);
-      // A colour that cannot be read on this background is ignored (WCAG 1.4.3).
-      if (isReadableColor(color, surfaceColor(quote))) {
-        nodes.push(<span key={key} style={{ color }}>{inner}</span>);
-      } else {
-        nodes.push(<React.Fragment key={key}>{inner}</React.Fragment>);
-      }
-    } else if (match[7] !== undefined) {
-      nodes.push(<strong key={key}>{renderInline(match[7], `${key}-b`, quote)}</strong>);
-    } else if (match[8] !== undefined) {
-      nodes.push(<em key={key}>{renderInline(match[8], `${key}-i`, quote)}</em>);
-    } else if (match[9] !== undefined) {
-      nodes.push(<code key={key}>{match[9]}</code>);
-    } else if (match[10] !== undefined) {
-      const inner = renderInline(match[11], `${key}-l`, quote);
-      nodes.push(isValidLang(match[10])
-        ? <span key={key} lang={match[10]}>{inner}</span>
-        : <React.Fragment key={key}>{inner}</React.Fragment>);
-    }
+    nodes.push(renderToken(match, `${keyPrefix}-${idx++}`, quote));
     lastIdx = tokenRe.lastIndex;
   }
 
@@ -144,6 +146,114 @@ function renderLinesWithBreaks(lines, keyPrefix, quote) {
   return out;
 }
 
+const RULE_LINE = /^([-*_])\1{2,}$/;
+const BULLET = /^[-*•]\s+/;
+const NUMBERED = /^\d+\.\s+/;
+
+/*
+ * Each block reader below takes the lines and the index it starts at, and returns
+ * `{ block, next }`, where `next` is the first line it did not use.
+ */
+
+function headingBlock({ level, text }, i) {
+  const content = renderInline(text, `hd-${i}`);
+  // The page already has the h1, so "#" starts at h2.
+  const Tag = /** @type {any} */ (`h${Math.min(level + 1, 6)}`);
+  return { block: <Tag key={`h-${i}`}>{content}</Tag>, next: i + 1 };
+}
+
+function quoteBlock(lines, i) {
+  const quoteLines = [];
+  while (i < lines.length && lines[i].trim().startsWith('>')) {
+    quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
+    i += 1;
+  }
+  const block = (
+    <blockquote key={`bq-${i}`}>
+      {renderLinesWithBreaks(quoteLines, `bq-${i}`, true)}
+    </blockquote>
+  );
+  return { block, next: i };
+}
+
+function bulletBlock(lines, i) {
+  const items = [];
+  while (i < lines.length && BULLET.test(lines[i].trim())) {
+    items.push(lines[i].trim().replace(BULLET, ''));
+    i += 1;
+  }
+  const block = (
+    <ul key={`ul-${i}`}>
+      {items.map((item, idx) => (
+        <li key={`uli-${i}-${idx}`}>{renderInline(item, `uli-${i}-${idx}`)}</li>
+      ))}
+    </ul>
+  );
+  return { block, next: i };
+}
+
+function numberedBlock(lines, i) {
+  const items = [];
+  const start = parseInt(lines[i].trim(), 10);
+  let previous = start;
+  while (i < lines.length) {
+    // Blank lines between steps do not end the list, unless the numbering starts over.
+    let next = i;
+    while (next < lines.length && !lines[next].trim()) next += 1;
+    const step = next < lines.length ? lines[next].trim().match(/^(\d+)\.\s+(.*)$/) : null;
+    if (!step) break;
+    const number = Number(step[1]);
+    if (next > i && number === 1 && previous !== 1) break;
+    items.push(step[2]);
+    previous = number;
+    i = next + 1;
+  }
+  const block = (
+    <ol key={`ol-${i}`} start={start === 1 ? undefined : start}>
+      {items.map((item, idx) => (
+        <li key={`oli-${i}-${idx}`}>{renderInline(item, `oli-${i}-${idx}`)}</li>
+      ))}
+    </ol>
+  );
+  return { block, next: i };
+}
+
+function continuesParagraph(line) {
+  const trimmed = line.trim();
+  return trimmed !== ''
+    && !parseHeadingLine(trimmed)
+    && !BULLET.test(trimmed)
+    && !NUMBERED.test(trimmed)
+    && !trimmed.startsWith('>')
+    && !RULE_LINE.test(trimmed);
+}
+
+function paragraphBlock(lines, i) {
+  const paraLines = [];
+  while (i < lines.length && continuesParagraph(lines[i])) {
+    paraLines.push(lines[i]);
+    i += 1;
+  }
+  const block = (
+    <p key={`p-${i}`}>
+      {renderLinesWithBreaks(paraLines, `p-${i}`)}
+    </p>
+  );
+  return { block, next: i };
+}
+
+/** The block that starts at line `i`, which is not blank. */
+function readBlock(lines, i) {
+  const trimmed = lines[i].trim();
+  if (RULE_LINE.test(trimmed)) return { block: <hr key={`hr-${i}`} />, next: i + 1 };
+  const heading = parseHeadingLine(trimmed);
+  if (heading) return headingBlock(heading, i);
+  if (trimmed.startsWith('>')) return quoteBlock(lines, i);
+  if (BULLET.test(trimmed)) return bulletBlock(lines, i);
+  if (NUMBERED.test(trimmed)) return numberedBlock(lines, i);
+  return paragraphBlock(lines, i);
+}
+
 export default function RichTextContent({ text, className = '', style = {} }) {
   const raw = splitMultilineMarker(splitMultilineMarker(String(text || '').replace(/\r\n/g, '\n'), 'color'), 'lang');
   if (!raw.trim()) return null;
@@ -153,107 +263,13 @@ export default function RichTextContent({ text, className = '', style = {} }) {
   let i = 0;
 
   while (i < lines.length) {
-    const line = lines[i];
-    const trimmed = line.trim();
-
-    if (!trimmed) {
+    if (!lines[i].trim()) {
       i += 1;
       continue;
     }
-
-    if (/^([-*_])\1{2,}$/.test(trimmed)) {
-      blocks.push(<hr key={`hr-${i}`} />);
-      i += 1;
-      continue;
-    }
-
-    const headingMatch = parseHeadingLine(trimmed);
-    if (headingMatch) {
-      const { level, text: headingText } = headingMatch;
-      const content = renderInline(headingText, `hd-${i}`);
-      if (level === 1) blocks.push(<h2 key={`h-${i}`}>{content}</h2>);
-      else if (level === 2) blocks.push(<h3 key={`h-${i}`}>{content}</h3>);
-      else if (level === 3) blocks.push(<h4 key={`h-${i}`}>{content}</h4>);
-      else if (level === 4) blocks.push(<h5 key={`h-${i}`}>{content}</h5>);
-      else blocks.push(<h6 key={`h-${i}`}>{content}</h6>);
-      i += 1;
-      continue;
-    }
-
-    if (trimmed.startsWith('>')) {
-      const quoteLines = [];
-      while (i < lines.length && lines[i].trim().startsWith('>')) {
-        quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
-        i += 1;
-      }
-      blocks.push(
-        <blockquote key={`bq-${i}`}>
-          {renderLinesWithBreaks(quoteLines, `bq-${i}`, true)}
-        </blockquote>
-      );
-      continue;
-    }
-
-    if (/^[-*•]\s+/.test(trimmed)) {
-      const items = [];
-      while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
-        items.push(lines[i].trim().replace(/^[-*•]\s+/, ''));
-        i += 1;
-      }
-      blocks.push(
-        <ul key={`ul-${i}`}>
-          {items.map((item, idx) => (
-            <li key={`uli-${i}-${idx}`}>{renderInline(item, `uli-${i}-${idx}`)}</li>
-          ))}
-        </ul>
-      );
-      continue;
-    }
-
-    if (/^\d+\.\s+/.test(trimmed)) {
-      const items = [];
-      const start = parseInt(trimmed, 10);
-      let previous = start;
-      while (i < lines.length) {
-        // Blank lines between steps do not end the list, unless the numbering starts over.
-        let next = i;
-        while (next < lines.length && !lines[next].trim()) next += 1;
-        const step = next < lines.length ? lines[next].trim().match(/^(\d+)\.\s+(.*)$/) : null;
-        if (!step) break;
-        const number = Number(step[1]);
-        if (next > i && number === 1 && previous !== 1) break;
-        items.push(step[2]);
-        previous = number;
-        i = next + 1;
-      }
-      blocks.push(
-        <ol key={`ol-${i}`} start={start === 1 ? undefined : start}>
-          {items.map((item, idx) => (
-            <li key={`oli-${i}-${idx}`}>{renderInline(item, `oli-${i}-${idx}`)}</li>
-          ))}
-        </ol>
-      );
-      continue;
-    }
-
-    const paraLines = [];
-    while (
-      i < lines.length &&
-      lines[i].trim() !== '' &&
-      !parseHeadingLine(lines[i].trim()) &&
-      !/^[-*•]\s+/.test(lines[i].trim()) &&
-      !/^\d+\.\s+/.test(lines[i].trim()) &&
-      !lines[i].trim().startsWith('>') &&
-      !/^([-*_])\1{2,}$/.test(lines[i].trim())
-    ) {
-      paraLines.push(lines[i]);
-      i += 1;
-    }
-    blocks.push(
-      <p key={`p-${i}`}>
-        {renderLinesWithBreaks(paraLines, `p-${i}`)}
-      </p>
-    );
+    const { block, next } = readBlock(lines, i);
+    blocks.push(block);
+    i = next;
   }
 
   return (

@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The text of one section: from its PDF, tidied, or split into sections of its own; and its history."""
+from dataclasses import dataclass, field
 import hashlib
 import io
 import logging
@@ -32,7 +33,7 @@ from ...pdf.separate_process import PdfJobError
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rate_limit import is_rate_limiting_enabled, rate_limiter
-from ...rows import returned_row
+from ...rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
 from ...tenancy import get_current_tenant_slug, tenant_object_key
 from .import_saving import upsert_section_tree
@@ -58,8 +59,218 @@ def _attached_without_text(exc: Exception) -> str:
     return "The PDF was attached, but its text could not be extracted."
 
 
+@dataclass
+class _Extracted:
+    """What was read from an uploaded PDF. All of it is empty when nothing was, or could be, read."""
+
+    body: str = ""
+    ordinance_ref: str = ""
+    effective_date: str = ""
+    article: str = ""
+    children: list[dict] = field(default_factory=list)
+    used_ocr: bool = False
+    ocr_pages: list[int] = field(default_factory=list)
+    pages: int = 0
+    unread_pages: list[int] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+def _read_parsed(found: _Extracted, parsed: dict, orig_name: str) -> None:
+    """Fill ``found`` from the parser's result. A PDF of several sections becomes one text."""
+    found.pages = int(parsed.get("pages") or 0)
+    found.used_ocr = bool(parsed.get("used_ocr"))
+    found.ocr_pages = list(parsed.get("ocr_pages") or [])
+    found.unread_pages = list(parsed.get("unread_pages") or [])
+    found.warnings = list(parsed.get("warnings") or [])
+    all_secs = [s for ch in parsed.get("chapters", []) for s in ch.get("sections", [])]
+    if len(all_secs) == 1:
+        found.body = (all_secs[0].get("body") or "").strip()
+        found.ordinance_ref = all_secs[0].get("ordinance_ref") or ""
+        found.effective_date = all_secs[0].get("effective_date") or ""
+        found.article = all_secs[0].get("article") or ""
+        found.children = list(all_secs[0].get("children") or [])
+    else:
+        found.body = clean_pdf_pages(parsed.get("pages_text") or [])
+        meta = extract_ordinance_metadata(found.body, orig_name)
+        found.ordinance_ref = meta["ordinance_ref"]
+        found.effective_date = meta["effective_date"]
+    require_printable(found.body)
+
+
+def _extract_text(section_id: int, raw: bytes, orig_name: str, split_children: bool, enable_ocr: bool) -> _Extracted:
+    """The PDF is attached even when its text cannot be used, so a failure here is only a warning."""
+    found = _Extracted()
+    try:
+        _read_parsed(found, parse_code_pdf(raw, orig_name, split_children, enable_ocr), orig_name)
+    except Exception as exc:
+        logger.warning("Could not extract text from PDF uploaded to section %s", section_id, exc_info=True)
+        found.body = ""
+        found.children = []
+        found.warnings = [_attached_without_text(exc)]
+    return found
+
+
+def _check_upload(section_id: int, raw: bytes, orig_name: str, override_reason: str, expected_updated_at: str, user: dict) -> Row:
+    with pool.connection() as pre_conn:
+        current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
+        if not current:
+            raise HTTPException(status_code=404, detail="Section not found")
+        require_unchanged(current["updated_at"], expected_updated_at)
+        pdf_companions.enforce_pdf_upload_policy(
+            pre_conn,
+            user,
+            "codification",
+            section_id,
+            raw,
+            filename=orig_name,
+            override_reason=override_reason,
+        )
+    return current
+
+
+def _keep_existing_text(old: Row, found: _Extracted, replace_text: bool) -> bool:
+    """Drop the extracted text when the section already has its own, and say so if it did."""
+    has_text = (old["body"] or "").strip()
+    if not (has_text and (found.body or found.children) and (found.unread_pages or not replace_text)):
+        return False
+    found.body, found.children = "", []
+    if found.unread_pages:
+        found.warnings.append("The existing section text was kept because the PDF could not be read in full.")
+    return True
+
+
+def _save_extracted_text(
+    conn: Conn, section_id: int, obj_key: str, orig_name: str, old: Row, found: _Extracted, user: dict
+) -> tuple[str, str, int]:
+    """Replace the section's text. Returns its ordinance, its date and the number of sections made inside it."""
+    next_ord = old["ordinance_ref"] or found.ordinance_ref
+    next_eff = old["effective_date"] or found.effective_date
+    next_art = old["article"] or found.article
+    next_ntype = "series" if found.children else (old["node_type"] or "section")
+    conn.execute(
+        "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
+        (obj_key, next_ntype, found.body, next_ord, next_eff, next_art, section_id),
+    )
+    conn.execute(
+        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old["body"], found.body, user["username"]),
+    )
+    if not found.children:
+        return next_ord, next_eff, 0
+    stats: dict[str, Any] = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
+    upsert_section_tree(conn, old["chapter_id"], found.children, section_id, True, user, stats, {}, "")
+    found.warnings.extend(stats["warnings"])
+    return next_ord, next_eff, stats["children_created"]
+
+
+def _attach_pdf_only(conn: Conn, section_id: int, obj_key: str, orig_name: str, user: dict) -> None:
+    conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
+    conn.execute(
+        "INSERT INTO code_revisions (section_id, change_summary, edited_by) VALUES (%s, %s, %s)",
+        (section_id, f"Uploaded PDF: {orig_name}", user["username"]),
+    )
+
+
+def _save_section_pdf(
+    section_id: int,
+    raw: bytes,
+    orig_name: str,
+    obj_key: str,
+    found: _Extracted,
+    replace_text: bool,
+    expected_updated_at: str,
+    user: dict,
+) -> tuple[dict, str, list[str]]:
+    """Attach the stored PDF to the section, with its text if wanted.
+
+    Returns what changed, the key of the PDF it replaces, and the originals to remove.
+    """
+    with pool.connection() as conn:
+        old = conn.execute(
+            "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type, updated_at "
+            "FROM code_sections WHERE id = %s FOR UPDATE",
+            (section_id,),
+        ).fetchone()
+        if not old:
+            raise HTTPException(status_code=404, detail="Section not found")
+        require_unchanged(old["updated_at"], expected_updated_at)
+        final_body = old["body"] or ""
+        text_kept = _keep_existing_text(old, found, replace_text)
+        children_created = 0
+        if found.body or found.children:
+            final_body = found.body
+            next_ord, next_eff, children_created = _save_extracted_text(
+                conn, section_id, obj_key, orig_name, old, found, user
+            )
+        else:
+            next_ord = old["ordinance_ref"]
+            next_eff = old["effective_date"]
+            _attach_pdf_only(conn, section_id, obj_key, orig_name, user)
+        record_audit(
+            user["username"],
+            "codification.section_pdf_uploaded",
+            "code_sections",
+            section_id,
+            f"Uploaded PDF '{orig_name}' (extracted={bool(found.body or found.children)}, children={children_created})",
+            conn=conn,
+        )
+        mark_companion_stale_if_changed(conn, "codification", section_id, hashlib.sha256(raw).hexdigest())
+        originals = pdf_companions.forget_originals(conn, "codification", [section_id])
+        updated_at = returned_row(conn.execute(
+            "SELECT updated_at FROM code_sections WHERE id = %s", (section_id,)
+        ))[0].isoformat()
+    changed = {
+        "text_kept": text_kept,
+        "children_created": children_created,
+        "body": final_body,
+        "updated_at": updated_at,
+        "ordinance_ref": next_ord,
+        "effective_date": next_eff,
+    }
+    return changed, old["object_key"] or "", originals
+
+
+def _store_section_pdf(
+    section_id: int,
+    raw: bytes,
+    orig_name: str,
+    *,
+    auto_extract: bool,
+    replace_text: bool,
+    split_children: bool,
+    enable_ocr: bool,
+    override_reason: str,
+    expected_updated_at: str,
+    user: dict,
+) -> dict:
+    current = _check_upload(section_id, raw, orig_name, override_reason, expected_updated_at, user)
+    obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
+    with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
+        found = _Extracted()
+        if auto_extract and (replace_text or not (current["body"] or "").strip()):
+            found = _extract_text(section_id, raw, orig_name, split_children, enable_ocr)
+        changed, old_key, originals = _save_section_pdf(
+            section_id, raw, orig_name, obj_key, found, replace_text, expected_updated_at, user
+        )
+    remove_storage_objects(originals)
+    if old_key and old_key != obj_key:
+        remove_storage_objects([old_key])
+    return {
+        "ok": True,
+        "has_uploaded_pdf": True,
+        "extracted": bool(found.body or found.children),
+        "pages": found.pages,
+        "used_ocr": found.used_ocr,
+        "ocr_pages": found.ocr_pages,
+        "unread_pages": found.unread_pages,
+        "warnings": found.warnings,
+        **changed,
+    }
+
+
 @router.post("/sections/{section_id}/pdf")
-async def upload_section_pdf(  # noqa: C901, PLR0915
+async def upload_section_pdf(
     section_id: int,
     file: UploadFile = File(...),
     auto_extract: bool = Form(True),
@@ -71,6 +282,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
     user: dict = Depends(require_permission("codification.manage")),
 ):
     """Attach a PDF to a section. Its text fills an empty section; existing text is replaced only with ``replace_text``."""
+    # audit-exempt: _save_section_pdf calls record_audit()
     require_not_demo_mode("Uploading code section PDFs")
     raw = await file.read(MAX_CODE_PDF_BYTES + 1)
     if len(raw) > MAX_CODE_PDF_BYTES:
@@ -79,146 +291,19 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
         raise HTTPException(status_code=400, detail="Uploaded file must be a valid PDF")
 
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
-
-    def _upload_and_commit() -> dict:  # noqa: C901, PLR0915
-
-        with pool.connection() as pre_conn:
-            current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
-            if not current:
-                raise HTTPException(status_code=404, detail="Section not found")
-            require_unchanged(current["updated_at"], expected_updated_at)
-            pdf_companions.enforce_pdf_upload_policy(
-                pre_conn,
-                user,
-                "codification",
-                section_id,
-                raw,
-                filename=orig_name,
-                override_reason=override_reason,
-            )
-
-        obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
-        old_key = ""
-        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
-            parsed_body = ""
-            parsed_ord = ""
-            parsed_eff = ""
-            parsed_art = ""
-            parsed_children: list[dict] = []
-            used_ocr = False
-            ocr_pages: list[int] = []
-            pages = 0
-            unread_pages: list[int] = []
-            warnings: list[str] = []
-
-            if auto_extract and (replace_text or not (current["body"] or "").strip()):
-                try:
-                    parsed = parse_code_pdf(raw, orig_name, split_children, enable_ocr)
-                    pages = int(parsed.get("pages") or 0)
-                    used_ocr = bool(parsed.get("used_ocr"))
-                    ocr_pages = list(parsed.get("ocr_pages") or [])
-                    unread_pages = list(parsed.get("unread_pages") or [])
-                    warnings = list(parsed.get("warnings") or [])
-                    all_secs = [s for ch in parsed.get("chapters", []) for s in ch.get("sections", [])]
-                    if len(all_secs) == 1:
-                        parsed_body = (all_secs[0].get("body") or "").strip()
-                        parsed_ord = all_secs[0].get("ordinance_ref") or ""
-                        parsed_eff = all_secs[0].get("effective_date") or ""
-                        parsed_art = all_secs[0].get("article") or ""
-                        parsed_children = list(all_secs[0].get("children") or [])
-                    else:
-                        parsed_body = clean_pdf_pages(parsed.get("pages_text") or [])
-                        meta = extract_ordinance_metadata(parsed_body, orig_name)
-                        parsed_ord = meta["ordinance_ref"]
-                        parsed_eff = meta["effective_date"]
-                    require_printable(parsed_body)
-                except Exception as exc:
-                    logger.warning("Could not extract text from PDF uploaded to section %s", section_id, exc_info=True)
-                    parsed_body = ""
-                    parsed_children = []
-                    warnings = [_attached_without_text(exc)]
-
-            children_created = 0
-            with pool.connection() as conn:
-                old = conn.execute(
-                    "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type, updated_at "
-                    "FROM code_sections WHERE id = %s FOR UPDATE",
-                    (section_id,),
-                ).fetchone()
-                if not old:
-                    raise HTTPException(status_code=404, detail="Section not found")
-                require_unchanged(old["updated_at"], expected_updated_at)
-                chap_id = old["chapter_id"]
-                old_key = old["object_key"] or ""
-                final_body = old["body"] or ""
-                text_kept = False
-                if final_body.strip() and (parsed_body or parsed_children) and (unread_pages or not replace_text):
-                    text_kept = True
-                    parsed_body, parsed_children = "", []
-                    if unread_pages:
-                        warnings.append("The existing section text was kept because the PDF could not be read in full.")
-                if parsed_body or parsed_children:
-                    next_ord = old["ordinance_ref"] or parsed_ord
-                    next_eff = old["effective_date"] or parsed_eff
-                    next_art = old["article"] or parsed_art
-                    next_ntype = "series" if parsed_children else (old["node_type"] or "section")
-                    final_body = parsed_body
-                    conn.execute(
-                        "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
-                        (obj_key, next_ntype, parsed_body, next_ord, next_eff, next_art, section_id),
-                    )
-                    conn.execute(
-                        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                        (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old["body"], parsed_body, user["username"]),
-                    )
-                    if parsed_children:
-                        stats: dict[str, Any] = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
-                        upsert_section_tree(conn, chap_id, parsed_children, section_id, True, user, stats, {}, "")
-                        children_created = stats["children_created"]
-                        warnings.extend(stats["warnings"])
-                else:
-                    next_ord = old["ordinance_ref"]
-                    next_eff = old["effective_date"]
-                    conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
-                    conn.execute(
-                        "INSERT INTO code_revisions (section_id, change_summary, edited_by) VALUES (%s, %s, %s)",
-                        (section_id, f"Uploaded PDF: {orig_name}", user["username"]),
-                    )
-                record_audit(
-                    user["username"],
-                    "codification.section_pdf_uploaded",
-                    "code_sections",
-                    section_id,
-                    f"Uploaded PDF '{orig_name}' (extracted={bool(parsed_body or parsed_children)}, children={children_created})",
-                    conn=conn,
-                )
-                mark_companion_stale_if_changed(conn, "codification", section_id, hashlib.sha256(raw).hexdigest())
-                originals = pdf_companions.forget_originals(conn, "codification", [section_id])
-                updated_at = returned_row(conn.execute(
-                    "SELECT updated_at FROM code_sections WHERE id = %s", (section_id,)
-                ))[0].isoformat()
-        remove_storage_objects(originals)
-        if old_key and old_key != obj_key:
-            remove_storage_objects([old_key])
-        return {
-            "ok": True,
-            "has_uploaded_pdf": True,
-            "extracted": bool(parsed_body or parsed_children),
-            "pages": pages,
-            "used_ocr": used_ocr,
-            "ocr_pages": ocr_pages,
-            "unread_pages": unread_pages,
-            "warnings": warnings,
-            "text_kept": text_kept,
-            "children_created": children_created,
-            "body": final_body,
-            "updated_at": updated_at,
-            "ordinance_ref": next_ord,
-            "effective_date": next_eff,
-        }
-
-    return await run_in_threadpool(_upload_and_commit)
+    return await run_in_threadpool(
+        _store_section_pdf,
+        section_id,
+        raw,
+        orig_name,
+        auto_extract=auto_extract,
+        replace_text=replace_text,
+        split_children=split_children,
+        enable_ocr=enable_ocr,
+        override_reason=override_reason,
+        expected_updated_at=expected_updated_at,
+        user=user,
+    )
 
 
 @router.get("/sections/{section_id}/revisions")

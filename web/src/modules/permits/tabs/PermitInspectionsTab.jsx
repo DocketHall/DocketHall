@@ -16,25 +16,17 @@
  */
 
 import React, { useState } from 'react';
-import { api, formatSize, formatDateOnly } from '../../../core/api.js';
+import { api, formatDateOnly } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
-import { useToast } from '../../../core/toast.jsx';
-import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import InspectionScheduling from './InspectionScheduling.jsx';
+import InspectionChecklist from './InspectionChecklist.jsx';
 
 export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
-  const [scheduleError, setScheduleError] = useState(null);
-  const [inspType, setInspType] = useState('Final Inspection');
-  const [inspDate, setInspDate] = useState('');
-  const [inspWindow, setInspWindow] = useState('');
-  const [inspInspector, setInspInspector] = useState('');
-  const [inspNotes, setInspNotes] = useState('');
   const [openChecklistId, setOpenChecklistId] = useState(null);
   const [newCheckItem, setNewCheckItem] = useState('');
   const [busy, setBusy] = useState(false);
-  const showToast = useToast();
 
   const inspections = permit.inspections || [];
   const docs = permit.documents || [];
@@ -50,85 +42,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
     <div className="card">
       <h2>Inspections &amp; Field Checklists</h2>
       {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them.</p>}
-      {!isManager && permit.status !== 'approved' && permit.status !== 'issued' ? (
-        <p className="muted surface box-pad-sm">
-          Self-service inspection scheduling opens once your permit is <strong>Approved</strong> or <strong>Issued</strong>.
-        </p>
-      ) : (
-        <form
-          className="row entry-form"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setScheduleError(null);
-            if (busy) return;
-            setBusy(true);
-            try {
-              const updated = await api(`/api/permits/${permit.id}/inspections`, {
-                method: 'POST',
-                body: JSON.stringify({
-                  inspection_type: inspType.trim(),
-                  scheduled_date: inspDate,
-                  requested_window: inspWindow,
-                  inspector: inspInspector.trim(),
-                  notes: inspNotes.trim(),
-                }),
-              });
-              setInspDate('');
-              setInspWindow('');
-              setInspNotes('');
-              showToast('Inspection scheduled with field checklist', 'ok');
-              onUpdated(updated);
-            } catch (err) {
-              setScheduleError(err);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <FormError error={scheduleError} />
-          <div className="field field-wide">
-            <label htmlFor="permitinspectionstab-inspection-type">Inspection Type (required)</label>
-            <input id="permitinspectionstab-inspection-type"
-              list="dockethall-insp-types"
-              required
-              placeholder="e.g. Footing, Framing, Electrical, Final Inspection"
-              name="inspection_type" value={inspType}
-              onChange={(e) => setInspType(e.target.value)}
-            />
-            <datalist id="dockethall-insp-types">
-              <option value="Footing Inspection" />
-              <option value="Framing Inspection" />
-              <option value="Electrical Rough / Final" />
-              <option value="Plumbing Rough / Final" />
-              <option value="Erosion Control Inspection" />
-              <option value="Final Inspection" />
-            </datalist>
-          </div>
-          <div className="field">
-            <label htmlFor="permitinspectionstab-requested-scheduled-date">Requested / Scheduled Date</label>
-            <input id="permitinspectionstab-requested-scheduled-date" type="date" name="scheduled_date" value={inspDate} onChange={(e) => setInspDate(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="permitinspectionstab-preferred-window">Preferred Window</label>
-            <select id="permitinspectionstab-preferred-window" name="requested_window" value={inspWindow} onChange={(e) => setInspWindow(e.target.value)}>
-              <option value="">Anytime</option>
-              <option value="AM (8am–12pm)">AM (8am–12pm)</option>
-              <option value="PM (12pm–4pm)">PM (12pm–4pm)</option>
-            </select>
-          </div>
-          {isManager && (
-            <div className="field field-grow">
-              <label htmlFor="permitinspectionstab-inspector">Inspector</label>
-              <input id="permitinspectionstab-inspector" placeholder="Inspector name" name="inspector" value={inspInspector} onChange={(e) => setInspInspector(e.target.value)} />
-            </div>
-          )}
-          <div className="field field-wide">
-            <label htmlFor="permitinspectionstab-notes">Notes</label>
-            <input id="permitinspectionstab-notes" placeholder="Access instructions or notes" name="notes" value={inspNotes} onChange={(e) => setInspNotes(e.target.value)} />
-          </div>
-          <BusyButton type="submit" className="btn sm primary" busy={busy}>{isManager ? 'Schedule Inspection' : 'Request Inspection'}</BusyButton>
-        </form>
-      )}
+      <InspectionScheduling permit={permit} isManager={isManager} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
 
       {!inspections.length ? (
         <EmptyState>No inspections scheduled yet.</EmptyState>
@@ -200,127 +114,10 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                     )}
                   </tr>
                   {isOpen && (
-                    <tr>
-                      <td colSpan={isManager ? 7 : 6} className="surface box-pad">
-                        <strong className="row-title">
-                          Field Checklist — {ins.inspection_type}
-                        </strong>
-                        {cl.length === 0 ? (
-                          <p className="muted card-intro">No checklist items yet.</p>
-                        ) : (
-                          <div className="item-stack">
-                            {cl.map((ci, idx) => (
-                              <div key={idx} className="cluster-center">
-                                <span className="field-main">{ci.item}</span>
-                                {isManager ? (
-                                  <>
-                                    <select aria-label={`Status of ${ci.item}`}
-                                      aria-describedby="inspection-autosave-hint"
-                                      className="btn sm inline-select"
-                                      value={ci.status || 'pending'}
-                                      onChange={(e) => patchInspection(ins, {
-                                        checklist: cl.map((x, j) => (j === idx ? { ...x, status: e.target.value } : x)),
-                                      })}
-                                    >
-                                      <option value="pending">Pending</option>
-                                      <option value="pass">Pass</option>
-                                      <option value="fail">Fail</option>
-                                      <option value="na">N/A</option>
-                                    </select>
-                                    <label className="labelled-field">
-                                      <span>Field note</span>
-                                      <input aria-label={`Field note for ${ci.item} (optional)`}
-                                        placeholder="Field note (optional)"
-                                        defaultValue={ci.note || ''}
-                                        onBlur={async (e) => {
-                                          if ((e.target.value || '') === (ci.note || '')) return;
-                                          await patchInspection(ins, {
-                                            checklist: cl.map((x, j) => (j === idx ? { ...x, note: e.target.value } : x)),
-                                          });
-                                        }}
-                                      />
-                                    </label>
-                                  </>
-                                ) : (
-                                  <span className={`badge ${ci.status === 'pass' ? 'active' : (ci.status === 'fail' ? 'disabled' : 'draft')}`}>
-                                    {ci.status || 'pending'}
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {isManager && (
-                          <form
-                            className="row"
-                            onSubmit={async (e) => {
-                              e.preventDefault();
-                              if (!newCheckItem.trim()) return;
-                              await patchInspection(ins, {
-                                checklist: [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }],
-                              });
-                              setNewCheckItem('');
-                            }}
-                          >
-                            <label className="labelled-field">
-                              <span>Add custom checklist item</span>
-                              <input aria-label="Add custom checklist item"
-                                placeholder="Add custom checklist item…"
-                                value={newCheckItem}
-                                onChange={(e) => setNewCheckItem(e.target.value)}
-                              />
-                            </label>
-                            <button type="submit" className="btn sm" aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</button>
-                          </form>
-                        )}
-                        <div className="divided stack-md">
-                          <div className="between">
-                            <strong>Field Photos &amp; Inspection Attachments</strong>
-                            <label className="btn sm">
-                              + Upload Field Photo / File
-                              <input
-                                type="file"
-                                className="sr-only"
-                                aria-disabled={busy || undefined}
-                                onChange={async (e) => {
-                                  if (busy) return;
-                                  const input = e.target;
-                                  const f = input.files?.[0];
-                                  if (!f) return;
-                                  const fd = new FormData();
-                                  fd.append('file', f);
-                                  fd.append('doc_category', 'Inspection Photo');
-                                  fd.append('title', `${ins.inspection_type}: ${f.name}`);
-                                  fd.append('inspection_id', String(ins.id));
-                                  setBusy(true);
-                                  try {
-                                    const updated = await api(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
-                                    onUpdated(updated);
-                                    showToast('Field photo attached to inspection', 'ok');
-                                  } catch (err) {
-                                    showToast(err.message, 'error');
-                                  } finally {
-                                    setBusy(false);
-                                    input.value = '';
-                                  }
-                                }}
-                              />
-                            </label>
-                          </div>
-                          {docs.filter((d) => d.inspection_id === ins.id).length === 0 ? (
-                            <span className="muted fine-print">No photos/files attached to this inspection yet.</span>
-                          ) : (
-                            <div className="cluster">
-                              {docs.filter((d) => d.inspection_id === ins.id).map((d) => (
-                                <a key={d.id} className="btn sm" href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">
-                                  {d.filename} ({formatSize(d.size_bytes)})
-                                <span className="sr-only"> (opens in new tab)</span></a>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                    <InspectionChecklist
+                      permit={permit} ins={ins} cl={cl} docs={docs} isManager={isManager} patchInspection={patchInspection}
+                      newCheckItem={newCheckItem} setNewCheckItem={setNewCheckItem} busy={busy} setBusy={setBusy} onUpdated={onUpdated}
+                    />
                   )}
                 </React.Fragment>
               );

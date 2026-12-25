@@ -69,9 +69,8 @@ def _add_ref(refs: dict[str, list[str]], key: str, label: str) -> None:
         bucket.append(label)
 
 
-def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:  # noqa: C901, PLR0912
-    """Return (referenced_key -> [labels], offsite_backup_prefix) for the active tenant."""
-    refs: dict[str, list[str]] = {}
+def _add_column_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
+    """The files named in a column of a table."""
     of_modules = [
         (
             f"SELECT {files.column} AS key, {files.label_sql} AS label FROM {files.table} WHERE {files.column} <> ''",
@@ -88,6 +87,9 @@ def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:  #
         except UndefinedTable:
             logger.debug("Skipping unbootstrapped table in storage ref query %s", sql_query, exc_info=True)
 
+
+def _add_embedded_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
+    """The files named only in text."""
     for module in get_all_registered_modules():
         if embedded := module.files.embedded:
             try:
@@ -99,6 +101,8 @@ def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:  #
             except UndefinedTable:
                 logger.debug("Skipping files embedded in the text of %s", module.id, exc_info=True)
 
+
+def _offsite_backup_prefix(conn: Conn) -> str:
     backup_prefix = "backups/"
     try:
         with conn.transaction():
@@ -113,6 +117,15 @@ def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:  #
                 backup_prefix = raw_prefix
     except UndefinedTable:
         logger.debug("Skipping core_integrations offsite backup prefix lookup", exc_info=True)
+    return backup_prefix
+
+
+def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:
+    """Return (referenced_key -> [labels], offsite_backup_prefix) for the active tenant."""
+    refs: dict[str, list[str]] = {}
+    _add_column_refs(conn, refs)
+    _add_embedded_refs(conn, refs)
+    backup_prefix = _offsite_backup_prefix(conn)
     tenant = get_current_tenant_slug() or "default"
     return refs, f"{backup_prefix}{tenant}/"
 

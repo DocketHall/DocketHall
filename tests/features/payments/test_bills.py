@@ -22,6 +22,7 @@ import uuid
 
 import pytest
 from app.db import pool
+from app.payments import bill_access
 from app.payments import bills as bills_mod
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -65,7 +66,7 @@ def test_account_lookup_proof(name, address, proof, accepted):
         id=1, reference_number="UTIL-1", bill_type="utility", account_number="ACCT-1", payer_name=name,
         payer_email="", service_address=address, description="", amount_due_cents=8417, line_items=None, amount_paid_cents=None,
     )
-    assert bills_mod._matches_bill_verify(bill, proof) is accepted
+    assert bill_access._matches_bill_verify(bill, proof) is accepted
 
 
 def test_my_account_shows_what_is_still_owed(anon_client, admin_client):
@@ -203,13 +204,13 @@ class BillsTests(unittest.TestCase):
             payer_name="Jane Doe", payer_email="", service_address="412 Oak St, Millbrook, MN 55001",
             description="", amount_due_cents=8417, line_items=None, amount_paid_cents=None,
         )
-        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "412"))
-        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "ACCT-1001"))
-        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "$84.17"))
+        self.assertTrue(bill_access._matches_bill_verify(fake_row, "412"))
+        self.assertTrue(bill_access._matches_bill_verify(fake_row, "ACCT-1001"))
+        self.assertTrue(bill_access._matches_bill_verify(fake_row, "$84.17"))
         # Most customers in a small city share a ZIP code, so it verifies nothing.
-        self.assertFalse(bills_mod._matches_bill_verify(fake_row, "55001"))
-        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "Doe"))
-        self.assertFalse(bills_mod._matches_bill_verify(fake_row, "999"))
+        self.assertFalse(bill_access._matches_bill_verify(fake_row, "55001"))
+        self.assertTrue(bill_access._matches_bill_verify(fake_row, "Doe"))
+        self.assertFalse(bill_access._matches_bill_verify(fake_row, "999"))
 
     def test_parse_fee_cents_sums_composite_deposit_fees(self):
         from app.money import parse_fee_cents

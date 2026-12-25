@@ -22,9 +22,9 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import BusyButton from '../../core/BusyButton.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import ImportableSections from './import/ImportableSections.jsx';
 
 export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onImported }) {
   const [others, setOthers] = useState([]);
@@ -96,19 +96,6 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
 
   if (!open) return null;
 
-  const sections = [];
-  if (source?.items?.length) {
-    const map = new Map();
-    for (const it of source.items) {
-      const s = it.section || '';
-      if (!map.has(s)) map.set(s, []);
-      map.get(s).push(it);
-    }
-    for (const [secName, secItems] of map.entries()) {
-      sections.push({ secName, secItems });
-    }
-  }
-
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="import-agenda-dialog-title" onClose={onClose}>
       <div className="modal-card md">
@@ -141,50 +128,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         {loading && <LoadingSkeleton variant="table" label="Loading…" />}
         {err && <p role="alert" className="error-msg">{err}</p>}
         {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
-        {sections.map(({ secName, secItems }) => (
-          <div key={secName || '__none__'} className="surface box-pad">
-            {secName && (
-              <div className="between gap-below">
-                <strong>Section: {secName} ({secItems.length})</strong>
-                <div className="actions">
-                  {[false, true].map(copy => (
-                    <BusyButton
-                      key={String(copy)}
-                      type="button"
-                      className={copy ? 'btn sm' : 'btn sm primary'}
-                      aria-label={`${copy ? 'Copy' : 'Move'} Section Here: ${secName}`}
-                      data-focus-group={`import-section-${copy}`}
-                      busy={busy}
-                      onClick={() => importHere('sections/move', { section: secName, copy }, `section "${secName}"`)}
-                    >
-                      {copy ? 'Copy Section Here' : 'Move Section Here'}
-                    </BusyButton>
-                  ))}
-                </div>
-              </div>
-            )}
-            {secItems.map(it => (
-              <div key={it.id} className="between box-pad-sm panel">
-                <span>{it.position}. {it.title}</span>
-                <div className="actions">
-                  {[false, true].map(copy => (
-                    <BusyButton
-                      key={String(copy)}
-                      type="button"
-                      className="btn sm"
-                      aria-label={`${copy ? 'Copy' : 'Move'} Here: ${it.title}`}
-                      data-focus-group={`import-item-${copy}`}
-                      busy={busy}
-                      onClick={() => importHere(`items/${it.id}/move`, { copy }, `"${it.title}"`)}
-                    >
-                      {copy ? 'Copy Here' : 'Move Here'}
-                    </BusyButton>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        ))}
+        <ImportableSections items={source?.items} busy={busy} importHere={importHere} />
       </div>
 
       <FormError error={moveErr} />

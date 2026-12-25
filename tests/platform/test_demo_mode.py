@@ -246,9 +246,9 @@ class DemoModeTests(unittest.TestCase):
         from app.modules.communications.notices import routes as notice_routes
         from app.modules.agendas import (
             backlog,
-            council_submissions,
             item_documents,
-            packets,
+            submission_documents,
+            uploaded_pdfs,
         )
         from app.modules.agendas.models import TextDocIn
         from app.modules.codification import routes as codification_routes
@@ -268,7 +268,7 @@ class DemoModeTests(unittest.TestCase):
         with patch("app.auth.config.is_demo_mode", return_value=True):
             async_calls = [
                 backlog.upload_backlog_document(1, fake_file, "Doc", demo_user),
-                council_submissions.upload_council_submission_document(1, fake_file, "Doc", demo_user),
+                submission_documents.upload_council_submission_document(1, fake_file, "Doc", demo_user),
                 item_documents.upload_document(1, 1, fake_file, "Doc", demo_user),
                 permit_documents.upload_permit_document(1, fake_req, fake_file, "Other", "Doc", None, 1, demo_user),
                 permit_documents.upload_historical_survey(1, fake_file, "boundary", "", "", "", demo_user),
@@ -285,8 +285,8 @@ class DemoModeTests(unittest.TestCase):
 
             sync_calls = [
                 lambda: item_documents.create_text_document(1, 1, TextDocIn(title="Memo", content="Body"), demo_user),
-                lambda: packets.upload_existing_agenda_packet_pdf(1, fake_file, demo_user),
-                lambda: packets.upload_existing_minutes_pdf(1, fake_file, demo_user),
+                lambda: uploaded_pdfs.upload_existing_agenda_packet_pdf(1, fake_file, demo_user),
+                lambda: uploaded_pdfs.upload_existing_minutes_pdf(1, fake_file, demo_user),
             ]
             for fn in sync_calls:
                 with self.assertRaises(HTTPException) as ctx:

@@ -4,14 +4,11 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import { formatDateOnly } from '../../core/api.js';
-import { facilitySlug, programSlug, reservePath } from '../../core/reservePaths.js';
-import CalendarPublicTab from '../calendar/CalendarPublicTab.jsx';
-import ProgramsPublicSection from '../calendar/ProgramsPublicSection.jsx';
 import { anyOf, useModuleRentals } from './moduleRentals.js';
 import { publicJson } from '../../public/publicJson.js';
 import { useCheckoutReturn } from '../../public/useCheckoutReturn.js';
+import ReserveIndex from './ReserveIndex.jsx';
+import ReserveItem from './ReserveItem.jsx';
 
 const PAGE_TITLE = 'Reservations & Rentals';
 
@@ -32,59 +29,8 @@ function useOffered(on, url, pick) {
 const pickFacilities = (d) => d?.facilities;
 const pickPrograms = (d) => (Array.isArray(d) ? d : []);
 
-const facilityPrice = (f) => [
-  `${f.daily_fee || 'Free'} per day`,
-  f.hourly_fee ? `${f.hourly_fee} per hour` : '',
-  f.deposit_amount ? `${f.deposit_amount} deposit` : '',
-].filter(Boolean).join(' · ');
-const programPrice = (p) => [p.fee_amount, p.start_date ? `Starts ${formatDateOnly(p.start_date)}` : ''].filter(Boolean).join(' · ');
-
-function LoadFailed({ what, source }) {
-  if (!source.error) return null;
-  return (
-    <div role="alert" className="error-msg">
-      {what} could not be loaded: {source.error}{' '}
-      <button type="button" className="btn sm" onClick={source.load}>Try Again</button>
-    </div>
-  );
-}
-
-function CardGroup({ heading, cards, onSelect }) {
-  if (!cards.length) return null;
-  return (
-    <section aria-label={heading}>
-      <h2 className="panel-title">{heading}</h2>
-      <div className="list-grid">
-        {cards.map((c) => (
-          <div key={c.slug} className="card flush">
-            <h3 className="panel-title wrap-anywhere">
-              <a href={reservePath(c.slug)} onClick={(e) => { e.preventDefault(); onSelect(c.slug); }}>{c.name}</a>
-            </h3>
-            {c.description && <p className="muted gap-below-sm flush-top">{c.description}</p>}
-            <p className="strong flush-top flush-bottom">{c.price}</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function ItemHeader({ name, description, price }) {
-  return (
-    <div>
-      <h1 className="flush-top gap-below-sm">{name}</h1>
-      {description && <p className="gap-below-sm flush-top wrap-anywhere keep-lines">{description}</p>}
-      {price && <p className="strong flush-top flush-bottom">{price}</p>}
-    </div>
-  );
-}
-
-export default function ReservePublicTab({ me = null, features = /** @type {Record<string, boolean>} */ ({}), modules = /** @type {string[]} */ ([]), slug = '', onSelect, onTitle }) {
-  const { paymentsEnabled, paymentChecks, payMsg } = useCheckoutReturn();
-  const facilities = useOffered(features.reservations !== false, '/api/calendar/facilities/public', pickFacilities);
-  const rentals = useModuleRentals(modules);
-  const programs = useOffered(features.programs !== false, '/api/calendar/programs/public', pickPrograms);
-
+/** What the address names, and the list it should be in. */
+function findRental(slug, facilities, programs, rentals) {
   const match = /^(facility|program)-(\d+)(?:-|$)/.exec(slug);
   const kind = !slug ? '' : match ? match[1] : 'module';
   const id = match ? Number(match[2]) : null;
@@ -97,6 +43,17 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
   const item = facility || program || rented;
   // Switched off counts as not offered; a failed load does not.
   const missing = Boolean(slug) && !item && (!source.on || Boolean(source.list));
+  return { kind, id, source, facility, program, rental, rented, item, missing };
+}
+
+export default function ReservePublicTab({ me = null, features = /** @type {Record<string, boolean>} */ ({}), modules = /** @type {string[]} */ ([]), slug = '', onSelect, onTitle }) {
+  const { paymentsEnabled, paymentChecks, payMsg } = useCheckoutReturn();
+  const facilities = useOffered(features.reservations !== false, '/api/calendar/facilities/public', pickFacilities);
+  const rentals = useModuleRentals(modules);
+  const programs = useOffered(features.programs !== false, '/api/calendar/programs/public', pickPrograms);
+
+  const found = findRental(slug, facilities, programs, rentals);
+  const { item, missing } = found;
   const title = item ? (item.title || item.name) : missing ? 'Not available' : '';
 
   useEffect(() => { onTitle?.(title); }, [title, onTitle]);
@@ -106,67 +63,18 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
       {payMsg.text}
     </div>
   );
-  const indexLink = (label) => (
-    <a href="/reserve" onClick={(e) => { e.preventDefault(); onSelect(''); }}>{label}</a>
-  );
   /** @type {import('react').CSSProperties} */
   const column = { display: 'flex', flexDirection: 'column', gap: '1rem' };
 
-  if (!slug) {
-    const facilityCards = (facilities.list || []).map((f) => ({ slug: facilitySlug(f), name: f.name, description: f.description, price: facilityPrice(f) }));
-    const programCards = (programs.list || []).map((p) => ({ slug: programSlug(p), name: p.title, description: p.description, price: programPrice(p) }));
-    const loading = facilities.loading || programs.loading || rentals.some((r) => r.loading);
-    const failed = facilities.error || programs.error || rentals.some((r) => r.error);
-    return (
-      <div style={column}>
-        {banner}
-        {loading && <LoadingSkeleton variant="table" label="Loading reservations…" />}
-        <LoadFailed what="Facilities" source={facilities} />
-        {rentals.map((r) => <LoadFailed key={r.id} what={r.heading} source={r} />)}
-        <LoadFailed what="Programs" source={programs} />
-        <CardGroup heading="Facilities" cards={facilityCards} onSelect={onSelect} />
-        {rentals.map((r) => <CardGroup key={r.id} heading={r.heading} cards={r.list || []} onSelect={onSelect} />)}
-        <CardGroup heading="Programs" cards={programCards} onSelect={onSelect} />
-        {!loading && !failed && !facilityCards.length && !programCards.length && !rentals.some((r) => r.list?.length) && (
-          <div className="card">
-            <p className="muted flush">There is nothing to reserve online right now.</p>
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div style={column}>
-      <p className="flush">{indexLink('All reservations & rentals')}</p>
-      {banner}
-      {source.loading && !item && <LoadingSkeleton variant="table" label="Loading…" />}
-      {!item && <LoadFailed what={PAGE_TITLE} source={source} />}
-      {missing && (
-        <div className="card">
-          <h1>Not available</h1>
-          <p className="flush">
-            There is nothing to reserve at this address, or it is no longer offered. {indexLink('See what the city rents')}.
-          </p>
-        </div>
-      )}
-
-      {facility && <ItemHeader name={facility.name} description={facility.description} price={facilityPrice(facility)} />}
-      {/* An address that is no longer offered still looks up reservations already made. */}
-      {kind === 'facility' && source.on && (facility || missing) && (
-        <CalendarPublicTab key={slug} me={me} features={features} mode="facility" facilityId={facility?.id ?? null} />
-      )}
-
-      {program && <ItemHeader name={program.title} description={program.description} price={program.fee_amount} />}
-      {kind === 'program' && source.on && (program || missing) && (
-        <ProgramsPublicSection key={id} me={me} stripeEnabled={paymentsEnabled} programId={id} />
-      )}
-
-      {rented && (
-        <>
-          <ItemHeader name={rented.name} description={rented.description} price={rented.price} />
-          <rental.Page key={slug} me={me} slug={slug} stripeEnabled={paymentsEnabled} paymentChecks={paymentChecks} />
-        </>
+      {!slug ? (
+        <ReserveIndex banner={banner} facilities={facilities} programs={programs} rentals={rentals} onSelect={onSelect} />
+      ) : (
+        <ReserveItem
+          me={me} features={features} slug={slug} onSelect={onSelect} banner={banner} {...found} pageTitle={PAGE_TITLE}
+          paymentsEnabled={paymentsEnabled} paymentChecks={paymentChecks}
+        />
       )}
     </div>
   );

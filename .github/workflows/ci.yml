@@ -317,6 +317,20 @@ jobs:
 
   verapdf-pdf-ua-check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+        env:
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -326,10 +340,19 @@ jobs:
           python-version: "3.15"
           cache: pip
           cache-dependency-path: api/requirements*.txt
-      - name: Generate PDF/UA-1 documents with the application's PDF builders
+      - name: Generate a PDF/UA-1 sample of every form of every PDF the application makes
+        env:
+          CIVICDESK_TEST_PG: "1"
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+          PDF_SAMPLES_DIR: /tmp/pdf_ua_samples
         run: |
-          pip install --require-hashes -r api/requirements.txt
-          python scripts/generate_pdf_ua_samples.py /tmp/pdf_ua_samples
+          pip install --require-hashes -r api/requirements-dev.txt
+          mkdir -p "$PDF_SAMPLES_DIR"
+          pytest -q tests/features/documents/test_every_kind_of_generated_pdf.py
       - name: Validate representative PDF/UA-1 tag trees
         run: |
           python scripts/validate_pdf_ua_tree.py --skip-verapdf /tmp/pdf_ua_samples/*.pdf --json /tmp/pdf_ua_tree_report.json

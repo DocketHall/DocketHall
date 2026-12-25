@@ -168,7 +168,7 @@ class DatabaseTests(unittest.TestCase):
         )
 
     def test_backups_cover_every_table_of_the_modules_and_core(self):
-        core_tables = _extract_backup_var(os.path.join(API_APP, "backup", "archive.py"), "_CORE_TABLES")
+        core_tables = _extract_backup_var(os.path.join(API_APP, "backup", "tables.py"), "_CORE_TABLES")
         backup_cols: dict[str, list[str]] = {t: cols for t, cols, _, _ in core_tables}
 
         folder = Path(API_APP) / "modules"

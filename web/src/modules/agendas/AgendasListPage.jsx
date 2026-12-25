@@ -16,7 +16,6 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
@@ -32,10 +31,12 @@ import { focusElement } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import { agendaReturn } from './agendaReturn.js';
 import AgendaFilterBar from './list/AgendaFilterBar.jsx';
+import AgendaListTabs from './list/AgendaListTabs.jsx';
 import NewAgendaCard from './list/NewAgendaCard.jsx';
 import PaginatedAgendaSection from './list/PaginatedAgendaSection.jsx';
 import ProposalsCard from './list/ProposalsCard.jsx';
 import QuickStartCard from './list/QuickStartCard.jsx';
+import { queueName } from './list/queueName.js';
 import useAgendaFilters from './list/useAgendaFilters.js';
 import useAgendaListData from './list/useAgendaListData.js';
 import useNewAgenda from './list/useNewAgenda.js';
@@ -49,7 +50,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
   const backlogOn = useFeature('agendas', 'backlog');
   const proposalsOn = useFeature('agendas', 'council_submissions');
   const queueOn = backlogOn || proposalsOn;
-  const queueLabel = backlogOn && proposalsOn ? 'Backlog & Proposals' : backlogOn ? 'Backlog' : 'Council Proposals';
+  const queueLabel = queueName(backlogOn, proposalsOn);
   const tabs = useMemo(() => AGENDA_LIST_TABS.filter((t) => t !== 'queue' || queueOn), [queueOn]);
   const [tab, setTab] = useUrlTab('agendas', tabs, 'agendas', initialTab);
   const showToast = useToast();
@@ -124,28 +125,14 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
 
       <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />
 
-      <div className="tabs" role="tablist" aria-label="Agendas filter tabs" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'agendas'} tabIndex={tab === 'agendas' ? 0 : -1} type="button" className={`btn sm${tab === 'agendas' ? ' active' : ''}`} onClick={() => setTab('agendas')}>
-          Agendas ({agendas.length})
-        </button>
-        {queueOn && (
-        <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1}
-          type="button"
-          className={`btn sm${tab === 'queue' ? ' active' : ''} icon-label`}
-          onClick={() => setTab('queue')}
-        >
-            <span>{queueLabel}</span>
-          {(submissions.length + dueBacklogCount) > 0 && (
-            <span className="badge tone-warn">
-              {submissions.length + dueBacklogCount}
-            </span>
-          )}
-        </button>
-        )}
-        <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
-          + New Agenda
-        </button>
-      </div>
+      <AgendaListTabs
+        tab={tab}
+        setTab={setTab}
+        agendaCount={agendas.length}
+        queueOn={queueOn}
+        queueLabel={queueLabel}
+        queueCount={submissions.length + dueBacklogCount}
+      />
 
       <FormError error={statusErr} />
 

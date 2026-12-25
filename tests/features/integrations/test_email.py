@@ -151,8 +151,9 @@ class EmailTests(unittest.TestCase):
                 )
 
     def test_delimiter_and_quote_emails_rejected_consistently(self):
-        from app.sign_in import routes as auth_routes
-        from app import integrations, subscriptions
+        from app.sign_in import registration
+        from app import subscriptions
+        from app.integrations.email_lists import parse_and_validate_email_list
         from app.modules.communications.blog.rules import validate_comment_input
         from app.email_addresses import checked_email
         from fastapi import HTTPException, Response
@@ -178,8 +179,8 @@ class EmailTests(unittest.TestCase):
                 )
             self.assertEqual(c3.exception.status_code, 400)
             with self.assertRaises(HTTPException) as c4:
-                auth_routes.register(
-                    auth_routes.RegisterIn(first_name="Pat", username="validuser", password="password123", email=bad),
+                registration.register(
+                    registration.RegisterIn(first_name="Pat", username="validuser", password="password123", email=bad),
                     Response(),
                 )
             self.assertEqual(c4.exception.status_code, 400)
@@ -187,5 +188,5 @@ class EmailTests(unittest.TestCase):
         # Single-item semicolon/quote/angle-bracket rejected in email list parser too
         for bad in ("a@b.com;evil@x.com", "a<x>@b.com", 'a"b@c.com', "a'b@c.com", r"a\b@c.com"):
             with self.assertRaises(HTTPException) as c5:
-                integrations._parse_and_validate_email_list(bad, field_label="Extra")
+                parse_and_validate_email_list(bad, field_label="Extra")
             self.assertEqual(c5.exception.status_code, 400)

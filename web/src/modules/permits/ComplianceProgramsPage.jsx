@@ -16,32 +16,21 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { confirmAction, useConfirmDialog } from '../../core/ConfirmDialog.jsx';
-import DataTable from '../../core/DataTable.jsx';
-import EmptyState from '../../core/EmptyState.jsx';
+import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, formatDateOnly } from '../../core/api.js';
+import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { changedRecordFields } from '../../core/recordForm.js';
-import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
-import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import RowActions from '../../core/RowActions.jsx';
 import RecordInspectionDialog from './RecordInspectionDialog.jsx';
+import ComplianceProgramForm from './ComplianceProgramForm.jsx';
+import ComplianceProgramList from './ComplianceProgramList.jsx';
 
 const COMPLIANCE_TABS = ['directory', 'add'];
-
-const PROGRAM_TYPES = [
-  'Rental Housing',
-  'Short-Term Rental (STR)',
-  'Commercial Fire Safety',
-  'Backflow / FOG',
-  'Other',
-];
 
 const EMPTY_FORM = {
   program_type: 'Rental Housing',
@@ -61,11 +50,6 @@ const EMPTY_FORM = {
   status: 'active',
   notes: '',
 };
-
-/** A property that has not passed gets a certificate only from an administrator. */
-const hasPassed = (p) => p.last_result === 'passed' && p.status !== 'non_compliant';
-
-const canIssueAnyway = (p, me) => me?.role === 'admin' && !hasPassed(p) && !p.certificate_override_at;
 
 export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
   const keepRef = useKeepFocus();
@@ -228,236 +212,18 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
       </div>
 
       {tab === 'add' && (
-      <div className="card">
-        <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Compliance Program' : 'Register Property for Recurring Inspection'}</h2>
-        <form onSubmit={save}>
-          <FormError error={saveError} fields={{ program_type: 'cp-type', property_address: 'cp-addr', parcel_id: 'cp-parcel', unit_count: 'cp-units', owner_name: 'cp-owner', local_agent_name: 'cp-agent', local_agent_phone: 'cp-phone', local_agent_email: 'cp-email', cycle_months: 'cp-cycle', last_inspected_date: 'cp-last', next_inspection_date: 'cp-next', status: 'cp-status', inspector: 'cp-insp', certificate_number: 'cp-cert', notes: 'cp-notes' }} />
-          <div className="row gap-below">
-            <div className="field field-md">
-              <label htmlFor="cp-type">Program Type</label>
-              <select id="cp-type" value={form.program_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, program_type: value })); }}>
-                {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            <div className="field field-main">
-              <label htmlFor="cp-addr">Property Address (required)</label>
-              <input id="cp-addr" required placeholder="e.g. 312 Cedar Lane" value={form.property_address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, property_address: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="cp-parcel">Parcel ID</label>
-              <input id="cp-parcel" value={form.parcel_id} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, parcel_id: value })); }} />
-            </div>
-            <div className="field field-short">
-              <label htmlFor="cp-units">Units</label>
-              <input id="cp-units" type="number" min="1" value={form.unit_count} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, unit_count: value })); }} />
-            </div>
-          </div>
-
-          <div className="row gap-below">
-            <div className="field field-sm">
-              <label htmlFor="cp-owner">Property Owner</label>
-              <input id="cp-owner" value={form.owner_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, owner_name: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="cp-agent">Local Agent / Manager</label>
-              <input id="cp-agent" value={form.local_agent_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_name: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="cp-phone">Agent Phone</label>
-              <input id="cp-phone" type="tel" autoComplete="off" maxLength={40} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
-            </div>
-            <div className="field field-md">
-              <label htmlFor="cp-email">Agent Email</label>
-              <input id="cp-email" type="email" autoComplete="email" value={form.local_agent_email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_email: value })); }} />
-            </div>
-          </div>
-
-          <div className="row gap-below">
-            <div className="field field-short">
-              <label htmlFor="cp-cycle">Cycle (Months)</label>
-              <select id="cp-cycle" value={form.cycle_months} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, cycle_months: Number(value) })); }}>
-                <option value={6}>6 Months</option>
-                <option value={12}>12 Months</option>
-                <option value={24}>24 Months</option>
-                <option value={36}>36 Months</option>
-              </select>
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="cp-last">Last Inspected</label>
-              <input id="cp-last" type="date" value={form.last_inspected_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, last_inspected_date: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="cp-next">Next Inspection Due</label>
-              <input id="cp-next" type="date" value={form.next_inspection_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, next_inspection_date: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="cp-status">Program Status</label>
-              <select id="cp-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
-                <option value="active">Active</option>
-                <option value="non_compliant">Non-Compliant</option>
-                <option value="suspended">Suspended</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="row gap-below">
-            <div className="field field-sm">
-              <label htmlFor="cp-insp">Assigned Inspector</label>
-              <input id="cp-insp" value={form.inspector} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, inspector: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="cp-cert">Certificate #</label>
-              <input id="cp-cert" placeholder="Auto on Pass" value={form.certificate_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, certificate_number: value })); }} />
-            </div>
-            <div className="field field-main">
-              <label htmlFor="cp-notes">Notes</label>
-              <input id="cp-notes" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} />
-            </div>
-          </div>
-
-          <div className="actions">
-            <BusyButton type="submit" className="btn primary" busy={busy}>
-              {busy ? 'Saving…' : (editId ? 'Save Program' : 'Add Program')}
-            </BusyButton>
-            {editId && (
-              <button type="button" className="btn" onClick={() => { setEditId(null); setForm({ ...EMPTY_FORM }); setTab('directory'); }}>
-                Cancel
-              </button>
-            )}
-          </div>
-        </form>
-      </div>
+        <ComplianceProgramForm
+          form={form} setForm={setForm} editId={editId} headingRef={editHeadingRef} saveError={saveError} busy={busy} onSubmit={save}
+          onCancel={() => { setEditId(null); setForm({ ...EMPTY_FORM }); setTab('directory'); }}
+        />
       )}
 
       {tab === 'directory' && (
-      <div className="card">
-        <div className="between wraps-head">
-          <h2 className="flush">Registered Compliance Properties ({items.length})</h2>
-          <div className="cluster">
-            <label className="labelled-field">
-              <span>Search address, owner, agent, cert #</span>
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
-            </label>
-            <label className="labelled-field">
-              <span>Type Filter</span>
-              <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-                <option value="">All Program Types</option>
-                {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </label>
-            <label className="labelled-field">
-              <span>Status Filter</span>
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                <option value="">All Statuses</option>
-                <option value="active">Active</option>
-                <option value="non_compliant">Non-Compliant</option>
-                <option value="suspended">Suspended</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        {loadError ? (
-          <div className="error-msg" role="alert">
-            {loadError}{' '}
-            <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
-          </div>
-        ) : items.length === 0 ? (
-          <EmptyState>No compliance programs match your filter.</EmptyState>
-        ) : (
-          <div role="region" tabIndex={0} aria-label="Registered Compliance Properties" className="scroll-x">
-          <DataTable aria-label="Registered Compliance Properties">
-            <thead>
-              <tr>
-                <th scope="col">Property &amp; Program</th>
-                <th scope="col">Owner / Local Agent</th>
-                <th scope="col">Schedule &amp; Due</th>
-                <th scope="col">Last Result / Cert</th>
-                <th scope="col" className="col-actions">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <div><strong>{p.property_address}</strong> ({p.unit_count} unit{p.unit_count === 1 ? '' : 's'})</div>
-                    <span className="badge neutral">{p.program_type}</span>
-                    {p.parcel_id && <span className="muted small-text gap-left">Parcel {p.parcel_id}</span>}
-                  </td>
-                  <td className="small-text">
-                    <div>{p.owner_name || '—'}</div>
-                    {p.local_agent_name && <div className="muted">Agent: {p.local_agent_name} {p.local_agent_phone}</div>}
-                  </td>
-                  <td className="small-text">
-                    <div>Next Due: <strong>{formatDateOnly(p.next_inspection_date, '—')}</strong> ({p.cycle_months}m)</div>
-                    <div>
-                      {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(p.days_until_due)}d)</span>}
-                      {p.due_status === 'due_soon' && <span className="badge draft">Due in {p.days_until_due}d</span>}
-                      {p.due_status === 'ok' && <span className="badge active">On Schedule</span>}
-                      {p.due_status !== 'overdue' && p.due_status !== 'due_soon' && p.due_status !== 'ok' && (
-                        <span className="badge disabled">{p.due_status.replace('_', ' ')}</span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="small-text">
-                    <div>{p.last_result} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
-                    {(hasPassed(p) || p.certificate_override_at) && (
-                      <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">
-                        Cert {p.certificate_number || `PROG-${p.id}`} PDF
-                      <span className="sr-only"> (opens in new tab)</span></a>
-                    )}
-                  </td>
-                  <td>
-                    <RowActions label={`More actions for compliance program for ${p.property_address}`}>
-                      <button
-                        type="button"
-                        className="btn sm primary"
-                        aria-label={`Record inspection for ${p.property_address}`}
-                        onClick={() => setRecording(p)}
-                      >
-                        Record Inspection
-                      </button>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        aria-label={`Edit compliance program for ${p.property_address}`}
-                        onClick={() => openProgram(p)}
-                      >
-                        Edit
-                      </button>
-                      {canIssueAnyway(p, me) && (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          aria-label={`Issue certificate anyway for ${p.property_address}`}
-                          onClick={() => issueAnyway(p)}
-                        >
-                          Issue Certificate Anyway
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn sm danger"
-                        aria-label={`Delete compliance program for ${p.property_address}`}
-                        onClick={async () => {
-                          if (!(await confirmAction(`Delete compliance program for "${p.property_address}"?`))) return;
-                          await api(`/api/permits/compliance-programs/${p.id}`, { method: 'DELETE' });
-                          await load();
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </RowActions>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
-          </div>
-        )}
-      </div>
+        <ComplianceProgramList
+          items={items} me={me} q={q} setQ={setQ} typeFilter={typeFilter} setTypeFilter={setTypeFilter}
+          statusFilter={statusFilter} setStatusFilter={setStatusFilter} loadError={loadError} setLoadError={setLoadError} load={load}
+          onRecord={setRecording} onEdit={openProgram} onIssueAnyway={issueAnyway}
+        />
       )}
 
       {confirmDialog}

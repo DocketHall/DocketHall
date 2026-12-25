@@ -33,6 +33,13 @@ from ..crypto import decrypt_secret
 from ..env import read_env_or_file, settings as env_settings
 from .. import http_client, tenancy
 from ..integration_queries import saved_providers
+from .provider_formats import (
+    GeminiStreamReply,
+    OpenAiStreamReply,
+    gemini_payload_to_openai,
+    lowercase_schema_types,
+    openai_response_to_gemini,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -317,109 +324,23 @@ def _reserve_daily_budget(enforce: bool, public: bool = False):
                     _release_reserved(_INFLIGHT_PUBLIC_USD, tkey, reserved)
 
 
-def lowercase_schema_types(schema: Any) -> Any:
-    """Convert Gemini-style uppercase JSON schema types (OBJECT, STRING) to standard lowercase."""
-    if isinstance(schema, list):
-        return [lowercase_schema_types(x) for x in schema]
-    if not isinstance(schema, dict):
-        return schema
-    out: dict[str, Any] = {}
-    for k, v in schema.items():
-        if k == "type" and isinstance(v, str):
-            out[k] = v.lower()
-        else:
-            out[k] = lowercase_schema_types(v)
-    return out
-
-
-def gemini_payload_to_openai(model: str, payload: dict) -> dict:  # noqa: C901, PLR0912
-    messages: list[dict[str, Any]] = []
-    sys_parts = ((payload.get("systemInstruction") or {}).get("parts") or [])
-    sys_text = "\n".join(str(p.get("text") or "") for p in sys_parts if isinstance(p, dict) and p.get("text")).strip()
-    if sys_text:
-        messages.append({"role": "system", "content": sys_text})
-
-    for idx_msg, msg in enumerate(payload.get("contents") or []):
-        role = msg.get("role")
-        parts = msg.get("parts") or []
-        if role == "model":
-            texts = [str(p.get("text") or "") for p in parts if isinstance(p, dict) and p.get("text") and not p.get("thought")]
-            tcs = []
-            for idx_fc, p in enumerate(parts):
-                if isinstance(p, dict) and "functionCall" in p:
-                    fc = p["functionCall"] or {}
-                    tcs.append({
-                        "id": fc.get("id") or f"call_{idx_msg}_{idx_fc}",
-                        "type": "function",
-                        "function": {
-                            "name": fc.get("name") or "",
-                            "arguments": json.dumps(fc.get("args") or {}),
-                        },
-                    })
-            assistant_msg: dict[str, Any] = {"role": "assistant", "content": "\n".join(texts).strip() or None}
-            if tcs:
-                assistant_msg["tool_calls"] = tcs
-            messages.append(assistant_msg)
-        else:
-            fn_resps = [p["functionResponse"] for p in parts if isinstance(p, dict) and "functionResponse" in p]
-            if fn_resps:
-                for idx_fr, fr in enumerate(fn_resps):
-                    messages.append({
-                        "role": "tool",
-                        "tool_call_id": fr.get("id") or f"call_{idx_msg - 1}_{idx_fr}",
-                        "content": json.dumps(fr.get("response") if fr.get("response") is not None else {}),
-                    })
-            else:
-                texts = [str(p.get("text") or "") for p in parts if isinstance(p, dict) and p.get("text")]
-                if texts:
-                    messages.append({"role": "user", "content": "\n".join(texts)})
-
-    oa_payload: dict[str, Any] = {"model": model, "messages": messages}
-    tool_decls = []
-    for t in payload.get("tools") or []:
-        for fd in (t.get("functionDeclarations") or []):
-            tool_decls.append({
-                "type": "function",
-                "function": {
-                    "name": fd.get("name"),
-                    "description": fd.get("description") or "",
-                    "parameters": lowercase_schema_types(fd.get("parameters") or {"type": "object", "properties": {}}),
-                },
-            })
-    fc_mode = ((payload.get("toolConfig") or {}).get("functionCallingConfig") or {}).get("mode")
-    if tool_decls and fc_mode != "NONE":
-        oa_payload["tools"] = tool_decls
-    return oa_payload
-
-
-def openai_response_to_gemini(data: dict) -> dict:
-    choices = data.get("choices") or []
-    if not choices:
-        return {"candidates": []}
-    msg = choices[0].get("message") or {}
-    parts: list[dict[str, Any]] = []
-    if msg.get("content"):
-        parts.append({"text": str(msg["content"])})
-    for tc in msg.get("tool_calls") or []:
-        fn = tc.get("function") or {}
-        raw_args = fn.get("arguments") or "{}"
-        try:
-            args = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
-        except ValueError:
-            args = {}
-        fc: dict[str, Any] = {"name": fn.get("name") or "", "args": args}
-        if tc.get("id"):
-            fc["id"] = tc["id"]
-        parts.append({"functionCall": fc})
-    return {"candidates": [{"content": {"parts": parts}}]}
-
-
 def _open_provider(req: urllib.request.Request, meter: _UsageMeter):
     try:
         return http_client.vendor_urlopen(http_client.AI, req)
     except urllib.error.HTTPError as exc:
         meter.refused = 400 <= exc.code < 500
         raise
+
+
+def _upstream_error(api: str, exc: urllib.error.HTTPError) -> HTTPException:
+    """Log what the provider said, and make the error to answer with, which does not repeat it."""
+    raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
+    try:
+        detail = json.loads(raw).get("error", {}).get("message") or raw
+    except (ValueError, AttributeError):
+        detail = raw
+    logger.warning("%s HTTP %s: %s", api, exc.code, detail[:240])
+    return HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})")
 
 
 def call_meta(api_key: str, model: str, payload: dict, public: bool = False) -> dict:
@@ -440,13 +361,7 @@ def call_meta(api_key: str, model: str, payload: dict, public: bool = False) -> 
             meter.finished = True
             return openai_response_to_gemini(data)
     except urllib.error.HTTPError as exc:
-        raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
-        try:
-            detail = json.loads(raw).get("error", {}).get("message") or raw
-        except (ValueError, AttributeError):
-            detail = raw
-        logger.warning("Meta AI API HTTP %s: %s", exc.code, detail[:240])
-        raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})") from exc
+        raise _upstream_error("Meta AI API", exc) from exc
     except Exception as exc:
         logger.warning("Meta AI API request failed", exc_info=True)
         raise HTTPException(status_code=502, detail="AI provider request failed") from exc
@@ -478,63 +393,59 @@ def _call_gemini_inner(api_key: str, model: str, payload: dict, public: bool) ->
             meter.finished = True
             return data
     except urllib.error.HTTPError as exc:
-        raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
-        try:
-            detail = json.loads(raw).get("error", {}).get("message") or raw
-        except (ValueError, AttributeError):
-            detail = raw
-        logger.warning("Gemini API HTTP %s: %s", exc.code, detail[:240])
-        raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})") from exc
+        raise _upstream_error("Gemini API", exc) from exc
     except Exception as exc:
         logger.warning("Gemini API request failed", exc_info=True)
         raise HTTPException(status_code=502, detail="AI provider request failed") from exc
 
 
-def _iter_sse_json(resp):  # noqa: C901, PLR0912
-    """Yield parsed JSON objects from an HTTP SSE response stream with strict size bounds."""
-    data_lines: list[str] = []
-    total_bytes = 0
+def _sse_raw_lines(resp):
     readline_fn = getattr(resp, "readline", None)
-    resp_iter = iter(()) if callable(readline_fn) else iter(resp)
+    if not callable(readline_fn):
+        yield from resp
+        return
+    while raw_line := readline_fn(_MAX_SSE_LINE_BYTES + 1):
+        yield raw_line
 
-    while True:
-        if callable(readline_fn):
-            raw_line = readline_fn(_MAX_SSE_LINE_BYTES + 1)
-            if not raw_line:
-                break
-        else:
-            try:
-                raw_line = next(resp_iter)
-            except StopIteration:
-                break
+
+def _sse_lines(resp):
+    """The stream's lines as text, refusing a line or a whole stream that is too long."""
+    total_bytes = 0
+    for raw_line in _sse_raw_lines(resp):
         if len(raw_line) > _MAX_SSE_LINE_BYTES:
             raise ValueError("AI provider stream line exceeded size limit")
         total_bytes += len(raw_line)
         if total_bytes > _MAX_SSE_TOTAL_BYTES:
             raise ValueError("AI provider stream exceeded total size limit")
-        line = (
+        yield (
             raw_line.decode("utf-8", errors="replace")
             if isinstance(raw_line, (bytes, bytearray))
             else str(raw_line)
         ).rstrip("\r\n")
+
+
+def _sse_event(data_lines: list[str]):
+    """Yield the object one event's data holds, if it holds one."""
+    joined = "\n".join(data_lines).strip()
+    if joined and joined != "[DONE]":
+        with suppress(ValueError):
+            yield json.loads(joined)
+
+
+def _iter_sse_json(resp):
+    """Yield parsed JSON objects from an HTTP SSE response stream with strict size bounds."""
+    data_lines: list[str] = []
+    for line in _sse_lines(resp):
         if not line:
-            if data_lines:
-                joined = "\n".join(data_lines).strip()
-                data_lines.clear()
-                if joined and joined != "[DONE]":
-                    with suppress(ValueError):
-                        yield json.loads(joined)
-            continue
-        if line.startswith("data:"):
+            event = list(data_lines)
+            data_lines.clear()
+            yield from _sse_event(event)
+        elif line.startswith("data:"):
             data_lines.append(line[5:].lstrip())
-    if data_lines:
-        joined = "\n".join(data_lines).strip()
-        if joined and joined != "[DONE]":
-            with suppress(ValueError):
-                yield json.loads(joined)
+    yield from _sse_event(data_lines)
 
 
-def _stream_meta(api_key: str, model: str, payload: dict, public: bool = False):  # noqa: C901, PLR0912
+def _stream_meta(api_key: str, model: str, payload: dict, public: bool = False):
     """Stream OpenAI-compatible Meta Muse chat completions, yielding text deltas and final Gemini-shaped response."""
     oa_payload = gemini_payload_to_openai(model, payload)
     oa_payload["stream"] = True
@@ -545,55 +456,20 @@ def _stream_meta(api_key: str, model: str, payload: dict, public: bool = False):
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
         method="POST",
     )
-    text_chunks: list[str] = []
-    tc_map: dict[int, dict[str, str]] = {}
+    reply = OpenAiStreamReply()
     try:
         with _metered_call(model, public) as meter, _open_provider(req, meter) as resp:
             for chunk in _iter_sse_json(resp):
                 meter.note_openai(chunk)
-                for choice in chunk.get("choices") or []:
-                    delta = choice.get("delta") or {}
-                    content = delta.get("content")
-                    if content:
-                        text_chunks.append(content)
-                        yield {"type": "text_delta", "text": content}
-                    for tc in delta.get("tool_calls") or []:
-                        idx = int(tc.get("index") or 0)
-                        entry = tc_map.setdefault(idx, {"id": "", "name": "", "arguments": ""})
-                        if tc.get("id"):
-                            entry["id"] = tc["id"]
-                        fn = tc.get("function") or {}
-                        if fn.get("name"):
-                            entry["name"] += fn["name"]
-                        if fn.get("arguments"):
-                            entry["arguments"] += fn["arguments"]
+                for text in reply.add(chunk):
+                    yield {"type": "text_delta", "text": text}
             meter.finished = True
     except urllib.error.HTTPError as exc:
-        raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
-        try:
-            detail = json.loads(raw).get("error", {}).get("message") or raw
-        except (ValueError, AttributeError):
-            detail = raw
-        logger.warning("Meta AI API stream HTTP %s: %s", exc.code, detail[:240])
-        raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})") from exc
+        raise _upstream_error("Meta AI API stream", exc) from exc
     except Exception as exc:
         logger.warning("Meta AI API stream request failed", exc_info=True)
         raise HTTPException(status_code=502, detail="AI provider request failed") from exc
-
-    parts: list[dict[str, Any]] = []
-    if text_chunks:
-        parts.append({"text": "".join(text_chunks)})
-    for idx in sorted(tc_map):
-        tc = tc_map[idx]
-        try:
-            args = json.loads(tc["arguments"] or "{}")
-        except ValueError:
-            args = {}
-        fc: dict[str, Any] = {"name": tc["name"], "args": args}
-        if tc["id"]:
-            fc["id"] = tc["id"]
-        parts.append({"functionCall": fc})
-    yield {"type": "response", "data": {"candidates": [{"content": {"parts": parts}}]}}
+    yield reply.response()
 
 
 def stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True, public: bool = False):
@@ -602,7 +478,7 @@ def stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_bu
         yield from _stream_gemini_or_meta_inner(api_key, model, payload, public)
 
 
-def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict, public: bool):  # noqa: C901
+def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict, public: bool):
     if is_muse_model(model):
         yield from _stream_meta(api_key, model, payload, public)
         return
@@ -614,41 +490,20 @@ def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict, public
         headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         method="POST",
     )
-    parts_acc: list[dict[str, Any]] = []
-    text_buf: list[str] = []
+    reply = GeminiStreamReply()
     try:
         with _metered_call(model, public) as meter, _open_provider(req, meter) as resp:
             for chunk in _iter_sse_json(resp):
                 meter.note_gemini(chunk)
-                cands = chunk.get("candidates") or []
-                if not cands:
-                    continue
-                for p in (cands[0].get("content") or {}).get("parts") or []:
-                    if not isinstance(p, dict):
-                        continue
-                    if "functionCall" in p:
-                        parts_acc.append(p)
-                    elif p.get("text") and not p.get("thought"):
-                        text_buf.append(p["text"])
-                        yield {"type": "text_delta", "text": p["text"]}
+                for text in reply.add(chunk):
+                    yield {"type": "text_delta", "text": text}
             meter.finished = True
     except urllib.error.HTTPError as exc:
-        raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
-        try:
-            detail = json.loads(raw).get("error", {}).get("message") or raw
-        except (ValueError, AttributeError):
-            detail = raw
-        logger.warning("Gemini API stream HTTP %s: %s", exc.code, detail[:240])
-        raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})") from exc
+        raise _upstream_error("Gemini API stream", exc) from exc
     except Exception as exc:
         logger.warning("Gemini API stream request failed", exc_info=True)
         raise HTTPException(status_code=502, detail="AI provider request failed") from exc
-
-    final_parts: list[dict[str, Any]] = []
-    if text_buf:
-        final_parts.append({"text": "".join(text_buf)})
-    final_parts.extend(parts_acc)
-    yield {"type": "response", "data": {"candidates": [{"content": {"parts": final_parts}}]}}
+    yield reply.response()
 
 
 __all__ = [

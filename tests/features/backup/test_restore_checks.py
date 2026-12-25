@@ -94,10 +94,10 @@ def test_an_archive_that_would_lock_everyone_out_is_refused(admin_client, refuse
     "MAX_IMPORT_UPLOAD_BYTES", "MAX_IMPORT_DECOMPRESSED_BYTES", "MAX_IMPORT_MANIFEST_BYTES", "MAX_IMPORT_TABLE_JSON_BYTES",
 ])
 def test_an_archive_over_a_size_limit_is_refused(admin_client, refused, monkeypatch, limit):
-    from app.backup import archive
+    from app.backup import zip_reading
 
     data = download_archive(admin_client)
-    monkeypatch.setattr(archive, limit, 100)
+    monkeypatch.setattr(zip_reading, limit, 100)
     refused(data, 413, "exceeds maximum")
 
 

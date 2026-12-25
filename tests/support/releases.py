@@ -57,7 +57,7 @@ _COLUMNS = """
 
 def tables() -> list[str]:
     """Every table that belongs in a backup, except the record of the migrations."""
-    from app.backup.archive import get_export_tables
+    from app.backup import get_export_tables
 
     return [name for name, _, _, _ in get_export_tables() if name != "schema_migrations"]
 
@@ -172,12 +172,12 @@ def _dump() -> str:
 def save(folder: Path) -> None:
     """Write what is kept of a release: the database, an encrypted backup and its migrations."""
     from app import tenancy
-    from app.backup import archive, encrypted
+    from app.backup import build_backup_zip, encrypted
 
     folder.mkdir(parents=True, exist_ok=True)
     (folder / releases.DATABASE).write_bytes(gzip.compress(_dump().encode("utf-8"), mtime=0))
     with tenancy.tenant_context(SLUG, SCHEMA):
-        readable = archive.build_backup_zip(include_users=True, exported_by="admin")
+        readable = build_backup_zip(include_users=True, exported_by="admin")
     sealed = encrypted.encrypt_file(readable, ARCHIVE_PASSWORD)
     shutil.copyfile(sealed, folder / releases.BACKUP)
     os.unlink(readable)
@@ -196,9 +196,9 @@ def load_database(folder: Path) -> None:
 
 def restore_backup(folder: Path, tmp_path: Path) -> dict:
     """Restore the saved backup into the current city, as an administrator would."""
-    from app.backup import archive, encrypted
+    from app.backup import encrypted, restore
 
     sealed = Path(shutil.copy(folder / releases.BACKUP, tmp_path))
     assert encrypted.is_encrypted(str(sealed)), "The backup is no longer recognized as encrypted"
     readable = encrypted.decrypt_file(str(sealed), ARCHIVE_PASSWORD)
-    return archive._restore_archive_sync(readable, {"username": "admin", "role": "admin"})
+    return restore.restore_archive(readable, {"username": "admin", "role": "admin"})

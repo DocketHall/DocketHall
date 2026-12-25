@@ -18,11 +18,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { useToast } from '../../core/toast.jsx';
-import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
+import ModuleRow from './ModuleRow.jsx';
+import ModulePresets from './ModulePresets.jsx';
 
 export default function ModulesPage({ onModulesChanged }) {
   const [modules, setModules] = useState([]);
@@ -151,36 +151,7 @@ export default function ModulesPage({ onModulesChanged }) {
       )}
 
       {presets.length > 0 && (
-        <div className="card">
-          <h2>Quick Complexity Presets</h2>
-          <p className="muted gap-below flush-top">
-            Start simple and grow over time. Applying a preset configures modules and sub-features in one click without deleting any existing data.
-          </p>
-          <div className="card-grid">
-            {presets.map(p => (
-              <div
-                key={p.id}
-                className="panel box-pad stack-md"
-              >
-                <div>
-                  <h3 className="plain-heading">{p.label}</h3>
-                  <div className="muted small-text">{p.description}</div>
-                  <div className="muted small-text gap-above">
-                    {p.enabled_modules.length} modules active
-                  </div>
-                </div>
-                <BusyButton
-                  type="button"
-                  className="btn sm primary card-actions"
-                  busy={!!busyPreset}
-                  onClick={() => handleApplyPreset(p)}
-                >
-                  {busyPreset === p.id ? 'Applying…' : `Apply ${p.label}`}
-                </BusyButton>
-              </div>
-            ))}
-          </div>
-        </div>
+        <ModulePresets presets={presets} busyPreset={busyPreset} handleApplyPreset={handleApplyPreset} />
       )}
 
       <div className="card">
@@ -200,88 +171,17 @@ export default function ModulesPage({ onModulesChanged }) {
             </tr>
           </thead>
           <tbody>
-            {modules.map(m => {
-              const feats = Array.isArray(m.features) ? m.features : [];
-              const onCount = feats.filter(f => f.enabled).length;
-              const isOpen = !!expanded[m.id];
-              return (
-                <React.Fragment key={m.id}>
-                  <tr>
-                    <td data-label="Module">
-                      <div className="icon-row">
-                        <ServiceIcon id={m.id} size={18} badge />
-                        <div>
-                          <strong>{m.name}</strong>
-                          <div className="muted small-text">{m.id}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td data-label="Description">{m.description}</td>
-                    <td data-label="Sub-Features">
-                      {feats.length > 0 ? (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          aria-expanded={isOpen}
-                          aria-label={`${isOpen ? 'Hide' : 'Configure'} (${onCount}/${feats.length}): ${m.name} capabilities, ${onCount} of ${feats.length} on`}
-                          onClick={() => setExpanded(prev => ({ ...prev, [m.id]: !prev[m.id] }))}
-                        >
-                          {isOpen ? 'Hide' : 'Configure'} ({onCount}/{feats.length})
-                        </button>
-                      ) : (
-                        <span className="muted small-text">Standard</span>
-                      )}
-                    </td>
-                    <td data-label="Status">
-                      <span className={`badge ${m.enabled ? 'active' : 'disabled'}`}>
-                        {m.enabled ? 'Enabled' : 'Disabled'}
-                      </span>
-                    </td>
-                    <td data-label="Action">
-                      <BusyButton
-                        type="button"
-                        className={`btn sm${m.enabled ? ' danger' : ' primary'}`}
-                        aria-label={`${m.enabled ? 'Disable' : 'Enable'} ${m.name}`}
-                        busy={busyIds.has(m.id)}
-                        onClick={() => handleToggle(m)}
-                      >
-                        {m.enabled ? 'Disable' : 'Enable'}
-                      </BusyButton>
-                    </td>
-                  </tr>
-                  {isOpen && feats.length > 0 && (
-                    <tr>
-                      <td colSpan={5} className="surface">
-                        <div className="strong small-text gap-below">
-                          {m.name} Capabilities {!m.enabled && <span className="muted">(module currently disabled)</span>}
-                        </div>
-                        <div className="card-grid">
-                          {feats.map(f => (
-                            <label
-                              key={f.key}
-                              className="check-option align-top panel box-pad"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={!!f.enabled}
-                                disabled={busyIds.has(`${m.id}:${f.key}`)}
-                                onChange={() => handleFeatureToggle(m, f)}
-                              />
-                              <div>
-                                <div className="strong small-text">{f.label}</div>
-                                {f.description && (
-                                  <div className="muted small-text">{f.description}</div>
-                                )}
-                              </div>
-                            </label>
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              );
-            })}
+            {modules.map(m => (
+              <ModuleRow
+                key={m.id}
+                m={m}
+                isOpen={!!expanded[m.id]}
+                busyIds={busyIds}
+                onToggleExpanded={() => setExpanded(prev => ({ ...prev, [m.id]: !prev[m.id] }))}
+                handleToggle={handleToggle}
+                handleFeatureToggle={handleFeatureToggle}
+              />
+            ))}
           </tbody>
         </table>
         </div>

@@ -138,7 +138,7 @@ describe('PDF accessibility audit, requests and settings', () => {
     routes.push(['PATCH', '/remediation-requests/5', () => jsonResponse({})]);
     render(<PdfAccessibilityPage canManageSettings />);
     fireEvent.click(await screen.findByRole('tab', { name: /Accessibility Requests/ }));
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Start' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Start request/ }))[0]);
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(bodyOf('PATCH', '/5')).toEqual({ status: 'in_progress' });
     const links = screen.getAllByRole('link', { name: /Open the document/ });
@@ -762,22 +762,23 @@ describe('PDF accessibility staff actions', () => {
 
   describe('requests from residents', () => {
     const LIST = '/api/pdf/remediation-requests';
-    const ask = (over) => ({ id: 5, document_title: 'Budget', document_url: '', requester_name: 'Pat Reed', requester_email: 'pat@home.example', requester_phone: '', notes: 'Large print please', status: 'open', resolution_note: '', sla_target_days: 5, due_at: '2026-04-09T12:00:00+00:00', ...over });
+    const ask = (over) => ({ id: 5, document_title: 'Budget', document_url: '', requester_name: 'Pat Reed', requester_email: 'pat@home.example', requester_phone: '', notes: 'Large print please', status: 'open', resolution_note: '', sla_target_days: 5, due_at: '2026-04-10T04:59:00+00:00', due_date: '2026-04-09', ...over });
     const openRequests = (more) => openPage(more, '/app/pdf-accessibility/requests');
 
     it('shows who asked, when it is due and whether a reply is possible', async () => {
       await openRequests({ [`GET ${LIST}`]: { items: [ask(), ask({ id: 6, requester_name: '', requester_email: '', status: 'fulfilled' })] } });
-      expect(screen.getByText(/^Pat Reed/)).toHaveTextContent('Pat Reed (pat@home.example) · Answer within 5 business days · Due 2026-04-09');
+      expect(screen.getByText(/^Pat Reed/)).toHaveTextContent('Pat Reed (pat@home.example) · Answer within 5 business days · Due Apr 9, 2026');
       expect(screen.getByText(/^Anonymous/)).toHaveTextContent('No way to reply');
       expect(screen.getAllByText('Large print please')).toHaveLength(2);
-      expect(screen.getAllByRole('button', { name: 'Mark Fulfilled' })).toHaveLength(1);
-      expect(screen.getAllByRole('button', { name: 'Decline' })).toHaveLength(1);
+      // Request 6 is done, so only request 5 offers actions, and each button says which request it is.
+      expect(screen.getAllByRole('button', { name: /^(Start|Mark Fulfilled|Decline) request/ }).map((b) => b.textContent))
+        .toEqual(['Start request 5', 'Mark Fulfilled request 5', 'Decline request 5']);
     });
 
     it('sends the answer with the note, and keeps the note when refused', async () => {
       await openRequests({ [`GET ${LIST}`]: { items: [ask()] }, [`PATCH ${LIST}/5`]: refuse('Try later', 500) });
       type('Resolution note for request 5', 'Mailed a copy');
-      press('Mark Fulfilled');
+      press('Mark Fulfilled request 5');
       await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
       expect(screen.getByLabelText('Resolution note for request 5')).toHaveValue('Mailed a copy');
       expect(sent('PATCH', `${LIST}/5`)).toEqual({ status: 'fulfilled', resolution_note: 'Mailed a copy' });
@@ -786,11 +787,11 @@ describe('PDF accessibility staff actions', () => {
         return jsonResponse({ result_emailed: true });
       };
       window.confirm.mockReturnValueOnce(false);
-      press('Decline');
+      press('Decline request 5');
       await settle();
       expect(window.confirm).toHaveBeenLastCalledWith(expect.stringMatching(/"Budget".*goes to pat@home.example now/));
       expect(requests('PATCH', `${LIST}/5`)).toHaveLength(1);
-      press('Decline');
+      press('Decline request 5');
       expect(await screen.findByText('Declined')).toBeInTheDocument();
       expect(screen.getByText('Request #5 is now: Declined. An email was sent to pat@home.example.')).toBeInTheDocument();
       expect(screen.getByLabelText('Resolution note for request 5')).toHaveValue('Mailed a copy (edited by Lee)');
@@ -801,7 +802,7 @@ describe('PDF accessibility staff actions', () => {
 
     it('says beforehand and afterwards when nobody is emailed', async () => {
       await openRequests({ [`GET ${LIST}`]: { items: [ask({ requester_email: '', requester_phone: '555-0100' })] }, [`PATCH ${LIST}/5`]: { result_emailed: false } });
-      press('Mark Fulfilled');
+      press('Mark Fulfilled request 5');
       expect(await screen.findByText('Request #5 is now: Fulfilled. No email was sent.')).toBeInTheDocument();
       expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('No email will be sent, because the person gave no email address. Call 555-0100.'));
       await settle();
@@ -846,6 +847,9 @@ describe('PDF accessibility staff actions', () => {
       type('Contact phone', '555-0100');
       type('Contact email', 'access@oakridge.example');
       type(/^When older documents/, 'End of 2027');
+      expect(screen.getByLabelText('Compliance date')).toHaveAccessibleDescription(
+        /^April 26, 2027 is used unless you change it\. April 26, 2028 may apply/,
+      );
       type(/^Compliance date/, '2027-04-26');
       press('Save Policy Settings');
       expect(await screen.findByRole('alert')).toHaveTextContent('must be a date');

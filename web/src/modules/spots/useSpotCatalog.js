@@ -1,0 +1,94 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { periodToShow } from './periodToShow.js';
+import { publicJson } from '../../public/publicJson.js';
+import { PERIODS_URL, isUnpaid, layoutUrl, orderUrl, readStored, store } from './spotReservationApi.js';
+
+/** What is on sale, and which season or show and map are chosen. */
+export function useSpotPeriods(linkName) {
+  const [periods, setPeriods] = useState(null); // null until read
+  const [periodsError, setPeriodsError] = useState('');
+  const [periodId, setPeriodId] = useState('');
+  const [mapId, setMapId] = useState('');
+
+  const loadPeriods = useCallback(() => {
+    setPeriodsError('');
+    publicJson(PERIODS_URL)
+      .then((d) => {
+        const list = (d?.periods || []).filter((p) => !linkName || p.link_name === linkName);
+        setPeriods(list);
+        const first = periodToShow(list);
+        if (first) {
+          setPeriodId(String(first.id));
+          setMapId(String(first.maps[0].id));
+        }
+      })
+      .catch((err) => setPeriodsError(err.message));
+  }, [linkName]);
+
+  return { periods, periodsError, periodId, setPeriodId, mapId, setMapId, loadPeriods };
+}
+
+/** On opening, and after each payment check, reads what is on sale and takes up a reservation left unfinished. */
+export function useStoredOrder({ paymentChecks, loadPeriods, showOrder, setProblem, setNotice }) {
+  useEffect(() => {
+    loadPeriods();
+    const number = readStored();
+    if (number) {
+      publicJson(orderUrl(number))
+        .then((o) => {
+          if (isUnpaid(o)) showOrder(o);
+          else {
+            store('');
+            if (o.status === 'confirmed') setNotice(`Your reservation ${o.order_number} is confirmed.`);
+          }
+        })
+        .catch((err) => {
+          if (err.status === 404) store('');
+          else setProblem(`Your reservation could not be looked up: ${err.message}`);
+        });
+    }
+  }, [paymentChecks, loadPeriods, showOrder, setProblem, setNotice]);
+}
+
+/** The chosen map with what is open on it now. */
+export function useSpotLayout(periodId, mapId, setPicked) {
+  const [layout, setLayout] = useState(null);
+  const [layoutError, setLayoutError] = useState('');
+  const layoutSeq = useRef(0);
+
+  const loadLayout = useCallback(() => {
+    if (!periodId || !mapId) return;
+    const mine = ++layoutSeq.current;
+    setLayoutError('');
+    publicJson(layoutUrl(periodId, mapId))
+      .then((found) => {
+        if (mine !== layoutSeq.current) return;
+        setLayout(found);
+        // A spot that somebody else took cannot stay selected.
+        const gone = new Set(found.groups.flatMap((g) => g.spots).filter((s) => s.state !== 'open').map((s) => s.id));
+        setPicked((prev) => ([...prev.keys()].some((id) => gone.has(id)) ? new Map([...prev].filter(([id]) => !gone.has(id))) : prev));
+      })
+      .catch((err) => { if (mine === layoutSeq.current) setLayoutError(err.message); });
+  }, [periodId, mapId, setPicked]);
+
+  useEffect(() => { setLayout(null); loadLayout(); }, [loadLayout]);
+
+  return { layout, layoutError, loadLayout };
+}

@@ -15,20 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
-import { categoryBadgeClass, api, toTimeInputValue } from '../../core/api.js';
+import React, { useState } from 'react';
+import { api } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { isAgendaFinalized } from './BacklogPage.jsx';
 import AgendaItemsTab from './AgendaItemsTab.jsx';
 import ImportAgendaDialog from './ImportAgendaDialog.jsx';
-import LoadError from '../../core/LoadError.jsx';
-import { useRecordEdits } from '../../core/recordForm.js';
 import { announce } from '../../core/announce.js';
-import { usePageTitle } from '../../core/pageTitle.js';
-import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
-import { agendaReturn } from './agendaReturn.js';
 import { usePdfUpload } from '../../core/usePdfUpload.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
 import AgendaCommentsPanel from './detail/AgendaCommentsPanel.jsx';
@@ -40,6 +35,10 @@ import MeetingStage from './detail/MeetingStage.jsx';
 import PacketStage from './detail/PacketStage.jsx';
 import WorkflowTabs from './detail/WorkflowTabs.jsx';
 import useAgendaDetail from './detail/useAgendaDetail.js';
+import AgendaLoading from './detail/AgendaLoading.jsx';
+import useAgendaPageFocus from './detail/useAgendaPageFocus.js';
+import useMeetingDetails from './detail/useMeetingDetails.js';
+import { meetingChoices } from './detail/meetingChoices.js';
 
 /** Remounted per agenda, so a late response or unsaved edit never carries over to another one. */
 export default function AgendaDetailPage(props) {
@@ -54,50 +53,17 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
   } = useAgendaDetail(agendaId, onBadge);
   const [busy, setBusy] = useState(false);
 
-  const { values: details, changed, setValues: setDetails, markSaved } = useRecordEdits(agendaId, {
-    body: agenda?.body || '',
-    meeting_date: agenda?.meeting_date || '',
-    meeting_time: toTimeInputValue(agenda?.meeting_time),
-    media_url: agenda?.media_url || '',
-    media_type: agenda?.media_type || '',
-    media_transcript: agenda?.media_transcript || '',
-    media_captions_confirmed: Boolean(agenda?.media_captions_confirmed),
-  }, { within: `/app/agendas/${agendaId}` });
-  const [saveMsg, setSaveMsg] = useState(/** @type {import('./types.js').FormMessage} */ ({ text: '', isError: false, error: null }));
-  const changeCaptions = async (options, done) => {
-    setSaveMsg({ text: '', isError: false });
-    try {
-      setAgenda(await api(`/api/agendas/${agendaId}/captions`, options));
-      announce(done);
-      setSaveMsg({ text: `${done}.`, isError: false });
-    } catch (err) {
-      setSaveMsg({ text: err.message, isError: true, error: err });
-    }
-  };
-  const headingRef = useViewFocus(agendaId, { ready: Boolean(agenda), focusOnMount: true });
-  const stageName = { edit: 'Build and Items', contents: 'Packet and Publish', live: 'Live Clerk Console', minutes: 'Minutes' }[tab] || 'Build and Items';
-  usePageTitle(agenda ? `${stageName}: ${agenda.title}` : '');
-  // Leaving for the list (button or browser Back) returns focus to this agenda's row.
-  useEffect(() => () => {
-    // The app routes by path (/app/agendas); the URL has already changed when this runs.
-    if (/^\/app\/agendas(\/(agendas|queue|create))?\/?$/.test(window.location.pathname)) agendaReturn.id = agendaId;
-  }, [agendaId]);
+  const {
+    details, changed, setDetails, markSaved, saveMsg, setSaveMsg, changeCaptions,
+  } = useMeetingDetails(agendaId, agenda, setAgenda);
+  const headingRef = useAgendaPageFocus(agendaId, agenda, tab);
   const [importOpen, setImportOpen] = useState(false);
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const { uploadFile, overrideDialog } = usePdfUpload(me);
 
   if (!agenda) {
-    return (
-      <section id="section-agendas">
-        {loadErr ? (
-          <>
-            <button type="button" className="btn sm gap-below" onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
-            <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} />
-          </>
-        ) : <div className="muted" role="status">Loading agenda…</div>}
-      </section>
-    );
+    return <AgendaLoading loadErr={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} onNavigate={onNavigate} />;
   }
 
   /** Run one action at a time, so a double click never creates things twice. */
@@ -146,15 +112,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
     onNavigate(`#agendas/${agenda.id}${suffix}`);
   };
 
-  const unreadableTime = agenda.meeting_time && !toTimeInputValue(agenda.meeting_time) ? agenda.meeting_time : '';
-  const bodyOpts = [...configuredBodies];
-  if (agenda.body && !bodyOpts.includes(agenda.body)) bodyOpts.unshift(agenda.body);
-
-  const catNames = configuredCategories.map(c => c.name);
-  if (agenda.status && !catNames.includes(agenda.status)) catNames.unshift(agenda.status);
-
-  const showFinalized = Boolean(agenda.finalized_at && categoryBadgeClass(agenda.status, configuredCategories) === 'badge active');
-  const logs = Array.isArray(agenda.activity_log) ? agenda.activity_log : [];
+  const { unreadableTime, bodyOpts, catNames, showFinalized, logs } = meetingChoices(agenda, configuredBodies, configuredCategories);
 
   return (
     <section id="section-agendas">

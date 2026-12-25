@@ -25,7 +25,7 @@ from contextlib import contextmanager, nullcontext
 from unittest.mock import MagicMock, patch
 
 from app import db, my_account
-from app.sign_in import routes as auth_routes
+from app.sign_in import registration
 from fastapi import HTTPException
 
 from tests.support.paths import REPO
@@ -318,7 +318,6 @@ class UsersTests(unittest.TestCase):
 
     def test_unique_violation_maps_to_409_in_auth_users_and_profile(self):
         from app import my_account, users
-        from app.sign_in import routes as auth_routes
         from fastapi import HTTPException, Response
         from psycopg.errors import UniqueViolation
 
@@ -358,8 +357,8 @@ class UsersTests(unittest.TestCase):
 
         with patch.object(db.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))):
             with self.assertRaises(HTTPException) as ctx:
-                auth_routes.register(
-                    auth_routes.RegisterIn(first_name="Pat", username="alice", password="StrongPass!2026", email="dup@example.com"),
+                registration.register(
+                    registration.RegisterIn(first_name="Pat", username="alice", password="StrongPass!2026", email="dup@example.com"),
                     Response(),
                 )
             self.assertEqual(ctx.exception.status_code, 409)
@@ -367,8 +366,8 @@ class UsersTests(unittest.TestCase):
 
         with patch.object(db.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(uname_exc))):
             with self.assertRaises(HTTPException) as ctx:
-                auth_routes.register(
-                    auth_routes.RegisterIn(first_name="Pat", username="alice", password="StrongPass!2026", email="ok@example.com"),
+                registration.register(
+                    registration.RegisterIn(first_name="Pat", username="alice", password="StrongPass!2026", email="ok@example.com"),
                     Response(),
                 )
             self.assertEqual(ctx.exception.status_code, 409)
@@ -415,11 +414,11 @@ class UsersTests(unittest.TestCase):
         resp = MagicMock()
 
         with (
-            patch.object(auth_routes, "require_not_demo_mode"),
-            patch.object(auth_routes, "platform_support_creds", return_value=("PlatformOps", "pw")),
+            patch.object(registration, "require_not_demo_mode"),
+            patch.object(registration, "platform_support_creds", return_value=("PlatformOps", "pw")),
             self.assertRaises(HTTPException) as ctx_ps,
         ):
-            auth_routes.register(auth_routes.RegisterIn(first_name="Pat", username="platformops", password="Password123!"), resp)
+            registration.register(registration.RegisterIn(first_name="Pat", username="platformops", password="Password123!"), resp)
         self.assertEqual(ctx_ps.exception.status_code, 409)
 
         conn_dup = _FakeConn_2([[(1,)]])
@@ -430,10 +429,10 @@ class UsersTests(unittest.TestCase):
 
         fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
         with (
-            patch.object(auth_routes, "require_not_demo_mode"),
-            patch.object(auth_routes, "platform_support_creds", return_value=("", "")),
-            patch.object(auth_routes, "pool", fake_pool),
+            patch.object(registration, "require_not_demo_mode"),
+            patch.object(registration, "platform_support_creds", return_value=("", "")),
+            patch.object(registration, "pool", fake_pool),
             self.assertRaises(HTTPException) as ctx_dup,
         ):
-            auth_routes.register(auth_routes.RegisterIn(first_name="Pat", username="Admin", password="Password123!"), resp)
+            registration.register(registration.RegisterIn(first_name="Pat", username="Admin", password="Password123!"), resp)
         self.assertEqual(ctx_dup.exception.status_code, 409)

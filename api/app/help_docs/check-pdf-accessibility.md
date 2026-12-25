@@ -21,7 +21,7 @@ Staff who manage notices, city code or records see **Check a File**.
 ## Before you start
 
 - Keep the original files, such as the word-processor document. Fixing the original is usually best.
-- Ask your city attorney which rules and dates apply to you.
+- Ask your city attorney which rules and dates apply to you. DocketHall uses April 26, 2027 as the compliance date until you change it on the **Policy & SLA** tab. April 26, 2028 may apply to your city.
 
 ## Steps
 
@@ -70,7 +70,7 @@ An exemption needs the document's date, every condition and a reason. The docume
 ### Other tasks
 
 1. To check a new file before you post it, use the **Check a File** tab.
-2. Answer residents on the **Accessibility Requests** tab: **Start**, then **Mark Fulfilled** or **Decline**. The last two send an email with your resolution note, if the person gave an email address. The page tells you whether an email was sent.
+2. Answer residents on the **Accessibility Requests** tab: **Start**, then **Mark Fulfilled** or **Decline**. Each request shows the day it is due, in the city's time zone. The last two send an email with your resolution note, if the person gave an email address. The page tells you whether an email was sent. The email does not attach a file, so send the accessible copy yourself or say in the note where to find it. New requests appear on this tab and under the notification bell. No email goes to staff.
 3. On the **Policy & SLA** tab, set whether files that fail the checks can be published, and how many business days you allow for a request. Weekends and federal holidays do not count.
 
 ### Show the accessibility test results

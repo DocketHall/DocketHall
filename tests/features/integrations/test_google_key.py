@@ -43,7 +43,7 @@ def _answers(monkeypatch, status, body=None):
             raise urllib.error.URLError("no network")
         raise urllib.error.HTTPError(request.full_url, status, "no", {}, io.BytesIO(json.dumps(body or {}).encode()))
 
-    monkeypatch.setattr("app.integrations.urllib.request.urlopen", urlopen)
+    monkeypatch.setattr("app.integrations.google_cloud.urllib.request.urlopen", urlopen)
     return asked
 
 

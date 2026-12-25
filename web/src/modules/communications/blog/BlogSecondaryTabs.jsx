@@ -28,6 +28,7 @@ import RichTextEditor from '../../../core/RichTextEditor.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import RowActions from '../../../core/RowActions.jsx';
+import BlogCategoryList from './BlogCategoryList.jsx';
 
 export function BlogCategoriesTab({
   categories, editCatId, catForm, setCatForm,
@@ -188,67 +189,14 @@ export function BlogCategoriesTab({
             </div>
           </CreatePanel>
 
-          <div className="card">
-            <h2>Blog Categories ({categories.length})</h2>
-            <div role="region" tabIndex={0} aria-label="Blog Categories" className="scroll-x">
-            <DataTable aria-label="Blog Categories">
-              <thead>
-                <tr>
-                  <th scope="col">Name &amp; Description</th>
-                  <th scope="col">Comments</th>
-                  <th scope="col">RSS Policy</th>
-                  <th scope="col">Posts</th>
-                  <th scope="col">Visibility</th>
-                  <th scope="col" className="col-actions">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {categories.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <strong>{c.name}</strong>
-                      {c.description && <div className="muted small-text">{c.description}</div>}
-                    </td>
-                    <td><span className="badge neutral">{POLICY_LABELS[c.comment_policy] || c.comment_policy}</span></td>
-                    <td><span className="badge neutral">{POLICY_LABELS[c.rss_policy] || c.rss_policy}</span></td>
-                    <td className="muted">{c.published_count} published / {c.post_count} total</td>
-                    <td>
-                      <span className={`badge ${c.is_public ? 'active' : 'disabled'}`}>
-                        {c.is_public ? 'Public' : 'Hidden'}
-                      </span>
-                    </td>
-                    <td>
-                      <RowActions label={`More actions for category ${c.name}`}>
-                        <button type="button" className="btn sm" aria-label={`Edit category ${c.name}`} onClick={() => startEditCategory(c)}>Edit</button>
-                        <a
-                          href={`/api/blog/rss.xml?category=${encodeURIComponent(c.slug)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn sm"
-                          aria-label={`RSS feed for ${c.name} (opens in new tab)`}
-                        >
-                          RSS
-                        <span className="sr-only"> (opens in new tab)</span></a>
-                        <button
-                          type="button"
-                          className="btn sm danger"
-                          aria-label={`Delete category ${c.name}`}
-                          onClick={async () => {
-                            if (!(await confirmAction(`Delete category "${c.name}" and all of its posts and comments?`))) return;
-                            await api(`/api/blog/categories/${c.id}`, { method: 'DELETE' });
-                            await Promise.all([loadCategories(), loadPosts(), loadComments()]);
-                          }}
-                        >
-                          Delete
-                        </button>
-                      </RowActions>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-            </div>
-          </div>
+          <BlogCategoryList
+            categories={categories}
+            POLICY_LABELS={POLICY_LABELS}
+            startEditCategory={startEditCategory}
+            loadCategories={loadCategories}
+            loadPosts={loadPosts}
+            loadComments={loadComments}
+          />
         </>
   );
 }

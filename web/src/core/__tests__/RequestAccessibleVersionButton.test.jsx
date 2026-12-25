@@ -74,6 +74,13 @@ describe('what a request must say', () => {
     expect(sent()[0]).toMatchObject({ requester_name: '', requester_phone: '555-0100' });
   });
 
+  it('says on the email and phone fields that one of them is needed', () => {
+    show({});
+    for (const name of ['Email', 'Phone']) {
+      expect(screen.getByLabelText(name)).toHaveAccessibleDescription(/Give an email address or a phone number/);
+    }
+  });
+
   it('starts with the details of the person who is signed in', () => {
     show({ me: ME });
     expect(screen.getByLabelText('Your name (optional)')).toHaveValue('Pat Doe');

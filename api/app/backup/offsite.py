@@ -35,18 +35,34 @@ from ..db import pool
 from ..storage import BotoS3StorageClient, document_bucket, document_storage, remove_storage_objects, TenantStorage
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 from .s3_endpoint import resolve_s3_endpoint_target
-from .archive import (
-    _DEFAULT_BACKUP_POLICY,
-    _SLUG_RE,
-    build_backup_zip,
-    record_backup_warning,
-    restore_problems,
-)
+from .export import build_backup_zip, record_backup_warning, restore_problems
 from . import encrypted
 from ..rows import Conn
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+_SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+_DEFAULT_BACKUP_POLICY = {
+    "enabled": False,
+    "schedule_frequency": "daily",
+    "target_type": "local_s3",
+    "s3_endpoint": "",
+    "s3_bucket": "",
+    "s3_prefix": "backups/",
+    "s3_access_key": "",
+    "s3_secure": True,
+    "encrypt_archives": False,
+    "retain_backups_count": 30,
+    "retention_enabled": False,
+    "retention_complaints_years": 0,
+    "retention_foia_years": 0,
+    "retention_audit_years": 0,
+    "last_offsite_backup_at": None,
+    "last_offsite_key": "",
+    "last_retention_run_at": None,
+}
 
 
 def load_backup_policy(conn: Conn) -> tuple[dict, str]:
@@ -312,38 +328,82 @@ _SCHEDULED_BACKUP_RE = re.compile(r"dockethall_backup_\d{8}_\d{6}\.zip(\.enc)?")
 _SHORTEST_ARCHIVE_PASSWORD = 12
 
 
-def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = False) -> dict:  # noqa: C901, PLR0912, PLR0915
-    if is_demo_mode():
-        return {"ran": False, "reason": "demo_mode"}
-    with pool.connection() as conn:
-        cfg, secret = load_backup_policy(conn)
-    if not force and not cfg.get("enabled"):
-        return {"ran": False, "reason": "disabled"}
-    if not force and cfg.get("last_offsite_backup_at"):
-        try:
-            last_dt = datetime.fromisoformat(cfg["last_offsite_backup_at"])
-            min_gap = timedelta(days=6, hours=23) if cfg.get("schedule_frequency") == "weekly" else timedelta(hours=23)
-            if datetime.now(UTC) - last_dt < min_gap:
-                return {"ran": False, "reason": "not_due"}
-        except Exception:
-            logger.warning("Demo seed step failed", exc_info=True)
+def _ran_recently(cfg: dict) -> bool:
+    if not cfg.get("last_offsite_backup_at"):
+        return False
+    try:
+        last_dt = datetime.fromisoformat(cfg["last_offsite_backup_at"])
+        min_gap = timedelta(days=6, hours=23) if cfg.get("schedule_frequency") == "weekly" else timedelta(hours=23)
+        return datetime.now(UTC) - last_dt < min_gap
+    except Exception:
+        logger.warning("Demo seed step failed", exc_info=True)
+    return False
 
-    if (cfg.get("target_type") or "s3_compatible") == "s3_compatible" and (
+
+def _lacks_s3_settings(cfg: dict, secret: str) -> bool:
+    return (cfg.get("target_type") or "s3_compatible") == "s3_compatible" and (
         not (cfg.get("s3_bucket") or "").strip() or not (cfg.get("s3_access_key") or "").strip() or not (secret or "").strip()
-    ):
-        err_msg = "Offsite backup is not configured (missing S3 bucket or credentials)."
-        _record_offsite_error(actor_username=actor_username, error_msg=err_msg)
-        raise HTTPException(status_code=400, detail=err_msg)
+    )
 
-    archive_password = ""
-    if cfg.get("encrypt_archives"):
-        archive_password = decrypt_secret(cfg.get("archive_password"))
-        if not archive_password:
-            # A restore leaves passwords out. Uploading a readable archive instead would go unnoticed.
-            err_msg = "Offsite backups are set to be encrypted, but no archive password is saved. Enter it again."
-            _record_offsite_error(actor_username=actor_username, error_msg=err_msg)
-            raise HTTPException(status_code=400, detail=err_msg)
 
+def _refuse_offsite_backup(actor_username: str, err_msg: str) -> None:
+    _record_offsite_error(actor_username=actor_username, error_msg=err_msg)
+    raise HTTPException(status_code=400, detail=err_msg)
+
+
+def _required_archive_password(cfg: dict, actor_username: str) -> str:
+    """The password to encrypt the copy with, or "" when copies are not encrypted."""
+    if not cfg.get("encrypt_archives"):
+        return ""
+    archive_password = decrypt_secret(cfg.get("archive_password"))
+    if not archive_password:
+        # A restore leaves passwords out. Uploading a readable archive instead would go unnoticed.
+        _refuse_offsite_backup(
+            actor_username, "Offsite backups are set to be encrypted, but no archive password is saved. Enter it again."
+        )
+    return archive_password
+
+
+def _ensure_offsite_bucket(client, bucket: str) -> None:
+    if client.bucket_exists(bucket):
+        return
+    try:
+        client.make_bucket(bucket)
+    except Exception as exc:
+        # Object-scoped IAM keys (e.g. GCS objectAdmin) may lack HeadBucket/CreateBucket
+        # even when the bucket already exists; let put_object verify write access.
+        if "AccessDenied" not in str(exc) and "Forbidden" not in str(exc):
+            raise
+
+
+def _prune_snapshots(client, bucket: str, full_prefix: str, cfg: dict) -> int:
+    keep = max(1, int(cfg.get("retain_backups_count") or 30))
+    # Only backups made here: anything else someone keeps in this folder is not ours to delete.
+    objs = sorted(
+        (
+            o for o in client.list_objects(bucket, prefix=full_prefix, recursive=True)
+            if _SCHEDULED_BACKUP_RE.fullmatch(o.object_name.removeprefix(full_prefix))
+        ),
+        key=lambda o: o.object_name,  # the name holds the time it was made
+        reverse=True,
+    )
+    pruned = 0
+    for old_obj in objs[keep:]:
+        client.remove_object(bucket, old_obj.object_name)
+        pruned += 1
+    return pruned
+
+
+def _error_code(exc: Exception) -> str:
+    """The code the storage service gave, which is safe to show."""
+    resp = getattr(exc, "response", None)
+    if isinstance(resp, dict):
+        return (resp.get("Error") or {}).get("Code") or ""
+    return ""
+
+
+def _upload_snapshot(cfg: dict, secret: str, archive_password: str, actor_username: str) -> tuple[dict, list[str]]:
+    """Make an archive, upload it and delete the oldest copies. Returns what was done and what is wrong with it."""
     tmp_path = ""
     stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     try:
@@ -356,45 +416,24 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
             os.unlink(readable)
             name += encrypted.SUFFIX
         client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
-        if not client.bucket_exists(bucket):
-            try:
-                client.make_bucket(bucket)
-            except Exception as exc:
-                # Object-scoped IAM keys (e.g. GCS objectAdmin) may lack HeadBucket/CreateBucket
-                # even when the bucket already exists; let put_object verify write access.
-                if "AccessDenied" not in str(exc) and "Forbidden" not in str(exc):
-                    raise
+        _ensure_offsite_bucket(client, bucket)
         obj_key = f"{full_prefix}{name}"
         size_bytes = os.path.getsize(tmp_path)
         with open(tmp_path, "rb") as fh:
             client.put_object(bucket, obj_key, fh, length=size_bytes, content_type="application/octet-stream" if archive_password else "application/zip")
-
-        keep = max(1, int(cfg.get("retain_backups_count") or 30))
-        # Only backups made here: anything else someone keeps in this folder is not ours to delete.
-        objs = sorted(
-            (
-                o for o in client.list_objects(bucket, prefix=full_prefix, recursive=True)
-                if _SCHEDULED_BACKUP_RE.fullmatch(o.object_name.removeprefix(full_prefix))
-            ),
-            key=lambda o: o.object_name,  # the name holds the time it was made
-            reverse=True,
-        )
-        pruned = 0
-        for old_obj in objs[keep:]:
-            client.remove_object(bucket, old_obj.object_name)
-            pruned += 1
+        pruned = _prune_snapshots(client, bucket, full_prefix, cfg)
     except Exception as exc:
-        err_code = ""
-        resp = getattr(exc, "response", None)
-        if isinstance(resp, dict):
-            err_code = (resp.get("Error") or {}).get("Code") or ""
+        err_code = _error_code(exc)
         safe_msg = f"Offsite backup failed ({err_code}); check server logs." if err_code else "Offsite backup failed; check server logs."
         _record_offsite_error(actor_username=actor_username, error_msg=safe_msg)
         raise
     finally:
         if tmp_path and os.path.exists(tmp_path):
             os.unlink(tmp_path)
+    return {"object_key": obj_key, "size_bytes": size_bytes, "pruned_snapshots": pruned}, problems
 
+
+def _record_offsite_success(obj_key: str, problems: list[str], actor_username: str) -> None:
     now_iso = datetime.now(UTC).isoformat()
     with pool.connection() as conn:
         record_backup_time(conn)
@@ -406,13 +445,24 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         cur_cfg["last_offsite_key"] = obj_key
         _save_policy_state(conn, cur_cfg, cur_secret, actor_username)
         record_backup_warning(conn, problems)
-    return {
-        "ran": True,
-        "object_key": obj_key,
-        "size_bytes": size_bytes,
-        "pruned_snapshots": pruned,
-        "warning": " ".join(problems),
-    }
+
+
+def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = False) -> dict:
+    if is_demo_mode():
+        return {"ran": False, "reason": "demo_mode"}
+    with pool.connection() as conn:
+        cfg, secret = load_backup_policy(conn)
+    if not force and not cfg.get("enabled"):
+        return {"ran": False, "reason": "disabled"}
+    if not force and _ran_recently(cfg):
+        return {"ran": False, "reason": "not_due"}
+    if _lacks_s3_settings(cfg, secret):
+        _refuse_offsite_backup(actor_username, "Offsite backup is not configured (missing S3 bucket or credentials).")
+    archive_password = _required_archive_password(cfg, actor_username)
+
+    done, problems = _upload_snapshot(cfg, secret, archive_password, actor_username)
+    _record_offsite_success(done["object_key"], problems, actor_username)
+    return {"ran": True, **done, "warning": " ".join(problems)}
 
 
 def _record_offsite_error(*, actor_username: str = "system", error_msg: str = "") -> None:
@@ -476,10 +526,7 @@ def trigger_offsite_backup(
         raise
     except Exception as exc:
         logging.getLogger(__name__).exception("Offsite backup failed")
-        err_code = ""
-        resp = getattr(exc, "response", None)
-        if isinstance(resp, dict):
-            err_code = (resp.get("Error") or {}).get("Code") or ""
+        err_code = _error_code(exc)
         hint = f" ({err_code})" if err_code else ""
         raise HTTPException(
             status_code=502,

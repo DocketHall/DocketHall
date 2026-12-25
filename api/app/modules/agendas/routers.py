@@ -19,7 +19,10 @@ from fastapi import APIRouter
 
 from .backlog import router as backlog_router
 from .council_submissions import router as council_submissions_router
+from .document_edits import router as document_edits_router
 from .item_documents import router as item_documents_router
+from .item_filing import router as item_filing_router
+from .item_updates import router as item_updates_router
 from .items import router as items_router
 from .captions import router as captions_router
 from .comments import router as comments_router
@@ -29,15 +32,20 @@ from .packets import document_router as document_compliance_router, router as pa
 from .public_agenda import router as public_agenda_router
 from .preferences import router as preferences_router
 from .routes import router as core_router
+from .submission_documents import router as submission_documents_router
+from .submission_review import router as submission_review_router
+from .uploaded_pdfs import router as uploaded_pdfs_router
 
 router = APIRouter()
 router.include_router(preferences_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(backlog_router, prefix="/api/agendas", tags=["agendas"])
-router.include_router(council_submissions_router, prefix="/api/agendas", tags=["agendas"])
+for _part in (council_submissions_router, submission_documents_router, submission_review_router):
+    router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])
-router.include_router(item_documents_router, prefix="/api/agendas", tags=["agendas"])
-router.include_router(packets_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(item_updates_router, prefix="/api/agendas", tags=["agendas"])
+for _part in (item_documents_router, item_filing_router, document_edits_router, packets_router, uploaded_pdfs_router):
+    router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 for _part in (public_agenda_router, captions_router, comments_router, document_compliance_router, minutes_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 router.include_router(live_meeting_router, prefix="/api/agendas", tags=["agendas"])

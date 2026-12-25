@@ -19,28 +19,15 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import DataTable from '../../core/DataTable.jsx';
-import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import StatusBadge from '../../core/StatusBadge.jsx';
 import { api } from '../../core/api.js';
-import CreatePanel from '../../core/CreatePanel.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { editedFields } from '../../core/recordForm.js';
-import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
-import RowActions from '../../core/RowActions.jsx';
-
-const ASSET_CATEGORIES = [
-  'Streets & Sidewalks',
-  'Water & Hydrants',
-  'Stormwater & Culverts',
-  'Streetlights & Signals',
-  'Parks & Facilities',
-  'Fleet & Equipment',
-];
+import AssetSummary from './AssetSummary.jsx';
+import AssetFormPanel from './AssetFormPanel.jsx';
+import AssetInventory from './AssetInventory.jsx';
 
 const EMPTY_ASSET = {
   asset_tag: '',
@@ -201,28 +188,7 @@ export default function AssetsManageTab() {
   return (
     <div className="stack-lg">
       {summary && (
-        <div className="cluster">
-          <div className="panel box-pad field-sm">
-            <div className="muted small-text">Total Assets</div>
-            <div className="stat-value">{summary.total}</div>
-          </div>
-          <div className="panel box-pad field-sm">
-            <div className="muted small-text">Operational</div>
-            <div className="stat-value text-success">{summary.operational}</div>
-          </div>
-          <div className="panel box-pad field-sm">
-            <div className="muted small-text">Needs Attention</div>
-            <div className={`stat-value${summary.needs_attention ? ' text-warn' : ''}`}>
-              {summary.needs_attention}
-            </div>
-          </div>
-          <div className="panel box-pad field-sm">
-            <div className="muted small-text">PM Due / Overdue</div>
-            <div className={`stat-value${summary.pm_due ? ' text-error' : ''}`}>
-              {summary.pm_due}
-            </div>
-          </div>
-        </div>
+        <AssetSummary summary={summary} />
       )}
 
       {workOrdersOn && (
@@ -238,173 +204,34 @@ export default function AssetsManageTab() {
         </div>
       )}
 
-      <CreatePanel label="+ Add Asset" editing={Boolean(editingId)} savedCount={assets.length}>
-        <div className="card">
-          <h2 ref={formHeadingRef} tabIndex={-1} className="flush-top">{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
-          <form onSubmit={saveAsset} className="stack">
-            <div className="field-row">
-              <div>
-                <label htmlFor="assetsmanagetab-asset-tag-auto-if-blank" className="muted hint-label">Asset Tag (auto if blank)</label>
-                <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, asset_tag: value })); }} placeholder="e.g. HYD-014" />
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-asset-name" className="muted hint-label">Asset Name (required)</label>
-                <input id="assetsmanagetab-asset-name" className="input" required value={form.name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, name: value })); }} placeholder="e.g. Oak & Main Fire Hydrant" />
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-category" className="muted hint-label">Category</label>
-                <select id="assetsmanagetab-category" className="input" value={form.category} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}>
-                  {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-location" className="muted hint-label">Location</label>
-                <input id="assetsmanagetab-location" className="input" value={form.location} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, location: value })); }} placeholder="Address or intersection" />
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-status" className="muted hint-label">Status</label>
-                <select id="assetsmanagetab-status" className="input" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
-                  <option value="operational">Operational</option>
-                  <option value="needs_maintenance">Needs Maintenance</option>
-                  <option value="out_of_service">Out of Service</option>
-                  <option value="retired">Retired</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-condition" className="muted hint-label">Condition</label>
-                <select id="assetsmanagetab-condition" className="input" value={form.condition} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, condition: value })); }}>
-                  <option value="excellent">Excellent</option>
-                  <option value="good">Good</option>
-                  <option value="fair">Fair</option>
-                  <option value="poor">Poor</option>
-                  <option value="critical">Critical</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-pm-interval-days-0-none" className="muted hint-label">PM Interval (Days, 0 = none)</label>
-                <input id="assetsmanagetab-pm-interval-days-0-none" className="input" type="number" min={0} max={3650} value={form.maintenance_interval_days} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, maintenance_interval_days: value })); }} />
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-last-maintained" className="muted hint-label">Last Maintained</label>
-                <input id="assetsmanagetab-last-maintained" className="input" type="date" value={form.last_maintained_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, last_maintained_at: value })); }} />
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-installed-date" className="muted hint-label">Installed Date</label>
-                <input id="assetsmanagetab-installed-date" className="input" type="date" value={form.installed_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, installed_date: value })); }} />
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-manufacturer" className="muted hint-label">Manufacturer</label>
-                <input id="assetsmanagetab-manufacturer" className="input" value={form.manufacturer} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, manufacturer: value })); }} />
-              </div>
-              <div>
-                <label htmlFor="assetsmanagetab-model-serial" className="muted hint-label">Model / Serial #</label>
-                <input id="assetsmanagetab-model-serial" className="input" value={form.model_serial} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, model_serial: value })); }} />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="assetsmanagetab-notes" className="muted hint-label">Notes</label>
-              <input id="assetsmanagetab-notes" className="input" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} placeholder="Maintenance specifications or warranty notes" />
-            </div>
-          <FormError error={saveErr} fields={{ asset_tag: 'assetsmanagetab-asset-tag-auto-if-blank', name: 'assetsmanagetab-asset-name', category: 'assetsmanagetab-category', location: 'assetsmanagetab-location', status: 'assetsmanagetab-status', condition: 'assetsmanagetab-condition', maintenance_interval_days: 'assetsmanagetab-pm-interval-days-0-none', last_maintained_at: 'assetsmanagetab-last-maintained', installed_date: 'assetsmanagetab-installed-date', manufacturer: 'assetsmanagetab-manufacturer', model_serial: 'assetsmanagetab-model-serial', notes: 'assetsmanagetab-notes' }} />
-            <div className="actions">
-              <BusyButton type="submit" className="btn sm primary" busy={saving}>
-                {saving ? 'Saving…' : (editingId ? 'Save Asset' : 'Add Asset')}
-              </BusyButton>
-              {editingId && (
-                <button type="button" className="btn sm" onClick={() => { setEditingId(null); setForm(EMPTY_ASSET); setSaveErr(null); }}>
-                  Cancel
-                </button>
-              )}
-            </div>
-          </form>
-        </div>
-      </CreatePanel>
+      <AssetFormPanel
+        editingId={editingId}
+        assets={assets}
+        formHeadingRef={formHeadingRef}
+        saveAsset={saveAsset}
+        form={form}
+        setForm={setForm}
+        saveErr={saveErr}
+        saving={saving}
+        setEditingId={setEditingId}
+        EMPTY_ASSET={EMPTY_ASSET}
+        setSaveErr={setSaveErr}
+      />
 
-      <div className="card">
-        <div className="between wraps-head">
-          <h2 className="flush">Asset Inventory ({assets.length})</h2>
-          <div className="cluster-center">
-            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Filter assets by category" className="fit-width">
-              <option value="">All Categories</option>
-              {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <label className="icon-label small-text">
-              <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
-              PM Due Only
-            </label>
-          </div>
-        </div>
-
-        {loadError && <LoadError message={loadError} onRetry={loadAssets} />}
-        {loading && !assets.length ? (
-          <LoadingSkeleton variant="table" label="Loading assets…" />
-        ) : assets.length === 0 ? !loadError && (
-          <div className="empty-state">No municipal assets match the current filter.</div>
-        ) : (
-          <div role="region" aria-label="Asset Inventory" tabIndex={0} className="scroll-x">
-            <DataTable aria-label="Asset Inventory" className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Tag &amp; Asset</th>
-                  <th scope="col">Category &amp; Location</th>
-                  <th scope="col">Status / Condition</th>
-                  <th scope="col">Preventive Maintenance</th>
-                  {workOrdersOn && <th scope="col">Work Orders</th>}
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {assets.map((a) => (
-                  <tr key={a.id}>
-                    <td>
-                      <strong className="code-text">{a.asset_tag}</strong>
-                      <div>{a.name}</div>
-                    </td>
-                    <td className="small-text">
-                      <div>{a.category}</div>
-                      {a.location && <div className="muted">{a.location}</div>}
-                    </td>
-                    <td className="small-text nowrap">
-                      <StatusBadge status={a.status} />{' '}
-                      <span className="badge">{a.condition}</span>
-                    </td>
-                    <td className="small-text">
-                      {a.maintenance_interval_days > 0 ? (
-                        <div>
-                          Every {a.maintenance_interval_days}d
-                          {a.next_maintenance_due && (
-                            <div style={{ color: a.is_pm_due ? 'var(--cd-red-800)' : 'inherit', fontWeight: a.is_pm_due ? 700 : 400 }}>
-                              Due: {a.next_maintenance_due}{a.is_pm_due ? ' (OVERDUE)' : ''}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="muted">Ad-hoc</span>
-                      )}
-                    </td>
-                    {workOrdersOn && (
-                      <td className="small-text nowrap">
-                        <strong>{a.open_work_orders}</strong> open / {a.total_work_orders} total
-                      </td>
-                    )}
-                    <td className="nowrap">
-                      <RowActions label={`More actions for asset ${a.asset_tag}`} focusGroup="asset-delete">
-                        {workOrdersOn && (
-                          <button type="button" className="btn sm primary" aria-label={`+ Work Order: ${a.asset_tag}`} data-focus-key={`asset-wo-${a.id}`} onClick={() => createWoForAsset(a)}>
-                            + Work Order
-                          </button>
-                        )}
-                        <button type="button" className="btn sm" aria-label={`Edit asset ${a.asset_tag}`} data-focus-key={`asset-edit-${a.id}`} onClick={() => startEdit(a)}>Edit</button>
-                        <button type="button" className="btn sm danger" aria-label={`Delete asset ${a.asset_tag}`} data-focus-group="asset-delete" onClick={() => deleteAsset(a)}>Delete</button>
-                      </RowActions>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
-      </div>
+      <AssetInventory
+        assets={assets}
+        catFilter={catFilter}
+        setCatFilter={setCatFilter}
+        dueOnly={dueOnly}
+        setDueOnly={setDueOnly}
+        loadError={loadError}
+        loadAssets={loadAssets}
+        loading={loading}
+        workOrdersOn={workOrdersOn}
+        createWoForAsset={createWoForAsset}
+        startEdit={startEdit}
+        deleteAsset={deleteAsset}
+      />
     </div>
   );
 }

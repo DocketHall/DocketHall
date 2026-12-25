@@ -113,7 +113,7 @@ def test_a_fourth_request_in_an_hour_sends_nothing_and_keeps_the_last_link(link,
 
 
 def test_requests_in_one_city_do_not_use_up_anothers(link, sent_emails):
-    from app.sign_in import routes as auth_routes
+    from app.sign_in import password_routes
     from app.tenancy import tenant_context
 
     user, _ = link()
@@ -125,17 +125,17 @@ def test_requests_in_one_city_do_not_use_up_anothers(link, sent_emails):
     sql("INSERT INTO tenant_elmwood.users SELECT * FROM public.users WHERE id = %s", user["id"])
     sent_emails.clear()
     with tenant_context("elmwood", "tenant_elmwood"):
-        auth_routes.request_password_reset(auth_routes.PasswordResetRequestIn(identifier=user["username"]), request_to())
+        password_routes.request_password_reset(password_routes.PasswordResetRequestIn(identifier=user["username"]), request_to())
     assert len(sent_emails) == 1
 
 
 @pytest.mark.parametrize("headers", [{"host": "evil.example"}, {"host": "evil.example", "origin": "http://evil.example"}])
 def test_no_link_is_sent_for_a_site_address_the_visitor_made_up(api_client, sent_emails, monkeypatch, headers):
-    from app.sign_in import routes as auth_routes
+    from app.sign_in import password_routes, registration
     from fastapi import Response
 
     monkeypatch.delenv("APP_BASE_URL", raising=False)
     user = make_user()
-    auth_routes.request_password_reset(auth_routes.PasswordResetRequestIn(identifier=user["username"]), request_to(**headers))
-    auth_routes.register(auth_routes.RegisterIn(first_name="Pat", email="new@example.com", password=NEW), Response(), request_to(**headers))
+    password_routes.request_password_reset(password_routes.PasswordResetRequestIn(identifier=user["username"]), request_to(**headers))
+    registration.register(registration.RegisterIn(first_name="Pat", email="new@example.com", password=NEW), Response(), request_to(**headers))
     assert not sent_emails

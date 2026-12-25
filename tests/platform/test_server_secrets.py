@@ -81,11 +81,11 @@ def test_the_mail_password_is_read_from_a_file_and_kept_encrypted(secret_file, m
 
 
 def test_the_saved_google_key_is_the_one_tested(admin_client, monkeypatch):
-    from app import integrations
+    from app.integrations import google_cloud
     from app.crypto import encrypt_secret
 
     tested = []
-    monkeypatch.setattr(integrations, "_validate_google_api_key", lambda key: tested.append(key) or (True, "OK"))
+    monkeypatch.setattr(google_cloud, "_validate_google_api_key", lambda key: tested.append(key) or (True, "OK"))
     sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('google_cloud', TRUE, %s)", encrypt_secret(SECRET))
     ok(admin_client.post("/api/integrations/google-cloud/validate", json={}))
     assert tested == [SECRET]

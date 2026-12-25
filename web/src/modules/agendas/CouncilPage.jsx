@@ -15,86 +15,37 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import DataTable from '../../core/DataTable.jsx';
-import StatusBadge from '../../core/StatusBadge.jsx';
-import { api, formatSize } from '../../core/api.js';
+import { api } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
-import LoadError from '../../core/LoadError.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { holdFocus } from '../../core/holdFocus.js';
 import { usePdfUpload } from '../../core/usePdfUpload.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
-import RowActions from '../../core/RowActions.jsx';
-import SubmissionFileLink from './list/SubmissionFileLink.jsx';
-
-async function uploadFiles(uploadFile, subId, files, onStored) {
-  const failed = [];
-  for (const file of files) {
-    try {
-      const stored = await uploadFile(`/api/agendas/council/submissions/${subId}/documents`, file);
-      onStored(stored?.upload_check, file);
-    } catch (err) {
-      failed.push({ file, message: err.message });
-    }
-  }
-  return failed;
-}
-
-const describeFailures = (failed) => failed.map((f) => `"${f.file.name}" (${f.message})`).join(', ');
-
-/** Staff may have declined the proposal, or removed the agenda item made from it. */
-const takesFiles = (s) => s.status !== 'declined' && !s.item_removed;
-
-function decisionText(s) {
-  if (s.item_removed) return 'Staff removed the agenda item made from this proposal. To bring it back, ask the clerk or submit a new proposal.';
-  if (s.status === 'declined') return s.review_note || 'Staff gave no reason';
-  return s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review');
-}
-
-/** A submission's fields in the form they are sent. */
-function toPayload(s) {
-  return {
-    title: (s.title || '').trim(),
-    description: (s.description || '').trim(),
-    section: (s.section || '').trim(),
-    recommended_motion: (s.recommended_motion || '').trim(),
-    fiscal_impact: (s.fiscal_impact || '').trim(),
-    target_agenda_id: s.target_agenda_id ? Number(s.target_agenda_id) : null,
-    target_date: s.target_date || null,
-    target_note: (s.target_note || '').trim(),
-  };
-}
+import MySubmissions from './council/MySubmissions.jsx';
+import ProposalAttachments from './council/ProposalAttachments.jsx';
+import ProposalFields from './council/ProposalFields.jsx';
+import { describeFailures, uploadFiles } from './council/proposalFiles.js';
+import { fieldsToPayload, toPayload } from './council/proposalFields.js';
+import useProposalDraft from './council/useProposalDraft.js';
 
 export default function CouncilPage({ me = null, onNavigate }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [targets, setTargets] = useState([]);
   const [submissions, setSubmissions] = useState([]);
-  const [editing, setEditing] = useState(null);
+  const draft = useProposalDraft();
+  const { editing, setEditing, fields, setField, queuedFiles, setQueuedFiles, reset: resetForm } = draft;
   const editingId = editing?.id ?? null;
   const [loaded, setLoaded] = useState(false);
   const [loadErr, setLoadErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [title, setTitle] = useState('');
-  const [section, setSection] = useState('');
-  const [targetAgendaId, setTargetAgendaId] = useState('');
-  const [targetDate, setTargetDate] = useState('');
-  const [targetNote, setTargetNote] = useState('');
-  const [motion, setMotion] = useState('');
-  const [fiscal, setFiscal] = useState('');
-  const [description, setDescription] = useState('');
-  const [queuedFiles, setQueuedFiles] = useState([]);
-  const [dropActive, setDropActive] = useState(false);
-  const [dragRowId, setDragRowId] = useState(null);
   const [msg, setMsg] = useState(/** @type {import('./types.js').FormMessage} */ ({ text: '', isError: false }));
-  const fileInputRef = useRef(null);
   const showToast = useToast();
   const { uploadFile, overrideDialog } = usePdfUpload(me);
   const warnStored = (check, file) => warnUploadCheck(check, file, showToast);
@@ -159,17 +110,24 @@ export default function CouncilPage({ me = null, onNavigate }) {
     }
   };
 
-  const resetForm = () => {
-    setEditing(null);
-    setTitle('');
-    setSection('');
-    setTargetAgendaId('');
-    setTargetDate('');
-    setTargetNote('');
-    setMotion('');
-    setFiscal('');
-    setDescription('');
-    setQueuedFiles([]);
+  const startEdit = (s) => {
+    draft.edit(s);
+    setMsg({ text: '', isError: false });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  };
+
+  const deleteSubmission = async (s, restore) => {
+    if (!(await confirmAction(`Delete pending submission "${s.title}"?`))) return;
+    try {
+      await api(`/api/agendas/council/submissions/${s.id}`, { method: 'DELETE' });
+      if (editingId === s.id) resetForm();
+      showToast('Submission deleted', 'ok');
+      await loadData();
+      announce(`Deleted ${s.title}`);
+      restore();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -178,16 +136,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
     setMsg({ text: '', isError: false });
     setBusy(true);
     try {
-      const payload = toPayload({
-        title,
-        description,
-        section,
-        recommended_motion: motion,
-        fiscal_impact: fiscal,
-        target_agenda_id: targetAgendaId,
-        target_date: targetDate,
-        target_note: targetNote,
-      });
+      const payload = fieldsToPayload(fields);
       let current = editing;
       if (!current) {
         current = await api('/api/agendas/council/submissions', { method: 'POST', body: JSON.stringify(payload) });
@@ -241,109 +190,8 @@ export default function CouncilPage({ me = null, onNavigate }) {
           Propose an item for an upcoming agenda. Staff will review and assign it to an agenda.
         </p>
         <form id="council-submit-form" onSubmit={handleSubmit}>
-          <div className="row gap-below">
-            <div className="field field-main">
-              <label htmlFor="cs-title">Item Title (required)</label>
-              <input id="cs-title" required placeholder="e.g. Resolution Supporting Park Trail Grant" value={title} onChange={(e) => setTitle(e.target.value)} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="cs-section">Suggested Section (optional)</label>
-              <input id="cs-section" placeholder="e.g. New Business" value={section} onChange={(e) => setSection(e.target.value)} />
-            </div>
-          </div>
-          <div className="row gap-below">
-            <div className="field field-md">
-              <label htmlFor="cs-target-agenda">Requested Agenda (optional)</label>
-              <select id="cs-target-agenda" value={targetAgendaId} onChange={(e) => setTargetAgendaId(e.target.value)}>
-                <option value="">Any upcoming agenda</option>
-                {editing?.target_agenda_id && !targets.some(a => a.id === editing.target_agenda_id) && (
-                  <option value={editing.target_agenda_id}>{editing.target_agenda_title || 'Previously requested agenda'} (no longer open)</option>
-                )}
-                {targets.map(a => (
-                  <option key={a.id} value={a.id}>{a.meeting_date ? `${a.title} (${a.meeting_date})` : a.title}</option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="cs-target-date">Requested Meeting Date (optional)</label>
-              <input id="cs-target-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
-            </div>
-            <div className="field field-md">
-              <label htmlFor="cs-target-note">Timing Note (optional)</label>
-              <input id="cs-target-note" placeholder="e.g. Next City Council meeting" value={targetNote} onChange={(e) => setTargetNote(e.target.value)} />
-            </div>
-          </div>
-          <div className="row gap-below">
-            <div className="field field-md">
-              <label htmlFor="cs-motion">Recommended Motion (optional)</label>
-              <input id="cs-motion" placeholder="e.g. Move to approve..." value={motion} onChange={(e) => setMotion(e.target.value)} />
-            </div>
-            <div className="field field-md">
-              <label htmlFor="cs-fiscal">Fiscal Impact (optional)</label>
-              <input id="cs-fiscal" placeholder="e.g. None / $5,000" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
-            </div>
-          </div>
-          <div className="field gap-below">
-            <label htmlFor="cs-desc">Description / Background</label>
-            <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." value={description} onChange={(e) => setDescription(e.target.value)} />
-          </div>
-          <div className="field gap-below">
-            <label id="cs-files-label" htmlFor="cs-files">Attachments (optional &mdash; PDF, Word, Excel, PowerPoint, Image, Text)</label>
-            <div
-              id="cs-drop-zone"
-              className={`drop-zone${dropActive ? ' file-drag-over' : ''}`}
-              role="button"
-              tabIndex={0}
-              aria-labelledby="cs-files-label cs-drop-zone"
-              onClick={() => fileInputRef.current?.click()}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
-              onDragOver={(e) => { e.preventDefault(); setDropActive(true); }}
-              onDragLeave={() => setDropActive(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDropActive(false);
-                const files = Array.from(e.dataTransfer?.files || []);
-                if (files.length) setQueuedFiles(prev => [...prev, ...files]);
-              }}
-            >
-              Drag &amp; drop files here, or click to select attachments
-            </div>
-            <input
-              id="cs-files"
-              ref={fileInputRef}
-              type="file"
-              multiple
-              className="sr-only"
-              tabIndex={-1}
-              onChange={(e) => {
-                const files = Array.from(e.target.files || []);
-                if (files.length) setQueuedFiles(prev => [...prev, ...files]);
-                e.target.value = '';
-              }}
-            />
-            {queuedFiles.length > 0 && (
-              <div id="cs-file-list" className="cluster gap-above-sm">
-                {queuedFiles.map((f, idx) => (
-                  <span key={`${f.name}-${idx}`} className="badge neutral icon-label">
-                    <span>{f.name} ({formatSize(f.size)})</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${f.name}`}
-                      className="icon-button"
-                      data-focus-group="queued-file"
-                      onClick={(e) => {
-                        const restore = holdFocus(e.currentTarget);
-                        setQueuedFiles(prev => prev.filter((_, i) => i !== idx));
-                        restore();
-                      }}
-                    >
-                      &times;
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
+          <ProposalFields fields={fields} setField={setField} editing={editing} targets={targets} />
+          <ProposalAttachments queuedFiles={queuedFiles} setQueuedFiles={setQueuedFiles} />
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={busy}>{editingId !== null ? 'Save Changes' : 'Submit Item'}</BusyButton>
             {editingId !== null && (
@@ -360,164 +208,17 @@ export default function CouncilPage({ me = null, onNavigate }) {
         </form>
       </div>
 
-      <div className="card">
-        <h2>My Submissions</h2>
-        <div role="region" tabIndex={0} aria-label="My Submissions" className="scroll-x">
-        <DataTable aria-label="My Submissions">
-          <thead>
-            <tr><th scope="col">Title</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Attachments &amp; Notes</th></tr>
-          </thead>
-          <tbody>
-            {!loaded ? (
-              <tr><td colSpan={4} className="muted">{loadErr ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /> : <span role="status">Loading…</span>}</td></tr>
-            ) : !submissions.length ? (
-              <tr><td colSpan={4} className="muted">No submissions yet.</td></tr>
-            ) : submissions.map(s => {
-              const reqText = s.target_agenda_title || s.target_date || s.target_note || 'Any upcoming agenda';
-              const docs = Array.isArray(s.documents) ? s.documents : [];
-              return (
-                <tr
-                  key={s.id}
-                  style={dragRowId === s.id ? { background: 'var(--cd-blue-50)' } : undefined}
-                  onDragOver={(e) => {
-                    if (takesFiles(s) && Array.from(e.dataTransfer?.types || []).includes('Files')) {
-                      e.preventDefault();
-                      setDragRowId(s.id);
-                    }
-                  }}
-                  onDragLeave={() => { if (dragRowId === s.id) setDragRowId(null); }}
-                  onDrop={async (e) => {
-                    if (takesFiles(s) && e.dataTransfer?.files?.length) {
-                      e.preventDefault();
-                      setDragRowId(null);
-                      try {
-                        await uploadSubmissionFiles(s.id, e.dataTransfer.files);
-                      } catch (err) {
-                        showToast(err.message, 'error');
-                      }
-                    }
-                  }}
-                >
-                  <td>{s.title}</td>
-                  <td>{reqText}</td>
-                  <td>{s.item_removed ? <span className="badge disabled">Item removed</span> : <StatusBadge status={s.status} />}</td>
-                  <td>
-                    <div className="muted" style={{ fontSize: '.85rem', marginBottom: docs.length ? '.35rem' : 0 }}>
-                      {decisionText(s)}
-                    </div>
-                    {docs.length > 0 && (
-                      <ul className="indented-list small-text">
-                        {docs.map(d => (
-                          <li key={d.id}>
-                            <SubmissionFileLink submissionId={s.id} file={d} />
-                            {' '}
-                            <span className={d.approval_status === 'approved' ? 'badge active' : (d.approval_status === 'declined' ? 'badge disabled' : 'badge draft')}>
-                              {d.approval_status === 'pending' ? 'Pending staff approval' : d.approval_status}
-                            </span>
-                            {d.approval_status === 'declined' && d.review_note && ` Reason: ${d.review_note}`}
-                            {s.status === 'pending' && (
-                              <>
-                                {' '}
-                                <button
-                                  type="button"
-                                  className="btn sm danger"
-                                  aria-label={`Remove ${d.filename} from ${s.title}`}
-                                  data-focus-group="my-submission-file"
-                                  onClick={(e) => removeFile(s, d, holdFocus(e.currentTarget))}
-                                >
-                                  Remove
-                                </button>
-                              </>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {takesFiles(s) && (
-                          <input
-                            id={`sub-file-inp-${s.id}`}
-                            type="file"
-                            multiple
-                            hidden
-                            onChange={async (e) => {
-                              try {
-                                await uploadSubmissionFiles(s.id, e.target.files);
-                              } catch (err) {
-                                showToast(err.message, 'error');
-                              } finally {
-                                e.target.value = '';
-                              }
-                            }}
-                          />
-                    )}
-                    <RowActions label={`More actions for submission ${s.title || s.id}`} focusGroup="my-submission">
-                      {s.status === 'pending' && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn sm"
-                            aria-label={`Edit submission ${s.title}`}
-                            data-focus-key={`submission-edit-${s.id}`}
-                            onClick={() => {
-                              setEditing(s);
-                              setTitle(s.title || '');
-                              setSection(s.section || '');
-                              setTargetAgendaId(s.target_agenda_id ? String(s.target_agenda_id) : '');
-                              setTargetDate(s.target_date || '');
-                              setTargetNote(s.target_note || '');
-                              setMotion(s.recommended_motion || '');
-                              setFiscal(s.fiscal_impact || '');
-                              setDescription(s.description || '');
-                              setQueuedFiles([]);
-                              setMsg({ text: '', isError: false });
-                              window.scrollTo({ top: 0, behavior: scrollBehavior() });
-                            }}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="btn sm danger"
-                            aria-label={`Delete submission ${s.title}`}
-                            data-focus-group="my-submission"
-                            onClick={async (e) => {
-                              const restore = holdFocus(e.currentTarget);
-                              if (!(await confirmAction(`Delete pending submission "${s.title}"?`))) return;
-                              try {
-                                await api(`/api/agendas/council/submissions/${s.id}`, { method: 'DELETE' });
-                                if (editingId === s.id) resetForm();
-                                showToast('Submission deleted', 'ok');
-                                await loadData();
-                                announce(`Deleted ${s.title}`);
-                                restore();
-                              } catch (err) {
-                                showToast(err.message, 'error');
-                              }
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </>
-                      )}
-                      {takesFiles(s) && (
-                          <button
-                            type="button"
-                            className="btn sm"
-                            aria-label={`Add Attachment (or drop on row): ${s.title || `submission ${s.id}`}`}
-                            onClick={() => document.getElementById(`sub-file-inp-${s.id}`)?.click()}
-                          >
-                            + Add Attachment (or drop on row)
-                          </button>
-                      )}
-                    </RowActions>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </DataTable>
-        </div>
-      </div>
+      <MySubmissions
+        submissions={submissions}
+        loaded={loaded}
+        loadErr={loadErr}
+        onRetry={() => { setLoadErr(''); loadFirst(); }}
+        uploadSubmissionFiles={uploadSubmissionFiles}
+        showToast={showToast}
+        removeFile={removeFile}
+        onEdit={startEdit}
+        onDelete={deleteSubmission}
+      />
     </section>
   );
 }

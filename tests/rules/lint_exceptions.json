@@ -1,0 +1,20 @@
+{
+  "api/app/modules/agendas/agenda_pdf/packet_and_minutes.py": 3,
+  "api/app/modules/permits/compliance.py": 2,
+  "api/app/modules/permits/contractor_routes.py": 1,
+  "api/app/modules/permits/documents.py": 2,
+  "api/app/modules/permits/reports.py": 4,
+  "api/app/modules/utilities/mailing.py": 2,
+  "api/app/payments/late_fees.py": 2,
+  "api/app/pdf/check_worker.py": 2,
+  "api/app/pdf_accessibility/companions.py": 2,
+  "api/app/pdf_accessibility/remediate.py": 1,
+  "api/app/pdf_accessibility/repair_worker.py": 2,
+  "api/app/pdf_accessibility/safe_html.py": 1,
+  "web/src/core/ConfirmDialog.jsx": 1,
+  "web/src/core/RequestAccessibleVersionButton.jsx": 1,
+  "web/src/modules/communications/PagesAndFormsPublicTabs.jsx": 2,
+  "web/src/modules/complaints/ComplaintLogPage.jsx": 2,
+  "web/src/modules/permits/MyPermitsPage.jsx": 1,
+  "web/src/public/PayBillsPublicTab.jsx": 2
+}

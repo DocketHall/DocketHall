@@ -24,6 +24,7 @@ from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
 from ...civic_time import city_today
+from . import related_records as related
 from .contractors import contractors_with_insurance
 from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents
 from .schema import _DEFAULT_PORTAL_SETTINGS
@@ -125,287 +126,6 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
 _SATISFIED_PREREQ_STATUSES = {"approved", "issued", "completed"}
 
 
-_ANOTHER_APPLICANTS_PERMIT = {
-    "permit_number": "Another applicant's permit",
-    "permit_type_name": "details hidden",
-    "permit_use_name": "",
-    "property_address": "",
-    "project_name": "",
-}
-
-
-def _hydrate_links(conn: Conn, ids: list[int], include_internal: bool, owners: set[int]) -> dict[int, list[dict]]:
-    link_rows = conn.execute(
-        "SELECT l.id, l.source_permit_id, l.target_permit_id, l.link_type, l.notes, "
-        "       sp.permit_number AS source_permit_number, sp.permit_type_name AS source_permit_type_name, "
-        "       sp.permit_use_name AS source_permit_use_name, sp.status AS source_status, "
-        "       sp.property_address AS source_property_address, sp.project_name AS source_project_name, "
-        "       sp.applicant_user_id AS source_owner, tp.applicant_user_id AS target_owner, "
-        "       tp.permit_number AS target_permit_number, tp.permit_type_name AS target_permit_type_name, "
-        "       tp.permit_use_name AS target_permit_use_name, tp.status AS target_status, "
-        "       tp.property_address AS target_property_address, tp.project_name AS target_project_name "
-        "FROM permit_links l "
-        "JOIN permits sp ON sp.id = l.source_permit_id "
-        "JOIN permits tp ON tp.id = l.target_permit_id "
-        "WHERE l.source_permit_id = ANY(%s) OR l.target_permit_id = ANY(%s) "
-        "ORDER BY l.id ASC",
-        (ids, ids),
-    ).fetchall()
-    links_by_permit: dict[int, list[dict]] = {}
-    id_set = set(ids)
-    for lr in link_rows:
-        lid, src_id, tgt_id, ltype, notes = lr["id"], lr["source_permit_id"], lr["target_permit_id"], lr["link_type"], lr["notes"]
-        if src_id in id_set:
-            links_by_permit.setdefault(src_id, []).append({
-                "link_id": lid,
-                "permit_id": tgt_id,
-                "permit_number": lr["target_permit_number"],
-                "permit_type_name": lr["target_permit_type_name"],
-                "permit_use_name": lr["target_permit_use_name"],
-                "status": lr["target_status"],
-                "property_address": lr["target_property_address"],
-                "project_name": lr["target_project_name"],
-                "owner": lr["target_owner"],
-                "direction": "enables" if ltype == "enables" else "related",
-                "link_type": ltype,
-                "notes": notes,
-            })
-        if tgt_id in id_set:
-            links_by_permit.setdefault(tgt_id, []).append({
-                "link_id": lid,
-                "permit_id": src_id,
-                "permit_number": lr["source_permit_number"],
-                "permit_type_name": lr["source_permit_type_name"],
-                "permit_use_name": lr["source_permit_use_name"],
-                "status": lr["source_status"],
-                "property_address": lr["source_property_address"],
-                "project_name": lr["source_project_name"],
-                "owner": lr["source_owner"],
-                "direction": "prerequisite" if ltype == "enables" else "related",
-                "link_type": ltype,
-                "notes": notes,
-            })
-    for links in links_by_permit.values():
-        for link in links:
-            owner = link.pop("owner")
-            if include_internal:
-                continue
-            link["notes"] = ""
-            # The link and its status stay, so an unmet prerequisite still blocks and can be explained.
-            if owner not in owners:
-                link.update(_ANOTHER_APPLICANTS_PERMIT)
-    return links_by_permit
-
-
-def _checklists_by_use(conn: Conn, use_ids: list[int]) -> dict[int, list[dict]]:
-    """For each catalog item, every document it asks for. `word` is set on the three built-in ones."""
-    if not use_ids:
-        return {}
-    rows = conn.execute(
-        "SELECT id, requires_plans, requires_coi, requires_survey, extra_documents FROM permit_uses WHERE id = ANY(%s)",
-        (use_ids,),
-    ).fetchall()
-    built_in = (
-        ("requires_plans", "Design Plans", "plan"),
-        ("requires_coi", "Certificate of Insurance", "insurance"),
-        ("requires_survey", "Land Survey / Photos", "survey"),
-    )
-    return {
-        r["id"]: [{"name": name, "word": word, "required": True, "note": ""} for column, name, word in built_in if r[column]]
-        + [{**extra, "word": ""} for extra in r["extra_documents"]]
-        for r in rows
-    }
-
-
-def documents_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
-    """Documents, by permit."""
-    doc_rows = conn.execute(
-        "SELECT id, permit_id, doc_category, title, filename, content_type, "
-        "       size_bytes, uploaded_by, created_at, inspection_id, checklist_item, revision_round, is_superseded "
-        "FROM permit_documents WHERE permit_id = ANY(%s) ORDER BY id ASC",
-        (ids,),
-    ).fetchall()
-    docs_by_permit: dict[int, list[dict]] = {}
-    for d in doc_rows:
-        docs_by_permit.setdefault(d["permit_id"], []).append({
-            "id": d["id"],
-            "permit_id": d["permit_id"],
-            "doc_category": d["doc_category"],
-            "title": d["title"],
-            "filename": d["filename"],
-            "content_type": d["content_type"],
-            "size_bytes": d["size_bytes"],
-            "uploaded_by": d["uploaded_by"],
-            "created_at": d["created_at"].isoformat() if d["created_at"] else None,
-            "inspection_id": d["inspection_id"],
-            "checklist_item": d["checklist_item"],
-            "revision_round": d["revision_round"] if d["revision_round"] is not None else 1,
-            "is_superseded": bool(d["is_superseded"]),
-        })
-    return docs_by_permit
-
-
-def _permit_workflow_steps(conn: Conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
-    """Review steps, by permit."""
-    wf_rows = conn.execute(
-        "SELECT id, permit_id, step_name, department, assigned_to, status, notes, completed_at, created_at "
-        "FROM permit_workflow_steps WHERE permit_id = ANY(%s) ORDER BY id ASC",
-        (ids,),
-    ).fetchall()
-    wf_by_permit: dict[int, list[dict]] = {}
-    for w in wf_rows:
-        wf_by_permit.setdefault(w["permit_id"], []).append({
-            "id": w["id"],
-            "permit_id": w["permit_id"],
-            "step_name": w["step_name"],
-            "department": w["department"],
-            "assigned_to": w["assigned_to"] if include_internal else "",
-            "status": w["status"],
-            "notes": w["notes"] if include_internal else "",
-            "completed_at": w["completed_at"].isoformat() if w["completed_at"] else None,
-            "created_at": w["created_at"].isoformat() if w["created_at"] else None,
-        })
-    return wf_by_permit
-
-
-def _permit_inspections(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
-    """Inspections, by permit."""
-    insp_rows = conn.execute(
-        "SELECT id, permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, signature_data, signed_by, completed_at, created_at "
-        "FROM permit_inspections WHERE permit_id = ANY(%s) ORDER BY id ASC",
-        (ids,),
-    ).fetchall()
-    insp_by_permit: dict[int, list[dict]] = {}
-    for ins in insp_rows:
-        insp_by_permit.setdefault(ins["permit_id"], []).append({
-            "id": ins["id"],
-            "permit_id": ins["permit_id"],
-            "inspection_type": ins["inspection_type"],
-            "scheduled_date": ins["scheduled_date"],
-            "requested_window": ins["requested_window"] or "",
-            "inspector": ins["inspector"],
-            "result": ins["result"],
-            "notes": ins["notes"],
-            "checklist": ins["checklist"] if isinstance(ins["checklist"], list) else [],
-            "signature_data": ins["signature_data"] or "",
-            "signed_by": ins["signed_by"] or "",
-            "completed_at": ins["completed_at"].isoformat() if ins["completed_at"] else None,
-            "created_at": ins["created_at"].isoformat() if ins["created_at"] else None,
-        })
-    return insp_by_permit
-
-
-def _permit_messages(conn: Conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
-    """Messages the reader may see, by permit."""
-    msg_rows = conn.execute(
-        "SELECT id, permit_id, sender_username, sender_role, is_internal, body, created_at "
-        "FROM permit_messages WHERE permit_id = ANY(%s) ORDER BY id ASC",
-        (ids,),
-    ).fetchall()
-    msgs_by_permit: dict[int, list[dict]] = {}
-    for m in msg_rows:
-        if m["is_internal"] and not include_internal:
-            continue
-        msgs_by_permit.setdefault(m["permit_id"], []).append({
-            "id": m["id"],
-            "permit_id": m["permit_id"],
-            "sender_username": m["sender_username"],
-            "sender_role": m["sender_role"],
-            "is_internal": bool(m["is_internal"]),
-            "body": m["body"],
-            "created_at": m["created_at"].isoformat() if m["created_at"] else None,
-        })
-    return msgs_by_permit
-
-
-def _permit_activity(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
-    """Activity log entries, by permit."""
-    log_rows = conn.execute(
-        "SELECT id, permit_id, action, actor_username, note, created_at "
-        "FROM permit_activity_log WHERE permit_id = ANY(%s) ORDER BY id ASC",
-        (ids,),
-    ).fetchall()
-    logs_by_permit: dict[int, list[dict]] = {}
-    for l in log_rows:
-        logs_by_permit.setdefault(l["permit_id"], []).append({
-            "id": l["id"],
-            "action": l["action"],
-            "actor": l["actor_username"],
-            "note": l["note"],
-            "created_at": l["created_at"].isoformat() if l["created_at"] else None,
-        })
-    return logs_by_permit
-
-
-def _permit_fees(conn: Conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
-    """Fee ledger entries, by permit."""
-    fee_rows = conn.execute(
-        "SELECT id, permit_id, entry_type, description, amount_cents, payment_method, "
-        "       reference_number, recorded_by, notes, category, status, invoice_ref, paid_at, created_at "
-        "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",
-        (ids,),
-    ).fetchall()
-    fees_by_permit: dict[int, list[dict]] = {}
-    for fe in fee_rows:
-        fees_by_permit.setdefault(fe["permit_id"], []).append({
-            "id": fe["id"],
-            "permit_id": fe["permit_id"],
-            "entry_type": fe["entry_type"],
-            "description": fe["description"],
-            "amount_cents": fe["amount_cents"],
-            "payment_method": fe["payment_method"] or "",
-            "reference_number": fe["reference_number"] or "",
-            "recorded_by": (fe["recorded_by"] or "") if include_internal else "",
-            "notes": (fe["notes"] or "") if include_internal else "",
-            "category": fe["category"] or "other",
-            "status": fe["status"] or "unpaid",
-            "invoice_ref": fe["invoice_ref"] or "",
-            "paid_at": fe["paid_at"].isoformat() if fe["paid_at"] else None,
-            "created_at": fe["created_at"].isoformat() if fe["created_at"] else None,
-        })
-    return fees_by_permit
-
-
-def _permit_watchers(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
-    """Active staff watching each permit."""
-    watchers_by_permit: dict[int, list[dict]] = {}
-    w_rows = conn.execute(
-        "SELECT pw.permit_id, u.id, u.username, u.role, u.email "
-        "FROM permit_watchers pw "
-        "JOIN users u ON u.id = pw.user_id "
-        "WHERE pw.permit_id = ANY(%s) AND u.is_active = TRUE "
-        "ORDER BY u.username ASC",
-        (ids,),
-    ).fetchall()
-    for w in w_rows:
-        watchers_by_permit.setdefault(w["permit_id"], []).append({
-            "user_id": w["id"],
-            "username": w["username"],
-            "role": w["role"],
-            "email": w["email"] or "",
-        })
-    return watchers_by_permit
-
-
-def _permit_type_meta(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
-    """As-built settings for these permit types."""
-    if not type_ids:
-        return {}
-    type_meta: dict[int, dict] = {}
-    t_meta_rows = conn.execute(
-        "SELECT id, requires_as_built, as_built_requirements_text, as_built_approver_role "
-        "FROM permit_types WHERE id = ANY(%s)",
-        (type_ids,),
-    ).fetchall()
-    for tm in t_meta_rows:
-        type_meta[tm["id"]] = {
-            "requires_as_built": bool(tm["requires_as_built"]),
-            "as_built_requirements_text": tm["as_built_requirements_text"] or "",
-            "as_built_approver_role": tm["as_built_approver_role"] or "city_engineer",
-        }
-    return type_meta
-
-
 def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insured: set) -> list[dict]:
     """What the permit is asked for, and which of it has arrived."""
     current = [d for d in documents if not d["is_superseded"]]
@@ -496,30 +216,30 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     if not rows:
         return []
     ids = [r["id"] for r in rows]
-    docs_by_permit = documents_by_permit(conn, ids)
-    wf_by_permit = _permit_workflow_steps(conn, ids, include_internal)
-    insp_by_permit = _permit_inspections(conn, ids)
-    msgs_by_permit = _permit_messages(conn, ids, include_internal)
-    logs_by_permit = _permit_activity(conn, ids)
-    links_by_permit = _hydrate_links(
+    docs_by_permit = related.documents_by_permit(conn, ids)
+    wf_by_permit = related.workflow_steps_by_permit(conn, ids, include_internal)
+    insp_by_permit = related.inspections_by_permit(conn, ids)
+    msgs_by_permit = related.messages_by_permit(conn, ids, include_internal)
+    logs_by_permit = related.activity_by_permit(conn, ids)
+    links = related.links_by_permit(
         conn, ids, include_internal, {r["applicant_user_id"] for r in rows if r["applicant_user_id"] is not None}
     )
-    fees_by_permit = _permit_fees(conn, ids, include_internal)
-    watchers_by_permit = _permit_watchers(conn, ids) if include_internal else {}
-    type_meta = _permit_type_meta(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
-    checklists = _checklists_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
+    fees = related.fees_by_permit(conn, ids, include_internal)
+    watchers = related.watchers_by_permit(conn, ids) if include_internal else {}
+    type_meta = related.type_settings_by_id(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
+    checklists = related.checklists_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
     today = city_today(conn)
     out = []
     for r in rows:
         documents = docs_by_permit.get(r["id"], [])
-        permit_links = links_by_permit.get(r["id"], [])
+        permit_links = links.get(r["id"], [])
         unmet_prereqs = [
             lp for lp in permit_links
             if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
         ]
-        f_entries = fees_by_permit.get(r["id"], [])
+        f_entries = fees.get(r["id"], [])
         checklist = _document_checklist(r, documents, checklists.get(r["permit_use_id"], []), insured)
         out.append({
             **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today),
@@ -534,7 +254,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],
             "fee_entries": f_entries,
             "fee_summary": _fee_summary(r, f_entries),
-            "watchers": watchers_by_permit.get(r["id"], []) if include_internal else [],
+            "watchers": watchers.get(r["id"], []) if include_internal else [],
         })
     return out
 
@@ -581,42 +301,53 @@ def compute_statutory_clock(planning_data: dict | None, status: str, today: date
     }
 
 
-def clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:  # noqa: C901
+_PLANNING_TEXT_KEYS = (
+    "complete_date", "extension_notice_date", "zoning_district",
+    "planning_commission_date", "public_hearing_date",
+    "neighbor_notice_sent_date", "council_hearing_date", "conditions_of_approval",
+    "hearing_time", "hearing_place", "hearing_comments_to",
+)
+_PLANNING_TEXT_LIMITS = {"conditions_of_approval": 10000, "hearing_place": 500, "hearing_comments_to": 500}
+
+
+def _planning_text(raw: dict[str, Any], key: str) -> str:
+    """One text value of the planning data, cut to length. A date or a time must be written as one."""
+    v = str(raw.get(key) or "").strip()[:_PLANNING_TEXT_LIMITS.get(key, 200)]
+    if key.endswith("_date") and v:
+        try:
+            date.fromisoformat(v)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"{key.replace('_', ' ').title()} must be YYYY-MM-DD") from None
+    if key == "hearing_time" and v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+        raise HTTPException(status_code=400, detail="Hearing Time must be a time such as 18:30")
+    return v
+
+
+def _abutting_owners(owners: Any) -> list[dict[str, str]]:
+    if not isinstance(owners, list):
+        return []
+    if len(owners) > 500:
+        raise HTTPException(status_code=400, detail="Abutting owners list exceeds maximum of 500 entries")
+    abut = []
+    for entry in owners[:500]:
+        if not isinstance(entry, dict):
+            continue
+        nm = str(entry.get("name") or "").strip()[:200]
+        ad = str(entry.get("address") or "").strip()[:200]
+        pid = str(entry.get("parcel_id") or "").strip()[:200]
+        if nm or ad:
+            abut.append({"name": nm, "address": ad, "parcel_id": pid})
+    return abut
+
+
+def clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
     if not isinstance(raw, dict):
         return {}
-    out: dict[str, Any] = {}
-    for k in (
-        "complete_date", "extension_notice_date", "zoning_district",
-        "planning_commission_date", "public_hearing_date",
-        "neighbor_notice_sent_date", "council_hearing_date", "conditions_of_approval",
-        "hearing_time", "hearing_place", "hearing_comments_to",
-    ):
-        max_len = {"conditions_of_approval": 10000, "hearing_place": 500, "hearing_comments_to": 500}.get(k, 200)
-        v = str(raw.get(k) or "").strip()[:max_len]
-        if k.endswith("_date") and v:
-            try:
-                date.fromisoformat(v)
-            except ValueError:
-                raise HTTPException(status_code=400, detail=f"{k.replace('_', ' ').title()} must be YYYY-MM-DD") from None
-        if k == "hearing_time" and v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
-            raise HTTPException(status_code=400, detail="Hearing Time must be a time such as 18:30")
-        out[k] = v
+    out: dict[str, Any] = {k: _planning_text(raw, k) for k in _PLANNING_TEXT_KEYS}
     out["extended_60_days"] = bool(raw.get("extended_60_days"))
     if raw.get("agenda_backlog_id"):
         out["agenda_backlog_id"] = int(raw["agenda_backlog_id"])
-    abut = []
-    if isinstance(raw.get("abutting_owners"), list):
-        if len(raw["abutting_owners"]) > 500:
-            raise HTTPException(status_code=400, detail="Abutting owners list exceeds maximum of 500 entries")
-        for entry in raw["abutting_owners"][:500]:
-            if not isinstance(entry, dict):
-                continue
-            nm = str(entry.get("name") or "").strip()[:200]
-            ad = str(entry.get("address") or "").strip()[:200]
-            pid = str(entry.get("parcel_id") or "").strip()[:200]
-            if nm or ad:
-                abut.append({"name": nm, "address": ad, "parcel_id": pid})
-    out["abutting_owners"] = abut
+    out["abutting_owners"] = _abutting_owners(raw.get("abutting_owners"))
     return out
 
 

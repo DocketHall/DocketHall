@@ -14,7 +14,7 @@ The product is DocketHall. `civicdesk` is its old name and is still used in sett
 | API | `api/app/` | FastAPI, run as one `uvicorn` process |
 | Worker | `api/app/worker.py` | Optional second process from the API's image, for [background work](#background-work) |
 | Database | PostgreSQL | Reached with `psycopg`; there is no ORM |
-| Files | `api/app/storage.py` | S3-compatible storage (SeaweedFS in the stack file) or a local folder |
+| Files | `api/app/storage/` | S3-compatible storage (SeaweedFS in the stack file) or a local folder |
 
 `docker-stack.yml` describes a production install. `docker-compose.demo.yml` describes the public demo.
 
@@ -126,14 +126,14 @@ Code every city needs, such as sign-in, users, payments and backups, is not a mo
 Some areas of that shared code are split by job; import each name from the module that owns it:
 
 - `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), and `schema.py`. The sign-in, registration and password routes are in `sign_in/`.
-- `modules/permits/`: `loading.py` (reading), `queries.py` (the lists and lookups shared by the screens and the assistant), `applications.py` (applying and submitting), `edits.py` (what staff change), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files, put together in `all_routes.py`. The assistant's checks of a permit are in `ai_reviews.py`, with their routes in `ai_review_routes.py`.
-- `ai_assistant/`: `conversation.py` (asks the model and runs its tools), `prompts.py` (what the model is told), `streaming.py` (sends the answer as it comes), `confirmations.py` (signs and runs proposed changes), `provider_settings.py`, and `queries.py` for its SQL. The routes are in `routes.py` and `settings_routes.py`. A feature that wants a report written uses `staff_reports.py` and nothing else from it.
+- `modules/permits/`: `loading.py` and `related_records.py` (reading), `queries.py` (the lists and lookups shared by the screens and the assistant), `applications.py` (applying and submitting), `custom_fields.py` (a type's own fields), `edits.py` (what staff change), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files, put together in `all_routes.py`. The assistant's checks of a permit are in `ai_reviews.py`, with their routes in `ai_review_routes.py`.
+- `ai_assistant/`: `conversation.py` (asks the model and runs its tools), `providers.py` (calls the model, within the daily budget), `provider_formats.py` (each provider's request and reply), `prompts.py` (what the model is told), `streaming.py` (sends the answer as it comes), `confirmations.py` (signs and runs proposed changes), `provider_settings.py`, and `queries.py` for its SQL. The routes are in `routes.py` and `settings_routes.py`. A feature that wants a report written uses `staff_reports.py` and nothing else from it.
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
 - Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`modules/permits/sold_permits.py`).
 - A file somebody else may later open: `document_privacy.without_private_details` removes the place of a photo and the author of a document, or refuses the file and says what to send instead.
 - PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; both folders open a stored or uploaded PDF only in a separate process with time and memory limits (`separate_process.py` starts `document_worker.py`, or `pdf_accessibility/repair_worker.py`); `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `Files.pdfs`.
-- Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
+- Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations/` is the provider settings screens.
 
 ### When one module uses another
 
@@ -156,7 +156,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
 | Features | One subject each: the modules in `modules/`, and what every city has, such as `payments/`, `docs.py` and `sla.py`. A module never imports another |
 | Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, time zone, logo, colors, alert banner, home page text), the PDF tools, email, the outbox, webhooks, rate limits |
-| Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
+| Core | What everything uses, such as `db.py`, `tenancy.py`, `storage/`, `audit.py` and `money.py` |
 
 `tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. That rule covers Python imports only.
 

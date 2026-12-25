@@ -349,10 +349,10 @@ class ActionItemsTests(unittest.TestCase):
             observability._LAST_ALERT_AT.update(original_cache)
 
     def test_notification_routing_refuses_an_unknown_event_name(self):
-        from app.integrations import ModuleNotificationsIn, NotificationRuleIn, update_module_notifications
+        from app.integrations.notification_routing import ModuleNotificationsIn, NotificationRuleIn, update_module_notifications
 
         bad_body = ModuleNotificationsIn(rules={"permits_BAD-KEY!": NotificationRuleIn()})
-        with patch("app.integrations.require_not_demo_mode"):
+        with patch("app.integrations.notification_routing.require_not_demo_mode"):
             with self.assertRaises(HTTPException) as ctx:
                 update_module_notifications(
                     "permits",
