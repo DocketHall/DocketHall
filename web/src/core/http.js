@@ -128,6 +128,26 @@ async function _needsReauth(r) {
   return REAUTH_DETAIL.test(typeof data?.detail === 'string' ? data.detail : '');
 }
 
+/** Headers and body to send: a plain object goes as JSON; forms and blobs go as they are. */
+function _encodeRequest(rawBody, optHeaders) {
+  const isForm = rawBody instanceof FormData;
+  const headers = isForm
+    ? { 'X-Requested-With': 'fetch', ...(optHeaders || {}) }
+    : { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...(optHeaders || {}) };
+  const body = (!isForm && rawBody !== undefined && rawBody !== null && typeof rawBody === 'object' && !(rawBody instanceof Blob))
+    ? JSON.stringify(rawBody)
+    : rawBody;
+  return { headers, body };
+}
+
+/** The session is over: forget what was cached and go to sign in, then back here. */
+function _leaveForSignIn() {
+  clearClientSessionCaches();
+  const dest = `${location.pathname || '/app'}${location.search || ''}${location.hash || ''}`;
+  location.replace(`/?next=${encodeURIComponent(dest)}`);
+  throw new Error('Session expired');
+}
+
 /**
  * Perform an authenticated raw fetch request with CSRF header, 401 session handling,
  * and a password re-confirmation prompt (then one retry) for sensitive actions.
@@ -137,23 +157,14 @@ async function _needsReauth(r) {
  */
 export async function apiFetch(path, opts = {}) {
   const { headers: optHeaders, skipAuthRedirect, skipReauth, ...restOpts } = opts;
-  const isForm = restOpts.body instanceof FormData;
-  const headers = isForm
-    ? { 'X-Requested-With': 'fetch', ...(optHeaders || {}) }
-    : { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...(optHeaders || {}) };
-  const body = (!isForm && restOpts.body !== undefined && restOpts.body !== null && typeof restOpts.body === 'object' && !(restOpts.body instanceof Blob))
-    ? JSON.stringify(restOpts.body)
-    : restOpts.body;
+  const { headers, body } = _encodeRequest(restOpts.body, optHeaders);
   const send = () => fetch(path, { credentials: 'same-origin', ...restOpts, headers, body });
   let r = await send();
   if (!skipReauth && await _needsReauth(r) && await _requestReauth()) {
     r = await send();
   }
   if (r.status === 401 && !skipAuthRedirect) {
-    clearClientSessionCaches();
-    const dest = `${location.pathname || '/app'}${location.search || ''}${location.hash || ''}`;
-    location.replace(`/?next=${encodeURIComponent(dest)}`);
-    throw new Error('Session expired');
+    _leaveForSignIn();
   }
   const method = String(restOpts.method || 'GET').toUpperCase();
   if (r.ok && method !== 'GET' && method !== 'HEAD') _afterWrite?.();

@@ -1,0 +1,100 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ */
+
+import React, { useState } from 'react';
+import { api, formatMoney } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+
+/** The handover of one account's meter to a new resident. */
+export function useAccountTransfer(load) {
+  const showToast = useToast();
+  const [transferSource, setTransferSource] = useState(null);
+  const [transferForm, setTransferForm] = useState({
+    new_customer_name: '',
+    new_customer_email: '',
+    new_account_number: '',
+    final_read_value: '',
+    final_read_date: '',
+    notes: '',
+  });
+  const [transferring, setTransferring] = useState(false);
+
+  const [transferError, setTransferError] = useState(null);
+  const handleTransfer = async (e) => {
+    e.preventDefault();
+    setTransferError(null);
+    if (!transferSource) return;
+    setTransferring(true);
+    try {
+      const res = await api(`/api/utilities/accounts/${transferSource.id}/transfer`, {
+        method: 'POST',
+        body: JSON.stringify({
+          new_customer_name: transferForm.new_customer_name.trim(),
+          new_customer_email: transferForm.new_customer_email.trim(),
+          new_account_number: transferForm.new_account_number.trim(),
+          final_read_value: transferForm.final_read_value !== '' ? Number(transferForm.final_read_value) : null,
+          final_read_date: transferForm.final_read_date.trim(),
+          notes: transferForm.notes.trim(),
+        }),
+      });
+      showToast(`Transferred meter to ${res.new_account.account_number}`, 'ok');
+      setTransferSource(null);
+      await load();
+    } catch (err) {
+      setTransferError(err);
+    } finally {
+      setTransferring(false);
+    }
+  };
+
+  const openTransfer = (a) => {
+    setTransferSource(a);
+    setTransferForm({
+      new_customer_name: '',
+      new_customer_email: '',
+      new_account_number: '',
+      final_read_value: String(a.last_read_value ?? ''),
+      final_read_date: '',
+      notes: '',
+    });
+  };
+
+  return { transferSource, setTransferSource, transferForm, setTransferForm, transferring, transferError, openTransfer, handleTransfer };
+}
+
+export default function UtilityTransferForm({ transfer }) {
+  const { transferSource, setTransferSource, transferForm, setTransferForm, transferring, transferError, handleTransfer } = transfer;
+  return (
+    <form onSubmit={handleTransfer} className="card box-info">
+      <FormError error={transferError} />
+      <h2>
+        Transfer Service: {transferSource.service_address || transferSource.account_number} (Meter {transferSource.meter_id || '—'})
+      </h2>
+      <p className="muted small-text">
+        Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance {formatMoney(Number(transferSource.previous_balance || 0))}) and opens a new active account for the incoming resident.
+      </p>
+      <div className="row gap-below-sm">
+        <label className="field field-grow"><span>New Resident Name *</span><input name="new_customer_name" required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
+        <label className="field field-grow"><span>New Resident Email</span><input name="new_customer_email" type="email" autoComplete="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
+        <label className="field field-grow"><span>New Account # (optional)</span><input name="new_account_number" value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>
+      </div>
+      <div className="row gap-below">
+        <label className="field field-grow"><span>Final Meter Read</span><input name="final_read_value" type="number" step="0.01" value={transferForm.final_read_value} onChange={(e) => setTransferForm({ ...transferForm, final_read_value: e.target.value })} /></label>
+        <label className="field field-grow"><span>Final Read Date</span><input name="final_read_date" type="date" value={transferForm.final_read_date} onChange={(e) => setTransferForm({ ...transferForm, final_read_date: e.target.value })} /></label>
+        <label className="field field-wide"><span>Transfer Notes</span><input name="notes" value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} /></label>
+      </div>
+      <div className="actions">
+        <BusyButton type="submit" className="btn primary" busy={transferring}>{transferring ? 'Transferring…' : 'Complete Account Transfer'}</BusyButton>
+        <button type="button" className="btn" onClick={() => setTransferSource(null)}>Cancel</button>
+      </div>
+    </form>
+  );
+}

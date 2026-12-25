@@ -1,13 +1,8 @@
 import React, { useId } from 'react';
 import Field from './Field.jsx';
+import { ImperviousTableQuestion, RadioQuestion, YesNoExplainQuestion } from './CustomQuestionGroups.jsx';
 
-export function computeImperviousChange(existingVal, proposedVal) {
-  const e = parseFloat(String(existingVal || '').replace(/,/g, ''));
-  const p = parseFloat(String(proposedVal || '').replace(/,/g, ''));
-  if (!Number.isFinite(e) || !Number.isFinite(p)) return '';
-  const diff = p - e;
-  return Number.isInteger(diff) ? String(diff) : diff.toFixed(1);
-}
+export { computeImperviousChange } from './CustomQuestionGroups.jsx';
 
 /** Questions about the person filling in the form. The server's limits are in api/app/contact_answers.py. */
 const CONTACT_INPUTS = {
@@ -38,17 +33,64 @@ export function contactFromAnswers(fields, answers) {
   return Object.fromEntries(Object.entries(contactKeys(fields)).map(([kind, key]) => [kind, answers[key]]));
 }
 
-/** Several controls under one question. A single control is a `Field`. */
-function Question({ field, helpId, children }) {
+/** One custom question, drawn for its type. */
+function CustomField({ field: f, fields, data, uid, readOnly, updateField }) {
+  const key = f.key;
+  const ftype = f.type || 'text';
+  const fval = data[key];
+  const helpId = f.help_text ? `${uid}-cf-${key}-help` : undefined;
+  const needed = Boolean(f.required) && !readOnly;
+  const group = { field: f, value: fval, helpId, needed, readOnly, updateField };
+
+  if (ftype === 'yes_no_explain') return <YesNoExplainQuestion {...group} />;
+  if (ftype === 'radio') return <RadioQuestion {...group} />;
+  if (ftype === 'impervious_table') return <ImperviousTableQuestion {...group} />;
+
+  const field = { required: needed, hint: f.help_text };
+  const text = fval !== undefined && fval !== null ? String(fval) : '';
+  const change = (e) => updateField(key, e.target.value);
+
+  if (ftype === 'select') {
+    return (
+      <Field label={f.label} {...field}>
+        <select data-field={key} disabled={readOnly} value={typeof fval === 'string' ? fval : ''} onChange={change}>
+          <option value="">Select an option…</option>
+          {(Array.isArray(f.options) ? f.options : []).map((opt) => (
+            <option key={opt} value={opt}>{opt}</option>
+          ))}
+        </select>
+      </Field>
+    );
+  }
+
+  if (ftype === 'textarea') {
+    return (
+      <Field label={f.label} {...field}>
+        <textarea data-field={key} rows={3} readOnly={readOnly} value={typeof fval === 'string' ? fval : ''} onChange={change} />
+      </Field>
+    );
+  }
+
+  if (ftype === 'date') {
+    const first = fields.find((other) => other.key === f.not_before);
+    const rule = first && `Not before “${first.label}”.`;
+    return (
+      <Field label={f.label} {...field} hint={[f.help_text, rule].filter(Boolean).join(' ')}>
+        <input data-field={key} type="date" min={(first && data[first.key]) || undefined} readOnly={readOnly} value={text} onChange={change} />
+      </Field>
+    );
+  }
+
   return (
-    <fieldset className="custom-question" aria-describedby={helpId}>
-      <legend>
-        {field.label}
-        {field.required && <span className="required-mark"> (required)</span>}
-      </legend>
-      {field.help_text && <p id={helpId} className="field-hint">{field.help_text}</p>}
-      {children}
-    </fieldset>
+    <Field label={f.label} {...field}>
+      <input
+        data-field={key}
+        readOnly={readOnly}
+        value={text}
+        onChange={change}
+        {...(CONTACT_INPUTS[ftype] || { type: ftype === 'number' ? 'number' : 'text' })}
+      />
+    </Field>
   );
 }
 
@@ -86,187 +128,17 @@ export default function CustomFieldsRenderer({
       {sections.map((sec, secIdx) => (
         <div key={sec.title} className="form-section" role="group" aria-labelledby={`${uid}-section-${secIdx}`}>
           <h3 id={`${uid}-section-${secIdx}`} className="block-title">{sec.title}</h3>
-          {sec.items.map((f) => {
-            const key = f.key;
-            const ftype = f.type || 'text';
-            const fval = data[key];
-            const helpId = f.help_text ? `${uid}-cf-${key}-help` : undefined;
-            const needed = Boolean(f.required) && !readOnly;
-
-            if (ftype === 'yes_no_explain') {
-              const obj = fval && typeof fval === 'object' ? fval : { answer: '', explanation: '' };
-              const answer = obj.answer || '';
-              const explanation = obj.explanation || '';
-              return (
-                <Question key={key} field={f} helpId={helpId}>
-                  <div className="cluster">
-                    {['yes', 'no'].map((opt, optIdx) => (
-                      <label key={opt} className="check">
-                        <input
-                          type="radio"
-                          name={`cf-${key}`}
-                          value={opt}
-                          data-field={optIdx === 0 ? key : undefined}
-                          required={needed}
-                          disabled={readOnly}
-                          checked={answer === opt}
-                          onChange={() => updateField(key, { ...obj, answer: opt })}
-                        />
-                        <span>{opt === 'yes' ? 'Yes' : 'No'}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <textarea
-                    rows={2}
-                    readOnly={readOnly}
-                    aria-label={`${f.label} explanation`}
-                    aria-describedby={helpId}
-                    required={needed}
-                    value={explanation}
-                    onChange={(e) => updateField(key, { ...obj, explanation: e.target.value })}
-                    placeholder="Why or why not? Provide details..."
-                  />
-                </Question>
-              );
-            }
-
-            if (ftype === 'radio') {
-              const opts = Array.isArray(f.options) ? f.options : [];
-              return (
-                <Question key={key} field={f} helpId={helpId}>
-                  <div className="stack-md">
-                    {opts.map((opt, optIdx) => (
-                      <label key={opt} className="check">
-                        <input
-                          type="radio"
-                          name={`cf-${key}`}
-                          value={opt}
-                          data-field={optIdx === 0 ? key : undefined}
-                          required={needed}
-                          disabled={readOnly}
-                          checked={fval === opt}
-                          onChange={() => updateField(key, opt)}
-                        />
-                        <span>{opt}</span>
-                      </label>
-                    ))}
-                  </div>
-                </Question>
-              );
-            }
-
-            if (ftype === 'impervious_table') {
-              const rowLabels = Array.isArray(f.rows) && f.rows.length > 0
-                ? f.rows
-                : [
-                    'Home Footprint',
-                    'Garage',
-                    'Deck / Porch / Patio',
-                    'Driveway / Parking',
-                    'Total Impervious Surface (sq ft)',
-                  ];
-              const tableVal = fval && typeof fval === 'object' ? fval : {};
-              const updateCell = (rowName, col, cellVal) => {
-                const prevRow = tableVal[rowName] && typeof tableVal[rowName] === 'object' ? tableVal[rowName] : {};
-                const nextRow = { ...prevRow, [col]: cellVal };
-                if (col === 'existing' || col === 'proposed') {
-                  // A total that can no longer be worked out is cleared; one typed by hand stays.
-                  const auto = computeImperviousChange(nextRow.existing, nextRow.proposed);
-                  const wasAuto = computeImperviousChange(prevRow.existing, prevRow.proposed) === String(prevRow.change ?? '');
-                  if (auto !== '' || wasAuto) nextRow.change = auto;
-                }
-                updateField(key, { ...tableVal, [rowName]: nextRow });
-              };
-
-              return (
-                <Question key={key} field={f} helpId={helpId}>
-                  <div role="region" aria-label={f.label || 'Custom field table'} tabIndex={0} className="scroll-x">
-                    <table aria-label={f.label || 'Custom field table'} aria-describedby={helpId} className="small-text">
-                      <thead>
-                        <tr>
-                          <th scope="col">Surface</th>
-                          <th scope="col">Existing (sq ft)</th>
-                          <th scope="col">Proposed (sq ft)</th>
-                          <th scope="col">Change (sq ft)</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rowLabels.map((rname, rowIdx) => {
-                          const rv = tableVal[rname] && typeof tableVal[rname] === 'object' ? tableVal[rname] : {};
-                          return (
-                            <tr key={rname}>
-                              <th scope="row">{rname}</th>
-                              {['existing', 'proposed', 'change'].map((col) => (
-                                <td key={col}>
-                                  <input
-                                    type="text"
-                                    data-field={rowIdx === 0 && col === 'existing' ? key : undefined}
-                                    readOnly={readOnly}
-                                    aria-label={`${rname} ${col} (sq ft)`}
-                                    value={rv[col] || ''}
-                                    onChange={(e) => updateCell(rname, col, e.target.value)}
-                                    placeholder="—"
-                                    className="input-xs"
-                                  />
-                                </td>
-                              ))}
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </Question>
-              );
-            }
-
-            const field = { required: needed, hint: f.help_text };
-            const text = fval !== undefined && fval !== null ? String(fval) : '';
-            const change = (e) => updateField(key, e.target.value);
-
-            if (ftype === 'select') {
-              return (
-                <Field label={f.label} key={key} {...field}>
-                  <select data-field={key} disabled={readOnly} value={typeof fval === 'string' ? fval : ''} onChange={change}>
-                    <option value="">Select an option…</option>
-                    {(Array.isArray(f.options) ? f.options : []).map((opt) => (
-                      <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
-                </Field>
-              );
-            }
-
-            if (ftype === 'textarea') {
-              return (
-                <Field label={f.label} key={key} {...field}>
-                  <textarea data-field={key} rows={3} readOnly={readOnly} value={typeof fval === 'string' ? fval : ''} onChange={change} />
-                </Field>
-              );
-            }
-
-            if (ftype === 'date') {
-              const first = fields.find((other) => other.key === f.not_before);
-              const rule = first && `Not before “${first.label}”.`;
-              return (
-                <Field label={f.label} key={key} {...field} hint={[f.help_text, rule].filter(Boolean).join(' ')}>
-                  <input data-field={key} type="date" min={(first && data[first.key]) || undefined} readOnly={readOnly} value={text} onChange={change} />
-                </Field>
-              );
-            }
-
-            return (
-              <Field label={f.label} key={key} {...field}>
-                <input
-                  data-field={key}
-                  readOnly={readOnly}
-                  value={text}
-                  onChange={change}
-                  {...(CONTACT_INPUTS[ftype] || { type: ftype === 'number' ? 'number' : 'text' })}
-                />
-              </Field>
-            );
-          })}
+          {sec.items.map((f) => (
+            <CustomField
+              key={f.key}
+              field={f}
+              fields={fields}
+              data={data}
+              uid={uid}
+              readOnly={readOnly}
+              updateField={updateField}
+            />
+          ))}
         </div>
       ))}
     </div>
