@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-import logging
 
 from fastapi import HTTPException, Request
 
@@ -34,10 +33,8 @@ from .categories import require_notice_category
 from ....pdf.ua import is_placeholder_alt
 from ....pdf_accessibility.companions import forget_originals, mark_companion_stale_if_changed
 from ....rows import Row, require_row
-from ....storage import document_bucket, document_storage, remove_storage_objects
+from ....storage import remove_storage_objects
 from ....writes import NOW
-
-logger = logging.getLogger(__name__)
 
 _TEXTS = ("title", "summary", "body", "department", "contact_info")
 
@@ -170,10 +167,5 @@ def remove_notice(notice_id: int) -> str:
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
         originals = forget_originals(conn, "notice", [notice_id])
-    remove_storage_objects(originals)
-    if row["attachment_key"]:
-        try:
-            document_storage().remove_object(document_bucket(), row["attachment_key"])
-        except Exception:
-            logger.warning("Could not delete a stored attachment", exc_info=True)
+    remove_storage_objects([row["attachment_key"], *originals])
     return row["title"]

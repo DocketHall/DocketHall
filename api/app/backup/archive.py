@@ -136,7 +136,7 @@ async def import_archive(
             "backup",
             "archive",
             f"Restored backup archive ({len(result['row_counts'])} tables, {result['restored_files']} files, "
-            f"includes_users={result['includes_users']})",
+            f"includes_users={result['includes_users']}, missing from the archive={len(result['warnings'])})",
         )
         return result
 

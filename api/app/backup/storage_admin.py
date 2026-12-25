@@ -23,17 +23,20 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
-from ..storage import document_bucket, document_storage
+from ..storage import document_bucket, document_storage, removals
 from ..audit import record_audit
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..db import pool
-from ..tenancy import get_current_tenant_slug, tenant_object_key
+from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from ..registry import get_all_registered_modules
 from ..rows import Conn
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# A web version names the file it was made from, and goes on naming it after that file is taken off its record.
+_WEB_VERSION = "Web version: "
 
 # The city's own pictures, and what the accessibility tools keep. Each module lists its own files.
 _KEY_REF_SPECS: list[tuple[str, str]] = [
@@ -51,7 +54,7 @@ _KEY_REF_SPECS: list[tuple[str, str]] = [
     ),
     (
         "SELECT source_object_key AS key, source_type || ':' || source_id::text AS label FROM accessible_html_companions WHERE source_object_key <> ''",
-        "Web version: {label}",
+        f"{_WEB_VERSION}{{label}}",
     ),
     (
         "SELECT object_key AS key, source_type || ':' || source_id::text AS label FROM pdf_original_versions WHERE object_key <> ''",
@@ -260,6 +263,46 @@ def _scan_storage(grace_hours: int) -> tuple[dict, list[dict]]:
     return summary, items
 
 
+def retry_failed_removals() -> None:
+    """Try again to delete the files that could not be deleted when their records were."""
+    with pool.connection() as conn:
+        keys = removals.due(conn, 200)
+        if not keys:
+            return
+        refs, _ = _collect_referenced_keys(conn)
+        # Such as after a restore, which may bring back a record and its file.
+        used = [
+            key for key in keys
+            if any(not label.startswith(_WEB_VERSION) for label in refs.get(key, []) + refs.get(strip_tenant_prefix(key), []))
+        ]
+        removals.forget(conn, used)
+    client, bucket = document_storage(), document_bucket()
+    removed: list[str] = []
+    failed: list[tuple[str, str]] = []
+    for key in keys:
+        if key in used:
+            continue
+        try:
+            client.remove_object(bucket, key)
+            removed.append(key)
+        except Exception as exc:
+            logger.warning("Still could not delete a stored file", exc_info=True)
+            failed.append((key, removals.describe(exc)))
+    with pool.connection() as conn:
+        removals.forget(conn, removed)
+        for key, error in failed:
+            removals.put_off(conn, key, error)
+
+
+def _waiting_removals() -> list[dict]:
+    with pool.connection() as conn:
+        rows = removals.waiting(conn, 500)
+    return [
+        {"key": r["object_key"], "queued_at": r["queued_at"].isoformat(), "attempts": r["attempts"], "last_error": r["last_error"]}
+        for r in rows
+    ]
+
+
 @router.get("/storage")
 def list_storage_objects(
     status: str = Query("all", pattern="^(all|orphaned|referenced|recent)$"),
@@ -280,7 +323,7 @@ def list_storage_objects(
             or needle in it["module"].lower()
             or any(needle in r.lower() for r in it["references"])
         ]
-    return {"summary": summary, "items": items}
+    return {"summary": summary, "items": items, "waiting_removals": _waiting_removals()}
 
 
 @router.delete("/storage/object")
@@ -313,6 +356,8 @@ def delete_storage_object(
             _check_refs(conn)
 
     document_storage().remove_object(document_bucket(), clean_key)
+    with pool.connection() as conn:
+        removals.forget(conn, [clean_key])
     record_audit(
         user["username"],
         "backup.storage_delete",
@@ -357,14 +402,18 @@ def purge_orphaned_storage(
     deleted_count = 0
     freed_bytes = 0
     failed_count = 0
+    removed: list[str] = []
     for it in orphans:
         try:
             client.remove_object(bucket, it["key"])
+            removed.append(it["key"])
             deleted_count += 1
             freed_bytes += it["size_bytes"]
         except Exception:
             failed_count += 1
             logger.warning("Failed purging orphaned object %s", it["key"], exc_info=True)
+    with pool.connection() as conn:
+        removals.forget(conn, removed)
 
     record_audit(
         user["username"],

@@ -23,6 +23,7 @@ from fastapi import HTTPException
 
 from ..db import read_secret
 from ..env import settings as env_settings
+from . import removals
 from .file_types import (
     ALLOWED_DOCUMENT_EXTS,
     ALLOWED_PERMIT_DOCUMENT_EXTS,
@@ -81,6 +82,7 @@ def document_bucket() -> str:
 
 
 def remove_storage_objects(keys: list[str]) -> None:
+    """Delete these files. One that cannot be deleted now is queued to be tried again (``removals.py``)."""
     if not keys:
         return
     client = document_storage()
@@ -90,8 +92,9 @@ def remove_storage_objects(keys: list[str]) -> None:
             continue
         try:
             client.remove_object(bucket, key)
-        except Exception:
+        except Exception as exc:
             logger.warning("Failed removing storage object", exc_info=True)
+            removals.queue(key, exc)
 
 
 def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File not found in storage"):
@@ -148,8 +151,9 @@ def staged_object(
     except BaseException:
         try:
             storage.remove_object(bucket_name, object_name)
-        except Exception:
+        except Exception as exc:
             logger.exception("Failed to clean up staged object %s/%s", bucket_name, object_name)
+            removals.queue(object_name, exc)
         raise
 
 

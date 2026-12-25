@@ -290,7 +290,7 @@ def approve(request_id: int, body: ApproveIn, request: Request, user: dict = Dep
         _tell(
             conn, row, "Your address is verified",
             f"The city has verified your address: {row['address_text']}.\nThis lasts until {until:%B} {until.day}, {until.year}. "
-            "Changing the address on your account ends it.\n\nAny file you sent as proof has been deleted.", request,
+            "Changing the address on your account ends it.\n\nAny file you sent as proof is now being deleted.", request,
         )
     remove_storage_objects(files)
     return {"expires_on": until.isoformat()}
@@ -310,7 +310,7 @@ def decline(request_id: int, body: ReasonIn, request: Request, user: dict = Depe
         _tell(
             conn, row, "Your address could not be verified",
             f"The city could not verify your address: {row['address_text']}.\nReason: {reason}\n\n"
-            "You can ask again under My Account. Any file you sent as proof has been deleted.", request,
+            "You can ask again under My Account. Any file you sent as proof is now being deleted.", request,
         )
     remove_storage_objects(files)
     return {"declined": True}

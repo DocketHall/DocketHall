@@ -34,6 +34,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
   const [days, setDays] = useState(String(reminderDays ?? 0));
   useUnsavedChanges(Number(days || 0) !== Number(reminderDays ?? 0), { within: '/app/preferences-backup' });
   const [msg, setMsg] = useState('');
+  const [missing, setMissing] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -68,6 +69,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
       danger: true,
     }))) return;
     setFormError('restore', null);
+    setMissing([]);
     setMsg('Restoring archive…');
     const release = holdSignInRedirect();
     try {
@@ -82,7 +84,9 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
       if (passwordRef.current) passwordRef.current.value = '';
       const totalRows = Object.values(data.row_counts || {}).reduce((a, b) => a + b, 0);
       setMsg(`Restored ${totalRows} database rows and ${data.restored_files || 0} files.`);
-      showToast('Archive restored', 'ok');
+      setMissing(data.warnings || []);
+      if (data.warnings?.length) showToast('Archive restored, but it was incomplete', 'error');
+      else showToast('Archive restored', 'ok');
       await onRestored?.();
     } catch (err) {
       setMsg('');
@@ -92,7 +96,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     }
   };
 
-  return { days, setDays, msg, fileRef, passwordRef, handleReminderSave, handleRestore };
+  return { days, setDays, msg, missing, fileRef, passwordRef, handleReminderSave, handleRestore };
 }
 
 export type ArchiveForms = ReturnType<typeof useArchiveForms>;

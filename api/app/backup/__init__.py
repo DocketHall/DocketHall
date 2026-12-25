@@ -26,7 +26,7 @@ from .offsite import (
     run_scheduled_offsite_backup,
 )
 from .readiness import router as readiness_router
-from .storage_admin import router as storage_admin_router
+from .storage_admin import retry_failed_removals, router as storage_admin_router
 from .tables import BACKUP_FORMAT, get_export_tables
 
 router = APIRouter()
@@ -40,6 +40,7 @@ __all__ = [
     "BACKUP_FORMAT",
     "build_backup_zip",
     "get_export_tables",
+    "retry_failed_removals",
     "router",
     "run_retention_policies",
     "run_scheduled_offsite_backup",

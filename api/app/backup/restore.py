@@ -304,6 +304,8 @@ def restore_archive(tmp_path: str, user: dict) -> dict:
         "includes_users": has_users,
         "row_counts": {k: len(v) for k, v in table_rows.items()},
         "restored_files": restored_files,
+        # What the archive says it was made without.
+        "warnings": [str(w) for w in manifest.get("warnings") or []],
     }
 
 

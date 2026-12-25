@@ -56,6 +56,7 @@ OF_EXEMPT = {
     "user_addresses": "saved_contact",
     "address_verifications": "residency",
     "residency_settings": "residency",
+    "storage_removals": "storage",
     "pdf_conversions": "pdf_accessibility",
 }
 

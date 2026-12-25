@@ -28,7 +28,8 @@ BAD_DATE = "Invalid date '{value}' (expected YYYY-MM-DD)"
 
 def get_city_title(conn: Conn) -> str:
     try:
-        return load_city_title(conn) or "DocketHall"
+        with conn.transaction():
+            return load_city_title(conn) or "DocketHall"
     except Exception:
         logger.debug("Using default city_title for report", exc_info=True)
     return "DocketHall"

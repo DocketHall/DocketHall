@@ -101,6 +101,10 @@ def _in_each_city(work: Callable[[str, Callable[[], bool]], None], should_stop: 
 
 
 def _run_minute_jobs(slug: str, _should_stop: Callable[[], bool]) -> None:
+    try:
+        backup.retry_failed_removals()
+    except Exception:
+        logger.exception("Files waiting to be deleted could not be tried again for tenant %s", slug)
     for module in _enabled_modules():
         for name, job in module.jobs.minute.items():
             try:

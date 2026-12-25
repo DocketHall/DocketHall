@@ -34,6 +34,8 @@ An administrator. On managed hosting, the provider looks after some of this.
 
 A restore of a full archive replaces all data, including accounts and files, and signs everyone out. Sign in with an account from the backup.
 
+If the archive was made without some stored files, the screen says so after the restore and lists them. Keep the old system and its backups until you have those files.
+
 Encrypted snapshots end in `.zip.enc`. Keep the archive password in a password manager, not only on this server: without it nobody can open them. To restore one, choose the file and enter the password under **Archive Password (if encrypted)**. After you change the password, older snapshots still need the old one. **Download Full Archive (.zip)** is never encrypted.
 
 Offsite snapshots do not include user accounts or the addresses people saved under **My Account**. Restoring one keeps the accounts that are on that installation. Keep full archives as well.
@@ -55,6 +57,9 @@ The **Record Retention** tab can delete old closed records for good. Check your 
 - "Offsite backups are set to be encrypted, but no archive password is saved": a restore does not bring the password back. Enter it on the **Scheduled Offsite (S3)** tab.
 - "Backup archive exceeds maximum upload size": use the server backup scripts.
 - "Could not be deleted and are still in storage", after **Purge Orphaned** on the **Storage & Files** tab: the other files were deleted. Select **Purge Orphaned** again. If it fails again, have your server administrator check the server log.
+
+- **Files Waiting to Be Deleted** on the **Storage & Files** tab: a record was deleted, but storage would not delete its file. DocketHall tries again by itself. If a file stays there for more than a day, have your server administrator check the storage.
+- **The latest backup may not restore fully**: some stored files could not be read or listed. Fix the storage, then make a new backup.
 
 ## Related
 
