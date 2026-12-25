@@ -41,6 +41,7 @@ You cannot change or cancel a facility request online. Contact City Hall.
 
 ## If something goes wrong
 
+- "The city has your money, but your payment could not be applied": the card was charged, but what you were paying for could no longer take it, for example because it was cancelled meanwhile. Do not pay again. Contact City Hall.
 - A date "is already reserved": pick another date or time.
 - "You already have the maximum number of pending reservation requests": wait for staff to answer them.
 - "Many requests for this facility from your internet connection are already waiting": sign in with a confirmed email address, try later, or contact City Hall.

@@ -30,7 +30,7 @@ import LoadError from './LoadError.jsx';
 interface Reversal {
   id: number;
   created_at: string;
-  kind: 'dispute' | 'refund';
+  kind: 'dispute' | 'refund' | 'refund_failed';
   amount: string;
   currency: string;
   reason: string;
@@ -41,9 +41,9 @@ interface Reversal {
   reference_number: string;
 }
 
-const KIND_LABELS: Record<string, string> = { dispute: 'Disputed', refund: 'Refunded in Stripe' };
+const KIND_LABELS: Record<string, string> = { dispute: 'Disputed', refund: 'Refunded in Stripe', refund_failed: 'Refund failed' };
 
-/** Online payments that were disputed with the card company or refunded in Stripe, until staff have dealt with each. */
+/** Online payments that were disputed or refunded in Stripe, and refunds that failed, until staff have dealt with each. */
 export default function PaymentReversalsCard() {
   const showToast = useToast();
   const [reversals, setReversals] = useState<Reversal[]>([]);
@@ -86,7 +86,8 @@ export default function PaymentReversalsCard() {
       <h2 className="mt-0">Disputed and Refunded Payments ({reversals.length})</h2>
       <p className="muted mt-0">
         Stripe reported these after the payment was credited. Nothing was changed here: answer a dispute in Stripe, and if the money
-        went back, record the refund and decide whether the permit or reservation still stands.
+        went back, record the refund and decide whether the permit or reservation still stands. A failed refund did not reach the payer:
+        repay them another way.
       </p>
       <div role="region" aria-label="Disputed and refunded payments" tabIndex={0} className="table-scroll">
         <DataTable aria-label="Disputed and refunded payments">

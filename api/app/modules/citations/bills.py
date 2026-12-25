@@ -17,12 +17,17 @@
 import json
 import secrets
 
+from ...audit import record_audit
+from ...field_errors import field_error
 from ...money import parse_fee_cents
 from ...offers import FineBilling
-from ...payments.bill_queries import change_charge, insert_bill
+from ...payments.bill_queries import change_charge, insert_bill, waive_fine
 from ...payments.schema import normalize_date
 from ...rows import Conn
 from .queries import locked_citation_of_complaint
+
+# How a bill that can no longer be changed from the case is described to staff.
+_FIXED = {"partial": "partly paid", "paid": "paid", "waived": "waived", "refunded": "refunded"}
 
 
 def bill_fine(
@@ -36,13 +41,12 @@ def bill_fine(
     due_date: str = "",
     actor_username: str = "system",
 ) -> None:
-    """Auto-create a payable citation bill, or update it when the assessed fine has changed.
+    """Make the bill match a new fine: create it, change it, or waive it when the fine is cleared (0).
 
     Saving a complaint resends its fine. An unchanged fine must leave the bill alone, or late
-    fees and hearing adjustments made on the bill would be lost.
+    fees and hearing adjustments made on the bill would be lost. A bill that has money on it, or was
+    closed by staff, is not changed: the save is refused, so that the case and the bill cannot disagree.
     """
-    if fine_cents <= 0:
-        return
     try:
         due_date = normalize_date(due_date)
     except ValueError:
@@ -56,7 +60,27 @@ def bill_fine(
         billed_fine = meta.get("citation_fine_cents")
         if billed_fine is None:
             billed_fine = parse_fee_cents(items[0].get("amount")) if items else existing["amount_due_cents"] or 0
-        if int(billed_fine) == fine_cents or existing["payment_status"] != "unpaid":
+        billed_fine, status = int(billed_fine), existing["payment_status"]
+        # Nothing is owed on a waived or refunded bill, so the case may drop its fine.
+        if billed_fine == fine_cents or (not fine_cents and status in ("waived", "refunded")):
+            return
+        # A bill waived here by clearing the fine records 0. A fine set again gets a bill of its own.
+        if status == "waived" and not billed_fine:
+            existing = None
+        elif status != "unpaid":
+            raise field_error(
+                f"Citation bill {existing['reference_number']} is {_FIXED.get(status, status.replace('_', ' '))}, "
+                "so the fine cannot be changed here. Refund or adjust that bill in the Citations Ledger.",
+                "citation_amount",
+                status_code=409,
+            )
+    if existing:
+        if not fine_cents:
+            waive_fine(conn, existing["id"])
+            record_audit(
+                actor_username, "bill.updated", "municipal_bills", existing["id"],
+                f"Waived bill {existing['reference_number']}: the fine on complaint {complaint_number} was cleared", conn=conn,
+            )
             return
         line_items += items[1:]
         change_charge(
@@ -69,6 +93,8 @@ def bill_fine(
             due_date=due_date,
             details={"citation_fine_cents": fine_cents},
         )
+        return
+    if not fine_cents:
         return
     insert_bill(conn, {
         "reference_number": f"CIT-{complaint_number.strip().upper()}-{secrets.token_hex(4).upper()}",

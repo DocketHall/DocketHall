@@ -39,6 +39,7 @@ You cannot reverse a payment here. Contact City Hall about refunds.
 
 ## If something goes wrong
 
+- "The city has your money, but your payment could not be applied": the card was charged, but what you were paying for could no longer take it, for example because it was cancelled meanwhile. Do not pay again. Contact City Hall.
 - There is only **View Fees**, or "Pay at City Hall": your city does not take this payment online.
 - "We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.": follow that advice.
 

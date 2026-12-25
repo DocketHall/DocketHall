@@ -113,6 +113,44 @@ def test_only_refunds_made_in_stripe_are_listed_each_once(admin_client, anon_cli
     assert bill_state(bill) == ("paid", 10000)
 
 
+def failed_refund(kind="refund.failed", status="failed", refund_id="re_1", **over):
+    return {"type": kind, "data": {"object": {
+        "id": refund_id, "payment_intent": INTENT, "amount": 4000, "currency": "usd", "status": status,
+        "failure_reason": "expired_or_canceled_card" if status == "failed" else None, "metadata": {}, **over}}}
+
+
+@pytest.mark.parametrize("kind,status,reason", [
+    ("refund.failed", "failed", "expired or canceled card"),
+    ("refund.updated", "canceled", "canceled"),
+    ("charge.refund.updated", "failed", "expired or canceled card"),
+])
+def test_a_refund_that_fails_later_is_listed_once(admin_client, anon_client, pay, kind, status, reason):
+    bill = make_bill(admin_client)
+    pay("bill", bill["id"])
+    key, value = stripe_api.APP_REFUND_METADATA
+    for _ in range(2):  # a refund started here counts too
+        ok(deliver(anon_client, failed_refund(kind, status, metadata={key: value})))
+    assert listed(admin_client) == [("refund_failed", bill["reference_number"], "$40.00", reason)]
+    assert [i["badge"] for i in ok(admin_client.get("/api/notifications/pending"))["items"]].count("Refund Failed") == 1
+
+
+def test_a_listed_refund_that_then_fails_is_reopened_as_failed(admin_client, anon_client, pay, stripe):
+    bill = make_bill(admin_client)
+    pay("bill", bill["id"])
+    stripe.refunds = [refund()]
+    ok(deliver(anon_client, REFUNDED))
+    [row] = ok(admin_client.get(REVERSALS))
+    ok(admin_client.post(f"{REVERSALS}/{row['id']}/resolve", json={"note": "Recorded the refund"}))
+    ok(deliver(anon_client, failed_refund()))
+    assert [kind for kind, *_ in listed(admin_client)] == ["refund_failed"]
+
+
+def test_a_refund_update_that_is_not_a_failure_is_ignored(admin_client, anon_client, pay):
+    pay("bill", make_bill(admin_client)["id"])
+    ok(deliver(anon_client, failed_refund("refund.updated", "succeeded")))
+    assert listed(admin_client) == []
+
+
 def test_a_refund_of_a_payment_that_was_never_credited_is_noted_on_it(admin_client, anon_client, pay, stripe):
     bill = make_bill(admin_client)
     sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", bill["id"])

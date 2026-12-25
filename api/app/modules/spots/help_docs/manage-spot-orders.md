@@ -44,6 +44,8 @@ A cancellation or release cannot be undone. Sell the spot again if it is still f
 - "One of those spots is not available" or "was just taken": choose another spot.
 - "Enter the check number" or "Enter the refund check number or receipt": it is required.
 - "Enter a phone number, such as 651-555-0100, or leave it empty": check the phone number.
+- "Stripe could not refund the card": nothing was changed. Select **Cancel only** to free the spot, and give the money back another way.
+- A card refund can also fail days later. It is then listed as **Refund failed** under **Disputed and Refunded Payments** on a ledger screen, for staff who manage billing. Repay the buyer another way.
 - "This reservation can no longer be paid": the spot is gone or the order is closed.
 
 ## Related

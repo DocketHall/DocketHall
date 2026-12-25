@@ -28,7 +28,7 @@ def search_citations(conn: Conn, text: str, payment_status: str, limit: int) -> 
 
 def locked_citation_of_complaint(conn: Conn, complaint_number: str) -> Row | None:
     return conn.execute(
-        "SELECT id, payment_status, amount_due_cents, line_items, statement_meta FROM municipal_bills "
+        "SELECT id, reference_number, payment_status, amount_due_cents, line_items, statement_meta FROM municipal_bills "
         "WHERE bill_type = 'citation' AND account_number = %s ORDER BY id DESC LIMIT 1 FOR UPDATE",
         (complaint_number,),
     ).fetchone()

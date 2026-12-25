@@ -37,6 +37,7 @@ You cannot reverse a payment here. Contact City Hall. A paid citation can no lon
 
 ## If something goes wrong
 
+- "The city has your money, but your payment could not be applied": the card was charged, but what you were paying for could no longer take it, for example because it was cancelled meanwhile. Do not pay again. Contact City Hall.
 - "No matching utility bills, citations, or fees found": check both details against the paper bill.
 - "Too many wrong details were entered": wait as long as the message says, then try again with the bill in front of you. The limit counts everyone on the same internet connection. Signed in with the verified email on the bill, you can open it at once.
 - "Pay at City Hall": your city does not take this payment online.

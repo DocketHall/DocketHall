@@ -140,6 +140,15 @@ def change_charge(
     )
 
 
+def waive_fine(conn: Conn, bill_id: int) -> None:
+    """Cancel the bill of a fine that was cleared, keeping it on record with a fine of 0."""
+    conn.execute(
+        "UPDATE municipal_bills SET payment_status = 'waived', "
+        "statement_meta = statement_meta || '{\"citation_fine_cents\": 0}'::jsonb, updated_at = now() WHERE id = %s",
+        (bill_id,),
+    )
+
+
 def contest_bill(
     conn: Conn, bill_type: str, reference_number: str, reason: str, *, contact_email: str, contact_phone: str
 ) -> Row | None:

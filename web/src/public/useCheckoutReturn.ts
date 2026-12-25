@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { publicJson } from './publicJson.js';
 import { publicData } from '../core/publicRequest.js';
 import { replaceUrl } from '../core/router.js';
+import { PAYMENT_NOT_APPLIED } from '../core/paymentMessages.js';
 
 /**
  * Whether card payments are on, and, on a return from checkout, what happened to the payment.
@@ -26,9 +27,12 @@ export function useCheckoutReturn(verify = true) {
     if (verify && params.get('payment') === 'success' && sid) {
       publicJson('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
         .then((res) => {
-          setPayMsg(res?.paid
-            ? { text: 'Payment received! Thank you.', isError: false }
-            : { text: 'Your payment is still being processed. Check the status again in a few minutes.', isError: false });
+          if (res?.paid && res.credited === false) setPayMsg({ text: PAYMENT_NOT_APPLIED, isError: true });
+          else {
+            setPayMsg(res?.paid
+              ? { text: 'Payment received! Thank you.', isError: false }
+              : { text: 'Your payment is still being processed. Check the status again in a few minutes.', isError: false });
+          }
           replaceUrl(window.location.pathname + window.location.hash, {});
         })
         .catch(() => setPayMsg({

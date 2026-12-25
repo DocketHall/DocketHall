@@ -372,6 +372,28 @@ def test_card_refund_goes_to_stripe_once(admin_client, anon_client, stripe_calls
     assert refunds[0][3].endswith(f"-{booking['id']}")
 
 
+@pytest.mark.parametrize("status", ["failed", "canceled"])
+def test_a_card_refund_that_stripe_did_not_make_cancels_nothing(admin_client, anon_client, stripe_calls, monkeypatch, status):
+    map_id, period_id, spots = _setup(admin_client)
+    order = _hold(anon_client, period_id, [spots["A1"]]).json()
+    assert _details(anon_client, order).status_code == 200
+    assert _pay(anon_client, order, session_id="cs_test_paid").status_code == 200
+    [booking] = _staff_orders(admin_client, period_id)[0]["bookings"]
+
+    accepted = stripe_api.stripe_request
+
+    def refused(method, path, *args, **kwargs):
+        answer = accepted(method, path, *args, **kwargs)
+        return {**answer, "status": status} if path == "/v1/refunds" else answer
+
+    monkeypatch.setattr(stripe_api, "stripe_request", refused)
+    res = admin_client.post(f"/api/calendar/spots/bookings/{booking['id']}/cancel", json={"refund": True})
+    assert res.status_code == 409, res.text
+    assert "Stripe could not refund the card" in res.json()["detail"]
+    [kept] = _staff_orders(admin_client, period_id)
+    assert (kept["status"], kept["payment_status"], kept["bookings"][0]["status"]) == ("confirmed", "paid", "confirmed")
+
+
 def test_copy_moves_a_period_one_year_and_leaves_it_off(admin_client):
     _, period_id, _ = _setup(admin_client)
     copied = admin_client.post(f"/api/calendar/spots/periods/{period_id}/copy")

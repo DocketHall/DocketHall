@@ -277,6 +277,16 @@ MIGRATIONS: tuple[Migration, ...] = (
         """,
         repeat_on_restore=True,
     ),
+    Migration(
+        "0010",
+        "failed_refunds",
+        # A refund that Stripe later could not send is listed for staff like a dispute.
+        """
+        ALTER TABLE payment_reversals DROP CONSTRAINT payment_reversals_kind_allowed;
+        ALTER TABLE payment_reversals ADD CONSTRAINT payment_reversals_kind_allowed
+            CHECK (kind IN ('dispute', 'refund', 'refund_failed'));
+        """,
+    ),
 )
 
 

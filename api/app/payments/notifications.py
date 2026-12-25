@@ -49,7 +49,7 @@ def unapplied_payment_items(cur: Cursor, user: dict) -> list[dict]:
 
 
 def payment_reversal_items(cur: Cursor, user: dict) -> list[dict]:
-    """Payments disputed with the card company, or refunded in Stripe."""
+    """Payments disputed with the card company or refunded in Stripe, and refunds that failed."""
     cur.execute(
         "SELECT id, kind, reference_number, item_type, bill_type, amount_cents, reason, created_at "
         "FROM payment_reversals WHERE status = 'open' "
@@ -60,7 +60,7 @@ def payment_reversal_items(cur: Cursor, user: dict) -> list[dict]:
         {
             "key": f"payment-reversal-{r['id']}",
             "category": "billing",
-            "badge": "Payment Disputed" if r["kind"] == "dispute" else "Refunded in Stripe",
+            "badge": {"dispute": "Payment Disputed", "refund_failed": "Refund Failed"}.get(r["kind"], "Refunded in Stripe"),
             "severity": "urgent",
             "title": f"${r['amount_cents'] / 100:,.2f} · {r['reference_number'] or r['item_type'].replace('_', ' ')}",
             "detail": snippet(r["reason"]) or "Decide what this changes in DocketHall.",

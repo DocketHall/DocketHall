@@ -16,7 +16,6 @@
 """Changing and deleting a case."""
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -36,8 +35,6 @@ from .case_view import load_staff_case
 from .city_code import section_exists
 from .models import ComplaintPatchIn
 from .schema import VALID_ENFORCEMENT_STAGES, VALID_STATUSES
-
-logger = logging.getLogger(__name__)
 
 _MAX_FINE_CENTS = 100_000_000
 _TEXTS = (
@@ -134,24 +131,23 @@ def _observed_changes(typed: str | None, prev: Row) -> Changes:
 
 
 def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> None:
-    """Bill the fine, even while citations are off. In an app without them, the case still keeps the fine."""
+    """Bill the fine, even while citations are off. In an app without them, the case still keeps the fine.
+
+    A failure here fails the whole save: a fine that was saved without its bill would never be billed.
+    """
     fines = find_offer(FineBilling, even_if_off=True)
     if not fines:
         return
-    try:
-        with conn.transaction():
-            fines.bill(
-                conn,
-                complaint_number=row["complaint_number"],
-                property_address=row["subject_property_address"] or "",
-                ordinance_section=row["ordinance_section"] or "",
-                fine_cents=fine_cents,
-                violator_name=row["subject_person_name"] or "",
-                due_date=row["nov_compliance_deadline"] or "",
-                actor_username=actor,
-            )
-    except Exception:
-        logger.warning("Failed to upsert citation bill for complaint #%s", row["id"], exc_info=True)
+    fines.bill(
+        conn,
+        complaint_number=row["complaint_number"],
+        property_address=row["subject_property_address"] or "",
+        ordinance_section=row["ordinance_section"] or "",
+        fine_cents=fine_cents,
+        violator_name=row["subject_person_name"] or "",
+        due_date=row["nov_compliance_deadline"] or "",
+        actor_username=actor,
+    )
 
 
 def _what_changed(prev: Row, row: Row, *, status_changed: bool, hearing_requested: bool) -> str:
@@ -202,8 +198,8 @@ def edit_complaint(
         # The stage and the fine both set when the citation was issued, and SQL takes a column only once.
         row = queries.update_case(conn, complaint_id, list(dict(changes).items()))
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
-        if fine is not None and fine != prev["citation_amount_cents"]:
-            _bill_fine(conn, row, fine, user["username"])
+        if fine_changes and (fine or 0) != (prev["citation_amount_cents"] or 0):
+            _bill_fine(conn, row, fine or 0, user["username"])
         status_changed = body.status is not None and row["status"] != prev["status"]
         note = _what_changed(prev, row, status_changed=status_changed, hearing_requested=bool(body.hearing_requested))
         if note:
