@@ -18,7 +18,7 @@
 
 import pytest
 from tests.features.documents.test_accessible_versions import tagged_pdf
-from tests.support.agendas import finalize, make_agenda
+from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.payments import ok, sql
 
 
@@ -60,7 +60,7 @@ def test_removing_the_uploaded_packet_withdraws_its_web_version(admin_client, an
 
 
 def test_an_item_moved_to_a_draft_agenda_does_not_show_its_new_title(admin_client, anon_client):
-    published, draft = make_agenda(admin_client, "Old title"), make_agenda(admin_client, "Other")
+    published, draft = make_agenda(admin_client, "Old title", meeting_date=COMING), make_agenda(admin_client, "Other")
     item = published["items"][0]["id"]
     finalize(admin_client, published["id"])
     ok(anon_client.post(f"/api/agendas/public/{published['id']}/speakers", json={

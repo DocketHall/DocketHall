@@ -16,7 +16,7 @@ Anyone can sign up to speak. A written comment needs an [account](create-an-acco
 
 ## Before you start
 
-The agenda must be published. Check your city's rules for public comment.
+The agenda must be published. Written comments close when the meeting starts. Speaker sign-up closes at the end of the day of the meeting. Check your city's other rules for public comment.
 
 ## Steps
 
@@ -35,6 +35,8 @@ You cannot remove your sign-up or comment yourself. Contact the City Clerk.
 
 ## If something goes wrong
 
+- "Written comments for this meeting are closed": contact the City Clerk.
+- "This meeting is over, so speaker sign-up is closed.": the meeting day has passed.
 - "Too many people have signed up from this connection.": ask the clerk to add you.
 - "Too many comments have come from this connection.": send your comment to the clerk.
 - "Give an email address or a phone number": fill in one of them, so that the clerk can reach you.

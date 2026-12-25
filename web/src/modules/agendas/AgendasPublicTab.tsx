@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { usePagination } from '../../core/Pagination.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -56,7 +56,9 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   usePageTitle(selectedAgendaId ? agendaDetail?.title : null);
   const list = useAgendaList();
   const { q, bodyFilter, yearFilter, loading, filtered, companionKeys, updatingKeys, archivedEntries } = list;
-  const pg = usePagination(filtered, 25);
+  // The meetings to come are all shown; only the earlier ones are paged.
+  const past = useMemo(() => filtered.filter((a) => !a.upcoming), [filtered]);
+  const pg = usePagination(past, 10);
   useResultAnnouncement(`${q}|${bodyFilter}|${yearFilter}`, loading ? null : countFound(filtered.length, 'meeting'));
 
   function jumpToTimestamp(agendaObj: PublicAgenda, tsRaw: string) {

@@ -44,6 +44,53 @@ describe('public agendas', () => {
     expect(await screen.findByText('March Meeting')).toBeInTheDocument();
   });
 
+  it('puts the next meeting first and keeps past ones closed', async () => {
+    routes['/api/agendas/public'] = () => jsonResponse({ items: [
+      row(3, 'Later Meeting', { meeting_date: '2099-05-01', upcoming: true }),
+      row(2, 'Evening Meeting', { meeting_date: '2099-04-01', meeting_time: '6:00 PM', upcoming: true }),
+      row(4, 'Morning Meeting', { meeting_date: '2099-04-01', meeting_time: '09:00', upcoming: true }),
+      row(1, 'Old Meeting'),
+    ] });
+    render(<AgendasPublicTab />);
+    expect(await screen.findByText('Next meeting:')).toBeInTheDocument();
+    expect(screen.getByText('Next meeting:').parentElement).toHaveTextContent('Morning Meeting');
+    const upcoming = screen.getByRole('table', { name: 'Upcoming meeting agendas' });
+    const titles = [...upcoming.querySelectorAll('tbody tr')].map((tr) => tr.textContent.match(/(Morning|Evening|Later) Meeting/)[0]);
+    expect(titles).toEqual(['Morning Meeting', 'Evening Meeting', 'Later Meeting']);
+    expect(screen.queryByText('Old Meeting')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show past meetings (1)' }));
+    expect(screen.getByRole('table', { name: 'Past meeting agendas and minutes' })).toHaveTextContent('Old Meeting');
+  });
+
+  it('shows past meetings ten at a time, and opens them for a search', async () => {
+    const old = Array.from({ length: 12 }, (_, n) => row(n + 10, `Old Meeting ${n}`));
+    routes['/api/agendas/public'] = () => jsonResponse({ items: [row(1, 'Coming Meeting', { upcoming: true }), ...old] });
+    render(<AgendasPublicTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show past meetings (12)' }));
+    const rows = () => screen.getByRole('table', { name: 'Past meeting agendas and minutes' }).querySelectorAll('tbody tr');
+    expect(rows()).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide past meetings' }));
+    expect(screen.queryByText('Old Meeting 1')).not.toBeInTheDocument();
+  });
+
+  it('opens past meetings when somebody searches', async () => {
+    routes['/api/agendas/public'] = () => jsonResponse({ items: [row(1, 'Coming Meeting', { upcoming: true }), row(2, 'Old Meeting')] });
+    render(<AgendasPublicTab />);
+    await screen.findByRole('button', { name: 'Show past meetings (1)' });
+    fireEvent.change(screen.getByLabelText('Search meetings'), { target: { value: 'old' } });
+    expect(screen.getByText('Old Meeting')).toBeInTheDocument();
+  });
+
+  it('explains that comments and sign-ups are closed for a past meeting', async () => {
+    routes['/api/agendas/public/1'] = () => jsonResponse(row(1, 'March Meeting', { items: [], public_comments: [], comments_open: false, speakers_open: false }));
+    render(<AgendasPublicTab me={{ id: 1, username: 'pat' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Items & Comments for March Meeting' }));
+    expect(await screen.findByText(/Written comments closed when this meeting started/)).toBeInTheDocument();
+    expect(screen.getByText('This meeting is over, so speaker sign-up is closed.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Submit Public Comment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign Up to Speak' })).not.toBeInTheDocument();
+  });
+
   it('links minutes only once they are approved', async () => {
     render(<AgendasPublicTab />);
     expect(await screen.findByRole('link', { name: /^Minutes\s*for March Meeting/ })).toBeInTheDocument();

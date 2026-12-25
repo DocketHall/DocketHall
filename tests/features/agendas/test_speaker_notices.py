@@ -23,7 +23,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.support.agendas import finalize, make_agenda
+from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.payments import ok
 
 
@@ -43,7 +43,7 @@ def test_one_notice_per_agenda_in_five_minutes(admin_client, anon_client, clock,
 
     told = []
     monkeypatch.setattr(live_meeting, "send_notification_email", lambda event, subject, *a, **kw: told.append(subject.split(": ")[1]))
-    first, second = (finalize(admin_client, make_agenda(admin_client)["id"])["id"] for _ in range(2))
+    first, second = (finalize(admin_client, make_agenda(admin_client, meeting_date=COMING)["id"])["id"] for _ in range(2))
 
     def sign_up(agenda, name):
         ok(anon_client.post(f"/api/agendas/public/{agenda}/speakers", json={"speaker_name": name, "phone": "555-0100"}), 201)

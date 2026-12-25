@@ -17,13 +17,13 @@
 
 import pytest
 
-from tests.support.agendas import finalize, make_agenda
+from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.payments import ok, sql
 
 
 @pytest.fixture()
 def agenda(admin_client):
-    return finalize(admin_client, make_agenda(admin_client, "Budget")["id"])["id"]
+    return finalize(admin_client, make_agenda(admin_client, "Budget", meeting_date=COMING)["id"])["id"]
 
 
 def _sign_up(client, agenda, name="Pat Doe", **fields):

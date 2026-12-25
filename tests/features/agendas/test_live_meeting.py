@@ -21,6 +21,7 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
+from tests.support.agendas import COMING
 from app.modules.agendas import live_meeting
 
 from tests.support.rows import row
@@ -46,7 +47,7 @@ class _FakeConnBase:
 def test_public_speaker_signup_enforces_per_agenda_cap(admin_client, anon_client, monkeypatch):
     r_ag = admin_client.post(
         "/api/agendas",
-        json={"title": "Speaker Cap Test", "meeting_date": "2026-06-01", "body": "City Council"},
+        json={"title": "Speaker Cap Test", "meeting_date": COMING, "body": "City Council"},
     )
     assert r_ag.status_code in (200, 201), r_ag.text
     agenda_id = r_ag.json()["id"]
@@ -77,7 +78,7 @@ def test_public_speaker_signup_enforces_per_agenda_cap(admin_client, anon_client
 def test_public_speaker_signup_and_live_voting_board(admin_client, anon_client):
     ag = admin_client.post(
         "/api/agendas",
-        json={"title": "Regular Council Meeting", "meeting_date": "2026-12-15", "body": "City Council"},
+        json={"title": "Regular Council Meeting", "meeting_date": COMING, "body": "City Council"},
     )
     assert ag.status_code in (200, 201), ag.text
     agenda_id = ag.json()["id"]

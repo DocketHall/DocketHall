@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
+import { formatDateOnly, formatTime12h } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import DataTable from '../../../core/DataTable.jsx';
@@ -61,6 +62,36 @@ function AgendaFilters({ list, headingRef: listHeadingRef }: AgendaFiltersProps)
   );
 }
 
+/** The meetings still to come, the next one first. */
+function upcomingFirst(meetings: AgendaSummary[]) {
+  const when = (a: AgendaSummary) => `${a.meeting_date} ${clockOf(a.meeting_time)}`;
+  return meetings.filter((a) => a.upcoming).sort((a, b) => when(a).localeCompare(when(b)));
+}
+
+/** "6:30 PM" and "18:30" as 18:30, so that times of one day sort. Anything else sorts first. */
+function clockOf(time: string | null | undefined) {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*([ap])?/i.exec(time || '');
+  if (!m) return '';
+  const hour = m[3] ? (Number(m[1]) % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0) : Number(m[1]);
+  return `${String(hour).padStart(2, '0')}:${m[2]}`;
+}
+
+function MeetingTable({ meetings, view, label }: { meetings: AgendaSummary[]; view: AgendaView; label: string }) {
+  return (
+    <div role="region" tabIndex={0} aria-label={label} className="scroll-x">
+      <DataTable>
+        <caption className="sr-only">{label}</caption>
+        <thead>
+          <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Documents</th></tr>
+        </thead>
+        <tbody>
+          {meetings.map((a) => <AgendaRow key={a.id} a={a} view={view} />)}
+        </tbody>
+      </DataTable>
+    </div>
+  );
+}
+
 interface AgendaListProps {
   list: ReturnType<typeof useAgendaList>;
   pg: ReturnType<typeof usePagination<AgendaSummary>>;
@@ -69,7 +100,12 @@ interface AgendaListProps {
 }
 
 export default function AgendaList({ list, pg, view, headingRef }: AgendaListProps) {
-  const { loading, loadErr, loadAgendas, filtered } = list;
+  const { loading, loadErr, loadAgendas, filtered, q, bodyFilter, yearFilter } = list;
+  const upcoming = upcomingFirst(filtered);
+  // Past meetings stay closed until asked for, unless they are all there is or somebody is looking for one.
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const showPast = asked ?? (!upcoming.length || Boolean(q || bodyFilter || yearFilter));
+  const pastCount = pg.totalItems;
 
   return (
     <>
@@ -86,25 +122,37 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
       ) : (
         <>
           <p className="field-hint" aria-hidden="true">Links marked ↗ open in a new tab.</p>
-          <div role="region" tabIndex={0} aria-label="Published meeting agendas and minutes" className="scroll-x">
-            <DataTable>
-              <caption className="sr-only">Published meeting agendas and minutes</caption>
-              <thead>
-                <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Documents</th></tr>
-              </thead>
-              <tbody>
-                {pg.pageItems.map((a: AgendaSummary) => <AgendaRow key={a.id} a={a} view={view} />)}
-              </tbody>
-            </DataTable>
-          </div>
-          <Pagination
-            page={pg.page}
-            totalPages={pg.totalPages}
-            totalItems={pg.totalItems}
-            pageSize={pg.pageSize}
-            onPageChange={pg.setPage}
-            onPageSizeChange={pg.setPageSize}
-          />
+          {upcoming.length > 0 && (
+            <section aria-labelledby="upcoming-meetings">
+              <h2 id="upcoming-meetings" className="panel-title">Upcoming meetings</h2>
+              <p>
+                <strong>Next meeting:</strong> {upcoming[0].title}, {formatDateOnly(upcoming[0].meeting_date)}
+                {upcoming[0].meeting_time ? ` at ${formatTime12h(upcoming[0].meeting_time)}` : ''}
+              </p>
+              <MeetingTable meetings={upcoming} view={view} label="Upcoming meeting agendas" />
+            </section>
+          )}
+          {pastCount > 0 && (
+            <section aria-labelledby="past-meetings">
+              <h2 id="past-meetings" className="panel-title">Past meetings</h2>
+              <button type="button" className="btn sm" aria-expanded={showPast} onClick={() => setAsked(!showPast)}>
+                {showPast ? 'Hide past meetings' : `Show past meetings (${pastCount})`}
+              </button>
+              {showPast && (
+                <>
+                  <MeetingTable meetings={pg.pageItems} view={view} label="Past meeting agendas and minutes" />
+                  <Pagination
+                    page={pg.page}
+                    totalPages={pg.totalPages}
+                    totalItems={pg.totalItems}
+                    pageSize={pg.pageSize}
+                    onPageChange={pg.setPage}
+                    onPageSizeChange={pg.setPageSize}
+                  />
+                </>
+              )}
+            </section>
+          )}
         </>
       )}
     </>

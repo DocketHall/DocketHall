@@ -20,12 +20,13 @@ Nothing to do.
 
 ## Steps
 
-1. Go to [Agendas & Minutes](/agendas).
-2. Narrow the list by board, year or search words.
-3. Select **Summary** or **Full Packet** to read the agenda, or **Download Packet** to save it. The size is shown once it is known.
-4. Select **Minutes**, where shown, to read what happened.
-5. Select **Watch Video** or **Listen Audio**, where shown.
-6. Select **Items & Comments** to see the items and public comments.
+1. Go to [Agendas & Minutes](/agendas). Upcoming meetings come first, with the next one named.
+2. For earlier ones, select **Show past meetings**.
+3. Narrow the list by board, year or search words.
+4. Select **Summary** or **Full Packet** to read the agenda, or **Download Packet** to save it. The size is shown once it is known.
+5. Select **Minutes**, where shown, to read what happened.
+6. Select **Watch Video** or **Listen Audio**, where shown.
+7. Select **Items & Comments** to see the items and public comments.
 
 Upcoming meetings are also on the [City Calendar](/calendar).
 

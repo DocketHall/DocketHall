@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import unittest
+from tests.support.agendas import COMING
 
 from pydantic import ValidationError
 
@@ -32,7 +33,7 @@ def test_public_agenda_comment_prevents_spoofing_and_caps_length(admin_client, a
     body_name = (prefs.get("bodies") or ["City Council"])[0]
     ag = admin_client.post(
         "/api/agendas",
-        json={"title": "Security Comment Test", "body": body_name, "meeting_date": "2026-12-20"},
+        json={"title": "Security Comment Test", "body": body_name, "meeting_date": COMING},
     ).json()
     ag_id = ag["id"]
     fin = admin_client.patch(f"/api/agendas/{ag_id}", json={"status": final_cat})
