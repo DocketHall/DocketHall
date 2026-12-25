@@ -58,6 +58,18 @@ def test_deleting_needs_a_recently_confirmed_password_but_looking_does_not(admin
     assert stored() == {"agendas/9999/old.txt"}
 
 
+def test_backups_are_never_cleaned_up_as_unused(admin_client, test_storage_dir):
+    key = "backups/default/old.zip"
+    store(key, b"backup")
+    _age(test_storage_dir, key, 48)
+    (item,) = ok(admin_client.get("/api/backup/storage?grace_hours=0"))["items"]
+    assert (item["status"], item["references"]) == ("referenced", ["Offsite backup snapshot"])
+    assert admin_client.delete("/api/backup/storage/object", params={"key": key}).status_code == 409
+    done = ok(admin_client.post("/api/backup/storage/purge-orphans", json={"grace_hours": 2, "dry_run": False}))
+    assert done["deleted_count"] == 0
+    assert stored() == {key}
+
+
 def test_saved_agenda_pdfs_are_in_use_while_their_agenda_exists(admin_client):
     agenda = make_agenda(admin_client)["id"]
     kept, gone, other = (f"agendas/{part}" for part in (f"{agenda}/pdf_cache/packet_1a.pdf", "9999/pdf_cache/packet_1a.pdf", f"{agenda}/1a.pdf"))

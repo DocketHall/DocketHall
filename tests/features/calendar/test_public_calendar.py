@@ -95,6 +95,14 @@ def test_a_whole_day_booking_and_the_end_of_the_year(anon_client):
     assert (item["event_date"], item["start_time"]) == ("2030-12-31", "All Day")
 
 
+def test_a_month_shows_bookings_from_its_first_day_through_its_last(anon_client):
+    hall, _ = book(event_date="2029-12-31")
+    for number, day in enumerate(("2030-01-01", "2030-01-31", "2030-02-01"), start=2):
+        sql("INSERT INTO facility_reservations (facility_id, facility_name, event_date, requester_name, reservation_number, status) "
+            "VALUES (%s, 'Hall', %s, 'Pat', %s, 'approved')", hall, day, f"RES-{number}")
+    assert [slot["event_date"] for slot in month(anon_client)["booked_slots"]] == ["2030-01-01", "2030-01-31"]
+
+
 def test_bookings_go_when_facility_reservations_are_off(admin_client, anon_client):
     book()
     ok(admin_client.patch("/api/modules/admin/reservations", json={"features": {"reservations": False}}))

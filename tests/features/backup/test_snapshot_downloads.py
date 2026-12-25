@@ -39,6 +39,13 @@ def test_a_scheduled_backup_can_be_downloaded(admin_client):
     assert res.headers["content-disposition"].startswith("attachment")
 
 
+def test_a_backup_in_a_folder_with_a_space_in_its_name_can_be_downloaded(admin_client):
+    ok(admin_client.put("/api/backup/policy", json={"s3_prefix": "city backups/"}))
+    key = ok(admin_client.post("/api/backup/run-offsite"))["object_key"]
+    assert key.startswith("city backups/")
+    assert admin_client.get(URL, params={"key": key}).status_code == 200
+
+
 def test_the_host_downloads_the_backup_of_the_city_it_opened(admin_client, monkeypatch):
     other = ok(admin_client.post("/api/backup/run-offsite"))["object_key"]
     account = {"username": "support@host.example", "password": "Host-Support-Passw0rd"}
