@@ -151,7 +151,8 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
         letterhead = letterhead_html(conn)
 
     c = serialize_public(row, linked_code_section=section)
-    title = "Administrative Citation & Notice of Violation" if c["citation_amount"] else "Notice of Municipal Code Violation"
+    fined = bool(row["citation_amount_cents"])
+    title = "Administrative Citation & Notice of Violation" if fined else "Notice of Municipal Code Violation"
     facts = [
         ("Property / Location", c["subject_property_address"] or "—"),
         ("Subject / Owner", c["subject_person_name"] or "—"),
@@ -159,7 +160,7 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
         ("Date of Violation", _in_words(c["nov_violation_datetime"]) or "Not recorded"),
         ("Compliance Deadline", _in_words(c["nov_compliance_deadline"]) or "—"),
         ("Next Reinspection", _in_words(c["reinspection_date"]) or "—"),
-        ("Administrative Citation", c["citation_amount"] or "None assessed"),
+        ("Administrative Citation", c["citation_amount"] if fined else "None assessed"),
         ("Issuing Official", c["nov_issuing_official"] or "City Code Enforcement"),
     ]
     code_html = ""

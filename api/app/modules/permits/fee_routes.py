@@ -347,7 +347,7 @@ def get_permit_receipt_pdf(
         ]
         ledger_html = (
             "<h2>Itemized Fee &amp; Escrow Ledger</h2>"
-            + data_table_html(["Date", "Type", "Description", "Method / Ref", "Amount"], t_rows)
+            + data_table_html(["Date", "Type", "Description", "Method / Ref", "Amount"], t_rows, row_header=2)
         )
     sum_rows = [
         ("Total Fees Assessed", f"${summary.get('fees_assessed_cents', 0) / 100:,.2f}"),

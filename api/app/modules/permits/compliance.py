@@ -283,7 +283,7 @@ def qr_verification_html(label: str, verify_url: str) -> str:
         '<div style="margin-top:16pt;background:#f8fafc;border:0.5pt solid #cbd5e1;padding:6pt 8pt;'
         'display:flex;justify-content:space-between;align-items:center;gap:12pt;">'
         '<div style="font-size:8.5pt;">'
-        "<strong>Official Verification</strong><br/>"
+        '<h2 style="margin:0;border:none;padding:0;font-size:8.5pt;color:inherit;">Official Verification</h2>'
         f"{esc(label)}<br/>"
         "Authorized Official: ___________________________<br/>"
         f"Verify: {esc(verify_url)}"

@@ -45,6 +45,14 @@ def _display_date(value: str) -> str:
         return str(value or "")
 
 
+def _statement_mark(bill: dict) -> str:
+    """The bookmark of one statement: the utility and the account."""
+    meta = bill.get("statement_meta") or {}
+    name = meta.get("utility_name") or "Municipal Utility Billing"
+    account = bill.get("account_number") or meta.get("account_number") or ""
+    return f"{name}, account {account}" if account else name
+
+
 def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> str:
     """Build semantic accessible HTML for one utility billing statement page."""
 
@@ -122,7 +130,8 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
     return (
         f"<section{cls}>"
         '<div style="display:flex;justify-content:space-between;gap:12pt;margin-bottom:8pt;">'
-        f'<div><h1>{esc(meta.get("utility_name") or "Municipal Utility Billing")}</h1><p class="small">{addr_lines}</p></div>'
+        f'<div><h1 data-mark="{esc(_statement_mark(bill))}" style="bookmark-label: attr(data-mark);">'
+        f'{esc(meta.get("utility_name") or "Municipal Utility Billing")}</h1><p class="small">{addr_lines}</p></div>'
         f'<div style="text-align:right;font-size:8pt;">{phones}</div>'
         "</div>"
         "<h2>Account &amp; Billing Information</h2>"
@@ -135,7 +144,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
         f"{data_table_html(['Charge Description', 'Amount'], c_rows)}"
         f"{after_due}{promo}"
         '<div style="border-top:1pt dashed #64748b;margin-top:14pt;padding-top:8pt;">'
-        "<h3>Payment Remittance Stub — Return This Portion With Payment</h3>"
+        '<h2 style="border:none;font-size:10.5pt;color:#0f172a;">Payment Remittance Stub — Return This Portion With Payment</h2>'
         f"{payable}"
         f'<p class="small"><strong>Remit To:</strong><br/>{remit}</p>'
         f'<p class="small"><strong>Customer:</strong> {esc(cust_name)} · <strong>Account #:</strong> {esc(bill.get("account_number") or "")} · '
