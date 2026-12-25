@@ -27,7 +27,7 @@ from ....pdf.ua import blank, divider, qr_img_html
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 11
+PDF_RENDERER_VERSION = 12
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -56,7 +56,7 @@ from .doc_renderers import (
 )
 from .... import tenancy
 
-def _meeting_title(agenda: dict, kind: str, untitled: str = "Meeting Agenda") -> str:
+def meeting_title(agenda: dict, kind: str, untitled: str = "Meeting Agenda") -> str:
     """For the title bar, with the date: every regular meeting of a body has the same name."""
     date = agenda.get("meeting_date")
     return f"{agenda.get('title') or untitled} — {kind}" + (f" ({date})" if date else "")
@@ -120,7 +120,7 @@ def _render_agenda_summary(  # noqa: C901, PLR0912
         parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
         parts.append(typed_html(prefs["footer_disclosures"], cls="notes"))
 
-    sum_title = _meeting_title(agenda, "Summary")
+    sum_title = meeting_title(agenda, "Summary")
     return html_to_pdf_bytes("\n".join(parts), title=sum_title, include_page_numbers=include_page_numbers)
 
 
@@ -278,7 +278,7 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
                 parts.append(f'<p class="meta">Could not embed {escape_html(doc["doc_type"])} ({escape_html(doc["filename"])})</p>')
             parts.append("</section>")
 
-    pkt_title = _meeting_title(agenda, "Packet")
+    pkt_title = meeting_title(agenda, "Packet")
     return html_to_pdf_bytes("\n".join(parts), title=pkt_title, include_page_numbers=include_page_numbers)
 
 
@@ -415,7 +415,7 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
         )
 
     # The title bar is where a listener learns that these minutes are a draft
-    min_title = _meeting_title(agenda, "Draft Minutes" if watermark_draft else "Minutes", "Meeting")
+    min_title = meeting_title(agenda, "Draft Minutes" if watermark_draft else "Minutes", "Meeting")
     return html_to_pdf_bytes(
         "\n".join(parts),
         title=min_title,

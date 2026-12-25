@@ -51,7 +51,9 @@ def test_permit_papers_download_privately_with_a_plain_name(admin_client, applic
     ok(admin_client.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": "Final", "result": "passed"}), 201)
     res = admin_client.get(f"/api/permits/{permit['id']}/{name}")
     assert_private(res)
-    assert re.fullmatch(r'inline; filename="[A-Za-z0-9._-]+\.pdf"', res.headers["content-disposition"])
+    # The name is the paper's title: the number's quotes and slash must not reach it.
+    assert re.fullmatch(
+        r"""inline; filename="[^"\\/]+\.pdf"(; filename\*=UTF-8''[A-Za-z0-9%._~-]+\.pdf)?""", res.headers["content-disposition"])
 
 
 def test_uploaded_permit_files_download_privately(admin_client, applicant_client):

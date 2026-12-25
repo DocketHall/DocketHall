@@ -36,6 +36,7 @@ from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, esc_lines, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
 from ...site_settings.queries import load_site_settings
+from ...pdf.file_names import named_for_title
 
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -133,7 +134,7 @@ def get_neighbor_notices_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{safe_pnum}-neighbor-notices.pdf"',
+            "Content-Disposition": named_for_title(pdf_bytes, f"{safe_pnum}-neighbor-notices"),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

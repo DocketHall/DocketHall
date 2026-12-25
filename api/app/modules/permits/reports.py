@@ -47,6 +47,7 @@ from .fees import with_quoted_fee, compute_permit_ledger_cents
 from .compliance import build_operational_report
 from ...rows import Conn
 from .report_pdf import render_landscape_table_pdf
+from ...pdf.file_names import named_for_title
 
 router = APIRouter()
 
@@ -806,7 +807,7 @@ def export_assessor_report_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": 'inline; filename="assessor-permit-log.pdf"',
+            "Content-Disposition": named_for_title(pdf_bytes, "assessor-permit-log"),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
@@ -985,7 +986,7 @@ def export_inspector_report_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": 'inline; filename="building-inspection-summary.pdf"',
+            "Content-Disposition": named_for_title(pdf_bytes, "building-inspection-summary"),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

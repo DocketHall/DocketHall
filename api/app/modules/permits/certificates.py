@@ -34,6 +34,7 @@ from .inspections import require_inspections_enabled
 from .loading import check_permit_access, get_permit_or_404
 from .models import CertificateOverrideIn
 from .printed import contractor_text, day_text, local_day_text, pair_text
+from ...pdf.file_names import named_for_title
 
 router = APIRouter()
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -126,7 +127,7 @@ def get_certificate_of_occupancy(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{safe_pnum}-certificate.pdf"',
+            "Content-Disposition": named_for_title(pdf_bytes, f"{safe_pnum}-certificate"),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

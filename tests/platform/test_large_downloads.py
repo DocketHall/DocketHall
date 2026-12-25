@@ -53,12 +53,16 @@ def _agenda(**columns):
                columns.get("packet", ""), columns.get("minutes", ""))[0]
 
 
+def _named_for_meeting(kind):
+    return f"""inline; filename="June - {kind}.pdf"; filename*=UTF-8''June%20%E2%80%94%20{kind}.pdf"""
+
+
 def _packet():
-    return f"/api/agendas/public/{_agenda(packet='big')}/packet.pdf", PDF, "application/pdf", 'inline; filename="June_packet.pdf"'
+    return f"/api/agendas/public/{_agenda(packet='big')}/packet.pdf", PDF, "application/pdf", _named_for_meeting("Packet")
 
 
 def _minutes():
-    return f"/api/agendas/public/{_agenda(minutes='big')}/minutes.pdf", PDF, "application/pdf", 'inline; filename="June_minutes.pdf"'
+    return f"/api/agendas/public/{_agenda(minutes='big')}/minutes.pdf", PDF, "application/pdf", _named_for_meeting("Minutes")
 
 
 def _code_section():

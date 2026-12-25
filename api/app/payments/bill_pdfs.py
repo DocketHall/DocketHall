@@ -34,6 +34,7 @@ from .bills import (
 from ..pdf.letterhead import letterhead_html
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ..pdf_accessibility.status import other_format_html
+from ..pdf.file_names import named_for_title
 
 router = APIRouter()
 
@@ -274,7 +275,7 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
         content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{safe_ref}.pdf"',
+            "Content-Disposition": named_for_title(pdf, safe_ref),
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },
@@ -296,7 +297,7 @@ def download_public_bill_pdf(reference_number: str, request: Request, verify: st
         content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{safe_ref}.pdf"',
+            "Content-Disposition": named_for_title(pdf, safe_ref),
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },

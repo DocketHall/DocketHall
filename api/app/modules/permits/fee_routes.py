@@ -40,6 +40,7 @@ from .status_changes import maybe_auto_issue_permit
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...rows import Conn
+from ...pdf.file_names import named_for_title
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
@@ -408,7 +409,7 @@ def get_permit_receipt_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{safe_pnum}-{title.lower().replace(' ', '-')}.pdf"',
+            "Content-Disposition": named_for_title(pdf_bytes, f"{safe_pnum}-{title.lower().replace(' ', '-')}"),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

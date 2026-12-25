@@ -130,9 +130,77 @@ def _mark_page_margins_as_decoration(pdf, elements: dict[int, dict]) -> None:
                 item["Type"] = "/Pagination"
 
 
+def _kids(element: dict, elements: dict[int, dict]) -> list[dict]:
+    return [elements.get(int(k.split()[0]), {}) for k in element.get("K", ()) if isinstance(k, bytes)]
+
+
+def _within_item(element: dict, elements: dict[int, dict]):
+    """A list item and what is in it, stopping at each list inside it."""
+    yield element
+    for kid in _kids(element, elements):
+        if kid.get("S") in ("/L", "/TOC"):
+            yield kid
+        else:
+            yield from _within_item(kid, elements)
+
+
+def _entry_text(item: dict, elements: dict[int, dict], pdf) -> dict | None:
+    """The part of a list item that holds its link to another place in the same PDF, if it has one.
+
+    WeasyPrint puts one more element around the link of an item that has a list under it.
+    """
+    for element in _within_item(item, elements):
+        for link in _kids(element, elements):
+            if link.get("S") != "/Link":
+                continue
+            for reference in _kids(link, elements):
+                if reference.get("Type") == "/OBJR" and "Dest" in pdf.objects[int(reference["Obj"].split()[0])]:
+                    return element
+    return None
+
+
+def _is_contents_list(element: dict, elements: dict[int, dict], pdf) -> bool:
+    for kid in _kids(element, elements):
+        if kid.get("S") in ("/L", "/TOC"):
+            if _is_contents_list(kid, elements, pdf):
+                return True
+        elif kid.get("S") in ("/LI", "/TOCI") and (
+            _entry_text(kid, elements, pdf)
+            or any(inner.get("S") in ("/L", "/TOC") and _is_contents_list(inner, elements, pdf) for inner in _within_item(kid, elements))
+        ):
+            return True
+    return False
+
+
+def _retag_as_contents(element: dict, elements: dict[int, dict], pdf) -> None:
+    element["S"] = "/TOC"
+    for kid in _kids(element, elements):
+        if kid.get("S") == "/L":
+            _retag_as_contents(kid, elements, pdf)
+        elif kid.get("S") == "/LI":
+            kid["S"] = "/TOCI"
+            text = _entry_text(kid, elements, pdf)
+            for part in list(_within_item(kid, elements)):
+                if part.get("S") == "/LBody":
+                    part["S"] = "/NonStruct"
+                elif part.get("S") == "/L":
+                    _retag_as_contents(part, elements, pdf)
+            if text:
+                text["S"] = "/Reference"
+
+
+def _tag_contents_lists(pdf, elements: dict[int, dict]) -> None:
+    """A table of contents is tagged as one. WeasyPrint tags it as a plain list, and a link in a plain list
+    leaves macOS Preview with no links at all: its links list is empty and "next link" does not move."""
+    for element in list(elements.values()):
+        if element.get("S") == "/L" and _is_contents_list(element, elements, pdf):
+            _retag_as_contents(element, elements, pdf)
+
+
 def _finish_tags(_document, pdf) -> None:
     elements = _structure_objects(pdf)
     _add_header_scopes(elements)
+    _tag_contents_lists(pdf, elements)
     _mark_page_margins_as_decoration(pdf, elements)
 
 

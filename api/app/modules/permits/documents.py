@@ -80,6 +80,7 @@ from ...pdf.letterhead import letterhead_html
 from ...pdf.lists import typed_html
 from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...rows import Conn, returned_row
+from ...pdf.file_names import named_for_title
 
 @router.get("/{permit_id}")
 def get_permit(
@@ -790,7 +791,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{safe_pnum}.pdf"',
+            "Content-Disposition": named_for_title(pdf_bytes, safe_pnum),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
