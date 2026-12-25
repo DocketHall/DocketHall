@@ -73,6 +73,7 @@ BILL = [("Calculated Permit Fee (Valuation $8,000)", 15325), ("Plan Review Fee (
 def test_the_bill_is_the_calculators(admin_client, applicant_client):
     permit = apply(applicant_client, choice(admin_client))
     assert fee_lines(permit) == BILL
+    assert "Fees Replaced" not in [a["action"] for a in seen(admin_client, permit)["activity_log"]]
     assert (permit["fee_amount"], permit["payment_status"], permit["fee_summary"]["balance_due_cents"]) == ("$253.86", "unpaid", 25386)
     quote = ok(admin_client.post(f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000}))
     assert (quote["base_fee_dollars"], quote["plan_review_fee_dollars"]) == (153.25, 99.61)
@@ -88,6 +89,33 @@ def test_work_that_needs_no_plans_pays_no_plan_review(admin_client, applicant_cl
 def test_a_type_with_no_surcharge_adds_none(admin_client, applicant_client):
     permit = apply(applicant_client, choice(admin_client, state_surcharge_cents=0))
     assert fee_lines(permit) == BILL[:2]
+
+
+def test_each_application_is_billed_for_its_own_value(admin_client, applicant_client):
+    chosen = choice(admin_client)
+    apply(applicant_client, chosen, estimated_value="$3,000")
+    assert fee_lines(apply(applicant_client, chosen, property_address="2 Main St")) == BILL
+
+
+def test_recalculating_keeps_what_the_calculator_did_not_charge(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    url = f"{URL}/{permit['id']}/fees"
+    review = next(e for e in permit["fee_entries"] if e["description"].startswith("Plan Review"))
+    ok(admin_client.patch(f"{url}/{review['id']}", json={"status": "waived"}))
+    ok(admin_client.post(url, json={"entry_type": "fee", "description": "Records fee", "amount_dollars": 5}), 201)
+    ok(admin_client.post(url, json={"entry_type": "waiver", "description": "Plan Review Fee (goodwill)", "amount_dollars": 1}), 201)
+    again = ok(admin_client.post(f"{url}/calculate", json={"valuation_dollars": 8000, "plan_review_pct": 0, "add_to_ledger": True}))
+    assert sorted(e["description"] for e in again["fee_entries"]) == [
+        "Calculated Permit Fee (Valuation $8,000)", "Plan Review Fee (65%)", "Plan Review Fee (goodwill)",
+        "Records fee", "State Building Permit Surcharge"]
+
+
+def test_a_resubmitted_application_still_needs_its_value(admin_client, applicant_client):
+    choice(admin_client, pricing_mode="quote_required")  # another type, which asks for no value
+    permit = apply(applicant_client, choice(admin_client))
+    sql("UPDATE permits SET status = 'needs_info', estimated_value = '' WHERE id = %s", permit["id"])
+    res = applicant_client.post(f"{URL}/{permit['id']}/resubmit")
+    assert res.status_code == 400 and res.json()["detail"][0]["loc"] == ["body", "estimated_value"], res.text
 
 
 def test_a_draft_is_billed_when_it_is_sent(admin_client, applicant_client):
@@ -137,12 +165,15 @@ def test_the_values_the_form_accepts(case):
 
 @pytest.mark.parametrize("status", ["submitted", "under_review", "needs_info"])
 def test_correcting_the_value_bills_it_again(admin_client, applicant_client, status):
-    permit = apply(applicant_client, choice(admin_client))
+    chosen = choice(admin_client)
+    other = apply(applicant_client, chosen, property_address="2 Main St")
+    permit = apply(applicant_client, chosen)
     sql("UPDATE permits SET status = %s WHERE id = %s", status, permit["id"])
     changed = edit(admin_client, permit, estimated_value="$3,000")
     assert fee_lines(changed) == [
         ("Calculated Permit Fee (Valuation $3,000)", 8325), ("Plan Review Fee (65%)", 5411), ("State Building Permit Surcharge", 100)]
     assert changed["fee_amount"] == "$137.36"
+    assert fee_lines(seen(admin_client, other)) == BILL
 
 
 def test_the_applicants_own_correction_bills_it_again(admin_client, applicant_client):
@@ -183,6 +214,9 @@ def _no_longer_by_value(admin, permit):
 
 def _never_calculated(admin, permit):
     sql("DELETE FROM permit_fee_entries WHERE permit_id = %s AND description LIKE 'Calculated%%'", permit["id"])
+    # A deposit is not a fee, whatever it is called.
+    ok(admin.post(f"{URL}/{permit['id']}/fees", json={
+        "entry_type": "escrow_deposit", "description": "Calculated Permit Fee (deposit)", "amount_dollars": 1}), 201)
 
 
 @pytest.mark.parametrize("settled", [_approved, _adjusted, _waiver, _waived_line, _no_longer_by_value, _never_calculated])
