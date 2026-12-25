@@ -211,6 +211,16 @@ def test_an_address_staff_enter_is_marked_as_theirs(admin_client, typed, set_by)
     assert sql("SELECT applicant_email_set_by FROM permits WHERE id = %s", made["id"]) == (set_by,)
 
 
+def test_an_address_staff_enter_gives_only_a_counter_application_to_its_owner(admin_client, applicant_client, api_app):
+    neighbor = sign_up(api_app)
+    theirs = ok(applicant_client.post(URL, json=application(choice(admin_client))), 201)["id"]
+    counter = ok(admin_client.post(URL, json=application(choice(admin_client))), 201)["id"]
+    for permit in (theirs, counter):
+        ok(admin_client.patch(f"{URL}/{permit}", json={"applicant_email": neighbor.user["email"]}))
+    assert [neighbor.get(f"{URL}/{permit}").status_code for permit in (theirs, counter)] == [403, 200]
+    ok(applicant_client.get(f"{URL}/{theirs}"))
+
+
 def test_a_draft_may_be_incomplete_and_starts_nothing(admin_client, applicant_client, mail):
     chosen = choice(admin_client, required_fields=["parcel_id"], pricing_mode="fixed_instant", base_fee_cents=5000,
                     custom_fields=[{"key": "q", "label": "Q", "required": True}])

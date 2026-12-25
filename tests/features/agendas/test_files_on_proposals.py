@@ -24,7 +24,7 @@ from openpyxl import Workbook
 from tests.support.agendas import get_agenda, make_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
-from tests.support.website import audits, outgoing_mail, stored
+from tests.support.website import audits, outgoing_mail, read_stored, stored
 
 URL = "/api/agendas/council/submissions"
 
@@ -74,6 +74,45 @@ def test_a_file_is_only_found_on_its_own_proposal(member, proposal):
     other = ok(member.post(URL, json={"title": "Bench"}), 201)["id"]
     assert member.get(f"{file_url(other, document)}/download").status_code == 404
     assert member.delete(file_url(other, document)).status_code == 404
+
+
+def test_members_add_files_only_to_their_own_proposals(api_app, member, proposal):
+    another = staff(api_app, "agendas.submit", role="council_member")
+    theirs = ok(another.post(URL, json={"title": "Bench"}), 201)["id"]
+    assert [attach(member, theirs).status_code, attach(another, proposal).status_code] == [403, 403]
+    ok(attach(member, proposal, "crosswalk.txt"), 201)
+    ok(attach(another, theirs, "bench.txt"), 201)
+    assert [[d["filename"] for d in ok(who.get(URL))[0]["documents"]] for who in (member, another)] == [["crosswalk.txt"], ["bench.txt"]]
+
+
+def test_a_file_from_staff_goes_straight_onto_the_item_of_its_proposal(admin_client, member, proposal):
+    bench = ok(member.post(URL, json={"title": "Bench"}), 201)["id"]
+    agendas = [accept(admin_client, p)["id"] for p in (proposal, bench)]
+    ok(attach(admin_client, proposal, "crosswalk.txt"), 201)
+    ok(attach(admin_client, bench, "bench.txt"), 201)
+    items = [get_agenda(admin_client, agenda)["items"][0] for agenda in agendas]
+    assert [[d["filename"] for d in item["documents"]] for item in items] == [["crosswalk.txt"], ["bench.txt"]]
+
+
+@pytest.mark.parametrize("decision, status", [("approve", "approved"), ("decline", "declined")])
+def test_deciding_one_late_file_leaves_the_others_waiting(admin_client, member, proposal, decision, status):
+    bench = ok(member.post(URL, json={"title": "Bench"}), 201)["id"]
+    accept(admin_client, bench)
+    agenda = accept(admin_client, proposal)["id"]
+    first, second = (ok(attach(member, proposal, f"{name}.txt", name.encode()), 201)["id"] for name in ("first", "second"))
+    assert admin_client.post(f"{file_url(bench, second)}/{decision}").status_code == 404
+    ok(admin_client.post(f"{file_url(proposal, second)}/{decision}"))
+    files = next(p for p in ok(member.get(URL)) if p["id"] == proposal)["documents"]
+    assert {d["id"]: d["approval_status"] for d in files} == {first: "pending", second: status}
+    added = [d["filename"] for d in get_agenda(admin_client, agenda)["items"][0]["documents"]]
+    assert added == (["second.txt"] if decision == "approve" else [])
+    if added:
+        assert read_stored(sql("SELECT object_key FROM agenda_documents")[0]) == b"second"
+
+
+def test_an_empty_file_is_refused(member, proposal):
+    refused = attach(member, proposal, "empty.txt", b"")
+    assert (refused.status_code, refused.json()["detail"]) == (400, "Uploaded file is empty")
 
 
 def test_an_office_file_is_checked_like_a_pdf(admin_client, member, proposal):

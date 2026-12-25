@@ -22,7 +22,7 @@ import pytest
 from tests.support.accounts import make_user, sign_in
 from tests.support.assistant import run, staff
 from tests.support.complaints import attach, file_complaint
-from tests.support.payments import ok, sql
+from tests.support.payments import ok, sql, turn_off
 from tests.support.permits import sign_up
 
 URL = "/api/complaints"
@@ -50,6 +50,18 @@ def test_a_new_complaint_stays_out_of_the_public_log_until_staff_act(admin_clien
     assert listed() == []
     ok(admin_client.patch(f"{URL}/{made['id']}", json={"status": "investigating"}))
     assert listed() == [made["id"]]
+
+
+def test_the_account_page_lists_the_residents_own_complaints_while_the_feature_is_on(anon_client, case):
+    resident, made = case
+    file_complaint(anon_client)
+
+    def listed():
+        return [c["id"] for c in ok(resident.get("/api/my-account/summary"))["complaints"]]
+
+    assert listed() == [made["id"]]
+    turn_off("complaints")
+    assert listed() == []
 
 
 def test_residents_do_not_see_staff_sign_in_names(case):

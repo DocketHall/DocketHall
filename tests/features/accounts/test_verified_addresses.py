@@ -20,7 +20,7 @@ import json
 import pytest
 
 from app import storage
-from tests.support.accounts import make_user, sign_in
+from tests.support.accounts import browser, make_user, sign_in
 from tests.support.backup import download_archive, restore
 from tests.support.payments import ok, sql
 
@@ -120,6 +120,7 @@ def test_staff_approve_an_address_from_its_proof(resident, clerk):
     assert clerk.get(f"{RESIDENCY}/requests/{request['id']}/proof").status_code == 404
     [kept] = ok(clerk.get(f"{RESIDENCY}/verified"))["people"]
     assert kept["proof_kind"] == "photo_id" and kept["decided_by"] and kept["decided_at"], "What staff saw, who and when are kept"
+    assert now["until"] == kept["expires_on"] != "", "The resident sees how long it lasts"
 
 
 def test_a_declined_request_says_why_and_can_be_sent_again(resident, clerk):
@@ -134,6 +135,15 @@ def test_a_declined_request_says_why_and_can_be_sent_again(resident, clerk):
     assert not is_stored(key)
     assert clerk.post(url, json={"reason": "Again"}).status_code == 409
     assert ask(resident, home)["waiting"] is True
+
+
+def test_an_approval_leaves_an_earlier_refusal_on_record(resident, clerk):
+    home = add(resident)
+    ask(resident, home)
+    ok(clerk.post(f"{RESIDENCY}/requests/{waiting(clerk)[0]['id']}/decline", json={"reason": "The bill is from 2019"}))
+    ask(resident, home)
+    approve(clerk)
+    assert sql("SELECT array_agg(status ORDER BY id) FROM address_verifications") == (["declined", "approved"],)
 
 
 def test_proof_can_be_shown_at_city_hall(resident, clerk):
@@ -247,6 +257,14 @@ def test_an_address_has_one_request_at_a_time_and_only_from_its_owner(resident, 
     assert is_stored(key) and len(waiting(clerk)) == 1
 
 
+def test_the_hosts_support_account_has_no_address_to_verify(resident, support_account):
+    home = add(resident)
+    support = browser()
+    ok(support.post("/api/login", json=support_account))
+    for refused in (send(support, home), support.delete(f"{ADDRESSES}/{home}/verification")):
+        assert (refused.status_code, refused.json()["detail"]) == (400, "Platform support sessions do not have a local profile")
+
+
 def test_who_may_decide(resident, clerk, admin_client, anon_client):
     ask(resident, add(resident))
     request = f"{RESIDENCY}/requests/{waiting(clerk)[0]['id']}"
@@ -273,6 +291,15 @@ def test_staff_see_what_other_records_say_without_the_names(resident, clerk):
         "Property record at this address, in a different last name.",
         "Utility account at this address, in a matching last name.",
     ]
+
+
+def test_someone_whose_approval_was_ended_no_longer_counts_at_the_address(resident, clerk):
+    neighbor = person(last_name="Roe")
+    ask(neighbor, add(neighbor))
+    approved = approve(clerk)
+    ok(clerk.post(f"{RESIDENCY}/verified/{approved['id']}/end", json={"reason": "Moved away"}))
+    ask(resident, add(resident))
+    assert waiting(clerk)[0]["hints"] == []
 
 
 def test_the_bell_shows_requests_to_those_who_may_decide(resident, clerk, admin_client):

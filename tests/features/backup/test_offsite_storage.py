@@ -77,6 +77,30 @@ def test_an_address_that_became_private_is_refused_at_the_next_backup(network):
     assert network.called == []
 
 
+def test_an_outside_backup_is_never_sent_unencrypted(network):
+    """The policy may have been saved while the server still allowed it."""
+    from app.backup.offsite import _get_offsite_s3_client
+
+    network("93.184.216.34")
+    with pytest.raises(ValueError, match="require TLS"):
+        _get_offsite_s3_client({**OUTSIDE, "s3_secure": False}, SECRET)
+    assert network.called == []
+
+
+def test_backups_go_to_the_kind_of_storage_that_was_chosen(admin_client, network):
+    network("93.184.216.34")
+    saved = ok(admin_client.put("/api/backup/policy", json=OUTSIDE))["policy"]
+    assert {k: saved[k] for k in OUTSIDE} == OUTSIDE
+    assert ok(admin_client.put("/api/backup/policy", json={"target_type": "elsewhere"}))["policy"]["target_type"] == "local_s3"
+
+
+def test_the_settings_of_another_service_are_not_the_backup_policy(admin_client):
+    sql("DELETE FROM core_integrations")
+    sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('another_service', TRUE, '{\"retain_backups_count\": 1}')")
+    policy = ok(admin_client.get("/api/backup/policy"))["policy"]
+    assert (policy["enabled"], policy["retain_backups_count"]) == (False, 30)
+
+
 def test_the_storage_key_stays_encrypted_and_usable(admin_client, monkeypatch):
     from app.backup import offsite
     from app.db import pool
