@@ -29,11 +29,14 @@ Staff notices go only to the people chosen for that notice. With no one chosen, 
 
 Staff who watch a permit also get its updates.
 
+Each new request for an accessible version of a document is emailed to the **Contact email** on the **Policy & SLA** tab of [**PDF Accessibility**](/app/pdf-accessibility). With none entered, no email is sent.
+
 ## Messages to residents and users
 
 | When | Who gets it |
 | --- | --- |
 | Account created, or verification resent | The account owner |
+| Request for an accessible version received, fulfilled or declined | The person who asked, if they gave an email address |
 | Password reset requested | The account owner. The link lasts 30 minutes |
 | Alert signup | The person, to confirm |
 | Agenda finalized, City Code changed, public record, notice or blog post published | Confirmed subscribers |

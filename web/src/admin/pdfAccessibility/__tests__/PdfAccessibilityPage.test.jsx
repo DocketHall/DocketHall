@@ -812,6 +812,17 @@ describe('PDF accessibility staff actions', () => {
       await settle();
     });
 
+    it.each([
+      ['/api/pdf/public/companions/record/3?format=html', 'The email links to the published web version.'],
+      ['', 'No web version of this document is published, so the email has no link.'],
+    ])('says before marking fulfilled whether the email has a link (%s)', async (url, said) => {
+      await openRequests({ [`GET ${LIST}`]: { items: [ask({ web_version_url: url })] } });
+      window.confirm.mockReturnValueOnce(false);
+      press('Mark Fulfilled request 5');
+      await settle();
+      expect(window.confirm).toHaveBeenLastCalledWith(expect.stringContaining(said));
+    });
+
     it('says beforehand and afterwards when nobody is emailed', async () => {
       await openRequests({ [`GET ${LIST}`]: { items: [ask({ requester_email: '', requester_phone: '555-0100' })] }, [`PATCH ${LIST}/5`]: { result_emailed: false } });
       press('Mark Fulfilled request 5');
@@ -862,6 +873,7 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByLabelText('Compliance date')).toHaveAccessibleDescription(
         /^April 26, 2027 is used unless you change it\. April 26, 2028 may apply/,
       );
+      expect(screen.getByLabelText('Contact email')).toHaveAccessibleDescription(/email about each new request/);
       type(/^Compliance date/, '2027-04-26');
       press('Save Policy Settings');
       expect(await screen.findByRole('alert')).toHaveTextContent('must be a date');

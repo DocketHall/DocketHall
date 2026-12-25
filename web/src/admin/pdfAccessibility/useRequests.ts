@@ -28,6 +28,13 @@ const QUESTIONS: Partial<Record<string, [string, string]>> = {
   declined: ['Decline this request?', 'Decline request'],
 };
 
+/** What the "ready" email links to, so staff can add what it lacks. */
+function linkNote({ web_version_url: url }: RemediationRequest) {
+  return url
+    ? ' The email links to the published web version.'
+    : ' No web version of this document is published, so the email has no link. Say in the resolution note where to get the accessible copy.';
+}
+
 /** Residents' requests for accessible versions. */
 export function useRequests({ loadAudit, showToast }: { loadAudit: () => Promise<void>; showToast: ShowToast }) {
   const [requests, setRequests] = useState<RemediationRequest[]>([]);
@@ -55,7 +62,7 @@ export function useRequests({ loadAudit, showToast }: { loadAudit: () => Promise
       title,
       message: `Request #${reqItem.id}, "${reqItem.document_title}". `
         + (reqItem.requester_email
-          ? `An email with the result and your resolution note goes to ${reqItem.requester_email} now.`
+          ? `An email with the result and your resolution note goes to ${reqItem.requester_email} now.${nextStatus === 'fulfilled' ? linkNote(reqItem) : ''}`
           : `No email will be sent, because the person gave no email address.${reqItem.requester_phone ? ` Call ${reqItem.requester_phone}.` : ''}`),
       confirmLabel,
       danger: nextStatus === 'declined',

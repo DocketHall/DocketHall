@@ -57,16 +57,18 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
 function ContactFields({ settings, setSettings }) {
   return (
     <>
-      {SETTINGS_TEXT_FIELDS.map(([key, label, type]) => (
+      {SETTINGS_TEXT_FIELDS.map(([key, label, type, hint]) => (
         <div className="field" key={key}>
           <label htmlFor={`pdf-${key}`}>{label}</label>
           <input
             id={`pdf-${key}`}
             name={key}
             type={type}
+            aria-describedby={hint ? `pdf-${key}-hint` : undefined}
             value={settings[key] || ''}
             onChange={(e) => { const { value } = e.target; setSettings((prev) => ({ ...prev, [key]: value })); }}
           />
+          {hint && <p className="field-hint" id={`pdf-${key}-hint`}>{hint}</p>}
         </div>
       ))}
       <Field label="Compliance date"

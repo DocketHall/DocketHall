@@ -389,6 +389,67 @@ def test_compliance_date_starts_as_april_2027(admin_client):
     assert admin_client.get("/api/pdf/settings").json()["compliance_date"] == "2027-04-26"
 
 
+def test_a_new_request_is_emailed_to_the_accessibility_contact(admin_client, anon_client, monkeypatch):
+    sent: list[tuple[list[str], str, str, dict]] = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b, kw)) or 1)
+    set_policy(admin_client, contact_email="ada@city.example")
+    try:
+        res = anon_client.post(
+            "/api/pdf/public/remediation-requests",
+            json={"document_title": "BUY THINGS AT evil.example", "requester_phone": "555-0100", "notes": "evil.example"},
+        ).json()
+        [(to, subject, body, options)] = sent
+        assert to == ["ada@city.example"] and subject.endswith(f"#{res['id']}")
+        assert options["link_path"] == "/app/pdf-accessibility/requests"
+        assert "evil.example" not in subject + body
+    finally:
+        set_policy(admin_client, contact_email="")
+
+
+def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_client, monkeypatch):
+    sent: list[str] = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(b) or 1)
+    monkeypatch.setattr("app.mail.get_app_base_url", lambda *a, **kw: "https://city.example")
+    record = admin_client.post("/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}).json()["id"]
+    try:
+        res = admin_client.post(
+            f"/api/records/{record}/files",
+            files={"file": ("rates.pdf", plain_pdf(), "application/pdf")},
+            data={"override_reason": "Test upload of an untagged file"},
+        )
+        fid = res.json()["files"][0]["id"]
+
+        def ask() -> int:
+            return anon_client.post(
+                "/api/pdf/public/remediation-requests",
+                json={"document_title": "Water rates", "source_type": "record", "source_id": fid,
+                      "requester_email": f"resident-{uuid.uuid4().hex[:8]}@example.com"},
+            ).json()["id"]
+
+        def fulfill(request_id: int) -> str:
+            sent.clear()
+            admin_client.patch(f"/api/pdf/remediation-requests/{request_id}", json={"status": "fulfilled"})
+            return sent[0]
+
+        assert "https://city.example" not in fulfill(ask())
+        with pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO accessible_html_companions (source_type, source_id, title, language, html_content, status, published_at) "
+                "VALUES ('record', %s, 'Water rates', 'en-US', '<p>Rates</p>', 'approved', now())",
+                (fid,),
+            )
+        request_id = ask()
+        listed = admin_client.get("/api/pdf/remediation-requests").json()["items"]
+        path = f"/api/pdf/public/companions/record/{fid}?format=html"
+        assert next(r for r in listed if r["id"] == request_id)["web_version_url"] == path
+        assert f"Read the accessible version: https://city.example{path}" in fulfill(request_id)
+        assert anon_client.get(path).status_code == 200
+    finally:
+        with pool.connection() as conn:
+            conn.execute("DELETE FROM accessible_html_companions WHERE source_type = 'record'")
+        admin_client.delete(f"/api/records/{record}")
+
+
 # ------------------------------------------------------------------ DOC-22
 def test_statement_is_honest_and_replaced_only_when_asked(admin_client, anon_client):
     old = "# Accessibility Statement\n\nThis public portal **fully conforms to WCAG 2.1 Level AA**."

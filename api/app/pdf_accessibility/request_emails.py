@@ -1,0 +1,71 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The emails about a request for an accessible version of a document."""
+from typing import Any
+
+from .. import mail
+from ..rows import Conn
+from .status import contact_line
+
+
+def is_reachable(contact: dict[str, Any]) -> bool:
+    """Whether the city gave a phone number or email address for accessibility questions."""
+    return bool(contact["contact_phone"] or contact["contact_email"])
+
+
+def _questions(contact: dict[str, Any]) -> str:
+    return f"Questions: {contact_line(contact)}" if is_reachable(contact) else ""
+
+
+def send_receipt(conn: Conn, email: str, contact: dict[str, Any], request_id: int, answer_by: str) -> bool:
+    """Tell the person who asked that the request arrived. Nothing they typed is repeated."""
+    lines = [
+        f"We received your request for an accessible version of a document. Request number: {request_id}.",
+        f"We aim to answer by {answer_by}.",
+        _questions(contact),
+    ]
+    subject = f"We received your accessibility request #{request_id}"
+    return mail.send_direct_email([email], subject, "\n\n".join(filter(None, lines)), conn=conn) > 0
+
+
+def tell_staff(conn: Conn, contact: dict[str, Any], request_id: int, answer_by: str) -> None:
+    """Tell the city's accessibility contact about a new request.
+
+    The request is from anyone on the internet, so none of what they typed goes into the email.
+    """
+    mail.send_direct_email(
+        [contact["contact_email"]],
+        f"[DocketHall] New request for an accessible version #{request_id}",
+        f"Someone asked for an accessible version of a document. Request number: {request_id}.\n\n"
+        f"Answer by {answer_by}.",
+        link_path="/app/pdf-accessibility/requests",
+        conn=conn,
+    )
+
+
+def send_result(conn: Conn, contact: dict[str, Any], request: dict[str, Any], web_version: str) -> bool:
+    """Tell the person who asked how it ended, with a link to the web version when there is one."""
+    ready = request["status"] == "fulfilled"
+    outcome = "is ready" if ready else "could not be completed as requested"
+    base = mail.get_app_base_url() if ready and web_version else ""
+    lines = [
+        f"Your accessibility request #{request['id']} for \"{request['document_title']}\" {outcome}.",
+        f"Read the accessible version: {base}{web_version}" if base else "",
+        request["resolution_note"],
+        _questions(contact),
+    ]
+    subject = f"Your accessibility request #{request['id']}"
+    return mail.send_direct_email([request["requester_email"]], subject, "\n\n".join(filter(None, lines)), conn=conn) > 0

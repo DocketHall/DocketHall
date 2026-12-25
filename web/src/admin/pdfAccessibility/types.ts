@@ -95,6 +95,7 @@ export interface RemediationRequest {
   requester_phone?: string;
   sla_target_days: number;
   due_date?: string;
+  web_version_url?: string;
 }
 
 /** The publishing policy and contact details (`/api/pdf/settings`). */
