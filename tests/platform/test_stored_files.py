@@ -354,7 +354,6 @@ def _proof_of_address(client) -> str:
 def _buyers_file(admin) -> str:
     """Reserves a spot and sends a file with the application. Gives the name of the stored file."""
     spots = "/api/calendar/spots"
-    ok(admin.patch("/api/modules/admin/spots", json={"enabled": True}))
     made = ok(admin.post(f"{spots}/maps", json={"name": f"Harbor {uid()}"}), 201)["id"]
     [group] = ok(admin.post(f"{spots}/maps/{made}/groups", json={"rows": 1, "cols": 1}), 201)["groups"]
     period = ok(admin.post(f"{spots}/periods", json={
@@ -368,7 +367,7 @@ def _buyers_file(admin) -> str:
 
 
 def test_every_file_of_a_city_is_kept_under_its_own_name(api_app, test_storage_dir, monkeypatch):
-    from app import tenancy
+    from app import city_modules, tenancy
 
     def files():
         return {p.relative_to(test_storage_dir).as_posix() for p in test_storage_dir.rglob("*") if p.is_file()}
@@ -384,6 +383,7 @@ def test_every_file_of_a_city_is_kept_under_its_own_name(api_app, test_storage_d
             assert _upload_picture(admin, make(admin)) == 200
             assert sql(f"SELECT {key} FROM {table} ORDER BY id DESC LIMIT 1")[0].startswith(f"tenants/{slug}/")
         assert _proof_of_address(admin).startswith(f"tenants/{slug}/")
+        city_modules.change("give", "spots", slug)
         assert _buyers_file(admin).startswith(f"tenants/{slug}/")
         section = _section(admin)
         image = ok(admin.post(f"/api/codification/sections/{section}/images", files={"file": ("p.png", picture(), "image/png")}))
