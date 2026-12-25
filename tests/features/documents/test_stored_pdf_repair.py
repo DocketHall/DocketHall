@@ -19,6 +19,7 @@ import io
 
 import pytest
 
+from app import storage
 from tests.support.agendas import finalize, make_agenda
 from tests.support.integrations import during, stored
 from tests.support.payments import ok, sql
@@ -114,13 +115,24 @@ def endless_file(monkeypatch):
     return asked
 
 
-@pytest.mark.parametrize("use", ["repair", "file", "html", "original"])
+@pytest.mark.parametrize("use", ["repair", "html"])
 def test_a_stored_file_is_read_only_up_to_the_limit(admin_client, endless_file, use):
     number = make_notice(admin_client)
     sql("INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes) VALUES ('notice', %s, 'notices/a.pdf', '', 1)", number)
     res = repair(admin_client, "notice", number) if use == "repair" else admin_client.get(f"{AUDIT}/notice/{number}/{use}")
     assert res.status_code == 413
     assert endless_file == [1001]
+
+
+@pytest.mark.parametrize("use", ["file", "original"])
+@pytest.mark.parametrize(("size", "status"), [(1000, 200), (1001, 413)])
+def test_a_stored_file_over_the_limit_is_not_sent(admin_client, monkeypatch, use, size, status):
+    number = make_notice(admin_client)
+    key = sql("SELECT attachment_key FROM city_notices WHERE id = %s", number)[0]
+    sql("INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes) VALUES ('notice', %s, %s, '', 1)", number, key)
+    storage.document_storage().put_object(storage.document_bucket(), key, io.BytesIO(b"x" * size), length=size)
+    monkeypatch.setattr("app.pdf_accessibility.stored_files.MAX_PDF_BYTES", 1000)
+    assert admin_client.get(f"{AUDIT}/notice/{number}/{use}").status_code == status
 
 
 def test_the_audit_reads_files_only_up_to_the_limit(admin_client, endless_file):

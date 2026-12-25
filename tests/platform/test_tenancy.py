@@ -333,7 +333,7 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         b_actions = {e["action"] for e in audit_b}
         a_summaries = " ".join(e.get("summary", "") for e in audit_a)
         assert "agenda.finalized" in b_actions
-        assert suffix not in a_summaries
+        assert slug_b not in a_summaries and "City B" not in a_summaries
     finally:
         with raw_connection() as conn:
             conn.execute(f"DROP SCHEMA IF EXISTS {schema_a} CASCADE")

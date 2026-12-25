@@ -208,7 +208,7 @@ def test_resident_upload_awaits_review_and_is_hidden_from_the_public(admin_clien
     assert "photo.txt" not in _public_json(anon_client, c["complaint_number"])
 
     doc = _case(admin_client, c["id"])["documents"][0]
-    assert (doc["pending_review"], doc["is_confidential"], doc["uploaded_by"]) == (True, False, "")
+    assert (doc["pending_review"], doc["is_confidential"], doc["uploaded_by"]) == (True, False, "public")
     url, download = _doc_urls(c, doc)
     assert admin_client.get(download).content == b"evidence"
     assert anon_client.get(download).status_code == 403

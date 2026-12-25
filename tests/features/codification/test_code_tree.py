@@ -146,7 +146,8 @@ def test_each_city_gets_its_own_code(admin_client, anon_client, loads, monkeypat
     make_chapter(admin_client, title="Only in the first city")
     with another_city(monkeypatch) as (slug, _):
         for _ in range(2):
-            assert "Only in the first city" in anon_client.get(f"{URL}/public").text
+            first = anon_client.get(f"{URL}/public", headers={"X-Tenant-Slug": "default"})
+            assert "Only in the first city" in first.text
             other = anon_client.get(f"{URL}/public", headers={"X-Tenant-Slug": slug})
             assert other.status_code == 200 and "Only in the first city" not in other.text
     assert sorted(loads) == sorted(["default", slug])

@@ -154,7 +154,7 @@ def test_the_results_of_one_question_are_limited_together(model, monkeypatch):
     model.answers = [calls(*[LOOKUP] * 5), says("Found it.")]
     ask(PUBLIC, public_mode=True)
     answers = [p["functionResponse"]["response"]["ok"] for p in model.sent[1]["contents"][-1]["parts"]]
-    assert answers == [True] * 3 + [False] * 2
+    assert answers == [True] * 2 + [False] * 3
 
 
 def test_a_model_with_nothing_to_say_is_asked_once_more(model):
