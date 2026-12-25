@@ -98,7 +98,7 @@ An administrator can see which files lost the exemption, who last saved each exe
 
 ### Show the accessibility test results
 
-Your public accessibility statement can show how DocketHall did on each WCAG criterion, and when it was tested. The PDF files DocketHall makes have their own results, in a second table. In the PDF table, the result **Not tested** usually means that testing is not finished: a script may have checked part of it, but other checks are still needed. The **Notes** column lists those checks. The results change by themselves when DocketHall is updated.
+Your public accessibility statement can show how DocketHall did on each WCAG criterion, and when it was tested. The PDF files DocketHall makes have their own results, in a second table. In the PDF table, the result **Not tested** usually means that testing is not finished: a script may have checked part of it, but other checks are still needed. The **Notes** column lists those checks. No person has checked these PDFs. Scripts, an AI model and recorded screen reader speech judged them. The results change by themselves when DocketHall is updated.
 
 1. To keep your own text, open [**City Pages & Quick Links**](/app/pages-manage) and edit the accessibility statement. Type `{{accessibility_results}}` on a line of its own, where the summary should appear, and save the page. The full tables appear at the end of the statement.
 2. To start over with the current text instead, select **Use the current accessibility statement template** on the **Policy & SLA** tab. This replaces everything on the page.

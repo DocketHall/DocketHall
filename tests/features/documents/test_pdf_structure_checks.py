@@ -25,6 +25,8 @@ def printed(body: str, css: str = "") -> bytes:
     ('<p><a href="https://example.gov/api/files/4">https://example.gov/api/files/4</a></p>', "", "a link reads"),
     ('<p><a href="https://example.gov/fees">here</a></p>', "", "a link reads 'here'"),
     ('<p style="color:#999999">Pale words</p>', "", "'Pale words' has 2.85:1"),
+    ('<p style="font-size:5pt"><a href="https://example.gov/a">2024</a> <a href="https://example.gov/b">2025</a></p>',
+     "", "link is too close to another"),
     ('<h1>One</h1><h2 style="page-break-before:always;bookmark-level:none">Two</h2>', "", "bookmarks go to pages [0]"),
 ])
 def test_a_planted_fault_is_found(body, css, found):
@@ -85,5 +87,6 @@ def test_a_word_chart_that_is_not_shown_keeps_its_description():
     from pdf_ua_fixtures import CHART_DESCRIPTION, docx_chart_bytes
 
     made = render_docx_body_html(docx_chart_bytes())
-    assert f"Not shown: {CHART_DESCRIPTION}" in made
+    assert f"[Chart or diagram not shown: {CHART_DESCRIPTION}]" in made
+    assert made.index("Water use is below.") < made.index(CHART_DESCRIPTION)
     assert "[Image not shown: Drawing of the new pump house]" in made
