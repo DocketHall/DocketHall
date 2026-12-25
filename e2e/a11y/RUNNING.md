@@ -54,6 +54,8 @@ what really changed, and judges and records only that.
 | `pdf-20-judge` | @PDF20@ | Answers for samples that did not change |
 | `pdf-30-voiceover` | About 5 hours for all 41 samples; 5 to 25 minutes for one (estimates) | Recordings of samples that did not change |
 | `pdf-40-heard` | About 10 minutes (estimate) | Answers for samples that did not change |
+| `pdf-50-layout` | @PDF50@ | Nothing: every sample is turned and reflowed |
+| `pdf-60-reflow-judge` | @PDF60@ | Answers for samples that did not change |
 | `pdf-90-publish` | @PDF90@ | |
 
 A full run, with `--fresh`, takes about 7 hours (estimate), most of it the recording of the PDFs. A run before a release
