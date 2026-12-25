@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # does: Has fresh AI judges read what VoiceOver said for those samples
 # needs: docker claude
-# time: 10 minutes (estimate)
+# time: 1 minute for one sample; 5 for all (estimate)
 source scripts/wcag-lib.sh
 make() {
   local again=() option

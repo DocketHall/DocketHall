@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # does: Makes a sample of every kind of PDF, and checks each with the scripts and veraPDF
 # needs: docker
-# time: 5 minutes
+# time: 2 minutes
 source scripts/wcag-lib.sh
 # The image has the libraries of api/requirements*.txt. Docker does nothing when it is up to date.
 run docker build -q -t civicdesk-api-test:latest --target dev api
