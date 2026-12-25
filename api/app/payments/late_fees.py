@@ -49,7 +49,84 @@ class LateFeeIn(BaseModel):
     send_emails: bool = False
 
 
-def apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
+def _has_email(row) -> bool:
+    return bool(row["payer_email"] and "@" in row["payer_email"])
+
+
+def _late_fee_cents(row, flat_cents: int, pct: float, combine: bool) -> int:
+    """The late fee for an overdue bill, or nothing when the bill has no balance left."""
+    remaining_cents = max(0, (row["amount_due_cents"] or 0) - (row["amount_paid_cents"] or 0))
+    if remaining_cents <= 0:
+        return 0
+    pct_cents = int((Decimal(remaining_cents) * Decimal(str(pct)) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return flat_cents + pct_cents if combine else (flat_cents if flat_cents > 0 else pct_cents)
+
+
+def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
+    """Add the fee to a bill. Gives the new total, or None when the bill no longer takes a fee."""
+    cur_cents = row["amount_due_cents"] or 0
+    new_total_cents = cur_cents + fee_cents
+    items = list(row["line_items"] or []) or [{"label": row["description"] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
+    items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
+    new_amt = format_cents(new_total_cents)
+    updated = conn.execute(
+        "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
+        "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",
+        (new_total_cents, json.dumps(items), row["id"]),
+    ).fetchone()
+    if not updated:
+        return None
+    if row["bill_type"] == "utility" and row["account_number"]:
+        carry_charge_forward(conn, row["account_number"].strip(), Decimal(fee_cents) / 100)
+    return new_amt
+
+
+def _late_fee_email(row, fee_cents: int, new_amt: str) -> tuple[str, str, str]:
+    ref_num = row["reference_number"]
+    subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
+    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\nStatement {ref_num} (originally due {row['due_date']}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
+    return row["payer_email"], subj, body_txt
+
+
+def _charge_overdue(
+    conn: Conn, rows: list, flat_cents: int, pct: float, combine: bool, send_emails: bool, preview: dict | None
+) -> tuple[int, list[tuple[str, str, str]]]:
+    """Charge each overdue bill, or only count it in `preview`. Gives the number charged and the emails to send."""
+    applied = 0
+    pending_emails: list[tuple[str, str, str]] = []
+    for r in rows:
+        fee_cents = _late_fee_cents(r, flat_cents, pct, combine)
+        if fee_cents <= 0:
+            continue
+        if preview is not None:
+            preview["applied"] += 1
+            preview["fee_total_cents"] += fee_cents
+            preview["emails"] += int(_has_email(r))
+            continue
+        new_amt = _charge_late_fee(conn, r, fee_cents)
+        if new_amt is None:
+            continue
+        applied += 1
+        if send_emails and _has_email(r):
+            pending_emails.append(_late_fee_email(r, fee_cents, new_amt))
+    return applied, pending_emails
+
+
+def _require_explicit_targets(allowed_bill_types, send_emails: bool, deferred_emails: list | None) -> None:
+    if allowed_bill_types is None:
+        raise ValueError("allowed_bill_types must be explicitly provided")
+    if send_emails and deferred_emails is None:
+        raise ValueError("deferred_emails must be provided when send_emails=True")
+
+
+def _lock_overdue_accounts(conn: Conn, overdue: sql.Composable, params: tuple) -> None:
+    accounts = conn.execute(
+        sql.SQL("SELECT DISTINCT account_number {} AND bill_type = 'utility'").format(overdue), params
+    ).fetchall()
+    lock_utility_accounts(conn, [a[0] for a in accounts])
+
+
+def apply_late_fees_impl(
     conn: Conn,
     flat_cents: int,
     pct: float,
@@ -66,18 +143,12 @@ def apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
     With `preview`, nothing is changed: it receives the number of bills, their fee total and emails.
     """
 
-    if allowed_bill_types is None:
-        raise ValueError("allowed_bill_types must be explicitly provided")
-    if send_emails and deferred_emails is None:
-        raise ValueError("deferred_emails must be provided when send_emails=True")
+    _require_explicit_targets(allowed_bill_types, send_emails, deferred_emails)
     if not allowed_bill_types:
         return 0, 0
     cutoff_str = (city_today(conn) - timedelta(days=max(0, grace_days))).isoformat()
     if preview is not None:
         preview.update(applied=0, fee_total_cents=0, emails=0)
-    applied = 0
-    emailed = 0
-    pending_emails: list[tuple[str, str, str, str, int, str]] = []
     overdue = sql.SQL(
         "FROM municipal_bills "
         "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
@@ -87,52 +158,16 @@ def apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
     overdue_params = (cutoff_str, sorted(allowed_bill_types))
     with conn.transaction():
         if preview is None and "utility" in allowed_bill_types:
-            accounts = conn.execute(
-                sql.SQL("SELECT DISTINCT account_number {} AND bill_type = 'utility'").format(overdue), overdue_params
-            ).fetchall()
-            lock_utility_accounts(conn, [a[0] for a in accounts])
+            _lock_overdue_accounts(conn, overdue, overdue_params)
         rows = conn.execute(
             sql.SQL("SELECT {} {} FOR UPDATE SKIP LOCKED").format(sql.SQL(_BILL_COLS), overdue), overdue_params
         ).fetchall()
-        for r in rows:
-            cur_cents = r["amount_due_cents"] or 0
-            paid_cents = r["amount_paid_cents"] or 0
-            remaining_cents = max(0, cur_cents - paid_cents)
-            if remaining_cents <= 0:
-                continue
-            pct_cents = int((Decimal(remaining_cents) * Decimal(str(pct)) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-            fee_cents = flat_cents + pct_cents if combine else (flat_cents if flat_cents > 0 else pct_cents)
-            if fee_cents <= 0:
-                continue
-            if preview is not None:
-                preview["applied"] += 1
-                preview["fee_total_cents"] += fee_cents
-                preview["emails"] += int(bool(r["payer_email"] and "@" in r["payer_email"]))
-                continue
-            new_total_cents = cur_cents + fee_cents
-            items = list(r["line_items"] or []) or [{"label": r["description"] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
-            items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
-            new_amt = format_cents(new_total_cents)
-            updated = conn.execute(
-                "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
-                "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",
-                (new_total_cents, json.dumps(items), r["id"]),
-            ).fetchone()
-            if not updated:
-                continue
-            if r["bill_type"] == "utility" and r["account_number"]:
-                carry_charge_forward(conn, r["account_number"].strip(), Decimal(fee_cents) / 100)
-            applied += 1
-            if send_emails and r["payer_email"] and "@" in r["payer_email"]:
-                pending_emails.append((r["payer_email"], r["reference_number"], r["payer_name"], r["due_date"], fee_cents, new_amt))
-    for recipient, ref_num, payer_name, orig_due, fee_cents, new_amt in pending_emails:
-        subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
-        body_txt = f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (originally due {orig_due}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
-        deferred_emails.append((recipient, subj, body_txt))  # type: ignore[union-attr]  # required above with send_emails
-        emailed += 1
+        applied, pending_emails = _charge_overdue(conn, rows, flat_cents, pct, combine, send_emails, preview)
+    if deferred_emails is not None:
+        deferred_emails.extend(pending_emails)
     if applied > 0:
         record_audit(actor, "bill.apply_late_fees", "municipal_bills", "late_fees", f"Applied late fees to {applied} overdue bill(s)", conn=conn)
-    return applied, emailed
+    return applied, len(pending_emails)
 
 
 @router.post("/bills/apply-late-fees", response_model=LateFeesOut, response_model_exclude_unset=True)
@@ -288,7 +323,78 @@ def _rules_by_kind(conn: Conn, kinds: list[BillKind], rule: LateFeeRule) -> list
     return [*own, (others, rule)] if others else own
 
 
-def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:  # noqa: C901
+def _claim_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int) -> list[tuple[str, str, str, str, str]]:
+    """Mark the overdue bills that are due for a reminder, and give what each reminder says."""
+    today = city_today(conn)
+    today_str = today.isoformat()
+    delinq_cutoff = (today - timedelta(days=max(1, delinq_days))).isoformat()
+    repeat_cutoff = (today - timedelta(days=DELINQUENCY_NOTICE_REPEAT_DAYS)).isoformat()
+    pending: list[tuple[str, str, str, str, str]] = []
+    with conn.transaction():
+        overdue = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM municipal_bills "
+                "WHERE payment_status IN ('unpaid', 'partial') AND due_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$' AND due_date < %s "
+                "AND bill_type = ANY(%s) "
+                "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') "
+                "AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <= %s "
+                "FOR UPDATE SKIP LOCKED"
+            ).format(sql.SQL(_BILL_COLS)),
+            (delinq_cutoff, sorted(bill_types), repeat_cutoff),
+        ).fetchall()
+        for r in overdue:
+            meta = dict(r["statement_meta"]) if isinstance(r["statement_meta"], dict) else {}
+            if not _has_email(r):
+                continue
+            meta["last_delinquency_notice_date"] = today_str
+            claimed = conn.execute(
+                "UPDATE municipal_bills SET statement_meta = %s::jsonb, updated_at = now() "
+                "WHERE id = %s AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <= %s "
+                "RETURNING id",
+                (json.dumps(meta), r["id"], repeat_cutoff),
+            ).fetchone()
+            if claimed:
+                pending.append((r["payer_email"], r["reference_number"], r["payer_name"], r["due_date"], format_cents(r["amount_due_cents"])))
+    return pending
+
+
+def _send_delinquency_notices(conn: Conn, pending: list[tuple[str, str, str, str, str]], request: Request | None) -> int:
+    sent = 0
+    for recipient, ref_num, payer_name, orig_due, amt_due in pending:
+        mail.send_direct_email(
+            [recipient],
+            f"[DocketHall] Delinquency Notice — {ref_num}",
+            f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
+            link_path=pay_link(ref_num),
+            request=request,
+            conn=conn,
+        )
+        sent += 1
+    return sent
+
+
+def _charge_by_rule(
+    conn: Conn, kinds: list[BillKind], rule: LateFeeRule, send_emails: bool, deferred_emails: list[tuple[str, str, str]]
+) -> tuple[int, int]:
+    applied = emailed = 0
+    for bill_types, fee in _rules_by_kind(conn, kinds, rule):
+        charged, told = apply_late_fees_impl(
+            conn,
+            fee.flat_cents,
+            fee.percent,
+            grace_days=fee.grace_days,
+            send_emails=send_emails,
+            actor="system",
+            allowed_bill_types=bill_types,
+            deferred_emails=deferred_emails,
+            combine=fee.combine,
+        )
+        applied += charged
+        emailed += told
+    return applied, emailed
+
+
+def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
     """Apply configured automatic late fees and send delinquency notices for overdue bills."""
 
     if is_demo_mode():
@@ -311,63 +417,10 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
         delinq_days = int(cfg["delinquency_notice_days"] or 15)
         send_emails = bool(cfg["send_emails"])
 
-        applied = emailed = 0
-        for bill_types, fee in _rules_by_kind(conn, kinds, rule):
-            charged, told = apply_late_fees_impl(
-                conn,
-                fee.flat_cents,
-                fee.percent,
-                grace_days=fee.grace_days,
-                send_emails=send_emails,
-                actor="system",
-                allowed_bill_types=bill_types,
-                deferred_emails=deferred_late_fee_emails,
-                combine=fee.combine,
-            )
-            applied += charged
-            emailed += told
-
+        applied, emailed = _charge_by_rule(conn, kinds, rule, send_emails, deferred_late_fee_emails)
         if send_emails:
-            today = city_today(conn)
-            today_str = today.isoformat()
-            delinq_cutoff = (today - timedelta(days=max(1, delinq_days))).isoformat()
-            repeat_cutoff = (today - timedelta(days=DELINQUENCY_NOTICE_REPEAT_DAYS)).isoformat()
-            with conn.transaction():
-                overdue = conn.execute(
-                    sql.SQL(
-                        "SELECT {} FROM municipal_bills "
-                        "WHERE payment_status IN ('unpaid', 'partial') AND due_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$' AND due_date < %s "
-                        "AND bill_type = ANY(%s) "
-                        "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') "
-                        "AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <= %s "
-                        "FOR UPDATE SKIP LOCKED"
-                    ).format(sql.SQL(_BILL_COLS)),
-                    (delinq_cutoff, sorted(enabled_bill_types), repeat_cutoff),
-                ).fetchall()
-                for r in overdue:
-                    meta = dict(r["statement_meta"]) if isinstance(r["statement_meta"], dict) else {}
-                    if not (r["payer_email"] and "@" in r["payer_email"]):
-                        continue
-                    meta["last_delinquency_notice_date"] = today_str
-                    claimed = conn.execute(
-                        "UPDATE municipal_bills SET statement_meta = %s::jsonb, updated_at = now() "
-                        "WHERE id = %s AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <= %s "
-                        "RETURNING id",
-                        (json.dumps(meta), r["id"], repeat_cutoff),
-                    ).fetchone()
-                    if claimed:
-                        pending_delinq_emails.append((r["payer_email"], r["reference_number"], r["payer_name"], r["due_date"], format_cents(r["amount_due_cents"])))
+            pending_delinq_emails = _claim_delinquency_notices(conn, enabled_bill_types, delinq_days)
         for recipient, subj, body_txt in deferred_late_fee_emails:
             mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
-        delinq_sent = 0
-        for recipient, ref_num, payer_name, orig_due, amt_due in pending_delinq_emails:
-            mail.send_direct_email(
-                [recipient],
-                f"[DocketHall] Delinquency Notice — {ref_num}",
-                f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
-                link_path=pay_link(ref_num),
-                request=request,
-                conn=conn,
-            )
-            delinq_sent += 1
+        delinq_sent = _send_delinquency_notices(conn, pending_delinq_emails, request)
     return {"enabled": True, "late_fees_applied": applied, "late_fee_emails": emailed, "delinquency_notices": delinq_sent}
