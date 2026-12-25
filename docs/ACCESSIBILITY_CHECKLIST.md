@@ -336,8 +336,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 
 ## Part 6: Non-HTML Documents, Motion & Conformance Matrix
 
-- [ ] **Generated & Uploaded PDFs (WCAG 2.1 applies to downloadable documents):**
-  - [ ] Spot-check generated **Agenda Packets**, **Finalized Minutes**, **Permit PDFs**, and **Certificates of Occupancy** for tagged PDF structure, logical reading order, heading tags, table headers, document title/language, and `alt` text on embedded seals/logos.
+- [ ] **Generated & Uploaded PDFs (WCAG 2.1 applies to downloadable documents):** the PDFs DocketHall makes now have their own list of criteria, in [`e2e/a11y/pdf_criteria.json`](../e2e/a11y/pdf_criteria.json), and their own results, in [the accessibility statement](ACCESSIBILITY_STATEMENT.md#pdf-files-that-dockethall-makes). Those show what is not tested yet. Uploaded files are not covered by them.
   - [x] Verify **`/app/pdf-accessibility` (`PdfAccessibilityPage`)** audit and upload checks accurately flag untagged/inaccessible PDFs.
 - [x] **Reduced Motion (`prefers-reduced-motion: reduce`):**
   - [x] Enable "Reduce motion" in OS/browser DevTools and verify smooth scrolling, drawers, modals, and toast transitions respect it.

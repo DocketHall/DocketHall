@@ -34,6 +34,20 @@ issue. To check a branch before merging it, run `gh workflow run ci.yml --ref <b
 
 A criterion passes only when every page is clean and every fault planted for it was caught. With no evidence it is "Not tested".
 
+## PDFs
+
+`pdf_criteria.json` says how each criterion is tested for the PDFs DocketHall makes, or why it does not apply, and which
+samples are of which kind. A criterion passes for a kind only when every way it `needs` was used. Only the scripts run
+here, so one that also needs a reader, VoiceOver or a person is "Not tested". Publish before a release:
+
+```bash
+mkdir -p artifacts
+./scripts/test-docker.sh tests/features/documents/test_every_kind_of_generated_pdf.py -n 0 --basetemp=artifacts/pdftmp
+python3 scripts/generate_a11y_evidence.py --pdf-samples artifacts/pdftmp/test_every_form_of_every_pdf_i0 --publish
+```
+
+The last command needs the API's requirements installed. A new kind of PDF needs a line in `pdf_criteria.json`.
+
 ## VoiceOver
 
 Three criteria also need a screen reader: 2.4.1 (skip link), 4.1.2 (names, roles and states) and 4.1.3 (status messages).

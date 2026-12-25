@@ -47,6 +47,18 @@ describe('the accessibility test results under the statement', () => {
     ]);
   });
 
+  it('lists the results for PDF files in a table of their own', async () => {
+    const pdf = {
+      tested_on: 'December 24, 2026', kinds: ['Agenda packets', 'Bill receipts'],
+      criteria: [{ id: '3.1.1', title: 'Language of Page', level: 'A', new_in_2_2: false, result: 'Not tested', note: 'Still needed: a check by a person.' }],
+    };
+    open({ '/api/pages/public': { pages: [{ ...page, shows_test_results: true }], quick_links: [] }, [RESULTS]: { tested_on: 'December 24, 2026', criteria, pdf } });
+    const table = await screen.findByRole('table', { name: 'Test Results for the PDF Files This Software Makes' });
+    const cells = within(within(table).getAllByRole('row')[1]).getAllByRole('cell').map((c) => c.textContent.trim());
+    expect(cells).toEqual(['3.1.1 Language of Page', 'A', 'Not tested', 'Still needed: a check by a person.']);
+    expect(screen.getByText('Kinds of PDF tested: Agenda packets; Bill receipts.')).toBeInTheDocument();
+  });
+
   it('shows none on a statement that does not ask for them', async () => {
     const fetchMock = open({ '/api/pages/public': { pages: [page], quick_links: [] } });
     expect(await screen.findByText('Our goal.')).toBeInTheDocument();
