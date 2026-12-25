@@ -481,8 +481,9 @@ def render_legislative_document_pdf(
         meta_html = f'<p style="color:#475569;font-size:9.5pt;margin:4pt 0 14pt;text-align:center;">{" &nbsp;|&nbsp; ".join(meta_bits)}</p>'
     parts = [
         f'<p style="text-transform:uppercase;letter-spacing:1.2px;font-size:9.5pt;color:#1e3a8a;font-weight:700;margin:0 0 4pt;text-align:{hdr_align};">{city_esc}</p>',
-        f'<h1 style="font-size:15pt;margin:0 0 4pt;text-align:{hdr_align};">{escape_html(heading_line)}</h1>',
-        f'<h2 style="font-size:12pt;border-bottom:1px solid #cbd5e1;padding-bottom:6pt;margin:0 0 8pt;color:#0f172a;text-align:{hdr_align};">{title_esc}</h2>',
+        # One heading: the subject names the document, and starts no section of its own.
+        f'<h1 style="font-size:15pt;border-bottom:1px solid #cbd5e1;padding-bottom:6pt;margin:0 0 8pt;text-align:{hdr_align};">'
+        f'{escape_html(heading_line)} <br><span style="font-size:12pt;color:#0f172a;">{title_esc}</span></h1>',
         meta_html,
         body_html,
         sig_html,
