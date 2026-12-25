@@ -36,6 +36,13 @@ fi
 # Test processes, each with its own database. PYTEST_WORKERS=0 runs everything in one process.
 WORKERS="${PYTEST_WORKERS:-4}"
 
+# "plant-bugs" as the first word runs scripts/plant_bugs.py instead; the rest are its options. See tests/README.md.
+COMMAND=(pytest --tb=short -n "$WORKERS")
+if [ "${1:-}" = "plant-bugs" ]; then
+  shift
+  COMMAND=(python scripts/plant_bugs.py --processes "$WORKERS")
+fi
+
 docker build -q -t civicdesk-api-test:latest --target dev api >/dev/null
 
 docker run --rm --user root --network "$NET_NAME" \
@@ -47,4 +54,4 @@ docker run --rm --user root --network "$NET_NAME" \
   -e POSTGRES_USER=civicdesk \
   -e POSTGRES_PASSWORD=testpassword \
   civicdesk-api-test:latest \
-  pytest --tb=short -n "$WORKERS" "$@"
+  "${COMMAND[@]}" "$@"
