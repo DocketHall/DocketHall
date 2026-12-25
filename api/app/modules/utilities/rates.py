@@ -73,7 +73,73 @@ def rates_for(settings: dict, *, outside_city: bool) -> dict:
     return {**settings, **settings["outside_rates"]}
 
 
-def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
+def _to_cents(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _divisor(settings: dict, key: str) -> Decimal:
+    divisor = to_decimal(settings.get(key) or 1000)
+    return divisor if divisor > 0 else Decimal("1")
+
+
+def _tiered_water_charge(tiers: list, consumption: Decimal, divisor: Decimal) -> Decimal:
+    charge = Decimal("0")
+    remaining = consumption
+    prev_cap = Decimal("0")
+    for tier in tiers:
+        if remaining <= 0:
+            break
+        rate = to_decimal(tier.get("rate") or tier.get("rate_per_unit") or 0)
+        up_to_raw = tier.get("up_to")
+        if up_to_raw is None or str(up_to_raw).strip() == "":
+            billable = remaining
+        else:
+            cap = max(Decimal("0"), to_decimal(up_to_raw) - prev_cap)
+            billable = min(remaining, cap)
+            prev_cap = to_decimal(up_to_raw)
+        charge += (billable / divisor) * rate
+        remaining -= billable
+    return charge
+
+
+def _water_charge(settings: dict, consumption: Decimal) -> Decimal:
+    """By tier when the city has tiers, never below the minimum."""
+    divisor = _divisor(settings, "water_unit_divisor")
+    tiers = settings.get("water_tiers") or []
+    if tiers:
+        charge = _tiered_water_charge(tiers, consumption, divisor)
+    else:
+        charge = (consumption / divisor) * to_decimal(settings.get("water_rate_per_unit") or 0)
+    water_min = to_decimal(settings.get("water_min_charge") or 0)
+    if water_min > 0 and charge < water_min:
+        charge = water_min
+    return _to_cents(charge)
+
+
+def _charge_lines(settings: dict, water_consumption: Decimal, sewer_consumption: Decimal) -> list[dict]:
+    """The statement's lines: water, sewer usage, the sewer minimum, then the fixed charges."""
+    water_charge = _water_charge(settings, water_consumption)
+    s_div = _divisor(settings, "sewer_unit_divisor")
+    sewer_usage = _to_cents((sewer_consumption / s_div) * to_decimal(settings.get("sewer_rate_per_unit") or 0))
+    sewer_min = _to_cents(to_decimal(settings.get("sewer_min_charge") or 0))
+
+    line_items: list[dict] = []
+    if water_charge > 0 or to_decimal(settings.get("water_rate_per_unit") or 0) > 0 or settings.get("water_tiers"):
+        line_items.append({"label": "WATER CONSUMPTION", "amount": format_dollars(water_charge)})
+    if sewer_usage > 0 or to_decimal(settings.get("sewer_rate_per_unit") or 0) > 0:
+        line_items.append({"label": "SEWER CONSUMPTION", "amount": format_dollars(sewer_usage)})
+    if sewer_min > 0:
+        line_items.append({"label": "SEWER MIN CHARGE", "amount": format_dollars(sewer_min)})
+
+    for fc in settings.get("fixed_charges") or []:
+        lbl = str(fc.get("label") or "").strip()
+        amt = _to_cents(to_decimal(fc.get("amount") or 0))
+        if lbl and amt != 0:
+            line_items.append({"label": lbl, "amount": format_dollars(amt)})
+    return line_items
+
+
+def calculate_utility_charges(
     settings: dict,
     *,
     outside_city: bool,
@@ -87,64 +153,13 @@ def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
     settings = rates_for(settings, outside_city=outside_city)
     w_cons = max(Decimal("0"), to_decimal(water_consumption))
     s_cons = w_cons if sewer_consumption is None else max(Decimal("0"), to_decimal(sewer_consumption))
-
-    w_div = to_decimal(settings.get("water_unit_divisor") or 1000)
-    if w_div <= 0:
-        w_div = Decimal("1")
-    tiers = settings.get("water_tiers") or []
-
-    if tiers:
-        water_charge = Decimal("0")
-        remaining = w_cons
-        prev_cap = Decimal("0")
-        for tier in tiers:
-            if remaining <= 0:
-                break
-            rate = to_decimal(tier.get("rate") or tier.get("rate_per_unit") or 0)
-            up_to_raw = tier.get("up_to")
-            if up_to_raw is None or str(up_to_raw).strip() == "":
-                billable = remaining
-            else:
-                cap = max(Decimal("0"), to_decimal(up_to_raw) - prev_cap)
-                billable = min(remaining, cap)
-                prev_cap = to_decimal(up_to_raw)
-            water_charge += (billable / w_div) * rate
-            remaining -= billable
-    else:
-        water_charge = (w_cons / w_div) * to_decimal(settings.get("water_rate_per_unit") or 0)
-
-    water_min = to_decimal(settings.get("water_min_charge") or 0)
-    if water_min > 0 and water_charge < water_min:
-        water_charge = water_min
-    water_charge = water_charge.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-    s_div = to_decimal(settings.get("sewer_unit_divisor") or 1000)
-    if s_div <= 0:
-        s_div = Decimal("1")
-    sewer_usage = ((s_cons / s_div) * to_decimal(settings.get("sewer_rate_per_unit") or 0)).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
-    )
-    sewer_min = to_decimal(settings.get("sewer_min_charge") or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-    line_items: list[dict] = []
-    if water_charge > 0 or to_decimal(settings.get("water_rate_per_unit") or 0) > 0 or tiers:
-        line_items.append({"label": "WATER CONSUMPTION", "amount": format_dollars(water_charge)})
-    if sewer_usage > 0 or to_decimal(settings.get("sewer_rate_per_unit") or 0) > 0:
-        line_items.append({"label": "SEWER CONSUMPTION", "amount": format_dollars(sewer_usage)})
-    if sewer_min > 0:
-        line_items.append({"label": "SEWER MIN CHARGE", "amount": format_dollars(sewer_min)})
-
-    for fc in settings.get("fixed_charges") or []:
-        lbl = str(fc.get("label") or "").strip()
-        amt = to_decimal(fc.get("amount") or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        if lbl and amt != 0:
-            line_items.append({"label": lbl, "amount": format_dollars(amt)})
+    line_items = _charge_lines(settings, w_cons, s_cons)
 
     current_charges = sum((to_decimal(str(it["amount"]).replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
-    prev_bal = to_decimal(previous_balance).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    pmt = to_decimal(payments).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    adj = to_decimal(adjustments).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    total_due = (prev_bal - pmt + adj + current_charges).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    prev_bal = _to_cents(to_decimal(previous_balance))
+    pmt = _to_cents(to_decimal(payments))
+    adj = _to_cents(to_decimal(adjustments))
+    total_due = _to_cents(prev_bal - pmt + adj + current_charges)
 
     after_due = total_due + late_fee_on(settings, total_due)
 

@@ -23,6 +23,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
+from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -81,31 +83,35 @@ def get_stripe_config(_: dict = Depends(require_admin)):
         return load_stripe_row(conn)
 
 
-@router.put("/admin/stripe", response_model=StripeSettingsOut, response_model_exclude_unset=True)
-def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):  # noqa: C901, PLR0912, PLR0915
-    require_not_demo_mode("Modifying Stripe configuration")
-    with pool.connection() as conn:
-        existing = conn.execute(
-            "SELECT enabled, api_key, project_id, config, validated_at, last_status "
-            "FROM core_integrations WHERE provider = 'stripe'"
-        ).fetchone()
-    cur_enabled = bool(existing["enabled"]) if existing else False
-    cur_sk = decrypt_secret((existing["api_key"] or "") if existing else "")
-    cur_pk = (existing["project_id"] or "") if existing else ""
-    cur_cfg = dict(existing["config"]) if existing and isinstance(existing["config"], dict) else {}
-    cur_val_at = existing["validated_at"] if existing else None
-    cur_status = (existing["last_status"] or "") if existing else ""
+class _StripeSettings(NamedTuple):
+    enabled: bool
+    secret_key: str
+    publishable_key: str
+    config: dict
+    validated_at: datetime | None
+    status: str
 
-    new_sk = cur_sk if body.secret_key is None else body.secret_key.strip()
-    new_pk = cur_pk if body.publishable_key is None else body.publishable_key.strip()
-    new_wh = decrypt_secret(cur_cfg.get("webhook_secret", "")) if body.webhook_secret is None else body.webhook_secret.strip()
-    new_cur = (cur_cfg.get("currency") or "usd") if body.currency is None else (body.currency.strip().lower() or "usd")
-    new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
 
-    if new_enabled and not new_sk:
+def _saved_stripe_settings(conn: Conn) -> _StripeSettings:
+    existing = conn.execute(
+        "SELECT enabled, api_key, project_id, config, validated_at, last_status "
+        "FROM core_integrations WHERE provider = 'stripe'"
+    ).fetchone()
+    return _StripeSettings(
+        enabled=bool(existing["enabled"]) if existing else False,
+        secret_key=decrypt_secret((existing["api_key"] or "") if existing else ""),
+        publishable_key=(existing["project_id"] or "") if existing else "",
+        config=dict(existing["config"]) if existing and isinstance(existing["config"], dict) else {},
+        validated_at=existing["validated_at"] if existing else None,
+        status=(existing["last_status"] or "") if existing else "",
+    )
+
+
+def _require_secrets_to_enable(body: StripeConfigIn, cur: _StripeSettings, secret_key: str, webhook_secret: str) -> None:
+    if not secret_key:
         raise HTTPException(status_code=400, detail="Stripe Secret Key is required to enable online payments")
     # An unrelated edit may still be saved on a site that was enabled before this rule.
-    if new_enabled and not new_wh and (body.enabled or body.webhook_secret is not None or not cur_enabled):
+    if not webhook_secret and (body.enabled or body.webhook_secret is not None or not cur.enabled):
         raise HTTPException(
             status_code=400,
             detail=(
@@ -115,34 +121,58 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             ),
         )
 
+
+def _account_status(secret_key: str) -> str:
+    """Ask Stripe whose key this is, which also proves that it works."""
+    acct = stripe_api.stripe_request("GET", "/v1/account", secret_key)
+    mode = "Live" if secret_key.startswith("sk_live_") else "Test"
+    acct_name = (acct.get("settings") or {}).get("dashboard", {}).get("display_name") or acct.get("id") or "Stripe"
+    return f"Validated ({mode} mode: {acct_name})"
+
+
+def _clean_external_url(raw: str) -> str:
+    if any(ord(c) < 32 or c == "\x7f" for c in raw) or "\\" in raw or "%5c" in raw.lower():
+        raise HTTPException(status_code=400, detail="External payment URL contains invalid characters")
+    url = raw.strip()
+    if url:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            raise HTTPException(status_code=400, detail="External payment URL must start with http:// or https://")
+    return url
+
+
+@router.put("/admin/stripe", response_model=StripeSettingsOut, response_model_exclude_unset=True)
+def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):
+    require_not_demo_mode("Modifying Stripe configuration")
+    with pool.connection() as conn:
+        cur = _saved_stripe_settings(conn)
+
+    new_sk = cur.secret_key if body.secret_key is None else body.secret_key.strip()
+    new_pk = cur.publishable_key if body.publishable_key is None else body.publishable_key.strip()
+    new_wh = decrypt_secret(cur.config.get("webhook_secret", "")) if body.webhook_secret is None else body.webhook_secret.strip()
+    new_cur = (cur.config.get("currency") or "usd") if body.currency is None else (body.currency.strip().lower() or "usd")
+    new_enabled = cur.enabled if body.enabled is None else bool(body.enabled)
+    if new_enabled:
+        _require_secrets_to_enable(body, cur, new_sk, new_wh)
+
+    validated_at, new_status = cur.validated_at, cur.status
     validated_now = False
-    new_status = cur_status
     if body.secret_key is not None:
         if not new_sk:
             new_enabled = False
-            cur_val_at = None
+            validated_at = None
             new_status = ""
         elif body.validate_key:
-            acct = stripe_api.stripe_request("GET", "/v1/account", new_sk)
+            new_status = _account_status(new_sk)
             validated_now = True
-            mode = "Live" if new_sk.startswith("sk_live_") else "Test"
-            acct_name = (acct.get("settings") or {}).get("dashboard", {}).get("display_name") or acct.get("id") or "Stripe"
-            new_status = f"Validated ({mode} mode: {acct_name})"
         else:
-            cur_val_at = None
+            validated_at = None
             new_status = "Saved without validation"
 
     if body.external_payment_url is None:
-        new_ext_url = cur_cfg.get("external_payment_url") or ""
+        new_ext_url = cur.config.get("external_payment_url") or ""
     else:
-        raw_ext = body.external_payment_url
-        if any(ord(c) < 32 or c == "\x7f" for c in raw_ext) or "\\" in raw_ext or "%5c" in raw_ext.lower():
-            raise HTTPException(status_code=400, detail="External payment URL contains invalid characters")
-        new_ext_url = raw_ext.strip()
-        if new_ext_url:
-            parsed_ext = urllib.parse.urlsplit(new_ext_url)
-            if parsed_ext.scheme.lower() not in ("http", "https") or not parsed_ext.netloc:
-                raise HTTPException(status_code=400, detail="External payment URL must start with http:// or https://")
+        new_ext_url = _clean_external_url(body.external_payment_url)
     new_cfg = {"webhook_secret": encrypt_secret(new_wh), "currency": new_cur, "external_payment_url": new_ext_url}
     enc_sk = encrypt_secret(new_sk)
     with pool.connection() as conn:
@@ -151,7 +181,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             "api_key": enc_sk,
             "project_id": new_pk,
             "config": Jsonb(new_cfg),
-            "validated_at": NOW if validated_now else cur_val_at,
+            "validated_at": NOW if validated_now else validated_at,
             "last_status": new_status,
             "updated_by": admin["username"],
         })
@@ -390,66 +420,80 @@ def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
 MAX_STRIPE_WEBHOOK_BYTES = 1024 * 1024
 
 
+def _webhook_city(meta: dict) -> tuple[str, str]:
+    """The city the event's checkout was started in, as its slug and schema."""
+    raw_slug = str(meta.get("tenant_slug") or get_current_tenant_slug() or "default").strip()
+    if not is_multi_tenant() or raw_slug.lower() == "default":
+        return "default", "public"
+    resolved = resolve_active_tenant_by_slug(raw_slug)
+    if not resolved:
+        raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+    return resolved
+
+
+def _verified_webhook_secrets(raw: bytes, signature: str) -> tuple[str, str]:
+    """This city's secret key and currency, once the event is proved to come from its Stripe account."""
+    secrets = stripe_api.get_active_stripe_secrets()
+    if not secrets:
+        raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+    secret_key, wh_secret, expected_currency = secrets
+    if not wh_secret or not _verify_stripe_sig(raw, signature, wh_secret):
+        raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+    return secret_key, expected_currency
+
+
+def _is_settled_checkout(event_type: str | None, obj: dict) -> bool:
+    return (
+        (event_type == "checkout.session.completed" and obj.get("payment_status") == "paid")
+        or event_type == "checkout.session.async_payment_succeeded"
+    )
+
+
+def _settle_checkout_event(obj: dict, meta: dict, expected_currency: str) -> None:
+    item_type = str(meta.get("item_type") or "")
+    item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
+    if payable_kind(item_type) is None or item_id <= 0:
+        return
+    raw_total = obj.get("amount_total")
+    if raw_total is None or int(raw_total) <= 0:
+        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+    _settle_captured_payment(
+        item_type,
+        item_id,
+        str(obj.get("id") or "webhook"),
+        int(raw_total),
+        obj.get("currency"),
+        expected_currency,
+        source="via webhook",
+    )
+
+
+def _process_stripe_webhook(raw: bytes, signature: str) -> dict:
+    try:
+        event = json.loads(raw.decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
+
+    obj = ((event.get("data") or {}).get("object") or {}) if isinstance(event, dict) else {}
+    meta = obj.get("metadata") or {}
+    t_slug, schema = _webhook_city(meta)
+
+    with tenant_context(t_slug, schema):
+        secret_key, expected_currency = _verified_webhook_secrets(raw, signature)
+        event_type = event.get("type")
+        if _is_settled_checkout(event_type, obj):
+            _settle_checkout_event(obj, meta, expected_currency)
+        else:
+            record_reversals(event_type, obj, secret_key)
+    return {"received": True}
+
+
 @router.post("/webhook", response_model=WebhookOut, response_model_exclude_unset=True)
-async def stripe_webhook(request: Request):  # noqa: C901
+async def stripe_webhook(request: Request):
     buf = bytearray()
     async for chunk in request.stream():
         buf.extend(chunk)
         if len(buf) > MAX_STRIPE_WEBHOOK_BYTES:
             raise HTTPException(status_code=413, detail="Webhook payload too large")
-    raw = bytes(buf)
-    def _process_stripe_webhook() -> dict:
-        try:
-            event = json.loads(raw.decode("utf-8"))
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
-
-        obj = ((event.get("data") or {}).get("object") or {}) if isinstance(event, dict) else {}
-        meta = obj.get("metadata") or {}
-        raw_slug = str(meta.get("tenant_slug") or get_current_tenant_slug() or "default").strip()
-        if is_multi_tenant() and raw_slug.lower() != "default":
-            resolved = resolve_active_tenant_by_slug(raw_slug)
-            if not resolved:
-                raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
-            t_slug, schema = resolved
-        else:
-            t_slug = "default"
-            schema = "public"
-
-        with tenant_context(t_slug, schema):
-            secrets = stripe_api.get_active_stripe_secrets()
-            if not secrets:
-                raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
-            secret_key, wh_secret, expected_currency = secrets
-            if not wh_secret:
-                raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
-            sig = request.headers.get("stripe-signature", "")
-            if not _verify_stripe_sig(raw, sig, wh_secret):
-                raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
-
-            event_type = event.get("type")
-            is_settled_checkout = (
-                (event_type == "checkout.session.completed" and obj.get("payment_status") == "paid")
-                or event_type == "checkout.session.async_payment_succeeded"
-            )
-            if is_settled_checkout:
-                item_type = str(meta.get("item_type") or "")
-                item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-                if payable_kind(item_type) is not None and item_id > 0:
-                    raw_total = obj.get("amount_total")
-                    if raw_total is None or int(raw_total) <= 0:
-                        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-                    _settle_captured_payment(
-                        item_type,
-                        item_id,
-                        str(obj.get("id") or "webhook"),
-                        int(raw_total),
-                        obj.get("currency"),
-                        expected_currency,
-                        source="via webhook",
-                    )
-            else:
-                record_reversals(event_type, obj, secret_key)
-        return {"received": True}
-
-    return await run_in_threadpool(_process_stripe_webhook)
+    signature = request.headers.get("stripe-signature", "")
+    return await run_in_threadpool(_process_stripe_webhook, bytes(buf), signature)

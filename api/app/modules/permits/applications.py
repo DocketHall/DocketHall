@@ -38,7 +38,8 @@ from .notices import applicant_notice_allowed, build_payment_context, resolve_ap
 from .fees import carry_draft_payment, sync_permit_fee_totals, quoted_fee_for_submission
 from .contractors import check_contractor_compliance, resolve_contractor_link
 from .workflow import seed_permit_workflow_steps
-from .models import PermitCreateIn, _REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
+from .custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
+from .models import PermitCreateIn
 from ... import webhooks
 from ...phone_numbers import validate_optional_phone
 from ...rows import Conn, Row
@@ -85,7 +86,7 @@ def validate_submission_fields(t_row: Row, payload: dict) -> dict:
     for fld in req_fields:
         val = str(payload.get(fld, "") or "").strip()
         if not val:
-            lbl = _REQUIRED_FIELD_LABELS.get(fld, fld)
+            lbl = REQUIRED_FIELD_LABELS.get(fld, fld)
             raise field_error(f"{lbl} is required for {t_row['name']}", fld)
     custom_fields = list(t_row["custom_fields"]) if isinstance(t_row["custom_fields"], list) else []
     custom_data = clean_custom_data(payload.get("custom_data"))

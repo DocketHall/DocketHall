@@ -42,7 +42,7 @@ from . import queries
 from .applications import apply_for_permit
 from .fee_routes import record_fee_entry
 from .inspections import edit_inspection, schedule_inspection
-from .loading import documents_by_permit
+from .related_records import documents_by_permit
 from .messages import add_permit_message
 from .models import (
     FeeEntryIn,

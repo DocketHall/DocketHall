@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...rows import Conn, Row
 from .sold_permits import refuse_if_sold_by_module
 from .loading import get_permit_or_404
 from .notices import build_payment_context, notify_permit_staff, resolve_applicant_email
@@ -30,7 +31,8 @@ from .fees import permit_payment_received
 from .contractors import next_contractor_link
 from .workflow import reopen_on_applicant_resubmission
 from .edits import check_changed_details
-from .models import PermitCreateIn, PermitDraftPatchIn, clean_custom_data
+from .custom_fields import clean_custom_data
+from .models import PermitCreateIn, PermitDraftPatchIn
 from .applications import (
     change_draft_prerequisite,
     record_application_corrections,
@@ -54,102 +56,126 @@ def create_permit(
     return apply_for_permit(body, user, request=request)
 
 
+def _lock_editable_draft(conn: Conn, permit_id: int, user: dict) -> dict:
+    """Lock the application and return it, if this person may still edit it."""
+    locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
+    if not locked:
+        raise HTTPException(status_code=404, detail="Permit not found")
+    cur = get_permit_or_404(conn, permit_id)
+    if not has_permission(user, "permits.manage") and cur.get("applicant_user_id") != user["id"]:
+        raise HTTPException(status_code=403, detail="You can only edit your own draft permits")
+    if cur["status"] not in ("draft", "needs_info"):
+        raise HTTPException(status_code=400, detail="Only drafts and applications the city has asked you to change can be edited")
+    return cur
+
+
+def _chosen_type_and_use(conn: Conn, body: PermitDraftPatchIn, cur: dict, correcting: bool) -> tuple[Row, Row]:
+    next_type_id = body.permit_type_id if body.permit_type_id is not None else cur.get("permit_type_id")
+    next_use_id = body.permit_use_id if body.permit_use_id is not None else cur.get("permit_use_id")
+    if correcting and (next_type_id, next_use_id) != (cur.get("permit_type_id"), cur.get("permit_use_id")):
+        raise HTTPException(status_code=409, detail="The permit type and use cannot be changed after submission. Contact the city to correct them.")
+    t_row = conn.execute(
+        "SELECT id, name, kind FROM permit_types WHERE id = %s AND (is_active = TRUE OR %s)",
+        (next_type_id, correcting),
+    ).fetchone()
+    if not t_row:
+        raise HTTPException(status_code=400, detail="Selected permit type not found")
+    u_row = conn.execute(
+        "SELECT id, name, fee_amount FROM permit_uses WHERE id = %s AND permit_type_id = %s AND (is_active = TRUE OR %s)",
+        (next_use_id, next_type_id, correcting),
+    ).fetchone()
+    if not u_row:
+        raise HTTPException(status_code=400, detail="Selected permit use not found")
+    return t_row, u_row
+
+
+def _fee_after_edit(conn: Conn, cur: dict, t_row: Row, u_row: Row, correcting: bool) -> str:
+    """The fee the edited application carries. A recorded payment fixes its type, use and fee."""
+    next_fee = u_row["fee_amount"] or ""
+    if permit_payment_received(conn, cur):
+        if t_row["id"] != cur.get("permit_type_id") or u_row["id"] != cur.get("permit_use_id"):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "A payment is already recorded on this application, so its permit type and use cannot be changed. "
+                    "Contact the city to correct it."
+                ),
+            )
+        next_fee = cur.get("fee_amount") or ""
+    if correcting:
+        next_fee = cur.get("fee_amount") or ""  # already assessed; staff change it during review
+    return next_fee
+
+
+def _stripped(value: str | None) -> str | None:
+    return value.strip() if value is not None else None
+
+
+def _write_draft(
+    conn: Conn, permit_id: int, body: PermitDraftPatchIn, cur: dict, user: dict, t_row: Row, u_row: Row, next_fee: str
+) -> None:
+    next_email = _stripped(body.applicant_email)
+    email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
+
+    next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
+    next_custom = clean_custom_data(body.custom_data) if body.custom_data is not None else cur.get("custom_data") or {}
+    conn.execute(
+        "UPDATE permits SET "
+        "permit_type_id = %s, permit_use_id = %s, permit_type_name = %s, permit_use_name = %s, "
+        "permit_kind = %s, fee_amount = %s, "
+        "applicant_name = COALESCE(%s, applicant_name), "
+        "applicant_email = COALESCE(%s, applicant_email), "
+        "applicant_email_set_by = CASE WHEN %s THEN %s ELSE applicant_email_set_by END, "
+        "applicant_phone = COALESCE(%s, applicant_phone), "
+        "property_address = COALESCE(%s, property_address), "
+        "building_name = COALESCE(%s, building_name), "
+        "suite_name = COALESCE(%s, suite_name), "
+        "parcel_id = COALESCE(%s, parcel_id), "
+        "owner_name = COALESCE(%s, owner_name), "
+        "contractor_id = %s, contractor_name = %s, contractor_license = %s, "
+        "project_description = COALESCE(%s, project_description), "
+        "estimated_value = COALESCE(%s, estimated_value), "
+        "project_name = COALESCE(%s, project_name), "
+        "accepted_terms = COALESCE(%s, accepted_terms), "
+        "custom_data = %s::jsonb, updated_at = now() "
+        "WHERE id = %s",
+        (
+            t_row["id"], u_row["id"], t_row["name"], u_row["name"], t_row["kind"] or "construction", next_fee,
+            _stripped(body.applicant_name),
+            next_email,
+            email_changed, user["username"] if has_permission(user, "permits.manage") else "",
+            _stripped(body.applicant_phone),
+            _stripped(body.property_address),
+            _stripped(body.building_name),
+            _stripped(body.suite_name),
+            _stripped(body.parcel_id),
+            _stripped(body.owner_name),
+            next_cid, next_cname, next_clicense,
+            _stripped(body.project_description),
+            _stripped(body.estimated_value),
+            _stripped(body.project_name),
+            body.accepted_terms,
+            json.dumps(next_custom),
+            permit_id,
+        ),
+    )
+
+
 @router.patch("/{permit_id}/draft")
-def update_draft_permit(  # noqa: C901
+def update_draft_permit(
     permit_id: int,
     body: PermitDraftPatchIn,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     # audit-exempt: draft permit edits logged in permit_activity_log
     with pool.connection() as conn, conn.transaction():
-        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
-        if not locked:
-            raise HTTPException(status_code=404, detail="Permit not found")
-        cur = get_permit_or_404(conn, permit_id)
+        cur = _lock_editable_draft(conn, permit_id, user)
         is_mgr = has_permission(user, "permits.manage")
-        if not is_mgr and cur.get("applicant_user_id") != user["id"]:
-            raise HTTPException(status_code=403, detail="You can only edit your own draft permits")
         correcting = cur["status"] == "needs_info"
-        if cur["status"] != "draft" and not correcting:
-            raise HTTPException(status_code=400, detail="Only drafts and applications the city has asked you to change can be edited")
-
-        next_type_id = body.permit_type_id if body.permit_type_id is not None else cur.get("permit_type_id")
-        next_use_id = body.permit_use_id if body.permit_use_id is not None else cur.get("permit_use_id")
-        if correcting and (next_type_id, next_use_id) != (cur.get("permit_type_id"), cur.get("permit_use_id")):
-            raise HTTPException(status_code=409, detail="The permit type and use cannot be changed after submission. Contact the city to correct them.")
-        t_row = conn.execute(
-            "SELECT id, name, kind FROM permit_types WHERE id = %s AND (is_active = TRUE OR %s)",
-            (next_type_id, correcting),
-        ).fetchone()
-        if not t_row:
-            raise HTTPException(status_code=400, detail="Selected permit type not found")
-        u_row = conn.execute(
-            "SELECT id, name, fee_amount FROM permit_uses WHERE id = %s AND permit_type_id = %s AND (is_active = TRUE OR %s)",
-            (next_use_id, next_type_id, correcting),
-        ).fetchone()
-        if not u_row:
-            raise HTTPException(status_code=400, detail="Selected permit use not found")
-
-        next_fee = u_row["fee_amount"] or ""
-        if permit_payment_received(conn, cur):
-            if t_row["id"] != cur.get("permit_type_id") or u_row["id"] != cur.get("permit_use_id"):
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        "A payment is already recorded on this application, so its permit type and use cannot be changed. "
-                        "Contact the city to correct it."
-                    ),
-                )
-            next_fee = cur.get("fee_amount") or ""
-        if correcting:
-            next_fee = cur.get("fee_amount") or ""  # already assessed; staff change it during review
-
+        t_row, u_row = _chosen_type_and_use(conn, body, cur, correcting)
+        next_fee = _fee_after_edit(conn, cur, t_row, u_row, correcting)
         check_changed_details(body, cur)
-        next_email = body.applicant_email.strip() if body.applicant_email is not None else None
-        email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
-
-        next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
-        next_custom = clean_custom_data(body.custom_data) if body.custom_data is not None else cur.get("custom_data") or {}
-        conn.execute(
-            "UPDATE permits SET "
-            "permit_type_id = %s, permit_use_id = %s, permit_type_name = %s, permit_use_name = %s, "
-            "permit_kind = %s, fee_amount = %s, "
-            "applicant_name = COALESCE(%s, applicant_name), "
-            "applicant_email = COALESCE(%s, applicant_email), "
-            "applicant_email_set_by = CASE WHEN %s THEN %s ELSE applicant_email_set_by END, "
-            "applicant_phone = COALESCE(%s, applicant_phone), "
-            "property_address = COALESCE(%s, property_address), "
-            "building_name = COALESCE(%s, building_name), "
-            "suite_name = COALESCE(%s, suite_name), "
-            "parcel_id = COALESCE(%s, parcel_id), "
-            "owner_name = COALESCE(%s, owner_name), "
-            "contractor_id = %s, contractor_name = %s, contractor_license = %s, "
-            "project_description = COALESCE(%s, project_description), "
-            "estimated_value = COALESCE(%s, estimated_value), "
-            "project_name = COALESCE(%s, project_name), "
-            "accepted_terms = COALESCE(%s, accepted_terms), "
-            "custom_data = %s::jsonb, updated_at = now() "
-            "WHERE id = %s",
-            (
-                t_row["id"], u_row["id"], t_row["name"], u_row["name"], t_row["kind"] or "construction", next_fee,
-                body.applicant_name.strip() if body.applicant_name is not None else None,
-                next_email,
-                email_changed, user["username"] if is_mgr else "",
-                body.applicant_phone.strip() if body.applicant_phone is not None else None,
-                body.property_address.strip() if body.property_address is not None else None,
-                body.building_name.strip() if body.building_name is not None else None,
-                body.suite_name.strip() if body.suite_name is not None else None,
-                body.parcel_id.strip() if body.parcel_id is not None else None,
-                body.owner_name.strip() if body.owner_name is not None else None,
-                next_cid, next_cname, next_clicense,
-                body.project_description.strip() if body.project_description is not None else None,
-                body.estimated_value.strip() if body.estimated_value is not None else None,
-                body.project_name.strip() if body.project_name is not None else None,
-                body.accepted_terms,
-                json.dumps(next_custom),
-                permit_id,
-            ),
-        )
+        _write_draft(conn, permit_id, body, cur, user, t_row, u_row, next_fee)
         if "prerequisite_permit_id" in body.model_fields_set:
             if correcting:
                 raise HTTPException(status_code=409, detail="The prerequisite permit cannot be changed after submission. Contact the city to correct it.")

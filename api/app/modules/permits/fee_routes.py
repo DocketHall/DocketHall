@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Permit fees and receipts."""
+from typing import NamedTuple
 import re
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
@@ -62,14 +63,17 @@ def _require_mutable_fee_entry(entry_type: str, payment_method: str, *, action: 
         raise HTTPException(status_code=409, detail=f"Cannot {action} a paid payment ledger entry. Record a refund to correct it.")
 
 
-def record_fee_entry(  # noqa: C901
-    permit_id: int,
-    body: FeeEntryIn,
-    user: dict,
-    *,
-    request: Request | None = None,
-) -> dict:
-    """Add a fee, payment, refund, waiver or adjustment to a permit, and tell staff and the applicant."""
+class _NewEntry(NamedTuple):
+    """A ledger entry as it will be saved."""
+
+    entry_type: str
+    category: str
+    status: str
+    description: str
+    cents: int
+
+
+def _read_new_entry(body: FeeEntryIn) -> _NewEntry:
     etype = body.entry_type.strip().lower()
     if etype not in FEE_ENTRY_TYPES:
         raise HTTPException(status_code=400, detail="Invalid fee entry type")
@@ -87,6 +91,96 @@ def record_fee_entry(  # noqa: C901
     cents = int(round(body.amount_dollars * 100))
     if cents <= 0:
         raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    return _NewEntry(etype, cat, item_status, desc, cents)
+
+
+def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn, username: str) -> None:
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
+        " payment_method, reference_number, recorded_by, notes, paid_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END)",
+        (
+            permit_id,
+            entry.entry_type,
+            entry.category,
+            entry.description,
+            entry.cents,
+            entry.status,
+            body.invoice_ref.strip(),
+            body.payment_method.strip(),
+            body.reference_number.strip(),
+            username,
+            body.notes.strip(),
+            entry.status,
+        ),
+    )
+
+
+def _insert_matching_payment(conn: Conn, permit_id: int, fee: _NewEntry, body: FeeEntryIn, username: str) -> None:
+    """A fee entered as already paid also gets the payment that paid it."""
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
+        " payment_method, reference_number, recorded_by, notes, paid_at) "
+        "VALUES (%s, 'payment', %s, %s, %s, 'paid', %s, %s, %s, %s, %s, now())",
+        (
+            permit_id,
+            fee.category,
+            f"Payment for {fee.description}",
+            fee.cents,
+            body.invoice_ref.strip(),
+            body.payment_method.strip() or "counter",
+            body.reference_number.strip(),
+            username,
+            body.notes.strip(),
+        ),
+    )
+
+
+def _announce_entry(
+    conn: Conn, permit: dict, entry: _NewEntry, username: str, request: Request | None
+) -> None:
+    """Tell the permit's staff, and ask the applicant to pay a new fee that leaves a balance."""
+    is_fee = entry.entry_type == "fee"
+    applicant_email = resolve_applicant_email(conn, permit) if is_fee else ""
+    pay_ctx = (
+        build_payment_context(conn, permit)
+        if is_fee and permit["fee_summary"]["balance_due_cents"] > 0
+        else {"payable": False}
+    )
+    notify_permit_staff(
+        "permits_activity",
+        permit,
+        f"Fee Ledger: {entry.entry_type.replace('_', ' ').title()}",
+        f"{entry.description} (${entry.cents / 100:,.2f})",
+        username,
+        request=request,
+        conn=conn,
+    )
+    if is_fee and applicant_email and pay_ctx["payable"]:
+        bal_cents = permit["fee_summary"]["balance_due_cents"]
+        send_permit_payment_request(
+            applicant_email,
+            permit,
+            pay_ctx,
+            request=request,
+            balance_due_text=f"${bal_cents / 100:,.2f}",
+            conn=conn,
+        )
+
+
+def record_fee_entry(
+    permit_id: int,
+    body: FeeEntryIn,
+    user: dict,
+    *,
+    request: Request | None = None,
+) -> dict:
+    """Add a fee, payment, refund, waiver or adjustment to a permit, and tell staff and the applicant."""
+    entry = _read_new_entry(body)
+    etype, desc, cents = entry.entry_type, entry.description, entry.cents
+    paid_fee = etype == "fee" and entry.status == "paid"
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id)
         if etype != "fee":
@@ -95,46 +189,11 @@ def record_fee_entry(  # noqa: C901
             received = get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
             if cents > received:
                 raise HTTPException(status_code=400, detail=f"Refund is more than the ${received / 100:,.2f} received")
-        conn.execute(
-            "INSERT INTO permit_fee_entries "
-            "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
-            " payment_method, reference_number, recorded_by, notes, paid_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END)",
-            (
-                permit_id,
-                etype,
-                cat,
-                desc,
-                cents,
-                item_status,
-                body.invoice_ref.strip(),
-                body.payment_method.strip(),
-                body.reference_number.strip(),
-                user["username"],
-                body.notes.strip(),
-                item_status,
-            ),
-        )
-        if etype == "fee" and item_status == "paid":
-            conn.execute(
-                "INSERT INTO permit_fee_entries "
-                "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
-                " payment_method, reference_number, recorded_by, notes, paid_at) "
-                "VALUES (%s, 'payment', %s, %s, %s, 'paid', %s, %s, %s, %s, %s, now())",
-                (
-                    permit_id,
-                    cat,
-                    f"Payment for {desc}",
-                    cents,
-                    body.invoice_ref.strip(),
-                    body.payment_method.strip() or "counter",
-                    body.reference_number.strip(),
-                    user["username"],
-                    body.notes.strip(),
-                ),
-            )
+        _insert_entry(conn, permit_id, entry, body, user["username"])
+        if paid_fee:
+            _insert_matching_payment(conn, permit_id, entry, body, user["username"])
         sync_permit_fee_totals(conn, permit_id)
-        if etype in ("payment", "waiver") or (etype == "fee" and item_status == "paid"):
+        if etype in ("payment", "waiver") or paid_fee:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
@@ -143,31 +202,7 @@ def record_fee_entry(  # noqa: C901
         )
         record_audit(user["username"], f"permits.fee_{etype}", "permits", permit_id, f"{desc} (${cents / 100:,.2f})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
-        applicant_email = resolve_applicant_email(conn, updated) if etype == "fee" else ""
-        pay_ctx = (
-            build_payment_context(conn, updated)
-            if etype == "fee" and updated["fee_summary"]["balance_due_cents"] > 0
-            else {"payable": False}
-        )
-        notify_permit_staff(
-            "permits_activity",
-            updated,
-            f"Fee Ledger: {etype.replace('_', ' ').title()}",
-            f"{desc} (${cents / 100:,.2f})",
-            user["username"],
-            request=request,
-            conn=conn,
-        )
-        if etype == "fee" and applicant_email and pay_ctx["payable"]:
-            bal_cents = updated["fee_summary"]["balance_due_cents"]
-            send_permit_payment_request(
-                applicant_email,
-                updated,
-                pay_ctx,
-                request=request,
-                balance_due_text=f"${bal_cents / 100:,.2f}",
-                conn=conn,
-            )
+        _announce_entry(conn, updated, entry, user["username"], request)
     return updated
 
 
