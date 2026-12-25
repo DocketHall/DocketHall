@@ -107,7 +107,7 @@ def test_review_requests_revisions_and_replies_record_the_status(admin_client, a
     routed = ok(admin_client.post(f"/api/permits/{permit['id']}/send-for-review", json={"user_ids": [reviewer]}))
     step = next(s for s in routed["workflow_steps"] if s["status"] == "in_progress")
     ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{step['id']}", json={"status": "revisions_required"}))
-    ok(applicant_client.post(f"/api/permits/{permit['id']}/messages", json={"body": "Fixed."}))
+    ok(applicant_client.post(f"/api/permits/{permit['id']}/messages", json={"body": "Fixed."}), 201)
     assert summaries("permit.status_changed") == [
         f"{number}: submitted -> under_review",
         f"{number}: under_review -> needs_info",
