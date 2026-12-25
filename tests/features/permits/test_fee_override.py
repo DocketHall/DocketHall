@@ -252,8 +252,8 @@ def _calculate(admin, pid) -> dict:
 def test_a_new_calculation_keeps_the_money_of_the_fees_it_replaces(admin_client):
     other, pid = _priced_permit(admin_client), _priced_permit(admin_client)
     _add_entry(admin_client, other, "payment", 40)
-    sql("UPDATE permit_fee_entries SET status = 'paid' WHERE permit_id = %s", pid)  # marked paid, $20.00 of it on record
     _add_entry(admin_client, pid, "payment", 20)
+    sql("UPDATE permit_fee_entries SET status = 'paid' WHERE permit_id = %s", pid)  # marked paid, $20.00 of it on record
     _calculate(admin_client, pid)
     assert [p["amount_cents"] for p in _entries(admin_client, pid, "payment")] == [2000, 3000]
 
