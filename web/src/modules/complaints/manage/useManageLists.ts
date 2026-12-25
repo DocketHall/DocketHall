@@ -20,7 +20,7 @@ import { api } from '../../../core/api.js';
 import { usePagination } from '../../../core/Pagination.jsx';
 import { usePagedList } from '../../../core/usePagedList.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import type { Complaint, QueueStatsData, WorkOrder } from '../types.js';
+import type { Complaint, QueueStatsData, ReinspectionDue, WorkOrder } from '../types.js';
 
 const QUEUE_PAGE_SIZE = 500;
 const EMPTY_STATS: QueueStatsData = { total: 0, open_count: 0, overdue_nov_count: 0, avg_resolution_days: null };
@@ -50,7 +50,7 @@ export function useManageLists({ q, statusFilter, tab }: { q: string; statusFilt
   // These two lists are always complete, so they never offer another page.
   const workOrders = usePagedList(loadWorkOrders, { pageSize: Infinity, enabled: tab === 'work_orders' });
 
-  const loadReinspections = useCallback(async (): Promise<Complaint[]> => {
+  const loadReinspections = useCallback(async (): Promise<ReinspectionDue[]> => {
     const rows = await fetchAllPages('/api/complaints/reinspections/queue', { firstPageBare: true });
     return Array.isArray(rows) ? rows : [];
   }, []);

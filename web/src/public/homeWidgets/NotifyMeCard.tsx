@@ -31,7 +31,9 @@ import MissingPart from './MissingPart.jsx';
 /** One thing to be told about, from `/api/subscriptions/topics`. */
 interface Topic {
   id: string;
+  module_id: string;
   label: string;
+  description: string;
 }
 
 export default function NotifyMeCard({ t = (k) => k, me = null }: {

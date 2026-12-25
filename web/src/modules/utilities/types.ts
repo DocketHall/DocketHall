@@ -18,7 +18,7 @@
 /** The utility billing data this module reads. */
 
 import type { ImportError } from '../../core/componentTypes.js';
-import type { BillPayload } from '../../core/types.js';
+import type { StaffBill } from '../../core/types.js';
 
 /** What a failed request throws: api and publicFetch throw an Error. The casts in catch blocks rely on it. */
 export type Thrown = Error;
@@ -68,54 +68,81 @@ export interface UtilitySettings extends RateValues {
   outside_rates: RateValues | null;
 }
 
+/** An account (row_to_account in api/app/modules/utilities/common.py). Money and readings are numbers, in dollars. */
 export interface UtilityAccount {
   id: number;
   account_number: string;
   customer_name: string;
-  customer_email?: string;
-  service_address?: string;
-  parcel_id?: string;
-  meter_id?: string;
-  status?: string;
-  outside_city?: boolean;
-  previous_balance?: number | string;
-  last_read_value?: number | string;
+  customer_email: string;
+  mailing_address_line1: string;
+  mailing_address_line2: string;
+  mailing_city: string;
+  mailing_state: string;
+  mailing_zip: string;
+  paperless_only: boolean;
+  service_address: string;
+  billing_cycle: string;
+  meter_id: string;
+  last_read_date: string;
+  last_read_value: number;
+  previous_balance: number;
+  gl_account_code: string;
+  notes: string;
+  status: 'active' | 'pending' | 'closed';
+  parcel_id: string;
+  opened_at: string | null;
+  closed_at: string | null;
+  transferred_from_account_id: number | null;
+  tax_certified_year: number | null;
+  tax_certified_at: string | null;
+  created_at: string;
+  updated_at: string;
+  outside_city: boolean;
 }
 
-export interface UtilityBill extends BillPayload {
-  account_number?: string;
-  service_address?: string;
-  mail_status?: string;
-}
+/** A utility bill in the staff ledger, from `/api/payments/bills`. */
+export type UtilityBill = StaffBill;
 
 export interface StatementBatch {
   batch_id: string;
-  billing_date?: string;
+  billing_date: string;
   bill_count: number;
   paid_count: number;
-  pdf_url?: string;
+  created_at: string;
+  pdf_url: string;
 }
 
 export interface CsvBatchResult {
   batch_id: string;
   created_count: number;
-  pdf_url?: string;
-  errors?: ImportError[];
+  pdf_url: string;
+  /** Each has a row, an account number and what was wrong. */
+  errors: ImportError[];
+  bills: StaffBill[];
 }
 
+/** A row of the tax roll: an account still to be certified, or one that was. */
 export interface TaxRollEntry {
   account_id: number;
   account_number: string;
   customer_name: string;
-  parcel_id?: string;
-  service_address?: string;
-  status?: string;
-  utility_balance?: number;
-  admin_fee?: number;
-  total_certified?: number;
+  parcel_id: string;
+  service_address: string;
+  status: string;
+  utility_balance: number;
+  admin_fee: number;
+  total_certified: number;
+  tax_certified_year: number | null;
+  /** Only on a certified row */
+  certified_at?: string;
 }
 
+/** `/api/utilities/tax-certification`. Optional fields are absent only from the screen's empty starting value. */
 export interface TaxRoll {
+  year?: number;
+  county_name?: string;
+  min_balance?: number;
+  admin_fee?: number;
   items: TaxRollEntry[];
   count: number;
   total_certified: number;

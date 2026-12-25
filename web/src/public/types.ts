@@ -17,30 +17,16 @@
 
 /** Data and shapes that the public pages share. */
 
-import type { BrandingPayload, UserPayload } from '../core/types.js';
+import type { BrandingPayload, MePayload } from '../core/types.js';
 
-/** `/api/branding`, as the public pages read it. */
-export interface PublicBranding extends BrandingPayload {
-  has_city_logo?: boolean;
-  has_hero_image?: boolean;
-  home_heading?: string;
-  home_intro_body?: string;
-  home_blog_enabled?: boolean;
-  home_blog_count?: number;
-  home_blog_style?: string;
-  home_blog_position?: string;
-  home_blog_heading?: string;
-  home_hidden_cards?: string[];
-  demo_mode?: boolean;
-}
+/** `/api/branding`, as the public pages read it: what was kept from an earlier visit until the answer arrives. */
+export type PublicBranding = BrandingPayload;
 
-/** `/api/me`, with what only the public pages read. */
-export interface PublicUser extends UserPayload {
-  is_default_password?: boolean;
-}
+/** The signed-in person on the public pages. */
+export type PublicUser = MePayload;
 
 /** The switches of each module, by module id. */
-export type PublicFeatures = NonNullable<BrandingPayload['public_features']>;
+export type PublicFeatures = Record<string, Record<string, boolean>>;
 
 /** A page that a module supplies, from `/api/modules/public`. */
 export interface ModulePageInfo {

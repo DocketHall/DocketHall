@@ -26,13 +26,10 @@ import HelpFeedback from '../core/HelpFeedback.jsx';
 import { useRecordMiss } from '../core/helpFeedback.js';
 import { publicRequest } from '../core/publicRequest.js';
 import { onLocationChange, pushUrl } from '../core/router.js';
+import type { HelpGuide } from '../core/componentTypes.js';
 
 /** A guide anyone may read, from `/api/docs/public`. */
-interface PublicGuide {
-  slug: string;
-  title: string;
-  body: string;
-}
+type PublicGuide = Pick<HelpGuide, 'slug' | 'title' | 'body' | 'category' | 'routes'>;
 
 const slugInUrl = () => window.location.pathname.match(/^\/help\/([a-z0-9-]+)/)?.[1] || null;
 

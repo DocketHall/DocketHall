@@ -16,13 +16,13 @@
  */
 
 import React from 'react';
-import type { AccountUser, BillRecord } from '../componentTypes.js';
+import type { AccountUser, AccountBill } from '../componentTypes.js';
 import DataTable from '../DataTable.jsx';
 import { formatDateOnly } from '../api.js';
 import { centsToAmount, remainingCents } from '../billPayments.js';
 import { statusBadge } from './statusBadge.jsx';
 
-export default function AccountBillsCard({ user, bills }: { user: AccountUser; bills: BillRecord[] }) {
+export default function AccountBillsCard({ user, bills }: { user: AccountUser; bills: AccountBill[] }) {
   return (
     <div className="card">
       <div className="cluster-between">

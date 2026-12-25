@@ -28,10 +28,10 @@ import { useToast } from './toast.jsx';
 
 /** The answer of an accessibility check (api/app/pdf_accessibility/). */
 interface PdfReport {
-  filename?: string;
+  filename: string;
   page_count: number;
   summary: string;
-  checks?: { id: string; label: string; status: string; detail: string }[];
+  checks: { id: string; label: string; status: string; detail: string }[];
 }
 
 interface PdfComplianceButtonProps {

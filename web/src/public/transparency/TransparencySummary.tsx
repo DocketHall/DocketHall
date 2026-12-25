@@ -18,7 +18,7 @@
 import React from 'react';
 import type { FoiaSummary, PerformanceSummary } from './types.js';
 
-export default function TransparencySummary({ summary: s, foia }: { summary: PerformanceSummary; foia: FoiaSummary }) {
+export default function TransparencySummary({ summary: s, foia }: { summary: Partial<PerformanceSummary>; foia: Partial<FoiaSummary> }) {
   return (
     <div className="card flush-bottom">
       <div className="between gap-below">

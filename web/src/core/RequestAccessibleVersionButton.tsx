@@ -42,10 +42,11 @@ interface RequestableDocument {
 
 /** The city's accessibility contact (api/app/pdf_accessibility/status.py). */
 interface AccessibilityContact {
-  contact_name?: string;
-  contact_title?: string;
-  contact_phone?: string;
-  contact_email?: string;
+  contact_name: string;
+  contact_title: string;
+  contact_phone: string;
+  contact_email: string;
+  response_business_days: number;
 }
 
 interface RequestAccessibleVersionButtonProps {

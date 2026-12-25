@@ -17,11 +17,13 @@
 
 /** The bill data the Pay Bills screen reads. */
 
-import type { BillPayload } from '../../core/types.js';
+import type { BillPayload, StaffBill } from '../../core/types.js';
 
-/** A bill as the public lookup answers it (PublicBillOut in api/app/payments/models.py). */
-export type PublicBill = BillPayload & {
-  late_fee_applied?: boolean;
-  dispute_status?: string;
-  line_items?: { label?: string | null; amount?: string | number | null }[];
+/** A bill as the public lookup and a contest answer it (PublicBillOut in api/app/payments/models.py). */
+export type PublicBill = Pick<BillPayload,
+  'id' | 'reference_number' | 'bill_type' | 'account_number' | 'service_address' | 'amount_due'
+  | 'due_date' | 'payment_status' | 'created_at' | 'amount_paid'>
+  & Pick<StaffBill, 'description' | 'paid_at' | 'line_items' | 'late_fee_applied' | 'dispute_status'> & {
+  /** Only the details a customer may see. */
+  statement_meta: Record<string, string | number | boolean | null>;
 };
