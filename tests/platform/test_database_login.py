@@ -101,6 +101,25 @@ def test_waiting_for_a_database_that_never_comes_up_ends(monkeypatch):
     assert clock[0] >= 10
 
 
+def test_opening_the_pool_gives_up_after_its_limit(monkeypatch):
+    from app import db
+
+    clock = [0.0]
+
+    def not_up():
+        raise psycopg.OperationalError("connection refused")
+
+    def sleep(seconds):
+        clock[0] += seconds
+        assert clock[0] < 100, "it kept waiting past its limit"
+
+    monkeypatch.setattr(db, "_prepare_app_role", not_up)
+    monkeypatch.setattr(db, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    with pytest.raises(psycopg.OperationalError):
+        db.open_pool(timeout_s=10)
+    assert clock[0] >= 10
+
+
 def test_the_app_stops_rather_than_run_with_full_rights(monkeypatch):
     from app import db
 
