@@ -17,13 +17,14 @@
 
 import React, { useState } from 'react';
 import { useFeature } from '../../../core/features.js';
-import { api, formatDateOnly } from '../../../core/api.js';
+import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useRecordForm } from '../../../core/recordForm.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import HearingFields from './HearingFields.jsx';
 import PlanningFacts from './PlanningFacts.jsx';
+import StatutoryClock from './StatutoryClock.jsx';
 
 const TEXT_FIELDS = [
   'complete_date', 'extension_notice_date', 'zoning_district', 'neighbor_notice_sent_date', 'planning_commission_date', 'public_hearing_date',
@@ -47,10 +48,6 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
   const backlogOn = useFeature('agendas', 'backlog');
-
-  const sc = permit.statutory_clock || {};
-  const badgeBg = sc.urgency === 'overdue' ? 'var(--cd-red-50)' : (sc.urgency === 'warning' ? 'var(--cd-amber-50)' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? 'var(--cd-green-50)' : 'var(--cd-slate-50)'));
-  const badgeBorder = sc.urgency === 'overdue' ? 'var(--cd-red-300)' : (sc.urgency === 'warning' ? 'var(--cd-amber-300)' : 'var(--cd-slate-300)');
 
   return (
     <div className="card">
@@ -81,25 +78,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
         )}
       </div>
 
-      <div className="panel box-pad gap-below" style={{ borderColor: badgeBorder, background: badgeBg }}>
-        <strong>Statutory Review Clock: </strong>
-        {!sc.started ? (
-          <span className="muted">
-            {isManager
-              ? 'Not started — set the Application Complete Date below to start the 60-day statutory review clock.'
-              : 'Not started — city staff will start the 60-day statutory review clock once the application is marked complete.'}
-          </span>
-        ) : (
-          <span>
-            <strong>{sc.statutory_days}-Day Rule</strong> · Due <strong>{formatDateOnly(sc.deadline_date)}</strong> ·{' '}
-            {sc.urgency === 'completed'
-              ? 'Decision Completed'
-              : sc.days_remaining < 0
-                ? <span className="text-error strong">OVERDUE by {Math.abs(sc.days_remaining)} day(s)</span>
-                : `${sc.days_remaining} day(s) remaining`}
-          </span>
-        )}
-      </div>
+      <StatutoryClock clock={permit.statutory_clock} isManager={isManager} />
 
       {isManager ? (
         <form

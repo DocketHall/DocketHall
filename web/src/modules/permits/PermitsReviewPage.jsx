@@ -16,27 +16,19 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import DataTable from '../../core/DataTable.jsx';
-import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import EmptyState from '../../core/EmptyState.jsx';
-import StatusBadge from '../../core/StatusBadge.jsx';
-import { api, formatDate, formatDateOnly } from '../../core/api.js';
+import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlItemId } from '../../core/useUrlTab.js';
-import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { permitExpiryInfo } from './MyPermitsPage.jsx';
+import { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
-import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
-import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import FormError from '../../core/FormError.jsx';
-import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
-
-/** Statuses where the city has something to do; keep in step with _QUEUE_FILTER_SQL in routes.py. */
-const NEEDS_ACTION = ['submitted', 'under_review', 'approved'];
+import DailyInspectionQueue from './DailyInspectionQueue.jsx';
+import ParcelDirectory, { EMPTY_PARCEL } from './ParcelDirectory.jsx';
+import PermitQueueFilters from './PermitQueueFilters.jsx';
+import PermitQueueTable from './PermitQueueTable.jsx';
+import { filterPermits, permitFeeTotals } from './permitQueueFilter.js';
 
 export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavigate, initialId = null }) {
   const keepRef = useKeepFocus();
@@ -56,9 +48,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const [inspQueue, setInspQueue] = useState(null); // null until read
   const [parcels, setParcels] = useState(null); // null until read
   const [parcelQuery, setParcelQuery] = useState('');
-  const [newParcel, setNewParcel] = useState({
-    parcel_id: '', address: '', building_name: '', suite_name: '', owner_name: '', zoning_district: '', latitude: '', longitude: '',
-  });
+  const [newParcel, setNewParcel] = useState(EMPTY_PARCEL);
   const showToast = useToast();
 
   const loadAll = useCallback(async () => {
@@ -100,52 +90,11 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
     }
   }, [showInspQueue, showToast]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const rows = permits.filter(p => {
-      if (statusFilter === 'expiring') {
-        const exp = permitExpiryInfo(p.expires_at);
-        if (!exp || exp.cls === 'muted') return false;
-      } else if (statusFilter === 'statutory_clock') {
-        if (!p.statutory_clock?.started) return false;
-      } else if (statusFilter === 'annual_license') {
-        if (p.permit_kind !== 'annual_license') return false;
-      } else if (statusFilter === 'waiting_on_me') {
-        const uname = me?.username || '';
-        const tags = outstandingReviewTags(p);
-        const matchesStep = uname && tags.some((t) => t.assignedTo === uname);
-        const matchesAssigned = uname && p.assigned_to === uname && !['approved', 'issued', 'denied', 'closed'].includes(p.status);
-        if (!matchesStep && !matchesAssigned) return false;
-      } else if (statusFilter === 'needs_action') {
-        if (!NEEDS_ACTION.includes(p.status)) return false;
-      } else if (statusFilter === 'outstanding_review') {
-        if (outstandingReviewTags(p).length === 0) return false;
-      } else if (statusFilter !== 'all' && p.status !== statusFilter) {
-        return false;
-      }
-      if (q) {
-        const hay = `${p.permit_number} ${p.permit_type_name} ${p.permit_use_name} ${p.applicant_name} ${p.property_address} ${p.parcel_id}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-    // The server lists newest first; work is done oldest first.
-    return ['needs_action', 'waiting_on_me'].includes(statusFilter) ? rows.reverse() : rows;
-  }, [permits, statusFilter, search, me]);
+
+  const filtered = useMemo(() => filterPermits(permits, statusFilter, search, me), [permits, statusFilter, search, me]);
   const pg = usePagination(filtered, 25);
 
-  const feeTotals = useMemo(() => {
-    let total = 0;
-    let paid = 0;
-    let unpaid = 0;
-    for (const { fee_summary: s } of filtered) {
-      total += (Number(s?.fees_assessed_cents) || 0) / 100;
-      paid += (Number(s?.payments_cents) || 0) / 100;
-      unpaid += (Number(s?.balance_due_cents) || 0) / 100;
-    }
-    const fmt = (v) => v.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
-    return { total: fmt(total), paid: fmt(paid), unpaid: fmt(unpaid) };
-  }, [filtered]);
+  const feeTotals = useMemo(() => permitFeeTotals(filtered), [filtered]);
 
   const exportUrl = `/api/permits/export.csv?status=${encodeURIComponent(statusFilter)}&q=${encodeURIComponent(search.trim())}`;
 
@@ -193,317 +142,24 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
         </div>
       </div>
 
-      {showInspQueue && (
-        <div className="card">
-          <h2>Daily Inspection Queue (Scheduled)</h2>
-          {!inspQueue ? (
-            <p role="status" className="muted">Loading scheduled inspections…</p>
-          ) : !inspQueue.length ? (
-            <EmptyState>No scheduled inspections in the queue.</EmptyState>
-          ) : (
-            <div role="region" tabIndex={0} aria-label="Daily Inspection Queue (Scheduled)" className="scroll-x">
-            <DataTable aria-label="Daily Inspection Queue (Scheduled)">
-              <thead>
-                <tr>
-                  <th scope="col">Date &amp; Window</th>
-                  <th scope="col">Permit # &amp; Address</th>
-                  <th scope="col">Inspection Type</th>
-                  <th scope="col">Inspector</th>
-                  <th scope="col">Checklist</th>
-                  <th scope="col">Open</th>
-                </tr>
-              </thead>
-              <tbody>
-                {inspQueue.map((iq) => {
-                  const cl = Array.isArray(iq.checklist) ? iq.checklist : [];
-                  const done = cl.filter((c) => c.status === 'pass' || c.status === 'na').length;
-                  return (
-                    <tr key={iq.id}>
-                      <td>
-                        <strong>{formatDateOnly(iq.scheduled_date, 'TBD')}</strong>
-                        {iq.requested_window && <div className="muted small-text">{iq.requested_window}</div>}
-                      </td>
-                      <td>
-                        <strong>{iq.permit_number}</strong>
-                        <div className="muted small-text">{iq.property_address || '—'}</div>
-                      </td>
-                      <td>{iq.inspection_type}</td>
-                      <td>{iq.inspector || 'Unassigned'}</td>
-                      <td>{done}/{cl.length}</td>
-                      <td>
-                        <button type="button" className="btn sm" aria-label={`Open permit ${iq.permit_number}`} onClick={() => setSelectedId(iq.permit_id)}>
-                          Open Permit
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </DataTable>
-            </div>
-          )}
-        </div>
-      )}
+      {showInspQueue && <DailyInspectionQueue inspQueue={inspQueue} onOpen={setSelectedId} />}
 
       {showParcels && (
-        <div className="card">
-          <h2>Parcel / Property Directory</h2>
-          <form
-            className="row row-end"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (busy) return;
-              setParcelError(null);
-              // Blank fields are left out, so saving a parcel that already exists keeps its values.
-              /** @type {Record<string, unknown>} */
-              const body = Object.fromEntries(Object.entries(newParcel).filter(([, v]) => String(v).trim() !== ''));
-              for (const k of ['latitude', 'longitude']) if (k in body) body[k] = Number(body[k]);
-              setBusy(true);
-              try {
-                await api('/api/permits/parcels', { method: 'POST', body: JSON.stringify(body) });
-              } catch (err) {
-                setParcelError(err);
-                return;
-              } finally {
-                setBusy(false);
-              }
-              setNewParcel({ parcel_id: '', address: '', building_name: '', suite_name: '', owner_name: '', zoning_district: '', latitude: '', longitude: '' });
-              showToast('Parcel saved', 'ok');
-              await loadParcels(parcelQuery);
-            }}
-          >
-            <FormError error={parcelError} fields={{ parcel_id: 'permitsreviewpage-parcel-id', address: 'permitsreviewpage-address', owner_name: 'permitsreviewpage-owner-name', building_name: 'permitsreviewpage-building', suite_name: 'permitsreviewpage-suite-unit', zoning_district: 'permitsreviewpage-zoning', latitude: 'permitsreviewpage-lat', longitude: 'permitsreviewpage-lon' }} />
-            <div className="field field-sm">
-              <label htmlFor="permitsreviewpage-parcel-id">Parcel ID (required)</label>
-              <input id="permitsreviewpage-parcel-id" required placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, parcel_id: value })); }} />
-            </div>
-            <div className="field field-main">
-              <label htmlFor="permitsreviewpage-address">Address</label>
-              <input id="permitsreviewpage-address" placeholder="101 Main St" value={newParcel.address} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, address: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="permitsreviewpage-owner-name">Owner Name</label>
-              <input id="permitsreviewpage-owner-name" value={newParcel.owner_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, owner_name: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="permitsreviewpage-building">Building</label>
-              <input id="permitsreviewpage-building" value={newParcel.building_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, building_name: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="permitsreviewpage-suite-unit">Suite/Unit</label>
-              <input id="permitsreviewpage-suite-unit" value={newParcel.suite_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, suite_name: value })); }} />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="permitsreviewpage-zoning">Zoning</label>
-              <input id="permitsreviewpage-zoning" placeholder="e.g. R-1" value={newParcel.zoning_district} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, zoning_district: value })); }} />
-            </div>
-            <div className="field field-short">
-              <label htmlFor="permitsreviewpage-lat">Lat</label>
-              <input id="permitsreviewpage-lat" type="number" step="any" placeholder="45.0" value={newParcel.latitude} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, latitude: value })); }} />
-            </div>
-            <div className="field field-short">
-              <label htmlFor="permitsreviewpage-lon">Lon</label>
-              <input id="permitsreviewpage-lon" type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, longitude: value })); }} />
-            </div>
-            <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Parcel</BusyButton>
-          </form>
-          <div className="field narrow gap-below-sm">
-            <label htmlFor="perm-parcel-search">Search parcels</label>
-            <input id="perm-parcel-search" type="search" placeholder="Parcel ID, address or owner" value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
-          </div>
-          {!parcels ? (
-            <p role="status" className="muted">Loading parcels…</p>
-          ) : !parcels.length ? (
-            <EmptyState>{parcelQuery.trim() ? 'No saved parcels match.' : 'No saved parcels yet.'}</EmptyState>
-          ) : (
-            <div role="region" tabIndex={0} aria-label="Parcel Directory" className="scroll-x">
-            <DataTable aria-label="Parcel Directory">
-              <thead>
-                <tr><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th><th scope="col">Building / Unit</th><th scope="col">Actions</th></tr>
-              </thead>
-              <tbody>
-                {parcels.map(pr => (
-                  <tr key={pr.id}>
-                    <td><strong>{pr.parcel_id}</strong></td>
-                    <td>{pr.address || '—'}</td>
-                    <td>{pr.owner_name || '—'}</td>
-                    <td>{pr.building_name || '—'}{pr.suite_name ? ` / ${pr.suite_name}` : ''}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn sm danger"
-                        aria-label={`Delete parcel ${pr.parcel_id}`}
-                        onClick={async () => {
-                          if (!(await confirmAction({ message: `Delete parcel ${pr.parcel_id} from the directory?`, confirmLabel: 'Delete', danger: true }))) return;
-                          try {
-                            await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
-                          } catch (err) {
-                            if (err.status !== 409) throw err;
-                            if (!(await confirmAction({ message: err.message, confirmLabel: 'Delete Parcel and Surveys', danger: true }))) return;
-                            await api(`/api/permits/parcels/${pr.id}?delete_surveys=true`, { method: 'DELETE' });
-                          }
-                          await loadParcels(parcelQuery);
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-            </div>
-          )}
-        </div>
+        <ParcelDirectory
+          newParcel={newParcel} setNewParcel={setNewParcel} busy={busy} setBusy={setBusy} parcelError={parcelError} setParcelError={setParcelError}
+          parcels={parcels} parcelQuery={parcelQuery} setParcelQuery={setParcelQuery} loadParcels={loadParcels}
+        />
       )}
 
-      <div className="card">
-        <div className="row">
-          <div className="field field-md">
-            <label htmlFor="perm-rev-search">Search Permits</label>
-            <input id="perm-rev-search" type="search" placeholder="Number, parcel, address, applicant, permit type..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="perm-rev-status">Status</label>
-            <select id="perm-rev-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="needs_action">Needs City Action{loaded && ` (${permits.filter((p) => NEEDS_ACTION.includes(p.status)).length})`}</option>
-              <option value="all">All{loaded && ` (${permits.length})`}</option>
-              {me?.username && <option value="waiting_on_me">Waiting on Me</option>}
-              <option value="outstanding_review">Has Outstanding Review</option>
-              <option value="statutory_clock">Planning / Statutory Clocks</option>
-              <option value="expiring">Expiring Soon / Expired</option>
-              <option value="annual_license">Annual Licenses Only</option>
-              <option value="submitted">Submitted</option>
-              <option value="under_review">Under Review</option>
-              <option value="needs_info">Needs Info</option>
-              <option value="approved">Approved</option>
-              <option value="issued">Issued</option>
-              <option value="denied">Denied</option>
-              <option value="closed">Closed</option>
-            </select>
-          </div>
-          <a className="btn" href={exportUrl} download="permits_export.csv">Export CSV</a>
-        </div>
-        {loaded && (
-          <div className="muted small-text gap-above-sm">
-            Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> (Paid: {feeTotals.paid} · Unpaid: {feeTotals.unpaid})
-          </div>
-        )}
-      </div>
+      <PermitQueueFilters
+        search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} me={me}
+        loaded={loaded} permits={permits} filtered={filtered} feeTotals={feeTotals} exportUrl={exportUrl}
+      />
 
-      <div className="card">
-        {loadError ? (
-          <div className="error-msg" role="alert">
-            {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
-          </div>
-        ) : !loaded ? (
-          <LoadingSkeleton variant="table" label="Loading permits…" />
-        ) : !filtered.length ? (
-          <EmptyState>
-            {statusFilter === 'needs_action' && !search.trim() ? 'No permits need city action.' : 'No matching permit applications.'}
-            {statusFilter !== 'all' && permits.length > 0 && (
-              <> <button type="button" className="btn sm" onClick={() => setStatusFilter('all')}>Search All Permits</button></>
-            )}
-          </EmptyState>
-        ) : (
-          <>
-          <div role="region" tabIndex={0} aria-label="Permit Applications" className="scroll-x">
-          <DataTable aria-label="Permit Applications">
-            <thead>
-              <tr>
-                <th scope="col">Permit #</th>
-                <th scope="col">Permit Type / Use</th>
-                <th scope="col">Applicant</th>
-                <th scope="col">Location / Parcel</th>
-                <th scope="col">Status</th>
-                <th scope="col">Submitted</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pg.pageItems.map(p => (
-                <tr key={p.id}>
-                  <td>
-                    <button type="button" className="link-btn" onClick={() => setSelectedId(p.id)}>
-                      {p.permit_number}
-                    </button>
-                  </td>
-                  <td>
-                    <div>
-                      <strong>{p.permit_type_name}</strong>
-                      {p.permit_kind === 'annual_license' && (
-                        <> <span className="badge neutral">Annual License</span></>
-                      )}
-                    </div>
-                    <div className="muted small-text">{p.permit_use_name}</div>
-                  </td>
-                  <td>{p.applicant_name}</td>
-                  <td>
-                    <div>{p.property_address}</div>
-                    {p.parcel_id && <div className="muted small-text">Parcel: {p.parcel_id}</div>}
-                  </td>
-                  <td>
-                    <StatusBadge status={p.status} />
-                    {(p.missing_documents || []).length > 0 && ['submitted', 'under_review', 'needs_info'].includes(p.status) && (
-                      <div className="gap-above-sm"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
-                    )}
-                    {outstandingReviewTags(p).map((t) => (
-                      <div key={t.id} className="gap-above-sm">
-                        <span className="badge tone-info" title={t.stepName}>
-                          {t.label}
-                        </span>
-                      </div>
-                    ))}
-                    {(() => {
-                      const exp = permitExpiryInfo(p.expires_at);
-                      return exp && exp.cls !== 'muted'
-                        ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
-                        : null;
-                    })()}
-                  </td>
-                  <td className="muted">{formatDate(p.created_at)}</td>
-                  <td>
-                    <RowActions label={`More actions for permit ${p.permit_number}`}>
-                      <button type="button" className="btn sm primary" aria-label={`Manage permit ${p.permit_number}`} onClick={() => setSelectedId(p.id)}>Manage</button>
-                      {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
-                        <BusyButton
-                          type="button"
-                          className="btn sm"
-                          aria-label={`Renew permit ${p.permit_number}`}
-                          busy={busy}
-                          onClick={async () => {
-                            setBusy(true);
-                            try {
-                              const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
-                              showToast(`Renewal ${renewed.permit_number} created`, 'ok');
-                              await loadAll();
-                              setSelectedId(renewed.id);
-                            } finally {
-                              setBusy(false);
-                            }
-                          }}
-                        >
-                          Renew
-                        </BusyButton>
-                      )}
-                    </RowActions>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
-          </div>
-          <Pagination
-            page={pg.page}
-            totalPages={pg.totalPages}
-            totalItems={pg.totalItems}
-            pageSize={pg.pageSize}
-            onPageChange={pg.setPage}
-            onPageSizeChange={pg.setPageSize}
-          />
-          </>
-        )}
-      </div>
+      <PermitQueueTable
+        loadError={loadError} loadAll={loadAll} loaded={loaded} filtered={filtered} permits={permits} statusFilter={statusFilter}
+        setStatusFilter={setStatusFilter} search={search} pg={pg} busy={busy} setBusy={setBusy} setSelectedId={setSelectedId} showToast={showToast}
+      />
     </section>
   );
 }

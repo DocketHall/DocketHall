@@ -22,13 +22,8 @@ import { useLoad } from '../../core/useLoad.js';
 import { focusElement } from '../../core/useViewFocus.js';
 import NoParcelAccounts from './NoParcelAccounts.jsx';
 import LoadError from '../../core/LoadError.jsx';
-
-function lateFeeRule(settings) {
-  const flat = `${formatMoney(Number(settings.late_fee_flat || 0))}`;
-  const pct = `${Number(settings.late_penalty_pct || 0).toFixed(2)}% of unpaid balance`;
-  if (settings.late_fee_mode === 'flat') return `${flat} flat fee`;
-  return settings.late_fee_mode === 'both' ? `${flat} + ${pct}` : pct;
-}
+import LateFeeAgingCard from './LateFeeAgingCard.jsx';
+import TaxRollRule from './TaxRollRule.jsx';
 
 export default function UtilityDelinquencyTab({ settings }) {
   const lateFeesOn = useFeature('utilities', 'late_fees');
@@ -113,31 +108,14 @@ export default function UtilityDelinquencyTab({ settings }) {
     <div className="stack-lg">
       <h1 className="flush">{lateFeesOn ? 'Late Fees & Tax Roll' : 'Tax Roll'}</h1>
       {lateFeesOn && (
-        <div className="card">
-          <div className="between">
-            <div>
-              <h2 className="card-title">Late-Fee Aging</h2>
-              <p className="muted subtitle">
-                City Rule: {settings ? lateFeeRule(settings) : '—'}
-                {Number(settings?.late_fee_grace_days || 0) > 0 ? ` (${settings.late_fee_grace_days}-day grace period)` : ''}.
-              </p>
-            </div>
-            <BusyButton type="button" className="btn primary" busy={applyingLate} onClick={handleApplyLateFees}>
-              {applyingLate ? 'Applying…' : 'Apply Late Fees to Overdue Utility Bills'}
-            </BusyButton>
-          </div>
-        </div>
+        <LateFeeAgingCard settings={settings} applyingLate={applyingLate} onApply={handleApplyLateFees} />
       )}
 
       <div className="card">
         <div className="between gap-below">
           <div>
             <h2 className="card-title" ref={rollHeading} tabIndex={-1}>Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
-            <p className="muted subtitle">
-              Unpaid utility balances over {settings ? `${formatMoney(Number(settings.tax_cert_min_balance || 0))}` : 'the minimum set by the city'}
-              {settings?.tax_cert_county_name ? ` for ${settings.tax_cert_county_name}` : ''}.
-              {Number(settings?.tax_cert_admin_fee || 0) > 0 ? ` Includes ${formatMoney(Number(settings.tax_cert_admin_fee))} admin fee per account.` : ''}
-            </p>
+            <TaxRollRule settings={settings} />
           </div>
           <div className="actions">
             <label className="icon-label small-text">
