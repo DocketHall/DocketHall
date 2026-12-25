@@ -160,7 +160,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "permit_id", "entry_type", "description", "amount_cents",
             "payment_method", "reference_number", "recorded_by", "notes",
-            "category", "status", "invoice_ref", "paid_at", "created_at",
+            "category", "status", "invoice_ref", "paid_at", "created_at", "paid_fee_id",
         ],
         set(),
         True,

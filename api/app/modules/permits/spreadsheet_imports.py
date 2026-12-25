@@ -30,11 +30,13 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...email_addresses import validate_optional_email
 from ...db import pool
+from ...money import parse_fee_cents
 from ...rows import Conn, require_row
 from . import queries
 from .models import (
     CONTRACTOR_STATUSES,
 )
+from .fees import quoted_fee_for_submission
 from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES
 from .workflow import seed_permit_workflow_steps
 
@@ -299,6 +301,31 @@ def _permit_choices(r: dict[str, str]) -> list[str]:
     return chosen
 
 
+def _paid_fee_cents(r: dict[str, str], payment_status: str) -> int:
+    """What a past permit's row says was paid: its fee, when the row is paid. 0 when nothing was.
+
+    A blank payment status means paid only where there is a fee. A row that says "paid" must give the amount.
+    """
+    if payment_status != "paid":
+        return 0
+    fee = quoted_fee_for_submission(r.get("fee_amount", ""))
+    if not fee and (r.get("payment_status") or r.get("fee_amount")):
+        raise ValueError("a paid permit needs the amount paid as one plain figure in fee_amount, such as $150.00")
+    return parse_fee_cents(fee)
+
+
+def _record_past_payment(conn: Conn, number: str, cents: int, username: str) -> None:
+    """The fee of a past permit and the payment of it."""
+    permit_id = require_row(queries.permit_by_number(conn, number))["id"]
+    for entry_type, description in (("fee", "Permit fee"), ("payment", "Payment from past records")):
+        conn.execute(
+            "INSERT INTO permit_fee_entries "
+            "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
+            "VALUES (%s, %s, %s, %s, %s, 'paid', now())",
+            (permit_id, entry_type, description, cents, username),
+        )
+
+
 @router.post("/import-csv")
 def import_historical_permits_csv(
     file: UploadFile = File(...),
@@ -333,6 +360,9 @@ def import_historical_permits_csv(
                 continue
             try:
                 st, pay_st, pkind = _permit_choices(r)
+                paid_cents = _paid_fee_cents(r, pay_st)
+                if pay_st == "paid" and not paid_cents:
+                    pay_st = "unpaid"
                 clean_app_email = validate_optional_email(r.get("applicant_email", ""))
             except ValueError as exc:
                 skipped += 1
@@ -364,6 +394,8 @@ def import_historical_permits_csv(
                     pkind,
                 ),
             )
+            if paid_cents:
+                _record_past_payment(conn, pnum, paid_cents, user["username"])
             _add_review_steps(conn, pnum, st, pkind)
             imported += 1
     record_audit(user["username"], "permits.import_csv", "permits", "csv_import", f"Imported {imported} historical permit(s), skipped {skipped}")

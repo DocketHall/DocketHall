@@ -27,7 +27,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 4. When a review step is done, select **Approve This Step** in the **Next step** box, or set the step's status in the workflow table.
 5. If something is wrong, select **Ask Applicant for Changes** (or **Revisions Required** on a step), say what must change and select **Send Request**. The permit becomes **Needs Info**.
 6. When the review is finished, select **Approve Application** or **Approve and Request Payment**.
-7. When money is due, record it first. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
+7. When money is due, record it first under **Fees & Escrow**. The permit shows as paid once the recorded payments cover the fee. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 8. Select **Issue Permit**.
 9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)** and select **Save Review**.
 10. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**.

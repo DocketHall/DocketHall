@@ -271,8 +271,8 @@ def test_a_permit_with_nothing_left_on_its_ledger_has_nothing_to_pay():
     assert not has_payable_fee({"payment_status": "unpaid", "fee_amount": "$100.00", "fee_summary": settled})
 
 
-@pytest.mark.parametrize(("permit_status", "entry_status"), [("paid", "paid"), ("waived", "waived"), ("unpaid", "unpaid"), ("odd", "unpaid")])
-def test_a_quoted_fee_keeps_whether_it_was_paid_or_waived(permit_status, entry_status):
+@pytest.mark.parametrize(("permit_status", "entry_status"), [("paid", "unpaid"), ("waived", "waived"), ("unpaid", "unpaid"), ("odd", "unpaid")])
+def test_a_quoted_fee_keeps_whether_it_was_waived(permit_status, entry_status):
     from app.modules.permits.fees import with_quoted_fee
 
     assert with_quoted_fee([], "$10.00", permit_status)[0]["status"] == entry_status
@@ -283,41 +283,28 @@ def test_money_on_one_permit_is_not_counted_for_another(admin_client, applicant_
 
     _ledger_permit(admin_client, applicant_client, ("payment", 10000, "paid"))
     mine = _ledger_permit(admin_client, applicant_client)
-    assert not _on_ledger(permit_payment_received, {"id": mine["id"]})
+    assert not _on_ledger(permit_payment_received, mine["id"])
 
 
 def test_replacing_a_quote_removes_only_that_permits_quoted_fee(admin_client, applicant_client):
     from app.modules.permits.fees import QUOTED_FEE_DESCRIPTION as QUOTED
-    from app.modules.permits.fees import carry_draft_payment
+    from app.modules.permits.fees import remove_quoted_fee_entry
 
     other = _ledger_permit(admin_client, applicant_client, ("fee", 500, "unpaid", QUOTED))
     mine = _ledger_permit(admin_client, applicant_client, ("fee", 700, "unpaid", QUOTED),
                           ("fee", 800, "unpaid", "Extra review"), ("payment", 100, "paid", QUOTED))
-    _on_ledger(carry_draft_payment, mine["id"], "clerk", replaces_quote=True)
+    _on_ledger(remove_quoted_fee_entry, mine["id"])
     assert _entries(mine) == [["fee", "Extra review", 800, "unpaid"], ["payment", QUOTED, 100, "paid"]]
     assert _entries(other) == [["fee", QUOTED, 500, "unpaid"]]
-
-
-def test_a_carried_payment_is_noted_on_its_own_permit_only(admin_client, applicant_client):
-    from app.modules.permits.fees import carry_draft_payment
-
-    other = _ledger_permit(admin_client, applicant_client)
-    mine = _ledger_permit(admin_client, applicant_client, payment_status="paid")
-    assert _on_ledger(carry_draft_payment, mine["id"], "clerk", replaces_quote=False)
-
-    def notes(permit):
-        return sql("SELECT count(*) FROM permit_activity_log WHERE permit_id = %s AND action = 'Payment Carried Over'", permit["id"])[0]
-
-    assert (notes(mine), notes(other)) == (1, 0)
 
 
 def test_a_quoted_fee_reaches_the_ledger_whatever_other_permits_hold(admin_client, applicant_client):
     from app.modules.permits.fees import ensure_quoted_fee_entry
 
     _ledger_permit(admin_client, applicant_client, ("fee", 4000), ("payment", 4000, "paid"))
-    mine = _ledger_permit(admin_client, applicant_client, payment_status="paid")
+    mine = _ledger_permit(admin_client, applicant_client, payment_status="waived")
     assert _on_ledger(ensure_quoted_fee_entry, mine["id"], "clerk")
-    assert [(kind, cents) for kind, _, cents, _ in _entries(mine)] == [("fee", 10000), ("payment", 10000)]
+    assert [(kind, cents, status) for kind, _, cents, status in _entries(mine)] == [("fee", 10000, "waived")]
 
 
 def test_changing_a_fee_looks_only_at_that_permits_ledger(admin_client, applicant_client):

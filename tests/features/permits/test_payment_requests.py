@@ -140,13 +140,14 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
         assert "Payment Request for Permit" in sent[0]["subject"]
         assert "$25.00" in sent[0]["body"]
 
-        # 4. Staff marks paid while updating fee -> NO payment request sent
+        # 4. Staff records the payment -> NO payment request sent
         sent.clear()
-        paid_upd = admin_client.patch(
-            f"/api/permits/{pid}",
-            json={"fee_amount": "$200.00", "payment_status": "paid"},
+        paid_upd = admin_client.post(
+            f"/api/permits/{pid}/fees",
+            json={"entry_type": "payment", "description": "Check", "amount_dollars": 200.0},
         )
-        assert paid_upd.status_code == 200, paid_upd.text
+        assert paid_upd.status_code == 201, paid_upd.text
+        assert paid_upd.json()["payment_status"] == "paid"
         assert len(sent) == 0
     finally:
         admin_client.put("/api/permits/admin/settings", json=orig_settings)

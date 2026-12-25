@@ -85,9 +85,10 @@ def _sql(query, *params):
         cur = conn.execute(query, params)
         return cur.fetchone() if cur.description else None
 
-def _paid_draft(client, catalog):
+def _paid_draft(admin, client, catalog):
     draft = _draft(client, catalog)
-    _sql("UPDATE permits SET payment_status = 'paid' WHERE id = %s", draft["id"])
+    payment = {"entry_type": "payment", "description": "Counter", "amount_dollars": 20}
+    assert admin.post(f"/api/permits/{draft['id']}/fees", json=payment).status_code == 201
     return draft
 
 PDF = b"%PDF-1.4\ntest"
@@ -163,7 +164,7 @@ def test_every_online_permit_payment_is_in_the_ledger(admin_client, applicant_cl
 def test_paid_draft_keeps_its_type_and_owes_only_the_difference(admin_client, applicant_client):
     cheap = _catalog(admin_client, fee="$20.00")
     dear = _catalog(admin_client, fee="$900.00")
-    draft = _paid_draft(applicant_client, cheap)
+    draft = _paid_draft(admin_client, applicant_client, cheap)
     refused = applicant_client.patch(f"/api/permits/{draft['id']}/draft", json=dear)
     assert refused.status_code == 409, refused.text
     assert applicant_client.delete(f"/api/permits/{draft['id']}").status_code == 409
@@ -176,7 +177,7 @@ def test_paid_draft_keeps_its_type_and_owes_only_the_difference(admin_client, ap
 
 def test_paid_draft_of_a_fixed_fee_type_is_credited(admin_client, applicant_client):
     catalog = _catalog(admin_client, fee="$20.00", pricing_mode="fixed_instant", base_fee_cents=5000)
-    draft = _paid_draft(applicant_client, catalog)
+    draft = _paid_draft(admin_client, applicant_client, catalog)
     done = _ok(applicant_client.post(f"/api/permits/{draft['id']}/submit", json={"accepted_terms": True}))
     summary = done["fee_summary"]
     assert (summary["fees_assessed_cents"], summary["payments_cents"], summary["balance_due_cents"]) == (5000, 2000, 3000)

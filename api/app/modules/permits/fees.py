@@ -63,39 +63,22 @@ def compute_valuation_fee(val: float, brackets: list[dict]) -> float:
     return round_dollars(exact(chosen["base_fee"]) + units * exact(chosen["rate_per_unit"]))
 
 
-def permit_payment_received(conn: Conn, permit: dict) -> bool:
+def permit_payment_received(conn: Conn, permit_id: int) -> bool:
     """True once any money has been recorded for the permit."""
-    if permit.get("payment_status") == "paid":
-        return True
     return bool(
         conn.execute(
-            "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s "
-            "AND (entry_type IN ('payment', 'refund', 'escrow_deposit') OR (entry_type = 'fee' AND status = 'paid')) LIMIT 1",
-            (permit["id"],),
+            "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s AND entry_type IN ('payment', 'refund', 'escrow_deposit') LIMIT 1",
+            (permit_id,),
         ).fetchone()
     )
 
 
-def carry_draft_payment(conn: Conn, permit_id: int, recorded_by: str, *, replaces_quote: bool) -> bool:
-    """Keep money recorded on a draft when it is submitted, so the applicant is billed only the difference.
-
-    `replaces_quote` is set when the permit type's own fees are about to be added in place of the quote.
-    """
-    paid = conn.execute("SELECT 1 FROM permits WHERE id = %s AND payment_status = 'paid'", (permit_id,)).fetchone()
-    added = bool(paid) and ensure_quoted_fee_entry(conn, permit_id, recorded_by)
-    if replaces_quote:
-        conn.execute(
-            "DELETE FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' AND description = %s",
-            (permit_id, QUOTED_FEE_DESCRIPTION),
-        )
-    if added:
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "SELECT id, 'Payment Carried Over', %s, 'Marked paid at ' || fee_amount || ' before submission. "
-            "Confirm the amount received before issuing.' FROM permits WHERE id = %s",
-            (recorded_by, permit_id),
-        )
-    return added
+def remove_quoted_fee_entry(conn: Conn, permit_id: int) -> None:
+    """Take out the quoted fee line before the permit type's own fees are added. Money paid toward it stays."""
+    conn.execute(
+        "DELETE FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' AND description = %s",
+        (permit_id, QUOTED_FEE_DESCRIPTION),
+    )
 
 
 def has_payable_fee(permit: dict) -> bool:
@@ -108,72 +91,33 @@ def has_payable_fee(permit: dict) -> bool:
     return parse_fee_cents(permit.get("fee_amount") or "") > 0
 
 
-def _sum_ledger(entries) -> tuple[Counter[str], int]:
-    """Cents by entry type, waived fees counting as waivers, and the fees marked paid."""
+def _sum_ledger(entries) -> Counter[str]:
+    """Cents by entry type. A waived fee line also counts as a waiver."""
     totals: Counter[str] = Counter()
-    paid_fee_rows = 0
     for item in entries:
         etype = item["entry_type"] or ""
         amt = int(item["amount_cents"] or 0)
-        st = item["status"] or ""
         totals[etype] += amt
-        if etype == "fee" and st == "waived":
+        if etype == "fee" and (item["status"] or "") == "waived":
             totals["waiver"] += amt
-        elif etype == "fee" and st == "paid":
-            paid_fee_rows += amt
-    return totals, paid_fee_rows
+    return totals
 
 
-def _money_received(entries) -> int:
-    """Cents taken in, before refunds.
-
-    A fee line is marked paid once nothing is owed on it, also when a waiver or a lowered fee covered part.
-    So paid lines stand for money only where no payment records it, and never for an amount forgiven.
-    """
-    totals, paid_fee_rows = _sum_ledger(entries)
-    payments = totals["payment"]
-    if not payments:
-        return min(paid_fee_rows, max(0, totals["fee"] + totals["adjustment"] - totals["waiver"]))
-    forgiven = any(
-        e["entry_type"] == "waiver" or (e["entry_type"] == "adjustment" and int(e["amount_cents"] or 0) < 0)
-        for e in entries
-    )
-    return payments if forgiven else max(payments, paid_fee_rows)
-
-
-def owed_on_fees_marked_paid(entries) -> int:
-    """Cents to record as received when staff mark a fee paid: waived amounts are not money."""
-    totals, paid_fee_rows = _sum_ledger(entries)
-    charged = totals["fee"] + totals["adjustment"] - totals["waiver"]
-    return max(0, min(paid_fee_rows, charged) - totals["payment"])
-
-
-def record_marked_paid_money(conn: Conn, permit_id: int, recorded_by: str) -> None:
-    """Give money known only from fees marked paid its own payment entry.
-
-    Call this before a ledger change: a later payment, waiver or new calculation would otherwise hide it.
-    """
-    rows = conn.execute(
-        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
-        (permit_id,),
-    ).fetchall()
-    cents = _money_received(rows) - _sum_ledger(rows)[0]["payment"]
-    if cents <= 0:
-        return
-    conn.execute(
-        "INSERT INTO permit_fee_entries "
-        "(permit_id, entry_type, description, amount_cents, payment_method, recorded_by, status, paid_at) "
-        "VALUES (%s, 'payment', 'Payment for fees marked paid', %s, 'counter', %s, 'paid', "
-        "COALESCE((SELECT MAX(paid_at) FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee'), now()))",
-        (permit_id, cents, recorded_by, permit_id),
-    )
+def owed_on_fee_line(entries, line, balance_cents: int) -> int:
+    """Cents still owed on one fee line: what was not paid toward it, and never more than the permit's balance."""
+    paid = sum(int(e["amount_cents"] or 0) for e in entries if e["paid_fee_id"] == line["id"])
+    return max(0, min(balance_cents, int(line["amount_cents"]) - paid))
 
 
 def reopen_paid_fees(conn: Conn, permit_id: int) -> None:
-    """Mark paid fees unpaid after a waiver or lowered fee is taken back; syncing the totals marks them again if covered."""
+    """Mark fees unpaid after a waiver or lowered fee is taken back, except those whose own payments cover them.
+
+    Syncing the totals marks them paid again if nothing is owed.
+    """
     conn.execute(
-        "UPDATE permit_fee_entries SET status = 'unpaid', paid_at = NULL "
-        "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'paid'",
+        "UPDATE permit_fee_entries f SET status = 'unpaid', paid_at = NULL "
+        "WHERE f.permit_id = %s AND f.entry_type = 'fee' AND f.status = 'paid' AND f.amount_cents > "
+        "(SELECT COALESCE(SUM(p.amount_cents), 0) FROM permit_fee_entries p WHERE p.paid_fee_id = f.id)",
         (permit_id,),
     )
 
@@ -181,16 +125,15 @@ def reopen_paid_fees(conn: Conn, permit_id: int) -> None:
 def compute_permit_ledger_cents(entries) -> dict[str, int]:
     """Compute permit fee, adjustment, waiver, payment, refund, and escrow totals in integer cents.
 
-    Each entry is a dict or a database row with entry_type, amount_cents and status.
+    Each entry is a dict or a database row with entry_type, amount_cents and status. Money received is
+    only what payment entries record.
     """
-    entries = list(entries)
-    totals, paid_fee_rows = _sum_ledger(entries)
+    totals = _sum_ledger(entries)
     waivers, refunds = totals["waiver"], totals["refund"]
     escrow_dep, escrow_ref = totals["escrow_deposit"], totals["escrow_refund"]
 
     fees_assessed = max(0, totals["fee"] + totals["adjustment"])
-    gross_payments = _money_received(entries)
-    net_payments = max(0, gross_payments - refunds)
+    net_payments = max(0, totals["payment"] - refunds)
     balance_due = max(0, fees_assessed - waivers - net_payments)
     return {
         "fees_assessed_cents": fees_assessed,
@@ -211,7 +154,7 @@ def with_quoted_fee(entries: list[dict], fee_amount: str, payment_status: str) -
     cents = parse_fee_cents(fee_amount or "")
     if cents <= 0:
         return entries
-    status = payment_status if payment_status in ("paid", "waived") else "unpaid"
+    status = "waived" if payment_status == "waived" else "unpaid"
     return [*entries, {"entry_type": "fee", "amount_cents": cents, "status": status}]
 
 
@@ -238,8 +181,7 @@ def ensure_quoted_fee_entry(conn: Conn, permit_id: int, recorded_by: str) -> boo
     """
     row = conn.execute(
         "SELECT fee_amount, payment_status, "
-        "EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id AND e.entry_type = 'fee') AS has_fee_entry, "
-        "EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id AND e.entry_type = 'payment') AS has_payment_entry "
+        "EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id AND e.entry_type = 'fee') AS has_fee_entry "
         "FROM permits WHERE id = %s",
         (permit_id,),
     ).fetchone()
@@ -248,20 +190,13 @@ def ensure_quoted_fee_entry(conn: Conn, permit_id: int, recorded_by: str) -> boo
     cents = parse_fee_cents(row["fee_amount"] or "")
     if cents <= 0:
         return False
-    status = row["payment_status"] if row["payment_status"] in ("paid", "waived") else "unpaid"
+    status = "waived" if row["payment_status"] == "waived" else "unpaid"
     conn.execute(
         "INSERT INTO permit_fee_entries "
-        "(permit_id, entry_type, category, description, amount_cents, status, recorded_by, paid_at) "
-        "VALUES (%s, 'fee', 'base_permit', %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END)",
-        (permit_id, QUOTED_FEE_DESCRIPTION, cents, status, recorded_by, status),
+        "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
+        "VALUES (%s, 'fee', 'base_permit', %s, %s, %s, %s)",
+        (permit_id, QUOTED_FEE_DESCRIPTION, cents, status, recorded_by),
     )
-    if status == "paid" and not row["has_payment_entry"]:
-        conn.execute(
-            "INSERT INTO permit_fee_entries "
-            "(permit_id, entry_type, category, description, amount_cents, status, recorded_by, paid_at) "
-            "VALUES (%s, 'payment', 'base_permit', 'Payment for Assessed permit fee', %s, 'paid', %s, now())",
-            (permit_id, cents, recorded_by),
-        )
     return True
 
 
@@ -291,7 +226,6 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str,
             status_code=400,
             detail=f"Enter a fee amount{least}. To charge nothing, waive the fees under Fees & Escrow.",
         )
-    record_marked_paid_money(conn, permit_id, username)
     conn.execute(
         "INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, recorded_by) "
         "VALUES (%s, 'adjustment', 'other', %s, %s, %s)",

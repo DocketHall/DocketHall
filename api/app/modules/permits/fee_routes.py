@@ -25,14 +25,15 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...civic_time import city_timezone, city_today
 from ...db import pool
+from ...field_errors import field_error
 from ...money import exact, round_dollars
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
 from .fees import (
     QUOTED_FEE_DESCRIPTION,
+    compute_permit_ledger_cents,
     compute_valuation_fee,
     ensure_quoted_fee_entry,
-    owed_on_fees_marked_paid,
-    record_marked_paid_money,
+    owed_on_fee_line,
     reopen_paid_fees,
     sync_permit_fee_totals,
 )
@@ -48,7 +49,7 @@ from .schema import FINISHED_PERMIT_STATUSES
 from .status_changes import maybe_auto_issue_permit
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
-from ...rows import Conn
+from ...rows import Conn, Row, require_row, returned_row
 from ...pdf.file_names import named_for_title
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -108,48 +109,67 @@ def _read_new_entry(body: FeeEntryIn) -> _NewEntry:
     return _NewEntry(etype, cat, item_status, desc, cents)
 
 
-def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn, username: str) -> None:
-    conn.execute(
+def _paid_cents(amount_paid_dollars: float | None) -> int:
+    """The amount staff say was paid. Nothing is marked paid without it."""
+    cents = int(round((amount_paid_dollars or 0) * 100))
+    if cents <= 0:
+        raise field_error("Enter the amount paid", "amount_paid_dollars")
+    return cents
+
+
+def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn, username: str) -> int:
+    # A fee entered as paid starts unpaid: the payment entered with it decides.
+    status = "unpaid" if entry.entry_type == "fee" and entry.status == "paid" else entry.status
+    return returned_row(conn.execute(
         "INSERT INTO permit_fee_entries "
         "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
         " payment_method, reference_number, recorded_by, notes, paid_at) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END)",
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END) "
+        "RETURNING id",
         (
             permit_id,
             entry.entry_type,
             entry.category,
             entry.description,
             entry.cents,
-            entry.status,
+            status,
             body.invoice_ref.strip(),
             body.payment_method.strip(),
             body.reference_number.strip(),
             username,
             body.notes.strip(),
-            entry.status,
+            status,
         ),
-    )
+    ))[0]
 
 
-def _insert_matching_payment(conn: Conn, permit_id: int, fee: _NewEntry, body: FeeEntryIn, username: str) -> None:
-    """A fee entered as already paid also gets the payment that paid it."""
+def _pay_fee_line(
+    conn: Conn, permit_id: int, fee_id: int, cents: int, *, method: str, reference: str, username: str
+) -> None:
+    """Record what was paid toward one unpaid fee line, and mark the line paid when that covers it."""
+    rows = conn.execute(
+        "SELECT id, entry_type, category, description, amount_cents, status, paid_fee_id "
+        "FROM permit_fee_entries WHERE permit_id = %s",
+        (permit_id,),
+    ).fetchall()
+    line = next(r for r in rows if r["id"] == fee_id)
+    owed = owed_on_fee_line(rows, line, compute_permit_ledger_cents(rows)["balance_due_cents"])
+    if owed <= 0:
+        raise HTTPException(status_code=400, detail="Nothing is owed on this fee")
+    if cents > owed:
+        raise field_error(
+            f"Only ${owed / 100:,.2f} is owed on this fee. Record a larger payment as Payment Received.",
+            "amount_paid_dollars",
+        )
     conn.execute(
         "INSERT INTO permit_fee_entries "
-        "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
-        " payment_method, reference_number, recorded_by, notes, paid_at) "
-        "VALUES (%s, 'payment', %s, %s, %s, 'paid', %s, %s, %s, %s, %s, now())",
-        (
-            permit_id,
-            fee.category,
-            f"Payment for {fee.description}",
-            fee.cents,
-            body.invoice_ref.strip(),
-            body.payment_method.strip() or "counter",
-            body.reference_number.strip(),
-            username,
-            body.notes.strip(),
-        ),
+        "(permit_id, entry_type, category, description, amount_cents, payment_method, reference_number, "
+        " recorded_by, status, paid_at, paid_fee_id) "
+        "VALUES (%s, 'payment', %s, %s, %s, %s, %s, %s, 'paid', now(), %s)",
+        (permit_id, line["category"], f"Payment for {line['description']}", cents, method.strip(), reference.strip(), username, fee_id),
     )
+    if cents == owed:
+        conn.execute("UPDATE permit_fee_entries SET status = 'paid', paid_at = now() WHERE id = %s", (fee_id,))
 
 
 def _announce_entry(
@@ -195,18 +215,23 @@ def record_fee_entry(
     entry = _read_new_entry(body)
     etype, desc, cents = entry.entry_type, entry.description, entry.cents
     paid_fee = etype == "fee" and entry.status == "paid"
+    if body.amount_paid_dollars is not None and not paid_fee:
+        raise field_error("An amount paid is only for a fee marked paid", "amount_paid_dollars")
+    paid_cents = _paid_cents(body.amount_paid_dollars) if paid_fee else 0
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id, settles=etype in _SETTLING_ENTRY_TYPES)
         if etype != "fee":
             ensure_quoted_fee_entry(conn, permit_id, user["username"])
-        record_marked_paid_money(conn, permit_id, user["username"])
         if etype == "refund":
             received = get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
             if cents > received:
                 raise HTTPException(status_code=400, detail=f"Refund is more than the ${received / 100:,.2f} received")
-        _insert_entry(conn, permit_id, entry, body, user["username"])
+        entry_id = _insert_entry(conn, permit_id, entry, body, user["username"])
         if paid_fee:
-            _insert_matching_payment(conn, permit_id, entry, body, user["username"])
+            _pay_fee_line(
+                conn, permit_id, entry_id, paid_cents,
+                method=body.payment_method, reference=body.reference_number, username=user["username"],
+            )
         sync_permit_fee_totals(conn, permit_id)
         if etype in ("payment", "waiver") or paid_fee:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
@@ -231,26 +256,23 @@ def add_fee_entry(
     return record_fee_entry(permit_id, body, user, request=request)
 
 
-def _pay_marked_fee(conn: Conn, permit_id: int, description: str, username: str) -> None:
-    """A fee staff mark as paid gets the payment that paid it."""
-    rows = conn.execute(
-        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
-        (permit_id,),
-    ).fetchall()
-    shortfall = owed_on_fees_marked_paid(rows)
-    if shortfall > 0:
-        conn.execute(
-            "INSERT INTO permit_fee_entries "
-            "(permit_id, entry_type, description, amount_cents, payment_method, recorded_by, status, paid_at) "
-            "VALUES (%s, 'payment', %s, %s, 'counter', %s, 'paid', now())",
-            (permit_id, f"Payment for {description}", shortfall, username),
-        )
+def _amount_marking_paid(body: FeeEntryPatch, marks_paid: bool) -> int:
+    """The cents paid, which marking a fee paid needs and no other change takes."""
+    if marks_paid:
+        return _paid_cents(body.amount_paid_dollars)
+    if body.amount_paid_dollars is not None:
+        raise field_error("An amount paid is only for a fee being marked paid", "amount_paid_dollars")
+    return 0
 
 
-def _record_before_edit(conn, permit_id: int, existing, new_cents: int | None, new_status: str | None, username: str) -> None:
-    """Record money known only from fees marked paid before an edit that moves money; a note or name alone does not."""
-    if (new_cents is not None and new_cents != existing["amount_cents"]) or (new_status is not None and new_status != existing["status"]):
-        record_marked_paid_money(conn, permit_id, username)
+def _status_after_edit(existing: Row, new_cents: int | None, new_status: str | None, marks_paid: bool) -> str | None:
+    """The status to save. A fee becomes paid only through its payment, and the added part of a paid fee is unpaid."""
+    if marks_paid:
+        return "unpaid"  # until the payment recorded after it covers it
+    raised = new_cents is not None and new_cents > existing["amount_cents"]
+    if existing["entry_type"] == "fee" and existing["status"] == "paid" and raised and new_status in (None, "paid"):
+        return "unpaid"
+    return new_status
 
 
 @router.patch("/{permit_id}/fees/{entry_id}")
@@ -282,11 +304,9 @@ def update_fee_entry(
         if not existing:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="modify")
-        _record_before_edit(conn, permit_id, existing, new_cents, new_status, user["username"])
-        raised = new_cents is not None and new_cents > existing["amount_cents"]
-        # The added part of a paid fee has not been paid.
-        if existing["entry_type"] == "fee" and existing["status"] == "paid" and raised and new_status in (None, "paid"):
-            new_status = "unpaid"
+        marks_paid = existing["entry_type"] == "fee" and existing["status"] != "paid" and new_status == "paid"
+        paid_cents = _amount_marking_paid(body, marks_paid)
+        new_status = _status_after_edit(existing, new_cents, new_status, marks_paid)
         row = conn.execute(
             "UPDATE permit_fee_entries SET "
             "description = COALESCE(%s, description), "
@@ -312,12 +332,18 @@ def update_fee_entry(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
-        if existing["entry_type"] == "fee" and existing["status"] != "paid" and new_status == "paid":
-            _pay_marked_fee(conn, permit_id, row["description"], user["username"])
+        if marks_paid:
+            _pay_fee_line(
+                conn, permit_id, entry_id, paid_cents,
+                method=body.payment_method, reference=body.reference_number, username=user["username"],
+            )
+            row = require_row(conn.execute(
+                "SELECT description, amount_cents, status FROM permit_fee_entries WHERE id = %s", (entry_id,)
+            ).fetchone())
         if existing["entry_type"] in ("waiver", "adjustment") and new_cents not in (None, existing["amount_cents"]):
             reopen_paid_fees(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
-        if new_status == "paid":
+        if marks_paid:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
@@ -357,8 +383,6 @@ def delete_fee_entry(
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="delete")
         takes_back_credit = existing["entry_type"] in ("waiver", "adjustment")
-        if takes_back_credit:
-            record_marked_paid_money(conn, permit_id, user["username"])
         conn.execute(
             "DELETE FROM permit_fee_entries WHERE id = %s AND permit_id = %s",
             (entry_id, permit_id),
@@ -468,8 +492,6 @@ def _remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
     Waived lines, the state surcharge, and fees staff entered by hand are kept. Money already received
     stays in the ledger as payments, so only the difference is billed.
     """
-    # Before the lines go: a fee can be marked paid without its own payment entry.
-    record_marked_paid_money(conn, permit_id, username)
     removed = conn.execute(
         "DELETE FROM permit_fee_entries e USING permits p "
         "WHERE p.id = e.permit_id AND p.id = %s AND e.entry_type = 'fee' AND e.status <> 'waived' AND ("

@@ -94,7 +94,7 @@ def _chosen_type_and_use(conn: Conn, body: PermitDraftPatchIn, cur: dict, correc
 def _fee_after_edit(conn: Conn, cur: dict, t_row: Row, u_row: Row, correcting: bool) -> str:
     """The fee the edited application carries. A recorded payment fixes its type, use and fee."""
     next_fee = u_row["fee_amount"] or ""
-    if permit_payment_received(conn, cur):
+    if permit_payment_received(conn, cur["id"]):
         if t_row["id"] != cur.get("permit_type_id") or u_row["id"] != cur.get("permit_use_id"):
             raise HTTPException(
                 status_code=409,

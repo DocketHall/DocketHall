@@ -27,6 +27,7 @@ import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { FEE_CATEGORY_LABELS, formatLedgerCents as fmt } from './feeLedgerFormat.js';
+import MarkPaidForm from './MarkPaidForm.jsx';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
 
 /** The itemized entries, where staff adjust, waive or remove them. */
@@ -37,6 +38,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
   const [editingEntryId, setEditingEntryId] = useState<number | null>(null);
   const [editAmt, setEditAmt] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [payingEntryId, setPayingEntryId] = useState<number | null>(null);
   const showToast = useToast();
 
   return (
@@ -111,6 +113,9 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                   ) : (
                     fe.description
                   )}
+                  {payingEntryId === fe.id && fe.status === 'unpaid' && (
+                    <MarkPaidForm permit={permit} fee={fe} busy={busy} setBusy={setBusy} onUpdated={onUpdated} onClose={() => setPayingEntryId(null)} />
+                  )}
                 </td>
                 <td>
                   {fe.entry_type === 'fee' ? (
@@ -132,6 +137,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                             aria-label={`Adjust fee ${fe.description}`}
                             onClick={() => {
                               setEditingEntryId(fe.id);
+                              setPayingEntryId(null);
                               setEditError(null);
                               setEditDesc(fe.description);
                               setEditAmt((fe.amount_cents / 100).toFixed(2));
@@ -139,6 +145,11 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                           >
                             Adjust
                           </button>
+                          {Number(fe.owed_cents) > 0 && (
+                            <button type="button" className="btn sm" aria-label={`Mark fee ${fe.description} paid`} onClick={() => setPayingEntryId(fe.id)}>
+                              Mark Paid
+                            </button>
+                          )}
                           <BusyButton
                             type="button"
                             className="btn sm"

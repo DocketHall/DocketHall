@@ -67,9 +67,10 @@ def test_the_audit_log_names_who_closed_a_permit_with_money_owing(admin_client, 
 def test_a_balance_override_with_nothing_owing_is_not_recorded(admin_client, applicant_client):
     free = closable_permit(admin_client, applicant_client, "")
     patch(admin_client, free, "closed", override_unpaid_balance=True)
-    # Marked paid by the same request that closes it, so nothing is owed by then.
     paid = closable_permit(admin_client, applicant_client, "$100.00")
-    patch(admin_client, paid, "closed", override_unpaid_balance=True, payment_status="paid")
+    payment = {"entry_type": "payment", "description": "Check", "amount_dollars": 100}
+    ok(admin_client.post(f"/api/permits/{paid['id']}/fees", json=payment), 201)
+    patch(admin_client, paid, "closed", override_unpaid_balance=True)
     assert audits("permits.balance_override") == []
     assert "Override" not in activity(paid)
 

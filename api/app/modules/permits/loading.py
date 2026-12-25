@@ -27,7 +27,7 @@ from ...civic_time import city_today
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
-from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents
+from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents, owed_on_fee_line
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES
 from .workflow import effective_workflow_template
 from ...registry import is_feature_enabled, permit_types_sold_by_modules
@@ -242,6 +242,10 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
         ]
         f_entries = fees.get(r["id"], [])
+        fee_summary = _fee_summary(r, f_entries)
+        for entry in f_entries:
+            unpaid_fee = entry["entry_type"] == "fee" and entry["status"] == "unpaid"
+            entry["owed_cents"] = owed_on_fee_line(f_entries, entry, fee_summary["balance_due_cents"]) if unpaid_fee else 0
         checklist = _document_checklist(r, documents, checklists.get(r["permit_use_id"], []), insured)
         inspections = insp_by_permit.get(r["id"], [])
         out.append({
@@ -259,7 +263,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "messages": msgs_by_permit.get(r["id"], []),
             "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],
             "fee_entries": f_entries,
-            "fee_summary": _fee_summary(r, f_entries),
+            "fee_summary": fee_summary,
             "watchers": watchers.get(r["id"], []) if include_internal else [],
         })
     return out

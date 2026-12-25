@@ -212,6 +212,34 @@ describe('changing a fee', () => {
     await message('Fee item waived');
   });
 
+  it('asks what was paid before marking a fee paid, starting from what is owed', async () => {
+    const owing = { ...permit, fee_entries: [{ ...plan, owed_cents: 7050 }] };
+    await show({ [`PATCH ${FEES}/1`]: { ...permit, fee_entries: [{ ...plan, status: 'paid' }] } }, owing);
+    click('Mark fee Plan review paid');
+    expect(screen.getByLabelText('Amount Paid ($)')).toHaveValue(70.5);
+    type('Amount Paid ($)', '');
+    click('Record Payment');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the amount paid');
+    expect(mockApi).not.toHaveBeenCalled();
+    type('Amount Paid ($)', '50');
+    type('How It Was Paid', ' Check ');
+    type('Reference Number', ' 1042 ');
+    click('Record Payment');
+    await message('Payment recorded');
+    expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ status: 'paid', amount_paid_dollars: 50, payment_method: 'Check', reference_number: '1042' }]);
+    expect(screen.queryByLabelText('Amount Paid ($)')).toBeNull();
+  });
+
+  it('keeps what was typed when a payment is refused, and drops it on Cancel', async () => {
+    await show({ [`PATCH ${FEES}/1`]: new Error('Only $10.00 is owed on this fee') }, { ...permit, fee_entries: [{ ...plan, owed_cents: 12550 }] });
+    click('Mark fee Plan review paid');
+    click('Record Payment');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only $10.00 is owed on this fee');
+    expect(screen.getByLabelText('Amount Paid ($)')).toHaveValue(125.5);
+    click('Cancel paying fee Plan review');
+    expect(screen.queryByLabelText('Amount Paid ($)')).toBeNull();
+  });
+
   it('removes an entry only after confirmation', async () => {
     await show({ [`DELETE ${FEES}/1`]: { ...permit, fee_entries: [check] } });
     click('Remove ledger entry Plan review');
