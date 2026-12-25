@@ -22,6 +22,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 from app import audit as audit_mod
+from app.db import pool
 from tests.support.rows import row
 
 
@@ -30,6 +31,16 @@ def test_login_records_auth_login_in_audit_log(admin_client):
     assert audit_res.status_code == 200
     items = audit_res.json().get("items", [])
     assert any(it.get("action") == "auth.login" for it in items)
+
+
+def test_a_failed_entry_leaves_the_callers_transaction_usable(api_client):
+    with pool.connection() as conn, conn.transaction():
+        audit_mod.record_audit("admin", "test.first", conn=conn)
+        # The next entry is given the number of the one just written, so it cannot be saved.
+        conn.execute("SELECT setval(pg_get_serial_sequence('core_audit_log', 'id'), max(id), false) FROM core_audit_log")
+        audit_mod.record_audit("admin", "test.second", conn=conn)
+        rows = conn.execute("SELECT action FROM core_audit_log WHERE action LIKE 'test.%%'", ()).fetchall()
+    assert [entry["action"] for entry in rows] == ["test.first"]
 
 
 class AuditLogTests(unittest.TestCase):
