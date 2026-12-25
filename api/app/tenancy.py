@@ -28,7 +28,7 @@ from .db import pool, raw_connection
 from .env import constant_time_equal, is_managed_hosting, read_env_or_file, settings as env_settings
 # The three from tenant_state are used here and by other modules through this one.
 from .tenant_state import (
-    get_current_tenant_schema,  # noqa: F401
+    get_current_tenant_schema as get_current_tenant_schema,
     get_current_tenant_slug,
     tenant_context,
 )

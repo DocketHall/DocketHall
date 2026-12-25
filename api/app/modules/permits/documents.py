@@ -265,35 +265,38 @@ async def upload_permit_document(
         clean_cat = document_category(doc_category)
         doc = _Upload(permit_id, clean_cat, clean_title, orig_name, ctype, len(raw), sha, obj_key, inspection_id, revision_round)
 
-        with staged_object(  # noqa: SIM117
-            document_storage(),
-            document_bucket(),
-            obj_key,
-            io.BytesIO(raw),
-            length=len(raw),
-            content_type=ctype,
+        with (
+            staged_object(
+                document_storage(),
+                document_bucket(),
+                obj_key,
+                io.BytesIO(raw),
+                length=len(raw),
+                content_type=ctype,
+            ),
+            pool.connection() as conn,
+            conn.transaction(),
         ):
-            with pool.connection() as conn, conn.transaction():
-                conn.execute(
-                    "SELECT id, status, as_built_status FROM permits WHERE id = %s FOR UPDATE",
-                    (permit_id,),
-                )
-                permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-                _check_upload_allowed(conn, permit, user, inspection_id)
-                item_name = _checklist_name(conn, permit.get("permit_use_id"), checklist_item)
-                _record_document(conn, doc, item_name, user["username"])
-                record_audit(
-                    user["username"],
-                    "permits.document_uploaded",
-                    "permits",
-                    str(permit_id),
-                    f"Uploaded {clean_cat}: {orig_name}",
-                    conn=conn,
-                )
-                _file_uploaded_survey(conn, permit, doc, user)
-                approver_emails = _submit_as_built(conn, permit, doc, user["username"])
-                updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-                _announce_upload(conn, updated, doc, approver_emails, user, request)
+            conn.execute(
+                "SELECT id, status, as_built_status FROM permits WHERE id = %s FOR UPDATE",
+                (permit_id,),
+            )
+            permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+            _check_upload_allowed(conn, permit, user, inspection_id)
+            item_name = _checklist_name(conn, permit.get("permit_use_id"), checklist_item)
+            _record_document(conn, doc, item_name, user["username"])
+            record_audit(
+                user["username"],
+                "permits.document_uploaded",
+                "permits",
+                str(permit_id),
+                f"Uploaded {clean_cat}: {orig_name}",
+                conn=conn,
+            )
+            _file_uploaded_survey(conn, permit, doc, user)
+            approver_emails = _submit_as_built(conn, permit, doc, user["username"])
+            updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+            _announce_upload(conn, updated, doc, approver_emails, user, request)
         return updated
 
     return await run_in_threadpool(_store_permit_doc)

@@ -79,7 +79,7 @@ def row_to_delivery(r) -> dict:
         "success": bool(r["success"]),
         "error_message": r["error_message"],
         "delivered_at": r["delivered_at"].isoformat() if r["delivered_at"] else None,
-        "webhook_name": r["webhook_name"] if "webhook_name" in r.keys() else "",  # noqa: SIM118
+        "webhook_name": r["webhook_name"] if "webhook_name" in r.keys() else "",  # noqa: SIM118 - a Row is a tuple, so `in r` searches the values
     }
 
 

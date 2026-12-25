@@ -287,38 +287,41 @@ async def upload_photo(
         orig = SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"photo.{ext}")) or f"photo.{ext}"
         clean_title = title.strip() or os.path.splitext(orig)[0]
         obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
-        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
-            with pool.connection() as conn, conn.transaction():
-                locked_alb = conn.execute(
-                    "SELECT id, cover_photo_id FROM photo_albums WHERE id = %s FOR UPDATE",
-                    (album_id,),
-                ).fetchone()
-                if not locked_alb:
-                    raise HTTPException(status_code=404, detail="Album not found")
-                row = returned_row(conn.execute(
-                    sql.SQL(
-                        "INSERT INTO photo_items "
-                        "(album_id, title, alt_text, caption, credit, object_key, filename, content_type, size_bytes, is_published, publish_at, expires_at, uploaded_by) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {}"
-                    ).format(sql.SQL(PHOTO_COLS)),
-                    (
-                        album_id,
-                        clean_title,
-                        clean_alt,
-                        caption.strip(),
-                        credit.strip(),
-                        obj_key,
-                        orig,
-                        ctype,
-                        len(raw),
-                        bool(is_published),
-                        pub_ts,
-                        exp_dt,
-                        user["username"],
-                    ),
-                ))
-                if set_as_cover or locked_alb["cover_photo_id"] is None:
-                    conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row["id"], album_id))
+        with (
+            staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype),
+            pool.connection() as conn,
+            conn.transaction(),
+        ):
+            locked_alb = conn.execute(
+                "SELECT id, cover_photo_id FROM photo_albums WHERE id = %s FOR UPDATE",
+                (album_id,),
+            ).fetchone()
+            if not locked_alb:
+                raise HTTPException(status_code=404, detail="Album not found")
+            row = returned_row(conn.execute(
+                sql.SQL(
+                    "INSERT INTO photo_items "
+                    "(album_id, title, alt_text, caption, credit, object_key, filename, content_type, size_bytes, is_published, publish_at, expires_at, uploaded_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {}"
+                ).format(sql.SQL(PHOTO_COLS)),
+                (
+                    album_id,
+                    clean_title,
+                    clean_alt,
+                    caption.strip(),
+                    credit.strip(),
+                    obj_key,
+                    orig,
+                    ctype,
+                    len(raw),
+                    bool(is_published),
+                    pub_ts,
+                    exp_dt,
+                    user["username"],
+                ),
+            ))
+            if set_as_cover or locked_alb["cover_photo_id"] is None:
+                conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row["id"], album_id))
 
         record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row["id"], f"Uploaded '{clean_title}' to album #{album_id}")
         return photo_dict(row, alb["title"])

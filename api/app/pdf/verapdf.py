@@ -128,7 +128,7 @@ def validate_pdf_with_verapdf(pdf_bytes: bytes, *, flavour: str = "ua1") -> dict
             tf.write(pdf_bytes)
             tmp_path = tf.name
         safe_flavour = flavour if flavour in ("ua1", "ua2") else "ua1"
-        proc = subprocess.run(  # noqa: S603
+        proc = subprocess.run(  # noqa: S603 - the configured veraPDF program on our temporary file; no shell
             [binary, "--flavour", safe_flavour, "--format", "json", tmp_path],
             capture_output=True,
             text=True,

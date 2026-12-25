@@ -336,35 +336,38 @@ async def upload_backlog_document(
             check = enforce(conn, user, "agenda_document", 0, data, filename=safe_name, override_reason=override_reason)
 
         object_key = tenant_object_key(f"backlog/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-        with staged_object(  # noqa: SIM117
-            document_storage(),
-            document_bucket(),
-            object_key,
-            io.BytesIO(data),
-            length=len(data),
-            content_type=content_type,
+        with (
+            staged_object(
+                document_storage(),
+                document_bucket(),
+                object_key,
+                io.BytesIO(data),
+                length=len(data),
+                content_type=content_type,
+            ),
+            pool.connection() as conn,
+            conn.transaction(),
         ):
-            with pool.connection() as conn, conn.transaction():
-                if not conn.execute(
-                    "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
-                    (item_id,),
-                ).fetchone():
-                    raise HTTPException(status_code=404, detail="Backlog item not found")
-                next_pos = returned_row(conn.execute(
-                    "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-                    (item_id,),
-                ))[0]
-                doc_id = returned_row(conn.execute(
-                    "INSERT INTO agenda_documents "
-                    "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                    (item_id, next_pos, doc_title, safe_name, content_type, len(data), digest, object_key, user["id"]),
-                ))["id"]
-                backlog = _load_backlog(conn)
-                for doc in (d for it in backlog if it["id"] == item_id for d in it["documents"]):
-                    if doc["id"] == doc_id:
-                        doc["upload_check"] = check
-                return backlog
+            if not conn.execute(
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
+                (item_id,),
+            ).fetchone():
+                raise HTTPException(status_code=404, detail="Backlog item not found")
+            next_pos = returned_row(conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+                (item_id,),
+            ))[0]
+            doc_id = returned_row(conn.execute(
+                "INSERT INTO agenda_documents "
+                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (item_id, next_pos, doc_title, safe_name, content_type, len(data), digest, object_key, user["id"]),
+            ))["id"]
+            backlog = _load_backlog(conn)
+            for doc in (d for it in backlog if it["id"] == item_id for d in it["documents"]):
+                if doc["id"] == doc_id:
+                    doc["upload_check"] = check
+            return backlog
 
     return await run_in_threadpool(_store)
 

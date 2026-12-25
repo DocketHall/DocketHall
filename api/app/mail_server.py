@@ -123,7 +123,7 @@ class _PinnedSMTP(smtplib.SMTP):
         self._pinned_ip = pinned_ip
         super().__init__(host=host, port=port, timeout=timeout)
 
-    def _get_socket(self, host, port, timeout):  # noqa: ARG002
+    def _get_socket(self, _host, port, timeout):
         return socket.create_connection((self._pinned_ip, port), timeout, self.source_address)
 
 
@@ -136,7 +136,7 @@ class _PinnedSMTP_SSL(smtplib.SMTP_SSL):
         self._pinned_ip = pinned_ip
         super().__init__(host=host, port=port, timeout=timeout, context=context)
 
-    def _get_socket(self, host, port, timeout):  # noqa: ARG002
+    def _get_socket(self, _host, port, timeout):
         new_socket = socket.create_connection((self._pinned_ip, port), timeout, self.source_address)
         return self.context.wrap_socket(new_socket, server_hostname=self._host)
 

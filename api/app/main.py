@@ -99,7 +99,7 @@ def _warn_plaintext_managed_secrets() -> None:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):  # noqa: ARG001
+async def lifespan(_app: FastAPI):
     startup.prepare()
     _warn_plaintext_managed_secrets()
     jobs, send_messages = background.configured()
@@ -131,7 +131,7 @@ async def refuse_invalid_request(request: Request, exc: RequestValidationError):
 
 
 @app.exception_handler(DataError)
-async def refuse_unstorable_text(request: Request, exc: DataError):  # noqa: ARG001
+async def refuse_unstorable_text(_request: Request, exc: DataError):
     # Any other DataError is a bug, so let it show.
     if not is_unstorable_text(exc):
         raise exc

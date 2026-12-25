@@ -74,7 +74,7 @@ def restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
     raise ValueError(f"Blocked external or file URL in PDF rendering: {clean[:80]}")
 
 
-restricted_weasyprint_url_fetcher._fail_on_errors = False  # type: ignore[attr-defined]
+restricted_weasyprint_url_fetcher._fail_on_errors = False  # type: ignore[attr-defined]  # a WeasyPrint setting that a function object does not declare
 
 
 def minimal_env() -> dict[str, str]:
@@ -226,7 +226,7 @@ def typeset(full_html: str) -> bytes:
             status_code=503, detail="Another long PDF is being created. Please try again shortly.", headers={"Retry-After": "15"}
         )
     try:
-        proc = subprocess.run(  # noqa: S603
+        proc = subprocess.run(  # noqa: S603 - our own module; the page goes in on stdin
             [sys.executable, "-B", "-m", "app.pdf.typesetting"],
             input=html,
             capture_output=True,

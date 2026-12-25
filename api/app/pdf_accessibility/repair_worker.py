@@ -224,7 +224,7 @@ def _show_title_in_window(root_obj: DictionaryObject) -> list[str]:
 
 
 def update_details(
-    data: bytes, title: str, language: str, add_bookmarks: bool = False, fallback_title: str = ""  # noqa: ARG001
+    data: bytes, title: str, language: str, add_bookmarks: bool = False, fallback_title: str = ""  # noqa: ARG001 - add_bookmarks is still accepted from callers and does nothing
 ) -> tuple[dict[str, Any], bytes]:
     """Set the title, window preference and, when given, the language. Answers with the title and what was done.
 

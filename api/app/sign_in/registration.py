@@ -151,7 +151,7 @@ def _create_applicant_account(
 # FastAPI injects only a plain `Request` annotation, so the None default is ignored by mypy.
 # FastAPI injects only a plain `Request` annotation, so the None default is ignored by mypy.
 @router.post("/register", status_code=201, response_model=SignedInOut, response_model_exclude_unset=True)
-def register(body: RegisterIn, response: Response, request: Request = None):  # type: ignore[assignment]
+def register(body: RegisterIn, response: Response, request: Request = None):  # type: ignore[assignment]  # FastAPI needs a plain Request annotation
     """Self-service registration for citizen/contractor permit applicants."""
     """Self-service registration for citizen/contractor permit applicants."""
     require_not_demo_mode("Self-service registration")

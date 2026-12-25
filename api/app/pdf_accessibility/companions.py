@@ -30,7 +30,9 @@ from ..pdf import check as pdf_check
 from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance, problem_in_words
 from ..registry import find_stored_pdf_kind, stored_pdf_kinds
 from . import exemptions
-from .status import DEFAULT_COMPLIANCE_DATE, mark_companion_stale_if_changed, source_types_for  # noqa: F401
+from .status import DEFAULT_COMPLIANCE_DATE, source_types_for
+# Other modules call this one through here.
+from .status import mark_companion_stale_if_changed as mark_companion_stale_if_changed
 
 logger = logging.getLogger(__name__)
 

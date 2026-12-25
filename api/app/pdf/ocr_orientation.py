@@ -37,8 +37,8 @@ def looks_turned(read: list[dict], words: list[dict]) -> bool:
 def is_turned(png_path: str, timeout: float, env: dict[str, str]) -> bool:
     """Whether the page image lies on its side or upside down, as far as tesseract can tell."""
     try:
-        proc = subprocess.run(  # noqa: S603
-            ["tesseract", png_path, "stdout", "--psm", "0"],  # noqa: S607
+        proc = subprocess.run(  # noqa: S603 - fixed arguments and a page image we made; no shell
+            ["tesseract", png_path, "stdout", "--psm", "0"],  # noqa: S607 - found on PATH, where the image installs it
             capture_output=True, text=True, timeout=max(1.0, timeout), env=env, check=False,
         )
     except (OSError, subprocess.TimeoutExpired):

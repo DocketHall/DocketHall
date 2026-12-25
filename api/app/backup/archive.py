@@ -124,8 +124,7 @@ async def import_archive(
 ):
     """Reconstruct DocketHall database and stored files from a backup .zip archive, encrypted or not."""
     require_not_demo_mode("Backup import")
-    tmp = tempfile.NamedTemporaryFile(delete=False, prefix=SPOOL_PREFIX, suffix=".zip", dir=spool_dir())  # noqa: SIM115
-    tmp_path = tmp.name
+    tmp_path = ""
 
     def _restore_and_audit() -> dict:
         nonlocal tmp_path
@@ -142,14 +141,14 @@ async def import_archive(
         return result
 
     try:
-        total_written = 0
-        while chunk := await file.read(1024 * 1024):
-            total_written += len(chunk)
-            if total_written > zip_reading.MAX_IMPORT_UPLOAD_BYTES:
-                tmp.close()
-                raise HTTPException(status_code=413, detail="Backup archive exceeds maximum upload size")
-            tmp.write(chunk)
-        tmp.close()
+        with tempfile.NamedTemporaryFile(delete=False, prefix=SPOOL_PREFIX, suffix=".zip", dir=spool_dir()) as tmp:
+            tmp_path = tmp.name
+            total_written = 0
+            while chunk := await file.read(1024 * 1024):
+                total_written += len(chunk)
+                if total_written > zip_reading.MAX_IMPORT_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="Backup archive exceeds maximum upload size")
+                tmp.write(chunk)
 
         return await run_in_threadpool(_restore_and_audit)
     finally:

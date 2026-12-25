@@ -573,19 +573,23 @@ def check_blocking_async_calls(source: Source) -> list[str]:
 _IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email", "remove_storage_objects"}
 
 
+def _calls_inside_checkout(node: ast.With) -> Iterator[ast.Call]:
+    """The calls made while the block holds a pooled connection, none when it takes no connection.
+
+    Items listed ahead of the connection in the same `with` are entered first and left last, so they are outside it.
+    """
+    for index, item in enumerate(node.items):
+        if isinstance(item.context_expr, ast.Call) and _call_name(item.context_expr) in ("pool.connection", "raw_connection"):
+            yield from _iter_same_scope_calls(ast.With(items=node.items[index:], body=node.body))
+            return
+
+
 def check_io_inside_db_checkout(source: Source) -> list[str]:
     findings: list[str] = []
     for node in ast.walk(source.tree):
-        if not (
-            isinstance(node, ast.With)
-            and any(
-                isinstance(item.context_expr, ast.Call)
-                and _call_name(item.context_expr) in ("pool.connection", "raw_connection")
-                for item in node.items
-            )
-        ):
+        if not isinstance(node, ast.With):
             continue
-        for sub in _iter_same_scope_calls(node):
+        for sub in _calls_inside_checkout(node):
             cname = _call_name(sub)
             # With conn=, send_direct_email only saves the message in that transaction; nothing leaves yet.
             if cname == "send_direct_email" and any(k.arg == "conn" for k in sub.keywords):

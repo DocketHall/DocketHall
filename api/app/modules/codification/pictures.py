@@ -142,11 +142,14 @@ def store_picture(section_id: int, data: bytes, user: dict) -> dict:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     filename = f"{uuid.uuid4().hex[:12]}.{ext}"
     key = _object_key(section_id, filename)
-    with staged_object(document_storage(), document_bucket(), key, io.BytesIO(cleaned), length=len(cleaned), content_type=mime):  # noqa: SIM117
-        with pool.connection() as conn, conn.transaction():
-            if not queries.section_exists(conn, section_id, for_share=True):
-                raise HTTPException(status_code=404, detail="Section not found")
-            record_audit(user["username"], "codification.section_image_uploaded", "code_sections", section_id, f"Uploaded image {filename} for section #{section_id}", conn=conn)
+    with (
+        staged_object(document_storage(), document_bucket(), key, io.BytesIO(cleaned), length=len(cleaned), content_type=mime),
+        pool.connection() as conn,
+        conn.transaction(),
+    ):
+        if not queries.section_exists(conn, section_id, for_share=True):
+            raise HTTPException(status_code=404, detail="Section not found")
+        record_audit(user["username"], "codification.section_image_uploaded", "code_sections", section_id, f"Uploaded image {filename} for section #{section_id}", conn=conn)
     return {
         "url": f"/api/codification/images/{section_id}/{filename}",
         "filename": filename,
