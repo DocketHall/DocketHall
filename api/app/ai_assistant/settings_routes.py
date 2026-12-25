@@ -15,7 +15,7 @@
 
 """The settings screen: the provider's keys, the model, the spending limit and today's use."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
@@ -82,7 +82,7 @@ def save_ai_config(
 
 @router.delete("/config")
 def delete_ai_config(
-    provider: Annotated[str | None, Query(max_length=64)] = None,
+    provider: Annotated[Literal["gemini", "meta"] | None, Query()] = None,
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
 ):

@@ -68,6 +68,7 @@ def test_contacts_need_a_valid_email(contact, email):
 
 def test_faqs_can_be_changed_and_searched():
     faq = done("create_faq", question="When is pickup?", answer="Monday")["faq_id"]
+    assert (str(faq),) in audited("ai.create_faq")
     done("update_faq", faq_id=faq, answer="Tuesday", is_public=True)
     assert audited("faq.updated") == [(str(faq),)]
     assert [(f["answer"], f["is_public"]) for f in done("list_faqs", search="pickup")["faqs"]] == [("Tuesday", True)]

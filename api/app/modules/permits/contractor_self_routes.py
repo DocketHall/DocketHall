@@ -30,7 +30,12 @@ from ...db import pool
 from ...mail import send_notification_email
 from ...rows import Conn, Row, returned_row
 from .contractor_uploads import store_contractor_document
-from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor
+from .contractors import (
+    _CONTRACTOR_COLS,
+    attach_contractor_documents,
+    refuse_blank_names,
+    row_to_contractor,
+)
 from .models import ContractorSelfPatchIn, ContractorSelfRegisterIn
 
 router = APIRouter()
@@ -162,6 +167,7 @@ def update_my_contractor_profile(
 ):
     """Allow a contractor to update their registration; compliance-sensitive changes move status to pending."""
     require_not_demo_mode("Updating contractor profiles")
+    refuse_blank_names(body.license_number, body.business_name)
     with pool.connection() as conn, conn.transaction():
         cur = _find_user_contractor_row(conn, user, for_update=True)
         if not cur:
