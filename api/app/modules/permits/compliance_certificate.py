@@ -66,7 +66,7 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, other_form
         f'<p class="meta">Certificate Number: <strong>{esc(cert_num)}</strong></p>'
         f"{'' if _has_passed(p) else f'<p>{esc(_NOT_PASSED_TEXT)}</p>'}"
         f"{kv_table_html(tbl_rows, caption='Compliance Program Details')}"
-        f"{qr_verification_html(verify_label, check_url) if check_url else ''}{other_format}"
+        f"{qr_verification_html(verify_label, check_url, alt="QR code to verify this certificate online") if check_url else ''}{other_format}"
     )
     return render_pdf_ua(f"Compliance Certificate {cert_num}", body)
 
