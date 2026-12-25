@@ -24,6 +24,7 @@ import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersi
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { responseFileTitle } from '../responseFile.js';
 import { NO_REPLY } from './useFoiaRequest.js';
+import SentConfirmation from '../../../core/SentConfirmation.jsx';
 
 function FoiaRequestForm({ foia }) {
   const { foiaForm, setFoiaForm, foiaErr, foiaSubmitting, foiaResult, submitFoia } = foia;
@@ -67,17 +68,14 @@ function FoiaRequestForm({ foia }) {
         fields={{ requester_name: 'foia-req-name', requester_email: 'foia-req-email', requester_phone: 'foia-req-phone', subject: 'foia-req-subject', description: 'foia-req-details' }}
       />
       {foiaResult && (
-        <div className="form-success">
-          <h3>Request received</h3>
-          <p>
-            Submitted <span className="reference">{foiaResult.request_number}</span> — Target Response Date: <strong>{formatDateOnly(foiaResult.due_date)}</strong>
-          </p>
+        <SentConfirmation key={foiaResult.request_number} heading={<>Request received. Your request number is <span className="reference">{foiaResult.request_number}</span></>}>
+          <p>Target Response Date: <strong>{formatDateOnly(foiaResult.due_date)}</strong></p>
           <p>
             {foiaResult.noReply
               ? 'Write the number down now. You gave no contact details, so it is the only way to see the answer and download your records. It is already filled in below.'
               : 'Keep the number: it is how you check on this request. It is already filled in below.'}
           </p>
-        </div>
+        </SentConfirmation>
       )}
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={foiaSubmitting}>{foiaSubmitting ? 'Submitting…' : 'Submit Request'}</BusyButton>

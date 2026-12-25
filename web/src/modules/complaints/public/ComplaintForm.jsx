@@ -22,6 +22,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { EVIDENCE_TYPES, EvidencePrivacy } from '../EvidenceUpload.jsx';
+import SentConfirmation from '../../../core/SentConfirmation.jsx';
 
 function IncidentFields({ filing, presets, me }) {
   const {
@@ -174,15 +175,12 @@ export default function ComplaintForm({ me, onRequireAuth, filing, presets, head
         fields={{ conduct_description: 'pub-complaint-conduct', complainant_email: 'pub-complaint-email', date_observed: 'pub-complaint-date', latitude: 'pub-complaint-lat', longitude: 'pub-complaint-lng' }}
       />
       {formMsg.text && !formMsg.isError && (
-        <div className="form-success">
-          {formMsg.number ? (
-            <>
-              <h3>Complaint filed</h3>
-              <p>{formMsg.text}</p>
-              <p>Keep the number <span className="reference">{formMsg.number}</span>: it is how you check on this complaint under Complaint Log Book.</p>
-            </>
-          ) : <p>{formMsg.text}</p>}
-        </div>
+        formMsg.number ? (
+          <SentConfirmation key={formMsg.number} heading={<>Complaint <span className="reference">{formMsg.number}</span> filed</>}>
+            <p>{formMsg.text}</p>
+            <p>Keep the number: it is how you check on this complaint under Complaint Log Book.</p>
+          </SentConfirmation>
+        ) : <div className="form-success"><p>{formMsg.text}</p></div>
       )}
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={submitting}>

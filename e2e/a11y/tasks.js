@@ -6,7 +6,6 @@ import { API_CSRF_HEADERS } from '../fixtures/auth.js';
 import { STATES } from './states.js';
 
 const json = (route, body, status = 200) => route.fulfill({ status, json: body });
-const said = (page, words) => page.locator('[role=alert], [role=status], [aria-live]').filter({ hasText: words }).first();
 const appears = (locator, timeout = 5000) => locator.waitFor({ state: 'visible', timeout }).then(() => true, () => false);
 
 /** Press Tab until a control has the focus, as somebody without a mouse must. */
@@ -293,9 +292,8 @@ async function keyboardTask(page) {
   const dialog = page.getByRole('dialog');
   if (!await appears(dialog)) { add('3.3.4', 'the request is sent without a chance to check it'); return problems; }
   if (!await press(dialog.getByRole('button', { name: 'Send Request' }), 'the button that sends it')) return problems;
-  if (!await said(page, 'PRR-1').waitFor({ state: 'attached', timeout: 5000 }).then(() => true, () => false)) add('4.1.3', 'the request number is not told to a screen reader');
-  const focus = await page.evaluate(() => document.activeElement?.tagName);
-  if (focus === 'BODY') add('2.4.3', 'the focus is lost after the request is sent');
+  const read = page.locator('h3:focus', { hasText: 'PRR-1' }).waitFor({ timeout: 5000 });
+  if (!await read.then(() => true, () => false)) add('2.4.3', 'the focus does not go to the request number after the request is sent');
   return problems;
 }
 
