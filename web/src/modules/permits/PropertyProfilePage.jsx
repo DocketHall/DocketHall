@@ -83,7 +83,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
 
   return (
     <section ref={keepRef} id="section-properties">
-      <div className="between prm-page-head">
+      <div className="between gap-below">
         <div>
           <h1 className="flush">Property &amp; Parcel Profile</h1>
           <p className="muted subtitle">

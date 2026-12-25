@@ -29,15 +29,15 @@ import WatchersPanel from './WatchersPanel.jsx';
 function ApplicantDetails(props) {
   const { permit, isManager, detailsForm, editingDetails, setEditingDetails } = props;
   return (
-    <div>
-      <div className="between">
-        <h2>
+    <div className="field-lg">
+      <div className="head-row gap-below-sm">
+        <h2 className="flush">
           {permit.permit_kind === 'annual_license' ? 'License & Applicant Details' : 'Property & Applicant'}
         </h2>
         {isManager && (
           <button
             type="button"
-            className="btn sm"
+            className="btn sm nowrap"
             onClick={() => {
               detailsForm.reset();
               setEditingDetails(v => !v);
@@ -55,7 +55,7 @@ function ApplicantDetails(props) {
 
 function ReviewStatus(props) {
   return (
-    <div>
+    <div className="field-lg">
       <h2>Review &amp; Fee Status</h2>
       {props.isManager ? (
         <>
@@ -74,7 +74,7 @@ export default function OverviewTab(props) {
   const showAi = isManager && aiState.enabled && (aiState.checks?.completeness !== false || aiState.checks?.code_check !== false || aiState.reviews.length > 0);
   return (
     <div className="card" data-no-unsaved>{/* the workspace declares these */}
-      <div className="row overview-columns">
+      <div className="row align-top gap-below">
         <ApplicantDetails {...props} />
         <ReviewStatus {...props} />
       </div>

@@ -29,13 +29,13 @@ function SelectedContractor({ id, name, license, check }) {
         <strong>{name}</strong> &middot; License <code>{license}</code>
       </div>
       {check?.matched && check.compliant && (
-        <div className="prm-status-ok">
+        <div className="help-text text-success">
           Verified Active (COI Exp: {formatDateOnly(check.contractor?.insurance_expires_at, 'On file')}
           {check.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
         </div>
       )}
       {check?.matched && !check.compliant && (
-        <div className="prm-status-warn">
+        <div className="help-text text-warn strong">
           Compliance Warning (must be resolved before permit issuance): {check.issues.join('; ')}
         </div>
       )}

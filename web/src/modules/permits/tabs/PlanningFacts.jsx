@@ -31,9 +31,9 @@ export default function PlanningFacts({ plan }) {
       {plan.hearing_place && <div><strong>Hearing Place:</strong> {plan.hearing_place}</div>}
       <div><strong>City Council Date:</strong> {formatDateOnly(plan.council_hearing_date, '—')}</div>
       {plan.conditions_of_approval && (
-        <div className="conditions">
+        <div className="gap-above-sm">
           <strong>Conditions of Approval:</strong>
-          <p className="muted">{plan.conditions_of_approval}</p>
+          <p className="muted flush">{plan.conditions_of_approval}</p>
         </div>
       )}
     </div>

@@ -20,8 +20,8 @@ import { parcelStatus } from './mapGeometry.js';
 
 export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
   return (
-    <div className="prm-map-list">
-      <div className="prm-map-list-head">
+    <div className="surface box-pad-sm scroll-y list-grid">
+      <div className="kicker">
         Registered Parcels ({mapParcels.length})
       </div>
       {!mapParcels.length ? (
@@ -48,7 +48,7 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
               gap: '.15rem',
             }}
           >
-            <div className="prm-map-title">
+            <div className="icon-row small-strong">
               <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: '50%', background: dotColor, color: 'var(--cd-white)', fontSize: '.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{parcelStatus(mp).glyph}</span>
               <span className="sr-only">{parcelStatus(mp).label}: </span>
               <span>{mp.address || mp.parcel_id}</span>

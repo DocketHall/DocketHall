@@ -28,7 +28,7 @@ export default function EditItemRow({ u, vm }) {
   const fieldId = (field) => `permit-item-${u.id}-${field}`;
   const fields = Object.fromEntries(['name', 'fee_amount', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
   return (
-    <tr key={`u-${u.id}`} className="permit-item-editing">
+    <tr key={`u-${u.id}`}>
       <td>
         <input
           aria-label="Item name"
@@ -44,9 +44,9 @@ export default function EditItemRow({ u, vm }) {
           placeholder="$75"
           value={useDraft.fee_amount}
           onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_amount: value })); }}
-          className="money-input"
+          className="input-xs"
         />
-        <label className="stacked-label">
+        <label className="stack-sm gap-above-sm">
           Charged on submission ($)
           <input
             inputMode="decimal"
@@ -54,10 +54,10 @@ export default function EditItemRow({ u, vm }) {
             placeholder="Category fee"
             value={useDraft.upfront_fee}
             onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, upfront_fee: value })); }}
-            className="money-input"
+            className="input-xs"
           />
         </label>
-        <label className="stacked-label">
+        <label className="stack-sm gap-above-sm">
           Refundable escrow ($)
           <input
             inputMode="decimal"
@@ -65,7 +65,7 @@ export default function EditItemRow({ u, vm }) {
             placeholder="None"
             value={useDraft.escrow}
             onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, escrow: value })); }}
-            className="money-input"
+            className="input-xs"
           />
         </label>
       </td>
@@ -76,11 +76,11 @@ export default function EditItemRow({ u, vm }) {
           placeholder="100-32100"
           value={useDraft.gl_account_code || ''}
           onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, gl_account_code: value })); }}
-          className="money-input"
+          className="input-xs"
         />
       </td>
       <td>
-        <div className="attachment-choices">
+        <div className="cluster">
           {[
             ['requires_coi', 'COI'],
             ['requires_plans', 'Plans'],

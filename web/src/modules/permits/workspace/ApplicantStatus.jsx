@@ -38,7 +38,7 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, star
   return (
     <>
       {paymentsEnabled && amountDue && (
-        <div className="status-action">
+        <div className="gap-around">
           <BusyButton
             type="button"
             className="btn sm primary"
@@ -50,7 +50,7 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, star
         </div>
       )}
       {!paymentsEnabled && externalPayUrl && amountDue && (
-        <div className="status-action">
+        <div className="gap-around">
           <a
             className="btn sm primary"
             href={buildPermitPaymentUrl(externalPayUrl, permit)}
@@ -77,7 +77,7 @@ export default function ApplicantStatus({ permit, ...pay }) {
       <PayFee permit={permit} {...pay} />
       {permit.expires_at && <Expiry expiresAt={permit.expires_at} />}
       {permit.review_notes && (
-        <div className="staff-notes">
+        <div className="box-warn box-pad-sm gap-above-sm">
           <strong>Staff Notes:</strong> {permit.review_notes}
         </div>
       )}

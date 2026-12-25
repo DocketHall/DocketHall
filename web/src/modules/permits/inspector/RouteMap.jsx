@@ -101,7 +101,7 @@ export default function RouteMap({ parcels, queue, openInspection }) {
           return (
             <div
               key={ins.id}
-              className="between prm-stop"
+              className="between panel box-pad-sm clickable"
               onClick={() => openInspection(ins)}
             >
               <div>

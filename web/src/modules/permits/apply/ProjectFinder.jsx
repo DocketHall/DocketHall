@@ -57,7 +57,7 @@ export default function ProjectFinder({ catalog, form }) {
       <p className="muted small-text gap-below flush-top">
         Pick a project category or describe what you are building — we will show the permits that fit.
       </p>
-      <div className="prm-choice-grid">
+      <div className="card-grid gap-below">
         {PROJECT_CATEGORIES.map((b) => (
           <button
             key={b.id}

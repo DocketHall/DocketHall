@@ -61,14 +61,14 @@ function ContractorStanding({ check: contractorCheck, isManager }) {
   return (
     <>
       <span
-        className={`permit-contractor-state badge ${contractorCheck.compliant ? 'active' : 'disabled'}`}
+        className={`gap-left badge ${contractorCheck.compliant ? 'active' : 'disabled'}`}
         title={contractorCheck.issues?.join('; ') || 'Compliant'}
       >
         {contractorCheck.compliant ? 'Licensed & Insured' : `Compliance Blocked: ${contractorCheck.issues.join('; ')}`}
       </span>
       {contractorCheck.contractor?.coi_on_file && (
         <a
-          className="badge contractor-link"
+          className="badge info gap-left"
           href={`/api/permits/contractors/${contractorCheck.contractor.id}/coi/download`}
           target="_blank"
           rel="noreferrer"
@@ -104,7 +104,7 @@ export default function ApplicantSummary(props) {
   const { permit } = props;
   return (
     <>
-      <div className="overview-facts">
+      <div className="stack-sm small-text">
         {permit.project_name && <div><strong>Project:</strong> {permit.project_name}</div>}
         <div><strong>Applicant:</strong> {permit.applicant_name} ({permit.applicant_username || '—'})</div>
         <div><strong>Contact:</strong> {permit.applicant_email || '—'} · {permit.applicant_phone || '—'}</div>
@@ -121,9 +121,9 @@ export default function ApplicantSummary(props) {
         {permit.closed_at && <div><strong>Closed:</strong> {formatDate(permit.closed_at)}</div>}
       </div>
       {permit.project_description && (
-        <div className="permit-description">
+        <div className="gap-above-sm">
           <strong>{permit.permit_kind === 'annual_license' ? 'Vessel / Item Details:' : 'Project Description:'}</strong>
-          <p className="muted">{permit.project_description}</p>
+          <p className="muted flush">{permit.project_description}</p>
         </div>
       )}
     </>

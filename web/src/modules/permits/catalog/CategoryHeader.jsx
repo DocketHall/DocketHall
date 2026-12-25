@@ -22,23 +22,23 @@ import CategoryBadges from './CategoryBadges.jsx';
 export default function CategoryHeader({ vm }) {
   const { expanded, setExpanded, permitType, uses, editingCat, setEditingCat, startEditCat, onReload, showToast } = vm;
   return (
-    <div className={`between permit-category-header${expanded ? ' open' : ''}`}>
+    <div className={`between${expanded ? ' gap-below' : ''}`}>
       <div
         role="button"
         tabIndex={0}
         aria-expanded={expanded}
         onClick={() => setExpanded(v => !v)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); } }}
-        className="permit-category-summary"
+        className="field-main clickable"
       >
-        <span aria-hidden="true" className="disclosure-mark">
+        <span aria-hidden="true" className="strong gap-right">
           {expanded ? '▾' : '▸'}
         </span>
         <CategoryBadges permitType={permitType} uses={uses} />
-        <span className="muted permit-category-counts">
+        <span className="muted gap-left">
           {(permitType.required_fields || []).length} required · {(permitType.custom_fields || []).length} custom · {(permitType.workflow_template || []).length} steps
         </span>
-        {permitType.description && <div className="muted permit-category-description">{permitType.description}</div>}
+        {permitType.description && <div className="muted">{permitType.description}</div>}
       </div>
       <div className="actions">
         <button

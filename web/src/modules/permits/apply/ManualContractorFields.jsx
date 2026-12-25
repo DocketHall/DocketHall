@@ -74,7 +74,7 @@ export default function ManualContractorFields({ form, isReq, labels, seqRef, co
         </Field>
       </div>
       {contractorCheck?.matched && !contractorCheck.compliant && (
-        <div role="status" className="prm-status-warn">
+        <div role="status" className="help-text text-warn strong">
           Compliance Warning (must be resolved before permit issuance): {contractorCheck.issues.join('; ')}
         </div>
       )}
