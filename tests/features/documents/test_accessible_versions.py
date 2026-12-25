@@ -655,5 +655,9 @@ def test_many_requests_do_not_fill_the_citys_mailbox(admin_client, anon_client, 
         for _ in range(4):
             assert anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_phone": "555-0100"}).status_code == 200
         assert len(sent) == 2
+        with pool.connection() as conn:
+            conn.execute("UPDATE pdf_remediation_requests SET created_at = now() - interval '2 hours'")
+        assert anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_phone": "555-0100"}).status_code == 200
+        assert len(sent) == 3
     finally:
         set_policy(admin_client, contact_email="")

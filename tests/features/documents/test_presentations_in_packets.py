@@ -143,6 +143,7 @@ def test_a_long_number_format_is_read_quickly_and_ignored():
     assert [number_text("1", "[$" * 127) for _ in range(500)] == ["$1"] * 500
     assert time.process_time() - start < 1
     assert number_text("1200", "[$€-407]#,##0") == "€1,200"
+    assert [number_text("1", f'0.00"{"x" * filler}"') for filler in (249, 250)] == ["1.00", "1"]  # 255 and 256 characters
 
 
 def test_a_long_outer_label_is_not_copied_whole_to_every_point():
@@ -169,3 +170,16 @@ def test_tables_inside_the_cells_of_wide_tables_do_not_multiply(wide_cell):
         inside = f"<w:tbl><w:tr>{cells}</w:tr><w:tr><w:tc/></w:tr></w:tbl>"
     html = render_docx_body_html(office.archive({"word/document.xml": f"<w:document {names}><w:body>{inside}</w:body></w:document>"}))
     assert html.count("deep") == 17  # the parts of the innermost table, however many are around it
+
+
+def test_only_a_table_that_is_too_wide_is_printed_in_parts():
+    from app.modules.agendas.agenda_pdf.office_html import table_html
+
+    def printed(width, **cells):
+        row = [{"html": cells.get(f"c{n}", str(n))} for n in range(width)]
+        return table_html([row, row], 1)
+
+    assert "Columns 2 to" not in printed(7)
+    assert "Columns 2 to 7 of 8" in printed(8)
+    assert "Columns 2 to 7 of 8" in printed(8, c3="<table></table>")  # this cell is not repeated
+    assert "Columns 2 to" not in printed(8, c0="<table></table>")

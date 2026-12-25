@@ -219,6 +219,24 @@ def test_the_memory_is_given_back_after_each_upload(visit, monkeypatch):
     assert client.post("/api/permits/1/documents", files={"file": ("a.pdf", b"x" * (6 * MIB))}).status_code == 429
 
 
+def test_a_form_that_does_not_say_its_size_holds_only_what_has_arrived():
+    guard = body_guard.BodyGuardMiddleware(None)
+    body = body_guard._IncomingBody(guard, {
+        "type": "http", "method": "POST", "path": "/api/permits/1/documents", "client": ("192.0.2.1", 1),
+        "headers": [(b"content-type", b"multipart/form-data; boundary=b")],
+    }, None)
+    body.limit, body.checked_user = 8 * MIB, True
+
+    async def arrive():
+        for size in (2, 3, 5):
+            await body.admit(size * MIB)
+            assert sum(guard._form_memory.values()) == size * MIB
+
+    asyncio.run(arrive())
+    body.release()
+    assert guard._form_memory == {}
+
+
 def test_a_form_too_small_for_a_slot_must_keep_arriving_too(monkeypatch):
     monkeypatch.setattr(body_guard, "LARGE_UPLOAD_BYTES", 64 * MIB)
     monkeypatch.setattr(body_guard, "TRANSFER_GRACE_SECONDS", 0.05)

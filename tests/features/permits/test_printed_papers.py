@@ -326,6 +326,22 @@ def test_a_certificate_issued_with_a_reason_ends_when_an_inspection_fails_later(
     assert applicant_client.get(url).status_code == 400
 
 
+def test_only_a_new_bad_result_of_the_same_permit_ends_a_certificate_issued_with_a_reason(admin_client, applicant_client):
+    def agreed(permit):
+        return sql("SELECT certificate_override_at IS NOT NULL FROM permits WHERE id = %s", permit["id"])[0]
+
+    permit, other = (permit_with_status(admin_client, applicant_client, "issued") for _ in range(2))
+    inspect(admin_client, permit, "failed")
+    for each in (permit, other):
+        ok(admin_client.post(f"/api/permits/{each['id']}/certificate-of-occupancy", json={"reason": "Temporary use agreed"}))
+    visit = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])[0]
+    for change in ({"notes": "Rail is loose"}, {"result": "passed"}):
+        ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json=change))
+        assert agreed(permit), change
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "failed"}))
+    assert (agreed(permit), agreed(other)) == (False, True)
+
+
 def test_what_an_applicant_wrote_is_not_printed_as_an_inspectors_words(admin_client, applicant_client):
     permit = permit_with_status(admin_client, applicant_client, "issued")
     asked = ok(applicant_client.post(f"/api/permits/{permit['id']}/inspections",
