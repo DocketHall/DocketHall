@@ -15,6 +15,12 @@ a city's data here.
 - A work folder outside the repository, under your home folder. Docker on a Mac cannot see files under `/tmp`.
 - For VoiceOver: an Apple silicon Mac with the virtual machine described under [VoiceOver](#4-record-voiceover).
 
+You also need a running Docker daemon, network access for the `postgres` and veraPDF images, and `python3`. An old test
+image is used without a warning, so build it again after a change to the requirements.
+
+Every step covers every kind of PDF: there is no way to do one kind alone, and saving a judge's answers replaces all
+the answers saved for that way of testing.
+
 The commands below are run from the repository's top folder, with:
 
 ```bash
@@ -29,7 +35,7 @@ scripts/make-pdf-samples.sh "$WORK/samples"
 ```
 
 This writes every kind of PDF that DocketHall makes, from made-up data, and checks each one against PDF/UA-1 with the
-version of veraPDF that CI uses. Every line must say `PASS`. A new kind of PDF also needs a line under `kinds` in
+version of veraPDF that CI uses. After the test summary, every line from veraPDF must say `PASS`. A new kind of PDF also needs a line under `kinds` in
 `pdf_criteria.json`.
 
 ## 2. Script checks and their planted faults
@@ -39,7 +45,7 @@ contrast, reading order, headings, table headers, link words, the room around li
 descriptions and form fields. CI runs them on the samples (`tests/features/documents/test_every_kind_of_generated_pdf.py`),
 with planted faults in `tests/features/documents/test_pdf_structure_checks.py`.
 
-The report (step 5) runs them again. First it gives each check a small PDF with one fault in it (`planted_faults` in
+The report (step 6) runs them again, and has no command of its own for this. First it gives each check a small PDF with one fault in it (`planted_faults` in
 `scripts/pdf_a11y_results.py`), and stops if a check misses its fault.
 
 ## 3. The AI judge reads the samples
@@ -70,6 +76,8 @@ itself. Each judge writes `answers.json` in its folder. Then:
 scripts/pdf-in-docker.sh "$WORK" pdf_judge.py score /work/bundle --judge "Claude Opus 5.6" --date "$(date +%F)"
 ```
 
+`score` replaces the whole saved round. When no answer counts, it saves nothing.
+
 **The pass rule.** A judge's answers for a criterion are kept only when it failed every faulty file planted for that
 criterion. Otherwise they are dropped, and the criterion stays "Not tested" for those samples. A good file that a
 judge failed is printed and recorded, but does not drop anything. A sample fails a criterion when its judge said so.
@@ -90,8 +98,10 @@ and a silent voice writes down the words it is sent. Nobody listens.
 1. An Apple silicon Mac with [Tart](https://tart.run). macOS runs at most two virtual machines at once.
 2. `tart clone ghcr.io/cirruslabs/macos-tahoe-base:latest voiceover` (a 27 GB download). That image has System
    Integrity Protection off, which the silent voice needs. Turn it off nowhere else.
-3. Run `e2e/voiceover/run-in-vm.sh` once, as its top comment says. It starts the machine and installs Node,
-   Guidepup, Playwright's browsers (among them Chrome for Testing) and the voice.
+3. Run `e2e/voiceover/run-in-vm.sh specs/00` once. It starts the machine and installs Node, Guidepup, WebKit and the
+   voice. That one test needs no copy of DocketHall.
+4. Install Chrome for Testing in the machine:
+   `tart exec voiceover /bin/zsh -lc 'cd ~/voiceover && npx playwright install chromium'`
 
 If `tart` is not on your PATH, set `TART` to the program, and `TART_HOME` to the folder that holds its machines.
 The saved recording was made with macOS 26.6.2, Safari 26.6.2, Preview 11.0, Node 24.23.0, Guidepup 0.41.1 and
@@ -104,7 +114,8 @@ Chrome for Testing (chromium-1260), with VoiceOver's default settings.
 caffeinate -is e2e/voiceover/pdf/record.sh "$WORK/samples" "$WORK/recording"
 ```
 
-It takes about five hours. Run it again to pick up where it stopped. A second machine can take part of the work:
+The script waits for the machine to start. It copies the samples into `$WORK/recording/samples`, and it stops with
+a list if any file's notes are not complete. It takes about five hours. Run it again to pick up where it stopped. A second machine can take part of the work:
 name it in `VOICEOVER_VM` and give `run-pdf-in-vm.sh` the files. One file, or single keys:
 
 ```bash
@@ -112,7 +123,8 @@ e2e/voiceover/run-pdf-in-vm.sh Preview read+title+lists+tables /tmp/try "$WORK/s
 e2e/voiceover/run-pdf-in-vm.sh Safari 'do:next*3,in,h' /tmp/try "$WORK/samples/memo.pdf"
 ```
 
-Keep the recording and the samples it was made from together: the judge must be shown the very files VoiceOver read.
+Keep the whole recording folder: the judge is shown the very files VoiceOver read, from its `samples/`. Running
+step 1 again does not change them.
 
 ### Known traps
 
@@ -130,11 +142,12 @@ Keep the recording and the samples it was made from together: the judge must be 
 
 ```bash
 python3 scripts/pdf_heard_words.py "$WORK/recording" e2e/voiceover/pdf/heard
-scripts/pdf-in-docker.sh "$WORK" pdf_judge.py bundle-heard /work/samples /work/heard-bundle
+scripts/pdf-in-docker.sh "$WORK" pdf_judge.py bundle-heard /work/recording /work/heard-bundle
 ```
 
 The first command puts what every app said about one sample into one file, without the hints. Those files are kept in
-the repository: they are the evidence. `/work/samples` must be the files that were recorded.
+the repository: they are the evidence. Always run the first command on the same recording as the second. A sample
+that has changed since it was recorded gets no result in step 6, and shows "Not tested".
 
 VoiceOver cannot be made to misread on demand, so the planted faults here are altered copies of real recordings:
 cells without their header names, headings not said as headings, passages out of order, links not said as links, and
@@ -155,7 +168,8 @@ the statement's list of viewer limits in `docs/ACCESSIBILITY_STATEMENT.md` must 
 
 ## 6. Publish the results and update the statement
 
-Commit the code first, so that the results can name its commit. Then:
+To see the results without saving them, run the command below without `--publish`; it writes
+`$WORK/report/PDF_WCAG_RESULTS.md`. To publish, commit the code first, so that the results can name its commit. Then:
 
 ```bash
 scripts/pdf-in-docker.sh "$WORK" generate_a11y_evidence.py --pdf-samples /work/samples --out /work/report --publish
