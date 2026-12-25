@@ -136,59 +136,59 @@ A criterion passes only when every way of testing it was used, for every kind of
 **How well a file is read also depends on the viewer.** VoiceOver was recorded with every sample in Preview, and with the kinds that residents and applicants receive in Safari and Chrome too (Chrome for Testing). A result here is about the file: where one viewer read something wrong that another read right from the same file, it was counted against the viewer. That happened above all in Chrome, which did not say column or row headers with table cells, called lines headings that are not, and missed lists, and in one section of the city code found no headings at all. Preview and Safari name the window after the file, not the document's title, and Safari offers no list of headings or links for a PDF.
 
 <!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->
-Tested on 2026-12-25 (UTC), at commit `d53b783d`, on made-up sample data. No person has checked these PDFs. These results come from scripts alone, with no screen reader or AI model.
+Tested on 2026-12-25 (UTC), at commit `061f421a`, on made-up sample data. No person has checked these PDFs. Scripts checked them, and an AI model, Claude Opus 5.6, judged them from their pages and tags and from what VoiceOver on macOS 26.6.2 (Preview for every sample, and Safari and Chrome for the public ones) said, which was recorded. No person has checked the model's answers.
 
 Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachments that DocketHall turns into PDFs; Resolutions, ordinances, proclamations and memos; The full city code; Single sections of the city code; Permit summaries; Permit receipts and fee statements; Certificates of occupancy; Certificates of compliance; Violation notices; Hearing letters to neighbors; Bill receipts; Utility statements; Inspector permit and fee reports; Assessor permit logs; Building inspection summaries; Delinquent utility tax rolls; Form submissions.
 
 | Level A and AA criteria | Passed | Did not pass | Does not apply | Not tested | Total |
 |---|---|---|---|---|---|
-| WCAG 2.1 | 1 | 0 | 28 | 21 | 50 |
-| WCAG 2.2 additions | 0 | 0 | 4 | 2 | 6 |
+| WCAG 2.1 | 12 | 0 | 28 | 10 | 50 |
+| WCAG 2.2 additions | 1 | 0 | 4 | 1 | 6 |
 
 | Criterion | Level | Result | Notes |
 |---|---|---|---|
-| 1.1.1 Non-text Content | A | Not tested | A script found that each picture a screen reader announces has a description. Still needed: a review by an AI model. |
+| 1.1.1 Non-text Content | A | Passed | A script found that each picture a screen reader announces has a description. An AI model read each sample and found no fault. |
 | 1.2.1 Audio-only and Video-only (Prerecorded) | A | Does not apply | These PDFs have no audio or video. |
 | 1.2.2 Captions (Prerecorded) | A | Does not apply | These PDFs have no audio or video. |
 | 1.2.3 Audio Description or Media Alternative (Prerecorded) | A | Does not apply | These PDFs have no audio or video. |
 | 1.2.4 Captions (Live) | AA | Does not apply | These PDFs have no audio or video. |
 | 1.2.5 Audio Description (Prerecorded) | AA | Does not apply | These PDFs have no audio or video. |
-| 1.3.1 Info and Relationships | A | Not tested | A script found that the tables have marked headings. A script found no skipped heading level. Still needed: a review by an AI model and a test with the VoiceOver screen reader. |
-| 1.3.2 Meaningful Sequence | A | Not tested | A script compared the order a screen reader follows with the order on the page, and found no step backward. Still needed: a review by an AI model and a check by a person. |
-| 1.3.3 Sensory Characteristics | A | Not tested | Still needed: a review by an AI model. |
-| 1.3.4 Orientation | AA | Not tested | Still needed: a check by a person. |
+| 1.3.1 Info and Relationships | A | Passed for Agenda packets, Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, The full city code, Single sections of the city code, Permit summaries, Permit receipts and fee statements, Certificates of occupancy, Certificates of compliance, Violation notices, Hearing letters to neighbors, Bill receipts, Utility statements, Inspector permit and fee reports, Assessor permit logs, Building inspection summaries, Delinquent utility tax rolls, Form submissions; Not tested for Attachments that DocketHall turns into PDFs | Where it is not tested, a sample has changed since it was judged or recorded. |
+| 1.3.2 Meaningful Sequence | A | Passed for Agenda packets, Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, The full city code, Single sections of the city code, Permit summaries, Permit receipts and fee statements, Certificates of occupancy, Certificates of compliance, Violation notices, Hearing letters to neighbors, Bill receipts, Utility statements, Inspector permit and fee reports, Assessor permit logs, Building inspection summaries, Delinquent utility tax rolls, Form submissions; Not tested for Attachments that DocketHall turns into PDFs | Where it is not tested, a sample has changed since it was judged or recorded. |
+| 1.3.3 Sensory Characteristics | A | Passed | An AI model read each sample and found no fault. |
+| 1.3.4 Orientation | AA | Not tested | Still needed: a try in a viewer or on a device that the tests do not have. |
 | 1.3.5 Identify Input Purpose | AA | Does not apply | These PDFs have no form fields or blanks for typing. |
-| 1.4.1 Use of Color | A | Not tested | Still needed: a check by a person. |
+| 1.4.1 Use of Color | A | Passed | An AI model read each sample and found no fault. |
 | 1.4.2 Audio Control | A | Does not apply | These PDFs have no audio or video. |
 | 1.4.3 Contrast (Minimum) | AA | Passed | A script measured the contrast of the text. Words inside pictures were not measured. |
-| 1.4.4 Resize Text | AA | Not tested | Still needed: a check by a person. |
-| 1.4.5 Images of Text | AA | Not tested | Still needed: a review by an AI model. |
-| 1.4.10 Reflow | AA | Not tested | Still needed: a check by a person. |
-| 1.4.11 Non-text Contrast | AA | Not tested | Still needed: a check by a person. |
-| 1.4.12 Text Spacing | AA | Not tested | Still needed: a check by a person. |
+| 1.4.4 Resize Text | AA | Passed | An AI model read each sample and found no fault. |
+| 1.4.5 Images of Text | AA | Passed | An AI model read each sample and found no fault. |
+| 1.4.10 Reflow | AA | Not tested | Still needed: a try in a viewer or on a device that the tests do not have. |
+| 1.4.11 Non-text Contrast | AA | Passed | An AI model read each sample and found no fault. |
+| 1.4.12 Text Spacing | AA | Not tested | Still needed: a try in a viewer or on a device that the tests do not have. |
 | 1.4.13 Content on Hover or Focus | AA | Does not apply | Nothing extra appears in these PDFs when you point at something or move to it with the keyboard. |
-| 2.1.1 Keyboard | A | Not tested | Still needed: a check by a person. |
-| 2.1.2 No Keyboard Trap | A | Not tested | Still needed: a check by a person. |
+| 2.1.1 Keyboard | A | Not tested | Still needed: a try in a viewer or on a device that the tests do not have. |
+| 2.1.2 No Keyboard Trap | A | Not tested | Still needed: a try in a viewer or on a device that the tests do not have. |
 | 2.1.4 Character Key Shortcuts | A | Does not apply | These PDFs have no keyboard shortcuts of their own. |
 | 2.2.1 Timing Adjustable | A | Does not apply | These PDFs have no time limits. |
 | 2.2.2 Pause, Stop, Hide | A | Does not apply | Nothing in these PDFs moves, blinks or updates. |
 | 2.3.1 Three Flashes or Below Threshold | A | Does not apply | Nothing in these PDFs flashes. |
 | 2.4.1 Bypass Blocks | A | Does not apply | This criterion is about finding your way through a set of documents. Each of these PDFs is a single file that is not part of a set. |
-| 2.4.2 Page Titled | A | Not tested | A script found a title on each file. Still needed: a review by an AI model. |
-| 2.4.3 Focus Order | A | Not tested | Still needed: a check by a person. |
-| 2.4.4 Link Purpose (In Context) | A | Not tested | A script found no link that reads as a web address alone or as an unclear word, such as "here". Still needed: a review by an AI model. |
+| 2.4.2 Page Titled | A | Passed | A script found a title on each file. An AI model read each sample and found no fault. |
+| 2.4.3 Focus Order | A | Not tested | Still needed: a try in a viewer or on a device that the tests do not have. |
+| 2.4.4 Link Purpose (In Context) | A | Passed | A script found no link that reads as a web address alone or as an unclear word, such as "here". An AI model read each sample and found no fault. |
 | 2.4.5 Multiple Ways | AA | Does not apply | This criterion is about finding your way through a set of documents. Each of these PDFs is a single file that is not part of a set. |
-| 2.4.6 Headings and Labels | AA | Not tested | Still needed: a review by an AI model. |
-| 2.4.7 Focus Visible | AA | Not tested | Still needed: a check by a person. |
-| 2.4.11 Focus Not Obscured (Minimum) (new in 2.2) | AA | Not tested | Still needed: a check by a person. |
+| 2.4.6 Headings and Labels | AA | Passed | An AI model read each sample and found no fault. |
+| 2.4.7 Focus Visible | AA | Not tested | Still needed: a try in a viewer or on a device that the tests do not have. |
+| 2.4.11 Focus Not Obscured (Minimum) (new in 2.2) | AA | Not tested | Still needed: a try in a viewer or on a device that the tests do not have. |
 | 2.5.1 Pointer Gestures | A | Does not apply | Nothing in these PDFs needs a special finger movement of its own, such as a pinch or a drawn shape. |
 | 2.5.2 Pointer Cancellation | A | Does not apply | Apart from ordinary links, nothing in these PDFs reacts to a click or a tap. |
 | 2.5.3 Label in Name | A | Does not apply | These PDFs have no form fields or blanks for typing. |
 | 2.5.4 Motion Actuation | A | Does not apply | Nothing in these PDFs responds to moving a device. |
 | 2.5.7 Dragging Movements (new in 2.2) | AA | Does not apply | Nothing in these PDFs is dragged. |
-| 2.5.8 Target Size (Minimum) (new in 2.2) | AA | Not tested | Still needed: a check by a person. |
-| 3.1.1 Language of Page | A | Not tested | A script found that each file says which language it is in. Still needed: a check by a person. |
-| 3.1.2 Language of Parts | AA | Not tested | Still needed: a check by a person. |
+| 2.5.8 Target Size (Minimum) (new in 2.2) | AA | Passed | A script found each small link far enough from the others to press. An AI model read each sample and found no fault. |
+| 3.1.1 Language of Page | A | Passed | A script found that each file says which language it is in. An AI model read each sample and found no fault. |
+| 3.1.2 Language of Parts | AA | Passed | An AI model read each sample and found no fault. |
 | 3.2.1 On Focus | A | Does not apply | These PDFs have no form fields or blanks for typing. |
 | 3.2.2 On Input | A | Does not apply | These PDFs have no form fields or blanks for typing. |
 | 3.2.3 Consistent Navigation | AA | Does not apply | This criterion is about finding your way through a set of documents. Each of these PDFs is a single file that is not part of a set. |
@@ -201,7 +201,7 @@ Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachment
 | 3.3.7 Redundant Entry (new in 2.2) | A | Does not apply | These PDFs have no form fields or blanks for typing. |
 | 3.3.8 Accessible Authentication (Minimum) (new in 2.2) | AA | Does not apply | These PDFs ask nobody to sign in. |
 | 4.1.1 Parsing | A | Does not apply | W3C's guide to documents (WCAG2ICT) treats this criterion, about errors in markup code, as always met by PDF files. |
-| 4.1.2 Name, Role, Value | A | Not tested | Still needed: a test with the VoiceOver screen reader. |
+| 4.1.2 Name, Role, Value | A | Passed for Agenda packets, Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, The full city code, Single sections of the city code, Permit summaries, Permit receipts and fee statements, Certificates of occupancy, Certificates of compliance, Violation notices, Hearing letters to neighbors, Bill receipts, Utility statements, Inspector permit and fee reports, Assessor permit logs, Building inspection summaries, Delinquent utility tax rolls, Form submissions; Not tested for Attachments that DocketHall turns into PDFs | Where it is not tested, a sample has changed since it was judged or recorded. |
 | 4.1.3 Status Messages | AA | Does not apply | These PDFs show no status messages. |
 <!-- end of PDF test results -->
 
