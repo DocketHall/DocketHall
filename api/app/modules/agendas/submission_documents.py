@@ -303,7 +303,7 @@ def approve_council_submission_document(
                 "       s.accepted_item_id, s.submitted_by, s.title AS proposal "
                 "FROM council_submission_documents sd "
                 "JOIN council_submissions s ON s.id = sd.submission_id "
-                "WHERE sd.id = %s AND sd.submission_id = %s FOR UPDATE OF sd",
+                "WHERE sd.id = %s AND sd.submission_id = %s FOR UPDATE OF sd",  # harmless: found under this proposal above, and a file never moves
                 (doc_id, sub_id),
             ).fetchone()
             if not locked:

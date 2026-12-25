@@ -459,7 +459,7 @@ def _place_backlog_item(
     """Move or copy a backlog item onto an agenda. `prepared` holds the storage copies a copy needs."""
     item = conn.execute(
         "SELECT title, recurrence, target_date, recurrence_month "
-        "FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
+        "FROM agenda_items WHERE id = %s AND agenda_id IS NULL",  # harmless: the row is asked for again under a lock below
         (item_id,),
     ).fetchone()
     if not item:
