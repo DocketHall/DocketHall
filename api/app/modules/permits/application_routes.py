@@ -20,6 +20,7 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
@@ -30,7 +31,8 @@ from .notices import build_payment_context, notify_permit_staff, resolve_applica
 from .fees import permit_payment_received
 from .contractors import next_contractor_link
 from .workflow import reopen_on_applicant_resubmission
-from .edits import check_changed_details
+from .edits import changed_fields, check_changed_details, describe_form_changes, field_names
+from . import application_queries as queries
 from .custom_fields import clean_custom_data
 from .models import PermitCreateIn, PermitDraftPatchIn
 from .applications import (
@@ -161,13 +163,44 @@ def _write_draft(
     )
 
 
+_DRAFT_AUDIT_FIELDS = (
+    "permit_type_name", "permit_use_name", "fee_amount", "applicant_name", "applicant_email", "applicant_phone",
+    "property_address", "building_name", "suite_name", "parcel_id", "owner_name", "contractor_id",
+    "contractor_name", "contractor_license", "project_description", "estimated_value", "project_name",
+    "accepted_terms",
+)
+
+
+def _prerequisite_id(conn: Conn, permit_id: int) -> int | None:
+    first = queries.first_prerequisite(conn, permit_id)
+    return first["source_permit_id"] if first else None
+
+
+def _audit_staff_draft_edit(
+    conn: Conn, before: dict, after: dict, prerequisite_changed: bool, user: dict
+) -> None:
+    """Record in the audit log which fields staff changed on an application that is not yet back with them."""
+    changes = []
+    fields = changed_fields(before, after, _DRAFT_AUDIT_FIELDS)
+    if prerequisite_changed:
+        fields.append("prerequisite_permit")
+    if fields:
+        changes.append(f"Application Details Updated ({field_names(fields)})")
+    changes += describe_form_changes(before, after)
+    if changes:
+        record_audit(
+            user["username"], "permit.updated", "permits", before["permit_number"],
+            f"{before['permit_number']}: {', '.join(changes)}", conn=conn,
+        )
+
+
 @router.patch("/{permit_id}/draft")
 def update_draft_permit(
     permit_id: int,
     body: PermitDraftPatchIn,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
-    # audit-exempt: draft permit edits logged in permit_activity_log
+    # audit-exempt: an applicant's own edits are logged in permit_activity_log; staff edits call record_audit()
     with pool.connection() as conn, conn.transaction():
         cur = _lock_editable_draft(conn, permit_id, user)
         is_mgr = has_permission(user, "permits.manage")
@@ -175,6 +208,7 @@ def update_draft_permit(
         t_row, u_row = _chosen_type_and_use(conn, body, cur, correcting)
         next_fee = _fee_after_edit(conn, cur, t_row, u_row, correcting)
         check_changed_details(body, cur)
+        prerequisite = _prerequisite_id(conn, permit_id)
         _write_draft(conn, permit_id, body, cur, user, t_row, u_row, next_fee)
         if "prerequisite_permit_id" in body.model_fields_set:
             if correcting:
@@ -182,6 +216,9 @@ def update_draft_permit(
             change_draft_prerequisite(conn, permit_id, body.prerequisite_permit_id, user, is_mgr)
         if correcting:
             record_application_corrections(conn, cur, get_permit_or_404(conn, permit_id), user["username"])
+        if is_mgr:
+            after = get_permit_or_404(conn, permit_id)
+            _audit_staff_draft_edit(conn, cur, after, prerequisite != _prerequisite_id(conn, permit_id), user)
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
 
