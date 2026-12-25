@@ -76,11 +76,11 @@ def test_saving_one_policy_form_keeps_the_other(admin_client, clean_policy):
 
 
 def test_archive_that_cannot_be_restored_is_reported(admin_client, clean_policy, monkeypatch):
-    from app.backup import archive
+    from app.backup import zip_reading
 
     assert admin_client.get("/api/backup/export").status_code == 200
     assert not _policy(admin_client).get("last_backup_warning")
-    monkeypatch.setattr(archive, "MAX_IMPORT_UPLOAD_BYTES", 10)
+    monkeypatch.setattr(zip_reading, "MAX_IMPORT_UPLOAD_BYTES", 10)
     assert admin_client.get("/api/backup/export").status_code == 200
     assert "limit for a restore" in _policy(admin_client)["last_backup_warning"]
 
@@ -98,18 +98,18 @@ def test_offsite_archive_failure_is_recorded(admin_client, clean_policy, monkeyp
 
 
 def test_archives_are_written_next_to_the_stored_files(tmp_path, monkeypatch):
-    from app.backup import archive
+    from app.backup import spool as spool_module
 
     monkeypatch.delenv("BACKUP_SPOOL_DIR", raising=False)
     monkeypatch.setenv("LOCAL_RECORDS_DIR", str(tmp_path))
-    spool = archive._spool_dir()
+    spool = spool_module.spool_dir()
     assert spool == str(tmp_path / ".backup-spool")
     monkeypatch.setenv("BACKUP_SPOOL_DIR", str(tmp_path / "chosen"))
-    assert archive._spool_dir() == str(tmp_path / "chosen")
+    assert spool_module.spool_dir() == str(tmp_path / "chosen")
 
 
 def test_restore_without_users_matches_people_by_username():
-    from app.backup.archive import _map_archived_user_ids
+    from app.backup.restore import _map_archived_user_ids
 
     now = datetime.now(UTC)
     current = [row(id=4, username="Clerk", created_at=now), row(id=9, username="admin", created_at=now)]

@@ -30,6 +30,7 @@ from ...env import settings as env_settings
 from ...dates import parse_optional_date
 from ...civic_time import city_today
 from ...audit import record_audit
+from ...pdf_accessibility.remediate import stored_file_problems
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -734,6 +735,18 @@ async def upload_contractor_document(
     return await _store_contractor_coi_doc(
         contractor_id, file, doc_category.strip() or "Certificate of Insurance", supersede_existing, user
     )
+
+
+@router.get("/contractors/{contractor_id}/documents/{doc_id}/accessibility")
+def check_contractor_document(contractor_id: int, doc_id: int, _: dict = Depends(require_permission("permits.manage"))):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT filename, object_key FROM contractor_documents WHERE id = %s AND contractor_id = %s",
+            (doc_id, contractor_id),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return stored_file_problems(row["object_key"], row["filename"])
 
 
 @router.get("/contractors/{contractor_id}/documents/{doc_id}/download")

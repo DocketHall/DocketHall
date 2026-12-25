@@ -17,6 +17,7 @@
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -55,6 +56,47 @@ _CHECK_LIMIT_DETAIL = (
     "This PDF could not be checked because it is too complex or damaged. "
     "Export it again from the original document and retry."
 )
+
+
+# What each automatic check means to the person holding the file, and how to correct it, by the check's id.
+_PROBLEMS = {
+    "encryption": "It is locked with a password or encryption. Save a copy without it.",
+    "title": "It has no title of its own. Set one in the document properties.",
+    "language": "It does not say which language it is in. Set the document language.",
+    "tagged": "It has no tags, the hidden structure that gives a screen reader the headings, lists and reading order. "
+              "Export it again as a tagged PDF.",
+    "tag_content": "Some of its text or pictures are outside the tags, so a screen reader skips them. Export it again as a tagged PDF.",
+    "text": "One or more pages have no text that can be read. They may be scans. Use the original document instead.",
+    "alt_text": "Some pictures have no useful description. Add alternative text to each one that says what it shows.",
+    "table_headers": "Some tables have no header row. Mark the first row of each table as a header row.",
+    "headings": "It has no headings, or a slide has no title. Use heading styles in a document and a title on each slide.",
+    "forms": "Some form fields have no label. Add a label to each field.",
+    "title_match": "Its title does not match the item you are adding it to. Make sure that it is the right file, and then correct its title.",
+    "read": "It could not be opened. Save it again in the original program.",
+}
+
+
+# The same for a warning that the strict policy treats as a failure, where the words above would be wrong
+_WARNINGS = {"tag_content": "It is too large to check every page. Split it into smaller files."}
+
+
+def problem_in_words(check: dict[str, str]) -> str:
+    """One failed check in plain words, with the page numbers its detail gives."""
+    pages = re.search(r"page\(s\) (\d[\d, -]*)", check["detail"], re.I)
+    text = (_WARNINGS.get(check["id"]) if check["status"] == "warn" else None) or _PROBLEMS.get(check["id"]) or check["detail"]
+    return f"{text} See page {pages.group(1).strip()}." if pages else text
+
+
+def plain_problems(report: dict[str, Any]) -> list[str]:
+    """What failed, in plain words, for staff who are warned and not refused."""
+    return list(dict.fromkeys(problem_in_words(c) for c in report.get("checks", []) if c["status"] == "fail"))
+
+
+def check_any_file(data: bytes, filename: str, expected_title: str = "") -> dict[str, Any]:
+    """A PDF, Word, Excel or PowerPoint file."""
+    if filename.lower().endswith(tuple(OFFICE_EXTENSIONS)):
+        return check_office_compliance(data, filename)
+    return check_pdf_compliance(data, filename, expected_title=expected_title)
 
 
 def _worker_arg(value: str) -> str:
@@ -132,7 +174,12 @@ async def check_uploaded_pdf(
         if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks. Please retry shortly.")
         try:
-            return await run_in_threadpool(check_pdf_compliance, data, file.filename or "uploaded.pdf", expected_title=expected_title)
+            name = file.filename or "uploaded.pdf"
+            if name.lower().endswith(tuple(OFFICE_EXTENSIONS)):
+                report = await run_in_threadpool(check_office_compliance, data, name)
+            else:
+                report = await run_in_threadpool(check_pdf_compliance, data, name, expected_title=expected_title)
+            return {**report, "problems": plain_problems(report)}
         finally:
             _PDF_CHECK_SEMAPHORE.release()
     finally:

@@ -86,7 +86,7 @@ URLOPEN_ALLOWLIST = {
 # Modules allowed to open a request without the SSRF checks, because the host is a fixed vendor.
 VENDOR_HOST_ALLOWLIST = {
     "ai_assistant/providers.py",
-    "integrations.py",
+    "integrations/google_cloud.py",
     "stripe_api.py",
     "sso.py",
     "updates.py",
@@ -317,12 +317,12 @@ def check_vendor_urlopen(source: Source) -> list[str]:
     ]
 
 
-# 6b. Raw storage client outside storage.py
+# 6b. Raw storage client outside storage/
 def check_raw_storage_client(source: Source) -> list[str]:
-    if source.rel == "storage.py":
+    if source.rel.startswith("storage/"):
         return []
     return [
-        f"{source.rel}:{node.lineno}: get_raw_storage_client() outside storage.py; use get_storage_client() (TenantStorage)"
+        f"{source.rel}:{node.lineno}: get_raw_storage_client() outside storage/; use get_storage_client() (TenantStorage)"
         for node in _calls(source.tree)
         if _call_name(node) == "get_raw_storage_client"
     ]
@@ -631,7 +631,7 @@ def check_response_iteration(source: Source) -> list[str]:
     return findings
 
 
-# 20. Raw .put_object() calls outside storage.py, backup/, and explicit non-transactional allowlist
+# 20. Raw .put_object() calls outside storage/, backup/, and explicit non-transactional allowlist
 _PUT_OBJECT_ALLOWLIST = {
     ("modules/agendas/packets.py", "_get_or_render_packet_bytes"),
     ("modules/agendas/packets.py", "get_or_render_minutes_bytes"),
@@ -640,7 +640,7 @@ _PUT_OBJECT_ALLOWLIST = {
 
 
 def check_raw_put_object(source: Source) -> list[str]:
-    if source.rel == "storage.py" or source.rel.startswith("backup/"):
+    if source.rel.startswith(("storage/", "backup/")):
         return []
     return [
         f"{source.rel}:{sub.lineno}: raw .put_object() in {node.name}(); use staged_object() from app.storage"
@@ -680,7 +680,10 @@ def check_demo_mode_dependency(source: Source) -> list[str]:
 # The function a route returns (`return add_notice(...)`, in the same file) counts as part of the route.
 _AUDIT_REQUIRED_FILES = {
     "users.py",
-    "integrations.py",
+    "integrations/google_cloud.py",
+    "integrations/notification_routing.py",
+    "integrations/print_mail.py",
+    "integrations/smtp_settings.py",
     "webhooks.py",
     "updates.py",
     "registry.py",
@@ -690,8 +693,8 @@ _AUDIT_REQUIRED_FILES = {
     "backup/storage_admin.py",
 }
 _AUDIT_ALLOWLIST = {
-    ("integrations.py", "validate_google_cloud_key"),
-    ("integrations.py", "test_email_config"),
+    ("integrations/google_cloud.py", "validate_google_cloud_key"),
+    ("integrations/smtp_settings.py", "test_email_config"),
 }
 _STAFF_AUTH_RE = re.compile(
     r"\b(?:require_admin|require_infra_admin|require_staff|require_ai_user|require_billing_staff|require_utilities_staff|require_pdf_tools|require_document_staff)\b"
@@ -1000,8 +1003,13 @@ _ROW_LOCK_CHECKS = (
     ("payments/bill_checkout.py", "_mark_bill_paid"),
     ("payments/late_fees.py", "apply_late_fees_impl"),
     ("payments/bills.py", "delete_bill"),
-    ("users.py", "update_user"),
+    ("users.py", "_lock_account_to_change"),
     ("users.py", "delete_user"),
+)
+
+# A lock taken by a helper protects nothing unless the change still calls it.
+_ROW_LOCK_CALLERS = (
+    ("users.py", "update_user", "_lock_account_to_change("),
 )
 
 
@@ -1013,6 +1021,10 @@ def check_row_locks() -> list[str]:
             findings.append(f"api/app/{rel_path}: missing {fn_name}(), which must lock rows with FOR UPDATE")
         elif "FOR UPDATE" not in fn_seg:
             findings.append(f"api/app/{rel_path}: {fn_name}() must use row-level FOR UPDATE locking")
+    for rel_path, fn_name, call in _ROW_LOCK_CALLERS:
+        fn_seg = _find_function(_app_source(rel_path), fn_name)
+        if fn_seg is None or call not in fn_seg:
+            findings.append(f"api/app/{rel_path}: {fn_name}() must lock the row by calling {call.rstrip('(')}()")
     return findings
 
 

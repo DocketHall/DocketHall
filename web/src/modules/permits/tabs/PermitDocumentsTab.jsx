@@ -22,6 +22,7 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import DocumentChecklist from '../DocumentChecklist.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
+import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 
 export default function PermitDocumentsTab({ permit, isManager, me = null, onUpdated }) {
@@ -87,6 +88,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
                 {d.is_superseded && <span className="badge disabled">Superseded</span>}{' '}
                 <span>{d.is_superseded ? <s>{d.title}</s> : d.title}</span>{' '}
                 <span className="muted">({formatSize(d.size_bytes)}, by {d.uploaded_by})</span>
+                {isManager && <FileCheckNote url={`/api/permits/${permit.id}/documents/${d.id}/accessibility`} name={d.filename} />}
               </span>
               <div className="actions">
                 <a className="btn sm" aria-label={`View ${d.title} (opens in new tab)`} href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">View<span className="sr-only"> (opens in new tab)</span></a>

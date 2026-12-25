@@ -67,6 +67,7 @@ export default function RequestAccessibleVersionButton({
   const [receipt, setReceipt] = useState('');
   const doneRef = useRef(null);
   const titleId = useId();
+  const replyHintId = useId();
   const [contact, setContact] = useState(null);
 
   // The city's accessibility contact, so that asking never depends on this form alone.
@@ -192,12 +193,12 @@ export default function RequestAccessibleVersionButton({
                 <Field label="Your name (optional)">
                   <input name="requester_name" type="text" autoComplete="name" maxLength={160} value={name} onChange={(e) => setName(e.target.value)} />
                 </Field>
-                <p className="field-hint">Give an email address or a phone number, or both, so that the city can reply.</p>
+                <p className="field-hint" id={replyHintId}>Give an email address or a phone number, or both, so that the city can reply.</p>
                 <Field label="Email">
-                  <input name="requester_email" type="email" autoComplete="email" maxLength={240} value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <input name="requester_email" aria-describedby={replyHintId} type="email" autoComplete="email" maxLength={240} value={email} onChange={(e) => setEmail(e.target.value)} />
                 </Field>
                 <Field label="Phone">
-                  <input name="requester_phone" type="tel" autoComplete="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  <input name="requester_phone" aria-describedby={replyHintId} type="tel" autoComplete="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} />
                 </Field>
                 <Field label="Format or accommodation details (optional)" hint="For example: web page, tagged PDF, large print.">
                   <textarea name="notes" rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />

@@ -102,7 +102,39 @@ def _is_allowed_host(netloc: str) -> bool:
     return False
 
 
-def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:  # noqa: C901, PLR0912
+def _local_base_url(request: Request) -> str:
+    """The address of this computer as the request names it, or "" for any other host."""
+    raw_host = (request.headers.get("host") or "").strip()
+    if "@" in raw_host or "/" in raw_host or "\\" in raw_host:
+        return ""
+    host = raw_host.split(":", 1)[0].strip().lower()
+    allowed_local: tuple[str, ...] = ("localhost", "127.0.0.1")
+    if env_settings.civicdesk_test_pg.strip() == "1":
+        allowed_local = ("localhost", "127.0.0.1", "testserver")
+    return f"http://{raw_host}" if host in allowed_local else ""
+
+
+def _allowed_request_base_url(request: Request) -> str:
+    """The first allowed address among the request's Origin, Referer and Host headers, or ""."""
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if origin.startswith(("http://", "https://")):
+        po = urlparse(origin)
+        if _is_allowed_host(po.netloc):
+            return origin
+    referer = (request.headers.get("referer") or "").strip()
+    if referer.startswith(("http://", "https://")):
+        p = urlparse(referer)
+        if p.scheme and p.netloc and _is_allowed_host(p.netloc):
+            return f"{p.scheme}://{p.netloc}"
+    raw_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
+    proto = raw_proto if raw_proto in ("http", "https") else "http"
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+    if host and _is_allowed_host(host):
+        return f"{proto}://{host}"
+    return ""
+
+
+def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:
     """Resolve the public base URL for links in notification emails."""
 
     if tenancy.is_multi_tenant():
@@ -117,34 +149,9 @@ def get_app_base_url(request: Request | None = None, *, require_configured: bool
     if require_configured:
         # Only trust localhost when APP_BASE_URL is unset so Origin/Host cannot poison reset/SSO links.
         # Allow FastAPI TestClient's synthetic "testserver" host strictly under CIVICDESK_TEST_PG=1.
-        if request is not None:
-            raw_host = (request.headers.get("host") or "").strip()
-            if "@" in raw_host or "/" in raw_host or "\\" in raw_host:
-                return ""
-            host = raw_host.split(":", 1)[0].strip().lower()
-            allowed_local: tuple[str, ...] = ("localhost", "127.0.0.1")
-            if env_settings.civicdesk_test_pg.strip() == "1":
-                allowed_local = ("localhost", "127.0.0.1", "testserver")
-            if host in allowed_local:
-                return f"http://{raw_host}"
-        return ""
-    if request is not None:
-        origin = (request.headers.get("origin") or "").strip().rstrip("/")
-        if origin.startswith(("http://", "https://")):
-            po = urlparse(origin)
-            if _is_allowed_host(po.netloc):
-                return origin
-        referer = (request.headers.get("referer") or "").strip()
-        if referer.startswith(("http://", "https://")):
-            p = urlparse(referer)
-            if p.scheme and p.netloc and _is_allowed_host(p.netloc):
-                return f"{p.scheme}://{p.netloc}"
-        raw_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
-        proto = raw_proto if raw_proto in ("http", "https") else "http"
-        host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
-        if host and _is_allowed_host(host):
-            return f"{proto}://{host}"
-    return "http://localhost:8080"
+        return _local_base_url(request) if request is not None else ""
+    from_request = _allowed_request_base_url(request) if request is not None else ""
+    return from_request or "http://localhost:8080"
 
 
 def _with_link(body: str, link_path: str, request: Request | None) -> str:

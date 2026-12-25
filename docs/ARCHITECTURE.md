@@ -14,7 +14,7 @@ The product is DocketHall. `civicdesk` is its old name and is still used in sett
 | API | `api/app/` | FastAPI, run as one `uvicorn` process |
 | Worker | `api/app/worker.py` | Optional second process from the API's image, for [background work](#background-work) |
 | Database | PostgreSQL | Reached with `psycopg`; there is no ORM |
-| Files | `api/app/storage.py` | S3-compatible storage (SeaweedFS in the stack file) or a local folder |
+| Files | `api/app/storage/` | S3-compatible storage (SeaweedFS in the stack file) or a local folder |
 
 `docker-stack.yml` describes a production install. `docker-compose.demo.yml` describes the public demo.
 
@@ -133,7 +133,7 @@ Some areas of that shared code are split by job; import each name from the modul
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`modules/permits/sold_permits.py`).
 - A file somebody else may later open: `document_privacy.without_private_details` removes the place of a photo and the author of a document, or refuses the file and says what to send instead.
 - PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; both folders open a stored or uploaded PDF only in a separate process with time and memory limits (`separate_process.py` starts `document_worker.py`, or `pdf_accessibility/repair_worker.py`); `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `Files.pdfs`.
-- Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
+- Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations/` is the provider settings screens.
 
 ### When one module uses another
 
@@ -156,7 +156,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
 | Features | One subject each: the modules in `modules/`, and what every city has, such as `payments/`, `docs.py` and `sla.py`. A module never imports another |
 | Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, time zone, logo, colors, alert banner, home page text), the PDF tools, email, the outbox, webhooks, rate limits |
-| Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
+| Core | What everything uses, such as `db.py`, `tenancy.py`, `storage/`, `audit.py` and `money.py` |
 
 `tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. That rule covers Python imports only.
 

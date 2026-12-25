@@ -44,11 +44,11 @@ def test_sign_in_links_have_a_limited_length(anon_client, path, field, most):
 
 
 def test_only_whoever_runs_the_server_can_test_a_google_key(admin_client, monkeypatch):
-    from app import integrations
+    from app.integrations import google_cloud
     from app.auth import sessions as auth_sessions
 
     tested = []
-    monkeypatch.setattr(integrations, "_validate_google_api_key", lambda key: tested.append(key) or (True, "ok"))
+    monkeypatch.setattr(google_cloud, "_validate_google_api_key", lambda key: tested.append(key) or (True, "ok"))
     url, body = "/api/integrations/google-cloud/validate", {"api_key": "key-1"}
     assert clerk("settings.manage").post(url, json=body).status_code == 403
     with monkeypatch.context() as hosted:
@@ -58,7 +58,7 @@ def test_only_whoever_runs_the_server_can_test_a_google_key(admin_client, monkey
         demo.setenv("DEMO_MODE", "true")
         assert admin_client.post(url, json=body).status_code == 403
         with pytest.raises(HTTPException) as refused:  # also without the site-wide demo guard in front
-            integrations.validate_google_cloud_key(integrations.GoogleCloudValidateIn(**body), admin={"username": "admin"})
+            google_cloud.validate_google_cloud_key(google_cloud.GoogleCloudValidateIn(**body), admin={"username": "admin"})
         assert refused.value.status_code == 403
     assert tested == []
     assert admin_client.post(url, json=body).status_code == 200

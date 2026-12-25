@@ -63,8 +63,10 @@ class AuditLogTests(unittest.TestCase):
             self.assertEqual(conn.execute.call_args.args[1], ("admin", given[0], *saved))
 
     def test_integrations_backup_and_subscriptions_emit_audit_events(self):
-        from app import integrations, subscriptions
+        from app import subscriptions
         from app.backup import archive
+        from app.db import pool
+        from app.integrations import google_cloud, print_mail, smtp_settings
 
         class _SimpleConn:
             def __init__(self, row=None):
@@ -84,12 +86,17 @@ class AuditLogTests(unittest.TestCase):
             yield conn
 
         audit_calls = []
-        with patch.object(integrations, "require_not_demo_mode"), patch.object(
-            integrations.pool, "connection", side_effect=lambda: _pool_of(_SimpleConn(None))
-        ), patch.object(integrations, "record_audit", side_effect=lambda *a, **kw: audit_calls.append(a)):
-            integrations.delete_google_cloud_config({"username": "admin"})
-            integrations.delete_email_config({"username": "admin"})
-            integrations.delete_print_mail_config({"username": "admin"})
+        removals = (
+            (google_cloud, google_cloud.delete_google_cloud_config),
+            (smtp_settings, smtp_settings.delete_email_config),
+            (print_mail, print_mail.delete_print_mail_config),
+        )
+        with patch.object(pool, "connection", side_effect=lambda: _pool_of(_SimpleConn(None))):
+            for module, remove in removals:
+                with patch.object(module, "require_not_demo_mode"), patch.object(
+                    module, "record_audit", side_effect=lambda *a, **kw: audit_calls.append(a)
+                ):
+                    remove({"username": "admin"})
         actions = [c[1] for c in audit_calls]
         self.assertEqual(
             actions,

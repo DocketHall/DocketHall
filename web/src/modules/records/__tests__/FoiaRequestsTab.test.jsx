@@ -91,9 +91,29 @@ describe('FoiaRequestsTab', () => {
     fireEvent.change(screen.getByLabelText(/^Upload Packet for /), { target: { files: [file] } });
     expect(await screen.findByRole('link', { name: /^packet\.pdf\s*\(opens in new tab\)$/ }))
       .toHaveAttribute('href', '/api/records/requests/3/fulfillment-file');
-    const [path, opts] = vi.mocked(api).mock.calls[0];
+    const [path, opts] = vi.mocked(api).mock.calls.find(([url]) => url.startsWith('/api/records/'));
     expect(path).toBe('/api/records/requests/3/fulfillment-file');
     expect(opts.body.get('file').name).toBe('packet.pdf');
+  });
+
+  it('shows what is wrong with a response file before it is sent', async () => {
+    vi.mocked(api).mockImplementation(async (url) => (url === '/api/pdf/check'
+      ? { problems: ['It has no tags.'] }
+      : { ...REQUEST, fulfillment_filename: 'packet.pdf' }));
+    render(<><Tab /><ConfirmDialogHost /></>);
+    const file = new File(['%PDF-1.7'], 'packet.pdf', { type: 'application/pdf' });
+    const choose = () => fireEvent.change(screen.getByLabelText(/^Upload Packet for /), { target: { files: [file] } });
+    const sent = () => vi.mocked(api).mock.calls.filter(([url]) => url.startsWith('/api/records/')).length;
+
+    choose();
+    expect(await screen.findByText('packet.pdf: It has no tags.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Go Back' })).not.toBeInTheDocument());
+    expect(sent()).toBe(0);
+
+    choose();
+    fireEvent.click(await screen.findByRole('button', { name: 'Send Anyway' }));
+    await waitFor(() => expect(sent()).toBe(1));
   });
 
   it('deletes only after the question is answered yes', async () => {

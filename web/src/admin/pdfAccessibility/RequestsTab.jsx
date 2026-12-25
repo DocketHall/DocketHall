@@ -20,6 +20,7 @@ import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
+import { formatDateOnly } from '../../core/format.js';
 import { REQUEST_LABELS } from './constants.js';
 import LoadError from '../../core/LoadError.jsx';
 
@@ -31,27 +32,29 @@ function ReplyTo({ r }) {
       {r.requester_name || 'Anonymous'}{r.requester_email ? ` (${r.requester_email})` : ''}
       {r.requester_phone ? ` · Phone: ${r.requester_phone}` : ''}
       {!r.requester_email && !r.requester_phone ? ' · No way to reply' : ''} · Answer within {r.sla_target_days} business days
-      {r.due_at ? ` · Due ${r.due_at.slice(0, 10)}` : ''}
+      {r.due_date ? ` · Due ${formatDateOnly(r.due_date)}` : ''}
     </div>
   );
 }
 
 function RequestActions({ r, updateRequestStatus }) {
+  // Each button says which request it answers, so a list of them can be told apart.
+  const which = <>{' '}<span className="sr-only">request {r.id}</span></>;
   return (
     <>
       {r.status !== 'in_progress' && r.status !== 'fulfilled' && (
         <button type="button" className="btn sm" onClick={() => updateRequestStatus(r, 'in_progress')}>
-          Start
+          Start{which}
         </button>
       )}
       {r.status !== 'fulfilled' && (
         <button type="button" className="btn sm primary" onClick={() => updateRequestStatus(r, 'fulfilled')}>
-          Mark Fulfilled
+          Mark Fulfilled{which}
         </button>
       )}
       {r.status !== 'declined' && r.status !== 'fulfilled' && (
         <button type="button" className="btn sm" onClick={() => updateRequestStatus(r, 'declined')}>
-          Decline
+          Decline{which}
         </button>
       )}
     </>

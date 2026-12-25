@@ -24,7 +24,7 @@ import shutil
 import unittest
 import uuid
 import zipfile
-from datetime import datetime
+from datetime import date, datetime
 from unittest.mock import patch
 
 import pymupdf
@@ -370,6 +370,25 @@ def test_request_emails_confirmation_and_result(admin_client, anon_client, monke
     assert anon_client.post(url, json={"document_title": "Budget", "requester_email": "nope"}).status_code == 400
 
 
+def test_staff_see_the_due_day_of_the_city_not_of_the_database(admin_client, anon_client):
+    res = anon_client.post(
+        "/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_phone": "555-0100"}
+    ).json()
+    assert f"({res['sla_target_days']} business days," in res["message"]
+    listed = admin_client.get("/api/pdf/remediation-requests").json()["items"]
+    row = next(r for r in listed if r["id"] == res["id"])
+    # Due at the end of the day in the city, which is already the next day in UTC.
+    due = date.fromisoformat(row["due_date"])
+    assert f"{due:%A, %B} {due.day}, {due.year}" in res["message"]
+    assert row["due_date"] == res["due_date"]
+    done = admin_client.patch(f"/api/pdf/remediation-requests/{res['id']}", json={"status": "in_progress"}).json()
+    assert done["due_date"] == res["due_date"]
+
+
+def test_compliance_date_starts_as_april_2027(admin_client):
+    assert admin_client.get("/api/pdf/settings").json()["compliance_date"] == "2027-04-26"
+
+
 # ------------------------------------------------------------------ DOC-22
 def test_statement_is_honest_and_replaced_only_when_asked(admin_client, anon_client):
     old = "# Accessibility Statement\n\nThis public portal **fully conforms to WCAG 2.1 Level AA**."
@@ -539,7 +558,10 @@ def test_every_kind_of_stored_pdf_that_the_database_allows_has_its_features_rule
     from app.registry import find_stored_pdf_kind, stored_pdf_kinds
 
     register_builtin_modules()
-    kinds = [kind.source_type for _, kind in stored_pdf_kinds()]
+    # A kind that is only checked has no web version or exemption, so the database never holds it in those tables.
+    kinds = [kind.source_type for _, kind in stored_pdf_kinds() if not kind.check_only]
+    assert [kind.source_type for _, kind in stored_pdf_kinds() if kind.check_only] == [
+        "permit_document", "property_survey", "contractor_document", "complaint_document", "records_response"]
     listed = ",".join(f"'{kind}'" for kind in ("agenda_document", "agenda_packet", "agenda_minutes", "notice", "codification", "record"))
     assert "".join(TABLES.split()).count(f"source_typeIN({listed})") == 2
     assert kinds == ["agenda_document", "agenda_packet", "agenda_minutes", "notice", "codification", "record"]

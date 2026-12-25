@@ -41,6 +41,8 @@ def require_source_permission(user: dict, source_type: str) -> None:
         raise HTTPException(status_code=400, detail="Unsupported PDF source type")
     if not auth_roles.has_permission(user, found[1].permission):
         raise HTTPException(status_code=403, detail=f"Permission '{found[1].permission}' is required for {st} documents")
+    if found[1].check_only:
+        raise HTTPException(status_code=400, detail="This private file is only checked. It cannot be changed or published here.")
 
 
 def mark_companion_stale_if_changed(conn: Conn, source_type: str, source_id: int, new_sha256: str) -> bool:

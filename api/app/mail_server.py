@@ -44,52 +44,45 @@ def get_smtp_config(conn: Conn) -> tuple[str, int, str, str, str] | None:
     return smtp_host, smtp_port, sender, app_pw, smtp_user
 
 
-def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[str, str | None]:  # noqa: C901, PLR0912
+def _checked_smtp_ip(address: str, allow_private: bool) -> str:
+    """The address, refused when mail must not be sent to it. Raises ValueError also for what is not an address."""
+    ip = ipaddress.ip_address(address)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    local = ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified
+    if allow_private:
+        if local:
+            raise ValueError("SMTP host cannot target loopback or link-local IPs")
+    elif local or ip.is_private or ip.is_reserved:
+        raise ValueError("SMTP host cannot target private or internal IP addresses")
+    return str(ip)
 
+
+def _smtp_host_name(raw_host: str) -> tuple[str, str]:
+    """The host as typed, and as it is looked up."""
     host = (raw_host or "").strip()
     if not host:
         host = "smtp.gmail.com"
     if "://" in host or "/" in host or any(c.isspace() for c in host):
         raise ValueError("Invalid SMTP host format")
-    allow_private = env_settings.allow_private_smtp_host
     low = host.lower().strip("[]")
     if low in ("localhost", "localhost.localdomain", "metadata.google.internal") or low.endswith(".localhost"):
         raise ValueError("SMTP host cannot target localhost or metadata hosts")
+    return host, low
 
-    def _check_ip(addr_str: str) -> str:
-        ip = ipaddress.ip_address(addr_str)
-        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-            ip = ip.ipv4_mapped
-        if allow_private:
-            if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-                raise ValueError("SMTP host cannot target loopback or link-local IPs")
-        else:
-            if (
-                ip.is_private
-                or ip.is_loopback
-                or ip.is_link_local
-                or ip.is_multicast
-                or ip.is_reserved
-                or ip.is_unspecified
-            ):
-                raise ValueError("SMTP host cannot target private or internal IP addresses")
-        return str(ip)
 
-    if not allow_private:
-        external_search.validate_public_url(f"https://{host}", resolve_dns=False)
-
+def _is_ip_address(value: str) -> bool:
     try:
-        checked = _check_ip(low)
-        return host, checked
-    except ValueError as exc:
-        if "cannot target" in str(exc):
-            raise
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
 
-    if not resolve_dns:
-        return host, None
 
+def _resolved_smtp_ip(name: str, allow_private: bool) -> str:
+    """The first address of a name, once every address of it has been checked."""
     try:
-        infos = socket.getaddrinfo(low, None, type=socket.SOCK_STREAM)
+        infos = socket.getaddrinfo(name, None, type=socket.SOCK_STREAM)
     except OSError as exc:
         raise ValueError("SMTP host could not be resolved") from exc
     if not infos:
@@ -98,12 +91,24 @@ def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[st
     for info in infos:
         sockaddr = info[4]
         if sockaddr:
-            checked = _check_ip(str(sockaddr[0]))
+            checked = _checked_smtp_ip(str(sockaddr[0]), allow_private)
             if pinned_ip is None:
                 pinned_ip = checked
     if pinned_ip is None:
         raise ValueError("SMTP host could not be resolved")
-    return host, pinned_ip
+    return pinned_ip
+
+
+def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[str, str | None]:
+    host, low = _smtp_host_name(raw_host)
+    allow_private = env_settings.allow_private_smtp_host
+    if not allow_private:
+        external_search.validate_public_url(f"https://{host}", resolve_dns=False)
+    if _is_ip_address(low):
+        return host, _checked_smtp_ip(low, allow_private)
+    if not resolve_dns:
+        return host, None
+    return host, _resolved_smtp_ip(low, allow_private)
 
 
 def validate_smtp_host(raw_host: str, *, resolve_dns: bool = True) -> str:

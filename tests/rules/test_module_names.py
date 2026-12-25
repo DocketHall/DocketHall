@@ -36,7 +36,7 @@ NOT_SHARED = {"modules", *LAYERS["features"].split()} - {"sla"}
 NOT_THE_MODULE = {
     ("ai_assistant/executor.py", "agendas"), ("ai_assistant/executor.py", "complaints"),
     ("ai_assistant/executor.py", "permits"), ("ai_assistant/executor.py", "records"),
-    ("storage.py", "records"), ("positions.py", "communications"),
+    ("storage/paths.py", "records"), ("positions.py", "communications"),
 }
 
 

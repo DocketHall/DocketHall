@@ -104,23 +104,19 @@ def _belongs_to_official(conn: Conn, name: str, user_id: int | None) -> bool:
     return any(_name_key(n) == key for n in names)
 
 
-def comment_display_name(conn: Conn, user: dict, requested: str) -> str:  # noqa: C901
-    """Choose the public name for a signed-in commenter. Raises ValueError with a message for the commenter.
-
-    The comment stays tied to the account; this only decides what the public page shows.
-    """
-    user_id = user.get("id") or None
-    is_staff = user.get("role") in _PRIVILEGED_ROLES
+def _default_display_name(conn: Conn, user: dict, user_id: int | None, is_staff: bool) -> str:
+    """The account's own name, when a comment may carry it."""
     own_name = " ".join(f"{user.get('first_name') or ''} {user.get('last_name') or ''}".split())
-    typed = " ".join(unicodedata.normalize("NFKC", requested or "").split())
-    if not typed:
-        for candidate in (own_name, user.get("username") or ""):
-            name = public_author_name(candidate)
-            if name == ANONYMOUS_NAME:
-                continue
-            if (is_staff or not _claims_office(name)) and not _belongs_to_official(conn, name, user_id):
-                return name[:MAX_PUBLIC_NAME]
-        return ANONYMOUS_NAME
+    for candidate in (own_name, user.get("username") or ""):
+        name = public_author_name(candidate)
+        if name == ANONYMOUS_NAME:
+            continue
+        if (is_staff or not _claims_office(name)) and not _belongs_to_official(conn, name, user_id):
+            return name[:MAX_PUBLIC_NAME]
+    return ANONYMOUS_NAME
+
+
+def _require_name_shape(typed: str) -> None:
     if "@" in typed:
         raise ValueError("Please enter your name, not an email address. This name is shown publicly.")
     if len(typed) > MAX_PUBLIC_NAME:
@@ -131,6 +127,19 @@ def comment_display_name(conn: Conn, user: dict, requested: str) -> str:  # noqa
         or _mixes_alphabets(typed)
     ):
         raise ValueError("Please enter a name using letters, spaces, periods, commas, hyphens and apostrophes only.")
+
+
+def comment_display_name(conn: Conn, user: dict, requested: str) -> str:
+    """Choose the public name for a signed-in commenter. Raises ValueError with a message for the commenter.
+
+    The comment stays tied to the account; this only decides what the public page shows.
+    """
+    user_id = user.get("id") or None
+    is_staff = user.get("role") in _PRIVILEGED_ROLES
+    typed = " ".join(unicodedata.normalize("NFKC", requested or "").split())
+    if not typed:
+        return _default_display_name(conn, user, user_id, is_staff)
+    _require_name_shape(typed)
     if _claims_office(typed) and not is_staff:
         raise ValueError("Please enter your own name without an official title or city department.")
     if is_staff and typed == user.get("username"):
