@@ -16,7 +16,7 @@ The person who applied, signed in.
 
 ## Before you start
 
-A fee must have been set on your permit.
+A fee must have been set on your permit. You can still pay a balance on a closed, denied, withdrawn or expired permit. Paying does not reopen it. A balance on a revoked or cancelled permit is not paid online: contact City Hall.
 
 ## Steps
 

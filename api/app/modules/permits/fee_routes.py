@@ -47,27 +47,26 @@ _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
 
 
-# Money already owed or taken is still settled on these: a revoked purchase is refunded, for one. The ledger
-# of any other finished permit takes nothing.
-_SETTLEABLE_PERMIT_STATUSES = ("revoked", "cancelled")
-_SETTLING_ENTRY_TYPES = ("payment", "refund", "waiver", "escrow_refund")
+# A finished permit takes no new charges. Money received and returned is still recorded on it. Fees can also
+# be waived on a revoked or cancelled one, but on no other.
+_WAIVABLE_PERMIT_STATUSES = ("revoked", "cancelled")
+_MONEY_ENTRY_TYPES = ("payment", "refund", "escrow_refund")
 
 
-def _lock_mutable_permit(conn: Conn, permit_id: int, *, settles: bool = False) -> None:
-    """Lock the permit, and refuse when its ledger may not change. `settles` marks a change that adds no charge."""
+def _lock_mutable_permit(conn: Conn, permit_id: int, change: str = "charge") -> None:
+    """Lock the permit, and refuse when its ledger may not take `change`: "money", "waiver" or "charge"."""
     row = conn.execute("SELECT status FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Permit not found")
     status = (row["status"] or "").strip().lower()
-    if status not in FINISHED_PERMIT_STATUSES:
+    if status not in FINISHED_PERMIT_STATUSES or change == "money":
         return
-    if status not in _SETTLEABLE_PERMIT_STATUSES:
-        raise HTTPException(status_code=409, detail=f"Cannot modify fee ledger on a {status} permit")
-    if not settles:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Cannot add or change charges on a {status} permit. Payments, refunds and waivers can still be recorded.",
-        )
+    waivable = status in _WAIVABLE_PERMIT_STATUSES
+    if change == "waiver" and waivable:
+        return
+    refused = "waive fees" if change == "waiver" else "add or change charges"
+    recordable = "Payments, refunds and waivers" if waivable else "Payments and refunds"
+    raise HTTPException(status_code=409, detail=f"Cannot {refused} on a {status} permit. {recordable} can still be recorded.")
 
 
 def _require_mutable_fee_entry(entry_type: str, payment_method: str, *, action: str) -> None:
@@ -196,7 +195,8 @@ def record_fee_entry(
     etype, desc, cents = entry.entry_type, entry.description, entry.cents
     paid_fee = etype == "fee" and entry.status == "paid"
     with pool.connection() as conn, conn.transaction():
-        _lock_mutable_permit(conn, permit_id, settles=etype in _SETTLING_ENTRY_TYPES)
+        change = "waiver" if etype == "waiver" else ("money" if etype in _MONEY_ENTRY_TYPES else "charge")
+        _lock_mutable_permit(conn, permit_id, change)
         if etype != "fee":
             ensure_quoted_fee_entry(conn, permit_id, user["username"])
         if etype == "refund":
@@ -249,8 +249,9 @@ def update_fee_entry(
         raise HTTPException(status_code=400, detail="Amount must be greater than zero")
     # Marking a fee paid or waived settles it. A new amount, description or category, or "unpaid", charges anew.
     settles = body.amount_dollars is None and body.description is None and new_cat is None and new_status != "unpaid"
+    change = "charge" if not settles else ("waiver" if new_status == "waived" else "money")
     with pool.connection() as conn, conn.transaction():
-        _lock_mutable_permit(conn, permit_id, settles=settles)
+        _lock_mutable_permit(conn, permit_id, change)
         existing = conn.execute(
             "SELECT entry_type, status, payment_method FROM permit_fee_entries WHERE id = %s AND permit_id = %s FOR UPDATE",
             (entry_id, permit_id),

@@ -24,6 +24,7 @@ from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceRepo
 from ...money import parse_fee_cents
 from ...notification_items import Bell, table_exists
 from ...rows import Conn, returned_row
+from .fees import compute_permit_ledger_cents
 from .loading import link_counter_applications
 from .notifications import (
     as_built_items,
@@ -32,7 +33,7 @@ from .notifications import (
     routed_step_items,
     submitted_permit_items,
 )
-from .schema import FINISHED_PERMIT_STATUSES
+from .schema import FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 
 
 def search(conn: Conn, like: str) -> list[dict]:
@@ -174,6 +175,21 @@ def action_items(bell: Bell) -> list[dict]:
     return items
 
 
+def _fee_balances(conn: Conn, permit_ids: list[int]) -> dict[int, dict[str, int]]:
+    """What each permit's ledger charges and still owes, as a part payment leaves ``fee_amount`` whole."""
+    entries: dict[int, list] = {permit_id: [] for permit_id in permit_ids}
+    for row in conn.execute(
+        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = ANY(%s)",
+        (permit_ids,),
+    ).fetchall():
+        entries[row["permit_id"]].append(row)
+    balances = {}
+    for permit_id, rows in entries.items():
+        summary = compute_permit_ledger_cents(rows)
+        balances[permit_id] = {key: summary[key] for key in ("fees_assessed_cents", "balance_due_cents")}
+    return balances
+
+
 def account_permits(page: AccountPage) -> list[dict]:
     """The person's own permit applications."""
     p_rows = page.conn.execute(
@@ -182,6 +198,7 @@ def account_permits(page: AccountPage) -> list[dict]:
         "FROM permits WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
         (page.user["id"], page.limit, page.offset),
     ).fetchall()
+    balances = _fee_balances(page.conn, [r["id"] for r in p_rows])
     return [
         {
             "id": r["id"],
@@ -192,6 +209,7 @@ def account_permits(page: AccountPage) -> list[dict]:
             "status": r["status"],
             "fee_amount": r["fee_amount"] or "",
             "payment_status": r["payment_status"] or "unpaid",
+            "fee_summary": balances[r["id"]],
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
             "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         }
@@ -232,7 +250,7 @@ def permit_totals(permits: list[dict]) -> dict[str, int]:
         "unpaid_items": sum(
             1 for p in permits
             if p["payment_status"] == "unpaid"
-            and p["status"] not in FINISHED_PERMIT_STATUSES
+            and p["status"] not in UNPAYABLE_PERMIT_STATUSES
             and parse_fee_cents(p["fee_amount"]) > 0
         ),
     }

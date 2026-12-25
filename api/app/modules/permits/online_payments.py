@@ -25,10 +25,7 @@ from ...registry import is_module_enabled
 from ...rows import Conn
 from . import status_changes
 from .fees import compute_permit_ledger_cents
-from .schema import FINISHED_PERMIT_STATUSES
-
-# Nothing is paid online on a draft or a finished permit.
-_NOT_PAYABLE_STATUSES = ["draft", *FINISHED_PERMIT_STATUSES]
+from .schema import UNPAYABLE_PERMIT_STATUSES
 
 
 def permit_balance_cents(conn: Conn, permit_id: int, fallback_fee_amount: str) -> int:
@@ -53,7 +50,7 @@ def _record_full_permit_payment(
         "WHERE id = %s AND payment_status = 'unpaid' "
         "AND status <> ALL(%s) "
         "RETURNING permit_number",
-        (item_id, _NOT_PAYABLE_STATUSES),
+        (item_id, list(UNPAYABLE_PERMIT_STATUSES)),
     ).fetchone()
     if not row:
         return False
@@ -94,7 +91,7 @@ def _record_partial_permit_payment(
         "WHERE id = %s AND payment_status = 'unpaid' "
         "AND status <> ALL(%s) "
         "RETURNING permit_number",
-        (item_id, _NOT_PAYABLE_STATUSES),
+        (item_id, list(UNPAYABLE_PERMIT_STATUSES)),
     ).fetchone()
     if not row:
         return False
@@ -126,7 +123,7 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
         "WHERE id = %s AND payment_status = 'unpaid' "
         "AND status <> ALL(%s) "
         "FOR UPDATE",
-        (item_id, _NOT_PAYABLE_STATUSES),
+        (item_id, list(UNPAYABLE_PERMIT_STATUSES)),
     ).fetchone()
     if not prev:
         return None
@@ -154,7 +151,7 @@ def _refuse_unpayable_permit(payment_status: str, status: str | None) -> None:
         raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{payment_status}'")
     if (status or "").strip().lower() == "draft":
         raise HTTPException(status_code=400, detail="Submit this permit application before paying its fee")
-    if (status or "").strip().lower() in FINISHED_PERMIT_STATUSES:
+    if (status or "").strip().lower() in UNPAYABLE_PERMIT_STATUSES:
         raise HTTPException(status_code=400, detail=f"Cannot pay a {status} permit")
 
 

@@ -29,6 +29,9 @@ STORED_PAYMENT_STATUSES = (*PAYMENT_STATUSES, "refunded")
 # A permit with one of these is over: it is not open work, and the applicant cannot add to it. Staff still can
 # where records or money call for it. The web app keeps the same list in statuses.ts.
 FINISHED_PERMIT_STATUSES = ("denied", "closed", "revoked", "withdrawn", "expired", "cancelled")
+# Nothing is paid online on these: a draft is not sent in, and a revoked or cancelled permit, such as a
+# cancelled purchase, is settled with the city.
+UNPAYABLE_PERMIT_STATUSES = ("draft", "revoked", "cancelled")
 # Nor does one with these wait for a decision.
 DECIDED_PERMIT_STATUSES = ("approved", "issued", *FINISHED_PERMIT_STATUSES)
 PERMIT_KINDS = ("construction", "annual_license")

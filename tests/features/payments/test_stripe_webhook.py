@@ -139,13 +139,22 @@ def test_a_utility_payment_lowers_the_account_balance(admin_client, anon_client)
     assert float(sql("SELECT previous_balance FROM utility_accounts WHERE id = %s", account["id"])[0]) == 30.0
 
 
-@pytest.mark.parametrize("status", ["draft", "denied", "withdrawn", "expired", "cancelled", "revoked", "closed"])
+@pytest.mark.parametrize("status", ["draft", "cancelled", "revoked"])
 def test_money_for_a_permit_that_cannot_be_paid_is_held(admin_client, applicant_client, anon_client, status):
     permit = make_permit(admin_client, applicant_client)
     sql("UPDATE permits SET status = %s WHERE id = %s", status, permit["id"])
     session = pay(anon_client, "permit", permit["id"], 10000)
     assert [p["amount_cents"] for p in held(admin_client, session)] == [10000]
     assert sql("SELECT payment_status FROM permits WHERE id = %s", permit["id"])[0] == "unpaid"
+
+
+@pytest.mark.parametrize("status", ["denied", "withdrawn", "expired", "closed"])
+def test_a_late_card_payment_is_credited_without_reopening_the_permit(admin_client, applicant_client, anon_client, status):
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET status = %s WHERE id = %s", status, permit["id"])
+    session = pay(anon_client, "permit", permit["id"], 10000)
+    assert held(admin_client, session) == []
+    assert tuple(sql("SELECT status, payment_status FROM permits WHERE id = %s", permit["id"])) == (status, "paid")
 
 
 def test_part_payment_leaves_a_permit_owing_the_rest(admin_client, applicant_client, anon_client):

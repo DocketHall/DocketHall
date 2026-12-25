@@ -13,13 +13,14 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""A finished permit is not open work, and only money already owed or taken still moves on a revoked one."""
+"""A finished permit is not open work and takes no new charges, but money owed or taken is still recorded."""
 
 import pytest
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import make_expiring_license, set_status, sign_up
 
 FINISHED = ["denied", "closed", "revoked", "withdrawn", "expired", "cancelled"]
+UNWAIVABLE = ["denied", "closed", "withdrawn", "expired"]
 
 
 def entry(client, permit, kind, dollars):
@@ -47,6 +48,35 @@ def test_a_revoked_permit_takes_money_but_no_new_charges(admin_client, applicant
     ok(entry(admin_client, permit, "refund", 20), 201)
     ok(entry(admin_client, permit, "waiver", 5), 201)
     ok(admin_client.patch(fee_url, json={"status": "waived"}))
+
+
+@pytest.mark.parametrize("status", UNWAIVABLE)
+def test_a_late_payment_is_recorded_without_reopening_the_permit(admin_client, applicant_client, status):
+    permit = make_permit(admin_client, applicant_client)
+    fee = ok(entry(admin_client, permit, "fee", 10), 201)["fee_entries"][-1]
+    ok(entry(admin_client, permit, "escrow_deposit", 30), 201)
+    set_status(permit, status)
+    url = f"/api/permits/{permit['id']}"
+    fee_url = f"{url}/fees/{fee['id']}"
+    for res in (
+        entry(admin_client, permit, "fee", 10),
+        entry(admin_client, permit, "escrow_deposit", 10),
+        entry(admin_client, permit, "waiver", 5),
+        admin_client.patch(fee_url, json={"status": "waived"}),
+        admin_client.patch(fee_url, json={"amount_dollars": 5}),
+        admin_client.delete(fee_url),
+    ):
+        assert res.status_code == 409 and status in res.json()["detail"], res.text
+
+    part = ok(entry(admin_client, permit, "payment", 4), 201)
+    mine = ok(applicant_client.get("/api/my-account/summary"))["permits"][0]
+    assert mine["fee_summary"]["balance_due_cents"] == part["fee_summary"]["balance_due_cents"] > 0
+    ok(admin_client.patch(fee_url, json={"status": "paid"}))
+    ok(entry(admin_client, permit, "escrow_refund", 30), 201)
+    after = ok(entry(admin_client, permit, "refund", 2), 201)
+    assert (after["status"], after["fee_summary"]["escrow_held_cents"]) == (status, 0)
+    receipt = applicant_client.get(f"{url}/receipt")
+    assert receipt.status_code == 200 and "Payment Receipt" in receipt.headers["content-disposition"]
 
 
 @pytest.mark.parametrize("status", ["approved", *FINISHED])

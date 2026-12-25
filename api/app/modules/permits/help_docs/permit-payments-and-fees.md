@@ -16,7 +16,7 @@ Staff with the **Review Permits & Manage Permit Catalog** permission.
 
 ## Before you start
 
-Have the amount and the check or receipt number. The permit must not be closed, denied, withdrawn or expired. A revoked or cancelled permit takes payments, refunds, waivers and escrow releases, but no new charges. The ledger records money; it does not move it.
+Have the amount and the check or receipt number. A closed, denied, withdrawn or expired permit takes payments, refunds and escrow releases, but no new charges and no waivers. A revoked or cancelled permit also takes waivers. Recording money does not change a permit's status. The ledger records money; it does not move it.
 
 ## Steps
 
@@ -38,7 +38,7 @@ Have the amount and the check or receipt number. The permit must not be closed, 
 - Staff who follow permit activity are told.
 - A payment can issue a fixed-fee permit automatically. See [Set up permit types](set-up-permit-types.md).
 - Issuance stays blocked while escrow is due.
-- Where online card payment is set up, the applicant can pay from the permit and the payment is recorded for you.
+- Where online card payment is set up, the applicant can pay from the permit and the payment is recorded for you. This includes a closed, denied, withdrawn or expired permit with a balance, but not a revoked or cancelled one.
 
 ## How to undo it
 
@@ -47,8 +47,8 @@ Unpaid fees, waivers and escrow lines can be taken out with **Remove**. A paymen
 ## If something goes wrong
 
 - "Refund is more than the $… received": enter no more than was paid.
-- "Cannot modify fee ledger on a closed permit" (or denied, withdrawn or expired): the ledger is locked in those statuses.
-- "Cannot add or change charges on a revoked permit" (or cancelled): record the money as a payment, refund or waiver. A fee line cannot be added, adjusted or removed.
+- "Cannot add or change charges on a closed permit" (or another finished status): record the money as a payment or refund, or select **Escrow Refund / Release**. A fee line cannot be added, adjusted or removed.
+- "Cannot waive fees on a closed permit" (or denied, withdrawn or expired): a fee on it cannot be forgiven.
 - "Cannot modify a paid payment ledger entry. Record a refund to correct it.": use a refund line.
 - The app does not stop an escrow release larger than the deposit held. Check **Escrow Held** first.
 

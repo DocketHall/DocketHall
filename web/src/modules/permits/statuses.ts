@@ -17,10 +17,13 @@
 
 import type { PermitStatus } from './detailTypes.js';
 
-// The server's FINISHED_PERMIT_STATUSES and DECIDED_PERMIT_STATUSES, in modules/permits/schema.py.
+// The server's FINISHED_PERMIT_STATUSES, DECIDED_PERMIT_STATUSES and UNPAYABLE_PERMIT_STATUSES, in modules/permits/schema.py.
 
-/** A permit with one of these is over: it is not open work, and the applicant has nothing to pay online. */
+/** A permit with one of these is over: it is not open work. */
 export const FINISHED_STATUSES: string[] = ['denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled'] satisfies PermitStatus[];
 
 /** Nor does one with these wait for a decision. */
 export const DECIDED_STATUSES: string[] = ['approved', 'issued', ...FINISHED_STATUSES];
+
+/** Checkout refuses these. Another finished permit can still pay what it owes. */
+export const UNPAYABLE_STATUSES: string[] = ['draft', 'revoked', 'cancelled'] satisfies PermitStatus[];
