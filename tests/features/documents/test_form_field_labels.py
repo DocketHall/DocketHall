@@ -38,6 +38,8 @@ def _forms_result(make) -> str:
                  id="one labeled field drawn twice"),
     pytest.param(lambda w: _field(w, name="choice", kids=[_field(w), _field(w)]), "fail",
                  id="one unlabeled field drawn twice"),
+    pytest.param(lambda w: _field(w, name="group", kids=[_field(w, name=f"f{n}", label="Box") for n in range(5000)]),
+                 "warn", id="more fields than are checked"),
 ])
 def test_form_fields_in_groups_are_checked(make, expected):
     assert _forms_result(make) == expected
