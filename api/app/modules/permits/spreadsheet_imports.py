@@ -35,7 +35,7 @@ from . import queries
 from .models import (
     CONTRACTOR_STATUSES,
 )
-from .schema import PERMIT_STATUSES
+from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES
 from .workflow import seed_permit_workflow_steps
 
 _PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -279,6 +279,21 @@ def _add_review_steps(conn: Conn, number: str, status: str, kind: str) -> None:
         seed_permit_workflow_steps(conn, permit_id, None, kind, waits_for_applicant=status == "needs_info")
 
 
+def _permit_choices(r: dict[str, str]) -> list[str]:
+    """The status, payment status and kind of a past permit. A blank cell has a default; any other unknown word is refused."""
+    chosen = []
+    for column, blank, allowed in (
+        ("status", "closed", STORED_PERMIT_STATUSES),
+        ("payment_status", "paid", STORED_PAYMENT_STATUSES),
+        ("permit_kind", "construction", PERMIT_KINDS),
+    ):
+        value = (r.get(column) or blank).lower()
+        if value not in allowed:
+            raise ValueError(f"invalid {column} '{value}', expected one of: {', '.join(allowed)}")
+        chosen.append(value)
+    return chosen
+
+
 @router.post("/import-csv")
 def import_historical_permits_csv(
     file: UploadFile = File(...),
@@ -311,21 +326,14 @@ def import_historical_permits_csv(
                 skipped += 1
                 errors.append(f"Row {idx}: duplicate permit_number '{pnum}'")
                 continue
-            st = (r.get("status") or "closed").strip().lower()
-            if st not in PERMIT_STATUSES:
-                st = "closed"
-            pay_st = (r.get("payment_status") or "paid").strip().lower()
-            if pay_st not in ("unpaid", "paid", "waived"):
-                pay_st = "unpaid"
             try:
+                st, pay_st, pkind = _permit_choices(r)
                 clean_app_email = validate_optional_email(r.get("applicant_email", ""))
             except ValueError as exc:
                 skipped += 1
                 errors.append(f"Row {idx}: {exc}")
                 continue
-            pkind = (r.get("permit_kind") or "construction").strip().lower()
-            if pkind not in ("construction", "annual_license"):
-                pkind = "construction"
+            # A revoked, expired or other old permit keeps no issue date: the file does not say when it was issued.
             issued_clause = sql.SQL("now()") if st in ("issued", "closed") else sql.SQL("NULL")
             conn.execute(
                 sql.SQL(

@@ -133,6 +133,46 @@ def test_the_contractor_template_imports_an_insured_contractor(admin_client):
     assert _insured_until("BC-10421") == "2027-06-30"
 
 
+def _import_permits(admin, *rows):
+    text = "\n".join(["permit_number,applicant_name,status,payment_status,permit_kind", *rows])
+    return ok(admin.post("/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
+
+
+def _old_permit(number):
+    row = sql("SELECT status, payment_status, permit_kind, issued_at IS NOT NULL FROM permits WHERE permit_number = %s", number)
+    return tuple(row) if row else None
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed",
+     "revoked", "withdrawn", "expired", "cancelled"],
+)
+def test_a_past_permit_keeps_the_status_in_the_spreadsheet(admin_client, status):
+    assert _import_permits(admin_client, f"OLD-1,Pat,{status.upper()},refunded,annual_license")["imported"] == 1
+    # Only an issued or closed permit is given an issue date.
+    assert _old_permit("OLD-1") == (status, "refunded", "annual_license", status in ("issued", "closed"))
+
+
+def test_blank_cells_in_a_past_permit_have_defaults(admin_client):
+    assert _import_permits(admin_client, "OLD-1,Pat,,,")["imported"] == 1
+    assert _old_permit("OLD-1") == ("closed", "paid", "construction", True)
+
+
+def test_an_unknown_word_in_a_past_permit_is_reported_and_the_row_left_out(admin_client):
+    answer = _import_permits(
+        admin_client, "OLD-1,Pat,revokd,,", "OLD-2,Pat,,part paid,", "OLD-3,Pat,,,license", "OLD-4,Pat,denied,waived,",
+    )
+    assert (answer["imported"], answer["skipped"]) == (1, 3)
+    assert [e.split(",")[0] for e in answer["errors"]] == [
+        "Row 2: invalid status 'revokd'",
+        "Row 3: invalid payment_status 'part paid'",
+        "Row 4: invalid permit_kind 'license'",
+    ]
+    assert [_old_permit(f"OLD-{n}") for n in (1, 2, 3)] == [None] * 3
+    assert _old_permit("OLD-4") == ("denied", "waived", "construction", False)
+
+
 def test_an_import_does_not_run_in_the_demo(admin_client, monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "true")
     assert [_import(admin_client, path, "").status_code for path in IMPORTS] == [403] * 3
