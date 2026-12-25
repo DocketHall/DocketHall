@@ -51,6 +51,7 @@ A batch cannot be undone as a whole. An unpaid bill with no payments can be dele
 - "Calculated total due cannot be negative": check the payments, adjustments and balance.
 - "No rates are entered for accounts outside the city": [enter them](set-utility-rates.md), then upload those rows again.
 - "Print & Mail is not configured": ask an administrator to set it up.
+- Each statement says how to get another format, once the city has set an accessibility contact in [**PDF Accessibility**](/app/pdf-accessibility).
 - The statements PDF holds at most 200 statements. For a larger batch, split your CSV into files of 200 rows or fewer.
 
 ## Related

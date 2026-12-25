@@ -33,6 +33,7 @@ from .bills import (
 )
 from ..pdf.letterhead import letterhead_html
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
+from ..pdf_accessibility.status import other_format_html
 
 router = APIRouter()
 
@@ -53,7 +54,7 @@ def _statement_mark(bill: dict) -> str:
     return f"{name}, account {account}" if account else name
 
 
-def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> str:
+def _utility_statement_section_html(bill: dict, *, page_break: bool = False, other_format: str = "") -> str:
     """Build semantic accessible HTML for one utility billing statement page."""
 
     meta = bill.get("statement_meta") or {}
@@ -143,7 +144,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
         f"{meters_html}"
         "<h2>Current Charges</h2>"
         f"{data_table_html(['Charge Description', 'Amount'], c_rows)}"
-        f"{after_due}{promo}"
+        f"{after_due}{promo}{other_format}"
         '<div class="stub">'
         '<h2 style="border:none;font-size:10.5pt;color:#0f172a;">Payment Remittance Stub — Return This Portion With Payment</h2>'
         f"{payable}"
@@ -163,16 +164,16 @@ _STATEMENT_CSS = (
 )
 
 
-def render_utility_statement_pdf(bill: dict) -> bytes:
+def render_utility_statement_pdf(bill: dict, other_format: str = "") -> bytes:
     """Render a single-page tagged PDF/UA utility statement."""
-    return render_utility_batch_pdf([bill])
+    return render_utility_batch_pdf([bill], other_format)
 
 
-def render_utility_batch_pdf(bills: list[dict]) -> bytes:
+def render_utility_batch_pdf(bills: list[dict], other_format: str = "") -> bytes:
     """Render a combined multi-page tagged PDF/UA containing one utility statement per page."""
 
     body = "".join(
-        _utility_statement_section_html(bill, page_break=(idx > 0))
+        _utility_statement_section_html(bill, page_break=(idx > 0), other_format=other_format)
         for idx, bill in enumerate(bills)
     )
     return render_pdf_ua(_statements_title(bills), body, margin="0.5in", extra_css=_STATEMENT_CSS)
@@ -203,10 +204,10 @@ def _statements_title(bills: list[dict]) -> str:
     return ", ".join(part for part in parts if part)
 
 
-def render_bill_pdf(bill: dict, letterhead: str = "") -> bytes:
+def render_bill_pdf(bill: dict, letterhead: str = "", other_format: str = "") -> bytes:
     # Citations and fees also keep bookkeeping values in statement_meta.
     if bill.get("statement_meta") and bill.get("bill_type") == "utility":
-        return render_utility_statement_pdf(bill)
+        return render_utility_statement_pdf(bill, other_format)
 
     details = [
         ("Reference #", bill["reference_number"]),
@@ -249,7 +250,8 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
         require_bill_type_permission(user, r["bill_type"])
         bill = row_to_bill(r, include_private=True)
         letterhead = letterhead_html(conn)
-    pdf = render_bill_pdf(bill, letterhead)
+        other_format = other_format_html(conn)
+    pdf = render_bill_pdf(bill, letterhead, other_format)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,
@@ -267,10 +269,11 @@ def download_public_bill_pdf(reference_number: str, request: Request, verify: st
     with pool.connection() as conn:
         row = load_verified_public_bill(conn, reference_number, verify, request)
         letterhead = letterhead_html(conn)
+        other_format = other_format_html(conn)
     if not may_open_online(current_user(request), row, public_bill_types()):
         raise HTTPException(status_code=404, detail="Bill not found")
     bill = row_to_bill(row, include_private=False)
-    pdf = render_bill_pdf(bill, letterhead)
+    pdf = render_bill_pdf(bill, letterhead, other_format)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,

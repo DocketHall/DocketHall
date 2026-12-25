@@ -287,7 +287,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
                         <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf${proofQuery(b)}`} target="_blank" rel="noreferrer">
                           PDF
                         <span className="sr-only"> (opens in new tab)</span></a>
-                        <RequestAccessibleVersionButton me={me} documentTitle={`Receipt for bill ${b.reference_number}`} documentUrl={`/api/payments/bills/${b.id}/receipt.pdf`} />
+                        <RequestAccessibleVersionButton me={me} documentTitle={`Receipt for bill ${b.reference_number}`} documentUrl={`/pay?ref=${encodeURIComponent(b.reference_number)}`} />
                         {OPEN_BILL_STATUSES.includes(b.payment_status) && (
                           <>
                             {paymentsEnabled ? (

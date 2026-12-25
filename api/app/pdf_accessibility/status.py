@@ -20,6 +20,7 @@ from typing import Any
 from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
 from ..auth import roles as auth_roles
+from ..pdf.ua import esc
 from ..registry import find_stored_pdf_kind, get_all_registered_modules, stored_pdf_kinds
 from ..rows import Conn, returned_row
 
@@ -99,6 +100,21 @@ def get_accessibility_contact(conn: Conn) -> dict[str, Any]:
     ).fetchone()
     contact = {key: row[key] if row else "" for key in _CONTACT_KEYS}
     return {**contact, "response_business_days": int((row and row["remediation_sla_days"]) or 5)}
+
+
+def contact_line(contact: dict[str, Any]) -> str:
+    """Who to ask, and how: "Jo Lee, ADA Coordinator: 555-0100 or jo@city.example"."""
+    who = ", ".join(p for p in (contact["contact_name"], contact["contact_title"]) if p) or "City Hall"
+    reach = " or ".join(p for p in (contact["contact_phone"], contact["contact_email"]) if p)
+    return f"{who}: {reach}" if reach else who
+
+
+def other_format_html(conn: Conn) -> str:
+    """The line on a mailed paper that says how to get another format, or nothing while there is no phone or email."""
+    contact = get_accessibility_contact(conn)
+    if not (contact["contact_phone"] or contact["contact_email"]):
+        return ""
+    return f"<p>To get this in another format, such as large print, contact {esc(contact_line(contact))}.</p>"
 
 
 def setup_warnings(conn: Conn) -> list[str]:

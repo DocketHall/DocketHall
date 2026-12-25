@@ -30,6 +30,7 @@ from ...mail import send_notification_email
 from ...pdf.letterhead import letterhead_html
 from ...pdf.lists import typed_html
 from ...pdf.ua import esc, kv_table_html, render_pdf_ua
+from ...pdf_accessibility.status import other_format_html
 from ...rows import Conn
 from . import queries
 from .case_view import load_staff_case, serialize_public
@@ -150,6 +151,7 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
         issued = row["nov_issued_at"].astimezone(city_timezone(conn)).date()
         hearing = _hearing_text(issued, row["nov_hearing_days"], load_complaint_settings(conn))
         letterhead = letterhead_html(conn)
+        other_format = other_format_html(conn)
 
     c = serialize_public(row, linked_code_section=section)
     fined = bool(row["citation_amount_cents"])
@@ -183,6 +185,7 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
         f"{typed_html(action)}"
         "<h2>Your Right to a Hearing</h2>"
         f"{typed_html(hearing)}"
+        f"{other_format}"
     )
     pdf = render_pdf_ua(
         f"{title} — {c['complaint_number']}", body,

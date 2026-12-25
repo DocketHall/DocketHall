@@ -32,6 +32,7 @@ import { useLoad } from '../../core/useLoad.js';
 import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { guardNavigation } from '../../core/unsavedChanges.js';
+import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 
 export function permitExpiryInfo(expiresAt) {
   if (!expiresAt) return null;
@@ -259,6 +260,9 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                         </>
                       )}
                     </RowActions>
+                    {p.status !== 'draft' && (
+                      <RequestAccessibleVersionButton documentTitle={`Permit ${p.permit_number}`} documentUrl={`/api/permits/${p.id}/pdf`} me={me} />
+                    )}
                   </td>
                 </tr>
               ))}
