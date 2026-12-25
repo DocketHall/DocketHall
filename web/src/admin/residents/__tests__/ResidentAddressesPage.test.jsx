@@ -25,10 +25,10 @@ vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), ap
 
 const REQUEST = {
   id: 4, name: 'Pat Lee', email: 'pat@example.com', phone: '', address: '12 Oak St, Oakridge, MN 55000', connection: 'renter', lives_there: true,
-  proof_kind: 'lease', has_file: true, file_name: 'lease.pdf', requested_at: '2030-01-10T12:00:00+00:00', hints: ['Property record at this address.'],
-  decided_by: '', decided_at: '', expires_on: '',
+  proof_kind: 'lease', has_file: true, file_name: 'lease.pdf', requested_on: '2030-01-10', hints: ['Property record at this address.'],
+  decided_by: '', decided_on: '', expires_on: '',
 };
-const PERSON = { ...REQUEST, decided_by: 'clerk', decided_at: '2030-01-11T12:00:00+00:00', expires_on: '2031-01-11' };
+const PERSON = { ...REQUEST, decided_by: 'clerk', decided_on: '2030-01-11', expires_on: '2031-01-11' };
 const RULES = { enabled: false, connections: ['owner', 'renter'], must_live_there: true, owner_years: 3, renter_years: 1 };
 let requests;
 const button = (name) => screen.getByRole('button', { name });
@@ -46,6 +46,13 @@ beforeEach(() => {
     if (path.startsWith('/api/residency/verified')) return { people: [PERSON] };
     return RULES;
   });
+});
+
+it('shows the days that the server worked out for the city', async () => {
+  show('requests');
+  expect(await screen.findByText(/^Asked Jan 10, 2030/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Verified' }));
+  expect(await screen.findByText(/seen by clerk on Jan 11, 2030/)).toBeInTheDocument();
 });
 
 it('approves an address with the proof that staff saw', async () => {
