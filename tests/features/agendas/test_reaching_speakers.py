@@ -16,13 +16,13 @@
 """The clerk can reach everyone who signs up to speak online."""
 import pytest
 
-from tests.support.agendas import finalize, make_agenda
+from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.payments import ok
 
 
 @pytest.fixture
 def agenda(admin_client):
-    return finalize(admin_client, make_agenda(admin_client)["id"])["id"]
+    return finalize(admin_client, make_agenda(admin_client, meeting_date=COMING)["id"])["id"]
 
 
 def _blamed(res):

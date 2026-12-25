@@ -45,6 +45,8 @@ class PublicAgendaSummaryOut(PublicAnswer):
     has_captions: bool
     # Bytes of "summary", "packet" and "minutes", for those that are known.
     pdf_sizes: dict[str, int]
+    # The meeting is today or later by the city's clock.
+    upcoming: bool
 
 
 class PublicAgendaListOut(PublicAnswer):
@@ -86,6 +88,8 @@ class PublicAgendaOut(PublicAnswer):
     minutes_status: str
     items: list[PublicAgendaItemOut]
     public_comments: list[PublicAgendaCommentOut]
+    comments_open: bool
+    speakers_open: bool
 
 
 class SubmittedCommentOut(PublicAnswer):

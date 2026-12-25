@@ -33,6 +33,7 @@ from .helpers import (
     is_council_finalized,
     get_staff_user,
 )
+from .participation import COMMENTS_CLOSED, comments_open, meeting_of
 from .answers import SubmittedCommentOut
 
 router = APIRouter()
@@ -118,6 +119,8 @@ def submit_public_comment(
     with pool.connection() as conn, conn.transaction():
         if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Published agenda not found")
+        if not comments_open(conn, *meeting_of(conn, agenda_id)):
+            raise HTTPException(status_code=409, detail=COMMENTS_CLOSED)
         # The comment is always tied to the signed-in account; the typed name only sets what the public sees.
         try:
             author_name = comment_display_name(conn, user, body.author_name)

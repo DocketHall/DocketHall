@@ -26,6 +26,7 @@ from .helpers import (
 )
 from .answers import PublicAgendaOut
 from .member_names import with_public_names
+from .participation import comments_open, meeting_of, speakers_open
 
 router = APIRouter()
 
@@ -43,6 +44,8 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         items = with_public_names(conn, agenda["items"])
+        held_on, held_at = meeting_of(conn, agenda_id)
+        takes_comments, takes_speakers = comments_open(conn, held_on, held_at), speakers_open(conn, held_on)
         c_rows = conn.execute(
             "SELECT c.id, c.agenda_item_id, i.position, i.title, c.author_name, c.body, c.created_at "
             "FROM agenda_public_comments c "
@@ -66,6 +69,8 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
         "has_transcript": agenda["has_transcript"],
         "has_captions": agenda["has_captions"],
         "minutes_status": agenda["minutes_status"],
+        "comments_open": takes_comments,
+        "speakers_open": takes_speakers,
         "items": [
             {
                 "id": it["id"],

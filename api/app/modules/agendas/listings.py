@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from ...civic_time import city_today
 from ...db import pool
 from ...rows import Row
 from . import member_names, queries
@@ -51,12 +52,14 @@ def staff_list(status: str | None, limit: int, offset: int) -> list[dict]:
 def finalized_list(limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
         rows = queries.finalized_agenda_list(conn, limit, offset)
+        today = city_today(conn)
     return [
         {
             **_listed(r),
             "has_transcript": bool(r["has_transcript"]),
             "has_captions": bool(r["has_captions"]),
             "pdf_sizes": r["pdf_sizes"],
+            "upcoming": bool(r["meeting_date"]) and r["meeting_date"] >= today,
         }
         for r in rows
     ]

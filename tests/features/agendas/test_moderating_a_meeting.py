@@ -18,13 +18,13 @@
 
 import pytest
 
-from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
+from tests.support.agendas import COMING, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.payments import ok, sql
 
 
 @pytest.fixture()
 def agenda(admin_client):
-    made = make_agenda(admin_client, "Item")
+    made = make_agenda(admin_client, "Item", meeting_date=COMING)
     finalize(admin_client, made["id"])
     return made["id"]
 

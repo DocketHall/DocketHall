@@ -38,9 +38,11 @@ interface SpeakerSignupSectionProps {
   agendaId: number;
   items?: Pick<AgendaItem, 'id' | 'position' | 'title'>[];
   me?: UserPayload | null;
+  /** False once the day of the meeting has passed. The list still shows who signed up. */
+  open?: boolean;
 }
 
-export default function SpeakerSignupSection({ agendaId, items = [], me = null }: SpeakerSignupSectionProps) {
+export default function SpeakerSignupSection({ agendaId, items = [], me = null, open = true }: SpeakerSignupSectionProps) {
   const initialContact = loadKnownContact(me);
   const [speakers, setSpeakers] = useState<Speaker[]>([]);
   const [speakerName, setSpeakerName] = useState(initialContact.name);
@@ -161,56 +163,59 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
         </div>
       )}
 
-      <form className="form-stack" onSubmit={handleSubmit}>
-        <div className="field-row">
-          <Field label="Your Name" required>
-            <input name="speaker_name" autoComplete="name" maxLength={140} value={speakerName} onChange={(e) => setSpeakerName(e.target.value)} />
+      {!open && <p className="muted small-text">This meeting is over, so speaker sign-up is closed.</p>}
+      {open && (
+        <form className="form-stack" onSubmit={handleSubmit}>
+          <div className="field-row">
+            <Field label="Your Name" required>
+              <input name="speaker_name" autoComplete="name" maxLength={140} value={speakerName} onChange={(e) => setSpeakerName(e.target.value)} />
+            </Field>
+            <Field label="Organization / Neighborhood (optional)">
+              <input name="organization" autoComplete="organization" maxLength={160} value={organization} onChange={(e) => setOrganization(e.target.value)} />
+            </Field>
+          </div>
+          <p className="field-hint">Give an email address or a phone number, or both, so that the city can reach you.</p>
+          <div className="field-row">
+            <Field label="Email">
+              <input name="email" type="email" autoComplete="email" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <Field label="Phone">
+              <input name="phone" type="tel" autoComplete="tel" maxLength={60} value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </Field>
+          </div>
+          <div className="field-row">
+            <Field label="Agenda item">
+              <select name="agenda_item_id" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+                <option value="">General Public Comment</option>
+                {items.map((it) => (
+                  <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Your stance">
+              <select name="stance" value={stance} onChange={(e) => setStance(e.target.value)}>
+                <option value="neutral">Neutral / Informational</option>
+                <option value="in_favor">In Favor</option>
+                <option value="opposed">Opposed</option>
+              </select>
+            </Field>
+          </div>
+          <Field label="Topic / Comment summary (optional)">
+            <input name="topic_note" maxLength={500} value={topicNote} onChange={(e) => setTopicNote(e.target.value)} />
           </Field>
-          <Field label="Organization / Neighborhood (optional)">
-            <input name="organization" autoComplete="organization" maxLength={160} value={organization} onChange={(e) => setOrganization(e.target.value)} />
-          </Field>
-        </div>
-        <p className="field-hint">Give an email address or a phone number, or both, so that the city can reach you.</p>
-        <div className="field-row">
-          <Field label="Email">
-            <input name="email" type="email" autoComplete="email" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-          <Field label="Phone">
-            <input name="phone" type="tel" autoComplete="tel" maxLength={60} value={phone} onChange={(e) => setPhone(e.target.value)} />
-          </Field>
-        </div>
-        <div className="field-row">
-          <Field label="Agenda item">
-            <select name="agenda_item_id" value={itemId} onChange={(e) => setItemId(e.target.value)}>
-              <option value="">General Public Comment</option>
-              {items.map((it) => (
-                <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Your stance">
-            <select name="stance" value={stance} onChange={(e) => setStance(e.target.value)}>
-              <option value="neutral">Neutral / Informational</option>
-              <option value="in_favor">In Favor</option>
-              <option value="opposed">Opposed</option>
-            </select>
-          </Field>
-        </div>
-        <Field label="Topic / Comment summary (optional)">
-          <input name="topic_note" maxLength={500} value={topicNote} onChange={(e) => setTopicNote(e.target.value)} />
-        </Field>
-        <p className="field-hint">
-          Your name, agenda item and stance are shown on this page. Your organization is shown once you are called to speak.
-          Only city staff see your email, phone and topic.
-        </p>
-        <FormError error={err} />
-        {msg && <div role="status" className="text-success small-text">{msg}</div>}
-        <div className="form-actions">
-          <BusyButton type="submit" className="btn primary" busy={submitting}>
-            {submitting ? 'Submitting…' : 'Sign Up to Speak'}
-          </BusyButton>
-        </div>
-      </form>
+          <p className="field-hint">
+            Your name, agenda item and stance are shown on this page. Your organization is shown once you are called to speak.
+            Only city staff see your email, phone and topic.
+          </p>
+          <FormError error={err} />
+          {msg && <div role="status" className="text-success small-text">{msg}</div>}
+          <div className="form-actions">
+            <BusyButton type="submit" className="btn primary" busy={submitting}>
+              {submitting ? 'Submitting…' : 'Sign Up to Speak'}
+            </BusyButton>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

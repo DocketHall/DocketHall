@@ -23,7 +23,7 @@ import pytest
 from app import stripe_api
 from app.db import pool
 
-from tests.support.agendas import finalize, make_agenda, patch_agenda
+from tests.support.agendas import COMING, finalize, make_agenda, patch_agenda
 from tests.support.rows import row
 
 
@@ -54,7 +54,7 @@ def clerk_client(admin_client, api_app):
 
 
 def test_commenter_chooses_the_public_name_and_staff_see_the_account(admin_client, applicant_client):
-    agenda = make_agenda(admin_client, "Item")
+    agenda = make_agenda(admin_client, "Item", meeting_date=COMING)
     finalize(admin_client, agenda["id"])
     username = applicant_client.get("/api/me").json()["username"]
     res = _comment(applicant_client, agenda["id"], author_name="Pat Q. Resident-Smith")
@@ -69,7 +69,7 @@ def test_commenter_chooses_the_public_name_and_staff_see_the_account(admin_clien
 
 
 def test_comment_name_cannot_claim_office_or_be_an_email(admin_client, applicant_client):
-    agenda = make_agenda(admin_client, "Item")
+    agenda = make_agenda(admin_client, "Item", meeting_date=COMING)
     finalize(admin_client, agenda["id"])
     staff_name = f"Robin Q{uuid.uuid4().hex[:6].translate(str.maketrans('0123456789', 'ghijklmnop'))}"
     member_name = f"{staff_name}son"
@@ -83,7 +83,7 @@ def test_comment_name_cannot_claim_office_or_be_an_email(admin_client, applicant
 
 
 def test_earlier_comments_never_show_an_email_address(admin_client, anon_client, applicant_client):
-    agenda = make_agenda(admin_client, "Item")
+    agenda = make_agenda(admin_client, "Item", meeting_date=COMING)
     finalize(admin_client, agenda["id"])
     assert _comment(applicant_client, agenda["id"], author_name="Pat Doe").status_code == 201
     _sql(
@@ -100,7 +100,7 @@ def test_earlier_comments_never_show_an_email_address(admin_client, anon_client,
 def test_cancelled_speakers_free_their_place_and_one_connection_is_limited(admin_client, anon_client, monkeypatch):
     from app.modules.agendas import live_meeting as board
 
-    agenda = make_agenda(admin_client, "Item")
+    agenda = make_agenda(admin_client, "Item", meeting_date=COMING)
     finalize(admin_client, agenda["id"])
     url = f"/api/agendas/public/{agenda['id']}/speakers"
     monkeypatch.setattr(board, "MAX_PUBLIC_SPEAKERS_PER_AGENDA", 3)
@@ -123,7 +123,7 @@ def test_cancelled_speakers_free_their_place_and_one_connection_is_limited(admin
 
 # ------------------------------------------------------------------ approved minutes
 def test_only_administrators_change_items_behind_approved_minutes(admin_client, clerk_client):
-    agenda = make_agenda(admin_client, "First", "Second")
+    agenda = make_agenda(admin_client, "First", "Second", meeting_date=COMING)
     aid, (first, second) = agenda["id"], [i["id"] for i in agenda["items"]]
     assert clerk_client.patch(f"/api/agendas/{aid}/items/{first}", json={"title": "Renamed"}).status_code == 200
     patch_agenda(admin_client, aid, minutes_status="approved")

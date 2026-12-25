@@ -22,7 +22,7 @@ import io
 import pytest
 from pypdf import PdfWriter
 
-from tests.support.agendas import finalize, make_agenda
+from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
 
@@ -174,12 +174,12 @@ def test_a_packet_is_not_saved_on_a_meeting_that_has_just_been_deleted(admin_cli
 
 
 def test_a_draft_agenda_is_not_shown_to_the_public(admin_client, anon_client):
-    agenda = make_agenda(admin_client, "Item")["id"]
+    agenda = make_agenda(admin_client, "Item", meeting_date=COMING)["id"]
     assert anon_client.get(f"/api/agendas/public/{agenda}").status_code == 404
 
 
 def published(admin) -> int:
-    agenda = make_agenda(admin)["id"]
+    agenda = make_agenda(admin, meeting_date=COMING)["id"]
     finalize(admin, agenda)
     return agenda
 

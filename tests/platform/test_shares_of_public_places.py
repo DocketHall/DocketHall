@@ -15,7 +15,7 @@
 
 """One connection cannot use up every place for comments on an agenda or responses to a posting."""
 
-from tests.support.agendas import finalize, make_agenda
+from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.payments import ok, sql
 
 
@@ -24,7 +24,7 @@ def test_comments_from_one_connection_leave_room_for_others(admin_client, applic
 
     monkeypatch.setattr(comments, "_MAX_PUBLIC_COMMENTS_PER_CLIENT_PER_AGENDA", 2)
     monkeypatch.setattr(comments, "get_client_ip", lambda request: "198.51.100.7")
-    first, second = (finalize(admin_client, make_agenda(admin_client)["id"])["id"] for _ in range(2))
+    first, second = (finalize(admin_client, make_agenda(admin_client, meeting_date=COMING)["id"])["id"] for _ in range(2))
 
     def comment(agenda, client=applicant_client):
         return client.post(f"/api/agendas/public/{agenda}/comments", json={"body": "Please fix the road."})
@@ -79,7 +79,7 @@ def test_a_full_speaker_list_still_takes_a_few_from_each_connection(admin_client
 
     monkeypatch.setattr(live_meeting, "MAX_PUBLIC_SPEAKERS_PER_AGENDA", 3)
     monkeypatch.setattr(live_meeting, "MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL", 2)
-    agenda = finalize(admin_client, make_agenda(admin_client)["id"])["id"]
+    agenda = finalize(admin_client, make_agenda(admin_client, meeting_date=COMING)["id"])["id"]
 
     def sign_up(address):
         monkeypatch.setattr(live_meeting, "get_client_ip", lambda request: address)

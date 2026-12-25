@@ -17,6 +17,9 @@
 
 import uuid
 
+# A meeting that the public can still write about and sign up to speak at.
+COMING = "2090-03-01"
+
 
 def make_agenda(client, *item_titles, **fields):
     body = {"title": f"Meeting {uuid.uuid4().hex[:6]}", "body": "City Council", "meeting_date": "2027-03-01", **fields}

@@ -133,7 +133,11 @@ export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAg
   return (
     <div className="divided">
       <CommentList comments={agendaDetail.public_comments} />
-      {!me ? (
+      {agendaDetail.comments_open === false ? (
+        <p className="muted small-text">
+          Written comments closed when this meeting started. Contact the City Clerk about it.
+        </p>
+      ) : !me ? (
         <div className="cluster-tight">
           <span className="muted small-text">Sign in as a verified resident to submit an online public comment.</span>
           <button
@@ -147,7 +151,12 @@ export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAg
       ) : (
         <CommentForm items={agendaDetail.items || []} draft={draft} onSubmit={onSubmit} />
       )}
-      <SpeakerSignupSection me={me} agendaId={selectedAgendaId} items={agendaDetail.items || []} />
+      <SpeakerSignupSection
+        me={me}
+        agendaId={selectedAgendaId}
+        items={agendaDetail.items || []}
+        open={agendaDetail.speakers_open !== false}
+      />
     </div>
   );
 }

@@ -35,8 +35,9 @@ from ...public_names import comment_display_name, public_author_name
 from ...rate_limit import get_client_ip
 from ...registry import require_public_card_enabled
 from ...tenancy import get_current_tenant_slug
-from ...rows import Row, returned_row
+from ...rows import Conn, Row, returned_row
 from .helpers import is_council_finalized, get_staff_user
+from .participation import SIGNUP_CLOSED, meeting_of, speakers_open
 from .answers import LiveBoardOut, PublicSpeakerOut
 from .member_names import with_public_names
 
@@ -167,6 +168,14 @@ def _should_send_speaker_notification(agenda_id: int) -> bool:
         return True
 
 
+def _require_signup_open(conn: Conn, agenda_id: int) -> None:
+    """Refuse unless the agenda is published and its meeting day has not passed."""
+    if not is_council_finalized(conn, agenda_id):
+        raise HTTPException(status_code=404, detail="Agenda not found")
+    if not speakers_open(conn, meeting_of(conn, agenda_id)[0]):
+        raise HTTPException(status_code=409, detail=SIGNUP_CLOSED)
+
+
 @router.post(
     "/public/{agenda_id}/speakers", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))],
     response_model=PublicSpeakerOut,
@@ -180,8 +189,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         raise field_error("Give an email address or a phone number, so that the city can reach you.", "email", "phone")
     user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
-        if not is_council_finalized(conn, agenda_id):
-            raise HTTPException(status_code=404, detail="Agenda not found")
+        _require_signup_open(conn, agenda_id)
         try:
             name = comment_display_name(conn, user, body.speaker_name)
         except ValueError as exc:

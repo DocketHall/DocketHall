@@ -128,6 +128,8 @@ export interface AgendaSummary extends AgendaBase {
   has_captions?: boolean;
   /** Bytes of "summary", "packet" and "minutes", for those that are known. */
   pdf_sizes?: Record<string, number>;
+  /** The public list says whether the meeting is today or later by the city's clock. */
+  upcoming?: boolean;
 }
 
 export interface AgendaCategory {
@@ -291,6 +293,8 @@ export interface PublicAgenda {
     | 'video_timestamp'>[];
   /** Comments submitted on this screen are added without their item's position. */
   public_comments: (PublicComment | SubmittedComment)[];
+  comments_open?: boolean;
+  speakers_open?: boolean;
 }
 
 export interface VoteTally {
