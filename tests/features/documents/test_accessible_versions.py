@@ -539,7 +539,10 @@ def test_every_kind_of_stored_pdf_that_the_database_allows_has_its_features_rule
     from app.registry import find_stored_pdf_kind, stored_pdf_kinds
 
     register_builtin_modules()
-    kinds = [kind.source_type for _, kind in stored_pdf_kinds()]
+    # A kind that is only checked has no web version or exemption, so the database never holds it in those tables.
+    kinds = [kind.source_type for _, kind in stored_pdf_kinds() if not kind.check_only]
+    assert [kind.source_type for _, kind in stored_pdf_kinds() if kind.check_only] == [
+        "permit_document", "property_survey", "contractor_document", "complaint_document", "records_response"]
     listed = ",".join(f"'{kind}'" for kind in ("agenda_document", "agenda_packet", "agenda_minutes", "notice", "codification", "record"))
     assert "".join(TABLES.split()).count(f"source_typeIN({listed})") == 2
     assert kinds == ["agenda_document", "agenda_packet", "agenda_minutes", "notice", "codification", "record"]

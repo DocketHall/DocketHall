@@ -89,7 +89,7 @@ def problem_in_words(check: dict[str, str]) -> str:
 
 def plain_problems(report: dict[str, Any]) -> list[str]:
     """What failed, in plain words, for staff who are warned and not refused."""
-    return list(dict.fromkeys(problem_in_words(c) for c in report["checks"] if c["status"] == "fail"))
+    return list(dict.fromkeys(problem_in_words(c) for c in report.get("checks", []) if c["status"] == "fail"))
 
 
 def check_any_file(data: bytes, filename: str, expected_title: str = "") -> dict[str, Any]:
@@ -174,7 +174,11 @@ async def check_uploaded_pdf(
         if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks. Please retry shortly.")
         try:
-            report = await run_in_threadpool(check_any_file, data, file.filename or "uploaded.pdf", expected_title)
+            name = file.filename or "uploaded.pdf"
+            if name.lower().endswith(tuple(OFFICE_EXTENSIONS)):
+                report = await run_in_threadpool(check_office_compliance, data, name)
+            else:
+                report = await run_in_threadpool(check_pdf_compliance, data, name, expected_title=expected_title)
             return {**report, "problems": plain_problems(report)}
         finally:
             _PDF_CHECK_SEMAPHORE.release()

@@ -405,8 +405,7 @@ class RemediationTests(unittest.TestCase):
             patch.object(pdf_remediate, "get_current_tenant_slug", return_value="default"),
         ):
             targets = pdf_remediate._collect_audit_targets(_FakeConn())
-        self.assertEqual(len(targets), 1)
-        self.assertEqual(targets[0]["source_type"], "record")
+        self.assertEqual([t["source_type"] for t in targets], ["record", "records_response"])
         self.assertTrue(all("FROM agenda_documents" not in q and "FROM city_notices" not in q for q in executed_sql))
 
         class _BoomConn:
