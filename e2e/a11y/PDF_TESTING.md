@@ -223,6 +223,45 @@ applies to non-web documents and software that are implemented using markup lang
 these text spacing properties", and a PDF is neither. The reflow script also applies the web tests' wider spacing to
 the narrow page, as an extra. That tries the page made from the tags, not the PDF.
 
+## Keyboard
+
+For 2.1.1, 2.1.2, 2.4.3, 2.4.7 and 2.4.11. It needs Docker only, with the samples of step 1 in `$WORK/samples`:
+
+```bash
+e2e/pdf-keys/all.sh "$WORK"
+```
+
+Chromium's PDF viewer and Firefox run on a virtual screen in a container with no network, and real key presses drive
+them. Nothing is read from inside a viewer: what happened is learned from screenshots, and from which address the
+viewer asked a server in the container for. The rules for a focus mark are the web pages' (`e2e/a11y/checks.js`).
+
+- **Which link has the focus:** in a copy of the file, each link opens its own address, and the script presses Enter.
+- **Order:** Tab, then Shift+Tab, against the order of the links in the tags.
+- **Scrolling and links inside the file:** colored squares at the top and foot of each page, and where each link leads.
+- **Leaving:** Tab must come back to the viewer's own buttons, and the address bar's key must work from a link.
+
+`planted.py` makes copies of the code book with one fault each, and a viewer's answers for a criterion count only when
+it failed them all (`pdf_keys_save.py`). The viewers run scripts differently, so each has its own planted keyboard
+trap. Firefox never gives the focus to a link with no size, so for 2.4.7 it is proven by the link outside the page.
+The answers are saved in `pdf_keyboard_answers.json`. To try some files only:
+`e2e/pdf-keys/run.sh "$WORK" firefox samples out memo`, then read `$WORK/out/results.json` and the screenshots.
+
+**Preview and Safari** are tried in the virtual machine, with VoiceOver off:
+
+```bash
+VOICEOVER_VM=voiceover2 e2e/pdf-keys/mac-all.sh "$WORK"
+```
+
+On 2026-12-25 (macOS 26.6.2) neither moved the keyboard to any link: not in DocketHall's files, and not in a small
+file made by hand (`control.py`), so it is the viewer's doing. The settings on were "Keyboard navigation" and Safari's
+"Press Tab to highlight each item on a webpage", with Tab and with Option+Tab. Full Keyboard Access stayed off:
+writing its setting, a click and an accessibility press by script did not turn it on. Scrolling keys worked.
+
+| What happens | What to do |
+|---|---|
+| "Chromium did not show" a file, or keys seem lost | The Mac is busy. Run again with less else going on |
+| A run takes far longer than usual | Check that the container has no network: Firefox otherwise downloads at each start |
+
 ## 6. Publish the results and update the statement
 
 To see the results without saving them, run the command below without `--publish`; it writes
@@ -254,7 +293,7 @@ to layout or color, even though the fingerprint may not change.
 The tests do not cover these, and the statement must not claim them:
 
 - Orientation (1.3.4) on a real phone or tablet, and reflow (1.4.10) in a real viewer's reflow view.
-- The keyboard without a screen reader: 2.1.1, 2.1.2, 2.4.3, 2.4.7 and 2.4.11.
+- The keyboard in Adobe Acrobat, Edge or a phone viewer, and on a Mac with Full Keyboard Access on.
 - A person who uses a screen reader, listening. Nobody has.
 - Windows screen readers, Adobe Acrobat, Firefox, and Google Chrome itself (Chrome for Testing was used).
 - Printing and mailing: whether text is large enough on paper, and addresses fit an envelope window.

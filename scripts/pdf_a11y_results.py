@@ -25,6 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRITERIA = ROOT / "e2e/a11y/criteria.json"
 PDF_CRITERIA = ROOT / "e2e/a11y/pdf_criteria.json"
 ANSWERS = ROOT / "e2e/a11y/pdf_answers.json"
+KEYBOARD_ANSWERS = ROOT / "e2e/a11y/pdf_keyboard_answers.json"
 PUBLISHED = ROOT / "api/app/modules/communications/pages/pdf_accessibility_results.json"
 STATEMENT = ROOT / "docs/ACCESSIBILITY_STATEMENT.md"
 TABLE_START = "<!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->"
@@ -32,11 +33,12 @@ TABLE_END = "<!-- end of PDF test results -->"
 RESULTS = ("Passed", "Did not pass", "Does not apply", "Not tested")
 STILL = {
     "judge": "a review by an AI model", "voiceover": "a test with the VoiceOver screen reader",
+    "keyboard": "a test with the keyboard in PDF viewers",
     "person": "a try in a viewer or on a device that the tests do not have",
     "orientation": "a test with a screen held both ways", "reflow": "a test in a narrow window",
     "reflow_judge": "a review of the narrow page by an AI model",
 }
-ASKED = ("judge", "voiceover", "orientation", "reflow", "reflow_judge")  # the ways whose answers are kept in pdf_answers.json
+ASKED = ("judge", "voiceover", "orientation", "reflow", "reflow_judge", "keyboard")  # the ways whose answers are kept in a file
 DONE_BY = {
     "judge": "An AI model read each sample and found no fault.",
     "voiceover": "An AI model read what VoiceOver said for each sample and found no fault.",
@@ -46,6 +48,9 @@ DONE_BY = {
     "untagged pictures, no untagged words but page numbers, and nothing but data tables to scroll sideways. This shows the "
     "tags hold what reflow needs, not that any PDF viewer shows it: none was tried.",
     "reflow_judge": "An AI model compared that narrow page with the PDF's pages and found nothing lost that a reader needs.",
+    "keyboard": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, "
+    "and watched the screen. Preview and Safari on a Mac did not move the keyboard to any link, in these files or in "
+    "one DocketHall did not make.",
 }
 # What each script check shows when it finds nothing
 FOUND_NOTHING = {
@@ -298,6 +303,11 @@ def published_table(saved: dict[str, Any]) -> str:
 def run(samples: pathlib.Path, out: pathlib.Path, sha: str, now_iso: str, publish: bool) -> None:
     kinds, criteria = load_criteria()
     kept = json.loads(ANSWERS.read_text(encoding="utf-8")) if ANSWERS.exists() else {"answers": {}, "rounds": {}}
+    if KEYBOARD_ANSWERS.exists():
+        keys = json.loads(KEYBOARD_ANSWERS.read_text(encoding="utf-8"))
+        for mark, row in keys["answers"].items():
+            kept["answers"].setdefault(mark, {"sample": row["sample"]}).update(row)
+        kept["rounds"].update(keys["rounds"])
     found = check_samples(samples, kinds)
     saved = to_publish(found, sha, now_iso, judged_samples(samples, kinds, kept["answers"]), kept["rounds"])
     out.mkdir(parents=True, exist_ok=True)
