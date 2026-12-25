@@ -554,7 +554,7 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
 
     t = rep["totals"]
     lead_cols = 6 if cfg["include_contractor_license"] else 5
-    tot_line = ["Totals"] + [""] * (lead_cols - 1)
+    tot_line = ["Total"] + [""] * (lead_cols - 1)
     if cfg["include_valuation"]:
         tot_line.append(f"${t['valuation']:,.2f}")
     tot_line.append(f"${t['city_fee']:,.2f}")

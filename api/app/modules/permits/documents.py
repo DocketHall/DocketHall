@@ -783,7 +783,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         )
         parts.append(f"<h2>Inspections</h2><ul>{li}</ul>")
     if check_url:
-        parts.append(qr_verification_html(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", check_url))
+        parts.append(qr_verification_html(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", check_url, alt="QR code to verify this permit online"))
     pdf_bytes = render_pdf_ua(f"Permit {permit['permit_number'] or permit_id}", "".join(parts))
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(

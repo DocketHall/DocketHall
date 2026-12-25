@@ -276,10 +276,10 @@ def record_compliance_inspection(
     return save_compliance_inspection(prog_id, body, user)
 
 
-def qr_verification_html(label: str, verify_url: str) -> str:
+def qr_verification_html(label: str, verify_url: str, *, alt: str = "") -> str:
     """Box with a QR code that opens the public page about this record. Flex, not a table, so it is not announced as a data table."""
 
-    qr_img = qr_img_html(verify_url, f"QR code: verify {label} at {verify_url}")
+    qr_img = qr_img_html(verify_url, alt or f"QR code: verify {label} at {verify_url}")
     return (
         '<div style="margin:16pt 0 8pt;background:#f8fafc;border:0.5pt solid #cbd5e1;padding:6pt 8pt;'
         'display:flex;justify-content:space-between;align-items:center;gap:12pt;">'
