@@ -152,7 +152,7 @@ def lock_due_assets(conn: Conn) -> list[Row]:
         "FROM municipal_assets a "
         "WHERE a.maintenance_interval_days > 0 "
         "AND a.status != 'retired' "
-        "AND a.next_maintenance_due IS NOT NULL "
+        "AND a.next_maintenance_due IS NOT NULL "  # harmless: the next condition is not true of a missing date either
         f"AND a.next_maintenance_due <= {CITY_TODAY_SQL} "
         "AND NOT EXISTS ("
         "  SELECT 1 FROM public_works_orders w "

@@ -165,7 +165,7 @@ def inspections_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
     """Inspections, by permit."""
     insp_rows = conn.execute(
         "SELECT id, permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, signature_data, signed_by, completed_at, created_at "
-        "FROM permit_inspections WHERE permit_id = ANY(%s) ORDER BY id ASC",
+        "FROM permit_inspections WHERE permit_id = ANY(%s) ORDER BY id ASC",  # harmless: rows are grouped by permit and only the asked permits are read out, so more rows change nothing
         (ids,),
     ).fetchall()
     insp_by_permit: dict[int, list[dict]] = {}
@@ -192,7 +192,7 @@ def messages_by_permit(conn: Conn, ids: list[int], include_internal: bool) -> di
     """Messages the reader may see, by permit."""
     msg_rows = conn.execute(
         "SELECT id, permit_id, sender_username, sender_role, is_internal, body, created_at "
-        "FROM permit_messages WHERE permit_id = ANY(%s) ORDER BY id ASC",
+        "FROM permit_messages WHERE permit_id = ANY(%s) ORDER BY id ASC",  # harmless: rows are grouped by permit and only the asked permits are read out, so more rows change nothing
         (ids,),
     ).fetchall()
     msgs_by_permit: dict[int, list[dict]] = {}
@@ -235,7 +235,7 @@ def fees_by_permit(conn: Conn, ids: list[int], include_internal: bool) -> dict[i
     fee_rows = conn.execute(
         "SELECT id, permit_id, entry_type, description, amount_cents, payment_method, "
         "       reference_number, recorded_by, notes, category, status, invoice_ref, paid_at, created_at, paid_fee_id "
-        "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",
+        "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",  # harmless: rows are grouped by permit and only the asked permits are read out, so more rows change nothing
         (ids,),
     ).fetchall()
     fees_by_permit: dict[int, list[dict]] = {}

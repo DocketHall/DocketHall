@@ -212,6 +212,7 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
     changes = _order_changes(body)
     next_status = changes.get("status")
     with pool.connection() as conn, conn.transaction():
+        # harmless: without this check the foreign key refuses an unknown asset with the same answer
         if body.asset_record_id is not None and queries.asset_tag(conn, body.asset_record_id) is None:
             raise HTTPException(status_code=400, detail="Referenced municipal asset not found")
         try:

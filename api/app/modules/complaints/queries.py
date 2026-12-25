@@ -383,7 +383,7 @@ def extend_dates(conn: Conn, complaint_id: int, new_date: str) -> None:
     conn.execute(
         "UPDATE complaints SET "
         "nov_compliance_deadline = CASE WHEN nov_compliance_deadline <> '' THEN %s ELSE '' END, "
-        "reinspection_date = CASE WHEN reinspection_date <> '' AND reinspection_date < %s THEN %s ELSE reinspection_date END, "
+        "reinspection_date = CASE WHEN reinspection_date <> '' AND reinspection_date < %s THEN %s ELSE reinspection_date END, "  # harmless: a date equal to the new one already is the new one
         "updated_at = now() WHERE id = %s",
         (new_date, new_date, new_date, complaint_id),
     )
