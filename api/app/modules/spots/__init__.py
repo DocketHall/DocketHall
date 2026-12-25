@@ -18,9 +18,10 @@
 A module made for one city. ``docs/SPOT_RESERVATIONS_DESIGN.md`` describes it, and the web pages are in
 ``web/src/modules/spots``.
 """
-from ...module_parts import Account, BackupTable, Billing, Files, Jobs, SoldPermits, StoredFiles, TableLink
+from ...module_parts import Account, BackupTable, Billing, Files, Jobs, PublicSite, SoldPermits, StoredFiles, TableLink
 from ...registry import CivicModule
-from . import account, orders, routes, schema
+from ...search_words import SERVICE
+from . import account, orders, routes, schema, search
 from .migrations import MIGRATIONS
 from .online_payments import SPOT_PAYMENTS
 
@@ -103,6 +104,7 @@ MODULE = CivicModule(
     # The attachment, sent with the order number (8 MB files). nginx_rate_limits.conf has a limit for it too.
     public_uploads=[(r"^/api/calendar/spots/public/orders/[^/]+/details/?$", 9 * 1024 * 1024)],
     account=Account(items=account.account_items),
+    public=PublicSite(search=search.search, search_tier=SERVICE),
     billing=Billing(
         payables=SPOT_PAYMENTS,
         sold_permits=SoldPermits(types=orders.spot_sold_permit_types, permits=orders.permits_sold),

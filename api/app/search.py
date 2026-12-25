@@ -37,6 +37,7 @@ from .registry import (
 )
 from .mail import get_app_base_url
 from .search_models import PerformanceOut, SearchOut, TransparencyOut
+from .search_words import identity, ranked, variants
 from .site_settings.general import get_preferences_branding
 
 router = APIRouter(prefix="/api/public", tags=["public-search"])
@@ -48,12 +49,17 @@ def global_public_search(q: str = Query("", max_length=200)):
     term = q.strip()
     if len(term) < 2:
         return {"query": term, "results": []}
-    results: list[dict] = []
+    results: dict[tuple, dict] = {}
+    searches = variants(term)
+    # The first search is what was typed, as it was typed.
+    patterns = [f"%{term}%", *(f"%{words}%" for words in searches[1:])]
     with pool.connection() as conn:
         for module in get_enabled_modules():
             if module.public.search and is_public_card_enabled(module.id):
-                results += answer_of(conn, module.id, "search results", partial(module.public.search, conn, f"%{term}%"), [])
-    return {"query": term, "results": results[:40]}
+                for like in patterns:
+                    for hit in answer_of(conn, module.id, "search results", partial(module.public.search, conn, like), []):
+                        results.setdefault(identity(hit), {"tier": module.public.search_tier, **hit})
+    return {"query": term, "results": ranked(list(results.values()), searches)[:40]}
 
 
 @router.get("/transparency", dependencies=[Depends(require_public_card_enabled("transparency"))], response_model=TransparencyOut, response_model_exclude_unset=True)

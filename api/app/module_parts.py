@@ -24,6 +24,7 @@ from typing import Any, NotRequired, TypedDict
 from .notification_items import Bell
 from .payable import BillKind, FeeLines, PayableKind
 from .rows import Conn, Row
+from .search_words import ORDINARY
 from .tool_call import ToolAction, ToolHandler
 
 # Its name, its columns, those that hold JSON, and whether it has an ``id`` to continue counting from after a restore.
@@ -462,6 +463,8 @@ class PublicSite:
     # Given an ILIKE pattern, results in the shape of ``SearchHitOut``. Not asked while the section of the home page
     # with the module's id is hidden.
     search: Callable[[Conn, str], list[dict]] | None = None
+    # Where its hits stand among others that match equally well (``search_words``). A hit may carry its own ``tier``.
+    search_tier: int = ORDINARY
     # Lines on the transparency page, each with a ``label``, a whole-number ``value`` and the ``tab`` it opens.
     figures: Callable[[Conn], list[dict]] | None = None
     # A table on the performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).
