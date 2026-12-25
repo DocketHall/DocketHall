@@ -23,7 +23,7 @@ write_status() {
   local msg="$2"
   local commit="${3:-}"
   python3 -c '
-import datetime, json, os, sys, tempfile
+import datetime, json, os, shutil, sys, tempfile
 data = {
     "state": sys.argv[1],
     "message": sys.argv[2],
@@ -42,6 +42,8 @@ try:
             os.fchown(f.fileno(), 10001, 10001)
         except OSError:
             pass
+    if os.path.isdir(status_path) and not os.path.islink(status_path):
+        shutil.rmtree(status_path)  # left by the API container; a file cannot replace it
     os.replace(tmp_path, status_path)
 except Exception:
     try:
@@ -79,15 +81,9 @@ if [ -L "$REQUEST_FILE" ]; then
   rm -f "$REQUEST_FILE"
   fail "Symlink request.json rejected."
 fi
-# Open request.json with O_NOFOLLOW if present to guard against TOCTOU symlink replacement
-if [ -e "$REQUEST_FILE" ]; then
-  python3 -c '
-import os, sys
-fd = os.open(sys.argv[1], os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-os.close(fd)
-' "$REQUEST_FILE"
-fi
-rm -f "$REQUEST_FILE"
+# The API container owns this directory. The request is never opened, because a named pipe would hold this script
+# forever, and whatever has its name is removed, because a folder left there would stop every later upgrade.
+rm -rf -- "$REQUEST_FILE"
 
 umask 077
 [ -n "$CONTINUED_FROM" ] || : > "$LOG_FILE"
@@ -154,6 +150,22 @@ if ! accepts_upgrade_from "$REMOTE_REF" "${INSTALLED[@]}"; then
     fail "${STOP} is installed, but a stack is not recorded as running it."
   fi
   echo "==> The newest version cannot update this one directly; installing ${STOP} first"
+fi
+
+# Every stack is recorded as running this commit, so there is nothing to back up or restart.
+is_everything_on() {  # commit
+  local envf
+  [ "$(git rev-parse HEAD)" = "$1" ] || return 1
+  for envf in "$ENV_FILE" "$STACKS_DIR"/*.env; do
+    [ -e "$envf" ] || continue
+    grep -qx "CIVICDESK_TAG=sha-$1" "$envf" || return 1
+  done
+}
+if [ -z "$CONTINUED_FROM" ] && [ -f "$ENV_FILE" ] && is_everything_on "$(git rev-parse "${REMOTE_REF}^{commit}")"; then
+  echo "==> Already on the newest version"
+  write_status "succeeded" "Already on the newest version." "$(git rev-parse --short HEAD)"
+  STATUS_FINAL=true
+  exit 0
 fi
 
 # As the nightly job does, and before anything changes. Servers without backup settings have no job to repeat.

@@ -200,6 +200,35 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
         self.assertNotEqual(code, 0)
         self.assertEqual(status["state"], "failed")
 
+    def test_nothing_the_container_leaves_can_stop_the_updater(self) -> None:
+        request = self.upgrade_dir / "request.json"
+        os.mkfifo(request)
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        self.assertFalse(request.exists())
+        for name in ("request.json", "status.json"):
+            (self.upgrade_dir / name).unlink(missing_ok=True)
+            (self.upgrade_dir / name / "inside").mkdir(parents=True)
+        self.commit("two")
+        code, status = self.upgrade()
+        self.assertEqual((code, status["state"]), (0, "succeeded"), self.log)
+        self.assertFalse(request.exists())
+
+    def test_nothing_restarts_when_every_city_runs_the_newest_version(self) -> None:
+        new = self.commit("two")
+        Path(self.env["ENV_FILE"]).write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        city = self.stacks / "northfield.env"
+        city.write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        for name in ("civicdesk", "northfield"):
+            (self.state / f"{name}.env").unlink()
+        code, status = self.upgrade()
+        self.assertEqual((code, status["state"], new.startswith(status["commit"])), (0, "succeeded", True), self.log)
+        self.assertFalse(list(self.state.glob("*.env")))
+        # A city that was left behind still gets its turn.
+        city.write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        self.assertTrue((self.state / "northfield.env").exists())
+
     def test_writing_the_status_never_changes_another_file(self) -> None:
         # The container that owns the folder swaps the new file for a link as soon as it appears.
         target = self.tmp / "private"

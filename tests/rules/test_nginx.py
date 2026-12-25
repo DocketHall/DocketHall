@@ -156,3 +156,14 @@ def test_temporary_files_fit_in_the_web_servers_memory():
     sizes = [int(re.search(r":size=(\d+)m$", mount)[1]) for mount in demo["tmpfs"]]
     assert demo["deploy"]["resources"]["limits"]["memory"] == "128M"
     assert sum(sizes) <= 64
+
+
+@pytest.mark.parametrize("name", NGINX_CONFIGS)
+def test_one_address_can_keep_only_so_many_requests_open(name):
+    """A location with a connection limit of its own does not take over the server's, so each repeats it."""
+    conf = read_nginx_config(name)
+    blocks = [body for body in re.findall(r"^\s*location [^\n]*\{(.*?)^\s*\}", conf, re.S | re.M) if "limit_conn " in body]
+    server = re.sub(r"^    location .*?^    \}|^location .*?^\}", "", conf, flags=re.S | re.M)
+    assert blocks
+    for body in (*blocks, server):
+        assert "limit_conn open_conn 200;" in body, body
