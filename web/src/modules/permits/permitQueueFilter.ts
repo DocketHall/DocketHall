@@ -17,25 +17,29 @@
 
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
+import type { UserPayload } from '../../core/types.js';
+import type { PermitRecord, ReviewTag } from './types.js';
 
 /** Statuses where the city has something to do; keep in step with _QUEUE_FILTER_SQL in routes.py. */
 export const NEEDS_ACTION = ['submitted', 'under_review', 'approved'];
 
-function isExpiring(p) {
+type Viewer = Pick<UserPayload, 'username'> | null | undefined;
+
+function isExpiring(p: PermitRecord) {
   const exp = permitExpiryInfo(p.expires_at);
-  return Boolean(exp) && exp.cls !== 'muted';
+  return Boolean(exp && exp.cls !== 'muted');
 }
 
-function isWaitingOn(p, me) {
+function isWaitingOn(p: PermitRecord, me?: Viewer) {
   const uname = me?.username || '';
   const tags = outstandingReviewTags(p);
-  const matchesStep = uname && tags.some((t) => t.assignedTo === uname);
+  const matchesStep = uname && tags.some((t: ReviewTag) => t.assignedTo === uname);
   const matchesAssigned = uname && p.assigned_to === uname && !['approved', 'issued', 'denied', 'closed'].includes(p.status);
   return Boolean(matchesStep || matchesAssigned);
 }
 
 /** The queue filters that are not permit statuses. */
-const QUEUE_FILTERS = {
+const QUEUE_FILTERS: Record<string, (p: PermitRecord, me?: Viewer) => boolean> = {
   expiring: isExpiring,
   statutory_clock: (p) => Boolean(p.statutory_clock?.started),
   annual_license: (p) => p.permit_kind === 'annual_license',
@@ -44,13 +48,13 @@ const QUEUE_FILTERS = {
   outstanding_review: (p) => outstandingReviewTags(p).length > 0,
 };
 
-function matchesStatus(p, statusFilter, me) {
+function matchesStatus(p: PermitRecord, statusFilter: string, me?: Viewer) {
   if (Object.hasOwn(QUEUE_FILTERS, statusFilter)) return QUEUE_FILTERS[statusFilter](p, me);
   return statusFilter === 'all' || p.status === statusFilter;
 }
 
 /** The permits the queue shows, in the order it shows them. */
-export function filterPermits(permits, statusFilter, search, me) {
+export function filterPermits<T extends PermitRecord>(permits: T[], statusFilter: string, search: string, me?: Viewer) {
   const q = search.trim().toLowerCase();
   const rows = permits.filter((p) => {
     if (!matchesStatus(p, statusFilter, me)) return false;
@@ -65,7 +69,7 @@ export function filterPermits(permits, statusFilter, search, me) {
 }
 
 /** Assessed, paid and unpaid fees of the permits shown, written as dollars. */
-export function permitFeeTotals(filtered) {
+export function permitFeeTotals(filtered: Pick<PermitRecord, 'fee_summary'>[]) {
   let total = 0;
   let paid = 0;
   let unpaid = 0;
@@ -74,6 +78,6 @@ export function permitFeeTotals(filtered) {
     paid += (Number(s?.payments_cents) || 0) / 100;
     unpaid += (Number(s?.balance_due_cents) || 0) / 100;
   }
-  const fmt = (v) => v.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+  const fmt = (v: number) => v.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
   return { total: fmt(total), paid: fmt(paid), unpaid: fmt(unpaid) };
 }

@@ -35,7 +35,7 @@ const permitsModule = {
   ],
   routes: [
     {
-      match: (hash) => {
+      match: (hash: string) => {
         const [path, qs] = hash.split('?');
         if (path !== 'permits-apply' && path !== 'permit-apply') return null;
         const p = new URLSearchParams(qs || '');
@@ -48,7 +48,7 @@ const permitsModule = {
       component: PermitApplyPage,
     },
     {
-      match: (hash) => {
+      match: (hash: string) => {
         if (hash === 'my-permits') return {};
         const m = hash.match(/^my-permits\/(\d+)(?:\/[a-z]+)?$/);
         return m ? { initialId: Number(m[1]) } : null;
@@ -57,7 +57,7 @@ const permitsModule = {
       component: MyPermitsPage,
     },
     {
-      match: (hash) => {
+      match: (hash: string) => {
         if (hash === 'permits-review') return {};
         const m = hash.match(/^permits-review\/(\d+)(?:\/[a-z]+)?$/);
         return m ? { initialId: Number(m[1]) } : null;
@@ -66,12 +66,12 @@ const permitsModule = {
       component: PermitsReviewPage,
     },
     {
-      match: (hash) => (hash === 'permits-reports' ? {} : null),
+      match: (hash: string) => (hash === 'permits-reports' ? {} : null),
       permission: 'permits.manage',
       component: PermitsReportsPage,
     },
     {
-      match: (hash) => {
+      match: (hash: string) => {
         if (hash === 'field-inspector') return {};
         const m = hash.match(/^field-inspector\/([a-z]+)(?:\/(\d+))?$/);
         return m ? { initialTab: m[1], initialInspectionId: m[2] ? Number(m[2]) : null } : null;
@@ -80,7 +80,7 @@ const permitsModule = {
       component: FieldInspectorPage,
     },
     {
-      match: (hash) => {
+      match: (hash: string) => {
         const [path, qs] = hash.split('?');
         if (path !== 'properties') return null;
         const p = new URLSearchParams(qs || '');
@@ -90,7 +90,7 @@ const permitsModule = {
       component: PropertyProfilePage,
     },
     {
-      match: (hash) => {
+      match: (hash: string) => {
         if (hash === 'preferences-permits' || hash === 'permits-catalog-admin') return {};
         const m = hash.match(/^(?:preferences-permits|permits-catalog-admin)\/([^/?#]+)$/);
         return m ? { initialTab: m[1] } : null;

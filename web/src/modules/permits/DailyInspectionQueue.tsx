@@ -19,9 +19,15 @@ import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { formatDateOnly } from '../../core/api.js';
+import type { ScheduledInspection } from './types.js';
 
 /** The scheduled inspections across all permits. */
-export default function DailyInspectionQueue({ inspQueue, onOpen }) {
+interface DailyInspectionQueueProps {
+  inspQueue?: ScheduledInspection[] | null;
+  onOpen: (permitId: number) => void;
+}
+
+export default function DailyInspectionQueue({ inspQueue, onOpen }: DailyInspectionQueueProps) {
   return (
     <div className="card">
       <h2>Daily Inspection Queue (Scheduled)</h2>

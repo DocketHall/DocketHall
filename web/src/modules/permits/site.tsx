@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { lazy } from 'react';
+import React, { lazy, type ComponentProps } from 'react';
 
 const PermitsPublicTab = lazy(() => import('./PermitsPublicTab.jsx'));
 
@@ -68,7 +68,7 @@ export default {
       launcher: { order: 10, label: 'Permits' },
       hero: { order: 10, label: 'Apply for a Permit', primary: true },
       Page: PermitsPublicTab,
-      props: ({ me, onRequireAuth }) => ({ me, onRequireAuth }),
+      props: ({ me, onRequireAuth }: ComponentProps<typeof PermitsPublicTab>) => ({ me, onRequireAuth }),
     },
   ],
   footer: [

@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 
-const TERM_GLOSSARY = {
+const TERM_GLOSSARY: Record<string, string> = {
   Variance: 'Permission to build slightly closer to a property line or outside a standard rule when a lot has a unique hardship.',
   'Conditional Use Permit': 'Special approval for a land use (such as a home business or pool) that requires council/planning review.',
   Escrow: 'A refundable deposit held by the city to cover engineering/review costs or ensure work is completed properly.',
@@ -11,7 +11,13 @@ const TERM_GLOSSARY = {
 /**
  * Subtle dotted-underlined term with a plain-English hover/tap explanation.
  */
-export default function TermTip({ term, tip, children }) {
+interface TermTipProps {
+  term: string;
+  tip?: string;
+  children?: React.ReactNode;
+}
+
+export default function TermTip({ term, tip, children }: TermTipProps) {
   const [open, setOpen] = useState(false);
   const tipId = useId();
   const explanation = tip || TERM_GLOSSARY[term] || '';

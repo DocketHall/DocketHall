@@ -16,9 +16,10 @@
  */
 
 import React from 'react';
+import type { ContractorRegistration } from './types.js';
 
 /** The heading of a contractor's registration, with where it stands and what is missing. */
-export default function ContractorRegistrationStatus({ contractor }) {
+export default function ContractorRegistrationStatus({ contractor }: { contractor?: ContractorRegistration | null }) {
   return (
     <>
       <div className="between wraps-head">
@@ -43,7 +44,7 @@ export default function ContractorRegistrationStatus({ contractor }) {
         </div>
       )}
 
-      {contractor && contractor.compliance_issues?.length > 0 && (
+      {contractor && contractor.compliance_issues && contractor.compliance_issues.length > 0 && (
         <div role="alert" className="box-error box-pad-sm gap-below text-error">
           <strong>Compliance Notice:</strong> {contractor.compliance_issues.join('; ')}
         </div>

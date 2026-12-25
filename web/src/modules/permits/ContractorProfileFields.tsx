@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import type { ContractorProfileForm } from './types.js';
 
 const LICENSE_TYPES = [
   'General Contractor',
@@ -29,7 +30,12 @@ const LICENSE_TYPES = [
   'Other Trade',
 ];
 
-function BusinessFields({ form, setForm, userEmail }) {
+interface FieldsProps {
+  form: ContractorProfileForm;
+  setForm: (form: ContractorProfileForm) => void;
+}
+
+function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?: string }) {
   return (
     <>
       <div className="row gap-below">
@@ -117,7 +123,7 @@ function BusinessFields({ form, setForm, userEmail }) {
   );
 }
 
-function CredentialFields({ form, setForm }) {
+function CredentialFields({ form, setForm }: FieldsProps) {
   return (
     <>
       <div className="row gap-below">
@@ -182,7 +188,7 @@ function CredentialFields({ form, setForm }) {
 }
 
 /** The inputs of a contractor's registration: the business, its license, insurance and bond. */
-export default function ContractorProfileFields({ form, setForm, userEmail }) {
+export default function ContractorProfileFields({ form, setForm, userEmail }: FieldsProps & { userEmail?: string }) {
   return (
     <>
       <BusinessFields form={form} setForm={setForm} userEmail={userEmail} />

@@ -15,15 +15,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+interface YesNoAnswer {
+  answer?: string;
+  explanation?: string;
+}
+
+type ImperviousAnswer = Record<string, { existing?: string; proposed?: string; change?: string }>;
+
 /** An answer to one of a permit type's own questions, in words. Empty when it was not answered. */
-export function answerText(field, answer) {
+export function answerText(field: { type?: string | null }, answer: unknown) {
   if (field.type === 'yes_no_explain') {
-    const given = { yes: 'Yes', no: 'No' }[answer?.answer] || '';
-    return [given, answer?.explanation].filter(Boolean).join('. ');
+    // Stored JSON: the field's type says which shape its answer has.
+    const yesNo = answer as YesNoAnswer | null | undefined;
+    const words: Record<string, string> = { yes: 'Yes', no: 'No' };
+    const given = words[yesNo?.answer ?? ''] || '';
+    return [given, yesNo?.explanation].filter(Boolean).join('. ');
   }
   if (field.type === 'impervious_table') {
-    return Object.entries(answer || {})
-      .filter(([, cells]) => ['existing', 'proposed', 'change'].some((col) => cells?.[col]))
+    // Stored JSON again: the shape of this type of field.
+    return Object.entries((answer || {}) as ImperviousAnswer)
+      .filter(([, cells]) => (['existing', 'proposed', 'change'] as const).some((col) => cells?.[col]))
       .map(([row, cells]) => `${row}: existing ${cells.existing || '—'}, proposed ${cells.proposed || '—'}, change ${cells.change || '—'} sq ft`)
       .join('\n');
   }

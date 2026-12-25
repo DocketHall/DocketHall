@@ -26,17 +26,24 @@ import { usePublicResource } from '../../core/usePublicResource.js';
 import PermitLookupCard from './public/PermitLookupCard.jsx';
 import PermitInstructions from './public/PermitInstructions.jsx';
 import PermitUseCard from './public/PermitUseCard.jsx';
+import type { UserPayload } from '../../core/types.js';
+import type { CatalogType, PublicCatalog } from './types.js';
 
-const EMPTY_CATALOG = { settings: {}, types: [], uses: [] };
+const EMPTY_CATALOG: PublicCatalog = { settings: {}, types: [], uses: [] };
 
-export default function PermitsPublicTab({ me, onRequireAuth }) {
+interface PermitsPublicTabProps {
+  me?: UserPayload | null;
+  onRequireAuth: (target: string, signUp: boolean, message: string) => void;
+}
+
+export default function PermitsPublicTab({ me, onRequireAuth }: PermitsPublicTabProps) {
   const catalogRes = usePublicResource('/api/permits/public/catalog', { fallback: 'The permit catalog could not be loaded.' });
-  const catalog = catalogRes.data || EMPTY_CATALOG;
+  const catalog: PublicCatalog = catalogRes.data || EMPTY_CATALOG;
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
 
   const typesById = useMemo(() => {
-    const map = {};
+    const map: Record<number, CatalogType> = {};
     for (const t of catalog.types || []) map[t.id] = t;
     return map;
   }, [catalog.types]);
@@ -54,7 +61,7 @@ export default function PermitsPublicTab({ me, onRequireAuth }) {
   const pg = usePagination(filteredUses, 24);
   const s = catalog.settings || {};
 
-  function handleApply(typeId, useId) {
+  function handleApply(typeId: number, useId: number) {
     const target = `/app/permits-apply?type=${encodeURIComponent(typeId)}&use=${encodeURIComponent(useId)}`;
     if (me) {
       const safeUrl = safeHttpUrl(target);
