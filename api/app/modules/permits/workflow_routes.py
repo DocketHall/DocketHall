@@ -35,7 +35,7 @@ from .models import (
     WorkflowStepPatch,
 )
 from .schema import WORKFLOW_STATUSES
-from ...rows import Conn, Row
+from ...rows import Conn, Row, returned_row
 
 router = APIRouter()
 
@@ -375,19 +375,27 @@ def _reviewer_for_step(conn: Conn, step: Row | None) -> _Reviewer:
     return _Reviewer((u_row["email"] or "").strip(), department, (step["notes"] or "").strip())
 
 
-def _change_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPatch) -> Row:
+def _change_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPatch) -> tuple[Row, Row]:
+    """Write the change. Returns the step as it was and as it is now."""
+    before = conn.execute(
+        "SELECT status, assigned_to, notes FROM permit_workflow_steps WHERE id = %s AND permit_id = %s",
+        (step_id, permit_id),
+    ).fetchone()
+    if not before:
+        raise HTTPException(status_code=404, detail="Workflow step not found")
     comp_clause = sql.SQL("")
     if body.status in ("approved", "na"):
         comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
     elif body.status in ("pending", "in_progress", "revisions_required"):
         comp_clause = sql.SQL(", completed_at = NULL")
-    row = conn.execute(
+    # harmless: the step was just found on this permit by its id, so permit_id adds nothing to this update
+    row = returned_row(conn.execute(
         sql.SQL(
             "UPDATE permit_workflow_steps SET "
             "status = COALESCE(%s, status), "
             "assigned_to = COALESCE(%s, assigned_to), "
             "notes = COALESCE(%s, notes){} "
-            "WHERE id = %s AND permit_id = %s RETURNING step_name, status"
+            "WHERE id = %s AND permit_id = %s RETURNING step_name, status, assigned_to, notes"
         ).format(comp_clause),
         (
             body.status,
@@ -396,10 +404,20 @@ def _change_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPat
             step_id,
             permit_id,
         ),
-    ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Workflow step not found")
-    return row
+    ))
+    return before, row
+
+
+def _step_change_summary(before: Row, after: Row) -> str:
+    """What changed on a step, empty when nothing did. Notes are named as changed, without their text."""
+    changes: list[str] = []
+    if after["assigned_to"] != before["assigned_to"]:
+        changes.append(f"assigned to {after['assigned_to'] or '(nobody)'}")
+    if after["notes"] != before["notes"]:
+        changes.append("notes changed")
+    if not changes and after["status"] == before["status"]:
+        return ""
+    return "; ".join([f"{after['step_name']} -> {after['status']}", *changes])
 
 
 def _start_next_step(conn: Conn, permit_id: int, step_id: int) -> Row | None:
@@ -464,13 +482,15 @@ def update_workflow_step(
     applicant_message = (body.applicant_message or "").strip()
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
-        row = _change_step(conn, permit_id, step_id, body)
+        before, row = _change_step(conn, permit_id, step_id, body)
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Workflow Updated', %s, %s)",
             (permit_id, user["username"], f"{row['step_name']} -> {row['status']}"),
         )
-        record_audit(user["username"], "permits.workflow_step_updated", "permits", str(permit_id), f"{row['step_name']} -> {row['status']}", conn=conn)
+        changed = _step_change_summary(before, row)
+        if changed:
+            record_audit(user["username"], "permits.workflow_step_updated", "permits", str(permit_id), changed, conn=conn)
         cur_permit = get_permit_or_404(conn, permit_id)
         reviewer = _Reviewer()
         if body.status in ("approved", "na"):
