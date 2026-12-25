@@ -16,7 +16,7 @@ Staff with the **Review Permits & Manage Permit Catalog** permission.
 
 ## Before you start
 
-Have the amount and the check or receipt number. A closed, denied, withdrawn or expired permit takes payments, refunds and escrow releases, but no new charges and no waivers. A revoked or cancelled permit also takes waivers. Recording money does not change a permit's status. The ledger records money; it does not move it.
+Have the amount and the check or receipt number. A denied, closed, revoked, withdrawn, expired or cancelled permit takes payments, refunds, escrow releases and waivers, but no new charges. Recording money does not change a permit's status. The ledger records money; it does not move it.
 
 ## Steps
 
@@ -48,7 +48,6 @@ Unpaid fees, waivers and escrow lines can be taken out with **Remove**. A paymen
 
 - "Refund is more than the $… received": enter no more than was paid.
 - "Cannot add or change charges on a closed permit" (or another finished status): record the money as a payment or refund, or select **Escrow Refund / Release**. A fee line cannot be added, adjusted or removed.
-- "Cannot waive fees on a closed permit" (or denied, withdrawn or expired): a fee on it cannot be forgiven.
 - "Cannot modify a paid payment ledger entry. Record a refund to correct it.": use a refund line.
 - The app does not stop an escrow release larger than the deposit held. Check **Escrow Held** first.
 
