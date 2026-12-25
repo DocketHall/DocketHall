@@ -80,7 +80,42 @@ def _group_by_section(records: list[dict], *, key: str = "section") -> list[tupl
     return list(grouped.items())
 
 
-def _render_agenda_summary(  # noqa: C901, PLR0912
+def _revision_badge(item: dict) -> str:
+    if item.get("revision_status") == "revised":
+        return ' <span class="badge-rev">[REVISED]</span>'
+    if item.get("revision_status") == "addendum":
+        return ' <span class="badge-add">[ADDENDUM]</span>'
+    return ""
+
+
+def _item_fields_html(item: dict, **style: str) -> list[str]:
+    fields = (("Presenter", "presenter"), ("Recommended Motion", "recommended_motion"), ("Fiscal Impact", "fiscal_impact"))
+    return [typed_html(item[key], label=label, **style) for label, key in fields if item.get(key)]
+
+
+def _disclosures_html(prefs: dict) -> list[str]:
+    if not prefs.get("footer_disclosures"):
+        return []
+    return ["<h2>Additional Notes &amp; Disclosures</h2>", typed_html(prefs["footer_disclosures"], cls="notes")]
+
+
+def _summary_item_html(item: dict) -> list[str]:
+    parts = ['<div class="item-block">']
+    parts.append(f'<h3>{item["position"]}. {escape_html(item["title"])}{_revision_badge(item)}</h3>')
+    if item.get("description"):
+        parts.append(typed_html(item["description"], cls="item-meta"))
+    parts += _item_fields_html(item, cls="item-meta")
+    docs = item.get("documents", [])
+    if docs:
+        parts.append('<ul class="doc-list">')
+        for d in docs:
+            parts.append(f'<li>{item["position"]}.{d["position"]} {escape_html(d["title"])} [{escape_html(d["doc_type"])}]</li>')
+        parts.append("</ul>")
+    parts.append("</div>")
+    return parts
+
+
+def _render_agenda_summary(
     agenda: dict,
     prefs: dict,
     logo_bytes: bytes | None = None,
@@ -96,33 +131,9 @@ def _render_agenda_summary(  # noqa: C901, PLR0912
             if sec:
                 parts.append(f'<h2>{escape_html(sec)}</h2>')
             for item in sec_items:
-                rev_html = ""
-                if item.get("revision_status") == "revised":
-                    rev_html = ' <span class="badge-rev">[REVISED]</span>'
-                elif item.get("revision_status") == "addendum":
-                    rev_html = ' <span class="badge-add">[ADDENDUM]</span>'
-                parts.append('<div class="item-block">')
-                parts.append(f'<h3>{item["position"]}. {escape_html(item["title"])}{rev_html}</h3>')
-                if item.get("description"):
-                    parts.append(typed_html(item["description"], cls="item-meta"))
-                for lbl, key in (
-                    ("Presenter", "presenter"),
-                    ("Recommended Motion", "recommended_motion"),
-                    ("Fiscal Impact", "fiscal_impact"),
-                ):
-                    if item.get(key):
-                        parts.append(typed_html(item[key], label=lbl, cls="item-meta"))
-                docs = item.get("documents", [])
-                if docs:
-                    parts.append('<ul class="doc-list">')
-                    for d in docs:
-                        parts.append(f'<li>{item["position"]}.{d["position"]} {escape_html(d["title"])} [{escape_html(d["doc_type"])}]</li>')
-                    parts.append("</ul>")
-                parts.append("</div>")
+                parts += _summary_item_html(item)
 
-    if prefs.get("footer_disclosures"):
-        parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
-        parts.append(typed_html(prefs["footer_disclosures"], cls="notes"))
+    parts += _disclosures_html(prefs)
 
     sum_title = meeting_title(agenda, "Summary")
     return html_to_pdf_bytes("\n".join(parts), title=sum_title, include_page_numbers=include_page_numbers)
@@ -196,7 +207,79 @@ def _sizes(block: str) -> tuple[int, int]:
     return text, len(_CELL_RE.findall(block)) * _CHARS_PER_CELL + (len(block) - text) // _PICTURE_CHARS_PER_CHAR
 
 
-def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
+def _contents_entry_html(item: dict, include_item_cover_sheets: bool) -> list[str]:
+    docs = item.get("documents", [])
+    changed = {"revised": " [REVISED]", "addendum": " [ADDENDUM]"}.get(str(item.get("revision_status")), "")
+    label = f'{item["position"]}. {escape_html(item["title"])}{changed}'
+    if include_item_cover_sheets or docs:
+        label = f'<a href="#item-{item["position"]}">{label}</a>{_page_of(f"#item-{item["position"]}")}'
+    parts = [f"<li>{label}"]
+    if docs:
+        parts.append("<ul>")
+        for d in docs:
+            parts.append(
+                f'<li><a href="#doc-{item["position"]}-{d["position"]}">'
+                f'{item["position"]}.{d["position"]} {escape_html(d["title"])} [{escape_html(d["doc_type"])}]</a>'
+                f'{_page_of(f"#doc-{item["position"]}-{d["position"]}")}</li>'
+            )
+        parts.append("</ul>")
+    parts.append("</li>")
+    return parts
+
+
+def _contents_html(items: list[dict], include_item_cover_sheets: bool) -> list[str]:
+    parts = ["<h2>Table of Contents</h2>"]
+    if not items:
+        parts.append("<p>No agenda items.</p>")
+        return parts
+    for sec, sec_items in _group_by_section(items):
+        if sec:
+            parts.append(f'<h3 style="margin-top:12px;margin-bottom:4px;color:#1e3a8a;text-transform:uppercase;font-size:10.5pt;">{escape_html(sec)}</h3>')
+        parts.append('<ul class="toc">')
+        for item in sec_items:
+            parts += _contents_entry_html(item, include_item_cover_sheets)
+        parts.append("</ul>")
+    return parts
+
+
+def _cover_sheet_html(agenda: dict, prefs: dict, item: dict) -> list[str]:
+    prefix_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
+    if item.get("section"):
+        prefix_parts.append(item["section"])
+    prefix = " — ".join(escape_html(p) for p in prefix_parts)
+    kicker = f"{prefix} — AGENDA ITEM {item['position']}" if prefix else f"AGENDA ITEM {item['position']}"
+    parts = [f'<section id="item-{item["position"]}" style="page-break-before: always;">']
+    parts.append(f'<p class="kicker">{kicker}</p>')
+    parts.append(f'<h2>{item["position"]}. {escape_html(item["title"])}{_revision_badge(item)}</h2>')
+    if item.get("description"):
+        parts.append(typed_html(item["description"]))
+    parts += _item_fields_html(item)
+    parts.append("</section>")
+    return parts
+
+
+def _embedded_attachment(
+    agenda: dict, doc: dict, fetch_doc_bytes: Callable[[str], bytes], base_url: str, embedded_size: int
+) -> tuple[str, int]:
+    """What the packet shows for one attachment, and how much that adds towards the size limit."""
+    try:
+        block, text, heavy = None, 0, 0
+        if embedded_size < _MAX_PACKET_HTML_CHARS or doc["doc_type"] == "PDF":
+            block = _attachment_html(agenda, doc, fetch_doc_bytes(doc["object_key"]), base_url)
+            text, heavy = _sizes(block)
+        # Text may run a little over the limit. Tables and pictures may not: they can run the server out of memory.
+        if block is None or (heavy and doc["doc_type"] != "PDF" and embedded_size + text + heavy > _MAX_PACKET_HTML_CHARS):
+            return (
+                "<p>Packet truncated: this attachment does not fit within the packet's size limit, so it is not "
+                "copied in. Ask the City Clerk for the file.</p>"
+            ), 0
+        return block, text + heavy
+    except Exception:
+        logger.warning("Failed to embed attachment %s (%s) into HTML packet", doc.get("filename"), doc.get("doc_type"), exc_info=True)
+        return f'<p class="meta">Could not embed {escape_html(doc["doc_type"])} ({escape_html(doc["filename"])})</p>', 0
+
+
+def _render_full_html_packet(
     agenda: dict,
     prefs: dict,
     logo_bytes: bytes | None,
@@ -209,91 +292,37 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
     items = agenda.get("items", [])
     base_url = resolve_minutes_base_url()
 
-    parts.append("<h2>Table of Contents</h2>")
-    if not items:
-        parts.append("<p>No agenda items.</p>")
-    else:
-        for sec, sec_items in _group_by_section(items):
-            if sec:
-                parts.append(f'<h3 style="margin-top:12px;margin-bottom:4px;color:#1e3a8a;text-transform:uppercase;font-size:10.5pt;">{escape_html(sec)}</h3>')
-            parts.append('<ul class="toc">')
-            for item in sec_items:
-                docs = item.get("documents", [])
-                changed = {"revised": " [REVISED]", "addendum": " [ADDENDUM]"}.get(str(item.get("revision_status")), "")
-                label = f'{item["position"]}. {escape_html(item["title"])}{changed}'
-                if include_item_cover_sheets or docs:
-                    label = f'<a href="#item-{item["position"]}">{label}</a>{_page_of(f"#item-{item["position"]}")}'
-                parts.append(f"<li>{label}")
-                if docs:
-                    parts.append("<ul>")
-                    for d in docs:
-                        parts.append(
-                            f'<li><a href="#doc-{item["position"]}-{d["position"]}">'
-                            f'{item["position"]}.{d["position"]} {escape_html(d["title"])} [{escape_html(d["doc_type"])}]</a>'
-                            f'{_page_of(f"#doc-{item["position"]}-{d["position"]}")}</li>'
-                        )
-                    parts.append("</ul>")
-                parts.append("</li>")
-            parts.append("</ul>")
-
-    if prefs.get("footer_disclosures"):
-        parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
-        parts.append(typed_html(prefs["footer_disclosures"], cls="notes"))
+    parts += _contents_html(items, include_item_cover_sheets)
+    parts += _disclosures_html(prefs)
 
     embedded_size = 0
     for item in items:
         docs = item.get("documents", [])
         if include_item_cover_sheets:
-            prefix_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
-            if item.get("section"):
-                prefix_parts.append(item["section"])
-            prefix = " — ".join(escape_html(p) for p in prefix_parts)
-            kicker = f"{prefix} — AGENDA ITEM {item['position']}" if prefix else f"AGENDA ITEM {item['position']}"
-            rev_tag = ""
-            if item.get("revision_status") == "revised":
-                rev_tag = ' <span class="badge-rev">[REVISED]</span>'
-            elif item.get("revision_status") == "addendum":
-                rev_tag = ' <span class="badge-add">[ADDENDUM]</span>'
-            parts.append(f'<section id="item-{item["position"]}" style="page-break-before: always;">')
-            parts.append(f'<p class="kicker">{kicker}</p>')
-            parts.append(f'<h2>{item["position"]}. {escape_html(item["title"])}{rev_tag}</h2>')
-            if item.get("description"):
-                parts.append(typed_html(item["description"]))
-            for lbl, key in (
-                ("Presenter", "presenter"),
-                ("Recommended Motion", "recommended_motion"),
-                ("Fiscal Impact", "fiscal_impact"),
-            ):
-                if item.get(key):
-                    parts.append(typed_html(item[key], label=lbl))
-            parts.append("</section>")
+            parts += _cover_sheet_html(agenda, prefs, item)
         elif docs:
             parts.append(f'<h2 id="item-{item["position"]}">{item["position"]}. {escape_html(item["title"])}</h2>')
 
         for doc in docs:
             parts.append(f'<section id="doc-{item["position"]}-{doc["position"]}" style="page-break-before: always;">')
             parts.append(f'<h3>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h3>')
-            try:
-                block, text, heavy = None, 0, 0
-                if embedded_size < _MAX_PACKET_HTML_CHARS or doc["doc_type"] == "PDF":
-                    block = _attachment_html(agenda, doc, fetch_doc_bytes(doc["object_key"]), base_url)
-                    text, heavy = _sizes(block)
-                # Text may run a little over the limit. Tables and pictures may not: they can run the server out of memory.
-                if block is None or (heavy and doc["doc_type"] != "PDF" and embedded_size + text + heavy > _MAX_PACKET_HTML_CHARS):
-                    parts.append(
-                        "<p>Packet truncated: this attachment does not fit within the packet's size limit, so it is not "
-                        "copied in. Ask the City Clerk for the file.</p>"
-                    )
-                else:
-                    embedded_size += text + heavy
-                    parts.append(block)
-            except Exception:
-                logger.warning("Failed to embed attachment %s (%s) into HTML packet", doc.get("filename"), doc.get("doc_type"), exc_info=True)
-                parts.append(f'<p class="meta">Could not embed {escape_html(doc["doc_type"])} ({escape_html(doc["filename"])})</p>')
+            block, added = _embedded_attachment(agenda, doc, fetch_doc_bytes, base_url, embedded_size)
+            embedded_size += added
+            parts.append(block)
             parts.append("</section>")
 
     pkt_title = meeting_title(agenda, "Packet")
     return html_to_pdf_bytes("\n".join(parts), title=pkt_title, include_page_numbers=include_page_numbers)
+
+
+def _city_logo(prefs: dict, fetch_doc_bytes: Callable[[str], bytes]) -> bytes | None:
+    if not prefs.get("city_logo_key"):
+        return None
+    try:
+        return fetch_doc_bytes(prefs["city_logo_key"])
+    except Exception:
+        logger.warning("Could not read the city logo", exc_info=True)
+        return None
 
 
 def build_agenda_packet_pdf(
@@ -306,13 +335,7 @@ def build_agenda_packet_pdf(
 ) -> bytes:
     """Build a single tagged PDF with the Table of Contents, all items and their attachments in order."""
     prefs = preferences or {}
-    logo_bytes: bytes | None = None
-    if prefs.get("city_logo_key"):
-        try:
-            logo_bytes = fetch_doc_bytes(prefs["city_logo_key"])
-        except Exception:
-            logger.warning("Could not read the city logo", exc_info=True)
-            logo_bytes = None
+    logo_bytes = _city_logo(prefs, fetch_doc_bytes)
 
     if summary_only:
         return _render_agenda_summary(
@@ -341,7 +364,73 @@ def resolve_minutes_base_url() -> str:
         return app_base
 
 
-def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
+def _minutes_actions(item: dict) -> list[str]:
+    """What was done on an item: the action, who moved and seconded it, and the vote."""
+    actions = []
+    if item.get("minutes_action"):
+        actions.append(f"<strong>Action:</strong> {escape_html(item['minutes_action'])}")
+    if item.get("minutes_motion_by"):
+        m_str = escape_html(item["minutes_motion_by"])
+        if item.get("minutes_second_by"):
+            m_str += f" (Second: {escape_html(item['minutes_second_by'])})"
+        actions.append(f"<strong>Motion:</strong> {m_str}")
+    elif item.get("minutes_second_by"):
+        actions.append(f"<strong>Second:</strong> {escape_html(item['minutes_second_by'])}")
+    if item.get("minutes_vote"):
+        actions.append(f"<strong>Vote:</strong> {escape_html(item['minutes_vote'])}")
+    return actions
+
+
+def _minutes_items_html(items: list[dict]) -> list[str]:
+    if not items:
+        return ["<p>No agenda items recorded.</p>"]
+    parts: list[str] = []
+    last_sec = None
+    for item in items:
+        sec = (item.get("section") or "").strip()
+        if sec and sec != last_sec:
+            parts.append(f'<h2>{escape_html(sec)}</h2>')
+        last_sec = sec
+        parts.append('<div class="item-block">')
+        parts.append(f'<h3>{item["position"]}. {escape_html(item["title"])}</h3>')
+
+        action_parts = _minutes_actions(item)
+        if action_parts:
+            parts.append(f'<p class="item-meta">{divider().join(action_parts)}</p>')
+        if item.get("minutes_notes"):
+            parts.append(typed_html(item["minutes_notes"], cls="item-meta"))
+        elif not action_parts:
+            parts.append('<p class="item-meta"><em>No action or notes recorded.</em></p>')
+        parts.append("</div>")
+    return parts
+
+
+def _attestation_html(agenda: dict, prefs: dict) -> str:
+    """The clerk's signature block, with the address and QR code that verify approved minutes."""
+    aid = agenda.get("id")
+    base_url = resolve_minutes_base_url()
+    verify_url = f"{base_url}/agendas/{aid}" if (base_url and aid) else (f"/agendas/{aid}" if aid else "")
+    city_label = escape_html(prefs.get("city_title") or "Municipality")
+    qr_html = ""
+    if verify_url:
+        qr_html = qr_img_html(
+            verify_url, f"QR code: verify the approved minutes of meeting {aid} at {verify_url}", size_pt=54
+        )
+    verify_line = f'<p class="item-meta">Verify online: {escape_html(verify_url)}</p>' if verify_url else ""
+    return (
+        '<div style="margin-top: 24px; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 16px;">'
+        '<div style="min-width: 0; overflow-wrap: anywhere;">'
+        '<h2 style="margin: 0 0 4px; border: none; font-size: 10.5pt; color: inherit;">Official Clerk Attestation</h2>'
+        f'<p class="item-meta">Approved public minutes for {city_label} (Meeting ID #{escape_html(str(aid or ""))}).</p>'
+        f'<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: {blank("16em")}</p>'
+        f'{verify_line}'
+        '</div>'
+        f'{qr_html}'
+        '</div>'
+    )
+
+
+def build_minutes_pdf(
     agenda: dict,
     fetch_doc_bytes: Callable[[str], bytes],
     include_page_numbers: bool = True,
@@ -350,13 +439,7 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
 ) -> bytes:
     """Build a formatted Meeting Minutes Tagged PDF/UA via WeasyPrint."""
     prefs = preferences or {}
-    logo_bytes: bytes | None = None
-    if prefs.get("city_logo_key"):
-        try:
-            logo_bytes = fetch_doc_bytes(prefs["city_logo_key"])
-        except Exception:
-            logger.warning("Could not read the city logo", exc_info=True)
-            logo_bytes = None
+    logo_bytes = _city_logo(prefs, fetch_doc_bytes)
 
     kicker_text = "DRAFT MEETING MINUTES (PENDING APPROVAL)" if watermark_draft else "MEETING MINUTES (APPROVED)"
     parts = [
@@ -372,61 +455,10 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
         notes = "\n".join(ln for ln in agenda["minutes_notes"].splitlines() if ln.strip() != MINUTES_DRAFT_END)
         parts.append(typed_html(notes))
 
-    items = agenda.get("items", [])
-    if not items:
-        parts.append("<p>No agenda items recorded.</p>")
-    else:
-        last_sec = None
-        for item in items:
-            sec = (item.get("section") or "").strip()
-            if sec and sec != last_sec:
-                parts.append(f'<h2>{escape_html(sec)}</h2>')
-            last_sec = sec
-            parts.append('<div class="item-block">')
-            parts.append(f'<h3>{item["position"]}. {escape_html(item["title"])}</h3>')
-
-            action_parts = []
-            if item.get("minutes_action"):
-                action_parts.append(f"<strong>Action:</strong> {escape_html(item['minutes_action'])}")
-            if item.get("minutes_motion_by"):
-                m_str = escape_html(item["minutes_motion_by"])
-                if item.get("minutes_second_by"):
-                    m_str += f" (Second: {escape_html(item['minutes_second_by'])})"
-                action_parts.append(f"<strong>Motion:</strong> {m_str}")
-            elif item.get("minutes_second_by"):
-                action_parts.append(f"<strong>Second:</strong> {escape_html(item['minutes_second_by'])}")
-            if item.get("minutes_vote"):
-                action_parts.append(f"<strong>Vote:</strong> {escape_html(item['minutes_vote'])}")
-            if action_parts:
-                parts.append(f'<p class="item-meta">{divider().join(action_parts)}</p>')
-            if item.get("minutes_notes"):
-                parts.append(typed_html(item["minutes_notes"], cls="item-meta"))
-            elif not action_parts:
-                parts.append('<p class="item-meta"><em>No action or notes recorded.</em></p>')
-            parts.append("</div>")
+    parts += _minutes_items_html(agenda.get("items", []))
 
     if not watermark_draft:
-        aid = agenda.get("id")
-        base_url = resolve_minutes_base_url()
-        verify_url = f"{base_url}/agendas/{aid}" if (base_url and aid) else (f"/agendas/{aid}" if aid else "")
-        city_label = escape_html(prefs.get("city_title") or "Municipality")
-        qr_html = ""
-        if verify_url:
-            qr_html = qr_img_html(
-                verify_url, f"QR code: verify the approved minutes of meeting {aid} at {verify_url}", size_pt=54
-            )
-        verify_line = f'<p class="item-meta">Verify online: {escape_html(verify_url)}</p>' if verify_url else ""
-        parts.append(
-            '<div style="margin-top: 24px; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 16px;">'
-            '<div style="min-width: 0; overflow-wrap: anywhere;">'
-            '<h2 style="margin: 0 0 4px; border: none; font-size: 10.5pt; color: inherit;">Official Clerk Attestation</h2>'
-            f'<p class="item-meta">Approved public minutes for {city_label} (Meeting ID #{escape_html(str(aid or ""))}).</p>'
-            f'<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: {blank("16em")}</p>'
-            f'{verify_line}'
-            '</div>'
-            f'{qr_html}'
-            '</div>'
-        )
+        parts.append(_attestation_html(agenda, prefs))
 
     # The title bar is where a listener learns that these minutes are a draft
     min_title = meeting_title(agenda, "Draft Minutes" if watermark_draft else "Minutes", "Meeting")
