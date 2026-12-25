@@ -1,0 +1,85 @@
+##### Preview
+=== full read-through ===
+[open] Preview attachment underscore xlsx.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.4 Budget
+[prev] heading level 1 1.4 Budget
+--- from the top ---
+[next] Spreadsheet: budget.xlsx
+[next] heading level 2 Budget
+[next] Annual budget report
+[next] Columns 2 to 8 of 14 table No selection.
+[in] In Columns 2 to 8 of 14 table No selection. Column 1 column 1, row 1
+[next] Column 2 column 2, row 1
+[next] Column 3 column 3, row 1
+[next] Column 4 column 4, row 1
+[next] Column 5 column 5, row 1
+[next] Column 6 column 6, row 1
+[next] Column 7 column 7, row 1
+[next] Column 8 column 8, row 1
+[next] Column 1value-1
+[next] Column 2value-2
+[next] Column 3value-3
+[next] Column 4value-4
+[next] Column 5value-5
+[next] Column 6value-6
+[next] Column 7value-7
+[next] Column 8value-8
+[next] value-8 column 8, row 2
+[out] Out of Columns 2 to 8 of 14 table
+[next] Columns 9 to 14 of 14 table No selection.
+[in] In Columns 9 to 14 of 14 table No selection. Column 1 column 1, row 1
+[next] Column 9 column 2, row 1
+[next] Column 10 column 3, row 1
+[next] Column 11 column 4, row 1
+[next] Column 12 column 5, row 1
+[next] Column 13 column 6, row 1
+[next] Column 14 column 7, row 1
+[next] Column 1value-1
+[next] Column 9value-9
+[next] Column 10value-10
+[next] Column 11value-11
+[next] Column 12value-12
+[next] Column 13value-13
+[next] Column 14value-14
+[next] value-14 column 7, row 2
+[out] Out of Columns 9 to 14 of 14 table
+[next] Columns 9 to 14 of 14 table No selection.
+=== title: window chooser ===
+[open] Preview attachment underscore xlsx.pdf – 1 page window document group has keyboard focus
+[windows] attachment underscore xlsx.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview attachment underscore xlsx.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.4 Budget
+[rotor] Heading menu / On item 1: 1.4 Budget
+[adown] 2: Budget
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: 1.4 Budget
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 1.4 Budget
+=== table moves ===
+[open] Preview attachment underscore xlsx.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Columns 2 to 8 of 14 table
+[in] In Columns 2 to 8 of 14 table No selection. Column 1 column 1, row 1
+[down] value-1
+[down] value-1 column 1, row 2
+[next] Column 2value-2
+[moveUp] Column 2
+[moveUp] Column 2 column 2, row 1
+[next] Column 3 column 3, row 1
+[down] value-1value-3
+[down] value-3 column 3, row 2
+[prev] Column 2value-2
+[prev] Column 1value-1
+[prev] Column 8 column 8, row 1
+[moveUp] Column 8 column 8, row 1
+[out] Out of Columns 2 to 8 of 14 table
+--- table 2 ---
+[t] Last table Columns 2 to 8 of 14 table
+(no further table found)
+=== end ===

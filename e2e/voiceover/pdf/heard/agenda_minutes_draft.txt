@@ -1,0 +1,49 @@
+##### Preview
+=== full read-through ===
+[open] Preview agenda underscore minutes underscore draft.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[prev] Exampleville — City Council
+[prev] DRAFT MEETING MINUTES (PENDING APPROVAL)
+[prev] MINUTES
+[prev] DRAFT — UNAPPROVED
+--- from the top ---
+[next] MINUTES
+[next] DRAFT MEETING MINUTES (PENDING APPROVAL)
+[next] Exampleville — City Council
+[next] heading level 1 City Council Regular Meeting
+[next] Date:
+[next] 2027-03-01
+[next] Time:
+[next] 6:30 PM
+[next] Finalized:
+[next] 2027-02-20
+[next] heading level 2 Attendance & Roll Call
+[next] All members present.
+[next] heading level 2 New Business
+[next] heading level 3 1. Variance request
+[next] Action:
+[next] Approved
+=== title: window chooser ===
+[open] Preview agenda underscore minutes underscore draft.pdf – 1 page window document group has keyboard focus
+[windows] agenda underscore minutes underscore draft.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview agenda underscore minutes underscore draft.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[rotor] Heading menu / On item 1: City Council Regular Meeting
+[adown] 2: Attendance & Roll Call
+[adown] 2: New Business
+[adown] 3: 1. Variance request
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / No items in Table menu
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: City Council Regular Meeting
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 City Council Regular Meeting
+=== table moves ===
+[open] Preview agenda underscore minutes underscore draft.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===
