@@ -45,8 +45,8 @@ from .fees import with_quoted_fee, compute_permit_ledger_cents
 
 
 from .compliance import build_operational_report
-from ...pdf.ua import data_table_html, esc, render_pdf_ua
 from ...rows import Conn
+from .report_pdf import render_landscape_table_pdf
 
 router = APIRouter()
 
@@ -570,17 +570,17 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
         tot_line.append("")
     if cfg["include_date_finaled"]:
         tot_line.append("")
-    data_rows.append(tot_line)
 
     subtitle = (
         f"{rep['period_label']} · Permits: {len(rep['rows'])} · "
         f"Total Inspector Fees: ${t['total_inspector_fees']:,.2f}"
     )
-    pdf_bytes = _render_landscape_table_pdf(
+    pdf_bytes = render_landscape_table_pdf(
         f"{rep['city_title']} — Building Inspector Permit & Fee Report",
         subtitle,
         headers,
         data_rows,
+        totals=tot_line,
     )
     q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
     return Response(
@@ -755,16 +755,6 @@ def export_assessor_report_csv(
     )
 
 
-def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]]) -> bytes:
-    rows = data_rows if data_rows else [["No matching permits."] + [""] * (len(headers) - 1)]
-    body = (
-        f"<h1>{esc(title)}</h1>"
-        f'<p class="subtitle">{esc(subtitle)}</p>'
-        f"{data_table_html(headers, rows)}"
-    )
-    return render_pdf_ua(title, body, landscape=True, margin="0.4in")
-
-
 @router.get("/reports/assessor.pdf")
 def export_assessor_report_pdf(
     date_field: Literal["issued", "closed", "filed"] = "issued",
@@ -802,7 +792,7 @@ def export_assessor_report_pdf(
     ]
     if pdf_rows:
         pdf_rows.append(["Total", "", "", "", "", "", "", "", f"${total_val:,.2f}", "", ""])
-    pdf_bytes = _render_landscape_table_pdf(
+    pdf_bytes = render_landscape_table_pdf(
         f"{city_title} Permit Log for {period_label}",
         subtitle,
         [
@@ -978,7 +968,7 @@ def export_inspector_report_pdf(
     with pool.connection() as conn:
         rows = _build_inspector_rows(conn, inspector, status, sd, ed)
     subtitle = f"Inspector: {inspector or 'All'} · Filter: {status} · Total: {len(rows)} (grouped by status & street)"
-    pdf_bytes = _render_landscape_table_pdf(
+    pdf_bytes = render_landscape_table_pdf(
         "Active Building Inspection Summary",
         subtitle,
         ["Permit #", "Address", "Applicant / Contractor", "Permit Type", "Scope", "Issued", "Pending Inspections", "As-Built", "Staff Note"],
