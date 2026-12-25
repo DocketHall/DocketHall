@@ -16,7 +16,7 @@
  */
 
 import React, { useMemo } from 'react';
-import { findBestUse, PROJECT_CATEGORIES } from './projectCategories.js';
+import { findUses, PROJECT_CATEGORIES } from './projectCategories.js';
 import type { Catalog } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 
@@ -42,12 +42,13 @@ export default function ProjectFinder({ catalog, form }: { catalog: Catalog; for
   const findRightPermit = () => {
     const q = projectGoal.trim().toLowerCase();
     if (!q) return;
-    const best = findBestUse(q, catalog);
+    const [best, ...others] = findUses(q, catalog);
     if (best) {
       setTypeId(String(best.permit_type_id));
       setUseId(String(best.id));
       if (!projectDesc.trim()) setProjectDesc(projectGoal.trim());
-      setGoalHint(`Matched permit: ${best.name}`);
+      const also = others.slice(0, 2).map((u) => u.name).join('; ');
+      setGoalHint(`Matched permit: ${best.name}${also ? `. Also check: ${also}` : ''}`);
     } else {
       setGoalHint('No exact match found — please choose a permit type and use below.');
     }
