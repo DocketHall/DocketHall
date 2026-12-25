@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject, TextStringObject
 
-from app.pdf.check_worker import analyze_structure
+from app.pdf.check_tags import analyze_structure
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import remediate, stored_files
 from tests.support.integrations import stored

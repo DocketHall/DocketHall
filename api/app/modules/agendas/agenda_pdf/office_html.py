@@ -28,7 +28,7 @@ from collections.abc import Callable
 
 from defusedxml import ElementTree as ET
 
-from ....pdf.check_worker import relationship_targets
+from ....pdf.check_office import relationship_targets
 from ....pdf.lists import MAX_LIST_DEPTH, NestedLists
 from ....pdf.ua import is_placeholder_alt
 

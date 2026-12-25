@@ -40,7 +40,7 @@ from ..storage import document_bucket, document_storage, staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from ..pdf import check as pdf_check
 from ..pdf.access import require_document_staff
-from ..pdf.check_worker import format_page_list
+from ..pdf.check_report import format_page_list
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..pdf.separate_process import PdfJobError, UnreadablePdfError, run_job

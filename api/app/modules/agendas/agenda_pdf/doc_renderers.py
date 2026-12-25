@@ -27,7 +27,7 @@ from defusedxml import ElementTree as ET
 from openpyxl import load_workbook
 from PIL import Image as PILImage
 
-from ....pdf.check_worker import slide_parts
+from ....pdf.check_office import slide_parts
 from ....pdf.lists import typed_html
 from ....pdf.typesetting import typeset
 from ....pdf.ua import divider

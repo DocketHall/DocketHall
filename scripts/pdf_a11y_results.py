@@ -72,7 +72,7 @@ def script_checks() -> dict[str, Callable[[bytes], list[str]]]:
         if str(folder) not in sys.path:
             sys.path.append(str(folder))
     from app.pdf import check as _load_first  # noqa: F401
-    from app.pdf.check_worker import is_placeholder_title
+    from app.pdf.check_report import is_placeholder_title
     from pypdf import PdfReader
     from tests.support import pdf_structure as structure
     from validate_pdf_ua_tree import validate_pdf
