@@ -269,6 +269,5 @@ export interface PollResults {
 
 /** A form or poll as the public site reads it. */
 export interface PublicForm extends Pick<CityForm, 'id' | 'slug' | 'title' | 'form_kind' | 'description' | 'allow_anonymous' | 'show_poll_results' | 'closes_at' | 'poll_results'> {
-  /** The public route leaves out each question's "not_before". */
   fields: CustomQuestion[];
 }
