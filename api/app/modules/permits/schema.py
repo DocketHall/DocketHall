@@ -23,6 +23,10 @@ from .sample import add_demo_data as add_demo_data
 
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
+# Everything the permits table allows. The other values are not chosen by staff, but an old permit may be recorded with one.
+STORED_PERMIT_STATUSES = (*PERMIT_STATUSES, "revoked", "withdrawn", "expired", "cancelled")
+STORED_PAYMENT_STATUSES = (*PAYMENT_STATUSES, "refunded")
+PERMIT_KINDS = ("construction", "annual_license")
 WORKFLOW_STATUSES = ("pending", "in_progress", "approved", "revisions_required", "na")
 # What the upload screens offer. A document uploaded before this list was checked can have any other text.
 PERMIT_DOC_CATEGORIES = (

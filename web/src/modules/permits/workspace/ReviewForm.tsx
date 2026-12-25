@@ -20,6 +20,7 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api, formatMoney } from '../../../core/api.js';
+import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { issuanceIssuesFor } from './issuanceIssues.js';
 import type { ChangeEvent } from 'react';
 import type { ContractorCheck, PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
@@ -27,6 +28,9 @@ import type { ReviewValues } from './usePermitForms.js';
 
 type SetReview = (key: keyof ReviewValues) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
 type Tags = { id: number; label: string }[];
+
+/** Statuses a permit can have that staff cannot move it to. The list offers one only while the permit has it. */
+const KEPT_STATUSES = ['draft', 'revoked', 'withdrawn', 'expired', 'cancelled'];
 
 function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSendReviewOpen }: {
   permit: PermitDetail; status: string; setReview: SetReview; outstandingTags: Tags; setSendReviewOpen: (open: boolean) => void;
@@ -36,7 +40,7 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
       <div className="field field-grow">
         <label htmlFor="permitdetailworkspace-status">Status</label>
         <select id="permitdetailworkspace-status" name="status" value={status} onChange={setReview('status')}>
-          {permit.status === 'draft' && <option value="draft">Draft</option>}
+          {KEPT_STATUSES.includes(permit.status) && <option value={permit.status}>{formatStatusLabel(permit.status)}</option>}
           <option value="submitted">Submitted</option>
           <option value="under_review">Under Review</option>
           <option value="needs_info">Needs Info</option>
@@ -71,7 +75,7 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
   );
 }
 
-function FeeAndDates({ form, setReview }: { form: ReviewValues; setReview: SetReview }) {
+function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; savedPayStatus: string; setReview: SetReview }) {
   const { fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, assessment_final_date: finalDate, review_notes: notes } = form;
   return (
     <>
@@ -87,6 +91,7 @@ function FeeAndDates({ form, setReview }: { form: ReviewValues; setReview: SetRe
             <option value="unpaid">Unpaid</option>
             <option value="paid">Paid</option>
             <option value="waived">Waived</option>
+            {savedPayStatus === 'refunded' && <option value="refunded">Refunded</option>}
           </select>
         </div>
       </div>
@@ -214,7 +219,7 @@ export default function ReviewForm(props: Review) {
     >
       <FormError error={reviewError} />
       <StatusAndReviewers permit={permit} status={status} setReview={setReview} outstandingTags={outstandingTags} setSendReviewOpen={setSendReviewOpen} />
-      <FeeAndDates form={review.form} setReview={setReview} />
+      <FeeAndDates form={review.form} savedPayStatus={permit.payment_status} setReview={setReview} />
       {issuanceIssues.length > 0 && (
         <ReadinessCheck issues={issuanceIssues} overrideChecks={overrideChecks} setOverrideChecks={setOverrideChecks} />
       )}

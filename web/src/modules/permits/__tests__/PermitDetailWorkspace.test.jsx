@@ -80,6 +80,16 @@ describe('permit workspace', () => {
     await act(async () => {});
   });
 
+  it('shows a status and a payment status that staff cannot choose, while the permit has them', async () => {
+    const { rerender } = render(show({ ...permit, status: 'revoked', payment_status: 'refunded' }));
+    expect(screen.getByLabelText('Status')).toHaveValue('revoked');
+    expect(screen.getByLabelText('Payment Status')).toHaveValue('refunded');
+    rerender(show({ ...permit, id: 43 }));
+    expect(screen.queryByRole('option', { name: 'Revoked' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Refunded' })).not.toBeInTheDocument();
+    await act(async () => {});
+  });
+
   it('sends only the fields that were changed', async () => {
     serve({ 'PATCH /api/permits/42': permit });
     render(show(permit));
