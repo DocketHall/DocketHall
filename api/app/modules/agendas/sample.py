@@ -26,7 +26,7 @@ def add_sample(conn: Conn, username: str) -> dict[str, int]:
         return {"agendas": 0}
     ag = returned_row(conn.execute(
         "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, finalized_at, created_by) "
-        "VALUES (%s, %s, " + CITY_TODAY_SQL + " + 7, '18:30', 'Finalized Agendas', now(), %s) RETURNING id",
+        "VALUES (%s, %s, " + CITY_TODAY_SQL + " + 7, '18:30', 'Finalized Agendas', now(), (SELECT id FROM users WHERE username = %s)) RETURNING id",
         ("Regular City Council Meeting (Sample)", "City Council", username),
     ))
     for pos, sec, ttl, pres, mot, fisc in [

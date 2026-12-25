@@ -578,7 +578,8 @@ def test_backup_export_import_roundtrip_and_demo_seed(admin_client):
     # Seed demo data (idempotent)
     seed = admin_client.post("/api/backup/seed-demo")
     assert seed.status_code == 200, seed.text
-    assert "seeded" in seed.json()
+    # A kind is missing when its examples could not be added, and 0 when the city already had some.
+    assert set(seed.json()["seeded"]) == {"agendas", "bills", "blog_posts", "code_chapters"}
 
 
 def test_backup_export_import_requires_admin_and_redacts_secrets(admin_client):
