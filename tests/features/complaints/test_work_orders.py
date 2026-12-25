@@ -87,6 +87,10 @@ def test_orders_can_be_listed_by_status_and_looked_up_by_number(admin_client, an
 
     shown = ok(anon_client.get(f"{URL}/public-lookup", params={"work_order_number": first["work_order_number"].lower()}))
     assert (shown["status"], shown["location"]) == ("in_progress", "Oak Ave")
+    # Staff's answer is shown, and nothing else that only staff may see.
+    assert shown["completion_notes"] == "Digging"
+    assert set(shown) == {"work_order_number", "category", "location", "priority", "status", "assigned_crew",
+                          "completion_notes", "completed_at", "created_at"}
     assert [anon_client.get(f"{URL}/public-lookup", params={"work_order_number": n}).status_code for n in ("", "WO-0")] == [400, 404]
     assert admin_client.patch(f"{URL}/999999", json={"status": "open"}).status_code == 404
 
