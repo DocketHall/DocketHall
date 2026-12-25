@@ -131,7 +131,7 @@ Tested on 2026-12-25 (UTC), at commit `0b197bd8`.
 
 These are the results for the PDFs DocketHall makes itself, such as agendas, bills and permits. They do not cover files that the city or anyone else uploads, or what is in them. How DocketHall turns an attached file into a PDF was tested only with made-up sample files. DocketHall's PDFs support English only.
 
-A criterion passes only when every way of testing it was used. Where only a script's part is done, the result is "Not tested". How each is tested is in `e2e/a11y/pdf_criteria.json`. Do not edit the tables by hand.
+A criterion passes only when every way of testing it was used, for every kind of PDF, and found no fault. Three ways are used: scripts, an AI model that reads each sample's pages and tags, and the same model reading what the VoiceOver screen reader said, which was recorded. No person checks these PDFs or the model's answers. The model's answers count only when it also caught the faults planted among the samples. How each criterion is tested is in `e2e/a11y/pdf_criteria.json`, and how to repeat it all is in [`e2e/a11y/PDF_TESTING.md`](../e2e/a11y/PDF_TESTING.md). Do not edit the tables by hand.
 
 <!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->
 Tested on 2026-12-25 (UTC), at commit `d53b783d`, on made-up sample data. No person has checked these PDFs. These results come from scripts alone, with no screen reader or AI model.

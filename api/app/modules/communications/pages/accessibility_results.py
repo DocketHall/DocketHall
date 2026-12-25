@@ -76,14 +76,25 @@ def _pdf_rows() -> list[dict[str, Any]]:
     return [_pdf_row(row, names) for row in saved["criteria"]]
 
 
+def _pdf_judged(saved: dict[str, Any]) -> str:
+    """Who and what judged the PDFs. No person did, and the statement says so."""
+    if not saved.get("judge"):
+        return "- No person has checked these PDFs. These results come from the script alone, with no screen reader or AI model."
+    heard = f", and what was recorded from {saved['voiceover']}" if saved.get("voiceover") else ". No screen reader was used"
+    return (
+        f"- No person has checked these PDFs. Scripts checked them, and an AI model, {saved['judge']}, judged their "
+        f"pages and tags{heard}. No person has checked its answers."
+    )
+
+
 def _pdf_summary(conn: Conn) -> str:
     saved = saved_pdf_results()
     older = [r for r in _pdf_rows() if not r["new_in_2_2"]]
     return "\n\n".join((
         "**The PDF files this software makes**, such as agenda packets, bill receipts and permit summaries, were "
-        f"tested separately by an automated script on {_tested_on(conn, saved)}: {len(saved['kinds'])} kinds of PDF, "
+        f"tested separately on {_tested_on(conn, saved)}: {len(saved['kinds'])} kinds of PDF, "
         f"filled with made-up sample data. WCAG 2.1 has {len(older)} Level A and AA criteria: {_counts(older)}.",
-        "- No person has checked these PDFs. These results come from the script alone, with no screen reader or AI model.\n"
+        f"{_pdf_judged(saved)}\n"
         "- The results do not cover files that the city or anyone else uploads, or what is in them. We tested how "
         "the software turns an attached file into a PDF, but only with made-up sample files.\n"
         "- These PDFs support English only. Text in another language is not marked as such, and a screen reader "

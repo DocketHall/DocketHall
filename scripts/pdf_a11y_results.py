@@ -1,12 +1,11 @@
 """A result for each WCAG criterion and each kind of PDF that DocketHall makes.
 
-Run it through scripts/generate_a11y_evidence.py, after making the samples:
-    PDF_SAMPLES_DIR=... pytest tests/features/documents/test_every_kind_of_generated_pdf.py
-    python scripts/generate_a11y_evidence.py --pdf-samples ... --publish
+Run it through scripts/generate_a11y_evidence.py. e2e/a11y/PDF_TESTING.md has every step.
 
 A criterion passes only when every way of testing it that e2e/a11y/pdf_criteria.json lists was used and found
-nothing. A script is the only way used here, so a criterion that also needs a reader, a screen reader or a
-person stays "Not tested", however clean the script's part was.
+nothing. The script checks run here. The answers of the AI judge, from reading each sample and from reading
+what VoiceOver said, are kept in e2e/a11y/pdf_answers.json. A sample with no kept answer is not tested, and so
+is a criterion that only a person can try.
 """
 from __future__ import annotations
 
@@ -23,13 +22,20 @@ from typing import Any
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRITERIA = ROOT / "e2e/a11y/criteria.json"
 PDF_CRITERIA = ROOT / "e2e/a11y/pdf_criteria.json"
+ANSWERS = ROOT / "e2e/a11y/pdf_answers.json"
 PUBLISHED = ROOT / "api/app/modules/communications/pages/pdf_accessibility_results.json"
 STATEMENT = ROOT / "docs/ACCESSIBILITY_STATEMENT.md"
 TABLE_START = "<!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->"
 TABLE_END = "<!-- end of PDF test results -->"
 RESULTS = ("Passed", "Did not pass", "Does not apply", "Not tested")
 STILL = {
-    "judge": "a review by an AI model", "voiceover": "a test with the VoiceOver screen reader", "person": "a check by a person",
+    "judge": "a review by an AI model", "voiceover": "a test with the VoiceOver screen reader",
+    "person": "a try in a viewer or on a device that the tests do not have",
+}
+ASKED = ("judge", "voiceover")  # the ways whose answers are kept in pdf_answers.json
+DONE_BY = {
+    "judge": "An AI model read each sample and found no fault.",
+    "voiceover": "An AI model read what VoiceOver said for each sample and found no fault.",
 }
 # What each script check shows when it finds nothing
 FOUND_NOTHING = {
@@ -41,6 +47,7 @@ FOUND_NOTHING = {
     "title": "A script found a title on each file.",
     "links": 'A script found no link that reads as a web address alone or as an unclear word, such as "here".',
     "language": "A script found that each file says which language it is in.",
+    "targets": "A script found each small link far enough from the others to press.",
 }
 
 
@@ -100,6 +107,7 @@ def script_checks() -> dict[str, Callable[[bytes], list[str]]]:
         "headings": lambda data: tree(data)["skipped_headings"],
         "descriptions": lambda data: said(tree(data)["structure"]["figures_without_alt"], "a picture has no description"),
         "title": of_title,
+        "targets": structure.target_problems,
         "language": lambda data: said(not tree(data)["lang"], "no language is set"),
     }
 
@@ -131,6 +139,7 @@ def planted_faults() -> dict[str, bytes]:
         "headings": printed("<h1>One</h1><h3>Three</h3>"),
         "descriptions": printed(f'<img src="{dot}" alt="image"/>'),
         "title": bare("<title>untitled</title>", "<p>Words</p>"),
+        "targets": printed('<p style="font-size:5pt"><a href="https://example.gov/a">2024</a> <a href="https://example.gov/b">2025</a></p>'),
         "language": bare("<title>Sample</title>", "<p>Words</p>", lang=""),
     }
 
@@ -150,43 +159,74 @@ def check_samples(folder: pathlib.Path, kinds: list[dict[str, Any]]) -> dict[str
     return found
 
 
-def result_for(criterion: dict[str, Any], found: dict[str, list[str]] | None) -> str:
-    """One criterion for one kind. ``found`` is what the checks found in its samples, or None if it has none."""
+def judged_samples(folder: pathlib.Path, kinds: list[dict[str, Any]], answers: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """For each kind, the kept answers about each of its samples. A sample that changed since it was judged has none."""
+    import pdf_judge_materials as materials
+
+    judged: dict[str, list[dict[str, Any]]] = {}
+    for path in sorted(folder.glob("*.pdf")):
+        judged.setdefault(kind_of(path.name, kinds), []).append(answers.get(materials.fingerprint(path), {}))
+    return judged
+
+
+def result_for(criterion: dict[str, Any], found: dict[str, list[str]] | None, judged: list[dict[str, Any]] | None = None) -> str:
+    """One criterion for one kind.
+
+    ``found`` is what the checks found in its samples, or None if it has none. ``judged`` holds, for each sample,
+    the AI judge's answers by way of testing and then by criterion.
+    """
     checks = criterion.get("checks", [])
     wrong = [problem for name in checks for problem in (found or {}).get(name, [])]
     if "doesNotApply" in criterion:
         if wrong:
             raise ValueError(f"{criterion['id']} is listed as not applying, but: {wrong[0]}")
         return "Does not apply"
-    if wrong:
+    if wrong or failures(criterion, judged):
         return "Did not pass"
-    ran = bool(checks) and found is not None and all(name in found for name in checks)
-    return "Passed" if ran and criterion["needs"] == ["script"] else "Not tested"
+    done = []
+    for way in criterion["needs"]:
+        if way == "script":
+            done.append(bool(checks) and found is not None and all(name in found for name in checks))
+        else:
+            done.append(way in ASKED and bool(judged) and all(criterion["id"] in sample.get(way, {}) for sample in judged or []))
+    return "Passed" if done and all(done) else "Not tested"
 
 
-def note_for(criterion: dict[str, Any], results: set[str]) -> str:
+def failures(criterion: dict[str, Any], judged: list[dict[str, Any]] | None) -> list[str]:
+    """Why the judge failed any sample on this criterion."""
+    said = [sample.get(way, {}).get(criterion["id"]) for sample in judged or [] for way in criterion.get("needs", [])]
+    return [verdict["why"] for verdict in said if verdict and not verdict["pass"]]
+
+
+def note_for(criterion: dict[str, Any], results: set[str], whys: list[str]) -> str:
     if "doesNotApply" in criterion:
         return criterion["doesNotApply"]
+    scripts = [FOUND_NOTHING[name] for name in criterion.get("checks", [])]
     if results == {"Passed"}:
-        return " ".join(FOUND_NOTHING[name] for name in criterion["checks"])
+        return " ".join(scripts + [DONE_BY[way] for way in criterion["needs"] if way in ASKED])
+    if whys:
+        return criterion.get("failure", " ".join(dict.fromkeys(whys)))
     if results != {"Not tested"}:
         return ""
-    done = [FOUND_NOTHING[name] for name in criterion.get("checks", [])]
     missing = [STILL[way] for way in criterion["needs"] if way != "script"]
-    return " ".join(done + ([f"Still needed: {' and '.join(missing)}."] if missing else []))
+    return " ".join(scripts + ([f"Still needed: {' and '.join(missing)}."] if missing else []))
 
 
-def to_publish(found: dict[str, dict[str, list[str]]], sha: str, now_iso: str) -> dict[str, Any]:
+def to_publish(
+    found: dict[str, dict[str, list[str]]], sha: str, now_iso: str, judged: dict[str, list[dict[str, Any]]], rounds: dict[str, Any],
+) -> dict[str, Any]:
     kinds, criteria = load_criteria()
     rows = []
     for c in criteria:
-        results = {k["id"]: result_for(c, found.get(k["id"])) for k in kinds}
+        results = {k["id"]: result_for(c, found.get(k["id"]), judged.get(k["id"])) for k in kinds}
+        whys = [why for k in kinds for why in failures(c, judged.get(k["id"]))]
         rows.append({
             **{key: c[key] for key in ("id", "title", "level", "new_in_2_2")},
-            "results": results, "note": note_for(c, set(results.values())),
+            "results": results, "note": note_for(c, set(results.values()), whys),
         })
     return {
         "tested_at": now_iso, "version": sha,
+        "judge": rounds.get("judge", {}).get("judge", ""), "voiceover": rounds.get("voiceover", {}).get("heard", ""),
         "kinds": [{"id": k["id"], "name": k["name"]} for k in kinds], "criteria": rows,
     }
 
@@ -200,6 +240,18 @@ def overall(row: dict[str, Any]) -> str:
     return "Does not apply"
 
 
+def how_judged(saved: dict[str, Any]) -> str:
+    """Who and what judged, in words for the statement."""
+    if not saved.get("judge"):
+        return "No person has checked these PDFs. These results come from scripts alone, with no screen reader or AI model."
+    heard = f" from what {saved['voiceover']} said, which was recorded" if saved.get("voiceover") else ""
+    screen_reader = f" and{heard}" if heard else ". No screen reader was used"
+    return (
+        f"No person has checked these PDFs. Scripts checked them, and an AI model, {saved['judge']}, judged them "
+        f"from their pages and tags{screen_reader}. No person has checked the model's answers."
+    )
+
+
 def published_table(saved: dict[str, Any]) -> str:
     rows = saved["criteria"]
     counts = {
@@ -209,7 +261,7 @@ def published_table(saved: dict[str, Any]) -> str:
     names = {k["id"]: k["name"] for k in saved["kinds"]}
     lines = [
         f"Tested on {saved['tested_at'][:10]} (UTC), at commit `{saved['version']}`, on made-up sample data. "
-        "No person has checked these PDFs. These results come from scripts alone, with no screen reader or AI model.",
+        f"{how_judged(saved)}",
         "",
         f"Kinds of PDF ({len(names)}): {'; '.join(names.values())}.",
         "",
@@ -231,7 +283,9 @@ def published_table(saved: dict[str, Any]) -> str:
 
 def run(samples: pathlib.Path, out: pathlib.Path, sha: str, now_iso: str, publish: bool) -> None:
     kinds, _ = load_criteria()
-    saved = to_publish(check_samples(samples, kinds), sha, now_iso)
+    kept = json.loads(ANSWERS.read_text(encoding="utf-8")) if ANSWERS.exists() else {"answers": {}, "rounds": {}}
+    found = check_samples(samples, kinds)
+    saved = to_publish(found, sha, now_iso, judged_samples(samples, kinds, kept["answers"]), kept["rounds"])
     out.mkdir(parents=True, exist_ok=True)
     (out / "PDF_WCAG_RESULTS.md").write_text(published_table(saved) + "\n", encoding="utf-8")
     print(f"Wrote {out / 'PDF_WCAG_RESULTS.md'}")
