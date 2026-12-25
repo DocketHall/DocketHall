@@ -30,14 +30,15 @@ import LoadError from './LoadError.jsx';
 interface Reversal {
   id: number;
   created_at: string;
-  kind: string;
+  kind: 'dispute' | 'refund';
   amount: string;
-  currency?: string | null;
-  reason?: string | null;
+  currency: string;
+  reason: string;
   stripe_id: string;
   item_type: string;
-  item_id: number | null;
-  reference_number: string | null;
+  item_id: number;
+  bill_type: string;
+  reference_number: string;
 }
 
 const KIND_LABELS: Record<string, string> = { dispute: 'Disputed', refund: 'Refunded in Stripe' };

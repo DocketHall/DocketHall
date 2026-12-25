@@ -27,13 +27,13 @@ interface PreviewPost {
   id: number;
   slug: string;
   title: string;
-  lead_in: string | null;
+  lead_in: string;
   body: string;
   tags: string[];
-  author_name: string | null;
+  author_name: string;
   has_image: boolean;
   image_url: string;
-  image_alt: string | null;
+  image_alt: string;
   is_featured: boolean;
   publish_at: string | null;
   updated_at: string | null;

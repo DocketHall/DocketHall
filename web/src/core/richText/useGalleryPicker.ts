@@ -19,16 +19,10 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api.js';
 import { fetchAllPages } from '../fetchAllPages.js';
+import type { GalleryPhoto } from '../componentTypes.js';
 
 /** The gallery picker's state, kept while it is closed. */
-export interface GalleryPhoto {
-  id: number;
-  title?: string;
-  image_url: string;
-  alt_text?: string;
-  caption?: string;
-  album_id?: number;
-}
+export type { GalleryPhoto };
 
 export function useGalleryPicker(insertImageMarkdown: (url: string, alt?: string, caption?: string) => void) {
   const [pickerOpen, setPickerOpen] = useState(false);

@@ -34,8 +34,8 @@ export default function TransparencyPublicTab() {
   }
 
   const report: Performance = data;
-  const s: PerformanceSummary = report.summary || {};
-  const foia: FoiaSummary = s.foia || {};
+  const s: Partial<PerformanceSummary> = report.summary || {};
+  const foia: Partial<FoiaSummary> = s.foia || {};
 
   return (
     <div className="stack-lg">

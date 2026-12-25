@@ -24,10 +24,7 @@ import { centsToAmount, remainingCents } from '../../core/billPayments.js';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { ApiError, formatApiError, validationError } from '../../core/http.js';
 import { publicRequest } from '../../core/publicRequest.js';
-import type { BillPayload } from '../../core/types.js';
-
-/** A citation, as the public bill lookup answers. */
-type Citation = BillPayload & { description?: string };
+import type { PublicBill } from './types.js';
 
 /** What the person says, by the name of its field. */
 type Answers = Record<'reason' | 'contact_email' | 'contact_phone', string>;
@@ -64,11 +61,11 @@ function Answer({ label, value, onChange = undefined }: { label: string; value: 
  * `verify` is the second detail that opened the citation.
  */
 export default function ContestCitation({ bill, verify, me = null, onClose, onContested }: {
-  bill: Citation;
+  bill: PublicBill;
   verify: string;
   me?: { email?: string; phone?: string } | null;
   onClose: () => void;
-  onContested: (bill: Citation) => void;
+  onContested: (bill: PublicBill) => void;
 }) {
   const [answers, setAnswers] = useState<Answers>(() => {
     const { email, phone } = loadKnownContact(me);

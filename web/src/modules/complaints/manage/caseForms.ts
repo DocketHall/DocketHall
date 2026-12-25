@@ -53,28 +53,36 @@ export const emptyReinspection = (me?: UserPayload | null) => ({
   resolve_if_compliant: false,
 });
 
-export const caseToForm = (c: Complaint) => ({
-  status: c.status || 'submitted',
-  assigned_to: c.assigned_to || '',
-  assisting_agency: c.assisting_agency || 'City Staff',
-  ordinance_section: c.ordinance_section || '',
-  subject_property_address: c.subject_property_address || '',
-  subject_person_name: c.subject_person_name || '',
-  investigation_report: c.investigation_report || '',
-  internal_notes: c.internal_notes || '',
-  council_meeting_date: c.council_meeting_date || '',
-  final_resolution: c.final_resolution || '',
-  code_section_id: c.code_section_id || 0,
-  enforcement_stage: c.enforcement_stage || 'intake',
-  reinspection_date: c.reinspection_date || '',
-  citation_amount: c.citation_amount || '',
-  nov_observed_violation: c.nov_observed_violation || '',
-});
+export const caseToForm = (c: Complaint) => {
+  // The selects of the form hand back any text.
+  const status: string = c.status || 'submitted';
+  const enforcementStage: string = c.enforcement_stage || 'intake';
+  return {
+    status,
+    assigned_to: c.assigned_to || '',
+    assisting_agency: c.assisting_agency || 'City Staff',
+    ordinance_section: c.ordinance_section || '',
+    subject_property_address: c.subject_property_address || '',
+    subject_person_name: c.subject_person_name || '',
+    investigation_report: c.investigation_report || '',
+    internal_notes: c.internal_notes || '',
+    council_meeting_date: c.council_meeting_date || '',
+    final_resolution: c.final_resolution || '',
+    code_section_id: c.code_section_id || 0,
+    enforcement_stage: enforcementStage,
+    reinspection_date: c.reinspection_date || '',
+    citation_amount: c.citation_amount || '',
+    nov_observed_violation: c.nov_observed_violation || '',
+  };
+};
 
-export const workOrderToForm = (wo: Partial<WorkOrder>) => ({
-  assigned_crew: wo.assigned_crew || '',
-  priority: wo.priority || 'normal',
-  asset_id: wo.asset_id || '',
-  estimated_cost: wo.estimated_cost || '',
-  completion_notes: wo.completion_notes || '',
-});
+export const workOrderToForm = (wo: Partial<WorkOrder>) => {
+  const priority: string = wo.priority || 'normal';
+  return {
+    assigned_crew: wo.assigned_crew || '',
+    priority,
+    asset_id: wo.asset_id || '',
+    estimated_cost: wo.estimated_cost || '',
+    completion_notes: wo.completion_notes || '',
+  };
+};

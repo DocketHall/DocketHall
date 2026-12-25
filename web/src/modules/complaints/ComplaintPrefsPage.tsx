@@ -48,13 +48,13 @@ const COMPLAINT_NOTIFICATION_EVENTS = [
 ];
 
 interface ComplaintSettings {
-  code_citation?: string;
-  privacy_statute?: string;
-  max_compliance_days?: number;
-  hearing_body?: string;
-  hearing_request_days?: number;
-  hearing_instructions?: string;
-  ordinance_presets?: string[];
+  code_citation: string;
+  privacy_statute: string;
+  max_compliance_days: number;
+  hearing_body: string;
+  hearing_request_days: number;
+  hearing_instructions: string;
+  ordinance_presets: string[];
 }
 
 const settingsToForm = (s: ComplaintSettings) => ({

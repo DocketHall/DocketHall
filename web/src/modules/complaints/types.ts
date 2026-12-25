@@ -32,107 +32,177 @@ export interface Edit<F> {
   form: F;
 }
 
+/** Staff and the person who filed get messages; the public log has none (api/app/modules/complaints/case_view.py). */
 export interface ComplaintMessage {
   id: number;
+  complaint_id: number;
+  /** "City Staff" for the person who filed, unless the message is theirs */
+  sender_username: string;
+  sender_role: string;
+  is_internal: boolean;
   body: string;
-  sender_username?: string;
-  is_internal?: boolean;
   created_at: string;
 }
 
 export interface ComplaintDocument {
   id: number;
-  filename: string;
-  doc_category: string;
-  size_bytes: number;
+  complaint_id: number;
+  doc_category: 'evidence' | 'investigation_report' | 'notice_of_violation' | 'correspondence' | 'other';
   is_confidential: boolean;
+  /** The public log and the answer to an anonymous or public filing leave these two out. */
   pending_review?: boolean;
+  uploaded_by?: string;
+  title: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  created_at: string;
 }
 
 export interface Reinspection {
   id: number;
+  complaint_id: number;
   inspect_date: string;
   inspector: string;
-  outcome: string;
-  notes?: string;
+  outcome: 'scheduled' | 'in_compliance' | 'non_compliant' | 'extended';
+  notes: string;
+  created_at: string;
 }
 
-export interface Complaint extends ComplaintPayload {
+export interface ComplaintActivity {
+  id: number;
+  complaint_id: number;
+  action: string;
+  /** Left out of what the public is sent */
+  actor_username?: string;
+  is_internal: boolean;
+  note: string;
   created_at: string;
-  is_anonymous?: boolean;
+}
+
+/**
+ * A case. The fields every route sends are required; the optional ones come only to staff and to the signed-in
+ * person who filed. Dates and times that are not set are "".
+ */
+export interface Complaint extends ComplaintPayload {
+  intake_channel: 'written' | 'oral' | 'anonymous';
+  is_anonymous: boolean;
+  is_real_property_complaint: boolean;
+  subject_person_name: string;
+  conduct_description: string;
+  date_observed: string;
+  assisting_agency: string;
+  investigation_report: string;
+  nov_issued_at: string;
+  nov_issuing_official: string;
+  nov_violation_datetime: string;
+  nov_required_action: string;
+  nov_compliance_deadline: string;
+  hearing_requested_at: string;
+  council_meeting_date: string;
+  final_resolution: string;
+  resolved_at: string;
+  created_at: string;
+  updated_at: string;
+  code_section_id: number | null;
+  reinspection_date: string;
+  citation_amount: string;
+  citation_issued_at: string;
+  linked_code_section: {
+    id: number;
+    section_number: string;
+    title: string;
+    summary: string;
+    chapter_number: string;
+    chapter_title: string;
+  } | null;
+  documents: ComplaintDocument[];
+  activity: ComplaintActivity[];
+  messages: ComplaintMessage[];
+  reinspections: Reinspection[];
+  complainant_user_id?: number | null;
+  /** This and the other complainant fields are "" for staff without complaints.view_private. */
+  complainant_username?: string;
   complainant_name?: string;
   complainant_email?: string;
   complainant_phone?: string;
   complainant_address?: string;
-  subject_person_name?: string;
-  conduct_description: string;
   assigned_to?: string;
-  assisting_agency?: string;
-  investigation_report?: string;
   internal_notes?: string;
-  council_meeting_date?: string;
-  final_resolution?: string;
-  code_section_id?: number | null;
-  linked_code_section?: { section_number: string; title: string; summary?: string } | null;
-  reinspection_date?: string;
-  citation_amount?: string;
-  nov_issued_at?: string;
   nov_observed_violation?: string;
-  nov_compliance_deadline?: string;
-  nov_issuing_official?: string;
-  nov_violation_datetime?: string;
-  nov_required_action?: string;
-  date_observed?: string;
-  intake_channel?: string;
-  is_overdue?: boolean;
+  can_view_private?: boolean;
+  /** Sent to staff only. */
   restricted_document_count?: number;
-  /** Given once, to whoever filed, for adding attachments. */
+  /** Given once, to whoever filed without an account, for adding attachments. */
   upload_token?: string;
-  messages?: ComplaintMessage[];
-  documents?: ComplaintDocument[];
-  reinspections?: Reinspection[];
 }
 
+/** A case in `/api/complaints/reinspections/queue` (reinspections.py): a few of its columns, and no more. */
+export interface ReinspectionDue extends ComplaintPayload {
+  reinspection_date: string;
+  nov_compliance_deadline: string;
+  assigned_to: string;
+  is_overdue: boolean;
+}
+
+/** A work order as staff see it (work_orders.py). */
 export interface WorkOrder {
   id: number;
   work_order_number: string;
-  status: string;
-  priority?: string;
-  category?: string;
-  asset_id?: string;
-  location?: string;
-  description?: string;
-  assigned_crew?: string;
-  estimated_cost?: string;
-  completion_notes?: string;
+  source_complaint_id: number | null;
+  status: 'open' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
+  priority: 'low' | 'normal' | 'high' | 'emergency' | 'urgent';
+  category: string;
+  asset_id: string;
+  asset_record_id: number | null;
+  location: string;
+  description: string;
+  assigned_crew: string;
+  estimated_cost: string;
+  reporter_name: string;
+  reporter_email: string;
+  completion_notes: string;
+  completed_at: string;
+  created_at: string;
+  updated_at: string;
+  latitude: number | null;
+  longitude: number | null;
 }
 
-/** What the public is told about a service request. */
+/** What the public is told about a service request (WorkOrderStatusOut in answers.py). */
 export interface ServiceRequestStatus {
   work_order_number: string;
-  status: string;
+  status: WorkOrder['status'];
   category: string;
-  assigned_crew?: string;
+  location: string;
+  priority: WorkOrder['priority'];
+  assigned_crew: string;
+  completed_at: string;
+  created_at: string;
+  /** The server does not send this: the response model drops it. The status screen still asks for it. */
   completion_notes?: string;
 }
 
+/** An asset (asset_inventory.py). Dates that are not set are "". */
 export interface Asset {
   id: number;
   asset_tag: string;
   name: string;
   category: string;
   location: string;
-  status: string;
-  condition: string;
+  status: 'operational' | 'needs_maintenance' | 'out_of_service' | 'retired';
+  condition: 'excellent' | 'good' | 'fair' | 'poor' | 'critical';
   manufacturer: string;
   model_serial: string;
   installed_date: string;
   warranty_expires: string;
   maintenance_interval_days: number;
   last_maintained_at: string;
-  next_maintenance_due?: string | null;
-  is_pm_due?: boolean;
+  next_maintenance_due: string;
+  is_pm_due: boolean;
   notes: string;
+  created_at: string;
+  updated_at: string;
   open_work_orders: number;
   total_work_orders: number;
 }

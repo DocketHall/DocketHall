@@ -33,7 +33,7 @@ import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { useToast } from '../../core/toast.jsx';
 import type { IntakeForm } from './manage/caseForms.js';
 import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
-import type { Complaint, WorkOrder } from './types.js';
+import type { WorkOrder, ReinspectionDue } from './types.js';
 
 type ShowToast = ReturnType<typeof useToast>;
 
@@ -152,7 +152,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
   );
 }
 
-export function ReinspectionQueueTab({ list, onOpen }: { list: ListState & { items: Complaint[] }; onOpen: (id: number) => void }) {
+export function ReinspectionQueueTab({ list, onOpen }: { list: ListState & { items: ReinspectionDue[] }; onOpen: (id: number) => void }) {
   const reinspQueue = list.items;
   return (
         <div className="card">

@@ -24,21 +24,12 @@ import { safeHttpUrl, isExternalHttpUrl } from '../../core/safeUrl.js';
 import { publicRequest } from '../../core/publicRequest.js';
 import { announce } from '../../core/announce.js';
 import type { SelectTab } from '../types.js';
+import type { SearchResult } from '../../core/componentTypes.js';
 
 /** One result of `/api/public/search`. */
-interface SearchHit {
-  module_id: string;
-  module_label: string;
-  title: string | null;
-  subtitle: string | null;
-  tab: string;
-  href?: string | null;
-  slug?: string | null;
-}
-
 export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTab }) {
   const [q, setQ] = useState('');
-  const [results, setResults] = useState<SearchHit[] | null>(null);
+  const [results, setResults] = useState<SearchResult[] | null>(null);
   const [searched, setSearched] = useState('');
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState('');

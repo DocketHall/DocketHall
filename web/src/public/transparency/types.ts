@@ -18,16 +18,17 @@
 /** What `/api/public/performance` answers. */
 
 export interface FoiaSummary {
-  fulfilled_count?: number;
-  on_time_count?: number;
-  compliance_rate_pct?: number | null;
-  avg_fulfillment_days?: number | null;
+  total_requests: number;
+  fulfilled_count: number;
+  on_time_count: number;
+  compliance_rate_pct: number | null;
+  avg_fulfillment_days: number | null;
 }
 
 export interface PerformanceSummary {
-  complaints_avg_resolution_days?: number | null;
-  permits_avg_turnaround_days?: number | null;
-  foia?: FoiaSummary;
+  complaints_avg_resolution_days: number | null;
+  permits_avg_turnaround_days: number | null;
+  foia: FoiaSummary;
 }
 
 export interface ComplaintCategory {
@@ -53,6 +54,7 @@ export interface FoiaDepartment {
 }
 
 export interface Performance {
+  generated_at?: string;
   summary?: PerformanceSummary;
   complaints_by_category?: ComplaintCategory[];
   permits_by_type?: PermitType[];

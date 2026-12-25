@@ -31,12 +31,14 @@ interface UnappliedPayment {
   id: number;
   created_at: string;
   amount: string;
-  currency?: string | null;
-  reason?: string | null;
+  amount_cents: number;
+  currency: string;
+  reason: string;
   session_id: string;
   item_type: string;
-  item_id: number | null;
-  reference_number: string | null;
+  item_id: number;
+  bill_type: string;
+  reference_number: string;
 }
 
 /** Online payments that were received but could not be credited, with a way to settle each. */

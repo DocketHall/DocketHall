@@ -17,7 +17,7 @@
 
 import { TAB_USER_KEY, forgetKnownContact, isKnownContactOf } from './contactPrefill.js';
 import { publicRequest } from './publicRequest.js';
-import type { UserPayload } from './types.js';
+import type { MePayload } from './types.js';
 
 type Who = { id?: number | string | null; email?: string } | null | undefined;
 
@@ -92,7 +92,7 @@ export function forgetOtherUsers(me: Who) {
  * For pages anyone may open: the signed-in user, or null for nobody. Rejects when the server
  * cannot say. Also removes what earlier users of this browser left behind.
  */
-export async function loadSignedInUser(): Promise<UserPayload | null> {
+export async function loadSignedInUser(): Promise<MePayload | null> {
   const r = await publicRequest('/api/me', { credentials: 'same-origin' });
   if (!r.ok && r.status !== 401) throw new Error(`The server answered ${r.status}.`);
   const user = r.ok ? await r.json() : null;

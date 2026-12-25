@@ -23,30 +23,18 @@ import type { ComponentType, Dispatch, FormEvent, Ref, SetStateAction } from 're
 import type { Page } from './shell/resolveRoute.js';
 import type { SavedAddress } from './savedAddresses.js';
 import type { AccountData, UnpaidItem } from './myAccount/types.js';
-import type { BillPayload, UserPayload } from './types.js';
+import type { MePayload, StaffBill, UserPayload } from './types.js';
 
 export type Setter<T> = Dispatch<SetStateAction<T>>;
 
 /** Moves to a workspace section, such as `#permits-review`. */
 export type Navigate = (hash: string) => void;
 
-/** A row of `/api/payments/bills`. The type can be one this file does not name, so it is read as text. */
-export interface BillRecord extends Omit<BillPayload,
-  'bill_type' | 'due_date' | 'amount_paid' | 'account_number' | 'payer_email' | 'service_address' | 'description' | 'gl_account_code'> {
-  bill_type: string;
-  amount_paid?: string | null;
-  due_date?: string | null;
-  account_number?: string | null;
-  gl_account_code?: string | null;
-  payer_email?: string | null;
-  service_address?: string | null;
-  description?: string | null;
-  late_fee_applied?: boolean;
-  dispute_status?: string | null;
-}
+/** A row of `/api/payments/bills`, as the ledger screens pass it around. */
+export type BillRecord = StaffBill;
 
 export type { Ledger } from './billing/constants.js';
-export type { AccountData, AddressChecks, UnpaidItem } from './myAccount/types.js';
+export type { AccountBill, AccountData, AddressChecks, UnpaidItem } from './myAccount/types.js';
 
 /** The person on My Account: the summary's `user`. */
 export interface AccountUser extends Omit<UserPayload, 'id' | 'email' | 'first_name' | 'last_name'> {
@@ -58,11 +46,11 @@ export interface AccountUser extends Omit<UserPayload, 'id' | 'email' | 'first_n
   addresses?: SavedAddress[];
 }
 
-/** A list a module supplies itself (`module_lists`). */
+/** A list a module supplies itself (`module_lists`; AccountItem in api/app/module_parts.py). "" where it has nothing to say. */
 export interface ModuleList {
   id: string;
   label: string;
-  items: { title: string; detail?: string | null; status?: string | null; href?: string | null }[];
+  items: { title: string; detail: string; status: string; href: string }[];
 }
 
 export interface AccountCardProps {
@@ -92,11 +80,7 @@ export interface AccountPart {
 export type LinkedPart = AccountPart & Required<Pick<AccountPart, 'links' | 'manages'>>;
 
 /** The signed-in person as the workspace shell reads them, from `/api/me`. */
-export interface SessionUser extends UserPayload {
-  is_default_password?: boolean;
-  must_change_password?: boolean;
-  can_manage_infra?: boolean;
-}
+export type SessionUser = MePayload;
 
 export interface NavItem {
   section: string;
@@ -120,25 +104,29 @@ export type NavView = 'staff' | 'member';
 export interface ActionItem {
   key: string;
   title: string;
-  detail?: string;
-  badge?: string;
+  detail: string;
+  badge: string;
   category: string;
-  severity?: string;
+  severity: string;
   route: string;
-  created_at?: string;
+  /** ISO time, or "" */
+  created_at: string;
 }
 
-/** A guide from `/api/docs`. */
+/** A guide from `/api/docs` or `/api/docs/public` (api/app/docs.py). The public one leaves out the editor's fields. */
 export interface HelpGuide {
   slug: string;
   title: string;
-  category?: string;
+  category: string;
   audience: string;
-  sort_order?: number;
+  sort_order: number;
   body: string;
-  is_published?: boolean;
-  source?: string;
+  is_published: boolean;
+  routes: string[];
+  updated_at: string | null;
+  source?: 'builtin' | 'customized' | 'city';
   builtin_changed?: boolean;
+  updated_by?: string;
 }
 
 /** Words the caught value of a failed request may carry. */
@@ -273,10 +261,12 @@ export interface Reconciliation {
 
 export interface GalleryPhoto {
   id: number;
-  title?: string | null;
-  alt_text?: string;
-  album_title?: string | null;
-  caption?: string;
+  album_id: number;
+  title: string;
+  alt_text: string;
+  /** "" when the list does not name albums */
+  album_title: string;
+  caption: string;
   image_url: string;
 }
 
@@ -340,6 +330,7 @@ export interface ShellBranding {
   cityTitle?: string;
 }
 
+/** `/api/backup/status`. Partial because the banner can be told of a failure before it has any answer. */
 export interface BackupStatus {
   overdue?: boolean;
   last_backup_at?: string | null;
@@ -387,7 +378,10 @@ export interface NotificationEvent {
 export interface NotificationUser {
   id: number;
   username: string;
-  email?: string | null;
+  role: string;
+  /** "" when the account has none */
+  email: string;
+  title: string;
 }
 
 /** A question of a custom form, as the form's builder saved it. */
@@ -421,12 +415,14 @@ export interface ChromeBranding {
   directory_label?: string | null;
 }
 
+/** A hit of `/api/public/search` (SearchOut in api/app/search_models.py). `id`, `href` and `slug` are only on some kinds. */
 export interface SearchResult {
-  id?: number | string;
-  module_id?: string;
-  module_label?: string;
-  title?: string;
+  id?: number | null;
+  module_id: string;
+  module_label: string;
+  title: string | null;
+  subtitle: string | null;
   href?: string | null;
   slug?: string | null;
-  tab?: string | null;
+  tab: string;
 }
