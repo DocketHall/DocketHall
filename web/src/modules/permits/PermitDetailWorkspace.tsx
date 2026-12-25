@@ -41,10 +41,21 @@ import { usePermitData } from './workspace/usePermitData.js';
 import { usePermitForms } from './workspace/usePermitForms.js';
 import { useWorkspaceDrafts } from './workspace/useWorkspaceDrafts.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import type { Me, PermitDetail } from './detailTypes.js';
+
+interface PermitDetailWorkspaceProps {
+  permit: PermitDetail;
+  me?: Me | null;
+  isManager?: boolean;
+  inspectionsEnabled?: boolean;
+  onUpdated: (permit: PermitDetail) => void;
+  onDeleted?: (permit: PermitDetail) => void;
+  onBack: () => void;
+}
 
 const PERMIT_TABS = ['overview', 'planning', 'fees', 'workflow', 'inspections', 'documents'];
 
-export default function PermitDetailWorkspace({ permit, me = null, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }) {
+export default function PermitDetailWorkspace({ permit, me = null, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }: PermitDetailWorkspaceProps) {
   // Each tab has its own address under the permit's. `forms` and `drafts` are kept between tabs.
   const section = `${isManager ? 'permits-review' : 'my-permits'}/${permit.id}`;
   const within = `/app/${section}`;

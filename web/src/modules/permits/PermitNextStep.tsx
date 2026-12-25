@@ -41,13 +41,13 @@ export function nextStep(permit: NextStepPermit) {
 }
 
 /** Staff panel at the top of a permit with the next action. */
-interface PermitNextStepProps {
+interface PermitNextStepProps<P> {
   permit: NextStepPermit & Pick<PermitRecord, 'id' | 'review_notes'>;
-  onUpdated: (permit: PermitRecord) => void;
+  onUpdated: (permit: P) => void;
   onOpenFees: () => void;
 }
 
-export default function PermitNextStep({ permit, onUpdated, onOpenFees }: PermitNextStepProps) {
+export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, onOpenFees }: PermitNextStepProps<P>) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -55,7 +55,7 @@ export default function PermitNextStep({ permit, onUpdated, onOpenFees }: Permit
   const next = nextStep(permit);
   if (!next) return null;
 
-  const patch = (path: string, body: { status: string }) => api<PermitRecord>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
+  const patch = (path: string, body: { status: string }) => api<P>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
   const run = async (work: () => Promise<void>, done: string) => {
     if (busy) return;
     setBusy(true);

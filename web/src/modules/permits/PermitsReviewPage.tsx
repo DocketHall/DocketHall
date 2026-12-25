@@ -29,42 +29,51 @@ import ParcelDirectory, { EMPTY_PARCEL } from './ParcelDirectory.jsx';
 import PermitQueueFilters from './PermitQueueFilters.jsx';
 import PermitQueueTable from './PermitQueueTable.jsx';
 import { filterPermits, permitFeeTotals } from './permitQueueFilter.js';
+import type { Me, PermitDetail } from './detailTypes.js';
+import type { Parcel, ScheduledInspection } from './types.js';
 
-export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavigate, initialId = null }) {
+interface PermitsReviewPageProps {
+  me?: Me | null;
+  modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
+  onNavigate: (to: string) => void;
+  initialId?: number | null;
+}
+
+export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavigate, initialId = null }: PermitsReviewPageProps) {
   const keepRef = useKeepFocus();
-  const [parcelError, setParcelError] = useState(null);
+  const [parcelError, setParcelError] = useState<unknown>(null);
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
-  const [permits, setPermits] = useState([]);
+  const [permits, setPermits] = useState<PermitDetail[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const parcelSeqRef = useRef(0);
-  const [selectedId, setSelectedId] = /** @type {[number | null, (nextId: number | null, options?: { skipUrl?: boolean, guard?: boolean }) => void]} */ (useUrlItemId('permits-review', initialId));
+  const [selectedId, setSelectedId] = useUrlItemId('permits-review', initialId);
   const [statusFilter, setStatusFilter] = useState('needs_action');
   const [search, setSearch] = useState('');
   const [showParcels, setShowParcels] = useState(false);
   const [showInspQueue, setShowInspQueue] = useState(false);
-  const [inspQueue, setInspQueue] = useState(null); // null until read
-  const [parcels, setParcels] = useState(null); // null until read
+  const [inspQueue, setInspQueue] = useState<ScheduledInspection[] | null>(null); // null until read
+  const [parcels, setParcels] = useState<Parcel[] | null>(null); // null until read
   const [parcelQuery, setParcelQuery] = useState('');
   const [newParcel, setNewParcel] = useState(EMPTY_PARCEL);
   const showToast = useToast();
 
   const loadAll = useCallback(async () => {
     try {
-      const list = await fetchAllPages('/api/permits', { firstPageBare: true });
+      const list = await fetchAllPages<PermitDetail>('/api/permits', { firstPageBare: true });
       setPermits(Array.isArray(list) ? list : []);
       setLoaded(true);
       setLoadError('');
     } catch (err) {
-      setLoadError(err.message || 'Permits could not be loaded.');
+      setLoadError((err as Error).message || 'Permits could not be loaded.');
     }
   }, []);
 
   const loadParcels = useCallback(async (q = '') => {
     const seq = ++parcelSeqRef.current;
-    const list = await api(`/api/permits/parcels?q=${encodeURIComponent(q)}`);
+    const list = await api<Parcel[]>(`/api/permits/parcels?q=${encodeURIComponent(q)}`);
     if (seq === parcelSeqRef.current) setParcels(Array.isArray(list) ? list : []);
   }, []);
 
@@ -84,7 +93,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
   useEffect(() => {
     if (showInspQueue) {
-      fetchAllPages('/api/permits/inspections/queue?result=scheduled', { firstPageBare: true })
+      fetchAllPages<ScheduledInspection>('/api/permits/inspections/queue?result=scheduled', { firstPageBare: true })
         .then((rows) => setInspQueue(Array.isArray(rows) ? rows : []))
         .catch((e) => showToast(e.message, 'error'));
     }
