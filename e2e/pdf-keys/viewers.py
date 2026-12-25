@@ -69,8 +69,17 @@ def settled(limit: float = 4.0, pause: float = 0.25) -> Image.Image:
 
 def key(name: str, times: int = 1) -> None:
     for _ in range(times):
+        walking = name in ("Tab", "shift+Tab")
+        before = shot() if walking else None
         subprocess.run(["xdotool", "key", name], check=True)
         time.sleep(0.12)
+        if walking:
+            # A viewer loses a key pressed while it is busy: wait to see each Tab land before the next. A press that
+            # changes nothing, as in a trap, is waited for and then counted. No press is ever sent again.
+            end = time.time() + 2.5
+            while same(shot(), before) and time.time() < end:
+                time.sleep(0.1)
+            settled(limit=2, pause=0.2)
 
 
 def type_text(text: str) -> None:
