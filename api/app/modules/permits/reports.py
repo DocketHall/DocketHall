@@ -570,7 +570,6 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
         tot_line.append("")
     if cfg["include_date_finaled"]:
         tot_line.append("")
-    data_rows.append(tot_line)
 
     subtitle = (
         f"{rep['period_label']} · Permits: {len(rep['rows'])} · "
@@ -581,6 +580,7 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
         subtitle,
         headers,
         data_rows,
+        totals=tot_line,
     )
     q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
     return Response(
@@ -755,14 +755,30 @@ def export_assessor_report_csv(
     )
 
 
-def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]]) -> bytes:
-    rows = data_rows if data_rows else [["No matching permits."] + [""] * (len(headers) - 1)]
+# A PDF that takes over four minutes to make is not made at all. This many long rows takes a minute or two.
+_MAX_PDF_REPORT_ROWS = 2000
+
+
+def _render_landscape_table_pdf(
+    title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], *, totals: list[str] | None = None
+) -> bytes:
+    note = ""
+    if len(data_rows) > _MAX_PDF_REPORT_ROWS:
+        note = (
+            f"<p><strong>Only the first {_MAX_PDF_REPORT_ROWS:,} of {len(data_rows):,} permits are listed here. "
+            "Download the CSV file to see all of them. The totals count all of them.</strong></p>"
+        )
+    rows = data_rows[:_MAX_PDF_REPORT_ROWS]
+    if rows and totals:
+        rows.append(totals)
     body = (
         f"<h1>{esc(title)}</h1>"
         f'<p class="subtitle">{esc(subtitle)}</p>'
-        f"{data_table_html(headers, rows)}"
+        f"{note}"
+        f"{data_table_html(headers, rows) if rows else '<p>No matching permits.</p>'}"
     )
-    return render_pdf_ua(title, body, landscape=True, margin="0.4in")
+    css = ".data-table th, .data-table td { padding: 3pt; font-size: 8pt; }"
+    return render_pdf_ua(title, body, landscape=True, margin="0.4in", extra_css=css)
 
 
 @router.get("/reports/assessor.pdf")

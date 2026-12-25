@@ -77,6 +77,7 @@ from .compliance import qr_verification_html
 from .printed import day_text, moment_text, payment_text
 from ... import storage
 from ...pdf.letterhead import letterhead_html
+from ...pdf.lists import has_typed_list, typed_html
 from ...pdf.ua import data_table_html, esc, esc_lines, kv_table_html, render_pdf_ua
 from ...rows import Conn, returned_row
 
@@ -688,6 +689,11 @@ def _answer_text(answer: object) -> str:
     return "—" if answer is None or answer == "" else str(answer)
 
 
+def _after_dash(notes: str) -> str:
+    """Notes that end a line of a list: a typed list of their own goes under it."""
+    return typed_html(notes) if has_typed_list(notes) else esc_lines(notes)
+
+
 @router.get("/{permit_id}/pdf")
 def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     permit_id: int,
@@ -724,7 +730,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         kv_table_html(rows, caption="Permit Summary"),
     ]
     if permit["project_description"]:
-        parts.append(f"<h2>Project Description</h2><p>{esc_lines(permit['project_description'])}</p>")
+        parts.append(f"<h2>Project Description</h2>{typed_html(permit['project_description'])}")
     custom_data = permit.get("custom_data") or {}
     if custom_data:
         with pool.connection() as conn:
@@ -747,7 +753,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                     exp = str(val.get("explanation") or "").strip()
                     parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc(ans)}</p>")
                     if exp:
-                        parts.append(f"<p>{esc_lines(exp)}</p>")
+                        parts.append(typed_html(exp))
                 elif ftype == "impervious_table" and isinstance(val, dict):
                     row_names = fdef.get("rows") or list(val.keys())
                     t_rows = []
@@ -762,7 +768,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                         ])
                     parts.append(f"<h3>{esc(lbl)}</h3>" + data_table_html(["Surface", "Existing (sq ft)", "Proposed (sq ft)", "Change (sq ft)"], t_rows))
                 else:
-                    parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc_lines(_answer_text(val))}</p>")
+                    parts.append(typed_html(_answer_text(val), label=lbl))
     if permit.get("linked_permits"):
         li = "".join(
             f"<li>[{'Prerequisite' if lp['direction'] == 'prerequisite' else ('Enables' if lp['direction'] == 'enables' else 'Related')}] "
@@ -771,18 +777,18 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         )
         parts.append(f"<h2>Linked / Project Permits</h2><ul>{li}</ul>")
     if permit["review_notes"]:
-        parts.append(f"<h2>Staff Review Notes</h2><p>{esc_lines(permit['review_notes'])}</p>")
+        parts.append(f"<h2>Staff Review Notes</h2>{typed_html(permit['review_notes'])}")
     if permit.get("workflow_steps"):
         li = "".join(
             f"<li>{esc(w['step_name'] or '')} ({esc(w['department'] or 'General')}): {esc(w['status'] or '')}"
-            f"{' — ' + esc_lines(w['notes']) if w['notes'] else ''}</li>"
+            f"{' — ' + _after_dash(w['notes']) if w['notes'] else ''}</li>"
             for w in permit["workflow_steps"]
         )
         parts.append(f"<h2>Workflow Reviews</h2><ul>{li}</ul>")
     if permit.get("inspections"):
         li = "".join(
             f"<li>{esc(ins['inspection_type'] or '')} ({esc(day_text(ins['scheduled_date']) or 'unscheduled')}): {esc(ins['result'] or '')}"
-            f"{' — ' + esc_lines(ins['notes']) if ins['notes'] else ''}</li>"
+            f"{' — ' + _after_dash(ins['notes']) if ins['notes'] else ''}</li>"
             for ins in permit["inspections"]
         )
         parts.append(f"<h2>Inspections</h2><ul>{li}</ul>")

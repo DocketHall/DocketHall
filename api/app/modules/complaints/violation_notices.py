@@ -28,6 +28,7 @@ from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_notification_email
 from ...pdf.letterhead import letterhead_html
+from ...pdf.lists import typed_html
 from ...pdf.ua import esc, kv_table_html, render_pdf_ua
 from ...rows import Conn
 from . import queries
@@ -177,14 +178,14 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
         f"{kv_table_html(facts, caption='Case Summary')}"
         f"{code_html}"
         "<h2>Observed Violation</h2>"
-        f'<p class="typed">{esc(row["nov_observed_violation"])}</p>'
+        f"{typed_html(row['nov_observed_violation'])}"
         "<h2>Required Corrective Action</h2>"
-        f'<p class="typed">{esc(action)}</p>'
+        f"{typed_html(action)}"
         "<h2>Your Right to a Hearing</h2>"
-        f'<p class="typed">{esc(hearing)}</p>'
+        f"{typed_html(hearing)}"
     )
     pdf = render_pdf_ua(
         f"{title} — {c['complaint_number']}", body,
-        extra_css=".kv-table th { background: #fef2f2; } .typed { white-space: pre-line; }",
+        extra_css=".kv-table th { background: #fef2f2; }",
     )
     return pdf, str(c["complaint_number"] or "")
