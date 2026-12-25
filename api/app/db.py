@@ -296,7 +296,7 @@ class _TenantAwarePool:
                 try:
                     _end_transaction(conn, failed=exc_occurred)
                 finally:  # also when the work is refused, as the connection goes back to the pool
-                    if schema != "public" and not conn.closed:
+                    if schema != "public":
                         try:
                             conn.execute("SET search_path TO public")
                             if not conn.autocommit:
