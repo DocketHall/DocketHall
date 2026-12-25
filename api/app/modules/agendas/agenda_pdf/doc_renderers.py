@@ -200,8 +200,9 @@ def html_to_pdf_bytes(
     .att-table {{ border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 8pt; table-layout: auto; }}
     .att-table th, .att-table td {{ border: 0.5pt solid #cbd5e1; padding: 2pt 4pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }}
     .att-table p {{ margin: 0; }}
+    .att-table tbody th {{ font-weight: normal; }}
     .att-table caption {{ text-align: left; font-weight: bold; }}
-    .toc a::after {{ content: " (page " target-counter(attr(href url), page) ")"; }}
+    .toc-page::after {{ content: " (page " target-counter(attr(data-to url), page) ")"; }}
     .draft-watermark {{
       position: fixed;
       top: 42%;
@@ -233,19 +234,19 @@ def _image_bytes_to_png_b64(raw: bytes, max_dim: tuple[int, int] = _MAX_IMAGE_DI
         return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def _logo_html(logo_bytes: bytes | None) -> str:
+def _logo_html(logo_bytes: bytes | None, city: str = "") -> str:
     if not logo_bytes:
         return ""
     try:
         b64 = _image_bytes_to_png_b64(logo_bytes)
-        return f'<img class="logo" src="data:image/png;base64,{b64}" alt="City Logo" />'
+        return f'<img class="logo" src="data:image/png;base64,{b64}" alt="{escape_html(f'Logo of {city}' if city else 'City logo')}" />'
     except Exception:
         logger.warning("Could not draw the city logo", exc_info=True)
         return ""
 
 
 def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> str:
-    parts = [_logo_html(logo_bytes)]
+    parts = [_logo_html(logo_bytes, prefs.get("city_name") or prefs.get("city_title") or "")]
     header_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
     if header_parts:
         parts.append(f'<div class="kicker">{escape_html(" — ".join(header_parts))}</div>')
@@ -321,7 +322,10 @@ def _render_table_html(
             if len(groups) > 1 else ""
         )
         thead = "".join(f'<th scope="col">{escape_html(header[i])}</th>' for i in columns)
-        tbody = "".join("<tr>" + "".join(f"<td>{escape_html(row[i])}</td>" for i in columns) + "</tr>" for row in body)
+        # A split table repeats the first column so that each part's rows have a name
+        tbody = "".join("<tr>" + "".join(
+            f'<th scope="row">{escape_html(row[i])}</th>' if i == 0 and len(groups) > 1 else f"<td>{escape_html(row[i])}</td>"
+            for i in columns) + "</tr>" for row in body)
         parts.append(
             f'<table class="att-table">{caption}<thead><tr>{thead}</tr></thead>'
             + (f"<tbody>{tbody}</tbody>" if tbody else "")
