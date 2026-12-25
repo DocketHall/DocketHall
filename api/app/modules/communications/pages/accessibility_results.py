@@ -92,6 +92,10 @@ def _pdf_judged(saved: dict[str, Any]) -> str:
             "often did not say table headers with table cells, and got headings and lists wrong. Safari skipped two "
             "list items in one file. A file could still pass when its tags were right and the viewer was at fault."
         )
+    said.append(
+        "- Reflow was tested on a page made from each file's tags, not in a PDF viewer. The PDF viewers in web "
+        "browsers do not reflow text. No real phone was turned to test orientation."
+    )
     older = [row for row in saved["criteria"] if not row["new_in_2_2"]]
     none = [row["id"] for row in older if set(row["results"].values()) == {"Not tested"}]
     part = [row["id"] for row in older if "Not tested" in row["results"].values() and row["id"] not in none]
