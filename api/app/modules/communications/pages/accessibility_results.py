@@ -99,10 +99,10 @@ def _pdf_judged(saved: dict[str, Any]) -> str:
     older = [row for row in saved["criteria"] if not row["new_in_2_2"]]
     none = [row["id"] for row in older if set(row["results"].values()) == {"Not tested"}]
     part = [row["id"] for row in older if "Not tested" in row["results"].values() and row["id"] not in none]
-    if none or part:
-        gaps = [f"Not tested for any kind of PDF: {', '.join(none)}."] if none else []
-        gaps += [f"Not tested for some kinds: {', '.join(part)}."] if part else []
-        said.append(f"- {' '.join(gaps)} Windows screen readers and Adobe Acrobat were not tested.")
+    gaps = [f"Not tested for any kind of PDF: {', '.join(none)}."] if none else []
+    gaps += [f"Not tested for some kinds: {', '.join(part)}."] if part else []
+    # Said even when every criterion passed
+    said.append(" ".join(("-", *gaps, "Windows screen readers and Adobe Acrobat were not tested.")))
     return "\n".join(said)
 
 
