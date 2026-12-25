@@ -41,6 +41,7 @@ from .schema import PAYMENT_STATUSES, PERMIT_STATUSES
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from .response_models import PermitStatusOut
 from .edits import (
+    audited_changes,
     confirm_parcel,
     describe_decision_changes,
     describe_detail_changes,
@@ -240,6 +241,7 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
         applicant_email = resolve_applicant_email(conn, cur)
         next_status = body.status if body.status is not None else cur["status"]
         save_permit_fields(conn, permit_id, body, cur, user)
+        saved = get_permit_or_404(conn, permit_id)  # before the status change, which has its own audit entry
         status_change = None
         if next_status != cur["status"]:
             status_change = apply_permit_status_change(
@@ -255,8 +257,8 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
             )
         changes = confirm_parcel(conn, permit_id, body, cur, user)
         email_changes: list[str] = []
-        describe_decision_changes(body, cur, changes, email_changes)
-        describe_detail_changes(body, cur, changes, email_changes)
+        describe_decision_changes(body, cur, saved, changes, email_changes)
+        describe_detail_changes(body, cur, saved, changes, email_changes)
         notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
         if notes_changed:
             email_changes.append("Review Notes updated")
@@ -269,12 +271,11 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
             changes.append("Auto-Issued on Payment")
             email_changes.append("Status: Auto-Issued upon payment confirmation")
         log_permit_activity(conn, permit_id, body, user, changes, notes_changed)
-        # A status change writes its own audit entry, which says nothing about the other edits sent with it.
-        edited = [c for c in changes if not (status_change and c.startswith("Status -> "))]
-        if edited or notes_changed:
+        edited = audited_changes(changes, status_changed=bool(status_change), notes_changed=notes_changed)
+        if edited:
             record_audit(
                 user["username"], "permit.updated", "permits", cur["permit_number"],
-                f"{cur['permit_number']}: {', '.join(edited) or 'Review notes updated'}", conn=conn,
+                f"{cur['permit_number']}: {', '.join(edited)}", conn=conn,
             )
         result = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         send_permit_update_notices(
