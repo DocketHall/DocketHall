@@ -121,7 +121,8 @@ class CompanionUpsertIn(BaseModel):
     generation_method: str = Field("manual", max_length=32)
     used_ocr: bool = False
     ai_model: str = Field("", max_length=120)
-    review_notes: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=50)
+    # Left out, the notes already kept with the version stay; an empty list clears them
+    review_notes: list[Annotated[str, Field(max_length=500)]] | None = Field(None, max_length=50)
 
 
 @router.get("/companions/{source_type}/{source_id}")
@@ -176,7 +177,7 @@ def upsert_companion_draft(
     if len(safe_html.encode("utf-8")) > _MAX_HTML_BYTES:
         raise HTTPException(status_code=413, detail="The web version is larger than 1 MB")
     plain = html_to_plain_text(safe_html)
-    notes = [str(n).strip()[:500] for n in body.review_notes if str(n).strip()][:50]
+    notes = None if body.review_notes is None else [str(n).strip()[:500] for n in body.review_notes if str(n).strip()][:50]
     source_key, source_hash = current_source(st, source_id)
     if body.source_sha256.strip() not in ("", source_hash):
         raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
@@ -206,7 +207,7 @@ def upsert_companion_draft(
             "  generation_method = EXCLUDED.generation_method, "
             "  used_ocr = EXCLUDED.used_ocr, "
             "  ai_model = EXCLUDED.ai_model, "
-            "  review_notes = EXCLUDED.review_notes, "
+            "  review_notes = COALESCE(%s, accessible_html_companions.review_notes), "
             "  status = 'draft', "
             "  gaps = EXCLUDED.gaps, "
             "  updated_at = now() "
@@ -215,7 +216,8 @@ def upsert_companion_draft(
                 st, source_id, source_key, source_hash,
                 int(body.source_page_count), body.title.strip(), language,
                 safe_html, plain, method, bool(body.used_ocr or converted_with_ocr), body.ai_model.strip(),
-                Jsonb(notes), user["username"], Jsonb(gaps),
+                Jsonb(notes or []), user["username"], Jsonb(gaps),
+                None if notes is None else Jsonb(notes),
             ),
         ))
         view = _companion_view(conn, row)
