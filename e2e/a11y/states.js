@@ -20,7 +20,7 @@ export const STATES = [
   ...pages('staff', [
     '/app/users', '/app/modules', '/app/integrations', '/app/audit', '/app/preferences-general', '/app/sla-rules',
     '/app/preferences-backup', '/app/pdf-accessibility', '/app/action-items', '/app/help', '/app/my-account',
-    '/app/resident-addresses',
+    '/app/resident-addresses', '/app/automatic-late-fees',
     '/app/license-fees', '/app/agendas', '/app/agendas/queue', '/app/council', '/app/finalized-agendas',
     '/app/preferences-agenda', '/app/codification-admin', '/app/permits-review', '/app/permits-apply',
     '/app/my-permits', '/app/properties', '/app/field-inspector', '/app/permits-reports', '/app/preferences-permits',
@@ -39,6 +39,23 @@ export const STATES = [
     '/app/agendas/{agenda}', '/app/agendas/{agenda}/contents', '/app/agendas/{agenda}/live', '/app/agendas/{agenda}/minutes',
     '/app/forms-manage/{form}', '/app/forms-manage/{form}/submissions', '/app/gallery-manage/{album}',
   ]),
+  {
+    id: 'late-fee-percentage', url: '/app/automatic-late-fees', as: 'staff',
+    open: async (page) => {
+      await page.getByLabel('Kind of Fee').selectOption('percent');
+      await page.getByLabel(/^Late Fee \(%\)/).waitFor();
+    },
+  },
+  {
+    // The answer is made up, because no sample bill is overdue.
+    id: 'late-fee-warning', url: '/app/automatic-late-fees', as: 'staff',
+    open: async (page) => {
+      await page.route('**/api/payments/automation-settings/preview', (route) => route.fulfill({ json: { dry_run: true, applied: 3, fee_total_cents: 4500, emails: 2 } }));
+      await page.getByLabel('Charge late fees automatically every day').check();
+      await page.getByRole('button', { name: 'Save Late Fees' }).click();
+      await dialog(page);
+    },
+  },
   // The same app looks different to somebody who may do less.
   ...records('clerk', ['/app', '/app/permits-review', '/app/permits-review/{permit}', '/app/complaints-manage', '/app/complaints-manage/{complaint}', '/app/my-account']),
   ...records('council', ['/app', '/app/council', '/app/finalized-agendas', '/app/my-account']),

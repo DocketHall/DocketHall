@@ -920,6 +920,11 @@
   "evidence": "On \"General & Branding\", textarea field labeled \"Important Numbers (one per line: name | phone number)\"",
   "pass": true
  },
+ "174145d49d10278d": {
+  "criterion": "2.4.4",
+  "evidence": "Link \"Automatic Late Fees\" in: Automatic Late Fees",
+  "pass": true
+ },
  "1751edce45a8daaa": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", checkbox field labeled \"Pay / Contest Citation\"",
@@ -1566,6 +1571,11 @@
   "evidence": "On \"Complaint Queue & Investigations\", search field labeled \"Filter navigation menu\"",
   "pass": true
  },
+ "26e56afd32224269": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", group \"Emails\", checkbox field labeled \"Email payers when a late fee is added, and remind them while a bill is unpaid\"",
+  "pass": true
+ },
  "26fe57f5e0c20387": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", text field labeled \"Fiscal Impact (optional)\"",
@@ -2196,6 +2206,11 @@
   "evidence": "Link \"← All Public Services\" in: ← All Public Services Pay Utility Bill Look up water/sewer utility statements, municipal or parking citations, license renewals",
   "pass": true
  },
+ "3452f65c9276a786": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", search field labeled \"Filter navigation menu\"",
+  "pass": true
+ },
  "34a1ffcb7dbcc384": {
   "criterion": "2.4.6",
   "evidence": "On \"Recurring Renewals\", heading \"Renewal Generation Settings\", followed by: Lookahead Window Next 30 Days (incl. expired in last 90 days) Next 60 Days (incl. e",
@@ -2656,6 +2671,11 @@
  "3dd4ae63ffe7e219": {
   "criterion": "2.4.6",
   "evidence": "On \"News, Notices, Bids & Jobs\", checkbox field labeled \"Published on Public Portal\"",
+  "pass": true
+ },
+ "3ded45b2c5e46ae5": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", heading \"Charge late fees automatically?\", followed by: The next daily run will add late fees totaling $45.00 to 3 bill(s) that are already overdue and email 2 payer(s). A late fee cannot be remov",
   "pass": true
  },
  "3e5a9ff33ee23b82": {
@@ -4653,6 +4673,11 @@
   "evidence": "On \"Reports & Revenue\", select-one field labeled \"Report Period\"",
   "pass": true
  },
+ "6b37c4ef575b25ba": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", heading \"Automatic Late Fees\", followed by: Charge overdue bills once a day, without anyone pressing a button.",
+  "pass": true
+ },
  "6b43e5e91e1e2a2b": {
   "criterion": "2.4.6",
   "evidence": "On \"Permits & Fees\", heading \"Permit Payment & Fee Schedule\", followed by: Payment may be made online via the City website payment portal or at City Hall once y",
@@ -5619,6 +5644,11 @@
   "evidence": "Link \"Dog license form (PDF)\" in: Bring the Dog license form (PDF) and proof of a rabies shot.",
   "pass": true
  },
+ "80ba0351416c1239": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", group \"Late fee\", number field labeled \"Grace Period (Days) (required)\", explained by \"Days after the due date before the fee is added.\"",
+  "pass": true
+ },
  "80c0d7d9c7e22804": {
   "criterion": "2.4.6",
   "evidence": "On \"Submission Backlog\", select-one field labeled \"Assign First thing to agenda\"",
@@ -6463,6 +6493,11 @@
  "959de870842d84b0": {
   "criterion": "2.4.6",
   "evidence": "On \"Permit Preferences\", heading \"Permit Preferences\", followed by: Open Public Permits Page (opens in new tab)",
+  "pass": true
+ },
+ "95c74ec21ff1a2bd": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", group \"Emails\", number field labeled \"First Reminder (Days) (required)\", explained by \"Days after the due date. Reminders repeat every 30 days.\"",
   "pass": true
  },
  "95f11e97696bbf1f": {
@@ -7705,6 +7740,11 @@
   "evidence": "Title: Register Property — Rental & Fire Compliance — DocketHall / Main heading: Rental & Fire Compliance",
   "pass": true
  },
+ "b3aaf01b04dc11a1": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", checkbox field labeled \"Charge late fees automatically every day\"",
+  "pass": true
+ },
  "b3b3ac4f6523c6ea": {
   "criterion": "2.4.6",
   "evidence": "On \"Propose Agenda Item\", text field labeled \"Timing Note (optional)\"",
@@ -8490,6 +8530,11 @@
   "evidence": "On \"Rates & City Rules\", text field labeled \"Sewer Emergency Phone\"",
   "pass": true
  },
+ "c8823c6524b3eabe": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", group \"Late fee\", number field labeled \"Late Fee (%) (required)\"",
+  "pass": true
+ },
  "c886c0b4cf785c58": {
   "criterion": "2.4.6",
   "evidence": "On \"Sample meeting\", group \"2. Road repair budget\", text field labeled \"Action Taken\"",
@@ -8885,6 +8930,11 @@
   "evidence": "Title: Contested & Hearings — DocketHall / Main heading: Contested & Hearings",
   "pass": true
  },
+ "d027baf10a549528": {
+  "criterion": "2.4.2",
+  "evidence": "Title: Automatic Late Fees — DocketHall\nMain heading: Automatic Late Fees",
+  "pass": true
+ },
  "d0383f2e316736e9": {
   "criterion": "1.3.1",
   "evidence": "On \"File a Code Complaint\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
@@ -9065,6 +9115,11 @@
   "evidence": "On \"My Account\", heading \"Email Alert Subscriptions (0)\", followed by: No active email subscriptions for council@example.com. Subscribe to city alerts →",
   "pass": true
  },
+ "d474e7043a229689": {
+  "criterion": "1.3.1",
+  "evidence": "On \"Automatic Late Fees\": \"Security Warning:\" (weight 700, 16px), followed by: Change Password Now",
+  "pass": true
+ },
  "d48af4323f25abb4": {
   "criterion": "2.4.6",
   "evidence": "On \"Apply for a Permit\", group \"Project\", select-one field labeled \"Prerequisite / Enabling Permit (optional)\"",
@@ -9128,6 +9183,11 @@
  "d598a6fc8f99dd9e": {
   "criterion": "2.4.6",
   "evidence": "On \"PDF Accessibility\", text field labeled \"Document Title (optional)\"",
+  "pass": true
+ },
+ "d5a4f28965a1fd38": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", group \"Late fee\", text field labeled \"Late Fee ($) (required)\", explained by \"Enter 0 to charge no fee and only send reminders.\"",
   "pass": true
  },
  "d5b184d4a330b805": {
@@ -9264,6 +9324,11 @@
  "d83cb642d09c5347": {
   "criterion": "2.4.6",
   "evidence": "On \"Forms & Opinion Polls\", group \"Form Details\", text field labeled \"Which park do you visit most? (required)\"",
+  "pass": true
+ },
+ "d83f6fc345b6e73f": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Automatic Late Fees\", group \"Late fee\", select-one field labeled \"Kind of Fee\"",
   "pass": true
  },
  "d841aa114b92ca5a": {
@@ -9739,6 +9804,11 @@
  "e2222a42e48125e2": {
   "criterion": "2.4.6",
   "evidence": "On \"General & Branding\", checkbox field labeled \"Show urgent alert banner on Public Portal\"",
+  "pass": true
+ },
+ "e2241861d2d4ca82": {
+  "criterion": "1.3.3",
+  "evidence": "Utility bills have a late fee rule of their own and do not use this fee. The emails below go out for them too.",
   "pass": true
  },
  "e266753c7c589dad": {

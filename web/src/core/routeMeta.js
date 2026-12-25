@@ -24,6 +24,7 @@ const FALLBACK = {
   integrations: ['Administration', 'Email & Integrations'],
   audit: ['Administration', 'Audit Log'],
   'sla-rules': ['Administration', 'SLA & Escalations'],
+  'automatic-late-fees': ['Administration', 'Automatic Late Fees'],
   'pdf-accessibility': ['Administration', 'PDF Accessibility'],
   'preferences-backup': ['Administration', 'Backup & Restore'],
   'license-fees': ['Licensing & Compliance', 'License & Other Fees'],

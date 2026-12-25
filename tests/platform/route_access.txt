@@ -80,6 +80,7 @@ GET /api/notices/public
 GET /api/notices/public/{notice_id}/attachment
 POST /api/notices/public/{notice_id}/respond
 GET /api/pages/public
+GET /api/pages/public/accessibility-results
 POST /api/password-reset/confirm
 POST /api/password-reset/request
 GET /api/payments/bills/public-lookup
@@ -550,6 +551,7 @@ GET /api/records/{doc_id}
 
 [any of: billing.manage]
 PUT /api/payments/automation-settings
+POST /api/payments/automation-settings/preview
 
 [any of: billing.manage, utilities.manage]
 POST /api/payments/bills

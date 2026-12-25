@@ -26,6 +26,7 @@ from ... import mail
 from ...email_addresses import checked_email
 from ...db import pool
 from ...money import format_dollars, read_cents
+from ...payable import LateFeeRule
 from ...payments import _BILL_COLS, render_utility_batch_pdf, row_to_bill, late_fees
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
@@ -303,30 +304,39 @@ def batch_pdf(batch_id: str, limit: int, offset: int) -> bytes:
 # ------------------------------------------------------------------ late fees
 
 
+def late_fee_rule(conn: Conn) -> LateFeeRule:
+    """The city's late fee for utility bills, as the statements print it."""
+    settings = row_to_settings(queries.billing_settings(conn))
+    mode = settings.get("late_fee_mode", "percent")
+    return LateFeeRule(
+        flat_cents=int(round(float(settings.get("late_fee_flat") or 0) * 100)) if mode in ("flat", "both") else 0,
+        percent=float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0,
+        grace_days=int(settings.get("late_fee_grace_days") or 0),
+        combine=mode == "both",
+    )
+
+
 def apply_utility_late_fees(request: Request, *, send_emails: bool, dry_run: bool = False, user: dict) -> dict:
     """Charge the city's late fee on overdue utility bills. The emails are saved with the fees."""
     deferred_emails: list[tuple[str, str, str]] = []
     preview: dict | None = {} if dry_run else None
     with pool.connection() as conn, conn.transaction():
-        settings = row_to_settings(queries.billing_settings(conn))
-        mode = settings.get("late_fee_mode", "percent")
-        flat_cents = int(round(float(settings.get("late_fee_flat") or 0) * 100)) if mode in ("flat", "both") else 0
-        pct = float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0
-        grace = int(settings.get("late_fee_grace_days") or 0)
+        mode = row_to_settings(queries.billing_settings(conn)).get("late_fee_mode", "percent")
+        rule = late_fee_rule(conn)
         applied, emailed = late_fees.apply_late_fees_impl(
             conn,
-            flat_cents=flat_cents,
-            pct=pct,
-            grace_days=grace,
+            flat_cents=rule.flat_cents,
+            pct=rule.percent,
+            grace_days=rule.grace_days,
             send_emails=send_emails,
             actor=user["username"],
             allowed_bill_types={"utility"},
             deferred_emails=deferred_emails,
-            combine=mode == "both",
+            combine=rule.combine,
             preview=preview,
         )
         for recipient, subject, body_txt in deferred_emails:
             mail.send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, "mode": mode, **preview}
-    return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
+    return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": rule.percent, "late_fee_flat": rule.flat_cents / 100.0}
