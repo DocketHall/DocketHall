@@ -119,7 +119,7 @@ def as_pdf(sub_id: int) -> tuple[bytes, str]:
     response_rows = [(str(labels.get(k, k.replace("_", " ").title())), _printed(answers[k])) for k in ordered_keys]
     body = (
         f"<h1>{esc(row['title'])}</h1>"
-        f'<p class="meta">Submission #{sub_id} · Status: <strong>{esc(row['status'])}</strong></p>'
+        f'<p class="meta">Submission #{sub_id} · Status: <strong>{esc(row['status'].replace('_', ' '))}</strong></p>'
         f"{kv_table_html(meta_rows, caption='Submission Details')}"
         "<h2>Submitted Responses</h2>"
         f"{kv_table_html(response_rows) if response_rows else '<p>No responses recorded.</p>'}"
