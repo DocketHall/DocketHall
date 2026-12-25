@@ -152,7 +152,8 @@ class TaggingTests(unittest.TestCase):
             objects = PdfWriter(clone_from=PdfReader(io.BytesIO(self.pdf(name))))._objects
             return [str(o["/A"]["/Scope"]) for o in objects if isinstance(o, DictionaryObject) and o.get("/S") == "/TH"]
 
-        self.assertEqual(set(scopes("agenda_packet.pdf")), {"/Column"})
+        # The split spreadsheet's repeated first column heads its rows
+        self.assertEqual(set(scopes("agenda_packet.pdf")), {"/Column", "/Row"})
         self.assertEqual(set(scopes("compliance_certificate.pdf")), {"/Row"})
         self.assertEqual(set(scopes("utility_statement.pdf")), {"/Column", "/Row"})
 
@@ -186,7 +187,7 @@ class TaggingTests(unittest.TestCase):
             self.assertIn(f"value-{i}", text)
         self.assertIn("Columns 9 to 14 of 14", text)
         self.assertIn("Annual budget report", text)
-        self.assertEqual([r for r, _ in _nodes(pdf)].count("TH"), 8 + 7)
+        self.assertEqual([r for r, _ in _nodes(pdf)].count("TH"), 8 + 7 + 2)  # column headers, and the row header of each part
 
     def test_picture_without_a_description_says_so(self):
         from app.modules.agendas.agenda_pdf import render_single_document_pdf

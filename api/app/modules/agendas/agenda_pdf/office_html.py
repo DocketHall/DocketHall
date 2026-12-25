@@ -31,7 +31,7 @@ from defusedxml import ElementTree as ET
 from ....pdf.check_worker import relationship_targets
 from ....pdf.lists import MAX_LIST_DEPTH, NestedLists
 from ....pdf.ua import is_placeholder_alt
-from .chart_numbers import ChartTable, chart_title, chart_tables
+from .chart_numbers import ChartTable, chart_title, chart_tables, value_title
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +131,7 @@ class _Package:
         self.images_shown = 0
         self.images_omitted = 0
         self.graphics_omitted = 0
+        self.graphic_descriptions: list[str] = []
         self.charts_read = 0
 
     def xml(self, name: str):
@@ -169,7 +170,8 @@ class _Package:
             missing.append(f"{self.graphics_omitted} chart(s) or diagram(s)")
         if not missing:
             return ""
-        return f"<p><strong>Not shown here: {' and '.join(missing)}. Ask the City Clerk for the original file.</strong></p>"
+        described = "".join(f"<p>Not shown: {escape_html(text)}</p>" for text in self.graphic_descriptions)
+        return f"<p><strong>Not shown here: {' and '.join(missing)}. Ask the City Clerk for the original file.</strong></p>{described}"
 
 
 def _is_decorative(el, budget: Budget) -> bool:
@@ -407,6 +409,8 @@ class _Docx:
         )
         if not ids and any(_local(sub.tag) in ("chart", "relIds", "OLEObject") for sub in nodes):
             self.pkg.graphics_omitted += 1
+            if not is_placeholder_alt(alt):
+                self.pkg.graphic_descriptions.append(self.budget.text(alt[:_MAX_ALT_CHARS]))
         return out
 
     def blocks(self, container) -> list[str]:
@@ -603,6 +607,8 @@ def _graphic_html(pkg: _Package, frame, rels: dict[str, tuple[str, bool]]) -> li
                 numbers = []
             title = escape_html(budget.text(chart_title(root)[:_MAX_ALT_CHARS]))
             caption = "Chart shown as a table" + (f": {title}" if title else "")
+            if values := value_title(root)[:_MAX_ALT_CHARS]:
+                caption += f". Values: {escape_html(budget.text(values))}"
             tables = [html for table in numbers for html in _chart_table_html(table, caption, budget)]
             if tables:
                 return [f"<p>{described}</p>", *tables] if described else tables

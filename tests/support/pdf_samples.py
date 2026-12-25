@@ -4,8 +4,11 @@ The PDFs that need no database are made by scripts/generate_pdf_ua_samples.py. N
 """
 
 import inspect
+import io
 import sys
 from pathlib import Path
+
+from PIL import Image
 
 from tests.support.agendas import make_agenda
 from tests.support.payments import import_batch, make_bill, make_permit, ok, sql, uid
@@ -121,7 +124,11 @@ def code_section(admin) -> dict[str, bytes]:
             "body": "1. Signs need a permit.\na. Temporary signs too.", **over}), 201)["id"]
 
     top = add("9", "Signs")
-    add("9.1", "Size", parent_id=top)
+    size = add("9.1", "Size", parent_id=top)
+    picture = io.BytesIO()
+    Image.new("RGB", (200, 120), "#2563eb").save(picture, format="PNG")
+    url = ok(admin.post(f"/api/codification/sections/{size}/images", files={"file": ("sign.png", picture.getvalue(), "image/png")}))["url"]
+    ok(admin.patch(f"/api/codification/sections/{size}", json={"body": f"A sign may be this big.\n\n![Sign 4 feet wide and 2 feet high]({url})"}))
     return {"code_section.pdf": _pdf(admin, f"/api/codification/sections/{top}/pdf")}
 
 
