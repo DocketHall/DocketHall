@@ -19,6 +19,7 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.permits import make_contractor
 
 IMPORTS = {
     "parcels/import-csv": ("permit_parcels", "parcel_id,address", "{n},{n} Elm St"),
@@ -131,6 +132,48 @@ def test_the_contractor_template_imports_an_insured_contractor(admin_client):
     template = admin_client.get("/api/permits/contractors/import-template.csv").text
     assert ok(admin_client.post("/api/permits/contractors/import-csv", files={"file": ("t.csv", template, "text/csv")}))["imported"] == 1
     assert _insured_until("BC-10421") == "2027-06-30"
+
+
+def _history(license_number):
+    """What the audit log holds about one contractor: [action: summary]."""
+    return sql(
+        "SELECT array_agg(a.action || ': ' || a.summary ORDER BY a.id) FROM core_audit_log a "
+        "JOIN contractor_licenses c ON a.target_id = c.id::text "
+        "WHERE a.target_type = 'contractor_licenses' AND c.license_number = %s",
+        license_number,
+    )[0] or []
+
+
+def test_an_import_is_recorded_in_each_contractors_history(admin_client):
+    header = "license_number,business_name,status"
+    _import_contractors(admin_client, header, "L-2,Pat Homes,")
+    _import_contractors(admin_client, header, "L-1,Oakridge Builders,")
+    number = sql("SELECT id FROM contractor_licenses WHERE license_number = 'L-1'")[0]
+    made = "permits.contractor_create: L-1 (Oakridge Builders)"
+    assert _history("L-1") == [made]
+    _import_contractors(admin_client, header, "L-1,Oakridge Builders,")  # nothing new
+    assert _history("L-1") == [made]
+    _import_contractors(admin_client, header, "L-1,Oakridge Homes,")
+    _import_contractors(admin_client, header, "L-1,Oakridge Homes,suspended")
+    assert _history("L-1") == [
+        made,
+        f"permits.contractor_update: Updated contractor #{number}",
+        f"permits.contractor_update: Updated contractor #{number}: status active -> suspended",
+    ]
+    assert _history("L-2") == ["permits.contractor_create: L-2 (Pat Homes)"]
+    assert sql("SELECT business_name, status FROM contractor_licenses WHERE license_number = 'L-2'") == ("Pat Homes", "active")
+    assert sql("SELECT count(*) FROM core_audit_log WHERE action = 'permits.contractors_import_csv'") == (5,)
+
+
+def test_a_status_changed_on_screen_is_named_in_the_history(admin_client):
+    contractor = make_contractor(admin_client, license_number="L-9")
+    url = f"/api/permits/contractors/{contractor['id']}"
+    ok(admin_client.patch(url, json={"status": "suspended"}))
+    ok(admin_client.patch(url, json={"phone": "555-0100"}))
+    assert _history("L-9")[1:] == [
+        f"permits.contractor_update: Updated contractor #{contractor['id']}: status active -> suspended",
+        f"permits.contractor_update: Updated contractor #{contractor['id']}",
+    ]
 
 
 def _import_permits(admin, *rows):

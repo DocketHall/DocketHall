@@ -31,8 +31,9 @@ from ...auth.sessions import require_permission
 from ...email_addresses import validate_optional_email
 from ...db import pool
 from ...money import parse_fee_cents
-from ...rows import Conn, require_row
+from ...rows import Conn, require_row, returned_row
 from . import queries
+from .contractors import contractor_update_summary
 from .models import (
     CONTRACTOR_STATUSES,
 )
@@ -161,6 +162,79 @@ def download_contractor_import_template(_: dict = Depends(require_licensing_staf
     )
 
 
+_IMPORTED_CONTRACTOR_COLS = (
+    "business_name", "license_type", "contact_name", "email", "phone", "address",
+    "license_expires_at", "insurance_expires_at", "status", "license_checked",
+)
+
+
+def _save_contractor_row(
+    conn: Conn, r: dict, lic: str, biz: str, st: str, email: str,
+    lic_exp: date | None, ins_exp: date | None, username: str,
+) -> None:
+    """Add or update one contractor from a spreadsheet, and record it in that contractor's history."""
+    columns = sql.SQL(", ").join(map(sql.Identifier, _IMPORTED_CONTRACTOR_COLS))
+    existing = conn.execute(
+        sql.SQL("SELECT id, {} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s) FOR UPDATE").format(columns),
+        (lic,),
+    ).fetchone()
+    if not existing:
+        made = returned_row(conn.execute(
+            "INSERT INTO contractor_licenses "
+            "(license_number, business_name, license_type, contact_name, email, phone, address, "
+            " license_expires_at, insurance_expires_at, status) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                lic,
+                biz,
+                r.get("license_type") or "General Contractor",
+                r.get("contact_name", ""),
+                email,
+                r.get("phone", ""),
+                r.get("address", ""),
+                lic_exp,
+                ins_exp,
+                st or "active",
+            ),
+        ))
+        record_audit(
+            username, "permits.contractor_create", "contractor_licenses", str(made["id"]), f"{lic} ({biz})", conn=conn
+        )
+        return
+    # A blank cell, or a column the file does not have, keeps what is stored.
+    saved = returned_row(conn.execute(
+        sql.SQL(
+            "UPDATE contractor_licenses SET business_name = %s, "
+            "license_type = COALESCE(NULLIF(%s, ''), license_type), "
+            "contact_name = COALESCE(NULLIF(%s, ''), contact_name), "
+            "email = COALESCE(NULLIF(%s, ''), email), "
+            "phone = COALESCE(NULLIF(%s, ''), phone), "
+            "address = COALESCE(NULLIF(%s, ''), address), "
+            "license_expires_at = COALESCE(%s, license_expires_at), "
+            "insurance_expires_at = COALESCE(%s, insurance_expires_at), "
+            "status = COALESCE(NULLIF(%s, ''), status), license_checked = TRUE, updated_at = now() WHERE id = %s "
+            "RETURNING {}"
+        ).format(columns),
+        (
+            biz,
+            r.get("license_type", ""),
+            r.get("contact_name", ""),
+            email,
+            r.get("phone", ""),
+            r.get("address", ""),
+            lic_exp,
+            ins_exp,
+            st,
+            existing["id"],
+        ),
+    ))
+    if any(saved[column] != existing[column] for column in _IMPORTED_CONTRACTOR_COLS):
+        record_audit(
+            username, "permits.contractor_update", "contractor_licenses", str(existing["id"]),
+            contractor_update_summary(existing["id"], existing["status"], saved["status"]), conn=conn,
+        )
+
+
 @router.post("/contractors/import-csv")
 def import_contractors_csv(
     file: UploadFile = File(...),
@@ -206,54 +280,7 @@ def import_contractors_csv(
                 skipped += 1
                 errors.append(f"Row {idx}: {exc}")
                 continue
-            existing = conn.execute(
-                "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
-                (lic,),
-            ).fetchone()
-            if existing:
-                # A blank cell, or a column the file does not have, keeps what is stored.
-                conn.execute(
-                    "UPDATE contractor_licenses SET business_name = %s, "
-                    "license_type = COALESCE(NULLIF(%s, ''), license_type), "
-                    "contact_name = COALESCE(NULLIF(%s, ''), contact_name), "
-                    "email = COALESCE(NULLIF(%s, ''), email), "
-                    "phone = COALESCE(NULLIF(%s, ''), phone), "
-                    "address = COALESCE(NULLIF(%s, ''), address), "
-                    "license_expires_at = COALESCE(%s, license_expires_at), "
-                    "insurance_expires_at = COALESCE(%s, insurance_expires_at), "
-                    "status = COALESCE(NULLIF(%s, ''), status), license_checked = TRUE, updated_at = now() WHERE id = %s",
-                    (
-                        biz,
-                        r.get("license_type", ""),
-                        r.get("contact_name", ""),
-                        clean_email,
-                        r.get("phone", ""),
-                        r.get("address", ""),
-                        lic_exp,
-                        ins_exp,
-                        st,
-                        existing["id"],
-                    ),
-                )
-            else:
-                conn.execute(
-                    "INSERT INTO contractor_licenses "
-                    "(license_number, business_name, license_type, contact_name, email, phone, address, "
-                    " license_expires_at, insurance_expires_at, status) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                    (
-                        lic,
-                        biz,
-                        r.get("license_type") or "General Contractor",
-                        r.get("contact_name", ""),
-                        clean_email,
-                        r.get("phone", ""),
-                        r.get("address", ""),
-                        lic_exp,
-                        ins_exp,
-                        st or "active",
-                    ),
-                )
+            _save_contractor_row(conn, r, lic, biz, st, clean_email, lic_exp, ins_exp, user["username"])
             imported += 1
     record_audit(user["username"], "permits.contractors_import_csv", "contractor_licenses", "csv_import", f"Imported {imported} contractor(s), skipped {skipped}")
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
