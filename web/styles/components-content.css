@@ -97,9 +97,6 @@
 .rich-content a { color: var(--cd-primary); font-weight: 500; text-decoration: underline; }
 .rich-content hr { border: 0; border-top: 1px solid #e2e8f0; margin: 1rem 0; }
 .rich-content code { background: #f1f5f9; padding: .1rem .35rem; border-radius: 4px; font-size: .88em; }
-.blog-card-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 1rem;
-}
 .blog-cover-img {
   width: 100%; max-height: 360px; object-fit: cover; border-radius: 8px;
   margin-bottom: 1rem; border: 1px solid #e2e8f0;

@@ -116,7 +116,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   href={safeUrl}
                   target={isExternal ? '_blank' : undefined}
                   rel={isExternal ? 'noreferrer' : undefined}
-                  className="com-link-tile"
+                  className="surface item"
                 >
                   <strong className="text-accent">{l.label} <span aria-hidden="true">&rarr;</span></strong>
                   {l.description && <div className="muted small-text gap-above-sm">{l.description}</div>}
@@ -138,7 +138,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
             placeholder="Search city info…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="com-search"
+            className="min-lg"
           />
         </div>
 
@@ -182,12 +182,12 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   key={p.id}
                   id={`pub-page-card-${p.id}`}
                   tabIndex={isOpen ? -1 : undefined}
-                  className="panel box-pad com-page-entry"
+                  className="panel item"
                 >
                   <div className="between wraps">
-                    <div>
-                      <span className="badge neutral gap-right">{p.category}</span>
-                      <h2 className="com-item-title">{p.title}</h2>
+                    <div className="cluster-center">
+                      <span className="badge neutral">{p.category}</span>
+                      <h2 className="block-title flush-bottom">{p.title}</h2>
                     </div>
                     <button
                       type="button"
@@ -332,21 +332,14 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
             {forms.map((frm) => (
               <div
                 key={frm.id}
-                style={{
-                  border: activeFormId === frm.id ? '2px solid var(--cd-primary)' : '1px solid var(--cd-slate-200)',
-                  borderRadius: 8,
-                  padding: '.85rem',
-                  background: 'var(--cd-white)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '.5rem',
-                }}
+                className={`${activeFormId === frm.id ? 'box-info' : 'panel'} box-pad stack`}
               >
-                <div>
-                  <span className="badge neutral com-badge-line">
-                    {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
-                  </span>
+                <div className="grow">
+                  <div className="gap-below-sm">
+                    <span className="badge neutral">
+                      {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
+                    </span>
+                  </div>
                   <h2 className="card-title gap-below-sm">{frm.title}</h2>
                   {frm.description && <p className="muted flush small-text">{frm.description}</p>}
                 </div>
