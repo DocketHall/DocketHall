@@ -87,7 +87,8 @@ class OffsiteTests(unittest.TestCase):
                 _validate_s3_bucket(bad)
 
         self.assertEqual(_validate_s3_prefix("backups/prod/"), "backups/prod/")
-        for bad in (f"{parent}/sibling", f"backups/{parent}/other"):
+        self.assertEqual(_validate_s3_prefix("city backups/"), "city backups/")
+        for bad in (f"{parent}/sibling", f"backups/{parent}/other", "back\\ups/", "back\nups/", "back\x7fups/"):
             with self.assertRaises(ValueError):
                 _validate_s3_prefix(bad)
 

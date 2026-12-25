@@ -95,7 +95,7 @@ class DocumentUploadsTests(unittest.TestCase):
         )
 
     def test_validate_document_upload_allows_valid_types_and_rejects_spoofs(self) -> None:
-        from app.storage import ALLOWED_PERMIT_DOCUMENT_EXTS, validate_document_upload
+        from app.storage import ALLOWED_PERMIT_DOCUMENT_EXTS, ALLOWED_RECORDS_DOCUMENT_EXTS, validate_document_upload
 
         self.assertEqual(
             validate_document_upload("site_plan.pdf", b"%PDF-1.7\n1 0 obj\n"),
@@ -141,6 +141,11 @@ class DocumentUploadsTests(unittest.TestCase):
             ),
             "application/dxf",
         )
+        for archive in (b"PK\x03\x04\x14\x00", b"PK\x05\x06" + b"\x00" * 18):  # the second has no files in it
+            self.assertEqual(
+                validate_document_upload("records.zip", archive, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS),
+                "application/zip",
+            )
 
         # Disallowed extensions
         for bad_name, payload in (
@@ -158,12 +163,14 @@ class DocumentUploadsTests(unittest.TestCase):
         for spoof_name, payload in (
             ("fake.pdf", b"<html><script>alert(1)</script></html>"),
             ("fake.png", b"%PDF-1.7\n"),
+            ("fake.gif", b"%PDF-1.7\n"),
+            ("fake.zip", b"%PDF-1.7\n"),
             ("fake.docx", b"not a zip file"),
             ("fake.txt", b"<script>alert(1)</script>"),
             ("binary.txt", b"hello\x00world"),
         ):
             with self.assertRaises(HTTPException) as ctx:
-                validate_document_upload(spoof_name, payload)
+                validate_document_upload(spoof_name, payload, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {spoof_name}")
 
     def test_orphan_cleanup_on_db_failure_across_upload_endpoints(self):  # noqa: C901

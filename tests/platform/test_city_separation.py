@@ -62,6 +62,36 @@ def test_a_city_address_must_be_a_plain_host_name(add_city, domain):
     assert ok(change(" Town.Example.com "))["custom_domain"] == "town.example.com"
 
 
+def _change(slug, **body):
+    return browser().patch(f"/api/platform/tenants/{slug}", headers=PLATFORM, json=body)
+
+
+def _statuses():
+    return {c["slug"]: c["status"] for c in ok(browser().get("/api/platform/tenants", headers=PLATFORM))}
+
+
+def test_a_suspended_city_cannot_be_opened(api_client, monkeypatch):
+    with another_city(monkeypatch) as (slug, _):
+        visitor = browser(**{"X-Tenant-Slug": slug})
+        ok(visitor.get("/api/modules/public"))
+        ok(_change(slug, status="suspended"))
+        assert visitor.get("/api/modules/public").status_code == 404
+
+
+def test_adding_a_city_does_not_reopen_a_suspended_one(add_city):
+    ok(add_city(), 201)
+    ok(_change("oakridge", status="suspended"))
+    ok(add_city(slug="elsewhere"), 201)
+    assert _statuses() == {"default": "active", "oakridge": "suspended", "elsewhere": "active"}
+
+
+def test_a_city_is_only_active_or_suspended(add_city):
+    ok(add_city(), 201)
+    assert _change("oakridge", status="closed").status_code == 400
+    assert _change("elsewhere", status="suspended").status_code == 404
+    assert _statuses() == {"default": "active", "oakridge": "active"}
+
+
 @pytest.fixture()
 def city(api_client, monkeypatch):
     from app import tenancy

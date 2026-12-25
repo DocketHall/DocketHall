@@ -22,6 +22,7 @@ import pytest
 
 from tests.support.backup import store
 from tests.support.payments import ok
+from tests.support.platform import another_city, browser
 
 URL = "/api/backup/snapshots/download"
 
@@ -36,6 +37,20 @@ def test_a_scheduled_backup_can_be_downloaded(admin_client):
     assert res.headers["cache-control"] == "private, no-store"
     assert res.headers["x-content-type-options"] == "nosniff"
     assert res.headers["content-disposition"].startswith("attachment")
+
+
+def test_the_host_downloads_the_backup_of_the_city_it_opened(admin_client, monkeypatch):
+    other = ok(admin_client.post("/api/backup/run-offsite"))["object_key"]
+    account = {"username": "support@host.example", "password": "Host-Support-Passw0rd"}
+    monkeypatch.setenv("PLATFORM_SUPPORT_USERNAME", account["username"])
+    monkeypatch.setenv("PLATFORM_SUPPORT_PASSWORD", account["password"])
+    with another_city(monkeypatch) as (slug, _):
+        host = browser(**{"X-Tenant-Slug": slug})
+        ok(host.post("/api/login", json=account))
+        ok(host.post("/api/backup/run-offsite"))
+        (listed,) = ok(host.get("/api/backup/policy"))["snapshots"]
+        assert host.get(URL, params={"key": listed["object_key"]}).status_code == 200
+        assert host.get(URL, params={"key": other}).status_code == 400
 
 
 @pytest.mark.parametrize("key", [

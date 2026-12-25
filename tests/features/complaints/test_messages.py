@@ -65,6 +65,15 @@ def test_a_message_sent_while_staff_close_the_complaint_is_refused(applicant_cli
     assert messages(complaint) == 0
 
 
+@pytest.mark.parametrize("given", ["reach.me@example.com", ""])
+def test_a_reply_goes_to_the_address_on_the_complaint_or_else_the_accounts(admin_client, applicant_client, monkeypatch, given):
+    complaint = file_complaint(applicant_client, complainant_email=given)
+    sent = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_, **__: sent.append(to))
+    ok(say(admin_client, complaint, "We will look"), 201)
+    assert sent == [[given or ok(applicant_client.get("/api/me"))["email"]]]
+
+
 @pytest.mark.parametrize("sender", ["resident", "staff"])
 def test_a_message_and_its_mail_are_saved_together(admin_client, applicant_client, complaint, monkeypatch, sender):
     def cannot_save(*_, **__):
