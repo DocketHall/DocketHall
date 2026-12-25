@@ -80,12 +80,12 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       {docs.length > 0 ? (
         <ul className="doc-list">
           {docs.map((d) => (
-            <li key={d.id} className={d.is_superseded ? 'superseded' : undefined}>
+            <li key={d.id} className={d.is_superseded ? 'muted' : undefined}>
               <span>
                 <span className="badge text">{d.doc_category}</span>{' '}
                 <span className="badge neutral">v{d.revision_round || 1}</span>{' '}
                 {d.is_superseded && <span className="badge disabled">Superseded</span>}{' '}
-                <span className="document-title">{d.title}</span>{' '}
+                <span>{d.is_superseded ? <s>{d.title}</s> : d.title}</span>{' '}
                 <span className="muted">({formatSize(d.size_bytes)}, by {d.uploaded_by})</span>
               </span>
               <div className="actions">
@@ -123,7 +123,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       ) : (
         <EmptyState>No documents uploaded yet.</EmptyState>
       )}
-      <div className="row upload-row">
+      <div className="row inline-row gap-above-sm">
         <label htmlFor={`ws-doc-category-${permit.id}`}>Document category</label>
         <select id={`ws-doc-category-${permit.id}`} value={docCat} onChange={(e) => setDocCat(e.target.value)} className="inline-select">
           <option value="Certificate of Insurance">Certificate of Insurance</option>
@@ -157,7 +157,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       </div>
       {uploadError && <div className="error-msg" role="alert">{uploadError}</div>}
       {permit.status === 'needs_info' && (
-        <div className="muted tab-note">
+        <div className="muted gap-above-sm">
           Revisions requested — uploads default to Round {docRound} (v{docRound}).{!isManager && ' When you are done, choose Send Back to City at the top of this page.'}
         </div>
       )}

@@ -22,7 +22,7 @@ export default function NewPermitItemForm({ vm }) {
   const { newItemName, setItemError, permitType, newItemFee, newItemGl, newItemCoi, newItemPlans, newItemSurvey, uses, setNewItemName, setNewItemFee, setNewItemGl, onReload, itemError, setNewItemCoi, setNewItemPlans, setNewItemSurvey } = vm;
   return (
     <form
-      className="row new-permit-item"
+      className="row divided"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!newItemName.trim()) return;

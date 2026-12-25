@@ -74,12 +74,12 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
   };
 
   return (
-    <div className="subpanel question-builder">
-      <div className="between builder-heading">
+    <div className="divided stack-md">
+      <div className="between">
         <strong>Custom Form Questions ({fields.length})</strong>
         <button
           type="button"
-          className="btn sm compact"
+          className="btn sm"
           onClick={async () => {
             if (fields.length && !(await confirmAction({ message: `Replace the ${fields.length} question(s) on this form with the variance template?`, confirmLabel: 'Replace Questions', danger: true }))) return;
             await save(VARIANCE_TEMPLATE_FIELDS);
@@ -89,11 +89,11 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
         </button>
       </div>
       {fields.length > 0 && (
-        <div className="builder-list">
+        <div className="list-grid">
           {fields.map((f, idx) => (
-            <div key={`${f.key}-${idx}`} className="builder-item">
+            <div key={`${f.key}-${idx}`} className="panel box-pad-sm">
               {editIdx === idx && editDraft ? (
-                <div className="builder-form">
+                <div className="row">
                   <label className="labelled-field">
                     <span>Section</span>
                     <input
@@ -121,7 +121,6 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                     <input
                       value={editDraft.label || ''}
                       onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, label: value })); }}
-                      className="span-all"
                     />
                   </label>
                   <label className="check-label">
@@ -135,7 +134,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                   <div className="item-actions">
                     <button
                       type="button"
-                      className="btn sm primary compact"
+                      className="btn sm primary"
                       onClick={async () => {
                         const next = fields.map((item, i) => (i === idx ? { ...item, ...editDraft } : item));
                         if (!(await save(next))) return;
@@ -147,7 +146,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                     </button>
                     <button
                       type="button"
-                      className="btn sm compact"
+                      className="btn sm"
                       onClick={() => { setEditIdx(null); setEditDraft(null); }}
                     >
                       Cancel
@@ -155,7 +154,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                   </div>
                 </div>
               ) : (
-                <div className="builder-line">
+                <div className="between">
                   <div>
                     {f.section && <span className="muted">[{f.section}] </span>}
                     <strong>{f.label}</strong>{' '}
@@ -164,7 +163,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                   <div className="item-actions">
                     <button
                       type="button"
-                      className="btn sm compact"
+                      className="btn sm"
                       aria-label={`Edit custom field ${f.label}`}
                       onClick={() => { setEditIdx(idx); setEditDraft({ ...f }); }}
                     >
@@ -172,7 +171,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                     </button>
                     <button
                       type="button"
-                      className="btn sm danger compact"
+                      className="btn sm danger"
                       aria-label={`Remove custom question ${f.label || idx + 1}`}
                       onClick={async () => {
                         if (!(await confirmAction({ message: `Remove the question "${f.label}"?`, confirmLabel: 'Remove', danger: true }))) return;
@@ -189,7 +188,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
         </div>
       )}
       <FormError error={saveError} />
-      <div className="builder-form">
+      <div className="row">
         <label className="labelled-field">
           <span>Section</span>
           <input
@@ -217,14 +216,13 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addField(); } }}
-            className="span-all"
           />
         </label>
         <label className="check-label">
           <input type="checkbox" checked={req} onChange={(e) => setReq(e.target.checked)} />
           Required
         </label>
-        <button type="button" className="btn sm primary compact" onClick={addField}>
+        <button type="button" className="btn sm primary" onClick={addField}>
           + Add Question
         </button>
       </div>

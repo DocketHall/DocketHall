@@ -125,7 +125,7 @@ export function BlogCategoriesTab({
                       <img
                         src={`${editingCatObj.image_url}?v=${editingCatObj.updated_at || ''}`}
                         alt={editingCatObj.name}
-                        className="com-preview"
+                        className="com-thumb"
                       />
                       <button
                         type="button"
@@ -315,7 +315,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                         <div className="strong">{cm.post_title}</div>
                         <div className="muted small-text">{cm.category_name}</div>
                       </td>
-                      <td className="com-comment-cell">{cm.body}</td>
+                      <td className="excerpt keep-lines">{cm.body}</td>
                       <td>
                         <span className={`badge ${st.cls || ''}`} style={st.style}>{st.label}</span>
                       </td>
@@ -398,7 +398,7 @@ export function BlogSettingsTab({
             </p>
             <form onSubmit={handleSaveHomeBlogSettings}>
               <FormError error={formError} />
-              <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabled ? '.85rem' : '1rem', cursor: 'pointer', fontWeight: 600 }}>
+              <label className="check-option strong gap-below">
                 <input
                   type="checkbox"
                   className="keep-size"

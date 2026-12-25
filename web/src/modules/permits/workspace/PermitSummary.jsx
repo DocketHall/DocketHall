@@ -22,8 +22,8 @@ import StatusBadge from '../../../core/StatusBadge.jsx';
 function Fact({ term, strong = false, children }) {
   return (
     <div>
-      <dt className="muted">{term}</dt>
-      <dd className={strong ? 'strong' : undefined}>{children}</dd>
+      <dt className="kicker">{term}</dt>
+      <dd className={strong ? 'flush strong' : 'flush'}>{children}</dd>
     </div>
   );
 }
@@ -34,14 +34,14 @@ export default function PermitSummary({ permit, inspectionsEnabled }) {
   return (
     <aside className="card permit-summary-card" aria-label="Permit Summary">
       <h2>Permit Summary</h2>
-      <dl className="permit-facts">
+      <dl className="list-grid flush">
         <Fact term="Status"><StatusBadge status={permit.status} /></Fact>
         <Fact term="Applicant" strong>{permit.applicant_name || '—'}</Fact>
         <Fact term="Permit #" strong>{permit.permit_number || `#${permit.id}`}</Fact>
         {permit.parcel_id && <Fact term="Parcel">{permit.parcel_id}</Fact>}
         <div>
-          <dt className="muted">Fee Balance</dt>
-          <dd className={balance > 0 ? 'balance-owed' : 'balance-clear'}>
+          <dt className="kicker">Fee Balance</dt>
+          <dd className={balance > 0 ? 'flush strong text-error' : 'flush strong text-success'}>
             ${(balance / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </dd>
         </div>

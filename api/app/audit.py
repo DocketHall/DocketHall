@@ -17,6 +17,8 @@
 import logging
 import re
 
+from psycopg.pq import TransactionStatus
+
 from .db import pool
 from .rows import Conn
 
@@ -79,12 +81,21 @@ def record_audit(
             "VALUES (%s, %s, %s, %s, %s)"
         )
         if conn is not None:
-            conn.execute(sql_stmt, params)
+            _insert_apart(conn, sql_stmt, params)
         else:
             with pool.connection() as c:
                 c.execute(sql_stmt, params)
     except Exception:
         logger.warning("audit insert failed", exc_info=True)
+
+
+def _insert_apart(conn: Conn, sql_stmt: str, params: tuple[str, ...]) -> None:
+    """Insert under a savepoint: a failed statement otherwise spoils the caller's whole transaction."""
+    if not conn.autocommit and conn.info.transaction_status == TransactionStatus.IDLE:
+        # ``transaction()`` would commit the entry here and now, apart from what the caller does next.
+        conn.execute("SELECT 1")
+    with conn.transaction():
+        conn.execute(sql_stmt, params)
 
 
 def delete_old_entries(conn: Conn, years: int) -> int:

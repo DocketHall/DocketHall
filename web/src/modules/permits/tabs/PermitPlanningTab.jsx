@@ -81,7 +81,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
         )}
       </div>
 
-      <div className="review-clock" style={{ borderColor: badgeBorder, background: badgeBg }}>
+      <div className="panel box-pad gap-below" style={{ borderColor: badgeBorder, background: badgeBg }}>
         <strong>Statutory Review Clock: </strong>
         {!sc.started ? (
           <span className="muted">
@@ -95,7 +95,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
             {sc.urgency === 'completed'
               ? 'Decision Completed'
               : sc.days_remaining < 0
-                ? <span className="overdue">OVERDUE by {Math.abs(sc.days_remaining)} day(s)</span>
+                ? <span className="text-error strong">OVERDUE by {Math.abs(sc.days_remaining)} day(s)</span>
                 : `${sc.days_remaining} day(s) remaining`}
           </span>
         )}
@@ -160,7 +160,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
 
           <HearingFields planForm={planForm} setPlanForm={setPlanForm} />
 
-          <div className="zoning-checks">
+          <div className="cluster-section">
             <label className="check-label">
               <input
                 type="checkbox"
@@ -197,9 +197,9 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
               )}
             </div>
             {(planForm.abutting_owners || []).length > 0 && (
-              <div className="owner-list">
+              <div className="stack-sm gap-below-sm">
                 {planForm.abutting_owners.map((ow, idx) => (
-                  <div key={idx} className="between owner-row">
+                  <div key={idx} className="between panel box-pad-sm">
                     <span><strong>{ow.name || 'Owner'}</strong> · {ow.address} {ow.parcel_id ? `(${ow.parcel_id})` : ''}</span>
                     <button
                       type="button"
@@ -213,7 +213,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
                 ))}
               </div>
             )}
-            <div className="row owner-entry">
+            <div className="row">
               <div className="field field-grow">
                 <label htmlFor="permitplanningtab-owner-name">Owner Name</label>
                 <input id="permitplanningtab-owner-name" placeholder="Neighbor name" value={newAbutting.name} onChange={(e) => { const { value } = e.target; setNewAbutting((a) => ({ ...a, name: value })); }} />
