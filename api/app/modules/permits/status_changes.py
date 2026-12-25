@@ -42,6 +42,60 @@ def _expiration_for_rule(conn: Conn, permit_type_id: int | None) -> date | None:
     return None
 
 
+def _closing_overrides(permit: dict, override_unpaid_balance: bool) -> list[tuple[str, str]]:
+    """Raise when `permit` may not be closed; otherwise what was overridden to close it."""
+    if permit.get("requires_as_built") and permit.get("as_built_status") != "approved":
+        raise HTTPException(status_code=400, detail="Waiting on approved As-Built drawing.")
+    bal_cents = int((permit.get("fee_summary") or {}).get("balance_due_cents") or 0)
+    if bal_cents <= 0:
+        return []
+    if not override_unpaid_balance:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or check the override option to close.",
+        )
+    return []
+
+
+def _prerequisite_and_escrow_overrides(permit: dict, override_gates: bool) -> list[tuple[str, str]]:
+    """Raise when a prerequisite or escrow deposit holds issuance; otherwise what was overridden."""
+    unmet: list[str] = []
+    if permit.get("unmet_prerequisites"):
+        prereq_list = ", ".join(p["permit_number"] for p in permit["unmet_prerequisites"])
+        if not override_gates:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
+            )
+        unmet.append(f"prerequisite permit(s) not approved: {prereq_list}")
+    escrow_due = int((permit.get("fee_summary") or {}).get("escrow_due_cents") or 0)
+    if escrow_due > 0:
+        if not override_gates:
+            raise HTTPException(
+                status_code=400,
+                detail=f"An escrow deposit of ${escrow_due / 100:,.2f} is required before issuance. Record it under Fees & Escrow.",
+            )
+        unmet.append(f"escrow deposit of ${escrow_due / 100:,.2f} not received")
+    return [("permits.gates_override", "; ".join(unmet))] if unmet else []
+
+
+def _compliance_overrides(conn: Conn, permit: dict, override_compliance: bool) -> list[tuple[str, str]]:
+    """Raise when the contractor fails the compliance check; otherwise what was overridden."""
+    cid = permit.get("contractor_id")
+    lic = permit.get("contractor_license") or ""
+    if cid is None and not lic:
+        return []
+    comp = check_contractor_compliance(conn, lic, contractor_id=cid)
+    if not comp["matched"] or comp["compliant"]:
+        return []
+    if not override_compliance:
+        raise HTTPException(
+            status_code=400,
+            detail="Contractor Compliance Gate failed before issuance: " + "; ".join(comp["issues"]),
+        )
+    return [("permits.compliance_override", f"the contractor failed the compliance check: {'; '.join(comp['issues'])}")]
+
+
 def _enforce_status_gates(
     conn: Conn,
     permit: dict,
@@ -50,45 +104,17 @@ def _enforce_status_gates(
     override_compliance: bool = False,
     override_gates: bool = False,
     override_unpaid_balance: bool = False,
-) -> list[str]:
+) -> list[tuple[str, str]]:
     """Raise HTTP 400 when `permit` may not move to `new_status`.
 
-    Returns the contractor compliance problems that `override_compliance` let through.
+    Returns what the override flags let through, as (audit action, what was wrong) pairs.
     """
     if new_status == "closed":
-        if permit.get("requires_as_built") and permit.get("as_built_status") != "approved":
-            raise HTTPException(status_code=400, detail="Waiting on approved As-Built drawing.")
-        bal_cents = int((permit.get("fee_summary") or {}).get("balance_due_cents") or 0)
-        if bal_cents > 0 and not override_unpaid_balance:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or check the override option to close.",
-            )
-    if new_status == "issued":
-        if permit.get("unmet_prerequisites") and not override_gates:
-            prereq_list = ", ".join(p["permit_number"] for p in permit["unmet_prerequisites"])
-            raise HTTPException(
-                status_code=400,
-                detail=f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
-            )
-        escrow_due = int((permit.get("fee_summary") or {}).get("escrow_due_cents") or 0)
-        if escrow_due > 0 and not override_gates:
-            raise HTTPException(
-                status_code=400,
-                detail=f"An escrow deposit of ${escrow_due / 100:,.2f} is required before issuance. Record it under Fees & Escrow.",
-            )
-        cid = permit.get("contractor_id")
-        lic = permit.get("contractor_license") or ""
-        if cid is not None or lic:
-            comp = check_contractor_compliance(conn, lic, contractor_id=cid)
-            if comp["matched"] and not comp["compliant"]:
-                if override_compliance:
-                    return comp["issues"]
-                raise HTTPException(
-                    status_code=400,
-                    detail="Contractor Compliance Gate failed before issuance: " + "; ".join(comp["issues"]),
-                )
-    return []
+        return _closing_overrides(permit, override_unpaid_balance)
+    if new_status != "issued":
+        return []
+    gates = _prerequisite_and_escrow_overrides(permit, override_gates)
+    return gates + _compliance_overrides(conn, permit, override_compliance)
 
 
 def apply_permit_status_change(
@@ -117,7 +143,7 @@ def apply_permit_status_change(
     previous = permit["status"]
     changed = previous != new_status
     notes = review_notes.strip() if review_notes is not None else None
-    overridden: list[str] = []
+    overridden: list[tuple[str, str]] = []
     if changed:
         overridden = _enforce_status_gates(
             conn,
@@ -167,13 +193,14 @@ def apply_permit_status_change(
             f"{permit['permit_number']}: {previous} -> {new_status}",
             conn=conn,
         )
-    if overridden:
+    for action, what in overridden:
+        done = "Closed" if new_status == "closed" else "Issued"
         record_audit(
             user["username"],
-            "permits.compliance_override",
+            action,
             "permits",
             str(permit_id),
-            f"Issued {permit['permit_number']} although the contractor failed the compliance check: {'; '.join(overridden)}",
+            f"{done} {permit['permit_number']} although {what}",
             conn=conn,
         )
     return {
