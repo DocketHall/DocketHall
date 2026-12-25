@@ -34,7 +34,7 @@ STILL = {
 # What each script check shows when it finds nothing
 FOUND_NOTHING = {
     "contrast": "A script measured the contrast of the text. Words inside pictures were not measured.",
-    "descriptions": "A script found a description on each picture that is marked for screen readers.",
+    "descriptions": "A script found a description on each picture that a screen reader announces.",
     "tables": "A script found that the tables have marked headings.",
     "headings": "A script found no skipped heading level.",
     "order": "A script compared the order a screen reader follows with the order on the page, and found no step backward.",
