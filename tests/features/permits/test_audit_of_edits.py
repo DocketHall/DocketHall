@@ -16,7 +16,8 @@
 """The audit log says which stored permit fields changed, and every change of status."""
 import pytest
 
-from tests.support.payments import make_permit, ok, sql
+from app import stripe_api
+from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_permit, ok, sql, uid
 from tests.support.permits import make_contractor
 
 
@@ -62,3 +63,37 @@ def test_choosing_a_contractor_by_id_alone_is_recorded(admin_client, permit):
     edit(admin_client, permit, contractor_id=contractor["id"])
     [entry] = summaries("permit.updated")
     assert entry.startswith(f"{permit['permit_number']}: Application Details Updated (contractor, ")
+
+
+def fixed_fee_permit(admin, applicant):
+    """A submitted permit that is issued as soon as its $40 is paid."""
+    kind = ok(admin.post("/api/permits/admin/types", json={
+        "name": f"Instant {uid()}", "pricing_mode": "fixed_instant", "base_fee_cents": 4000, "auto_issue_on_payment": True,
+    }), 201)
+    use = ok(admin.post("/api/permits/admin/uses", json={"permit_type_id": kind["id"], "name": "Any", "fee_amount": "$40.00"}), 201)
+    return ok(applicant.post("/api/permits", json={
+        "permit_type_id": kind["id"], "permit_use_id": use["id"], "applicant_name": "Alex Applicant",
+        "property_address": "4 Instant Way", "accepted_terms": True,
+    }), 201)
+
+
+@pytest.mark.parametrize("how", ["ledger", "marked paid"])
+def test_issuing_on_a_payment_staff_record_is_recorded_once(admin_client, applicant_client, how):
+    permit = fixed_fee_permit(admin_client, applicant_client)
+    if how == "ledger":
+        ok(admin_client.post(f"/api/permits/{permit['id']}/fees",
+                             json={"entry_type": "payment", "description": "Check", "amount_dollars": 40}), 201)
+    else:
+        edit(admin_client, permit, payment_status="paid")
+    assert summaries("permit.status_changed") == [
+        f"{permit['permit_number']}: submitted -> issued (automatically, on payment)"
+    ]
+    assert actors("permit.status_changed") == ["admin"]
+
+
+def test_issuing_on_an_online_payment_names_the_payment_service(admin_client, applicant_client, anon_client, monkeypatch):
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    permit = fixed_fee_permit(admin_client, applicant_client)
+    ok(deliver(anon_client, event("permit", permit["id"], 4000)))
+    assert len(summaries("permit.status_changed")) == 1
+    assert actors("permit.status_changed") == ["stripe"]
