@@ -29,7 +29,7 @@ Do not type private information, such as account numbers.
 
 The answer is written by AI and can be wrong. It uses published records, such as the city code, agendas, notices, the directory and FAQs.
 
-A link to another website shows that site's address in brackets after the link. Check it before you follow the link.
+Answers link only to this website and to other websites the city has chosen. A link to one of those shows its address in brackets. Any other web address is shown as plain text. Check it before you copy it into your browser.
 
 It only answers questions. It cannot apply, pay, file a report, book anything or change your account. It does not look up your own permits or bills, and its answer is not an official decision.
 
@@ -41,7 +41,7 @@ Select **Clear** to empty the conversation on screen.
 
 - An error shows instead of an answer: your question stays in the box. Select **Send** to try again.
 - "Ask City Hall is not currently enabled on this portal.": your city does not offer it.
-- "Unable to reach the assistant right now." or "The assistant is not available right now.": try later or contact City Hall.
+- "Unable to reach the assistant right now." or "The assistant is not available right now.": try later or contact City Hall. The city limits how much the assistant is used each day, in total and from one internet connection.
 
 ## Related
 

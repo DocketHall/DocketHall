@@ -12,7 +12,7 @@ Log a complaint, assign it, keep the record, tell the person who complained and 
 
 ## Who can do this
 
-Staff with the **Investigate Complaints, Work Orders, Assets & Issue Notices** permission. Seeing who complained also takes **View Confidential Complainant Identity & Private Data**.
+Staff with the **Investigate Complaints, Work Orders, Assets & Issue Notices** permission. Seeing who complained, and files a resident sent that nobody has reviewed, also takes **View Confidential Complainant Identity & Private Data**.
 
 ## Before you start
 
@@ -25,7 +25,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 3. On **Complaint Queue**, select a complaint number.
 4. Fill in **Assigned Staff**, **Assisting Agency** and **Status**, such as **Investigating**. Keep private remarks in **Internal Staff Notes**. Select **Save Case**.
 5. Add files under **Attachments**. Check **Confidential (exclude from public log)** before choosing a private file. Without it, the file is public as soon as it uploads.
-6. For files a resident sent, open the file, then choose **Make Public** or **Make Confidential**.
+6. For files a resident sent, open the file, then choose **Make Public** or **Make Confidential**. This takes the permission to see who complained, because a photo or letter can show it. Without it, you see how many files are hidden.
    - **Accessibility warning** beside a file means that some people could not read it. Open it to see why. No file is refused for this. **Make Public** repeats the warning before you decide.
 7. Under **Messages & Resident Updates**, write to the person, or check **Internal note (hidden from resident & public)**, and select **Send Message**.
 8. To record a visit, open **Field Inspections & Reinspections**, pick the date and outcome, and select **Log**.
@@ -34,6 +34,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 ## What happens next
 
 - If the complaint has an email address, the person is emailed when the status changes, with the final resolution if there is one, and when you send a message that is not internal.
+- Staff are emailed about at most 20 new complaints and 20 new 311 requests an hour, and 5 of each from one internet connection. Every one is saved: look in **Complaint Queue** and [**Work Orders**](/app/complaints-manage/work_orders).
 - The place and camera saved in a photo are removed when it is added. So is the author's name saved in a PDF, .docx or .xlsx file that a resident sends, or that you add as **Evidence / Photo**. Files you add under another category keep theirs.
 - Files added before this was introduced were not changed. Before you make an old PDF, Office file or HEIC photo public, check its properties for a name or place.
 - **Reinspection & Deadlines** lists open cases with a date coming or passed.

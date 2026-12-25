@@ -108,3 +108,13 @@ def test_a_complainant_cannot_open_what_staff_marked_confidential(admin_client, 
         applicant_client.post(f"/api/complaints/{complaint['id']}/messages", json={"body": "Hello"}),
     ):
         assert "witness.txt" not in ok(res, res.status_code)["documents"].__repr__()
+
+
+def test_one_internet_address_adds_only_so_many_files_in_a_day(admin_client, applicant_client, monkeypatch):
+    from tests.support.website import limit_visitors
+
+    monkeypatch.setattr("app.modules.complaints.enforcement._MAX_FILES_PER_VISITOR", 2)
+    limit_visitors(monkeypatch)
+    first, second = file_complaint(applicant_client), file_complaint(applicant_client)
+    assert [attach(applicant_client, case).status_code for case in (first, second, first)] == [200, 200, 429]
+    ok(attach(admin_client, first))

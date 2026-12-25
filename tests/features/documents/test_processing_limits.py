@@ -160,16 +160,23 @@ def test_pdf_check_stops_at_its_time_limit(monkeypatch, tmp_path):
     assert time.perf_counter() - start < 15
 
 
+def test_pdf_check_stops_at_a_report_that_is_too_long(monkeypatch):
+    monkeypatch.setattr(pdf_check, "_MAX_REPORT_BYTES", 100)
+    with pytest.raises(HTTPException) as stopped:
+        pdf_check.check_pdf_compliance(_one_page_pdf())
+    assert stopped.value.status_code == 422
+
+
 def test_pdf_check_runs_apart_from_the_server_and_reports_as_before(monkeypatch):
     monkeypatch.setenv("SESSION_SECRET", "not-for-the-checker")
     seen = {}
-    real_run = pdf_check.subprocess.run
+    real_run = pdf_check.run_limited
 
-    def run(args, **kwargs):
+    def run(*args, **kwargs):
         seen.update(kwargs["env"])
-        return real_run(args, **kwargs)
+        return real_run(*args, **kwargs)
 
-    monkeypatch.setattr(pdf_check.subprocess, "run", run)
+    monkeypatch.setattr(pdf_check, "run_limited", run)
     report = pdf_check.check_pdf_compliance(_one_page_pdf(), "naïve \x00.pdf")
     assert report["filename"] == "naïve .pdf"
     assert report["page_count"] == 1 and report["compliant"] is False

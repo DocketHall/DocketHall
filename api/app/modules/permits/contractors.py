@@ -124,7 +124,7 @@ def check_contractor_compliance(
         ).fetchone()
     elif lic:
         row = conn.execute(
-            sql.SQL("SELECT {} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)").format(
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s) AND license_checked").format(
                 sql.SQL(_CONTRACTOR_COLS)
             ),
             (lic,),
@@ -179,7 +179,8 @@ def resolve_contractor_link(
     shows the contractor whose license and insurance are checked.
 
     `chosen_by` is who picked the id. Ids are easy to count through, so an applicant can only pick an
-    active registration or their own.
+    active registration or their own. A license number finds a registration only once staff have reviewed it, or
+    anybody could register another contractor's number and hold up their permits.
     """
     name = (contractor_name or "").strip()
     lic = (contractor_license or "").strip()
@@ -198,7 +199,7 @@ def resolve_contractor_link(
         return row["id"], (row["business_name"] or "").strip() or name, (row["license_number"] or "").strip() or lic
     if lic:
         row = conn.execute(
-            "SELECT id, business_name, license_number FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
+            "SELECT id, business_name, license_number FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s) AND license_checked",
             (lic,),
         ).fetchone()
         if row:

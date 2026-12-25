@@ -43,13 +43,14 @@ class Limits:
     rounds: int
     calls_a_round: int
     calls: int
+    website_searches: int  # each opens several pages of the city's other websites
     result: int
     results: int
 
 
 # Staff may ask for many changes at once, such as a whole agenda.
-STAFF_LIMITS = Limits(rounds=8, calls_a_round=25, calls=60, result=120_000, results=400_000)
-PUBLIC_LIMITS = Limits(rounds=5, calls_a_round=5, calls=12, result=40_000, results=100_000)
+STAFF_LIMITS = Limits(rounds=8, calls_a_round=25, calls=60, website_searches=10, result=120_000, results=400_000)
+PUBLIC_LIMITS = Limits(rounds=5, calls_a_round=5, calls=12, website_searches=3, result=40_000, results=70_000)
 _ENOUGH_CALLS = {"ok": False, "error": "Not run: this question has used as many tools as it may. Answer from what was already found."}
 _TOO_LONG = {"ok": False, "error": "What was found is too long to read here. Ask for something narrower, or answer from what was already found."}
 _LEFT_OUT = "Some of what was found was left out because it is too long. Search for something narrower to see the rest."
@@ -113,6 +114,7 @@ class _Conversation:
     pending: list[dict] = field(default_factory=list)
     used_tools: set[str] = field(default_factory=set)
     calls: int = 0
+    website_searches: int = 0
     found: int = 0  # characters of results so far
 
     @property
@@ -183,6 +185,10 @@ class _Conversation:
     def _use_tool_within_limits(self, name: str, args: dict, place: int) -> dict:
         if place >= self.limits.calls_a_round or self.calls >= self.limits.calls:
             return _ENOUGH_CALLS
+        if name == "search_external_website":
+            if self.website_searches >= self.limits.website_searches:
+                return _ENOUGH_CALLS
+            self.website_searches += 1
         self.calls += 1
         result = fit_result(self._use_tool(name, args), min(self.limits.result, self.limits.results - self.found))
         self.found += _size(result)

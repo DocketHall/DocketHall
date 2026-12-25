@@ -232,11 +232,18 @@ def _save_unconfirmed(email: str, topics: list[str], phone: str) -> tuple[list[t
     sms_enabled = False
     subs: list[tuple[int, str, str, bool]] = []
     with pool.connection() as conn, conn.transaction():
+        # Addresses nobody confirmed are dropped once their link has expired, rather than kept as personal data.
+        conn.execute(
+            "DELETE FROM public_subscriptions s WHERE NOT is_active AND created_at < now() - make_interval(hours => %s) "
+            "AND NOT EXISTS (SELECT 1 FROM subscription_confirm_tokens c WHERE c.subscription_id = s.id AND c.expires_at > now())",
+            (_CONFIRM_LINK_HOURS,),
+        )
         for t in topics:
             row = returned_row(conn.execute(
                 "INSERT INTO public_subscriptions (email, topic, token, is_active, phone, sms_enabled) "
                 "VALUES (%s, %s, %s, FALSE, %s, %s) "
-                "ON CONFLICT (email, topic) DO UPDATE SET email = EXCLUDED.email "
+                "ON CONFLICT (email, topic) DO UPDATE SET created_at = "  # asking again starts the time to confirm again
+                "CASE WHEN public_subscriptions.is_active THEN public_subscriptions.created_at ELSE now() END "
                 "RETURNING id, token, is_active",
                 (email, t, secrets.token_urlsafe(24), phone, sms_enabled),
             ))

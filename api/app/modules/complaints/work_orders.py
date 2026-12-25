@@ -27,6 +27,7 @@ from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_notification_email
+from ...public_limits import may_email_staff
 from ...rows import Conn, Row
 from ...writes import NOW
 from . import work_order_queries as queries
@@ -114,14 +115,15 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
     """Add a 311 request from the public, and tell staff."""
     with pool.connection() as conn, conn.transaction():
         wo = create_work_order_row(conn, WorkOrderIn(**body.model_dump(), priority="normal"))
-        send_notification_email(
-            "complaints_work_order",
-            f"[DocketHall] New 311 Request: {wo['work_order_number']}",
-            f"Category: {wo['category']}\nLocation: {wo['location']}\nDescription: {wo['description']}",
-            link_path="/app#complaints-manage/work_orders",
-            request=request,
-            conn=conn,
-        )
+        if may_email_staff(request, "complaints_work_order"):
+            send_notification_email(
+                "complaints_work_order",
+                f"[DocketHall] New 311 Request: {wo['work_order_number']}",
+                f"Category: {wo['category']}\nLocation: {wo['location']}\nDescription: {wo['description']}",
+                link_path="/app#complaints-manage/work_orders",
+                request=request,
+                conn=conn,
+            )
         number = wo["work_order_number"]
         confirm_receipt(
             conn,

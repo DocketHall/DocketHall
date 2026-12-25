@@ -27,7 +27,8 @@ interface Command {
 
 /** Post a command, naming the screen it was typed on, and return the open stream. */
 export async function sendCommand({ text, history: historyPayload, currentRoute, signal }: Command) {
-  const heading = (document.querySelector('main h1')?.textContent || '').trim().slice(0, 160);
+  // The server refuses more than 120 characters. An emoji, which is two in JavaScript, must not be cut in half.
+  const heading = [...(document.querySelector('main h1')?.textContent || '').trim()].slice(0, 120).join('');
   const routePath = String(currentRoute || window.location.pathname + window.location.search).slice(0, 200);
   const resp = await apiFetch('/api/ai/command/stream', {
     method: 'POST',

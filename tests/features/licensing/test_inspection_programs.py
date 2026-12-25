@@ -78,16 +78,16 @@ def test_the_certificate_says_what_was_inspected(admin_client):
         assert part in text, part
 
 
-def test_only_permit_staff_manage_programs(admin_client, applicant_client, anon_client):
+def test_only_licensing_staff_who_work_with_permits_manage_programs(admin_client, applicant_client, anon_client):
     made = program(admin_client)
     one = f"{URL}/{made['id']}"
     calls = [("GET", URL, None), ("POST", URL, {"property_address": "X"}), ("PATCH", one, {"status": "exempt"}), ("DELETE", one, None),
              ("POST", f"{one}/record-inspection", {"result": "passed"}), ("GET", f"{one}/certificate", None), ("POST", f"{URL}/send-reminders", None)]
-    for client, answer in {anon_client: 401, applicant_client: 403, clerk("licensing.manage"): 403}.items():
+    for client, answer in {anon_client: 401, applicant_client: 403, clerk("licensing.manage"): 403, clerk("permits.manage"): 403}.items():
         for method, path, body in calls:
             assert client.request(method, path, json=body).status_code == answer, (method, path)
     assert sql("SELECT status, last_result, (SELECT count(*) FROM recurring_compliance_programs) FROM recurring_compliance_programs") == ("active", "pending", 1)
-    assert inspect(clerk("permits.manage"), made, "passed")["last_result"] == "passed"
+    assert inspect(clerk("licensing.manage", "permits.manage"), made, "passed")["last_result"] == "passed"
 
 
 @pytest.mark.parametrize("result", ["", "failed", "conditional"])
@@ -96,7 +96,7 @@ def test_a_property_that_has_not_passed_gets_a_certificate_only_from_an_administ
     if result:
         inspect(admin_client, made, result)
     url = f"{URL}/{made['id']}/certificate"
-    manager = clerk("permits.manage")
+    manager = clerk("licensing.manage", "permits.manage")
     for client in (admin_client, manager):
         refused = client.get(url)
         assert refused.status_code == 400 and "must pass its inspection" in refused.text

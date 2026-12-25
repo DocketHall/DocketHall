@@ -33,7 +33,7 @@ describe('rich text colours, images, headings and languages', () => {
   });
 
   it('never invents an image description', () => {
-    const { container } = render(<RichTextContent text={'![](/a.png)'} />);
+    const { container } = render(<RichTextContent text={'![](/api/branding/logo)'} />);
     expect(container.querySelector('img').getAttribute('alt')).toBe('');
   });
 
@@ -85,6 +85,33 @@ describe('colours', () => {
 
     const unspaced = screen.getByText('welcome to Oakridge');
     expect(unspaced.tagName).toBe('H3');
+  });
+});
+
+describe('text that is hard to read', () => {
+  it.each([
+    ['pictures', '!['.repeat(60_000)],
+    ['links', '['.repeat(120_000)],
+    ['addresses', '[a]('.repeat(40_000)],
+    ['colours', '{color:a}'.repeat(60_000)],
+    ['languages', '{lang:es}'.repeat(60_000)],
+    ['a coloured heading', `{color:a}#${' '.repeat(100_000)}x`],
+  ])('shows a long line of unclosed %s without freezing the page', (_name, text) => {
+    const started = performance.now();
+    const { container } = render(<RichTextContent text={text} />);
+    expect(performance.now() - started).toBeLessThan(2500);
+    expect(container.textContent).toHaveLength(text.length);
+  });
+
+  it.each(['\r', '\u2028', '\u2029', '\r\n'])('starts a new line at any kind of line break', (lineBreak) => {
+    const { container } = render(<RichTextContent text={`1. One${lineBreak}2. Two`} />);
+    expect([...container.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['One', 'Two']);
+  });
+
+  it('reads a link after a bracket that is never closed', () => {
+    const { container } = render(<RichTextContent text="[Note: see [the page](/pages/a)" />);
+    expect(container.querySelector('a')).toHaveTextContent('the page');
+    expect(container).toHaveTextContent('[Note: see the page');
   });
 });
 

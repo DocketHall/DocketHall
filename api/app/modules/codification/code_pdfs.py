@@ -17,10 +17,11 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
-import threading
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlparse
 
@@ -29,6 +30,7 @@ from fastapi import HTTPException, Request
 from ...db import pool
 from ...env import settings as env_settings
 from ...mail import get_app_base_url
+from ...pdf import lists, typesetting, ua
 from ...pdf.lists import typed_html
 from ...pdf.separate_process import page_counts
 from ...pdf.ua import divider, esc, render_pdf_ua
@@ -36,9 +38,11 @@ from ...registry import is_public_card_enabled
 from ...render_limits import render_gate
 from ...rows import Row
 from ...site_settings.queries import load_city_title
-from ...storage import StoredFile, document_bucket, document_storage, open_stored_file
-from ...tenancy import get_current_tenant_slug, resolve_tenant_base_url
-from . import queries
+from ...storage import (
+    StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, staged_object,
+)
+from ...tenancy import get_current_tenant_slug, resolve_tenant_base_url, tenant_object_key
+from . import body_html, queries
 from .body_html import PrintedSize, code_body_html
 from .published import section_publicly_visible
 from .schema import MAX_CODE_PDF_BYTES
@@ -47,8 +51,13 @@ from .tree import descendants_in_reading_order, load_tree
 logger = logging.getLogger(__name__)
 
 _MAX_LINKED_PDF_BYTES = 100 * 1024 * 1024
-_FULL_CODE_PDF_CACHE: dict[str, tuple[str, bytes]] = {}
-_FULL_CODE_PDF_CACHE_LOCK = threading.Lock()
+_FULL_CODE_FOLDER = "codification/full_code/"
+# Where each city's PDF of the whole code is stored, and what it was made from.
+_FULL_CODE_KEYS: dict[str, tuple[tuple[str, str, str], str]] = {}
+# The code that draws the PDF: a stored copy is made again after an update of DocketHall that changes it.
+_DRAWN_BY = hashlib.sha256(b"".join(
+    Path(source).read_bytes() for source in (__file__, body_html.__file__, lists.__file__, typesetting.__file__, ua.__file__)
+)).hexdigest()
 
 
 # ------------------------------------------------------------------ the whole code
@@ -141,6 +150,10 @@ def _append_pdf_toc_and_html(
     toc_parts.append("</ul>")
 
 
+def _book_title(city_title: str) -> str:
+    return f"{city_title} — Municipal City Code" if city_title else "Municipal City Code"
+
+
 def build_full_code_pdf(
     city_title: str,
     chapters: list[dict],
@@ -149,7 +162,7 @@ def build_full_code_pdf(
     read_pdf: Callable[[str], bytes | None],
 ) -> bytes:
     """Render the published code as one tagged PDF with a linked contents list."""
-    heading_title = f"{city_title} — Municipal City Code" if city_title else "Municipal City Code"
+    heading_title = _book_title(city_title)
     toc_parts: list[str] = [f"<h1>{esc(heading_title)}</h1>", "<h2>Table of Contents</h2>"]
     body_parts: list[str] = []
     size = PrintedSize()
@@ -213,36 +226,67 @@ def _reader_of_stored_pdfs(remaining: int) -> Callable[[str], bytes | None]:
     return read
 
 
-def full_code_pdf() -> bytes:
-    """All published chapters and sections as one PDF, kept until something in it changes."""
+def _open_full_code(key: str) -> StoredFile | None:
+    try:
+        return open_stored_file(key)
+    except HTTPException:
+        return None  # Not made yet.
+    except Exception:
+        logger.warning("Could not read the stored City Code PDF; making it again", exc_info=True)
+        return None
+
+
+def _store_full_code(key: str, made: bytes) -> None:
+    """Keep the PDF in place of the city's earlier ones."""
+    client, bucket = document_storage(), document_bucket()
+    try:
+        with staged_object(client, bucket, key, io.BytesIO(made), length=len(made), content_type="application/pdf"):
+            pass
+        stored = [obj.object_name for obj in client.list_objects(bucket, prefix=_FULL_CODE_FOLDER)]
+    except Exception:
+        logger.warning("Could not store the City Code PDF", exc_info=True)
+        return
+    remove_storage_objects([name for name in stored if name != key])
+
+
+def full_code_pdf() -> tuple[str, StoredFile | bytes]:
+    """All published chapters and sections as one PDF, with its title. It is stored until something in it changes."""
+    city = (get_current_tenant_slug() or "default").lower().strip()
+    base_url = resolve_tenant_base_url()
+    with pool.connection() as conn:
+        city_title = load_city_title(conn)
+        # Read before the text: if the code changes in between, the next request looks again.
+        made_from = (queries.code_version(conn), city_title, base_url)
+    title = _book_title(city_title)
+    known = _FULL_CODE_KEYS.get(city)
+    if known and known[0] == made_from and (stored := _open_full_code(known[1])):
+        return title, stored
+
     with pool.connection() as conn:
         chapters = load_tree(conn, published_only=True)
-        city_title = load_city_title(conn)
         sec_keys = queries.stored_pdf_keys(conn)
-
-    tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
-    base_url = resolve_tenant_base_url()
     fingerprint = hashlib.sha256(
         json.dumps(
-            {"city_title": city_title, "chapters": chapters, "sec_keys": sorted(sec_keys.items()), "base_url": base_url},
-            sort_keys=True,
-            default=str,
+            [_DRAWN_BY, city_title, chapters, sorted(sec_keys.items()), base_url], sort_keys=True, default=str,
         ).encode("utf-8")
     ).hexdigest()
-    with _FULL_CODE_PDF_CACHE_LOCK:
-        cached = _FULL_CODE_PDF_CACHE.get(tenant_slug)
-        if cached and cached[0] == fingerprint:
-            return cached[1]
+    # The storage screen counts the file as in use while its first chapter exists.
+    key = tenant_object_key(f"{_FULL_CODE_FOLDER}{chapters[0]['id'] if chapters else 0}_{fingerprint}.pdf")
 
-    def build_and_cache() -> bytes:
+    def build_and_store() -> bytes:
         made = build_full_code_pdf(city_title, chapters, sec_keys, base_url, _reader_of_stored_pdfs(_MAX_LINKED_PDF_BYTES))
-        with _FULL_CODE_PDF_CACHE_LOCK:
-            if len(_FULL_CODE_PDF_CACHE) >= 8 and tenant_slug not in _FULL_CODE_PDF_CACHE:
-                _FULL_CODE_PDF_CACHE.pop(next(iter(_FULL_CODE_PDF_CACHE)), None)
-            _FULL_CODE_PDF_CACHE[tenant_slug] = (fingerprint, made)
+        _store_full_code(key, made)
         return made
 
-    return render_gate.run(f"{tenant_slug}:full_code:{fingerprint}", build_and_cache, public=True)
+    stored = _open_full_code(key)
+    if stored is None:
+        made = render_gate.run(f"{city}:full_code:{fingerprint}", build_and_store, public=True)
+        # Sent from storage, so that a slow reader does not keep it in memory.
+        stored = _open_full_code(key)
+        if stored is None:
+            return title, made
+    _FULL_CODE_KEYS[city] = (made_from, key)
+    return title, stored
 
 
 # ------------------------------------------------------------------ one section

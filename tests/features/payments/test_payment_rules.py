@@ -270,14 +270,14 @@ def test_as_built_decision_needs_the_configured_role(admin_client, applicant_cli
     assert _ok(applicant_client.post(url, json={"action": "approve"}))["as_built_status"] == "approved"
 
 
-def test_account_lookup_needs_a_reference_or_recent_amount(admin_client, anon_client):
+def test_account_lookup_needs_a_reference_street_number_or_name(admin_client, anon_client):
     acct = f"ACCT-{_uid()}"
     bill = _bill(admin_client, account_number=acct, service_address="412 Oak Ave, Millbrook, MN 55001")
-    for weak in ("", "55001", "412", "doe", "84", "$84.18"):
+    for weak in ("", "55001", "413", "jane", "84.17", "$84.17"):
         assert _ok(_lookup(anon_client, acct, weak)) == [], weak
     # Five non-empty weak guesses lock this address out of the account; reset before testing valid proofs.
     lookup_guard.forget_wrong_guesses()
-    for proof in (bill["reference_number"], "84.17", "$84.17"):
+    for proof in (bill["reference_number"], "412", "doe", "Jane Doe"):
         assert [b["id"] for b in _ok(_lookup(anon_client, acct, proof))] == [bill["id"]], proof
 
 
@@ -349,13 +349,13 @@ def test_a_customer_may_mistype_a_few_times(admin_client, look_up_from):
     assert look_up_from("203.0.113.1", bill["reference_number"], "doe").status_code == 429
 
 
-def test_one_address_cannot_try_an_amount_on_account_after_account(admin_client, look_up_from):
+def test_one_address_cannot_try_a_name_on_account_after_account(admin_client, look_up_from):
     acct = f"ACCT-{_uid()}"
     _bill(admin_client, account_number=acct, amount_due="35.00")
     for n in range(15):
-        assert _ok(look_up_from("2001:db8::1", f"NOBODY-{n}", "35.00")) == []
-    assert look_up_from("2001:db8::2", acct, "35.00").status_code == 429  # the same network
-    assert len(_ok(look_up_from("203.0.113.1", acct, "35.00"))) == 1
+        assert _ok(look_up_from("2001:db8::1", f"NOBODY-{n}", "doe")) == []
+    assert look_up_from("2001:db8::2", acct, "doe").status_code == 429  # the same network
+    assert len(_ok(look_up_from("203.0.113.1", acct, "doe"))) == 1
 
 
 def test_bill_with_payment_history_cannot_be_deleted(admin_client):

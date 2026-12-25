@@ -19,6 +19,7 @@ from psycopg import sql
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
+from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...db import pool
@@ -26,6 +27,7 @@ from ...storage import remove_storage_objects
 from .contractor_uploads import store_contractor_document
 from .file_downloads import send_private_file
 from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor, sync_contractor_active_coi
+from .licensing_staff import require_licensing_staff
 
 router = APIRouter()
 
@@ -34,7 +36,7 @@ async def upload_contractor_coi(
     contractor_id: int,
     file: UploadFile = File(...),
     supersede_existing: bool = Form(True),
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Uploading contractor COI")
     # audit-exempt: store_contractor_document calls record_audit()
@@ -47,7 +49,7 @@ async def upload_contractor_document(
     file: UploadFile = File(...),
     doc_category: str = Form("Certificate of Insurance", max_length=120),
     supersede_existing: bool = Form(True),
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Uploading contractor documents")
     # audit-exempt: store_contractor_document calls record_audit()
@@ -60,7 +62,7 @@ async def upload_contractor_document(
 def download_contractor_document(
     contractor_id: int,
     doc_id: int,
-    _: dict = Depends(require_permission("permits.manage")),
+    _: dict = Depends(require_licensing_staff),
 ):
     with pool.connection() as conn:
         row = conn.execute(
@@ -78,7 +80,7 @@ def download_contractor_document(
 def toggle_contractor_document_superseded(
     contractor_id: int,
     doc_id: int,
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     with pool.connection() as conn, conn.transaction():
         if not conn.execute("SELECT id FROM contractor_licenses WHERE id = %s FOR UPDATE", (contractor_id,)).fetchone():
@@ -105,7 +107,7 @@ def toggle_contractor_document_superseded(
 def delete_contractor_document(
     contractor_id: int,
     doc_id: int,
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Deleting contractor documents")
     with pool.connection() as conn, conn.transaction():
@@ -133,12 +135,14 @@ def delete_contractor_document(
 @router.get("/contractors/{contractor_id}/coi/download")
 def download_contractor_coi(
     contractor_id: int,
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
+    """The insurance certificate. Whoever reviews a permit may open that of its contractor, and licensing staff any."""
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT coi_filename, coi_content_type, coi_object_key FROM contractor_licenses WHERE id = %s",
-            (contractor_id,),
+            "SELECT coi_filename, coi_content_type, coi_object_key FROM contractor_licenses c WHERE id = %s "
+            "AND (%s OR EXISTS (SELECT 1 FROM permits p WHERE p.contractor_id = c.id))",
+            (contractor_id, has_permission(user, "licensing.manage")),
         ).fetchone()
     if not row or not row["coi_object_key"]:
         raise HTTPException(status_code=404, detail="Certificate of Insurance not on file for this contractor")
@@ -150,7 +154,7 @@ def download_contractor_coi(
 @router.delete("/contractors/{contractor_id}/coi")
 def delete_contractor_coi(
     contractor_id: int,
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Deleting contractor certificates of insurance")
     with pool.connection() as conn, conn.transaction():

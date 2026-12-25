@@ -33,6 +33,8 @@ Have the dates, capacity and fee.
 - Residents can register while the status is **Open** and the deadline has not passed. When the program is full they join a waitlist.
 - Someone who gives an email address and is not signed in with it gets a link. Their spot, or turn on the waitlist, is released after 1 day unless they open it. With a fee, they then have 7 days to pay. Registrations you enter for others do not wait for this.
 - A new spot may be held until it is paid or confirmed. Select **Confirm** beside a held registration to keep it.
+- People who give only a phone number can hold at most half of the places until you confirm them. Call them and select **Confirm**.
+- One internet connection can take half of the places, or 10 if that is more. Enter anyone else yourself, or ask them to sign in with a confirmed email address.
 - Cancelling a confirmed person, setting them back to **Waitlisted**, or raising capacity moves people up from the waitlist. They are emailed if they gave an address.
 - Someone set back to **Waitlisted** keeps their turn by the date they registered, so they may get the next place that opens.
 - Staff chosen for **New Program Registration** under [**Calendar & Rental Settings**](/app/preferences-calendar) are told.

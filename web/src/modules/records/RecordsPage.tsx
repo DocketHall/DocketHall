@@ -50,7 +50,9 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
   const [createError, setCreateError] = useState<unknown>(null);
 
   const foiaOn = useFeature('records', 'foia_requests');
-  const tabs = useMemo(() => RECORDS_TABS.filter((t) => t !== 'foia' || foiaOn), [foiaOn]);
+  // A request names who asked, so it is only for staff who answer it.
+  const foiaShown = foiaOn && canManage;
+  const tabs = useMemo(() => RECORDS_TABS.filter((t) => t !== 'foia' || foiaShown), [foiaShown]);
   const [tab, setTab] = useUrlTab('records-repo', tabs, 'repository', initialTab);
   const [newForm, setNewForm] = useState({ ...EMPTY_FORM });
   const [savingNew, setSavingNew] = useState(false);
@@ -148,7 +150,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
 
   return (
     <div ref={keepRef} className="stack-lg">
-      <RecordsHeader tab={tab} setTab={setTab} foiaOn={foiaOn} canManage={canManage} items={items} hasMore={list.hasMore} />
+      <RecordsHeader tab={tab} setTab={setTab} foiaOn={foiaShown} canManage={canManage} items={items} hasMore={list.hasMore} />
 
       {tab === 'foia' && (
         <FoiaRequestsTab list={foiaList} canManage={canManage} setEditingFoia={setEditingFoia} showToast={showToast} />

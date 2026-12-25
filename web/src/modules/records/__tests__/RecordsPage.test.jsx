@@ -46,6 +46,14 @@ describe('editing and listing records', () => {
 
   const calls = (method, path) => mockApi.mock.calls.filter(([p, o]) => p === path && (o?.method || 'GET') === method);
 
+  it.each([['records.manage', 1], ['records.view', 0]])('lists the records requests for %s only with the right to answer them', async (permission, asked) => {
+    window.history.replaceState(null, '', '/app/records-repo/foia');
+    render(<RecordsPage me={{ username: 'pat', role: 'non_admin_staff', permissions: [permission] }} initialTab="foia" />);
+    await waitFor(() => expect(calls('GET', '/api/records')).toHaveLength(1));
+    await waitFor(() => expect(calls('GET', '/api/records/requests')).toHaveLength(asked));
+    expect(screen.queryAllByRole('tab', { name: /FOIA/ })).toHaveLength(asked);
+  });
+
   it('sends only the edited field, so notes are left alone', async () => {
     handlers['PATCH /api/records/4'] = ({ body }) => ({ ...record, ...JSON.parse(body) });
     render(<RecordsPage me={admin} />);

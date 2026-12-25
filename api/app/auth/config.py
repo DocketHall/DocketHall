@@ -20,17 +20,27 @@ from fastapi import HTTPException
 
 from ..env import settings as env_settings
 
-SESSION_COOKIE = "cg_session"
 SESSION_TTL = timedelta(hours=env_settings.session_ttl_hours)
 # However often it is extended, a session ends this long after sign-in.
 SESSION_MAX_LIFETIME = max(SESSION_TTL, timedelta(hours=env_settings.session_max_hours))
-DEVICE_COOKIE = "cg_device"
+DEVICE_COOKIE = "cg_device"  # signed for one city, and sent to /api only, so it cannot have the prefix below
 DEVICE_COOKIE_TTL = timedelta(days=180)
 _env_cookie_secure = env_settings.cookie_secure
 if _env_cookie_secure is not None:
     COOKIE_SECURE = _env_cookie_secure
 else:
     COOKIE_SECURE = env_settings.app_base_url.strip().lower().startswith("https://")
+
+
+def host_cookie(name: str) -> str:
+    """The name of a cookie that a page on another subdomain, such as another city's, cannot set for this one.
+
+    Browsers keep such a cookie only if it is set, and cleared, with Secure, with the path "/" and without a domain.
+    """
+    return f"__Host-{name}" if COOKIE_SECURE else name
+
+
+SESSION_COOKIE = host_cookie("cg_session")
 
 
 def is_demo_mode() -> bool:

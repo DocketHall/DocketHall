@@ -250,7 +250,7 @@ async def upload_photo(
     publish_at: str = Form("", max_length=64),
     expires_at: str = Form("", max_length=32),
     set_as_cover: bool = Form(False),
-    user: dict = Depends(require_permission("gallery.manage", "blog.manage", "pages.manage")),
+    user: dict = Depends(require_permission("gallery.manage")),
 ):
     require_not_demo_mode("Uploading gallery photos")
     clean_alt = alt_text.strip()

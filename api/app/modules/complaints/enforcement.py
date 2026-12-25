@@ -22,6 +22,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from ...audit import record_audit
 from ...pdf_accessibility.file_problems import stored_file_problems
+from ...public_limits import enforce_visitor_limit
 from ...storage import StoredFileResponse
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user, require_permission
@@ -30,6 +31,9 @@ from .models import ComplaintDocumentPatch, ComplaintMessageIn, NoticeOfViolatio
 from .schema import MAX_COMPLAINT_DOC_BYTES
 
 router = APIRouter()
+
+# Files of up to 25 MB each, from one internet address in a day, which a library or city hall may share.
+_MAX_FILES_PER_VISITOR = 60
 
 
 @router.post("/{complaint_id}/nov")
@@ -57,6 +61,8 @@ async def upload_complaint_document(
     require_not_demo_mode("Uploading complaint documents")
     user = current_user(request)
     sender = await run_in_threadpool(documents.check_sender, complaint_id, user, upload_token)
+    if not sender.is_staff:
+        await run_in_threadpool(enforce_visitor_limit, request, "complaint_files", _MAX_FILES_PER_VISITOR, 86400)
     raw = await file.read(MAX_COMPLAINT_DOC_BYTES + 1)
     if len(raw) > MAX_COMPLAINT_DOC_BYTES:
         raise HTTPException(status_code=413, detail="File exceeds 25 MB limit")

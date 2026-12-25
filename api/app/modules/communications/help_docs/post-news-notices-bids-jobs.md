@@ -29,7 +29,7 @@ Staff with the **Manage City News, Public Notices, Bids & Jobs** permission. The
 6. Choose **Pin to top** if it should stay first.
 7. Leave **Published on Public Portal** checked, or clear it to save a draft. Select **Publish Post**.
 
-To see who answered a bid or job, open the ⋯ menu on its row and select **Responses**. **Export CSV** downloads the list.
+To see who answered a bid or job, open the ⋯ menu on its row and select **Responses**. **Export CSV** downloads the list. After 500 responses, only an internet connection that has sent fewer than 5 can send more.
 
 ## What happens next
 

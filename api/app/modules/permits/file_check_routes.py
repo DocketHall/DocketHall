@@ -23,6 +23,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...pdf_accessibility.file_problems import stored_file_problems
 from . import queries
+from .licensing_staff import require_licensing_staff
 
 router = APIRouter()
 
@@ -47,7 +48,7 @@ def check_property_survey(survey_id: int, _: dict = Depends(require_permission("
 
 
 @router.get("/contractors/{contractor_id}/documents/{doc_id}/accessibility")
-def check_contractor_document(contractor_id: int, doc_id: int, _: dict = Depends(require_permission("permits.manage"))):
+def check_contractor_document(contractor_id: int, doc_id: int, _: dict = Depends(require_licensing_staff)):
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT filename, object_key FROM contractor_documents WHERE id = %s AND contractor_id = %s",

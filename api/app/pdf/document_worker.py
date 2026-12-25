@@ -32,6 +32,8 @@ logger = logging.getLogger("pdf_document_worker")
 
 MAX_PAGES = 1000
 _MAX_INPUT_BYTES = 100 * 1024 * 1024  # the largest PDF any upload accepts
+# Room for the text of 1,000 full pages. The web server holds text several times over while it reads it, unlike a file.
+MAX_TEXT_BYTES = 30 * 1024 * 1024
 # Text shorter than this may be only a page number, so ocr.py asks whether the page holds anything else
 _SHORT_TEXT_CHARS = 200
 
@@ -216,7 +218,7 @@ def serve(jobs: dict[str, Job]) -> None:
     os.dup2(2, 1)
     answer, made = _answer(jobs)
     line = json.dumps(answer).encode("ascii")
-    if len(line) + len(made) > answer_bytes:
+    if len(line) > MAX_TEXT_BYTES or len(line) + len(made) > answer_bytes:
         line, made = b'{"too_complex": true}', b""
     with out:
         out.write(line + b"\n")

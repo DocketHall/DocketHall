@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HelpDocsPage from '../HelpDocsPage.jsx';
+import { guideSections } from '../HelpMarkdown.jsx';
 import { ToastProvider } from '../toast.jsx';
 import { watchUnsavedChanges } from '../unsavedChanges.js';
 
@@ -113,9 +114,26 @@ describe('HelpDocsPage guides', () => {
   it('drops a link that would run script, and keeps a web link', async () => {
     mockApi.mockResolvedValue([{ ...second, body: '[run](javascript:alert(1)) and [site](https://example.gov)' }]);
     show();
-    expect(await screen.findByRole('link', { name: /site/ })).toHaveAttribute('href', 'https://example.gov');
+    const link = await screen.findByRole('link', { name: 'site (example.gov) (opens in new tab)' });
+    expect(link).toHaveAttribute('href', 'https://example.gov');
     expect(screen.queryByRole('link', { name: 'run' })).toBeNull();
   });
+
+  it('does not name the site of an address that is written out, or of a page here', async () => {
+    mockApi.mockResolvedValue([{ ...second, body: `https://example.gov/a and [permits](${window.location.origin}/permits)` }]);
+    show();
+    expect(await screen.findByRole('link', { name: 'https://example.gov/a (opens in new tab)' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'permits (opens in new tab)' })).toBeInTheDocument();
+  });
+
+  it.each([['spaces', `## a${' '.repeat(100_000)}b`], ['blank lines', `${'\n'.repeat(100_000)}## a`]])(
+    'lists the sections of a guide with many %s without freezing the page',
+    (_name, body) => {
+      const started = performance.now();
+      expect(guideSections(body)).toHaveLength(1);
+      expect(performance.now() - started).toBeLessThan(1000);
+    },
+  );
 
   it('sends an anonymous answer to "Was this helpful?"', async () => {
     const send = vi.fn().mockResolvedValue({});

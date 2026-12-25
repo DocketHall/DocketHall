@@ -166,6 +166,9 @@ def _isolated_database(request):
         _started = request.getfixturevalue("_baseline")
     # Also before tests that do not ask for the database: some code they call reads settings from it.
     if _started:
+        from app.ai_assistant.providers import ADDRESS_SPENDING
+
+        ADDRESS_SPENDING.reset()
         _started.restore()
         # Stored files too: a record that gets a used number again must not find the earlier test's files.
         for path in request.getfixturevalue("test_storage_dir").rglob("*"):

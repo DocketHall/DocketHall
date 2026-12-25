@@ -30,7 +30,7 @@ You need a parcel ID or a street address.
 
 ## What happens next
 
-Saved changes show at once. An applicant can see a property's survey records only after the city confirms the property on their permit, by approving it or selecting **Confirm Property**.
+Saved changes show at once. An applicant can see a property's survey records only after you select **Confirm Property** on their approved permit. Approving the permit does not do that. Confirm it only for the owner or someone who works for the owner: they then see every survey of the property, and the surveys they send are kept with it.
 
 ## How to undo it
 

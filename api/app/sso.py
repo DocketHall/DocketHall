@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth.platform_support import is_reserved_platform_username
-from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, require_not_demo_mode
+from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, host_cookie, require_not_demo_mode
 from .auth.sessions import REAUTH_TTL_SECONDS, require_admin, require_admin_recent_reauth, require_authenticated
 from .auth.passwords import hash_password
 from .auth.session_queries import drop_verification_tokens, save_oidc_state, start_session, take_oidc_state
@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["sso"])
 
 _PROVIDER_KEY = "o365_sso"
-_STATE_COOKIE = "dockethall_oidc_state"
+_STATE_COOKIE = host_cookie("dockethall_oidc_state")
 _STATE_TTL_SEC = 600
 
 
@@ -256,7 +256,7 @@ def o365_reauth_start(
 def _o365_redirect(url: str) -> RedirectResponse:
     """Send the browser on, forgetting this sign-in's state cookie."""
     resp = RedirectResponse(url=url, status_code=302)
-    resp.delete_cookie(_STATE_COOKIE, path="/")
+    resp.delete_cookie(_STATE_COOKIE, path="/", secure=COOKIE_SECURE)
     return resp
 
 

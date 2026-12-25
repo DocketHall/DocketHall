@@ -36,6 +36,11 @@ class EncryptionTests(unittest.TestCase):
         with patch.dict(os.environ, {"SECRETS_ENCRYPTION_KEY": f"{k2},{k1}"}, clear=False):
             self.assertEqual(crypto_mod.decrypt_secret(token), "sk_live_test_123")
 
+    def test_a_password_typed_as_encrypted_text_is_encrypted_again(self) -> None:
+        with patch.dict(os.environ, {"SECRETS_ENCRYPTION_KEY": Fernet.generate_key().decode()}, clear=False):
+            of_another_city = crypto_mod.encrypt_secret("their-password")
+            self.assertEqual(crypto_mod.decrypt_secret(crypto_mod.encrypt_secret(of_another_city)), of_another_city)
+
     def test_a_stored_secret_that_is_not_encrypted_is_reported_and_not_used(self) -> None:
         with self.assertLogs("app.crypto", "WARNING") as log:
             self.assertEqual(crypto_mod.decrypt_secret("plain-key"), "")

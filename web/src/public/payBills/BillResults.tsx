@@ -67,7 +67,7 @@ export default function BillResults({ results, searched, proofFor, ...actions }:
       <p className="muted">
         No matching utility bills, citations, or fees found for "{searched.term}".{' '}
         {searched.proof
-          ? 'Check that both details match your bill. With an Account #, the second detail must be a Reference # or a recent bill amount.'
+          ? 'Check that both details match your bill. With an Account #, the second detail must be a Reference #, your street number or your last name.'
           : 'Also enter a second detail from your bill.'}
       </p>
     );

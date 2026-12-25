@@ -18,7 +18,7 @@ from datetime import timedelta
 import secrets
 import uuid
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 from ... import mail
 from ...audit import record_audit
@@ -26,6 +26,7 @@ from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
+from ...public_limits import may_email_staff
 from ...rows import Conn, Row
 from ...sla import get_sla_target_days
 from ...storage import remove_storage_objects
@@ -58,7 +59,7 @@ def request_answer(r: Row) -> dict:
     }
 
 
-def submit_request(body: FoiaRequestIn) -> Row:
+def submit_request(body: FoiaRequestIn, request: Request) -> Row:
     """Save a resident's request, and tell the staff who answer them."""
     name = body.requester_name.strip()
     subj = body.subject.strip()
@@ -79,13 +80,14 @@ def submit_request(body: FoiaRequestIn) -> Row:
         })
         # The random part keeps others from guessing the number, which is all it takes to look a request up.
         full = number_request(conn, req_id, f"PRR-{today.year}-{req_id:04d}-{secrets.token_hex(6).upper()}")
-        mail.send_notification_email(
-            "records_foia",
-            f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
-            f"Requester: {name or 'No name given'} ({body.requester_email.strip() or body.requester_phone.strip() or 'no contact details'})\nDue: {due}\n\n{body.description.strip()}",
-            link_path="/app#records-repo/foia",
-            conn=conn,
-        )
+        if may_email_staff(request, "records_foia"):
+            mail.send_notification_email(
+                "records_foia",
+                f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
+                f"Requester: {name or 'No name given'} ({body.requester_email.strip() or body.requester_phone.strip() or 'no contact details'})\nDue: {due}\n\n{body.description.strip()}",
+                link_path="/app#records-repo/foia",
+                conn=conn,
+            )
     return full
 
 

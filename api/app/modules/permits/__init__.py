@@ -177,7 +177,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "license_number", "business_name", "license_type", "contact_name",
             "email", "phone", "address", "license_expires_at",
             "insurance_carrier", "insurance_policy_no", "insurance_expires_at",
-            "bond_amount", "bond_expires_at", "status", "notes",
+            "bond_amount", "bond_expires_at", "status", "license_checked", "notes",
             "coi_filename", "coi_content_type", "coi_size_bytes", "coi_object_key",
             "user_id", "created_at", "updated_at",
         ],

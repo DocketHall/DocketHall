@@ -17,7 +17,7 @@
 
 
 import React from 'react';
-import { isSafeImageUrl } from '../../../core/safeUrl.js';
+import { sameSiteImageSrc } from '../../../core/safeUrl.js';
 import { HighlightText } from './HighlightText.jsx';
 import { slugifyAnchor } from './slug.js';
 import type { ReactNode } from 'react';
@@ -75,7 +75,8 @@ function renderCrossRefSegment(
 export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSection, query }: CrossRefProps & { text?: string }) {
   const str = String(text || '');
   if (!str) return null;
-  const imgSplitRe = /(!\[[^\]]*\]\([^)\s]+\))/g;
+  // It stops at the next "[" or "](", so a long run of them cannot freeze the page.
+  const imgSplitRe = /(!\[[^[\]]*\]\((?:(?!\]\()[^)\s])+\))/g;
   const parts = str.split(imgSplitRe);
   if (parts.length === 1) {
     return <>{renderCrossRefSegment(str, sectionMap, currentSectionId, onSelectSection, query, 'x')}</>;
@@ -84,11 +85,12 @@ export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSec
     <>
       {parts.map((part, idx) => {
         const m = part.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
-        if (m && isSafeImageUrl(m[2])) {
+        const src = m && sameSiteImageSrc(m[2]);
+        if (src) {
           return (
             <img
               key={`img-${idx}`}
-              src={m[2].trim()}
+              src={src}
               alt={m[1].trim()}
             />
           );

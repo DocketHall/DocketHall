@@ -139,3 +139,8 @@ def limit_visitors(monkeypatch) -> None:
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     monkeypatch.setattr(rate_limit.rate_limiter, "_hits", defaultdict(deque))
+
+
+def from_address(monkeypatch, address) -> None:
+    """Count what is sent from now on against this internet address."""
+    monkeypatch.setattr("app.public_limits.get_client_ip", lambda request: address)

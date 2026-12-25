@@ -417,20 +417,19 @@ class RemediationTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 404)
             self.assertIn("disabled", ctx.exception.detail.lower())
 
-    def test_check_agenda_document_pdf_compliance_imports_view_document_as_pdf(self):
+    def test_check_agenda_document_pdf_compliance_checks_the_document_as_a_pdf(self):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.agendas import item_documents
         from app.modules.agendas import packets as pac
 
-        fake_resp = MagicMock(body=b"%PDF-1.4 fake")
         with (
-            patch.object(item_documents, "view_document_as_pdf", return_value=fake_resp) as view_mock,
+            patch.object(item_documents, "document_as_pdf", return_value=b"%PDF-1.4 fake") as view_mock,
             patch.object(pac, "check_pdf_compliance", return_value={"compliant": True}) as chk_mock,
         ):
             res = pac.check_agenda_document_pdf_compliance(1, 2, {"username": "clerk"})
         self.assertEqual(res, {"compliant": True})
-        view_mock.assert_called_once_with(1, 2, {"username": "clerk"})
+        view_mock.assert_called_once_with(1, 2)
         chk_mock.assert_called_once_with(b"%PDF-1.4 fake", "document_2.pdf")
 
     @pytest.mark.usefixtures("api_app")  # reads which modules are on

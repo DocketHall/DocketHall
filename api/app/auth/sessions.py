@@ -241,6 +241,18 @@ def require_permission(*perms: str):
     return _dep
 
 
+def require_all_permissions(*perms: str):
+    """FastAPI dependency requiring every one of the specified permissions."""
+    def _dep(request: Request) -> dict:
+        user = current_user(request)
+        if not user:
+            raise HTTPException(status_code=401, detail="Not authenticated")
+        if not all(has_permission(user, p) for p in perms):
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return user
+    return _dep
+
+
 EMAIL_VERIFICATION_TTL = timedelta(hours=24)
 
 

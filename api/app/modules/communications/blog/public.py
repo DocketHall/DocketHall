@@ -33,7 +33,7 @@ from ....civic_time import CITY_TODAY_SQL
 from ....db import pool
 from ....site_settings.queries import load_city_title
 from ....field_errors import field_error
-from ....public_limits import enforce_visitor_limit
+from ....public_limits import enforce_visitor_limit, may_add_when_full
 from ....public_names import comment_display_name, public_author_name, public_byline
 from ....registry import require_public_card_enabled
 from ....mail import get_app_base_url, send_notification_email
@@ -265,7 +265,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             "SELECT COUNT(*) FROM blog_comments WHERE post_id = %s AND status <> 'rejected'",
             (post_id,),
         ))[0]
-        if int(comment_cnt or 0) >= _MAX_COMMENTS_PER_POST:
+        if int(comment_cnt or 0) >= _MAX_COMMENTS_PER_POST and not may_add_when_full(request, f"blog_comments:{post_id}"):
             raise HTTPException(status_code=429, detail="Comment limit reached for this post.")
 
         status = "pending" if policy == "moderated" else "approved"

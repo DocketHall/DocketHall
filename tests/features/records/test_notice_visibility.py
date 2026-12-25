@@ -59,6 +59,7 @@ def test_a_posting_takes_a_limited_number_of_responses(anon_client, notice, monk
     from app.modules.communications.notices import responses
 
     monkeypatch.setattr(responses, "_MAX_RESPONSES_PER_NOTICE", 2)
+    monkeypatch.setattr(responses, "_MAX_RESPONSES_PER_CLIENT_WHEN_FULL", 1)
     respond(anon_client, notice)
     hold = ("SELECT 1 FROM city_notices WHERE id = %s FOR UPDATE", (notice,))
     answers = at_the_same_moment(hold, *[lambda: respond(anon_client, notice)] * 2)

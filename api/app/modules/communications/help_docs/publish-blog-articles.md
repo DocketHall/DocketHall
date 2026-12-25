@@ -46,6 +46,7 @@ Deleting a category also deletes all of its posts and comments.
 
 - "Create or select a blog category first": add a category.
 - "The post was saved, but its image was not uploaded": select the save button again. Images can be PNG, JPEG, GIF or WebP, up to 10 MB.
+- "Use an image stored on this site": only pictures from the Photo Gallery, the blog or the city's branding are shown in the text. Upload the picture to the gallery first.
 - The article is not on the site: check its status. **Scheduled** and **Expired** posts are not shown.
 
 ## Related

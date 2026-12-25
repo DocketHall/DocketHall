@@ -20,7 +20,8 @@ import type { ReactNode } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { normalizeSafeHref, sameSiteImageSrc, textOf } from './MarkdownMessage.jsx';
+import { normalizeSafeHref, outsideHost, textOf } from './MarkdownMessage.jsx';
+import { sameSiteImageSrc } from './safeUrl.js';
 
 /** A link from one guide to another is written as `other-guide.md#heading`, which also works on GitHub. */
 const GUIDE_LINK = /^(?:\.\/)?([a-z0-9][a-z0-9-]*)\.md(?:#([a-z0-9-]+))?$/;
@@ -30,13 +31,13 @@ const headingId = (text: unknown) => String(text).toLowerCase().replace(/[^a-z0-
 export const guideUrl = (slug: string, anchor?: string) => `/app/help/${slug}${anchor ? `#${anchor}` : ''}`;
 
 /** Word processors paste a non-breaking space after a marker, which Markdown does not read as one. */
-const tidy = (body: unknown) => String(body || '').replace(/^(\s*(?:#{1,6}|[-*]|\d+\.))\u00a0/gm, '$1 ');
+const tidy = (body: unknown) => String(body || '').replace(/^([^\S\n]*(?:#{1,6}|[-*]|\d+\.))\u00a0/gm, '$1 ');
 
 /** The `##` headings of a guide, for its table of contents. */
 export function guideSections(body?: string | null) {
   return tidy(body)
     .split('\n')
-    .map((line) => line.match(/^##\s+(.+?)\s*$/))
+    .map((line) => line.trimEnd().match(/^##\s+(\S.*)$/))
     .filter((match) => match !== null)
     .map(([, title]) => ({ title: title.replace(/[*`]/g, ''), id: headingId(title) }));
 }
@@ -80,7 +81,9 @@ export default function HelpMarkdown({ body, guides, onOpenGuide }: HelpMarkdown
       const safe = normalizeSafeHref(href);
       if (!safe) return <>{children}</>;
       if (safe.startsWith('#')) return <a href={safe}>{children}</a>;
-      return <a href={safe} target="_blank" rel="noreferrer">{children}<span className="sr-only"> (opens in new tab)</span></a>;
+      // Staff may link to any site, so the reader is told which one it is.
+      const host = outsideHost(safe, textOf(children));
+      return <a href={safe} target="_blank" rel="noreferrer">{children}{host && ` (${host})`}<span className="sr-only"> (opens in new tab)</span></a>;
     },
     img: ({ src, alt }) => {
       const safe = sameSiteImageSrc(src);

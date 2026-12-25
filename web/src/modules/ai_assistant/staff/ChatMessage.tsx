@@ -24,12 +24,13 @@ interface ChatMessageProps {
   message: ChatTurn;
   index: number;
   busy: boolean;
+  outsideSites: string[];
   handleConfirm: Decide;
   handleCancel: Decide;
   onNavigate?: (route: string) => void;
 }
 
-export default function ChatMessage({ message: m, index: i, busy, handleConfirm, handleCancel, onNavigate }: ChatMessageProps) {
+export default function ChatMessage({ message: m, index: i, busy, outsideSites, handleConfirm, handleCancel, onNavigate }: ChatMessageProps) {
   return (
     <div
             style={{
@@ -50,7 +51,7 @@ export default function ChatMessage({ message: m, index: i, busy, handleConfirm,
       ) : m.streaming && !m.text ? (
         <div className="muted">{m.statusText || 'Thinking…'}</div>
       ) : (
-        <MarkdownMessage text={m.text} allowStaffLinks />
+        <MarkdownMessage text={m.text} allowStaffLinks outsideSites={outsideSites} />
       )}
       {Array.isArray(m.pendingActions) && m.pendingActions.length > 0 && (
         <PendingActions message={m as ReplyWithChanges /* checked on the line above */} index={i} busy={busy} handleConfirm={handleConfirm} handleCancel={handleCancel} onNavigate={onNavigate} />

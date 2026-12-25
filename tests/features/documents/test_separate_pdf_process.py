@@ -17,6 +17,7 @@
 
 import base64
 import io
+import subprocess
 import sys
 
 from fastapi import HTTPException
@@ -30,6 +31,7 @@ from app.pdf import document_worker, separate_process
 from app.pdf.ocr import extract_pdf_document
 from app.pdf.ua import data_table_html, render_pdf_ua
 from app.pdf_accessibility import remediate, repair_worker
+from tests.support.paths import REPO
 
 SENTENCE = "The council will consider the contract for snow removal at its next meeting."
 DAMAGED = b"%PDF-1.7\n%corrupt-body-not-valid"
@@ -90,11 +92,35 @@ def test_an_answer_that_is_too_long_is_not_sent(monkeypatch):
     assert refused.value.status_code == 422
 
 
+@pytest.mark.parametrize(("result", "most_bytes", "answer"), [
+    ("abc", 21, b'{"result": "abc"}\nfile'),
+    ("abc", 20, b'{"too_complex": true}\n'),
+    ("abcd", 1000, b'{"too_complex": true}\n'),  # the text has a limit of its own
+])
+def test_the_worker_keeps_to_the_limits_on_text_and_files(result, most_bytes, answer):
+    done = subprocess.run(
+        [sys.executable, "-c", f"""
+from app.pdf import document_worker
+document_worker._limit_resources = lambda *_: None
+document_worker.MAX_TEXT_BYTES = len('{{"result": "abc"}}')
+document_worker.serve({{"job": lambda _: ({result!r}, b"file")}})
+""", "60", "1", str(most_bytes)],
+        input=b'{"job": "job", "options": {}}\n', capture_output=True, check=True, cwd=REPO / "api",
+    )
+    assert done.stdout == answer
+
+
+def test_a_worker_that_answers_with_too_much_is_stopped(monkeypatch):
+    monkeypatch.setattr(separate_process, "_LINE_ROOM_BYTES", 10 - separate_process._ANSWER_BYTES)
+    with pytest.raises(separate_process.PdfJobError, match="too complex or damaged"):
+        run_text(text_pdf())
+
+
 def test_the_other_process_gets_no_passwords(monkeypatch):
     monkeypatch.setenv("POSTGRES_PASSWORD", "secret")
     given = {}
-    real = separate_process.subprocess.run
-    monkeypatch.setattr(separate_process.subprocess, "run", lambda *a, **k: given.update(k) or real(*a, **k))
+    real = separate_process.run_limited
+    monkeypatch.setattr(separate_process, "run_limited", lambda *a, **k: given.update(k) or real(*a, **k))
     assert run_text(text_pdf())[0]["pages"][0]["text"] == SENTENCE
     assert "secret" not in str(given["env"])
 

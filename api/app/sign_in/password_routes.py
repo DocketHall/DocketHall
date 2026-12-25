@@ -27,7 +27,7 @@ from ..auth.sessions import current_user
 from ..db import pool
 from ..rows import Conn, Row
 from . import account_writes
-from .attempts import confirm_password, forget_failures, refuse_if_locked
+from .attempts import confirm_password, forget_wrong_confirmations, refuse_confirming_if_locked
 from .models import PasswordResetConfirmOut, PasswordResetRequestOut
 from .session_cookie import set_session_cookie
 
@@ -60,8 +60,7 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
-    client_ip = rate_limit.get_client_ip(request)
-    refuse_if_locked(user["username"], client_ip, "password")
+    refuse_confirming_if_locked(user, request)
     validate_password_strength(body.new_password, user["username"], role=user.get("role", "applicant"))
     if body.new_password == body.current_password:
         raise HTTPException(
@@ -69,7 +68,7 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
         )
 
     confirmed = confirm_password(
-        user, body.current_password, client_ip, wrong=400, detail="Current password is incorrect"
+        user, body.current_password, request, wrong=400, detail="Current password is incorrect"
     )
     password_hash = hash_password(body.new_password)
     with pool.connection() as conn, conn.transaction():
@@ -81,7 +80,7 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
         new_token = session_queries.start_session(conn, user["id"])
 
         audit.record_audit(user["username"], "auth.password_changed", "user", str(user["id"]), "User changed password", conn=conn)
-    forget_failures(user["username"], client_ip)
+    forget_wrong_confirmations(user, request)
 
     set_session_cookie(response, new_token)
     return {"ok": True}

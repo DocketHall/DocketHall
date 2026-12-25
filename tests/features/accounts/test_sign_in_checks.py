@@ -21,7 +21,7 @@ import importlib.util
 import pytest
 from fastapi import HTTPException
 
-from tests.support.accounts import PASSWORD, browser, make_user, sign_in
+from tests.support.accounts import PASSWORD, browser, make_user, request_to, sign_in
 
 
 def test_guessing_at_a_disabled_account_is_counted(api_client, lockouts):
@@ -43,7 +43,7 @@ def test_a_disabled_account_cannot_confirm_its_password(api_client):
 
     user = make_user(is_active=False)
     with pytest.raises(HTTPException) as refused:
-        confirm_password(user, PASSWORD, "127.0.0.1")
+        confirm_password(user, PASSWORD, request_to())
     assert refused.value.status_code == 401
 
 
@@ -90,3 +90,25 @@ def test_cookies_are_for_https_as_set_or_as_the_address_says(monkeypatch, settin
     again = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(again)
     assert again.COOKIE_SECURE is secure
+    # Browsers refuse a cookie of this name that a page on another city's subdomain sets.
+    assert again.host_cookie("cg_session") == again.SESSION_COOKIE == ("__Host-cg_session" if secure else "cg_session")
+    assert again.host_cookie("state") == ("__Host-state" if secure else "state")
+
+
+@pytest.mark.parametrize("secure", [True, False])
+def test_cookies_are_cleared_as_they_were_set(monkeypatch, secure):
+    """A browser ignores an answer that clears a __Host- cookie without Secure, and the person stays signed in."""
+    from fastapi import Response
+
+    from app import sso
+    from app.sign_in import session_cookie, session_routes
+
+    for module in (sso, session_cookie, session_routes):
+        monkeypatch.setattr(module, "COOKIE_SECURE", secure)
+    signed_in, signed_out = Response(), Response()
+    session_cookie.set_session_cookie(signed_in, "token")
+    session_routes.logout(request_to(), signed_out)
+    for answer in (signed_in, signed_out, sso._o365_redirect("/")):
+        parts = answer.headers["set-cookie"].split("; ")
+        assert ("Secure" in parts) is secure
+        assert "Path=/" in parts and not [p for p in parts if p.startswith("Domain")]

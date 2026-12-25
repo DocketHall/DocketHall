@@ -22,13 +22,13 @@ from psycopg import sql
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...dates import add_months, parse_optional_date
 from ...db import pool
 from ...rows import returned_row
 from . import compliance_certificate, queries
 from .compliance_rows import row_to_comp_program
+from .licensing_staff import require_licensing_staff
 from .models import (
     COMPLIANCE_PROGRAM_STATUSES,
     COMPLIANCE_RESULTS,
@@ -45,7 +45,7 @@ def list_compliance_programs(
     q: Annotated[str, Query(max_length=200)] = "",
     program_type: Annotated[str, Query(max_length=1000)] = "",
     status: Annotated[str, Query(max_length=64)] = "",
-    _: dict = Depends(require_permission("permits.manage")),
+    _: dict = Depends(require_licensing_staff),
 ):
     pt = program_type.strip()
     st = status.strip().lower()
@@ -101,7 +101,7 @@ def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
 
 
 @router.post("/compliance-programs", status_code=201)
-def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(require_permission("permits.manage"))):
+def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(require_licensing_staff)):
     return add_compliance_program(body, user)
 
 
@@ -109,7 +109,7 @@ def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(re
 def update_compliance_program(
     prog_id: int,
     body: ComplianceProgramPatch,
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     if body.status is not None and body.status.strip().lower() not in COMPLIANCE_PROGRAM_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
@@ -206,7 +206,7 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
 def record_compliance_inspection(
     prog_id: int,
     body: ComplianceRecordInspectionIn,
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     return save_compliance_inspection(prog_id, body, user)
 
@@ -216,7 +216,7 @@ router.include_router(compliance_certificate.router)
 
 
 @router.delete("/compliance-programs/{prog_id}")
-def delete_compliance_program(prog_id: int, user: dict = Depends(require_permission("permits.manage"))):
+def delete_compliance_program(prog_id: int, user: dict = Depends(require_licensing_staff)):
     require_not_demo_mode("Deleting compliance programs")
     with pool.connection() as conn:
         row = conn.execute(

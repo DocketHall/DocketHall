@@ -22,8 +22,9 @@ const NEGATIVE_NUMBER = /^-\d+(?:\.\d+)?$/;
  * apostrophe, matching `csv_safe` in api/app/csv_utils.py.
  */
 export function csvCell(value: unknown): string {
+  // Only a number is safe as it is. A list or an object turns into text that may start like a formula.
   let text = value === null || value === undefined ? '' : String(value);
-  if (typeof value === 'string' && (/^\s/.test(text) || /^\s*[=+\-@]/.test(text)) && !NEGATIVE_NUMBER.test(text)) {
+  if (typeof value !== 'number' && (/^\s/.test(text) || /^\s*[=+\-@]/.test(text)) && !NEGATIVE_NUMBER.test(text)) {
     text = `'${text}`;
   }
   return `"${text.replace(/"/g, '""')}"`;

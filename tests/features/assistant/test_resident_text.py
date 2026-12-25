@@ -101,14 +101,22 @@ def test_the_names_of_files_are_marked(api_client):
 def test_text_on_agendas_and_proposals_is_marked(admin_client):
     # An item can hold an applicant's name and address, and a proposal comes from a council member.
     agenda = sql("INSERT INTO agendas (title, meeting_date) VALUES ('Budget', '2027-03-01') RETURNING id")[0][0]
-    item = "INSERT INTO agenda_items (agenda_id, position, title, description, presenter, recommended_motion) VALUES (%s, 1, %s, %s, %s, %s)"
-    sql(item, agenda, *[EVIL] * 4)
-    sql(item, None, *[EVIL] * 4)
+    item = "INSERT INTO agenda_items (agenda_id, position, title, section, description, presenter, recommended_motion) VALUES (%s, 1, %s, %s, %s, %s, %s)"
+    sql(item, agenda, *[EVIL] * 5)
+    sql(item, None, *[EVIL] * 5)
     sql("INSERT INTO council_submissions (submitted_username, title, section, description) VALUES ('kim', %s, %s, %s)", *[EVIL] * 3)
-    assert resident_fields(done("get_agenda_details", agenda_id=agenda)) == {"title", "description", "presenter", "recommended_motion"}
-    assert resident_fields(done("search_agendas", query="Zebra")) == {"title", "description"}
+    assert resident_fields(done("get_agenda_details", agenda_id=agenda)) == {"title", "section", "description", "presenter", "recommended_motion"}
+    assert resident_fields(done("search_agendas", query="Zebra")) == {"title", "section", "description"}
     assert resident_fields(done("list_backlog_todos")) == {"title", "description"}
     assert resident_fields(done("list_council_submissions")) == {"title", "section", "description"}
+
+
+def test_the_text_of_the_city_code_is_marked(api_client):
+    # It may be imported from a PDF that someone else wrote.
+    chapter = sql("INSERT INTO code_chapters (code_prefix, title) VALUES ('9', 'Animals') RETURNING id")[0][0]
+    sql("INSERT INTO code_sections (chapter_id, section_number, title, body) VALUES (%s, '9.01', 'Kennels', %s)", chapter, EVIL)
+    assert resident_fields(done("search_city_code", query="Kennels")) == {"body"}
+    assert resident_fields(done("get_city_code_section", section_number="9.01")) == {"body"}
 
 
 def test_form_answers_are_marked(api_client):

@@ -39,6 +39,7 @@ from .contractors import (
     refuse_blank_names,
     row_to_contractor,
 )
+from .licensing_staff import require_licensing_staff
 from .models import CONTRACTOR_STATUSES, ContractorIn, ContractorPatch
 
 router = APIRouter()
@@ -63,7 +64,7 @@ def list_contractors(
     response: Response,
     q: Annotated[str, Query(max_length=200)] = "",
     status: Annotated[str, Query(max_length=64)] = "",
-    _: dict = Depends(require_permission("permits.manage")),
+    _: dict = Depends(require_licensing_staff),
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,
 ):
@@ -123,7 +124,7 @@ def list_contractor_permits(
     response: Response,
     limit: Limit = 50,
     offset: Offset = 0,
-    _: dict = Depends(require_permission("permits.manage")),
+    _: dict = Depends(require_licensing_staff),
 ):
     """Return permits linked to a contractor registration."""
     with pool.connection() as conn:
@@ -208,13 +209,14 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
 
 
 @router.post("/contractors", status_code=201)
-def create_contractor(body: ContractorIn, user: dict = Depends(require_permission("permits.manage"))):
+def create_contractor(body: ContractorIn, user: dict = Depends(require_licensing_staff)):
     return add_contractor(body, user)
 
 
 def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> dict:
     """Change a contractor license. Fields left as None stay."""
-    if body.status is not None and body.status.strip().lower() not in CONTRACTOR_STATUSES:
+    new_status = body.status.strip().lower() if body.status is not None else None
+    if new_status is not None and new_status not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
     refuse_blank_names(body.license_number, body.business_name)
     with pool.connection() as conn, conn.transaction():
@@ -244,6 +246,7 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
                 "bond_amount = COALESCE(%s, bond_amount), "
                 "bond_expires_at = %s, "
                 "status = COALESCE(%s, status), "
+                "license_checked = license_checked OR %s, "
                 "notes = COALESCE(%s, notes), "
                 "updated_at = now() "
                 "WHERE id = %s "
@@ -262,7 +265,8 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
                     ins_exp,
                     body.bond_amount.strip() if body.bond_amount is not None else None,
                     bond_exp,
-                    body.status.strip().lower() if body.status is not None else None,
+                    new_status,
+                    new_status not in (None, "pending"),
                     body.notes.strip() if body.notes is not None else None,
                     contractor_id,
                 ),
@@ -277,13 +281,13 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
 def update_contractor(
     contractor_id: int,
     body: ContractorPatch,
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     return edit_contractor(contractor_id, body, user)
 
 
 @router.delete("/contractors/{contractor_id}")
-def delete_contractor(contractor_id: int, user: dict = Depends(require_permission("permits.manage"))):
+def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing_staff)):
     require_not_demo_mode("Deleting contractors")
     with pool.connection() as conn, conn.transaction():
         lic_row = conn.execute(

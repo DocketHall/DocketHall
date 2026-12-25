@@ -101,6 +101,22 @@ def test_an_archive_over_a_size_limit_is_refused(admin_client, refused, monkeypa
     refused(data, 413, "exceeds maximum")
 
 
+def test_only_one_table_at_a_time_is_held_in_memory(admin_client, monkeypatch):
+    from app.backup import restore as restoring, restore_checks
+
+    archive = download_archive(admin_client)
+    steps = []
+    read, write = restore_checks._read_table, restoring._restore_table
+    monkeypatch.setattr(restore_checks, "_read_table", lambda zf, path, *a: steps.append(("read", path)) or read(zf, path, *a))
+    monkeypatch.setattr(restoring, "_restore_table", lambda conn, table, *a: steps.append(("write", f"data/{table}.json")) or write(conn, table, *a))
+    assert restore(admin_client, archive).status_code == 200
+    written = [n for n, (step, _) in enumerate(steps) if step == "write"]
+    assert len(written) > 1
+    # Each is read again just before it is written, after all of them were checked.
+    assert all(steps[n - 1] == ("read", steps[n][1]) for n in written)
+    assert {path for _, path in steps} == {path for _, path in steps[:written[0]]}
+
+
 def test_a_restore_is_in_the_audit_log(admin_client):
     assert restore(admin_client, download_archive(admin_client)).status_code == 200
     entry = sql("SELECT actor_username, target_type, summary FROM core_audit_log WHERE action = 'backup.imported'")

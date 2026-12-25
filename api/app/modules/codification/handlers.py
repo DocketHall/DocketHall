@@ -27,6 +27,7 @@ from ...tool_helpers import (
     extract_search_terms,
     text_arg,
 )
+from ...untrusted_text import wrap_untrusted
 
 
 def search_city_code_tool(call: ToolCall) -> ToolResult:
@@ -48,7 +49,7 @@ def search_city_code_tool(call: ToolCall) -> ToolResult:
             "title": r["title"],
             "chapter": r["chapter"] or "",
             "parent": parent_label,
-            "body": body_txt[:4500],
+            "body": wrap_untrusted(body_txt[:4500]),
             "truncated": len(body_txt) > 4500,
         })
     return (
@@ -79,7 +80,7 @@ def get_city_code_section_tool(call: ToolCall) -> ToolResult:
             "title": row["title"],
             "chapter": row["chapter"] or "",
             "parent": parent_label,
-            "body": body_txt[:16000],
+            "body": wrap_untrusted(body_txt[:16000]),
             "truncated": len(body_txt) > 16000,
         },
         None,

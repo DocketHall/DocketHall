@@ -16,10 +16,15 @@
 """What a file says about the person who made it does not reach the complaint it is added to."""
 
 import io
+import subprocess
+import threading
 import zipfile
 
+from fastapi import HTTPException
 import pytest
 
+from app import document_privacy
+from app.tenancy import tenant_context
 from tests.support.complaints import attach, file_complaint, picture, staff, stored
 from tests.support.payments import ok, sql
 
@@ -187,3 +192,48 @@ def test_evidence_staff_add_is_cleaned_and_their_own_notice_is_left_alone(api_ap
 def test_the_recorded_size_is_that_of_the_cleaned_file(anon_client, complaint):
     kept = sent(anon_client, complaint, pdf(), "letter.pdf")
     assert sql("SELECT size_bytes FROM complaint_documents") == (len(kept),)
+
+
+# ------------------------------------------------------------------ limits on the work
+
+
+def _clean(raw=None, name="note.docx"):
+    from app.document_privacy import without_private_details
+
+    return without_private_details(name, raw or word())
+
+
+def test_one_city_cannot_take_every_turn(monkeypatch):
+    monkeypatch.setattr(document_privacy, "_TIMEOUT_SECONDS", 0)
+    monkeypatch.setattr(document_privacy, "_CITY_SLOTS", {})
+    monkeypatch.setattr(document_privacy, "run_limited", lambda *_, **__: subprocess.CompletedProcess([], 0, b"clean", b""))
+
+    def fill(turns):
+        with document_privacy._slot():
+            if turns > 1:
+                return fill(turns - 1)
+            with pytest.raises(HTTPException) as busy:
+                _clean()
+            with tenant_context("oak", "tenant_oak"):
+                return busy.value.status_code, _clean()
+
+    with tenant_context("elm", "tenant_elm"):
+        assert fill(2) == (503, b"clean")
+        assert _clean() == b"clean"  # every turn was given back
+
+
+def test_all_cities_together_wait_for_their_turn(monkeypatch):
+    monkeypatch.setattr(document_privacy, "_TIMEOUT_SECONDS", 0)
+    monkeypatch.setattr(document_privacy, "_CITY_SLOTS", {})
+    monkeypatch.setattr(document_privacy, "_WORKER_SLOTS", threading.BoundedSemaphore(1))
+    with document_privacy._slot(), tenant_context("oak", "tenant_oak"):
+        with pytest.raises(HTTPException) as busy:
+            _clean()
+    assert busy.value.status_code == 503
+
+
+def test_a_file_that_grows_too_much_is_refused(monkeypatch):
+    monkeypatch.setattr(document_privacy, "_MAX_OUTPUT_BYTES", 100)
+    with pytest.raises(HTTPException) as refused:
+        _clean()
+    assert (refused.value.status_code, "could not be removed" in refused.value.detail) == (400, True)

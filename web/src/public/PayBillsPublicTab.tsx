@@ -37,7 +37,7 @@ import { useOpenedAddress } from './payBills/useOpenedAddress.js';
 import type { PublicBill } from './payBills/types.js';
 import type { PublicFeatures } from './types.js';
 
-const PROOF_HINT = 'With an Account #: a Reference # or the amount of a recent bill. With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email.';
+const PROOF_HINT = 'With an Account #: a Reference #, or your street number or last name (for a business, its full name). With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email.';
 
 export default function PayBillsPublicTab({ billType = '', me = null, publicFeatures = {} }: {
   billType?: string;

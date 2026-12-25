@@ -44,11 +44,20 @@ describe('text written by other people', () => {
     expect(container.querySelectorAll('a, img')).toHaveLength(0);
   });
 
-  it('still links and loads addresses of the city and of other sites', () => {
-    const { container } = render(<RichTextContent text={'[Read more](/pages/a)\n\n![Map](https://example.com/a.png)'} />);
+  it('still links to pages of the city and loads its pictures', () => {
+    const { container } = render(<RichTextContent text={'[Read more](/pages/a)\n\n![Map](/api/gallery/public/photos/4/image)'} />);
     expect(container.querySelector('a')).toHaveAttribute('href', '/pages/a');
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://example.com/a.png');
+    expect(container.querySelector('img')).toHaveAttribute('src', '/api/gallery/public/photos/4/image');
   });
+
+  it.each(['/api/backup/export', '/api/gallery/public/photos/4/../../../../me', '/a.png', 'https://example.com/a.png'])(
+    'asks for nothing at %s, which is no picture of the city',
+    (url) => {
+      const { container } = render(<RichTextContent text={`![Map](${url})`} />);
+      expect(container.querySelector('img')).toBeNull();
+      expect(container).toHaveTextContent('Map');
+    },
+  );
 
   it.each([
     ['javascript:alert(1)', 'javascript:alert(2)', 0],
