@@ -69,12 +69,22 @@ export function isExternalHttpUrl(raw: unknown) {
   }
 }
 
+// The addresses that serve a picture. Anything else on this site would run as a request by the signed-in reader.
+const IMAGE_PATHS = [
+  /^\/api\/branding\/(?:logo|hero)$/,
+  /^\/api\/gallery\/public\/photos\/\d+\/image$/,
+  /^\/api\/codification\/images\/\d+\/[a-f0-9]{12}\.(?:png|jpg|gif|webp)$/,
+  /^\/api\/blog\/public\/(?:posts|categories)\/\d+\/image$/,
+];
+
 /**
- * Validate the address of a picture written in Markdown: everything `safeHttpUrl` refuses, and also
- * any backslash (raw or encoded), protocol-relative `//`, and `http:` without its two slashes.
+ * The address of a picture written in Markdown, or null if it may not be shown. Pictures load from this site
+ * only: another site would learn who read them and what their address contains.
  */
-export function isSafeImageUrl(raw: unknown) {
+export function sameSiteImageSrc(raw: unknown) {
   const s = safeHttpUrl(raw);
-  if (!s || s.startsWith('//') || s.includes('\\') || /%5c/i.test(s)) return false;
-  return /^(https?:\/\/|\/)/i.test(s);
+  if (!s || s.includes('\\') || /%5c/i.test(s)) return null;
+  // Read as the browser will, so that `..` cannot lead somewhere else.
+  const url = new URL(s, window.location.origin);
+  return url.origin === window.location.origin && IMAGE_PATHS.some((path) => path.test(url.pathname)) ? url.pathname + url.search : null;
 }

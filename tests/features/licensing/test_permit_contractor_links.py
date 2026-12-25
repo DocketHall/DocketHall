@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.payments import make_permit, ok
+from tests.support.payments import make_permit, ok, uid
 from tests.support.permits import make_contractor
 
 
@@ -69,3 +69,48 @@ def test_an_unrelated_edit_does_not_link_a_later_registration(admin_client, appl
     permit = make_permit(admin_client, applicant_client, contractor_name="Handy Pat", contractor_license="NEW-1")
     make_contractor(admin_client, license_number="NEW-1")
     assert edit(admin_client, permit, project_description="Deck") == (None, "Handy Pat", "NEW-1")
+
+
+MINE, REGISTRY = "/api/permits/contractors/mine", "/api/permits/contractors"
+
+
+@pytest.fixture
+def taken(applicant_client):
+    """Somebody registers the license number of a contractor who is not registered yet."""
+    body = {"license_number": f"SQ-{uid()}", "business_name": "Not Them", "insurance_expires_at": "2099-12-31"}
+    return ok(applicant_client.post(MINE, json=body), 201)["contractor"]
+
+
+def test_a_license_number_somebody_registered_does_not_hold_up_permits_until_staff_review_it(admin_client, taken):
+    number = taken["license_number"]
+
+    def names_the_number():
+        permit = make_permit(admin_client, admin_client, fee="", contractor_name="Real Builders", contractor_license=number.lower())
+        issued = admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "issued"})
+        return named(permit), issued.status_code
+
+    assert names_the_number() == ((None, "Real Builders", number.lower()), 200)
+    ok(admin_client.patch(f"{REGISTRY}/{taken['id']}", json={"notes": "Called them", "status": "pending"}))
+    assert names_the_number() == ((None, "Real Builders", number.lower()), 200)
+    ok(admin_client.patch(f"{REGISTRY}/{taken['id']}", json={"status": "suspended"}))
+    assert names_the_number() == ((taken["id"], "Not Them", number), 400)
+
+
+def test_a_reviewed_contractor_cannot_leave_the_check_by_changing_something(admin_client, applicant_client, taken):
+    def found(number):
+        return ok(admin_client.get(f"{REGISTRY}/check", params={"license": number}))["matched"]
+
+    ok(admin_client.patch(f"{REGISTRY}/{taken['id']}", json={"status": "active"}))
+    number = taken["license_number"]
+    # Lapsed insurance still shows on permits while the change waits for review.
+    ok(applicant_client.patch(MINE, json={"insurance_expires_at": "2020-01-01", "license_number": number.lower()}))
+    assert found(number)
+    # Another number is one nobody has reviewed.
+    ok(applicant_client.patch(MINE, json={"license_number": f"{number}-2"}))
+    assert not found(f"{number}-2")
+    ok(applicant_client.patch(MINE, json={"phone": "555-010-0100"}))
+    assert not found(f"{number}-2")
+    # The city's own list vouches for the numbers in it.
+    file = {"file": ("c.csv", f"license_number,business_name\n{number}-2,Oakridge Builders\n".encode(), "text/csv")}
+    ok(admin_client.post(f"{REGISTRY}/import-csv", files=file))
+    assert found(f"{number}-2")

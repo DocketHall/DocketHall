@@ -149,6 +149,8 @@ def list_public_speakers(agenda_id: int, response: Response):
 
 MAX_PUBLIC_SPEAKERS_PER_AGENDA = 200
 MAX_PUBLIC_SPEAKERS_PER_CLIENT = 10
+# Once the list is full, a connection with fewer than this may still sign up, so a flood does not close it to others.
+MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL = 3
 _SPEAKER_NOTIFY_COOLDOWN_SECONDS = 300.0
 _SPEAKER_NOTIFY_LAST: dict[tuple[str, int], float] = {}
 _SPEAKER_NOTIFY_LOCK = threading.Lock()
@@ -192,9 +194,9 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             (client, agenda_id),
         ))
         speaker_cnt, client_cnt = counts["speakers"], counts["client_speakers"]
-        if int(speaker_cnt or 0) >= MAX_PUBLIC_SPEAKERS_PER_AGENDA:
+        if speaker_cnt >= MAX_PUBLIC_SPEAKERS_PER_AGENDA and client_cnt >= MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL:
             raise HTTPException(status_code=429, detail="Public speaker sign-up limit reached for this agenda")
-        if int(client_cnt or 0) >= MAX_PUBLIC_SPEAKERS_PER_CLIENT:
+        if client_cnt >= MAX_PUBLIC_SPEAKERS_PER_CLIENT:
             raise HTTPException(
                 status_code=429,
                 detail="Too many people have signed up from this connection. Please contact the clerk to add more speakers.",

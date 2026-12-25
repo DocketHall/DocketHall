@@ -28,11 +28,11 @@ APP = REPO / "api" / "app"
 # Record fields that reading tools pass on without marks, by function. Only staff or DocketHall write them,
 # or their format is checked, as for usernames and email addresses of accounts.
 WRITTEN_BY_STAFF = {
-    "agendas.get_agenda_details_tool": "body finalized_at id meeting_date meeting_time minutes_status position section status title",
+    "agendas.get_agenda_details_tool": "body finalized_at id meeting_date meeting_time minutes_status position status title",
     "agendas.list_agendas_tool": "body id meeting_date meeting_time status title",
     "agendas.list_backlog_todos_tool": "assigned_to id target_body target_date todo_status",
     "agendas.list_council_submissions_tool": "id status submitted_username target_date",
-    "agendas.search_agendas_tool": "body id meeting_date section status title",
+    "agendas.search_agendas_tool": "body id meeting_date status title",
     "ai_assistant._list_audit_log": "action actor_username created_at id target_type",
     "ai_assistant._list_users": "email id is_active role username",
     "calendar.list_calendar_events_tool": "category description event_date id location start_time title",

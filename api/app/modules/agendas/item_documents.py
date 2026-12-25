@@ -31,15 +31,17 @@ from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...storage import (
+    StoredFile,
+    StoredFileResponse,
     document_bucket,
     document_storage,
+    open_stored_file,
     read_upload_limited,
     remove_storage_objects,
     safe_inline_media_type,
     staged_object,
 )
 from ...tenancy import tenant_object_key
-from ... import storage as storage_mod
 from ...rows import returned_row
 from .agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from .helpers import (
@@ -400,46 +402,48 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
     )
 
 
-@router.get("/{agenda_id}/documents/{doc_id}/pdf")
-def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
+def _item_and_document(agenda_id: int, doc_id: int) -> tuple[dict, dict]:
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
     if not agenda:
         raise HTTPException(status_code=404, detail="Agenda not found")
 
-    target_item = None
-    target_doc = None
-    for it in agenda["items"]:
-        for d in it["documents"]:
-            if d["id"] == doc_id:
-                target_item, target_doc = it, d
-                break
-        if target_doc:
-            break
-    if not target_doc or target_item is None:
-        raise HTTPException(status_code=404, detail="Document not found")
+    for item in agenda["items"]:
+        for doc in item["documents"]:
+            if doc["id"] == doc_id:
+                return item, doc
+    raise HTTPException(status_code=404, detail="Document not found")
 
-    try:
-        obj = document_storage().get_object(document_bucket(), target_doc["object_key"])
-        try:
-            raw = storage_mod.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
-        finally:
-            obj.close()
-            obj.release_conn()
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=404, detail="Document file not found") from exc
 
-    pdf_bytes = render_single_document_pdf(target_item, target_doc, raw)
-    raw_base = os.path.splitext(os.path.basename(target_doc["filename"] or "document"))[0]
-    base = _SAFE_NAME_RE.sub("_", raw_base).strip("._") or "document"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'inline; filename="{base}.pdf"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
+def _open_document(doc: dict) -> StoredFile:
+    return open_stored_file(
+        doc["object_key"], 50 * 1024 * 1024, missing="Document file not found", too_large="Document exceeds size limit"
     )
+
+
+def _made_into_pdf(item: dict, doc: dict) -> bytes:
+    stored = _open_document(doc)
+    try:
+        raw = b"".join(stored.chunks())
+    finally:
+        stored.close()
+    return render_single_document_pdf(item, doc, raw)
+
+
+def document_as_pdf(agenda_id: int, doc_id: int) -> bytes:
+    return _made_into_pdf(*_item_and_document(agenda_id, doc_id))
+
+
+@router.get("/{agenda_id}/documents/{doc_id}/pdf")
+def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
+    item, doc = _item_and_document(agenda_id, doc_id)
+    raw_base = os.path.splitext(os.path.basename(doc["filename"] or "document"))[0]
+    base = _SAFE_NAME_RE.sub("_", raw_base).strip("._") or "document"
+    headers = {
+        "Content-Disposition": f'inline; filename="{base}.pdf"',
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+    }
+    if doc["doc_type"] == "PDF":  # sent as it is, in pieces, so that slow downloads do not fill the memory
+        return StoredFileResponse(_open_document(doc), media_type="application/pdf", headers=headers)
+    return Response(content=_made_into_pdf(item, doc), media_type="application/pdf", headers=headers)

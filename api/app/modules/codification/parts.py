@@ -24,15 +24,24 @@ IMAGE_FOLDER = "codification/images/"
 _IMAGE_LINK = re.compile(r"/api/codification/images/(\d+)/([a-f0-9]{12}\.(?:png|jpg|gif|webp))")
 
 
+# A whole code can be as long as several books, so its text is never read for a search: this uses an index (migrations.py).
+# It finds sections with ``query``, or with words that start as in ``starts``.
+_TEXT_MATCHES = (
+    "id IN (SELECT found.id FROM code_sections found WHERE found.public_search "
+    "@@ (websearch_to_tsquery('english', %(query)s) || to_tsquery('english', %(starts)s)))"
+)
+
+
 def search(conn: Conn, like: str) -> list[dict]:
     """Published code sections."""
+    term = like[1:-1]  # What was typed, for the full-text search.
     results: list[dict] = []
     for r in conn.execute(
         f"{VISIBLE_SECTIONS_CTE}"
         "SELECT section_number, title FROM vis "
-        "WHERE (section_number ILIKE %s OR title ILIKE %s OR body ILIKE %s) "
+        f"WHERE (section_number ILIKE %(like)s OR title ILIKE %(like)s OR {_TEXT_MATCHES}) "
         "ORDER BY sort_order ASC, section_number ASC LIMIT 6",
-        (like, like, like),
+        {"like": like, "query": term, "starts": " & ".join(f"{word}:*" for word in re.findall(r"[^\W_]+", term))},
     ).fetchall():
         results.append({
             "module_id": "codification",

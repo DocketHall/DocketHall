@@ -198,7 +198,7 @@ MODULE = CivicModule(
                     "complaint_documents", "object_key",
                     title_sql="(SELECT complaint_number FROM complaints c WHERE c.id = complaint_id) || ': ' || COALESCE(NULLIF(title, ''), filename)",
                     filename_sql="filename",
-                    listed_sql="NOT is_confidential AND LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+                    listed_sql="NOT is_confidential AND NOT pending_review AND LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
                 ),
                 public_url=lambda _conn, file_id: f"/api/complaints/documents/{file_id}/download",
                 is_public=lambda _conn, _file_id: False,

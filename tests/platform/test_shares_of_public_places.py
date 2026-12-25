@@ -57,3 +57,34 @@ def test_responses_from_one_connection_leave_room_for_others(anon_client, admin_
     ok(respond(first), 201)
     listed = ok(admin_client.get(f"/api/notices/{first}/responses"))["items"]
     assert len(listed) == 3 and "client_key" not in listed[0]
+
+
+def test_a_full_posting_still_takes_a_few_responses_from_each_connection(anon_client, monkeypatch):
+    from app.modules.communications.notices import responses
+
+    monkeypatch.setattr(responses, "_MAX_RESPONSES_PER_NOTICE", 3)
+    monkeypatch.setattr(responses, "_MAX_RESPONSES_PER_CLIENT_WHEN_FULL", 2)
+    notice = sql("INSERT INTO city_notices (title, category) VALUES ('Clerk', 'job') RETURNING id")[0]
+
+    def respond(address):
+        monkeypatch.setattr(responses, "get_client_ip", lambda request: address)
+        return anon_client.post(f"/api/notices/public/{notice}/respond", json={"applicant_name": "Sam Roe", "applicant_phone": "555-010-0100"}).status_code
+
+    assert [respond("198.51.100.7") for _ in range(4)] == [201, 201, 201, 409]
+    assert [respond("198.51.100.8") for _ in range(3)] == [201, 201, 409]
+
+
+def test_a_full_speaker_list_still_takes_a_few_from_each_connection(admin_client, anon_client, monkeypatch):
+    from app.modules.agendas import live_meeting
+
+    monkeypatch.setattr(live_meeting, "MAX_PUBLIC_SPEAKERS_PER_AGENDA", 3)
+    monkeypatch.setattr(live_meeting, "MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL", 2)
+    agenda = finalize(admin_client, make_agenda(admin_client)["id"])["id"]
+
+    def sign_up(address):
+        monkeypatch.setattr(live_meeting, "get_client_ip", lambda request: address)
+        return anon_client.post(f"/api/agendas/public/{agenda}/speakers", json={
+            "speaker_name": "Pat Doe", "phone": "555-0100", "stance": "neutral"}).status_code
+
+    assert [sign_up("198.51.100.7") for _ in range(4)] == [201, 201, 201, 429]
+    assert [sign_up("198.51.100.8") for _ in range(3)] == [201, 201, 429]

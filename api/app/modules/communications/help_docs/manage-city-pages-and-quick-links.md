@@ -47,6 +47,7 @@ Edit the page or link and clear the published or visible box. **Delete**, in the
 
 - "Page slug already exists": another page has nearly the same title. Change yours.
 - "Quick link URL must start with http://, https://, or a relative / path": correct the address.
+- "Use an image stored on this site": only pictures from the Photo Gallery, the blog or the city's branding are shown in the text. Upload the picture to the gallery first.
 - "All legal & accessibility pages already exist": find and edit them in the list.
 
 ## Related

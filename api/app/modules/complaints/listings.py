@@ -110,7 +110,7 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
         )
         ids = [r["id"] for r in rows]
         names = {r["id"]: (r["complainant_username"] or "") for r in rows}
-        docs = batch_fetch_docs(conn, ids, include_confidential=private, include_pending=True)
+        docs = batch_fetch_docs(conn, ids, include_confidential=private, include_pending=private)
         activity = batch_fetch_activity(
             conn, ids, include_internal=True, include_complainant_private=private, complainant_usernames=names
         )
@@ -164,9 +164,10 @@ def case_open_to(conn: Conn, user: dict, number: str) -> dict | None:
     if not row or not (is_manager or row["complainant_user_id"] == user["id"]):
         return None
     private = has_permission(user, "complaints.view_private")
+    is_owner = row["complainant_user_id"] == user["id"]
     return serialize_private(
         row,
-        docs=fetch_docs(conn, row["id"], include_confidential=private, include_pending=True),
+        docs=fetch_docs(conn, row["id"], include_confidential=private, include_pending=private or is_owner),
         include_internal=is_manager,
         include_complainant_private=private,
     )

@@ -14,7 +14,7 @@ describe('links in assistant replies', () => {
 
 describe('where a link in an assistant reply leads', () => {
   const linkName = (text) => {
-    render(<MarkdownMessage text={text} />);
+    render(<MarkdownMessage text={text} outsideSites={['https://www.example.org/']} />);
     return screen.getByRole('link').textContent;
   };
 
@@ -22,10 +22,9 @@ describe('where a link in an assistant reply leads', () => {
     expect(linkName('[Pay your **city** bill](https://example.org/pay)')).toBe('Pay your city bill (example.org) (opens in new tab)');
   });
 
-  it.each([
-    '[https://city.example/pay](https://example.org/pay)',
-    '[https://city.example@example.org/pay](https://city.example@example.org/pay)',
-  ])('is not fooled by an address as the link text: %s', (text) => expect(linkName(text)).toContain('(example.org)'));
+  it('is not fooled by an address as the link text', () => {
+    expect(linkName('[https://city.example/pay](https://example.org/pay)')).toContain('(example.org)');
+  });
 
   it('does not repeat an address that is written out', () => {
     expect(linkName('https://example.org/pay')).toBe('https://example.org/pay (opens in new tab)');
@@ -37,5 +36,47 @@ describe('where a link in an assistant reply leads', () => {
 
   it('does not name this site', () => {
     expect(linkName(`[Permits](${location.origin}/permits)`)).toBe('Permits (opens in new tab)');
+  });
+});
+
+describe('addresses an assistant reply may not link to', () => {
+  const show = (text, outsideSites) => render(<MarkdownMessage text={text} outsideSites={outsideSites} />).container;
+
+  it.each([
+    ['[Open **permit**](https://evil.example/?d=secret)', 'Open permit (https://evil.example/?d=secret)'],
+    ['[https://example.org/a](https://evil.example/)', 'https://example.org/a (https://evil.example/)'],
+    ['[Pay](HTTPS://evil.example/)', 'Pay (HTTPS://evil.example/)'],
+    ['[Pay](https://example.org.evil.example/)', 'Pay (https://example.org.evil.example/)'],
+    ['[Pay](https://example.org@evil.example/)', 'Pay (https://example.org@evil.example/)'],
+    ['[Pay](https://city.example@example.org/)', 'Pay (https://city.example@example.org/)'],
+    ['https://evil.example/pay', 'https://evil.example/pay'],
+    ['www.evil.example', 'www.evil.example'],
+  ])('shows %s as text', (text, shown) => {
+    const container = show(text, ['https://example.org/', 'not an address']);
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent.trim()).toBe(shown);
+  });
+
+  it('links to no other site unless the city has listed it', () => {
+    expect(show('[Hours](https://example.org/hours)').querySelector('a')).toBeNull();
+    expect(show('[Hours](https://example.org/hours)', ['https://www.example.org/']).querySelector('a')).toHaveAttribute('href', 'https://example.org/hours');
+    expect(show('[Hours](https://www.example.org/hours)', ['https://example.org/start']).querySelector('a')).toHaveAttribute('href', 'https://www.example.org/hours');
+  });
+});
+
+describe('long replies', () => {
+  it.each([
+    ['maths that is never closed', `$${'a='.repeat(50_000)}`],
+    ['section marks without a number', '§'.repeat(50_000)],
+  ])('shows %s without freezing the page', (_name, text) => {
+    const started = performance.now();
+    render(<MarkdownMessage text={text} />);
+    expect(performance.now() - started).toBeLessThan(2500);
+  });
+
+  it('still reads maths and section numbers', () => {
+    const { container } = render(<MarkdownMessage text={'It costs $x and $y = 3$, see §§ 12.04(a)(1).'} />);
+    expect(container).toHaveTextContent('It costs $x and y = 3, see §§ 12.04(a)(1)');
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/code?sec=12.04');
   });
 });

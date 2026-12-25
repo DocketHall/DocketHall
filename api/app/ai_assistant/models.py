@@ -32,6 +32,7 @@ from .providers import DEFAULT_GEMINI_MODEL
 class PublicAiStatusOut(PublicAnswer):
     enabled: bool
     configured: bool
+    external_search_urls: list[str]
 
 
 class AiConfigIn(BaseModel):

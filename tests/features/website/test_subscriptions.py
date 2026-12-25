@@ -87,3 +87,27 @@ def test_demo_sites_keep_their_subscribers(admin_client, monkeypatch):
 def test_signing_up_needs_a_topic(anon_client):
     res = anon_client.post("/api/subscriptions/subscribe", json={"email": "pat@example.com", "topics": []})
     assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "topics"])
+
+
+def test_addresses_nobody_confirmed_are_forgotten_once_their_link_has_expired(anon_client):
+    for email, active, age in (("active", True, 49), ("recent", False, 47), ("linked", False, 49), ("expired", False, 49), ("never", False, 49)):
+        subscribe("notices", f"{email}@example.com")
+        sql("UPDATE public_subscriptions SET is_active = %s, created_at = now() - make_interval(hours => %s) WHERE email = %s",
+            active, age, f"{email}@example.com")
+    for email, ends in (("linked", "1 hour"), ("expired", "-1 hour")):
+        sql("INSERT INTO subscription_confirm_tokens (token_hash, subscription_id, expires_at) "
+            "SELECT %s, id, now() + %s::interval FROM public_subscriptions WHERE email = %s", email, ends, f"{email}@example.com")
+    sign_up(anon_client, "new@example.com")
+    kept = sql("SELECT array_agg(split_part(email, '@', 1) ORDER BY email) FROM public_subscriptions")[0]
+    assert kept == ["active", "linked", "new", "recent"]
+
+
+def test_asking_again_starts_the_time_to_confirm_again(anon_client):
+    age = "SELECT now() - created_at < interval '1 hour' FROM public_subscriptions"
+    sign_up(anon_client)
+    sql("UPDATE public_subscriptions SET created_at = now() - interval '47 hours'")
+    sign_up(anon_client)
+    assert sql(age) == (True,)
+    sql("UPDATE public_subscriptions SET created_at = now() - interval '47 hours', is_active = TRUE")
+    sign_up(anon_client)
+    assert sql(age) == (False,)

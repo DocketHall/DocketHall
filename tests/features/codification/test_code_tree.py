@@ -19,6 +19,7 @@ import pytest
 
 from tests.support.backup import attach_pdf, make_chapter, make_section
 from tests.support.payments import ok, sql, uid
+from tests.support.platform import another_city
 from tests.support.website import stored
 
 URL = "/api/codification"
@@ -101,3 +102,62 @@ def test_a_missing_chapter_or_section_is_not_found(admin_client):
     for path in ("chapters", "sections"):
         for res in (admin_client.patch(f"{URL}/{path}/999999999", json={"title": "New"}), admin_client.delete(f"{URL}/{path}/999999999")):
             assert res.status_code == 404
+
+
+# ------------------------------------------------------------------ the public copy
+
+
+@pytest.fixture()
+def loads(monkeypatch):
+    """The city each time that the whole code is read for the public page."""
+    from app.modules.codification import public_copy
+
+    seen, load = [], public_copy.load_tree
+    monkeypatch.setattr(public_copy, "load_tree", lambda *a, **k: seen.append(public_copy.get_current_tenant_slug()) or load(*a, **k))
+    monkeypatch.setattr(public_copy, "_kept", {})
+    return seen
+
+
+def test_the_public_code_is_read_again_only_after_a_change(admin_client, anon_client, loads):
+    chapter = make_chapter(admin_client)
+    section = make_section(admin_client, chapter, "1", title="Fences", body="Four feet.")
+    make_section(admin_client, chapter, "2")
+    first = anon_client.get(f"{URL}/public")
+    assert first.headers["content-type"] == "application/json"
+    assert tree(anon_client, chapter)["sections"][0]["body"] == "Four feet."
+    assert len(loads) == 1
+    changes = [
+        lambda: admin_client.patch(f"{URL}/sections/{section}", json={"title": "Walls"}),
+        lambda: admin_client.patch(f"{URL}/sections/{section}", json={"is_published": False}),
+        lambda: admin_client.patch(f"{URL}/chapters/{chapter}", json={"title": "Yards"}),
+        lambda: admin_client.delete(f"{URL}/sections/{section}"),
+        lambda: admin_client.patch(f"{URL}/chapters/{chapter}", json={"is_published": False}),
+    ]
+    seen = []
+    for number, change in enumerate(changes, 2):
+        ok(change())
+        found = tree(anon_client, chapter)
+        assert len(loads) == number
+        seen.append(found and (found["title"], [s["title"] for s in found["sections"]]))
+    assert seen == [("Zoning", ["Walls", "Setbacks"]), ("Zoning", ["Setbacks"]), ("Yards", ["Setbacks"]), ("Yards", ["Setbacks"]), None]
+
+
+def test_each_city_gets_its_own_code(admin_client, anon_client, loads, monkeypatch):
+    make_chapter(admin_client, title="Only in the first city")
+    with another_city(monkeypatch) as (slug, _):
+        for _ in range(2):
+            assert "Only in the first city" in anon_client.get(f"{URL}/public").text
+            other = anon_client.get(f"{URL}/public", headers={"X-Tenant-Slug": slug})
+            assert other.status_code == 200 and "Only in the first city" not in other.text
+    assert sorted(loads) == sorted(["default", slug])
+
+
+def test_the_oldest_copy_is_dropped_when_there_is_no_room(anon_client, loads, monkeypatch):
+    from app.modules.codification import public_copy
+
+    size = len(anon_client.get(f"{URL}/public").content)
+    public_copy._kept["elm"] = public_copy._kept["oak"] = ("1", b"x" * 10)
+    monkeypatch.setattr(public_copy, "_MOST_KEPT_BYTES", size + 10)
+    public_copy._kept["default"] = ("an earlier version", b"")
+    anon_client.get(f"{URL}/public")
+    assert list(public_copy._kept) == ["oak", "default"]

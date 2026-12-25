@@ -269,10 +269,10 @@ def document_rows(
     return conn.execute(query + "ORDER BY id ASC", params).fetchall()
 
 
-def count_confidential_documents(conn: Conn, complaint_ids: list[int]) -> dict[int, int]:
+def count_restricted_documents(conn: Conn, complaint_ids: list[int]) -> dict[int, int]:
     rows = conn.execute(
         "SELECT complaint_id, COUNT(*) AS n FROM complaint_documents "
-        "WHERE complaint_id = ANY(%s) AND is_confidential GROUP BY complaint_id",
+        "WHERE complaint_id = ANY(%s) AND (is_confidential OR pending_review) GROUP BY complaint_id",
         (complaint_ids,),
     ).fetchall()
     return {r["complaint_id"]: r["n"] for r in rows}
@@ -328,7 +328,7 @@ def delete_document(conn: Conn, doc_id: int) -> None:
 
 def lock_files(conn: Conn, complaint_id: int) -> list[Row]:
     return conn.execute(
-        "SELECT object_key, is_confidential FROM complaint_documents WHERE complaint_id = %s FOR UPDATE", (complaint_id,)
+        "SELECT object_key, is_confidential, pending_review FROM complaint_documents WHERE complaint_id = %s FOR UPDATE", (complaint_id,)
     ).fetchall()
 
 

@@ -76,4 +76,18 @@ describe('StructuredCodeBody table rendering', () => {
     expect(screen.getByText('Figure 1: R-1 Setback Diagram')).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'Bad' })).not.toBeInTheDocument();
   });
+
+  it.each(['/api/backup/export', 'https://example.com/a.png'])('asks for nothing at %s, which is no picture of the city', (url) => {
+    const map = '![Map](/api/codification/images/5/abc123def456.png)';
+    const text = `![Alone](${url})\n\nA line with ![Inside](${url}) and ${map}`;
+    render(<StructuredCodeBody text={text} sectionMap={new Map()} />);
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+    expect(screen.getByRole('img', { name: 'Map' })).toHaveAttribute('src', '/api/codification/images/5/abc123def456.png');
+  });
+
+  it('shows a long line of unclosed pictures without freezing the page', () => {
+    const started = performance.now();
+    render(<StructuredCodeBody text={'!['.repeat(60_000)} sectionMap={new Map()} />);
+    expect(performance.now() - started).toBeLessThan(2500);
+  });
 });

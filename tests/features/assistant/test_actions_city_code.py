@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.assistant import done, refused, sql
+from tests.support.assistant import done, plain, refused, sql
 
 pytestmark = pytest.mark.usefixtures("admin_client")
 
@@ -39,14 +39,14 @@ def history(section_id):
 def test_a_search_says_when_it_cut_a_section_short(length, cut):
     section(chapter(), "9.01", "kennel " + "a" * (length - 7))
     found = done("search_city_code", query="kennel")["sections"][0]
-    assert (len(found["body"]), found["truncated"]) == (4500, cut)
+    assert (len(plain(found["body"])), found["truncated"]) == (4500, cut)
 
 
 @pytest.mark.parametrize("length,cut", [(16000, False), (16001, True)])
 def test_a_whole_section_says_when_it_was_cut_short(length, cut):
     section(chapter(), "9.01", "a" * length)
     found = done("get_city_code_section", section_number="9.01")
-    assert (len(found["body"]), found["truncated"]) == (16000, cut)
+    assert (len(plain(found["body"])), found["truncated"]) == (16000, cut)
 
 
 def test_a_section_is_changed_by_its_number():

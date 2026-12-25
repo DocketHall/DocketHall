@@ -131,6 +131,25 @@ describe('gallery photo picker', () => {
     mockApi.mockReset();
   });
 
+  it('takes the address of a picture on this site only', async () => {
+    mockApi.mockRejectedValue(new Error('Gallery is off'));
+    const onChange = vi.fn();
+    render(<RichTextEditor id="blog-body" label="Body" value="" onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Photo' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert Image URL' }));
+    const address = screen.getByLabelText(/Image address/);
+    fireEvent.change(screen.getByLabelText(/Alternative/), { target: { value: 'Map' } });
+    for (const refused of ['https://example.com/a.png', '/api/backup/export']) {
+      fireEvent.change(address, { target: { value: refused } });
+      fireEvent.submit(address.closest('form'));
+      expect(screen.getByRole('alert')).toHaveTextContent('stored on this site');
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(address, { target: { value: '/api/gallery/public/photos/4/image' } });
+    fireEvent.submit(address.closest('form'));
+    expect(onChange).toHaveBeenCalledWith(expect.stringContaining('![Map](/api/gallery/public/photos/4/image)'));
+  });
+
   it('inserts a gallery photo into RichTextEditor markdown', async () => {
     mockApi.mockImplementation(async (path) => {
       if (path === '/api/gallery/photos') {

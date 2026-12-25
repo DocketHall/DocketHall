@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""The renewals list and property history respect bill permissions and switched-off features."""
+"""The renewals list and property history respect permissions and switched-off features."""
 
 import pytest
 from tests.support.payments import clerk, ok, sql, turn_off
@@ -31,18 +31,17 @@ def billed_contractor(admin_client):
         "VALUES (%s, 'license', 'Oakridge Builders', 5000, 'paid')", number)
 
 
-def test_bill_details_need_the_permission_for_that_bill(billed_contractor):
-    def bill(client):
-        (item,) = ok(client.get(URL))["items"]
-        return item["bill_exists"], item["payment_status"], item["bill_amount"]
-
-    assert bill(clerk("permits.manage")) == (True, "", "")
-    assert bill(clerk("permits.manage", "licensing.manage")) == (True, "paid", "$50.00")
+def test_renewals_and_their_bills_are_for_licensing_staff(billed_contractor):
+    renew = "/api/permits/renewals/generate"
+    for client in (clerk("permits.manage"), clerk("licensing.manage")):
+        assert client.get(URL).status_code == client.post(renew, json={}).status_code == 403
+    (item,) = ok(clerk("permits.manage", "licensing.manage").get(URL))["items"]
+    assert (item["bill_exists"], item["payment_status"], item["bill_amount"]) == (True, "paid", "$50.00")
 
 
 def test_contractors_leave_the_list_when_licensing_is_off(billed_contractor):
     turn_off("licensing")
-    assert ok(clerk("permits.manage").get(URL))["items"] == []
+    assert ok(clerk("permits.manage", "licensing.manage").get(URL))["items"] == []
 
 
 def test_property_history_leaves_out_inspection_programs_when_they_are_off(api_client):

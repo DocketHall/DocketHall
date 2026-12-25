@@ -28,7 +28,6 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
@@ -36,7 +35,7 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
 from ..module_parts import StoredPdfKind
-from ..storage import document_bucket, document_storage, staged_object
+from ..storage import StoredFileResponse, document_bucket, document_storage, open_stored_file, staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from ..pdf import check as pdf_check
 from ..pdf.access import require_document_staff
@@ -520,11 +519,14 @@ def remediate_stored_pdf(
     }
 
 
-def _staff_pdf_response(object_key: str, filename: str) -> Response:
-    data = stored_files.read_bounded_storage_pdf(document_bucket(), object_key)
+def _staff_pdf_response(object_key: str, filename: str) -> StoredFileResponse:
+    """In pieces, so that slow downloads of large files do not fill the memory."""
+    stored = open_stored_file(
+        object_key, stored_files.MAX_PDF_BYTES, missing="Stored PDF not found", too_large="Stored PDF exceeds 50 MB limit"
+    )
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._") or "document.pdf"
-    return Response(
-        content=data,
+    return StoredFileResponse(
+        stored,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{safe}"',

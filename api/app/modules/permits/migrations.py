@@ -73,4 +73,13 @@ MIGRATIONS = (
         CREATE UNIQUE INDEX contractor_licenses_number_any_case_uniq ON contractor_licenses (LOWER(license_number));
         """,
     ),
+    Migration(
+        "0006",
+        "license_checked",
+        # False while a contractor's license number is only what the holder of an account typed, and staff have not
+        # reviewed it. Anybody can type any number, so permits that name the number do not use that registration.
+        """
+        ALTER TABLE contractor_licenses ADD COLUMN license_checked BOOLEAN NOT NULL DEFAULT TRUE;
+        """,
+    ),
 )

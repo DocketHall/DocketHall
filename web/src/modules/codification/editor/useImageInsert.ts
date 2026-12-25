@@ -18,7 +18,7 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { safeHttpUrl } from '../../../core/safeUrl.js';
+import { sameSiteImageSrc } from '../../../core/safeUrl.js';
 import type { RefObject } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 
@@ -99,9 +99,9 @@ export function useImageInsert({ sectionId, body, setBody, taRef, showToast }: I
   };
 
   const insertFromUrl = () => {
-    const clean = imgUrlInput.trim();
-    if (!clean.startsWith('/') || !safeHttpUrl(clean)) {
-      setImgErr('Use an image stored on this site (an address starting with /). To use a picture from elsewhere, upload it above.');
+    const clean = sameSiteImageSrc(imgUrlInput);
+    if (!clean) {
+      setImgErr('Use an image stored on this site, such as /api/gallery/public/photos/12/image. To use a picture from elsewhere, upload it above.');
       return;
     }
     if (!imgAlt.trim()) {

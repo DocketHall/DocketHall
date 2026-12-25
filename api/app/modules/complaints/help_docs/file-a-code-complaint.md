@@ -46,6 +46,7 @@ You cannot edit or withdraw a complaint online. Contact City Hall.
 
 ## If something goes wrong
 
+- "Too many requests": many complaints or files came from your internet connection today. Try again tomorrow, or contact City Hall.
 - Some attachments were not added: your complaint is filed. Select **Try the Attachments Again** or **Finish Without Them**. Do not file it twice.
 - A HEIC photo is refused: it can hold the place where it was taken, which cannot be removed. On an iPhone, choose the photo from your photo library, which sends a JPEG, or send a screenshot of it.
 - A .doc or .xls file is refused: save it as a PDF, .docx or .xlsx.

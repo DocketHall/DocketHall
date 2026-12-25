@@ -311,12 +311,18 @@ def send_feedback(body: FeedbackIn):
         return
     with pool.connection() as conn:
         conn.execute(
-            "INSERT INTO core_help_feedback (kind, subject) "
-            "SELECT %s, %s WHERE %s <> 'no_results' OR "
-            "(SELECT count(*) FROM core_help_feedback WHERE kind = 'no_results') < %s "
+            "INSERT INTO core_help_feedback (kind, subject) VALUES (%s, %s) "
             "ON CONFLICT (kind, subject) DO UPDATE SET hits = core_help_feedback.hits + 1, last_at = now()",
-            (body.kind, subject, body.kind, _MAX_SEARCHES_KEPT),
+            (body.kind, subject),
         )
+        if body.kind == "no_results":
+            # Make room by dropping what was searched for least, the oldest first, so junk cannot fill the list for good.
+            conn.execute(
+                "DELETE FROM core_help_feedback WHERE kind = 'no_results' AND subject IN ("
+                "SELECT subject FROM core_help_feedback WHERE kind = 'no_results' AND subject <> %s "
+                "ORDER BY hits DESC, last_at DESC, subject OFFSET %s)",
+                (subject, _MAX_SEARCHES_KEPT - 1),
+            )
 
 
 @router.get("/feedback")

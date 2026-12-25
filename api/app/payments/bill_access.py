@@ -26,8 +26,10 @@ from psycopg import sql
 from ..auth.roles import has_permission
 from ..auth.sessions import current_user, require_permission
 from ..db import pool
+from ..env import constant_time_equal
 from ..lookup_guard import BillGuard
 from ..money import parse_fee_cents
+from ..registry import is_module_enabled
 from ..rows import Conn, Row
 from .bill_fields import BILL_AMOUNT_RE, BillType
 from .bill_kinds import bill_kinds, find_bill_kind, types_in_use
@@ -52,6 +54,15 @@ def require_bill_type_permission(user: dict, bill_type: str) -> None:
     btype = (bill_type or "").strip().lower()
     if btype not in bill_types_allowed_for(user):
         raise HTTPException(status_code=403, detail=f"Insufficient permissions for {btype or 'this'} billing")
+
+
+def refuse_new_bills_while_off(bill_type: str) -> None:
+    """Bills are added only while the module that issues them is on. Those already there can still be paid and corrected."""
+    kind = find_bill_kind(bill_type)
+    if not kind or (kind.module and not is_module_enabled(kind.module)):
+        raise HTTPException(
+            status_code=404, detail=f"{kind.label if kind else bill_type.title()} bills cannot be added while their module is turned off"
+        )
 
 
 _STREET_NUMBER_RE = re.compile(r"^(\d+[a-z]?)\b")
@@ -95,6 +106,11 @@ def _bill_amounts_cents(row: Row) -> set[int]:
     return {c for c in (due, due - late, due - paid) if c > 0}
 
 
+def _is_billed_to_account(bill_type: str) -> bool:
+    kind = find_bill_kind(bill_type)
+    return bool(kind and kind.accounts)
+
+
 def _matches_bill_amount(row: Row, verify: str) -> bool:
     v = (verify or "").strip()
     return bool(BILL_AMOUNT_RE.match(v)) and parse_fee_cents(v) in _bill_amounts_cents(row)
@@ -112,6 +128,18 @@ def _amount_is_proof(bill_type: str) -> bool:
     return bool(kind and kind.amount_is_proof)
 
 
+def _street_number(row: Row) -> str:
+    street = _STREET_NUMBER_RE.match((row["service_address"] or "").strip().lower())
+    return street.group(1) if street else ""
+
+
+def _matches_customer(row: Row, value: str) -> bool:
+    """Whether this is the street number, or the last or business name, on the bill."""
+    return bool(value) and (
+        value == _street_number(row) or (len(value) > 1 and _matches_last_name(row["payer_name"] or "", value))
+    )
+
+
 def _matches_bill_verify(row: Row, verify: str) -> bool:
     """Verify the second detail given with a reference number.
 
@@ -125,28 +153,29 @@ def _matches_bill_verify(row: Row, verify: str) -> bool:
     account = "" if _account_is_in_reference(row) else _clean_proof(row["account_number"])
     if account and hmac.compare_digest(v.encode(), account.encode()):
         return True
-    street = _STREET_NUMBER_RE.match((row["service_address"] or "").strip().lower())
-    if street and v == street.group(1):
+    if _matches_customer(row, v):
         return True
-    if len(v) > 1 and _matches_last_name(row["payer_name"] or "", v):
-        return True
-    has_other_detail = bool(account or street or (row["payer_name"] or "").strip())
+    has_other_detail = bool(account or _street_number(row) or (row["payer_name"] or "").strip())
     return (_amount_is_proof(row["bill_type"]) or not has_other_detail) and _matches_bill_amount(row, verify)
 
 
-# An account lookup may be verified with the amount of one of this many newest bills.
+# An account lookup may be verified with the customer on one of this many newest bills, not with an earlier customer.
 _RECENT_BILLS_FOR_PROOF = 3
 
 
 def _matches_account_verify(rows: list[Row], verify: str) -> bool:
-    """Verify an account lookup with something printed on one of its bills: a reference number or recent amount."""
+    """Verify an account lookup with a reference number of its bills, or the customer's street number or last name.
+
+    An amount is no proof here: many accounts are billed the same, so one amount would open account after account.
+    """
     v = (verify or "").strip().upper()
     if not v:
         return False
     if any(hmac.compare_digest(v.encode(), str(r["reference_number"] or "").strip().upper().encode()) for r in rows):
         return True
-    newest = sorted((r for r in rows if _amount_is_proof(r["bill_type"])), key=lambda r: r["id"], reverse=True)
-    return any(_matches_bill_amount(r, verify) for r in newest[:_RECENT_BILLS_FOR_PROOF])
+    # A citation's account is its complaint, whose number and address others may know.
+    newest = sorted((r for r in rows if _is_billed_to_account(r["bill_type"])), key=lambda r: r["id"], reverse=True)
+    return any(_matches_customer(r, _clean_proof(verify)) for r in newest[:_RECENT_BILLS_FOR_PROOF])
 
 
 _guard = BillGuard()
@@ -175,6 +204,18 @@ def lookup_hint(bill_type: str, reference_number: str) -> str:
 
 
 BILL_VERIFY_REQUIRED = "Bill not found. Check the reference number and the second detail from your bill."
+
+
+def require_bill_number(row: Row | None, typed: str, request: Request) -> Row:
+    """The bill, if this is its reference number. A wrong number is answered and counted like a wrong second detail."""
+    term = typed.strip()
+    _guard.refuse_if_waiting(term, request)
+    expected = str(row["reference_number"] or "").strip() if row else ""
+    if row and term and expected and constant_time_equal(term.upper(), expected.upper()):
+        return row
+    if term:
+        _guard.record_wrong_detail(term, request)
+    raise HTTPException(status_code=404, detail=BILL_VERIFY_REQUIRED)
 
 
 def load_verified_public_bill(conn: Conn, reference_number: str, verify: str, request: Request) -> Row:

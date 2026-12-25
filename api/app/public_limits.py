@@ -45,6 +45,28 @@ def enforce_visitor_limit(request, rule: str, limit: int, window_sec: int) -> No
         raise HTTPException(status_code=429, detail="Too many requests. Please wait a while and try again.")
 
 
+# How much more a visitor may send in a day to a form or a post that already holds as much as it takes.
+_MORE_WHEN_FULL = 5
+# How many emails to staff the filings of one kind may cause in an hour, from one visitor and from everybody together.
+_STAFF_MAILS_PER_VISITOR = 5
+_STAFF_MAILS_PER_KIND = 20
+
+
+def may_add_when_full(request, rule: str) -> bool:
+    """Whether a visitor may still add to a form or post that is full, so that a flood from others does not close it."""
+    return is_rate_limiting_enabled() and within_limit(f"{rule}:full", get_client_ip(request), _MORE_WHEN_FULL, 86400)
+
+
+def may_email_staff(request, kind: str) -> bool:
+    """Whether staff are emailed about one more filing from the public. It is saved, and waits in their list, either way.
+
+    A visitor's own share is counted first, so that one sender cannot use up everybody's.
+    """
+    if request is not None and not within_limit(f"staff_mail:{kind}", get_client_ip(request), _STAFF_MAILS_PER_VISITOR, 3600):
+        return False
+    return within_limit(f"staff_mail:{kind}", "everybody", _STAFF_MAILS_PER_KIND, 3600)
+
+
 def client_key(address: str, purpose: str) -> str:
     """One-way code for a visitor's network address, to count what one connection sends without storing the address."""
     secret = (

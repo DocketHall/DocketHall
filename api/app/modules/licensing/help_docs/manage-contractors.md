@@ -27,7 +27,7 @@ A row whose license number is already on file updates that contractor. A blank c
 1. Open [**Contractors & Licenses**](/app/contractors).
 2. To add one, select **+ Register Contractor**, fill in the form and select **Add Contractor License**.
 3. To change one, select **Edit**, then **Save License**.
-4. To approve an online registration, search for it with the status filter set to **Pending**, check the documents, select **Edit**, set **Status** to **Active** and save.
+4. To approve an online registration, search for it with the status filter set to **Pending**, check the documents and that the person who registered works for that contractor, select **Edit**, set **Status** to **Active** and save.
 5. To add a certificate or other file, pick its type and select **+ Upload / Replace Doc**. **Supersede** marks an old one; **Restore** brings it back.
 6. To remind contractors, select **Send 30-Day Renewal Reminders**.
 
@@ -39,7 +39,7 @@ A row whose license number is already on file updates that contractor. A blank c
 - On a permit, a contractor who is not blocked shows as **Licensed & Insured**.
 - A contractor’s certificate counts as the **Certificate of Insurance** that a permit asks for, unless the insurance date has passed.
 - Reminders are emailed to contractors with an email address who are blocked, including those with no insurance on record, or have a date within 30 days. Registrations with the status **Pending** get none until you review them, and those with the status **Revoked** get none.
-- A contractor who changes their license details online may go back to **Pending** for you to check.
+- A contractor who changes their license details online may go back to **Pending** for you to check. Anyone can type a license number when they register, so a permit that names the number does not use the registration until you have reviewed it once.
 
 ## How to undo it
 

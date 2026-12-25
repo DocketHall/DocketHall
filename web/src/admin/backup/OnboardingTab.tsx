@@ -22,15 +22,16 @@ import type { useReadiness } from './useReadiness.js';
 
 interface OnboardingTabProps {
   checklist: ReturnType<typeof useReadiness>;
+  isAdmin: boolean;
 }
 
-export default function OnboardingTab({ checklist }: OnboardingTabProps) {
+export default function OnboardingTab({ checklist, isAdmin }: OnboardingTabProps) {
   const { readiness, readinessErr, seedingDemo, seedDemo } = checklist;
   return (
   <div className="stack-lg">
       <ReadinessCard readiness={readiness} readinessErr={readinessErr} />
 
-<div className="card flush">
+{isAdmin && <div className="card flush">
   <h2>One-Click Demo / Sample City Data</h2>
   <p className="muted gap-below flush-top">
     Evaluating DocketHall? Populate sample council agendas, a city code chapter, a welcome blog post, and a sample utility bill without overwriting any existing records.
@@ -43,7 +44,7 @@ export default function OnboardingTab({ checklist }: OnboardingTabProps) {
   >
     {seedingDemo ? 'Loading Sample Data…' : 'Load Sample City Data'}
   </BusyButton>
-</div>
+</div>}
     </div>
   );
 }

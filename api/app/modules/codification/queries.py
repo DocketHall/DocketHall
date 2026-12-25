@@ -30,6 +30,19 @@ SECTION_COLS = (
 )
 
 
+def code_version(conn: Conn) -> str:
+    """A text that is another one after any change to a chapter or a section. It reads none of the code itself.
+
+    ``xmin`` is the transaction that last wrote the row.
+    """
+    return returned_row(conn.execute(
+        "SELECT md5(concat("
+        "  (SELECT string_agg(id || ' ' || xmin::text, ',' ORDER BY id) FROM code_chapters), ';', "
+        "  (SELECT string_agg(id || ' ' || xmin::text, ',' ORDER BY id) FROM code_sections)"
+        ")) AS version"
+    ))["version"]
+
+
 def _published(only: bool) -> sql.SQL:
     return sql.SQL("WHERE is_published = TRUE ") if only else sql.SQL("")
 

@@ -57,6 +57,29 @@ describe('AiAssistantBar', () => {
   });
 });
 
+describe('questions and answers of the staff assistant', () => {
+  afterEach(() => {
+    mockApi.mockReset();
+    mockApiFetch.mockReset();
+  });
+
+  it('links only to this site and the listed websites, and sends no more of the heading than fits', async () => {
+    mockApi.mockResolvedValue({ configured: true, external_search_urls: ['https://example.org/'] });
+    const answer = '[Permits](/permits), [Hours](https://example.org/hours), [Record](https://evil.example/?d=1)';
+    mockApiFetch.mockImplementation(async () => new Response(`event: done\ndata: ${JSON.stringify({ reply: answer })}\n\n`));
+    // The heading's 120th character is an emoji.
+    render(<ToastProvider><main><h1>{`${'x'.repeat(119)}🏠 and more`}</h1></main><AiAssistantBar /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Staff Assistant' }));
+    const input = screen.getByRole('textbox', { name: 'AI Admin Command' });
+    fireEvent.change(input, { target: { value: 'hello' } });
+    await act(async () => { fireEvent.submit(input.closest('form')); });
+    const log = screen.getByRole('region', { name: 'Staff Assistant' });
+    expect(await within(log).findByText(/evil\.example/)).toBeInTheDocument();
+    expect(within(log).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/permits', 'https://example.org/hours']);
+    expect(JSON.parse(mockApiFetch.mock.calls[0][1].body).page_context.title).toBe(`${'x'.repeat(119)}🏠`);
+  });
+});
+
 describe('proposed changes', () => {
   afterEach(() => {
     mockApi.mockReset();

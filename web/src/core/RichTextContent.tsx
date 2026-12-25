@@ -17,7 +17,7 @@
 
 import React from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import { hasControlChars, isExternalHttpUrl, isSafeImageUrl } from './safeUrl.js';
+import { hasControlChars, isExternalHttpUrl, sameSiteImageSrc } from './safeUrl.js';
 import { isReadableColor, isValidLang, surfaceColor } from './richTextA11y.js';
 
 function isSafeLinkUrl(raw: unknown) {
@@ -28,8 +28,8 @@ function isSafeLinkUrl(raw: unknown) {
 
 function renderImage(match: RegExpExecArray, key: string) {
   const alt = match[1] || '';
-  const imgUrl = match[2] || '';
-  if (!isSafeImageUrl(imgUrl)) return match[0];
+  const imgUrl = sameSiteImageSrc(match[2]);
+  if (!imgUrl) return match[0];
   return (
     <img
       key={key}
@@ -84,7 +84,8 @@ function renderToken(match: RegExpExecArray, key: string, quote: boolean): React
 function renderInline(text: unknown, keyPrefix = 'in', quote = false): ReactNode[] {
   const src = String(text || '');
   const nodes: ReactNode[] = [];
-  const tokenRe = /!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\{color:([#a-zA-Z0-9]+)\}([^\n]+?)\{\/color\}|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|`([^`\n]+)`|\{lang:([a-zA-Z-]+)\}([^\n]+?)\{\/lang\}/g;
+  // Each marker is read no further than the next one of its kind, so a long line of unclosed ones cannot freeze the page.
+  const tokenRe = /!\[([^[\]]*)\]\(((?:(?!\]\()[^)\s])+)\)|\[([^[\]]+)\]\(((?:(?!\]\()[^)\s])+)\)|\{color:([#a-zA-Z0-9]+)\}((?:(?!\{\/?color[:}])[^\n])+)\{\/color\}|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|`([^`\n]+)`|\{lang:([a-zA-Z-]+)\}((?:(?!\{\/?lang[:}])[^\n])+)\{\/lang\}/g;
   let lastIdx = 0;
   let match;
   let idx = 0;
@@ -124,7 +125,7 @@ function splitMultilineMarker(raw: string, kind: 'color' | 'lang') {
 }
 
 function parseHeadingLine(trimmed: string) {
-  const wrapped = trimmed.match(/^\{(color|lang):([#a-zA-Z0-9-]+)\}(#{1,6})\s*(.+?)\{\/\1\}$/);
+  const wrapped = trimmed.match(/^\{(color|lang):([#a-zA-Z0-9-]+)\}(#{1,6})\s*(\S.*?)\{\/\1\}$/);
   if (wrapped) {
     const [, kind, value, hashes, rest] = wrapped;
     if (hashes.length > 1 || /^\s/.test(trimmed.slice(kind.length + value.length + 3 + hashes.length))) {
@@ -256,7 +257,9 @@ function readBlock(lines: string[], i: number) {
 }
 
 export default function RichTextContent({ text, className = '', style = {} }: { text?: string | null; className?: string; style?: CSSProperties }) {
-  const raw = splitMultilineMarker(splitMultilineMarker(String(text || '').replace(/\r\n/g, '\n'), 'color'), 'lang');
+  // Every kind of line break counts: `.` in the patterns above matches none of them.
+  const lineBreaks = /\r\n?|[\u2028\u2029]/g;
+  const raw = splitMultilineMarker(splitMultilineMarker(String(text || '').replace(lineBreaks, '\n'), 'color'), 'lang');
   if (!raw.trim()) return null;
 
   const lines = raw.split('\n');

@@ -16,7 +16,10 @@
 """AI Assistant model config, provider helpers, and Gemini tool declarations."""
 from __future__ import annotations
 
+from collections import defaultdict
 from contextlib import contextmanager, suppress
+from contextvars import ContextVar
+from datetime import UTC, date, datetime
 import json
 import logging
 import threading
@@ -56,6 +59,8 @@ DEFAULT_DAILY_SPEND_LIMIT_USD = 1.00
 DEMO_DAILY_SPEND_LIMIT_USD = 1.00
 # How much of the daily limit residents' questions may use. The rest is kept for staff.
 PUBLIC_BUDGET_SHARE = 0.5
+# How much of that the questions from one address may use in a day, so that one visitor cannot use it up for everybody.
+ADDRESS_BUDGET_SHARE = 0.5
 _ALLOWED_MODELS = (
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
@@ -183,8 +188,48 @@ def get_today_public_spend() -> float:
     return float(row["public_cost_usd"]) if row else 0.0
 
 
+class _AddressSpending:
+    """What residents' questions have cost today (UTC), for each city and address. A restart forgets it."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.reset()
+
+    def reset(self, day: date | None = None) -> None:
+        self._day = day
+        self._spent: defaultdict[tuple[str, str], float] = defaultdict(float)
+
+    def add(self, cost: float) -> float:
+        """Add a cost to the address that the current question came from. Returns what it has spent today."""
+        address = _ASKED_FROM.get()
+        if not address:
+            return 0.0
+        today = datetime.now(UTC).date()
+        with self._lock:
+            if today != self._day:
+                self.reset(today)
+            self._spent[_inflight_tenant_key(), address] += cost
+            return self._spent[_inflight_tenant_key(), address]
+
+
+_ASKED_FROM: ContextVar[str] = ContextVar("ai_question_asked_from", default="")
+ADDRESS_SPENDING = _AddressSpending()
+
+
+@contextmanager
+def asked_from(address: str):
+    """Count what residents' questions cost in here towards this address."""
+    token = _ASKED_FROM.set(address)
+    try:
+        yield
+    finally:
+        _ASKED_FROM.reset(token)
+
+
 def record_token_usage(model: str, p_tok: int, c_tok: int, min_cost_usd: float = 0.0, public: bool = False) -> None:
     cost = max(min_cost_usd, estimate_call_cost_usd(model, p_tok, c_tok))
+    if public:
+        ADDRESS_SPENDING.add(cost)
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO ai_daily_usage (usage_date, prompt_tokens, output_tokens, request_count, estimated_cost_usd, public_cost_usd, updated_at) "
@@ -297,6 +342,8 @@ def _reserve_daily_budget(enforce: bool, public: bool = False):
         return
     spent, _ = get_today_usage()
     public_spent = get_today_public_spend() if public else 0.0
+    if public and ADDRESS_SPENDING.add(0.0) >= limit * PUBLIC_BUDGET_SHARE * ADDRESS_BUDGET_SHARE:
+        raise HTTPException(status_code=429, detail="This address has used its part of the public assistant's daily AI spend limit.")
     tkey = _inflight_tenant_key()
     reserved = 0.0
     reserve_amt = _estimate_reserve_usd(model)

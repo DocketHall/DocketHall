@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends
 
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
+from ..auth.sessions import require_admin
 from ..db import pool
 from ..registry import modules_shown
 
@@ -28,7 +28,7 @@ router = APIRouter()
 
 
 @router.post("/seed-demo")
-def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage"))):
+def seed_demo_city_data(user: dict = Depends(require_admin)):
     """Idempotently populate realistic sample city data for evaluation and onboarding."""
     require_not_demo_mode("Seeding demo city data")
     created: dict[str, int] = {}

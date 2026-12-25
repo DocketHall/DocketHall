@@ -23,7 +23,9 @@ import pytest
 
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_reservation, ok, sql
+from tests.support.permits import sign_up
 from tests.support.platform import while_changing
+from tests.support.website import from_address, limit_visitors
 
 URL = "/api/calendar"
 PUBLIC = f"{URL}/reservations/public"
@@ -120,14 +122,16 @@ def test_hours_may_touch_but_not_overlap(admin_client, anon_client, hall):
     assert refusal(ask(anon_client, hall)) == (409, f"Hall already has a conflicting reservation on {day()}")
 
 
-def test_only_so_many_requests_may_wait(admin_client, anon_client, hall):
+def test_only_so_many_requests_from_strangers_may_wait(admin_client, anon_client, api_app, hall):
     for n in range(3):
         ok(ask(admin_client, hall, event_date=day(n + 1)), 201)
     assert refusal(ask(anon_client, hall)) == (429, "You already have the maximum number of pending reservation requests")
     sql("INSERT INTO facility_reservations (facility_id, reservation_number, event_date, requester_name, status) "
         "SELECT %s, 'RES-' || n, CURRENT_DATE + n, 'Kim', 'pending' FROM generate_series(100, 124) n", hall)
     assert refusal(ask(anon_client, hall, requester_phone="555-0199")) == (
-        429, "Too many pending reservation requests for this facility; please try again later")
+        429, "Too many pending reservation requests for this facility; sign in with a confirmed email address, or try again later")
+    resident = sign_up(api_app)
+    ok(ask(resident, hall, requester_email=resident.user["email"], requester_phone=""), 201)
 
 
 def test_unproven_requests_do_not_use_up_somebody_elses_phone_number(admin_client, anon_client, hall):
@@ -160,6 +164,20 @@ def test_one_internet_address_has_only_so_many_requests_waiting(admin_client, an
     ok(change(admin_client, made[0], status="declined"))
     ok(ask(anon_client, hall, event_date=day(40), requester_email="late@example.com"), 201)
     rate_limit.rate_limiter.reset()
+
+
+def test_one_internet_address_has_only_so_many_requests_waiting_for_all_facilities(admin_client, anon_client, mail, monkeypatch):
+    from app.modules.reservations import reservation_rules
+
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    monkeypatch.setattr(reservation_rules, "MAX_PENDING_PER_CLIENT_ANYWHERE", 2)
+    limit_visitors(monkeypatch)
+    halls = [add_hall(admin_client, name) for name in ("North", "South", "East")]
+    from_address(monkeypatch, "198.51.100.7")
+    asked = [ask(anon_client, place, requester_email=f"pat{place}@example.com").status_code for place in halls]
+    assert asked == [201, 201, 429]
+    from_address(monkeypatch, "198.51.100.8")
+    ok(ask(anon_client, halls[2], requester_email="sam@example.com"), 201)
 
 
 # ------------------------------------------------------------------ mail

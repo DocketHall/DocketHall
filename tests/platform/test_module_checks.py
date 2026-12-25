@@ -58,6 +58,8 @@ def _bill(**about):
     ({"presets": {"startre": {"rent": True}}}, "there is no preset 'startre'"),
     ({"presets": {"starter": {}}}, "must set each of its switches, and no others: rent"),
     ({"presets": {"starter": {"rent": True, "sell": True}}}, "no others: sell"),
+    ({"permissions": [*SHEDS.permissions, {"key": "billing.manage", "label": "Bill"}, {"key": "settings.manage", "label": "Set"}]},
+     "belong to no single module: billing.manage, settings.manage"),
     ({"nav_groups": _menu(feature="rnet")}, "not in its features: rnet"),
     ({"assistant_tools": _tool(features=("sell",))}, "not in its features: sell"),
     ({"billing": _bill(late_fee_feature="late")}, "not in its features: late"),

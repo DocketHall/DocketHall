@@ -20,7 +20,7 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .. import audit, rate_limit
+from .. import audit
 from ..auth import session_queries
 from ..auth.config import SESSION_COOKIE, require_not_demo_mode
 from ..auth.sessions import require_admin
@@ -28,7 +28,14 @@ from ..auth.two_factor import build_otpauth_uri, qr_svg, verify_totp_step
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from . import account_writes
-from .attempts import WrongCode, confirm_password, count_failure, forget_failures, refuse_if_locked, used_code
+from .attempts import (
+    WrongCode,
+    confirm_password,
+    count_wrong_confirmation,
+    forget_wrong_confirmations,
+    refuse_confirming_if_locked,
+    used_code,
+)
 
 
 router = APIRouter(prefix="/api")
@@ -69,9 +76,8 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
 
-    client_ip = rate_limit.get_client_ip(request)
-    refuse_if_locked(user["username"], client_ip, "password")
-    confirmed = confirm_password(user, body.password, client_ip)
+    refuse_confirming_if_locked(user, request)
+    confirmed = confirm_password(user, body.password, request)
     try:
         with pool.connection() as conn, conn.transaction():
             row = conn.execute(
@@ -91,9 +97,9 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
                 session_queries.end_other_sessions(conn, user["id"], cur_tok)
             audit.record_audit(user["username"], "auth.totp_enabled", "users", str(user["id"]), "Enabled TOTP 2FA", conn=conn)
     except WrongCode:
-        count_failure(user["username"], client_ip)
+        count_wrong_confirmation(user, request)
         raise
-    forget_failures(user["username"], client_ip)
+    forget_wrong_confirmations(user, request)
     return {"totp_enabled": True}
 
 
@@ -104,9 +110,8 @@ def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requ
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
 
-    client_ip = rate_limit.get_client_ip(request)
-    refuse_if_locked(user["username"], client_ip, "password")
-    confirmed = confirm_password(user, body.password, client_ip)
+    refuse_confirming_if_locked(user, request)
+    confirmed = confirm_password(user, body.password, request)
     try:
         with pool.connection() as conn, conn.transaction():
             row = conn.execute(
@@ -120,7 +125,7 @@ def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requ
             account_writes.turn_off_totp(conn, user["id"])
             audit.record_audit(user["username"], "auth.totp_disabled", "users", str(user["id"]), "Disabled TOTP 2FA", conn=conn)
     except WrongCode:
-        count_failure(user["username"], client_ip)
+        count_wrong_confirmation(user, request)
         raise
-    forget_failures(user["username"], client_ip)
+    forget_wrong_confirmations(user, request)
     return {"totp_enabled": False}

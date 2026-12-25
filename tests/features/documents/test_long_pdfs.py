@@ -36,6 +36,18 @@ def test_a_long_document_is_made_in_another_process(monkeypatch):
     assert typesetting.typeset(LONG).startswith(b"%PDF-")
 
 
+@pytest.mark.parametrize(("html", "apart"), [
+    ("<p>" * (typesetting.MANY_HTML_TAGS - 1), False),
+    ("<p>" * typesetting.MANY_HTML_TAGS, True),  # short, but every empty cell of a table takes time too
+    ("x" * (typesetting.LONG_HTML_CHARS - 1), False),
+    ("x" * typesetting.LONG_HTML_CHARS, True),
+])
+def test_long_text_or_many_parts_are_typeset_in_another_process(monkeypatch, html, apart):
+    monkeypatch.setattr(typesetting, "_typeset", lambda _: b"here")
+    monkeypatch.setattr(typesetting.subprocess, "run", lambda args, **_: subprocess.CompletedProcess(args, 0, b"%PDF-apart", b""))
+    assert typesetting.typeset(html) == (b"%PDF-apart" if apart else b"here")
+
+
 def test_the_other_process_gets_no_passwords(monkeypatch):
     monkeypatch.setenv("POSTGRES_PASSWORD", "secret")
     given = {}

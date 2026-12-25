@@ -164,6 +164,13 @@ describe('launch checklist and offsite snapshots', () => {
     expect(screen.queryByText('Loading readiness checks…')).not.toBeInTheDocument();
   });
 
+  it.each([['admin', 1], ['admin_staff', 0]])('offers the sample data to %s only if they may load it', (role, buttons) => {
+    serve({});
+    render(<BackupRestorePage reminderDays={0} user={{ role, can_manage_infra: false }} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Launch & Demo Setup' }));
+    expect(screen.queryAllByRole('button', { name: 'Load Sample City Data' })).toHaveLength(buttons);
+  });
+
   it('shows error feedback if readiness endpoint fails', async () => {
     mockApi.mockImplementation(async (path) => {
       if (path === '/api/backup/readiness') throw new Error('Database timeout');

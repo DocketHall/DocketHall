@@ -122,17 +122,17 @@ def test_contractors_cannot_approve_themselves(applicant_client):
     assert sql("SELECT status, notes, phone FROM contractor_licenses") == ("pending", "", "555-010-0100")
 
 
-def test_only_permit_staff_manage_registrations(admin_client, applicant_client, anon_client, api_app):
+def test_only_licensing_staff_who_work_with_permits_manage_registrations(admin_client, applicant_client, anon_client, api_app):
     contractor = make_contractor(admin_client, notes="Private")
     one = f"{URL}/{contractor['id']}"
     calls = [("GET", URL, None), ("POST", URL, {"license_number": "X", "business_name": "X"}), ("PATCH", one, {"status": "suspended"}),
              ("DELETE", one, None), ("GET", f"{one}/permits", None), ("POST", f"{URL}/send-reminders", None)]
-    clients = {anon_client: 401, applicant_client: 403, clerk("licensing.manage"): 403, sign_up(api_app): 403}
+    clients = {anon_client: 401, applicant_client: 403, clerk("licensing.manage"): 403, clerk("permits.manage"): 403, sign_up(api_app): 403}
     for client, answer in clients.items():
         for method, path, body in calls:
             assert client.request(method, path, json=body).status_code == answer, (method, path)
     assert sql("SELECT status, (SELECT count(*) FROM contractor_licenses) FROM contractor_licenses") == ("active", 1)
-    ok(clerk("permits.manage").patch(one, json={"status": "suspended"}))
+    ok(clerk("licensing.manage", "permits.manage").patch(one, json={"status": "suspended"}))
 
 
 def test_reminders_go_to_those_whose_papers_end_within_30_days(admin_client, monkeypatch):

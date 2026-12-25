@@ -163,13 +163,14 @@ def count_pending_from(conn: Conn, email: str, phone: str) -> int:
     ))[0]
 
 
-def count_pending_from_client(conn: Conn, facility_id: int, client_key: str) -> int:
-    """Requests that wait for staff or for their emailed link."""
+def count_pending_from_client(conn: Conn, facility_id: int, client_key: str) -> Row:
+    """Requests that wait for staff or for their emailed link, for this facility (`here`) and for all (`anywhere`)."""
     return returned_row(conn.execute(
-        "SELECT COUNT(*) AS n FROM facility_reservations WHERE facility_id = %s AND client_key = %s "
+        "SELECT COUNT(*) FILTER (WHERE facility_id = %s) AS here, COUNT(*) AS anywhere "
+        "FROM facility_reservations WHERE client_key = %s "
         "AND (status = 'pending' OR (status = 'unconfirmed' AND confirm_expires_at > now()))",
         (facility_id, client_key),
-    ))["n"]
+    ))
 
 
 # ------------------------------------------------------------------ changing reservations

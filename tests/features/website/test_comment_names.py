@@ -33,7 +33,9 @@ def comment(client, post, name):
     return client.post(post, json={"author_name": name, "body": "Good news"})
 
 
-@pytest.mark.parametrize("name", ["Mayor Smith", "City of Oakridge", "Planning Department", "Dana Reyes", "reyes, dana", "Sam@example.com", "x" * 81])
+@pytest.mark.parametrize("name", ["Mayor Smith", "City of Oakridge", "Planning Department", "Dana Reyes", "reyes, dana", "Sam@example.com", "x" * 81,
+                                  "The Mayor", "Acting Clerk", "Police Chief", "Oakridge Fire", "Public Works", "Mayor's Office", "Code Enforcement",
+                                  "Dana Reyes Mayor"])
 def test_a_name_that_misleads_is_refused(admin_client, anon_client, applicant_client, post, name):
     sql("INSERT INTO city_directory_entries (name, title_role, is_elected) VALUES ('Dana Reyes', 'Council Member', TRUE)")
     for client in (anon_client, applicant_client):
@@ -44,7 +46,8 @@ def test_a_name_that_misleads_is_refused(admin_client, anon_client, applicant_cl
 
 
 def test_residents_and_staff_comment_under_their_own_names(admin_client, anon_client, post):
-    assert [comment(anon_client, post, name).status_code for name in ("Sam", "Ana-María O'Neil Jr.")] == [201, 201]
+    assert [comment(anon_client, post, name).status_code for name in (
+        "Sam", "Ana-María O'Neil Jr.", "John Judge", "Mary Ann Judge", "Sam Works", "The Smiths")] == [201] * 6
     assert ok(comment(admin_client, post, "admin"), 201)["author_name"] == "admin"
 
 
@@ -53,3 +56,8 @@ def test_refused_names_count_towards_the_hourly_limit(admin_client, anon_client,
     limit_visitors(monkeypatch)
     monkeypatch.setattr("app.modules.communications.blog.public._MAX_COMMENTS_PER_VISITOR_AN_HOUR", 2)
     assert [comment(anon_client, post, "admin").status_code for _ in range(3)] == [400, 400, 429]
+
+
+def test_a_surname_that_is_also_a_title_is_not_taken_for_an_official(admin_client, anon_client, post):
+    sql("INSERT INTO city_directory_entries (name, title_role, is_elected) VALUES ('John', 'Council Member', TRUE)")
+    ok(comment(anon_client, post, "John Judge"), 201)

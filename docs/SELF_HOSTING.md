@@ -166,7 +166,7 @@ STACK_NAME="$STACK" PLATFORM_SUPPORT_TOTP_SECRET="$KEY" ./scripts/deploy.sh
 
 ### Adding a city to a shared server
 
-With `MULTI_TENANT=true`, `POST /api/platform/tenants` with the `X-Platform-Token` header adds a city. The answer holds `initial_admin_password`, the first password of that city's `admin` account. It is shown only this once and is not logged, so pass it on safely. The city's administrator must replace it at the first sign-in. `ADMIN_INITIAL_PASSWORD` is only for the server's first city.
+With `MULTI_TENANT=true`, `POST /api/platform/tenants` with the `X-Platform-Token` header adds a city. The answer holds `initial_admin_password`, the first password of that city's `admin` account. It is shown only this once and is not logged, so pass it on safely. The city's administrator must replace it at the first sign-in. Adding or changing a city is recorded in that city's own audit log. `ADMIN_INITIAL_PASSWORD` is only for the server's first city.
 
 ### Running a worker
 

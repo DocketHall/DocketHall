@@ -24,9 +24,9 @@ An administrator. On managed hosting, your hosting provider holds the key.
 1. Open [**Manage Modules**](/app/modules) and enable the AI assistant module.
 2. Open [**Email & Integrations**](/app/integrations) and the **AI Assistant** tab.
 3. Choose the **AI Model**.
-4. Set the **Daily Spend Cap (USD, 0 = unlimited)**. It starts at $1.00. Residents' questions can use at most half of it, so staff can keep working when that half is spent.
+4. Set the **Daily Spend Cap (USD, 0 = unlimited)**. It starts at $1.00. Residents' questions can use at most half of it, so staff can keep working when that half is spent. Questions from one internet address can use at most half of the residents' part.
 5. Enter the **Gemini API Key** or **Meta AI API Key (for Muse Spark models)**.
-6. Optional: add **External Websites for AI Search (optional)**.
+6. Optional: add **External Websites for AI Search (optional)**. Answers can link to these websites and to your own site. Any other web address is shown as plain text.
 7. Select **Verify & Save**.
 8. Under **Configure** in [**Manage Modules**](/app/modules), decide on **Public Front Page Ask City Hall** (off at first), the permit checks, and **Read Permit Attachments in AI Review** (off at first).
 
@@ -44,7 +44,7 @@ Disable the module, or select **Remove Keys**. Information already sent to the p
 
 - "AI API key is not configured": add the key on the **AI Assistant** tab.
 - "Daily AI spend limit reached" (the message shows the amount): wait until the next day or raise the cap.
-- Residents see "The assistant is not available right now" while staff can still use it: residents' half of the cap is spent, or many people are asking at once. Raise the cap if it happens often.
+- Residents see "The assistant is not available right now" while staff can still use it: residents' half of the cap is spent, the part for one internet address is spent, or many people are asking at once. Raise the cap if it happens often.
 - "Too many requests": one person asked more than 60 questions in five minutes. Wait a few minutes.
 
 ## Related

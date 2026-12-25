@@ -219,7 +219,7 @@ def _restore_table(
 
 
 def _restore_database(
-    manifest: dict, table_rows: dict[str, list[dict]], export_tables: list, has_users: bool
+    manifest: dict, tables: restore_checks.ArchivedTables, export_tables: list, has_users: bool
 ) -> None:
     """Replace the tables in one transaction, committed before any file is uploaded."""
     with pool.connection() as conn:
@@ -242,13 +242,14 @@ def _restore_database(
         # Some references name a table that is filled later, so they are checked at commit.
         conn.execute("SET CONSTRAINTS ALL DEFERRED")
         for tname, cols, jsonb_cols, has_serial in export_tables:
-            rows = table_rows.get(tname)
+            rows = tables.rows(tname)
             if not rows:
                 continue
             # A column added since the archive was made takes its default, except where a check must fill it.
             cols = [c for c in cols if c in _ALWAYS_WRITTEN or any(c in row for row in rows)]
             _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
-        made_with = restore_checks.versions_made_with(table_rows)
+            del rows  # before the next table is read
+        made_with = restore_checks.versions_made_with(tables)
         for migration in (*migrations.MIGRATIONS, *module_migrations()):
             if migration.repeat_on_restore and migration.version not in made_with:
                 migration.apply(conn)
@@ -282,15 +283,15 @@ def restore_archive(tmp_path: str, user: dict) -> dict:
         file_keys_to_restore, unpacked = restore_checks.verify_stored_files(zf, manifest, names, unpacked)
         has_users = ("data/users.json" in names) and (user["role"] == "admin")
         export_tables = get_export_tables()
-        table_rows = restore_checks.read_archived_tables(zf, manifest, names, export_tables, has_users, unpacked)
-        restore_checks.refuse_too_old(table_rows)
+        tables = restore_checks.check_archived_tables(zf, manifest, names, export_tables, has_users, unpacked)
+        restore_checks.refuse_too_old(tables)
         if has_users:
-            restore_checks.require_active_admin(table_rows.get("users", []))
+            restore_checks.require_active_admin(tables.rows("users"))
         # Commit Postgres restore before uploading files so table locks and pool connections
         # are not held across object-storage network I/O.
-        restore_checks.clear_broken_links(table_rows)
+        tables.clear_broken_links()
         try:
-            _restore_database(manifest, table_rows, export_tables, has_users)
+            _restore_database(manifest, tables, export_tables, has_users)
         except IntegrityError as exc:
             raise HTTPException(
                 status_code=400,
@@ -302,7 +303,7 @@ def restore_archive(tmp_path: str, user: dict) -> dict:
         "status": "restored",
         "restored_by": user["username"],
         "includes_users": has_users,
-        "row_counts": {k: len(v) for k, v in table_rows.items()},
+        "row_counts": tables.row_counts,
         "restored_files": restored_files,
         # What the archive says it was made without.
         "warnings": [str(w) for w in manifest.get("warnings") or []],

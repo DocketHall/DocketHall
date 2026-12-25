@@ -26,12 +26,13 @@ interface ChatLogProps {
   messages: ChatTurn[];
   busy: boolean;
   thinking: boolean;
+  outsideSites: string[];
   handleConfirm: Decide;
   handleCancel: Decide;
   onNavigate?: (route: string) => void;
 }
 
-export default function ChatLog({ listRef, chatEndRef, messages, busy, thinking, handleConfirm, handleCancel, onNavigate }: ChatLogProps) {
+export default function ChatLog({ listRef, chatEndRef, messages, busy, thinking, outsideSites, handleConfirm, handleCancel, onNavigate }: ChatLogProps) {
   return (
   <div
     ref={listRef}
@@ -53,6 +54,7 @@ export default function ChatLog({ listRef, chatEndRef, messages, busy, thinking,
             message={m}
             index={i}
             busy={busy}
+            outsideSites={outsideSites}
             handleConfirm={handleConfirm}
             handleCancel={handleCancel}
             onNavigate={onNavigate}

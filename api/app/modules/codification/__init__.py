@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Codification module definition."""
-from ...module_parts import AlertTopic, Alerts, BackupTable, EmbeddedFiles, Files, PublicCard, PublicSite, StoredFiles
+from ...module_parts import AlertTopic, Alerts, BackupTable, EmbeddedFiles, Files, PublicCard, PublicSite, SavedCopies, StoredFiles
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
@@ -77,6 +77,7 @@ MODULE = CivicModule(
     ],
     rate_limits=[
         ("GET", "/api/codification/public/full.pdf", 10, 60),
+        ("GET", "/api/codification/public", 60, 60),
         ("GET", "/api/codification/sections/*/pdf", 20, 60),
     ],
     public=PublicSite(cards=(PublicCard("codification", "/code"),), search=parts.search),
@@ -88,6 +89,7 @@ MODULE = CivicModule(
             StoredFiles("code_sections", "object_key", "City Code §{label} PDF", "COALESCE(NULLIF(section_number, ''), id::text)"),
         ),
         folders={"codification": "City Code"},
+        saved_copies=(SavedCopies(r"^codification/full_code/(\d+)_[a-f0-9]+\.pdf$", "code_chapters", "Full City Code PDF"),),
         embedded=EmbeddedFiles(find=parts.embedded_files, folders=(parts.IMAGE_FOLDER,)),
         pdfs=STORED_PDFS,
     ),

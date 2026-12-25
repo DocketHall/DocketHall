@@ -37,6 +37,8 @@ logger = logging.getLogger(__name__)
 
 # About 60 pages of text, or one photo. Starting a process takes about a second, so shorter ones stay here.
 LONG_HTML_CHARS = 250_000
+# Each part takes time to lay out however little it holds, so a table of empty cells is long too.
+MANY_HTML_TAGS = 6_000
 _MAX_HTML_BYTES = 200 * 1024 * 1024
 # Under the 300 seconds that nginx waits for an answer.
 _LONGEST_SECONDS = 240
@@ -77,9 +79,10 @@ def restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
 restricted_weasyprint_url_fetcher._fail_on_errors = False  # type: ignore[attr-defined]  # a WeasyPrint setting that a function object does not declare
 
 
-def minimal_env() -> dict[str, str]:
-    """For a separate process: only what finding Python's packages and the fonts needs, and no passwords."""
-    return {k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "LANG", "HOME", "XDG_CACHE_HOME") if k in os.environ}
+def minimal_env(*more: str) -> dict[str, str]:
+    """For a separate process: only what finding Python's packages and the fonts needs, and ``more``. No passwords."""
+    names = ("PATH", "LD_LIBRARY_PATH", "LANG", "HOME", "XDG_CACHE_HOME", *more)
+    return {k: os.environ[k] for k in names if k in os.environ}
 
 
 def _structure_objects(pdf) -> dict[int, dict]:
@@ -230,7 +233,7 @@ def _typeset(full_html: str) -> bytes:
 def typeset(full_html: str) -> bytes:
     """The document as PDF/UA. Raises ``RenderFailed`` when it is too large to make."""
     full_html = normalize_pdf_text(full_html)
-    if len(full_html) < LONG_HTML_CHARS:
+    if len(full_html) < LONG_HTML_CHARS and full_html.count("<") < MANY_HTML_TAGS:
         return _typeset(full_html)
     html = full_html.encode("utf-8", "replace")
     if len(html) > _MAX_HTML_BYTES:

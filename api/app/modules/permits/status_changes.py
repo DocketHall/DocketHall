@@ -166,7 +166,6 @@ def apply_permit_status_change(
             "closed_at = CASE WHEN %s THEN COALESCE(closed_at, now()) ELSE closed_at END, "
             "expires_at = COALESCE(%s::date, expires_at), "
             "review_notes = COALESCE(%s, review_notes), "
-            "parcel_verified_by = CASE WHEN %s AND parcel_verified_by = '' THEN %s ELSE parcel_verified_by END, "
             "reviewed_by = %s, updated_at = now() WHERE id = %s",
             (
                 new_status,
@@ -174,8 +173,6 @@ def apply_permit_status_change(
                 changed and new_status == "closed",
                 new_exp,
                 notes,
-                changed and new_status in ("approved", "issued"),
-                user["username"],
                 user["username"],
                 permit_id,
             ),

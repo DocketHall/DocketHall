@@ -36,14 +36,15 @@ from ...auth.sessions import current_user, require_permission
 from ...db import pool
 from ...pdf_accessibility.exemptions import moved_to_archive
 from ...registry import is_public_card_enabled, require_public_card_enabled
-from ...storage import StoredFileResponse, safe_inline_media_type
+from ...storage import StoredFile, StoredFileResponse, safe_inline_media_type
 from . import bulk_actions, bulk_import, bulk_workers, code_pdfs, pictures, queries, section_text, services, url_discovery
 from .models import ChapterIn, ChapterPatch, CodeOut, SectionIn, SectionPatch
+from .public_copy import public_code_json
 from .published import ancestors_published
 from .schema import _SAFE_FILENAME_RE
 from .services import add_chapter, add_section, edit_section
 from .tree import load_tree
-from ...pdf.file_names import named_for_title
+from ...pdf.file_names import named_for, named_for_title
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,8 @@ def _manages_code(request: Request) -> bool:
 # ------------------------------------------------------------------ public endpoints
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("codification"))], response_model=CodeOut, response_model_exclude_unset=True)
 def get_public_code(q: str = Query("", max_length=120)):
+    if not q.strip():
+        return Response(content=public_code_json(), media_type="application/json")
     with pool.connection() as conn:
         return {"chapters": load_tree(conn, published_only=True, q=q)}
 
@@ -65,15 +68,14 @@ def get_public_code(q: str = Query("", max_length=120)):
 @router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))])
 def get_full_code_pdf(download: bool = False):
     """Compile all published City Code chapters and hierarchical sections into a single PDF."""
-    pdf = code_pdfs.full_code_pdf()
-    return Response(
-        content=pdf,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": named_for_title(pdf, "Municipal_City_Code", "attachment" if download else "inline"),
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    title, pdf = code_pdfs.full_code_pdf()
+    headers = {
+        "Content-Disposition": named_for(title, "Municipal_City_Code", "attachment" if download else "inline"),
+        "X-Content-Type-Options": "nosniff",
+    }
+    if isinstance(pdf, StoredFile):
+        return StoredFileResponse(pdf, media_type="application/pdf", headers=headers)
+    return Response(content=pdf, media_type="application/pdf", headers=headers)
 
 
 @router.get("/sections/{section_id}/pdf")

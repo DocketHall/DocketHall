@@ -20,7 +20,7 @@ Each module must hold together whichever others are in the app, so a permission 
 """
 from collections.abc import Callable, Iterable, Iterator
 
-from .registry import MODULE_PRESETS, CivicModule
+from .registry import MODULE_PRESETS, SHARED_PERMISSIONS, CivicModule
 
 
 def check(modules: Iterable[CivicModule]) -> None:
@@ -45,6 +45,11 @@ def _presets(m: CivicModule) -> Iterator[str]:
             yield f"there is no preset {name!r}"
         if chosen.keys() != switches:
             yield f"the preset {name!r} must set each of its switches, and no others: {_listed(chosen.keys() ^ switches)}"
+
+
+def _shared_permissions(m: CivicModule) -> Iterator[str]:
+    if taken := {p["key"] for p in m.permissions} & {p["key"] for p in SHARED_PERMISSIONS}:
+        yield f"these permissions belong to no single module: {_listed(taken)}"
 
 
 def _switches(m: CivicModule) -> Iterator[str]:
@@ -95,7 +100,7 @@ def _tables(m: CivicModule) -> Iterator[str]:
         yield f"these tables are not in its backup_tables: {_listed(unknown)}"
 
 
-_WITHIN_ONE = (_presets, _switches, _alert_groups, _sections, _bill_kinds, _tables)
+_WITHIN_ONE = (_presets, _shared_permissions, _switches, _alert_groups, _sections, _bill_kinds, _tables)
 
 # What shared code looks up by name among all the modules, so that only the first or the last would be found.
 _NAMES: dict[str, Callable[[CivicModule], Iterable[str]]] = {
@@ -132,7 +137,7 @@ def _supplied_twice(modules: list[CivicModule]) -> Iterator[str]:
 def unknown_permissions(modules: Iterable[CivicModule]) -> list[str]:
     """Permissions that something asks for and no module has, so that only administrators could use it."""
     modules = list(modules)
-    known = {"settings.manage", *(p["key"] for m in modules for p in m.permissions)}
+    known = {*(p["key"] for p in SHARED_PERMISSIONS), *(p["key"] for m in modules for p in m.permissions)}
     return [f"{m.id}: {name}" for m in modules for name in sorted(_permissions_named(m) - known)]
 
 

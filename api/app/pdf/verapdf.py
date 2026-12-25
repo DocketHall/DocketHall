@@ -25,13 +25,16 @@ import subprocess
 import tempfile
 from typing import Any
 
+from ..child_process import run_limited
 from ..env import settings as env_settings
+from .typesetting import minimal_env
 
 logger = logging.getLogger(__name__)
 
 _MAX_VERAPDF_BYTES = 50 * 1024 * 1024
 _MAX_ISSUES = 50
 _VERAPDF_TIMEOUT_SECONDS = 30
+_MAX_REPORT_BYTES = 20 * 1024 * 1024
 
 
 def find_verapdf_binary() -> str | None:
@@ -128,14 +131,13 @@ def validate_pdf_with_verapdf(pdf_bytes: bytes, *, flavour: str = "ua1") -> dict
             tf.write(pdf_bytes)
             tmp_path = tf.name
         safe_flavour = flavour if flavour in ("ua1", "ua2") else "ua1"
-        proc = subprocess.run(  # noqa: S603 - the configured veraPDF program on our temporary file; no shell
+        proc = run_limited(
             [binary, "--flavour", safe_flavour, "--format", "json", tmp_path],
-            capture_output=True,
-            text=True,
-            timeout=_VERAPDF_TIMEOUT_SECONDS,
-            check=False,
+            seconds=_VERAPDF_TIMEOUT_SECONDS,
+            most_bytes=_MAX_REPORT_BYTES,
+            env=minimal_env("JAVA_HOME", "JAVA_OPTS"),
         )
-        return parse_verapdf_json(proc.stdout)
+        return parse_verapdf_json(proc.stdout.decode("utf-8", "replace"))
     except subprocess.TimeoutExpired:
         logger.warning("veraPDF validation timed out after %ss", _VERAPDF_TIMEOUT_SECONDS)
         return {

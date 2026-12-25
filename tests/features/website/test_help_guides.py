@@ -128,6 +128,24 @@ def test_feedback_is_counted_without_saying_who_sent_it(anon_client, admin_clien
     ]
 
 
+def test_only_the_most_common_searches_without_an_answer_are_kept(anon_client, admin_client, monkeypatch):
+    from app import docs
+
+    monkeypatch.setattr(docs, "_MAX_SEARCHES_KEPT", 3)
+
+    def search(phrase):
+        ok = anon_client.post("/api/docs/feedback", json={"kind": "no_results", "subject": phrase})
+        assert ok.status_code == 204
+
+    assert anon_client.post("/api/docs/feedback", json={"kind": "helpful", "subject": "apply-for-a-permit"}).status_code == 204
+    for phrase in ("dog license", "dog license", "oldest", "newer"):
+        search(phrase)
+    listed = lambda: {f["subject"] for f in admin_client.get("/api/docs/feedback").json()}  # noqa: E731
+    assert listed() == {"apply-for-a-permit", "dog license", "oldest", "newer"}
+    search("newest")
+    assert listed() == {"apply-for-a-permit", "dog license", "newer", "newest"}
+
+
 def test_help_guides_have_a_ceiling_that_still_lets_staff_shorten_one(admin_client, monkeypatch):
     from app import docs
 

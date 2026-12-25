@@ -44,6 +44,8 @@ You cannot cancel a registration online. Contact City Hall.
 - "Registration deadline has passed": contact City Hall.
 - No confirmation email: contact City Hall before the hold ends.
 - "Many registrations from your internet connection are waiting to be confirmed": open the links in your email, sign in with a confirmed address, or contact City Hall.
+- "Enter an email address, or contact city hall to register": the city must confirm everyone who gives only a phone number, and many are waiting. Give an email address, or contact City Hall.
+- "Many places in this program were taken from your internet connection": sign in with a confirmed address, or contact City Hall.
 
 ## Related
 

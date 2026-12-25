@@ -38,15 +38,24 @@ def test_the_amounts_on_a_bill_are_what_was_billed_owed_and_billed_before_the_la
     assert _bill_amounts_cents(bill_row(amount_paid_cents=10000)) == {10000, 9000}
 
 
-def test_an_account_opens_with_the_amount_of_one_of_its_three_newest_bills_only(admin_client, anon_client):
-    for amount in ("11.00", "22.00", "33.00", "44.00"):
-        make_bill(admin_client, bill_type="utility", account_number="W-77", amount_due=amount, payer_name="")
+def test_an_account_opens_with_the_customer_of_its_three_newest_bills_but_not_with_an_amount(admin_client, anon_client):
+    for name, address in (("Ann Early", "8 Oak St"), ("Pat Doe", "9 Oak St"), ("Pat Doe", "9 Oak St"), ("Lee Roe", "9 Oak St")):
+        bill = make_bill(
+            admin_client, bill_type="utility", account_number="W-77", amount_due="22.00", payer_name=name, service_address=address
+        )
 
-    def found(amount):
-        return ok(anon_client.get("/api/payments/bills/public-lookup", params={"q": "W-77", "verify": amount}))
+    def found(detail):
+        return len(ok(anon_client.get("/api/payments/bills/public-lookup", params={"q": "W-77", "verify": detail})))
 
-    assert found("11.00") == []
-    assert len(found("22.00")) == 4
+    # Many accounts are billed the same amount, and an earlier customer may not see the bills of the next one.
+    assert [found(detail) for detail in ("22.00", "early", "8", " ")] == [0, 0, 0, 0]
+    assert [found(detail) for detail in ("Doe", "9", bill["reference_number"])] == [4, 4, 4]
+
+
+def test_a_complaint_number_does_not_open_its_citation_with_a_name_or_street_number(admin_client, anon_client):
+    make_bill(admin_client, reference_number="CIT-5", account_number="CMP-77", payer_name="Pat Doe", service_address="9 Oak St")
+    for detail in ("Doe", "9"):
+        assert ok(anon_client.get("/api/payments/bills/public-lookup", params={"q": "CMP-77", "verify": detail})) == []
 
 
 def statement(**meta):

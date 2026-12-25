@@ -27,7 +27,7 @@ from .... import mail
 from ....db import pool
 from ....field_errors import field_error
 from ....mail import send_notification_email
-from ....public_limits import enforce_visitor_limit
+from ....public_limits import enforce_visitor_limit, may_add_when_full
 from ....rate_limit import check_public_confirm_email_rate_limit
 from ....rows import Conn, Row
 from ....tenancy import get_current_tenant_slug
@@ -115,11 +115,12 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         user_key, email_key = _check_sender(conn, form, name, email, user)
         refuse_oversized(body.responses)
         responses = known_answers(questions, body.responses)
-        if queries.count_unarchived_submissions(conn, form_id) >= _MAX_SUBMISSIONS_PER_FORM:
-            raise HTTPException(status_code=429, detail="Submission limit reached for this form")
         require_answers(questions, responses)
         require_date_order(questions, responses)
         enforce_visitor_limit(request, f"form_answers:{form_id}", _MAX_ANSWERS_PER_VISITOR_AN_HOUR, 3600)
+        is_full = queries.count_unarchived_submissions(conn, form_id) >= _MAX_SUBMISSIONS_PER_FORM
+        if is_full and not may_add_when_full(request, f"form_answers:{form_id}"):
+            raise HTTPException(status_code=429, detail="Submission limit reached for this form")
         saved = queries.insert_submission(conn, {
             "form_id": form_id,
             "submitter_name": name,

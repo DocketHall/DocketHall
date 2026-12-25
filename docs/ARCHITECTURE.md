@@ -132,6 +132,7 @@ Some areas of that shared code are split by job; import each name from the modul
 - Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`modules/permits/sold_permits.py`).
 - A file somebody else may later open: `document_privacy.without_private_details` removes the place of a photo and the author of a document, or refuses the file and says what to send instead.
+- A program that reads a file somebody sent is started with `child_process.run_limited`: it is stopped when it takes too long or answers with too much, and it is the first to go when memory runs out.
 - PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; both folders open a stored or uploaded PDF only in a separate process with time and memory limits (`separate_process.py` starts `document_worker.py`, or `pdf_accessibility/repair_worker.py`); `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `Files.pdfs`.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations/` is the provider settings screens.
 

@@ -136,6 +136,20 @@ def test_the_public_needs_a_second_detail_to_start_a_checkout(admin_client, anon
     assert pay(anon_client, bill, verify="ACCT-9")[0] == 200
 
 
+def test_a_wrong_number_is_answered_and_counted_like_a_wrong_detail(admin_client, anon_client, pay):
+    bills = [make_bill(admin_client, bill_type=kind) for kind in ("utility", "license")]
+    wrong_detail = pay(anon_client, bills[0], verify="nobody")
+    assert wrong_detail[0] == 404
+    # Neither the type of a bill nor whether there is one shows without its number.
+    for bill in (*bills, {"id": 999999, "reference_number": ""}):
+        assert pay(anon_client, bill, reference_number="NONE", verify="Payer") == wrong_detail
+        assert pay(anon_client, bill, reference_number="", verify="Payer") == wrong_detail
+    for n in range(11):  # with the four above, 15 wrong tries
+        assert pay(anon_client, bills[0], reference_number=f"NONE-{n}", verify="Payer") == wrong_detail
+    assert pay(anon_client, bills[0], verify="Payer")[0] == 429
+    assert pay(anon_client, bills[1])[0] == 429
+
+
 def test_a_settled_bill_is_not_described_without_the_second_detail(admin_client, anon_client, pay):
     from tests.support.payments import sql
 

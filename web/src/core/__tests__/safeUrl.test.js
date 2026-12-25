@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { isExternalHttpUrl, safeAppRedirectPath, safeHttpUrl } from '../safeUrl.js';
+import { isExternalHttpUrl, safeAppRedirectPath, safeHttpUrl, sameSiteImageSrc } from '../safeUrl.js';
 import { buildPermitPaymentUrl } from '../paymentUrl.js';
+
+describe('sameSiteImageSrc', () => {
+  it.each([
+    '/api/branding/logo?v=2', '/api/branding/hero', '/api/gallery/public/photos/42/image', '/api/blog/public/posts/7/image',
+    '/api/blog/public/categories/7/image', '/api/codification/images/5/abc123def456.png',
+  ])('allows the picture at %s', (src) => {
+    expect(sameSiteImageSrc(src)).toBe(src);
+    expect(sameSiteImageSrc(` ${window.location.origin}${src}`)).toBe(src);
+  });
+
+  it.each([
+    '', null, '/', '/logo.png', '/api/me', '/api/auth/logout', '/app/../api/me', '/api/branding/logo/../../me', '/api/branding/logo/x',
+    '/api/gallery/photos/42/image', '/x/api/branding/logo', '//example.com/api/branding/logo', 'https://example.com/api/branding/logo',
+    '/api/branding/logo?x=%5c', 'javascript:alert(1)', 'data:image/png;base64,AAAA',
+  ])('refuses %s', (src) => expect(sameSiteImageSrc(src)).toBeNull());
+});
 
 describe('safeHttpUrl', () => {
   it('allows http, https, and safe root-relative paths', () => {

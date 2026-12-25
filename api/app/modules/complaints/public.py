@@ -27,6 +27,7 @@ from ...auth.roles import has_permission
 from ...auth.sessions import current_user, require_permission
 from ...db import pool
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...public_limits import enforce_visitor_limit
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from . import listings, settings, work_orders
 from .answers import (
@@ -44,6 +45,9 @@ from .schema import load_complaint_settings
 from .work_orders import add_work_order, edit_work_order
 
 router = APIRouter()
+
+# Of each kind, from one internet address in a day, which a library or city hall may share.
+_MAX_FILINGS_PER_VISITOR = 50
 
 
 @router.get("/settings", response_model=ComplaintSettingsOut, response_model_exclude_unset=True)
@@ -69,6 +73,7 @@ def update_complaint_settings(
 @router.post("/public", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=FiledComplaintOut, response_model_exclude_unset=True)
 def file_public_complaint(body: ComplaintCreateIn, request: Request):
     """Public / anonymous complaint filing endpoint (no fee, confidential complainant protection)."""
+    enforce_visitor_limit(request, "complaints_filed", _MAX_FILINGS_PER_VISITOR, 86400)
     user = current_user(request)
     return create_complaint_row(body, user, allow_staff_channel=False, request=request)
 
@@ -82,6 +87,8 @@ def file_complaint(
     """Authenticated complaint filing (resident/applicant or staff logging an oral complaint)."""
     # audit-exempt: logged in complaint_activity_log via create_complaint_row
     is_staff = has_permission(user, "complaints.manage")
+    if not is_staff:
+        enforce_visitor_limit(request, "complaints_filed", _MAX_FILINGS_PER_VISITOR, 86400)
     return create_complaint_row(body, user, allow_staff_channel=is_staff, request=request)
 
 
@@ -141,6 +148,7 @@ def get_complaint_staff(complaint_id: int, user: dict = Depends(require_permissi
 
 @router.post("/work-orders/public", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=WorkOrderOut, response_model_exclude_unset=True)
 def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
+    enforce_visitor_limit(request, "service_requests_filed", _MAX_FILINGS_PER_VISITOR, 86400)
     return work_orders.add_public_request(body, request)
 
 

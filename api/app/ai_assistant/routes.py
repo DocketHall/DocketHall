@@ -19,13 +19,15 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
+from ..auth.config import is_demo_mode
 from ..auth.sessions import require_recent_reauth
+from ..rate_limit import client_rate_key, get_client_ip
 from ..registry import is_feature_enabled, is_module_enabled
 from .access import require_ai_module_enabled, require_ai_user
 from .catalog import PUBLIC_USER
 from .confirmations import run_confirmed_actions
 from .models import AiCommandIn, AiConfirmIn, PublicAiStatusOut
-from .providers import load_gemini_settings
+from .providers import load_external_search_urls, load_gemini_settings
 from .question_limit import check_public_ai_rate_limit, check_staff_question_limit
 from .streaming import stream_answer
 
@@ -39,9 +41,10 @@ _REAUTH_ADMIN_TOOLS = frozenset({"update_user_role", "toggle_module"})
 def get_public_ai_status():
     enabled = is_module_enabled("ai_assistant") and is_feature_enabled("ai_assistant", "public_front_page")
     if not enabled:
-        return {"enabled": False, "configured": False}
+        return {"enabled": False, "configured": False, "external_search_urls": []}
     key, _, _, _ = load_gemini_settings()
-    return {"enabled": True, "configured": bool(key)}
+    # An answer may link to these websites and to no others.
+    return {"enabled": True, "configured": bool(key), "external_search_urls": [] if is_demo_mode() else load_external_search_urls()}
 
 
 @router.post("/public/command/stream")
@@ -51,7 +54,7 @@ async def stream_public_ai_command(body: AiCommandIn, request: Request):
     check_public_ai_rate_limit(request)
     history = [{"role": h.role, "text": h.text} for h in body.history]
     ctx = body.page_context.model_dump() if body.page_context else None
-    return stream_answer(body.prompt.strip(), history, PUBLIC_USER, ctx, public_mode=True)
+    return stream_answer(body.prompt.strip(), history, PUBLIC_USER, ctx, public_mode=True, address=client_rate_key(get_client_ip(request)))
 
 
 @router.post("/command/stream")

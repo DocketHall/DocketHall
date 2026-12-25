@@ -19,7 +19,8 @@ import json
 import pytest
 
 from tests.support.outbox import mail_settings
-from tests.support.payments import ok, uid
+from tests.support.payments import ok, sql, uid
+from tests.support.website import from_address, limit_visitors
 
 
 @pytest.fixture()
@@ -58,3 +59,73 @@ def test_an_anonymous_complaint_is_not_confirmed(anon_client, sent):
     ok(anon_client.post("/api/complaints/public", json={
         "conduct_description": "Noise", "complainant_email": email, "is_anonymous": True}))
     assert sent(email) == []
+
+
+def send_filing(client, kind):
+    if kind == "complaints_submitted":
+        return client.post("/api/complaints/public", json={"conduct_description": "Tall grass"}).status_code
+    if kind == "complaints_work_order":
+        return client.post("/api/complaints/work-orders/public", json={"description": "Pothole", "location": "12 Elm St"}).status_code
+    return client.post("/api/records/requests/public", json={"subject": "Budget"}).status_code
+
+
+FILINGS = {
+    "complaints_submitted": ("complaints", "app.modules.complaints.filing"),
+    "complaints_work_order": ("public_works_orders", "app.modules.complaints.work_orders"),
+    "records_foia": ("public_records_requests", "app.mail"),
+}
+
+
+@pytest.mark.parametrize("kind", FILINGS)
+def test_a_flood_of_filings_is_kept_but_does_not_flood_the_staff_with_email(admin_client, anon_client, monkeypatch, kind):
+    table, module = FILINGS[kind]
+    told = []
+    monkeypatch.setattr(f"{module}.send_notification_email", lambda event, *a, **kw: told.append(event))
+    monkeypatch.setattr("app.public_limits._STAFF_MAILS_PER_KIND", 7)
+    limit_visitors(monkeypatch)
+    before = sql(f"SELECT count(*) FROM {table}")[0]
+    counts = []
+    for address, times in (("198.51.100.7", 6), ("198.51.100.8", 1), ("198.51.100.9", 1), ("198.51.100.10", 1)):
+        from_address(monkeypatch, address)
+        for _ in range(times):
+            assert send_filing(anon_client, kind) in (200, 201)
+        counts.append(len(told))
+    assert counts == [5, 6, 7, 7]
+    assert set(told) == {kind}
+    assert sql(f"SELECT count(*) FROM {table}")[0] == before + 9
+
+
+@pytest.mark.parametrize(("kind", "limit"), [
+    ("complaints_submitted", "app.modules.complaints.public._MAX_FILINGS_PER_VISITOR"),
+    ("complaints_work_order", "app.modules.complaints.public._MAX_FILINGS_PER_VISITOR"),
+    ("records_foia", "app.modules.records.request_routes._MAX_REQUESTS_PER_VISITOR"),
+])
+def test_one_internet_address_files_only_so_much_in_a_day(admin_client, anon_client, monkeypatch, kind, limit):
+    monkeypatch.setattr(limit, 2)
+    limit_visitors(monkeypatch)
+    from_address(monkeypatch, "198.51.100.7")
+    codes = [send_filing(anon_client, kind) for _ in range(3)]
+    assert 429 not in codes[:2] and codes[2] == 429
+    from_address(monkeypatch, "198.51.100.8")
+    assert send_filing(anon_client, kind) in (200, 201)
+
+
+def test_a_signed_in_resident_has_the_same_daily_share_and_staff_have_none(admin_client, applicant_client, monkeypatch):
+    monkeypatch.setattr("app.modules.complaints.public._MAX_FILINGS_PER_VISITOR", 2)
+    limit_visitors(monkeypatch)
+
+    def file(client):
+        return client.post("/api/complaints", json={"conduct_description": "Tall grass"}).status_code
+
+    assert [file(admin_client) for _ in range(3)] == [200] * 3
+    assert [file(applicant_client) for _ in range(3)] == [200, 200, 429]
+    assert file(admin_client) == 200
+
+
+def test_staff_are_told_of_every_complaint_that_staff_enter(admin_client, monkeypatch):
+    told = []
+    monkeypatch.setattr("app.modules.complaints.filing.send_notification_email", lambda event, *a, **kw: told.append(event))
+    limit_visitors(monkeypatch)
+    for _ in range(6):
+        ok(admin_client.post("/api/complaints", json={"conduct_description": "Tall grass"}))
+    assert len(told) == 6

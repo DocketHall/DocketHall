@@ -70,7 +70,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
       <BackupTabs tab={tab} setTab={setTab} tabs={tabs} isManagedLocked={isManagedLocked} />
       <div {...tabPanelAttrs('backup', tab)}>
 
-      {tab === 'onboarding' && <OnboardingTab checklist={checklist} />}
+      {tab === 'onboarding' && <OnboardingTab checklist={checklist} isAdmin={isAdmin} />}
 
       {tab === 'manual' && (
         <ManualTab

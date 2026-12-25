@@ -385,6 +385,7 @@ class RateLimitsTests(unittest.TestCase):
         from app.rate_limit import match_rate_limit_rule
 
         cases = [
+            ("GET", "/api/codification/public"),
             ("GET", "/api/codification/public/full.pdf"),
             ("GET", "/api/payments/public/bills/UTL-2026-0001/receipt.pdf"),
             ("GET", "/api/calendar/programs/registrations/public-lookup"),

@@ -36,6 +36,7 @@ from .bill_kinds import find_bill_kind
 from .bill_queries import (
     bill_by_reference, insert_numbered_bill, open_utility_cents, upsert_open_bill, utility_accounts_billed,
 )
+from .bill_access import refuse_new_bills_while_off
 from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, read_bill_amount, require_bill_type_permission
 from .schema import normalize_date
 
@@ -83,6 +84,7 @@ def _permitted_bill_type(row: dict, user: dict) -> str:
     kind = find_bill_kind(bill_type)
     if kind and kind.import_feature and not is_feature_enabled(kind.module, kind.import_feature):
         raise HTTPException(status_code=404, detail=f"{kind.label} CSV import is turned off")
+    refuse_new_bills_while_off(bill_type)
     return bill_type
 
 

@@ -35,6 +35,7 @@ Staff with permission to manage documents. Records requests must be turned on.
 - They are emailed when the status changes to ready, fulfilled or denied, if they gave an address and email is set up.
 - Uploading a file to a new or in-review request sets it to **Ready for Pickup** and sends that email straight away.
 - The file can be downloaded by anyone who has the request number while the status is ready or fulfilled.
+- Staff chosen for the notice are emailed about at most 20 new requests an hour, and 5 from one internet connection. Every request is saved and listed here.
 - A new request gets a due date counted in calendar days. An administrator sets the number under [**SLA & Escalations**](/app/sla-rules).
 
 ## How to undo it

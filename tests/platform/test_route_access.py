@@ -130,10 +130,10 @@ def test_a_route_needs_its_permission(admitted, section):
         assert admitted(staff(*permissions, role="read_only"), section) == _listed(section), permissions
 
 
-def test_sample_data_needs_the_settings_permission(api_app, anon_client):
+def test_sample_data_needs_an_administrator(api_app, anon_client):
     fill, = [op for op in operations(api_app, "POST") if op.name == FILLS_THE_SITE]
-    assert WHO[FILLS_THE_SITE] == "any of: settings.manage"
-    for client in (anon_client, staff(*_all_permissions() - {"settings.manage"}, role="read_only")):
+    assert WHO[FILLS_THE_SITE] == "administrators"
+    for client in (anon_client, staff(*_all_permissions(), role="admin_staff")):
         assert _refused(fill.send(client))
 
 

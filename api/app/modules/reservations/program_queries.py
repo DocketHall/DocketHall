@@ -180,8 +180,26 @@ def count_for_contact(conn: Conn, program_id: int, email: str, phone: str) -> in
 def count_unconfirmed_from_client(conn: Conn, program_id: int, client_key: str) -> int:
     return returned_row(conn.execute(
         "SELECT COUNT(*) AS n FROM program_registrations WHERE program_id = %s AND client_key = %s "
-        "AND status IN ('confirmed', 'waitlisted') AND confirmed_at IS NULL AND LOWER(payment_status) <> 'paid'",
+        "AND status IN ('confirmed', 'waitlisted') AND NOT contact_verified AND confirmed_at IS NULL AND LOWER(payment_status) <> 'paid'",
         (program_id, client_key),
+    ))["n"]
+
+
+def count_from_client(conn: Conn, program_id: int, client_key: str) -> int:
+    """Places and turns on the waitlist, confirmed or not."""
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM program_registrations WHERE program_id = %s AND client_key = %s "
+        "AND status IN ('confirmed', 'waitlisted')",
+        (program_id, client_key),
+    ))["n"]
+
+
+def count_with_phone_only(conn: Conn, program_id: int) -> int:
+    """Those the public made without an email address, which neither staff nor a payment has confirmed."""
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM program_registrations WHERE program_id = %s AND contact_email = '' AND client_key <> '' "
+        "AND status IN ('confirmed', 'waitlisted') AND confirmed_at IS NULL AND LOWER(payment_status) <> 'paid'",
+        (program_id,),
     ))["n"]
 
 
@@ -226,7 +244,7 @@ def confirm_by_token(conn: Conn, program_id: int, token_hash: str, *, days_to_pa
     With nothing to pay it no longer expires. With a fee, the first use of the link starts the time to pay.
     """
     return conn.execute(
-        "UPDATE program_registrations r SET contact_verified = TRUE, client_key = '', confirm_expires_at = NULL, "
+        "UPDATE program_registrations r SET contact_verified = TRUE, confirm_expires_at = NULL, "
         "confirmed_at = CASE WHEN r.payment_status = 'unpaid' THEN r.confirmed_at ELSE COALESCE(r.confirmed_at, now()) END, "
         "hold_expires_at = CASE WHEN r.payment_status <> 'unpaid' OR r.status = 'waitlisted' THEN NULL "
         "  WHEN r.confirm_expires_at IS NULL THEN r.hold_expires_at ELSE now() + make_interval(days => %s) END, "

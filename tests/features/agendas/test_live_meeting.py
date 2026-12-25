@@ -59,6 +59,7 @@ def test_public_speaker_signup_enforces_per_agenda_cap(admin_client, anon_client
     assert pub.status_code == 200, pub.text
 
     monkeypatch.setattr(live_meeting, "MAX_PUBLIC_SPEAKERS_PER_AGENDA", 2)
+    monkeypatch.setattr(live_meeting, "MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL", 2)
     for name in ("Pat Doe", "Sam Roe"):
         r = anon_client.post(
             f"/api/agendas/public/{agenda_id}/speakers",

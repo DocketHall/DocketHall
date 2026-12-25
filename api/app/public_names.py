@@ -30,13 +30,15 @@ _HONORIFICS = {"mr", "mrs", "ms", "miss", "mx", "dr"}
 _OFFICIAL_WORDS = {
     "admin", "administrator", "alderman", "alderperson", "alderwoman", "city", "council", "councillor",
     "councilman", "councilmember", "councilor", "councilperson", "councilwoman", "department", "dept",
-    "dockethall", "government", "moderator", "municipal", "official", "staff",
+    "dockethall", "enforcement", "fire", "government", "moderator", "municipal", "office", "official", "police", "staff",
 }
 # Titles that are also surnames, so they only count at the start of a name or after a comma or dash.
 _LEADING_TITLES = {
     "attorney", "chief", "clerk", "commissioner", "deputy", "hon", "honorable", "judge", "manager", "mayor",
     "sheriff", "treasurer", "vice",
 }
+# Words that may stand before such a title, as in "The Mayor" or "Acting Clerk".
+_BEFORE_TITLES = {"acting", "assistant", "interim", "our", "the", "your"}
 
 
 def public_author_name(name: str | None) -> str:
@@ -67,12 +69,19 @@ def _name_key(text: str) -> tuple[str, ...]:
     return tuple(sorted(t for t in _tokens(text) if t not in _HONORIFICS))
 
 
+def _without_titles(text: str) -> tuple[str, ...]:
+    """The key of the name inside "Jane Smith Mayor". Empty when only one name is left: "John Judge" is not "john"."""
+    key = tuple(t for t in _name_key(text) if t not in _LEADING_TITLES)
+    return key if len(key) > 1 else ()
+
+
 def _claims_office(name: str) -> bool:
-    if set(_tokens(name)) & _OFFICIAL_WORDS:
+    words = set(_tokens(name))
+    if words & _OFFICIAL_WORDS or {"public", "works"} <= words:
         return True
     for part in re.split(r"[,/|:()\-–—]", name):
-        words = [t for t in _tokens(part) if t not in _HONORIFICS]
-        if words and words[0] in _LEADING_TITLES:
+        first = next((t for t in _tokens(part) if t not in _HONORIFICS and t not in _BEFORE_TITLES), "")
+        if first in _LEADING_TITLES:
             return True
     return False
 
@@ -101,7 +110,8 @@ def _belongs_to_official(conn: Conn, name: str, user_id: int | None) -> bool:
     for module in get_all_registered_modules():
         if module.public.official_names:
             names.extend(module.public.official_names(conn))
-    return any(_name_key(n) == key for n in names)
+    keys = {key, _without_titles(name)} - {()}
+    return any(_name_key(n) in keys for n in names)
 
 
 def _default_display_name(conn: Conn, user: dict, user_id: int | None, is_staff: bool) -> str:

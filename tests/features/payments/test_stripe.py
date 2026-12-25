@@ -369,7 +369,7 @@ def test_checkout_requires_auth_for_non_public_bill_types(admin_client, anon_cli
 
     res = anon_client.post(
         "/api/payments/checkout",
-        json={"item_type": "bill", "item_id": bill_id},
+        json={"item_type": "bill", "item_id": bill_id, "reference_number": ref},
     )
     assert res.status_code == 401
 

@@ -225,10 +225,10 @@ def delete_case(complaint_id: int, user: dict) -> str:
         if number is None:
             raise HTTPException(status_code=404, detail="Complaint not found")
         files = queries.lock_files(conn, complaint_id)
-        if any(f["is_confidential"] for f in files) and not has_permission(user, "complaints.view_private"):
+        if any(f["is_confidential"] or f["pending_review"] for f in files) and not has_permission(user, "complaints.view_private"):
             raise HTTPException(
                 status_code=403,
-                detail="This complaint has confidential attachments. Ask someone who may view confidential complainant data to delete it.",
+                detail="This complaint has confidential attachments, or some nobody has reviewed. Ask someone who may view confidential complainant data to delete it.",
             )
         queries.delete_case(conn, complaint_id)
     remove_storage_objects([f["object_key"] for f in files])

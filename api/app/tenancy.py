@@ -303,6 +303,12 @@ class TenantUpdateIn(BaseModel):
     status: str | None = Field(default=None, max_length=32)
 
 
+def _record_in_city(slug: str, action: str, summary: str) -> None:
+    """Record a change to a city in its own audit log. These routes run as the first city, whose staff would read it."""
+    with tenant_context(slug, schema_for_slug(slug)):
+        record_audit("platform_admin", action, "tenant", slug, summary)
+
+
 @router.get("")
 def list_tenants():
     with raw_connection() as conn:
@@ -381,7 +387,7 @@ def create_tenant(body: TenantCreateIn):
             (slug,),
         )
 
-    record_audit("platform_admin", "tenant.create", "tenant", slug, f"Created tenant {slug} (domain={domain or 'none'})")
+    _record_in_city(slug, "tenant.create", f"Created tenant {slug} (domain={domain or 'none'})")
     return {
         "slug": slug,
         "schema_name": schema,
@@ -418,13 +424,7 @@ def update_tenant(slug: str, body: TenantUpdateIn):
             )
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Custom domain '{new_dom}' is already assigned to another tenant") from None
-    record_audit(
-        "platform_admin",
-        "tenant.update",
-        "tenant",
-        clean_slug,
-        f"Updated tenant {clean_slug} (status={new_status}, domain={new_dom or 'none'})",
-    )
+    _record_in_city(clean_slug, "tenant.update", f"Updated tenant {clean_slug} (status={new_status}, domain={new_dom or 'none'})")
     return {
         "slug": clean_slug,
         "display_name": new_name,

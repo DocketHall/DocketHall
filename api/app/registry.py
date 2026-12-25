@@ -398,12 +398,16 @@ def require_feature_enabled(module_id: str, feature_key: str):
     return _dep
 
 
+# Permissions that belong to no module. A module may not declare one of these names (module_checks.py).
+SHARED_PERMISSIONS = (
+    {"key": "settings.manage", "label": "Manage City Branding, Help Guides, Deadline Alerts & PDF Accessibility"},
+    {"key": "billing.manage", "label": "Manage All Bills, Payments, Late Fees & Utility Accounts"},
+    {"key": "residents.verify", "label": "Verify Residents' Addresses"},
+)
+
+
 def all_permissions_catalog() -> list[dict]:
-    perms: list[dict] = [
-        {"module": "core", "module_name": "Core & Settings", "key": "settings.manage", "label": "Manage City Branding, Help Guides, Deadline Alerts & PDF Accessibility"},
-        {"module": "core", "module_name": "Core & Settings", "key": "billing.manage", "label": "Manage All Bills, Payments, Late Fees & Utility Accounts"},
-        {"module": "core", "module_name": "Core & Settings", "key": "residents.verify", "label": "Verify Residents' Addresses"},
-    ]
+    perms: list[dict] = [{"module": "core", "module_name": "Core & Settings", **p} for p in SHARED_PERMISSIONS]
     for mod in get_enabled_modules():
         for p in mod.permissions:
             perms.append({"module": mod.id, "module_name": mod.name, **p})

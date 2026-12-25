@@ -41,7 +41,7 @@ def batch_fetch_docs(
     own_uploader: str = ""
 ) -> dict[int, list[dict]]:
     """Case documents. Resident uploads awaiting review are left out unless asked for:
-    only case staff and the filer may see those."""
+    only the filer and staff who may see who complained get those."""
     if not complaint_ids:
         return {}
     out: dict[int, list[dict]] = {}
@@ -69,10 +69,10 @@ def fetch_docs(
 
 
 def restricted_doc_counts(conn: Conn, complaint_ids: list[int], can_view_private: bool) -> dict[int, int]:
-    """Confidential files hidden from this viewer, so staff know evidence exists."""
+    """Confidential and unreviewed files hidden from this viewer, so staff know evidence exists."""
     if can_view_private or not complaint_ids:
         return {}
-    return queries.count_confidential_documents(conn, complaint_ids)
+    return queries.count_restricted_documents(conn, complaint_ids)
 
 
 # ------------------------------------------------------------------ history
@@ -339,7 +339,7 @@ def load_staff_case(conn: Conn, complaint_id: int, can_view_private: bool, row: 
     username = row["complainant_username"] or ""
     out = serialize_private(
         row,
-        docs=fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=True),
+        docs=fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=can_view_private),
         activity=fetch_activity(
             conn, complaint_id, include_internal=True, include_complainant_private=can_view_private, complainant_username=username
         ),
