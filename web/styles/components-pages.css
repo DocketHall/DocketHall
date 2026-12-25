@@ -124,7 +124,8 @@ input[type="file"], input[type="range"], input[type="color"] { min-height: 24px;
 .ai-launcher { box-shadow: 0 0 0 2px #fff, 0 8px 24px rgba(15, 41, 66, .28); }
 .ai-launcher:focus-visible { box-shadow: 0 0 0 4px #0f172a; }
 /* Tab strips scroll, which clips anything drawn outside a tab: ring the inside instead. */
-.tabs button:focus-visible, .tabs .btn:focus-visible { outline: 2px solid #0f172a; outline-offset: -2px; box-shadow: inset 0 0 0 4px #fff !important; }
+/* Shadows, because browsers do not always draw an outline here. Forced colours drop shadows and show the outline. */
+.tabs button:focus-visible, .tabs .btn:focus-visible { outline: 2px solid transparent; outline-offset: -4px; box-shadow: inset 0 0 0 2px #0f172a, inset 0 0 0 4px #fff !important; }
 /* Date and time fields move focus between inner parts, so ring the whole field. */
 input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="datetime-local"]:focus-within, input[type="month"]:focus-within {
   outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px #0f172a;
