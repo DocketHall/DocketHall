@@ -21,8 +21,6 @@ import LiveMeetingTab from '../LiveMeetingTab.jsx';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, UpdateAgenda } from '../types.js';
 
-// AgendaMinutesTab is still JavaScript, where the default of `me` makes null look like its only value.
-
 interface MeetingStageProps {
   me?: UserPayload | null;
   agenda: Agenda;
@@ -68,7 +66,7 @@ export default function MeetingStage({ me = null, agenda, setAgenda, loadAll, on
           onSwitchTab={(t) => setTab(t)}
         />
       ) : (
-        <AgendaMinutesTab me={me as null | undefined} agenda={agenda} onAgendaUpdated={setAgenda} onReload={loadAll} onNavigate={onNavigate} />
+        <AgendaMinutesTab me={me} agenda={agenda} onAgendaUpdated={setAgenda} onReload={loadAll} onNavigate={onNavigate} />
       )}
     </>
   );

@@ -19,8 +19,16 @@ import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import type { FormEvent } from 'react';
+import type { Agenda, UpdateAgenda } from '../types.js';
 
-export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialog }) {
+interface AddItemCardProps {
+  agenda: Agenda;
+  onAgendaUpdated: UpdateAgenda;
+  onOpenImportDialog: () => void;
+}
+
+export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialog }: AddItemCardProps) {
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [section, setSection] = useState('');
@@ -28,10 +36,10 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
   const [motion, setMotion] = useState('');
   const [fiscal, setFiscal] = useState('');
   const [revision, setRevision] = useState('');
-  const [formErr, setFormErr] = useState(null);
+  const [formErr, setFormErr] = useState<unknown>(null);
   const [adding, setAdding] = useState(false);
 
-  const handleAddItem = async (e) => {
+  const handleAddItem = async (e: FormEvent) => {
     e.preventDefault();
     if (adding) return;
     setFormErr(null);

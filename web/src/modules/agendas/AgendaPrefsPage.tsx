@@ -32,6 +32,7 @@ import MeetingTemplatesCard from './prefs/MeetingTemplatesCard.jsx';
 import SectionsEditor from './prefs/SectionsEditor.jsx';
 import usePrefsForm from './prefs/usePrefsForm.js';
 import PrefsTabs from './prefs/PrefsTabs.jsx';
+import type { MeetingTemplate } from './types.js';
 
 const AGENDA_PREF_TABS = ['cover', 'structure', 'templates', 'notifications'];
 
@@ -58,16 +59,17 @@ const AGENDA_NOTIFICATION_EVENTS = [
   },
 ];
 
-export default function AgendaPrefsPage({ initialTab = '' }) {
+export default function AgendaPrefsPage({ initialTab = '' }: { initialTab?: string }) {
   const proposalsOn = useFeature('agendas', 'council_submissions');
   const [tab, setTab] = useUrlTab('preferences-agenda', AGENDA_PREF_TABS, 'cover', initialTab);
   const prefs = usePrefsForm();
   const { msg, loaded, loadErr, saving, loadPrefs, handleSave } = prefs;
-  const [templates, setTemplates] = useState([]);
+  const [templates, setTemplates] = useState<MeetingTemplate[]>([]);
   const [tplLoading, setTplLoading] = useState(true);
   const [tplErr, setTplErr] = useState('');
 
-  usePageTitle({ cover: 'Cover Sheet & Timing', structure: 'Bodies, Sections & Categories', templates: 'Meeting Templates', notifications: 'Email Notifications' }[tab]);
+  const titles: Record<string, string> = { cover: 'Cover Sheet & Timing', structure: 'Bodies, Sections & Categories', templates: 'Meeting Templates', notifications: 'Email Notifications' };
+  usePageTitle(titles[tab]);
 
   const loadTemplates = useCallback(async () => {
     setTplLoading(true);
@@ -76,7 +78,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
       const list = await api('/api/agendas/templates');
       setTemplates(Array.isArray(list) ? list : []);
     } catch (e) {
-      setTplErr(e.message || 'Templates could not be loaded.');
+      // What a failed request throws is an Error.
+      setTplErr((e as Error).message || 'Templates could not be loaded.');
     } finally {
       setTplLoading(false);
     }
