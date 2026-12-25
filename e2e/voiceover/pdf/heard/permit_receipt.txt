@@ -1,0 +1,553 @@
+##### Preview
+=== full read-through ===
+[open] Preview permit underscore receipt.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Payment Receipt
+[prev] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[prev] City of Oakridge
+--- from the top ---
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Payment Receipt
+[next] Permit Number:
+[next] PRM-2026-0001
+[next] · Printed: December 25, 2026
+[next] Permit Details table No selection.
+[in] In Permit Details table No selection.column 1 of 2Applicant
+[next] column 2 of 2Alex Applicant
+[next] column 1 of 2Property Address
+[next] column 2 of 285487 Pay St
+[next] column 1 of 2Permit Type slash Use
+[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[next] column 1 of 2Overall Payment Status
+[next] column 2 of 2Paid
+[next] Paid column 2, row 4
+[out] Out of Permit Details table
+[next] heading level 2 Itemized Fee & Escrow Ledger
+[next] table No selection.
+[in] In table No selection. Date column 1, row 1
+[next] Type column 2, row 1
+[next] Description column 3, row 1
+[next] Method slash Ref column 4, row 1
+[next] Amount column 5, row 1
+[next] DateDecember 25, 2026
+[next] TypeFee
+[next] DescriptionAssessed permit fee
+[next] Method / RefNone
+[next] Amount$100.00
+[next] DateDecember 25, 2026
+[next] TypePayment
+[next] DescriptionCheck
+[next] Method / RefNone
+[next] Amount$100.00
+[next] $100.00 column 5, row 3
+[out] Out of table
+[next] heading level 2 Summary
+[next] table No selection.
+[in] In table No selection.column 1 of 2Total Fees Assessed
+[next] column 2 of 2$100.00
+[next] column 1 of 2Waivers slash Credits
+[next] column 2 of 2$0.00
+[next] column 1 of 2Payments Received
+[next] column 2 of 2$100.00
+[next] column 1 of 2Balance Due
+[next] column 2 of 2$0.00
+[next] column 1 of 2Escrow Still Due
+[next] column 2 of 2$0.00
+[next] column 1 of 2Escrow Deposited
+[next] column 2 of 2$0.00
+[next] column 1 of 2Escrow Refunded slash Released
+[next] column 2 of 2$0.00
+[next] column 1 of 2Current Escrow Held
+[next] column 2 of 2$0.00
+[next] $0.00 column 2, row 8
+[out] Out of table
+[next] table No selection.
+=== title: window chooser ===
+[open] Preview permit underscore receipt.pdf – 1 page window document group has keyboard focus
+[windows] permit underscore receipt.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview permit underscore receipt.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Payment Receipt
+[rotor] Heading menu / On item 1: Payment Receipt
+[adown] 2: Itemized Fee & Escrow Ledger
+[adown] 2: Summary
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: Payment Receipt
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Payment Receipt
+=== table moves ===
+[open] Preview permit underscore receipt.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Permit Details table
+[in] In Permit Details table No selection.column 1 of 2Applicant
+[down] Property Address column 1, row 2
+[down] Permit Type slash Use column 1, row 3
+[down] Overall Payment Status column 1, row 4
+[next] column 2 of 2Paid
+[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
+[moveUp] Property Address85487 Pay St
+[moveUp] ApplicantAlex Applicant
+[moveUp] Alex Applicant column 2, row 1
+[next] column 1 of 2Property Address
+[down] Permit Type slash Use column 1, row 3
+[down] Overall Payment Status column 1, row 4
+[prev] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[prev] column 1 of 2Permit Type slash Use
+[prev] column 2 of 285487 Pay St
+[moveUp] ApplicantAlex Applicant
+[moveUp] Alex Applicant column 2, row 1
+[out] Out of Permit Details table
+--- table 2 ---
+[t] table No selection.
+[in] In table No selection. Date column 1, row 1
+[down] December 25, 2026
+[next] TypePayment
+[moveUp] Fee
+[moveUp] Type
+[moveUp] Type column 2, row 1
+[next] Description column 3, row 1
+[down] Assessed permit fee
+[down] Check
+[down] Check column 3, row 3
+[prev] TypePayment
+[prev] DateDecember 25, 2026
+[prev] Amount$100.00
+[moveUp] Amount
+[moveUp] Amount column 5, row 1
+[out] Out of table
+--- table 3 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Safari
+=== full read-through ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing City of Oakridge
+[in] In Page 1 containing City of Oakridge 11 items City of Oakridge
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Payment Receipt
+[next] Permit Number:
+[next] PRM-2026-0001
+[next] · Printed: December 25, 2026
+[next] Permit Details table No selection.
+[in] In Permit Details table No selection.column 1 of 2Applicant
+[next] column 2 of 2Alex Applicant
+[next] column 1 of 2Property Address
+[next] column 2 of 285487 Pay St
+[next] column 1 of 2Permit Type slash Use
+[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[next] column 1 of 2Overall Payment Status
+[next] column 2 of 2Paid
+[next] Paid column 2, row 4
+[out] Out of Permit Details table
+[next] heading level 2 Itemized Fee & Escrow Ledger
+[next] table No selection.
+[in] In table No selection. Date column 1, row 1
+[next] Type column 2, row 1
+[next] Description column 3, row 1
+[next] Method slash Ref column 4, row 1
+[next] Amount column 5, row 1
+[next] DateDecember 25, 2026
+[next] TypeFee
+[next] DescriptionAssessed permit fee
+[next] Method / RefNone
+[next] Amount$100.00
+[next] DateDecember 25, 2026
+[next] TypePayment
+[next] DescriptionCheck
+[next] Method / RefNone
+[next] Amount$100.00
+[next] $100.00 column 5, row 3
+[out] Out of table
+[next] heading level 2 Summary
+[next] table No selection.
+[in] In table No selection.column 1 of 2Total Fees Assessed
+[next] column 2 of 2$100.00
+[next] column 1 of 2Waivers slash Credits
+[next] column 2 of 2$0.00
+[next] column 1 of 2Payments Received
+[next] column 2 of 2$100.00
+[next] column 1 of 2Balance Due
+[next] column 2 of 2$0.00
+[next] column 1 of 2Escrow Still Due
+[next] column 2 of 2$0.00
+[next] column 1 of 2Escrow Deposited
+[next] column 2 of 2$0.00
+[next] column 1 of 2Escrow Refunded slash Released
+[next] column 2 of 2$0.00
+[next] column 1 of 2Current Escrow Held
+[next] column 2 of 2$0.00
+[next] $0.00 column 2, row 8
+[out] Out of table
+[next] table No selection.
+[out] Out of Page 1 containing City of Oakridge
+[next] Page 1 containing City of Oakridge
+=== title: window chooser ===
+[open] Safari Untitled window image
+[windows] permit underscore receipt.pdf window 1 window 1 system dialog / web content
+=== rotor lists ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing City of Oakridge
+[in] In Page 1 containing City of Oakridge 11 items City of Oakridge
+[h] heading level 1 Payment Receipt
+[rotor] Window Spots menu
+(rotor menus offered: Window Spots menu)
+[esc] Closing Window Spots menu / heading level 1 Payment Receipt
+--- Item Chooser, typed: heading ---
+[chooser] Item Chooser menu
+[type] Payment Receipt heading level 1 / Payment Receipt heading level 1 / Payment Receipt heading level 1 / Payment Receipt heading level 1 / Payment Receipt heading level 1 / Payment Receipt heading level 1 / Payment Receipt heading level 1
+[adown] Itemized Fee & Escrow Ledger heading level 2
+[adown] Summary heading level 2
+[esc] Closing Item Chooser menu / heading level 1 Payment Receipt
+--- Item Chooser, typed: link ---
+[chooser] Item Chooser menu
+[type] Payment Receipt heading level 1 / Applicant cell (1 of 2) / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 Payment Receipt
+--- Item Chooser, typed: table ---
+[chooser] Item Chooser menu
+[type] City of Oakridge / table / table / table / table
+[adown] table
+[esc] Closing Item Chooser menu / heading level 1 Payment Receipt
+--- Item Chooser, typed: image ---
+[chooser] Item Chooser menu
+[type] City of Oakridge / image / image / image / image
+[adown] image
+[esc] Closing Item Chooser menu / heading level 1 Payment Receipt
+(next heading, next link and next picture: not pressed)
+=== table moves ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing City of Oakridge
+[in] In Page 1 containing City of Oakridge 11 items City of Oakridge
+--- table 1 ---
+[t] Permit Details table
+[in] In Permit Details table No selection.column 1 of 2Applicant
+[down] Property Address column 1, row 2
+[down] Permit Type slash Use column 1, row 3
+[down] Overall Payment Status column 1, row 4
+[next] column 2 of 2Paid
+[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
+[moveUp] Property Address85487 Pay St
+[moveUp] ApplicantAlex Applicant
+[moveUp] Alex Applicant column 2, row 1
+[next] column 1 of 2Property Address
+[down] Permit Type slash Use column 1, row 3
+[down] Overall Payment Status column 1, row 4
+[prev] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[prev] column 1 of 2Permit Type slash Use
+[prev] column 2 of 285487 Pay St
+[moveUp] ApplicantAlex Applicant
+[moveUp] Alex Applicant column 2, row 1
+[out] Out of Permit Details table
+--- table 2 ---
+[t] table
+[in] In table No selection. Date column 1, row 1
+[down] December 25, 2026
+[next] TypePayment
+[moveUp] Fee
+[moveUp] Type
+[moveUp] Type column 2, row 1
+[next] Description column 3, row 1
+[down] Assessed permit fee
+[down] Check
+[down] Check column 3, row 3
+[prev] TypePayment
+[prev] DateDecember 25, 2026
+[prev] Amount$100.00
+[moveUp] Amount
+[moveUp] Amount column 5, row 1
+[out] Out of table
+--- table 3 ---
+[t] table
+[in] In table No selection.column 1 of 2Total Fees Assessed
+[down] Waivers slash Credits column 1, row 2
+[down] Payments Received column 1, row 3
+[down] Balance Due column 1, row 4
+[down] Escrow Still Due column 1, row 5
+[down] Escrow Deposited column 1, row 6
+[down] Escrow Refunded slash Released column 1, row 7
+[down] Current Escrow Held column 1, row 8
+[next] column 2 of 2$0.00
+[moveUp] Escrow Refunded / Released$0.00
+[moveUp] Escrow Deposited$0.00
+[moveUp] Escrow Still Due$0.00
+[moveUp] Balance Due$0.00
+[moveUp] Payments Received$100.00
+[moveUp] Waivers / Credits$0.00
+[moveUp] Total Fees Assessed$100.00
+[moveUp] $100.00 column 2, row 1
+[next] column 1 of 2Waivers slash Credits
+[down] Payments Received column 1, row 3
+[down] Balance Due column 1, row 4
+[down] Escrow Still Due column 1, row 5
+[down] Escrow Deposited column 1, row 6
+[down] Escrow Refunded slash Released column 1, row 7
+[down] Current Escrow Held column 1, row 8
+[prev] column 2 of 2$0.00
+[prev] column 1 of 2Escrow Refunded slash Released
+[prev] column 2 of 2$0.00
+[moveUp] Escrow Still Due$0.00
+[moveUp] Balance Due$0.00
+[moveUp] Payments Received$100.00
+[moveUp] Waivers / Credits$0.00
+[moveUp] Total Fees Assessed$100.00
+[moveUp] $100.00 column 2, row 1
+[out] Out of table
+--- table 4 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Chrome
+=== full read-through ===
+[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus
+[h] heading level 2 City of Oakridge
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+--- from the top ---
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 2 City of Oakridge
+[next] heading level 3 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Payment Receipt
+[next] Permit Number: PRM-2026-0001 · Printed: December 25, 2026 Permit Details
+[next] table 2 columns, 4 rows
+[next] Applicant column 1 of 2
+[next] Alex Applicant column 2 of 2
+[next] row 2 of 4 Property Address column 1 of 2
+[next] 85487 Pay St column 2 of 2
+[next] row 3 of 4 Permit Type slash Use column 1 of 2
+[next] Type A2AE55C8 — Use A2AE55C8 column 2 of 2
+[next] row 4 of 4 Overall Payment Status column 1 of 2
+[next] Paid column 2 of 2
+[next] end of table
+[next] heading level 2 Itemized Fee & Escrow Ledger
+[next] table 5 columns, 3 rows
+[next] Date column 1 of 5
+[next] Type column 2 of 5
+[next] Description column 3 of 5
+[next] Method slash Ref column 4 of 5
+[next] Amount column 5 of 5
+[next] row 2 of 3 December 25, 2026 column 1 of 5
+[next] Fee column 2 of 5
+[next] Assessed permit fee column 3 of 5
+[next] None column 4 of 5
+[next] $100.00 column 5 of 5
+[next] row 3 of 3 December 25, 2026 column 1 of 5
+[next] Payment column 2 of 5
+[next] Check column 3 of 5
+[next] None column 4 of 5
+[next] $100.00 column 5 of 5
+[next] end of table
+[next] heading level 2 Summary
+[next] table 2 columns, 8 rows
+[next] Total Fees Assessed column 1 of 2
+[next] $100.00 column 2 of 2
+[next] row 2 of 8 Waivers slash Credits column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 3 of 8 Payments Received column 1 of 2
+[next] $100.00 column 2 of 2
+[next] row 4 of 8 Balance Due column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 5 of 8 Escrow Still Due column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 6 of 8 Escrow Deposited column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 7 of 8 Escrow Refunded slash Released column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 8 of 8 Current Escrow Held column 1 of 2
+[next] $0.00 column 2 of 2
+[next] end of table
+[next] Page 1 of 1
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== title: window chooser ===
+[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] Payment Receipt — PRM-2026-0001 - Google Chrome for Testing window 1 window 1 system dialog
+=== rotor lists ===
+[open] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 2 City of Oakridge
+[rotor] Headings menu / On item 3: 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[adown] 1: Payment Receipt
+[adown] 2: Itemized Fee & Escrow Ledger
+[adown] 2: Summary
+[aright] Form Controls menu / No items in Form Controls menu
+[aright] Tables menu / On item 2 columns, 4 rows
+[adown] 5 columns, 3 rows
+[adown] 2 columns, 8 rows
+[aright] Landmarks menu
+[adown] banner
+[adown] Page 1 region
+[aright] Frames menu
+[aright] Window Spots menu
+[aright] Headings menu / On item 3: 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+(rotor menus offered: Headings menu, Form Controls menu, Tables menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Headings menu / heading level 2 City of Oakridge
+=== end ===
+
+##### Chrome, table moves
+=== table moves ===
+[wait] Google Chrome for Testing permit underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus
+[h] heading level 2 City of Oakridge
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 2 City of Oakridge
+[next] heading level 3 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Payment Receipt
+[next] Permit Number: PRM-2026-0001 · Printed: December 25, 2026 Permit Details
+[next] table 2 columns, 4 rows
+--- table 1 ---
+[in] In table column 1 of 2Applicant row 1 of 4 column 1 of 2
+[down] row 2 of 4 Property Address
+[down] row 3 of 4 Permit Type slash Use
+[down] row 4 of 4 Overall Payment Status
+[down] row 1 of 4 Alex Applicant
+[down] row 2 of 4 85487 Pay St
+[down] row 3 of 4 Type A2AE55C8 — Use A2AE55C8
+[down] row 4 of 4 Paid
+[down] end of table
+[prev] row 4 of 4 Paid column 2 of 2
+[prev] Overall Payment Status column 1 of 2
+[prev] row 3 of 4 Type A2AE55C8 — Use A2AE55C8 column 2 of 2
+[moveUp] row 2 of 4 85487 Pay St
+[moveUp] row 1 of 4 Alex Applicant
+[moveUp] row 4 of 4 Overall Payment Status
+[moveUp] row 3 of 4 Permit Type slash Use
+[moveUp] row 2 of 4 Property Address
+[moveUp] row 1 of 4 Applicant
+[moveUp] table 2 columns, 4 rows
+[next] Applicant column 1 of 2
+[next] Alex Applicant column 2 of 2
+[next] row 2 of 4 Property Address column 1 of 2
+[next] 85487 Pay St column 2 of 2
+[next] row 3 of 4 Permit Type slash Use column 1 of 2
+[next] Type A2AE55C8 — Use A2AE55C8 column 2 of 2
+[next] row 4 of 4 Overall Payment Status column 1 of 2
+[next] Paid column 2 of 2
+[next] end of table
+[next] heading level 2 Itemized Fee & Escrow Ledger
+[next] table 5 columns, 3 rows
+--- table 2 ---
+[in] In table column 1 of 5Date row 1 of 3 column 1 of 5
+[down] row 2 of 3 December 25, 2026
+[down] row 3 of 3 December 25, 2026
+[down] row 1 of 3 Type
+[down] row 2 of 3 Fee
+[down] row 3 of 3 Payment
+[down] row 1 of 3 Description
+[down] row 2 of 3 Assessed permit fee
+[down] row 3 of 3 Check
+[down] row 1 of 3 Method slash Ref
+[down] row 2 of 3 None
+[down] row 3 of 3 None
+[down] row 1 of 3 Amount
+[down] row 2 of 3 $100.00
+[down] row 3 of 3 $100.00
+[down] end of table
+[prev] row 3 of 3 $100.00 column 5 of 5
+[prev] None column 4 of 5
+[prev] Check column 3 of 5
+[moveUp] row 2 of 3 Assessed permit fee
+[moveUp] row 1 of 3 Description
+[moveUp] row 3 of 3 Payment
+[moveUp] row 2 of 3 Fee
+[moveUp] row 1 of 3 Type
+[moveUp] row 3 of 3 December 25, 2026
+[moveUp] row 2 of 3 December 25, 2026
+[moveUp] row 1 of 3 Date
+[moveUp] table 5 columns, 3 rows
+[next] Date column 1 of 5
+[next] Type column 2 of 5
+[next] Description column 3 of 5
+[next] Method slash Ref column 4 of 5
+[next] Amount column 5 of 5
+[next] row 2 of 3 December 25, 2026 column 1 of 5
+[next] Fee column 2 of 5
+[next] Assessed permit fee column 3 of 5
+[next] None column 4 of 5
+[next] $100.00 column 5 of 5
+[next] row 3 of 3 December 25, 2026 column 1 of 5
+[next] Payment column 2 of 5
+[next] Check column 3 of 5
+[next] None column 4 of 5
+[next] $100.00 column 5 of 5
+[next] end of table
+[next] heading level 2 Summary
+[next] table 2 columns, 8 rows
+--- table 3 ---
+[in] In table column 1 of 2Total Fees Assessed row 1 of 8 column 1 of 2
+[down] row 2 of 8 Waivers slash Credits
+[down] row 3 of 8 Payments Received
+[down] row 4 of 8 Balance Due
+[down] row 5 of 8 Escrow Still Due
+[down] row 6 of 8 Escrow Deposited
+[down] row 7 of 8 Escrow Refunded slash Released
+[down] row 8 of 8 Current Escrow Held
+[down] row 1 of 8 $100.00
+[down] row 2 of 8 $0.00
+[down] row 3 of 8 $100.00
+[down] row 4 of 8 $0.00
+[down] row 5 of 8 $0.00
+[down] row 6 of 8 $0.00
+[down] row 7 of 8 $0.00
+[down] row 8 of 8 $0.00
+[down] end of table
+[prev] row 8 of 8 $0.00 column 2 of 2
+[prev] Current Escrow Held column 1 of 2
+[prev] row 7 of 8 $0.00 column 2 of 2
+[moveUp] row 6 of 8 $0.00
+[moveUp] row 5 of 8 $0.00
+[moveUp] row 4 of 8 $0.00
+[moveUp] row 3 of 8 $100.00
+[moveUp] row 2 of 8 $0.00
+[moveUp] row 1 of 8 $100.00
+[moveUp] row 8 of 8 Current Escrow Held
+[moveUp] row 7 of 8 Escrow Refunded slash Released
+[moveUp] row 6 of 8 Escrow Deposited
+[moveUp] row 5 of 8 Escrow Still Due
+[moveUp] row 4 of 8 Balance Due
+[moveUp] row 3 of 8 Payments Received
+[moveUp] row 2 of 8 Waivers slash Credits
+[moveUp] row 1 of 8 Total Fees Assessed
+[moveUp] table 2 columns, 8 rows
+[next] Total Fees Assessed column 1 of 2
+[next] $100.00 column 2 of 2
+[next] row 2 of 8 Waivers slash Credits column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 3 of 8 Payments Received column 1 of 2
+[next] $100.00 column 2 of 2
+[next] row 4 of 8 Balance Due column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 5 of 8 Escrow Still Due column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 6 of 8 Escrow Deposited column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 7 of 8 Escrow Refunded slash Released column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 8 of 8 Current Escrow Held column 1 of 2
+[next] $0.00 column 2 of 2
+[next] end of table
+[next] Page 1 of 1
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== end ===

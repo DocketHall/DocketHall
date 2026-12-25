@@ -1,0 +1,135 @@
+##### Preview
+=== full read-through ===
+[open] Preview resolution.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+[prev] CITY OF OAKRIDGE
+--- from the top ---
+[next] heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+[next] Meeting Date: 2027-03-01
+[next] WHEREAS the city plows its streets;
+[next] NOW, THEREFORE, the contract is approved.
+[next] Mayor
+[next] Attest: City Clerk
+=== title: window chooser ===
+[open] Preview resolution.pdf – 1 page window document group has keyboard focus
+[windows] resolution.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview resolution.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+[rotor] Heading menu
+[adown] 1: RESOLUTION NO. 2027-01 Snow removal contract
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / No items in Table menu
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+=== table moves ===
+[open] Preview resolution.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===
+
+##### Safari
+=== full read-through ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing CITY OF OAKRIDGE
+[in] In Page 1 containing CITY OF OAKRIDGE 7 items CITY OF OAKRIDGE
+[next] heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+[next] Meeting Date: 2027-03-01
+[next] WHEREAS the city plows its streets;
+[next] NOW, THEREFORE, the contract is approved.
+[next] Mayor
+[next] Attest: City Clerk
+[out] Out of Page 1 containing CITY OF OAKRIDGE
+[next] Page 1 containing CITY OF OAKRIDGE
+=== title: window chooser ===
+[open] Safari Untitled window image / web content
+[windows] resolution.pdf window 1 window 1 system dialog
+=== rotor lists ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing CITY OF OAKRIDGE
+[in] In Page 1 containing CITY OF OAKRIDGE 7 items CITY OF OAKRIDGE
+[h] heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+[rotor] Window Spots menu
+(rotor menus offered: Window Spots menu)
+[esc] Closing Window Spots menu / heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+--- Item Chooser, typed: heading ---
+[chooser] Item Chooser menu
+[type] RESOLUTION NO. 2027-01 Snow removal contract heading level 1 / RESOLUTION NO. 2027-01 Snow removal contract heading level 1 / RESOLUTION NO. 2027-01 Snow removal contract heading level 1 / RESOLUTION NO. 2027-01 Snow removal contract heading level 1 / RESOLUTION NO. 2027-01 Snow removal contract heading level 1 / RESOLUTION NO. 2027-01 Snow removal contract heading level 1 / RESOLUTION NO. 2027-01 Snow removal contract heading level 1
+[adown] RESOLUTION NO. 2027-01 Snow removal contract heading level 1
+[esc] Closing Item Chooser menu / heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+--- Item Chooser, typed: link ---
+[chooser] Item Chooser menu
+[type] RESOLUTION NO. 2027-01 Snow removal contract heading level 1 / Add page to Reading List button / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+--- Item Chooser, typed: table ---
+[chooser] Item Chooser menu
+[type] CITY OF OAKRIDGE / Tab Group picker menu button / Tab Group picker menu button / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+--- Item Chooser, typed: image ---
+[chooser] Item Chooser menu
+[type] CITY OF OAKRIDGE / image / image / image / image
+[adown] image
+[esc] Closing Item Chooser menu / heading level 1 RESOLUTION NO. 2027-01 Snow removal contract
+(next heading, next link and next picture: not pressed)
+=== table moves ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing CITY OF OAKRIDGE
+[in] In Page 1 containing CITY OF OAKRIDGE 7 items CITY OF OAKRIDGE
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===
+
+##### Chrome
+=== full read-through ===
+[open] Google Chrome for Testing resolution.pdf - Google Chrome for Testing window web content has keyboard focus
+[h] heading level 5 CITY OF OAKRIDGE
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+--- from the top ---
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 5 CITY OF OAKRIDGE
+[next] heading level 2 RESOLUTION NO. 2027-01
+[next] heading level 3 Snow removal contract
+[next] heading level 5 Meeting Date: 2027-03-01
+[next] WHEREAS the city plows its streets; NOW, THEREFORE, the contract is approved.
+[next] heading level 5 Mayor Attest: City Clerk
+[next] Page 1 of 1
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== title: window chooser ===
+[open] Google Chrome for Testing resolution.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] RESOLUTION NO. 2027-01 — Snow removal contract - Google Chrome for Testing window 1 window 1 system dialog
+=== rotor lists ===
+[open] Google Chrome for Testing resolution.pdf - Google Chrome for Testing window web content has keyboard focus
+[h] heading level 5 CITY OF OAKRIDGE
+[rotor] Headings menu / On item 2: RESOLUTION NO. 2027-01
+[adown] 3: Snow removal contract
+[adown] 5: Meeting Date: 2027-03-01
+[adown] 5: Mayor Attest: City Clerk
+[aright] Form Controls menu / No items in Form Controls menu
+[aright] Landmarks menu
+[adown] banner
+[adown] Page 1 region
+[aright] Frames menu
+[aright] Window Spots menu
+[aright] Headings menu / On item 2: RESOLUTION NO. 2027-01
+(rotor menus offered: Headings menu, Form Controls menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Headings menu / heading level 5 CITY OF OAKRIDGE
+=== end ===

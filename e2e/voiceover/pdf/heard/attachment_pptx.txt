@@ -1,0 +1,35 @@
+##### Preview
+=== full read-through ===
+[open] Preview attachment underscore pptx.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.3 Drainage slides
+[prev] heading level 1 1.3 Drainage slides
+--- from the top ---
+[next] Presentation: slides.pptx
+[next] heading level 2 Slide 1: Drainage project
+[next] content list 1 item
+[next] bullet Replace the culvert group (1 of 1)
+[next] end of content list
+[next] Photo of the flooded culvert on Oak Road image
+=== title: window chooser ===
+[open] Preview attachment underscore pptx.pdf – 1 page window document group has keyboard focus
+[windows] attachment underscore pptx.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview attachment underscore pptx.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.3 Drainage slides
+[rotor] Heading menu / On item 1: 1.3 Drainage slides
+[adown] 2: Slide 1: Drainage project
+[aright] Link menu / No items in Link menu
+[aright] Image menu / On item Photo of the flooded culvert on Oak Road
+[adown] Photo of the flooded culvert on Oak Road
+[aright] Table menu / No items in Table menu
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: 1.3 Drainage slides
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 1.3 Drainage slides
+=== table moves ===
+[open] Preview attachment underscore pptx.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===

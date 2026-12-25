@@ -1,0 +1,29 @@
+##### Preview
+=== full read-through ===
+[open] Preview attachment underscore text.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.6 Note
+[prev] heading level 1 1.6 Note
+--- from the top ---
+[next] A short note.
+=== title: window chooser ===
+[open] Preview attachment underscore text.pdf – 1 page window document group has keyboard focus
+[windows] attachment underscore text.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview attachment underscore text.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.6 Note
+[rotor] Heading menu
+[adown] 1: 1.6 Note
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / No items in Table menu
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 1.6 Note
+=== table moves ===
+[open] Preview attachment underscore text.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===
