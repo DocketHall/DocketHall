@@ -16,7 +16,7 @@ from typing import Any
 import pdf_a11y_results as results
 import pdf_judge
 
-WAYS = {"judge": pdf_judge.CRITERIA, "voiceover": ("1.3.1", "1.3.2", "4.1.2")}
+WAYS = {"judge": pdf_judge.CRITERIA, "voiceover": ("1.3.1", "1.3.2", "4.1.2"), "reflow_judge": ("1.4.10",)}
 
 
 def load_answers() -> dict[str, Any]:
@@ -120,6 +120,18 @@ def bundle_heard(samples: pathlib.Path, recording: pathlib.Path, out: pathlib.Pa
     print(f"Kept {len(used)} of them: only those with a sample to judge")
 
 
+def bundle_reflow(work: pathlib.Path, out: pathlib.Path, names: list[str]) -> None:
+    """Like the folders pdf_layout.py check makes, with only the samples in `names`. `work` holds what it and run.mjs wrote."""
+    import pdf_layout
+
+    with tempfile.TemporaryDirectory() as made:
+        for name in names:
+            shutil.copy(work / "samples" / name, made)
+        batches = (len(names) + 13) // 14
+        pdf_layout.bundle(pathlib.Path(made), work / "seen", work / "planted", work / "planted-seen", out, batches)
+    print(f"Wrote {batches} batch folders and key.json to {out}")
+
+
 def score(bundle: pathlib.Path, samples: pathlib.Path, way: str, judge: str, day: str, macos: str) -> int:
     key = json.loads((bundle / "key.json").read_text(encoding="utf-8"))
     said = {path.parent.name: json.loads(path.read_text(encoding="utf-8")) for path in bundle.glob("batch*/answers.json")}
@@ -150,7 +162,7 @@ def score(bundle: pathlib.Path, samples: pathlib.Path, way: str, judge: str, day
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("needed", "pick", "to-record", "bundle-heard", "score"))
+    parser.add_argument("command", choices=("needed", "pick", "to-record", "bundle-heard", "bundle-reflow", "score"))
     parser.add_argument("samples", type=pathlib.Path)
     parser.add_argument("--way", choices=tuple(WAYS), required=True)
     parser.add_argument("--out", type=pathlib.Path)
@@ -175,6 +187,8 @@ def main() -> int:
             shutil.copy(args.samples / name, args.out)
     elif args.command == "to-record":
         to_record(args.samples, args.recording, args.out, names, marks)
+    elif args.command == "bundle-reflow":
+        bundle_reflow(args.samples.parent, args.out, names)
     else:
         bundle_heard(args.samples, args.recording, args.out, names, marks)
     return 0
