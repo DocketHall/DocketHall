@@ -265,10 +265,14 @@ def _scan_storage(grace_hours: int) -> tuple[dict, list[dict]]:
 
 def retry_failed_removals() -> None:
     """Try again to delete the files that could not be deleted when their records were."""
+    try:
+        with pool.connection() as conn:
+            keys = removals.due(conn, 200)
+    except UndefinedTable:  # a city that is not set up yet
+        return
+    if not keys:
+        return
     with pool.connection() as conn:
-        keys = removals.due(conn, 200)
-        if not keys:
-            return
         refs, _ = _collect_referenced_keys(conn)
         # Such as after a restore, which may bring back a record and its file.
         used = [

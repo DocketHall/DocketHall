@@ -105,7 +105,7 @@ def _search_path(conn):
 
 
 def test_a_connection_is_handed_back_without_the_citys_schema(city):
-    from app.db import pool
+    from app.db import FailedTransactionError, pool
 
     with pool.connection() as conn:
         assert _search_path(conn) == city[1]
@@ -114,7 +114,7 @@ def test_a_connection_is_handed_back_without_the_citys_schema(city):
     conn.commit()
     assert sql("SELECT count(*) FROM blog_categories WHERE slug = 'parks'")[0] == 1
 
-    with pool.connection() as conn:
+    with pytest.raises(FailedTransactionError), pool.connection() as conn:
         conn.execute("INSERT INTO blog_categories (slug, name) VALUES ('lost', 'Lost')")
         with pytest.raises(psycopg.Error):
             conn.execute("SELECT 1/0")

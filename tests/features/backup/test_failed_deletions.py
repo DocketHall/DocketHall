@@ -106,7 +106,7 @@ def test_a_file_that_a_record_names_again_is_kept(admin_client):
 
 def test_a_web_version_does_not_keep_a_removed_file(admin_client):
     key = store(f"notices/{uid()}.pdf", b"%PDF-1.4")
-    sql("INSERT INTO accessible_html_companions (source_type, source_id, source_object_key) VALUES ('notice', 1, %s)", key)
+    sql("INSERT INTO accessible_html_companions (source_type, source_id, source_object_key, html_content) VALUES ('notice', 1, %s, '')", key)
     sql("INSERT INTO storage_removals (object_key) VALUES (%s)", key)
     try_again()
     assert not is_stored(key) and waiting(admin_client) == []
