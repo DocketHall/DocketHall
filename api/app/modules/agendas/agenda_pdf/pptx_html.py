@@ -21,7 +21,7 @@ from defusedxml import ElementTree as ET
 
 from ....pdf.lists import NestedLists
 from ....pdf.ua import is_placeholder_alt
-from .chart_numbers import ChartTable, chart_title, chart_tables
+from .chart_numbers import ChartTable, chart_title, chart_tables, value_title
 from .office_html import (
     _A,
     _C,
@@ -109,6 +109,8 @@ def _graphic_html(pkg: _Package, frame, rels: dict[str, tuple[str, bool]]) -> li
                 numbers = []
             title = escape_html(budget.text(chart_title(root)[:_MAX_ALT_CHARS]))
             caption = "Chart shown as a table" + (f": {title}" if title else "")
+            if values := value_title(root)[:_MAX_ALT_CHARS]:
+                caption += f". Values: {escape_html(budget.text(values))}"
             tables = [html for table in numbers for html in _chart_table_html(table, caption, budget)]
             if tables:
                 return [f"<p>{described}</p>", *tables] if described else tables

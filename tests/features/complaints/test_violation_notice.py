@@ -145,3 +145,15 @@ def test_line_breaks_in_the_corrective_action_are_kept(admin_client, case):
     pages = PdfReader(io.BytesIO(admin_client.get(f"{case}/nov-pdf").content)).pages
     lines = [line.strip() for page in pages for line in page.extract_text().splitlines()]
     assert "Remove the tires" in lines and "Mow the lawn" in lines
+
+
+@pytest.mark.parametrize(("fine", "title", "row"), [
+    ("$0.00", "Notice of Municipal Code Violation", "Administrative Citation None assessed"),
+    ("$150.00", "Administrative Citation & Notice of Violation", "Administrative Citation $150.00"),
+])
+def test_only_a_notice_with_a_fine_is_called_a_citation(admin_client, case, fine, title, row):
+    ok(issue(admin_client, case))
+    ok(admin_client.patch(case, json={"citation_amount": fine}))
+    made = PdfReader(io.BytesIO(admin_client.get(f"{case}/nov-pdf").content))
+    assert made.metadata.title.startswith(f"{title} — ")
+    assert row in printed(admin_client, case)

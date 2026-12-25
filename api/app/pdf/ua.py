@@ -98,12 +98,16 @@ def data_table_html(
     rows: Iterable[Sequence[object]],
     *,
     caption: str = "",
+    row_header: int = 0,
 ) -> str:
-    """Render an accessible data table with thead and scope='col' headers."""
+    """Render an accessible data table. Each column has a header, and the cell at ``row_header`` names its row."""
     cap = f"<caption>{esc(caption)}</caption>" if caption else ""
     head = "".join(f'<th scope="col">{esc(h)}</th>' for h in headers)
     body = "".join(
-        "<tr>" + "".join(f"<td>{esc_lines(cell)}</td>" for cell in row) + "</tr>"
+        "<tr>" + "".join(
+            f'<th scope="row">{esc_lines(cell)}</th>' if at == row_header else f"<td>{esc_lines(cell)}</td>"
+            for at, cell in enumerate(row)
+        ) + "</tr>"
         for row in rows
     )
     return f'<table class="data-table">{cap}<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
@@ -166,7 +170,8 @@ def render_pdf_ua(
     thead th {{ background: #1e3a8a; color: #ffffff; font-weight: bold; }}
     tr {{ break-inside: avoid; }}
     .kv-table th {{ width: 28%; background: #f1f5f9; color: #0f172a; font-weight: bold; }}
-    .data-table tbody tr:nth-child(even) td {{ background: #f8fafc; }}
+    .data-table tbody th {{ font-weight: normal; }}
+    .data-table tbody tr:nth-child(even) > * {{ background: #f8fafc; }}
     .total-row th, .total-row td {{ font-weight: bold; background: #e2e8f0; }}
     .box {{ border: 0.75pt solid #cbd5e1; border-radius: 3pt; padding: 7pt 9pt; margin: 6pt 0; background: #f8fafc; }}
     .draft-watermark {{

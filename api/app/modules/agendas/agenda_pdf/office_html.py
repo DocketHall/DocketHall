@@ -130,6 +130,7 @@ class _Package:
         self.images_shown = 0
         self.images_omitted = 0
         self.graphics_omitted = 0
+        self.graphic_descriptions: list[str] = []
         self.charts_read = 0
 
     def xml(self, name: str):
@@ -168,7 +169,8 @@ class _Package:
             missing.append(f"{self.graphics_omitted} chart(s) or diagram(s)")
         if not missing:
             return ""
-        return f"<p><strong>Not shown here: {' and '.join(missing)}. Ask the City Clerk for the original file.</strong></p>"
+        described = "".join(f"<p>Not shown: {escape_html(text)}</p>" for text in self.graphic_descriptions)
+        return f"<p><strong>Not shown here: {' and '.join(missing)}. Ask the City Clerk for the original file.</strong></p>{described}"
 
 
 def _is_decorative(el, budget: Budget) -> bool:
@@ -406,6 +408,8 @@ class _Docx:
         )
         if not ids and any(_local(sub.tag) in ("chart", "relIds", "OLEObject") for sub in nodes):
             self.pkg.graphics_omitted += 1
+            if not is_placeholder_alt(alt):
+                self.pkg.graphic_descriptions.append(self.budget.text(alt[:_MAX_ALT_CHARS]))
         return out
 
     def blocks(self, container) -> list[str]:
