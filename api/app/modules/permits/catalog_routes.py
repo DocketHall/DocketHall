@@ -32,16 +32,8 @@ from ...registry import require_public_card_enabled
 from .loading import load_catalog, load_settings
 from .fees import normalize_valuation_brackets
 from .workflow import effective_workflow_template
-from .models import (
-    PermitTypeIn,
-    PermitTypePatch,
-    PermitUseIn,
-    PermitUsePatch,
-    PortalSettingsIn,
-    clean_custom_fields,
-    clean_required_fields,
-    clean_workflow_template,
-)
+from .custom_fields import clean_custom_fields, clean_required_fields, clean_workflow_template
+from .models import PermitTypeIn, PermitTypePatch, PermitUseIn, PermitUsePatch, PortalSettingsIn
 from .response_models import CatalogOut
 from ...rows import returned_row
 

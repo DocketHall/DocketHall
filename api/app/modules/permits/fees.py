@@ -15,6 +15,7 @@
 
 """Permit fees: valuation brackets, the ledger and assessed totals."""
 import math
+from collections import Counter
 import re
 from fastapi import HTTPException
 from typing import Any
@@ -107,44 +108,33 @@ def has_payable_fee(permit: dict) -> bool:
     return parse_fee_cents(permit.get("fee_amount") or "") > 0
 
 
-def compute_permit_ledger_cents(entries) -> dict[str, int]:  # noqa: C901
-    """Compute permit fee, adjustment, waiver, payment, refund, and escrow totals in integer cents.
-
-    Each entry is a dict or a database row with entry_type, amount_cents and status.
-    """
-    fees = 0
-    adjustments = 0
-    waivers = 0
-    payment_rows = 0
+def _sum_ledger(entries) -> tuple[Counter[str], int]:
+    """Cents by entry type, waived fees counting as waivers, and the fees marked paid."""
+    totals: Counter[str] = Counter()
     paid_fee_rows = 0
-    refunds = 0
-    escrow_dep = 0
-    escrow_ref = 0
     for item in entries:
         etype = item["entry_type"] or ""
         amt = int(item["amount_cents"] or 0)
         st = item["status"] or ""
-        if etype == "fee":
-            fees += amt
-            if st == "waived":
-                waivers += amt
-            elif st == "paid":
-                paid_fee_rows += amt
-        elif etype == "adjustment":
-            adjustments += amt
-        elif etype == "waiver":
-            waivers += amt
-        elif etype == "payment":
-            payment_rows += amt
-        elif etype == "refund":
-            refunds += amt
-        elif etype == "escrow_deposit":
-            escrow_dep += amt
-        elif etype == "escrow_refund":
-            escrow_ref += amt
+        totals[etype] += amt
+        if etype == "fee" and st == "waived":
+            totals["waiver"] += amt
+        elif etype == "fee" and st == "paid":
+            paid_fee_rows += amt
+    return totals, paid_fee_rows
 
-    fees_assessed = max(0, fees + adjustments)
-    gross_payments = max(payment_rows, paid_fee_rows)
+
+def compute_permit_ledger_cents(entries) -> dict[str, int]:
+    """Compute permit fee, adjustment, waiver, payment, refund, and escrow totals in integer cents.
+
+    Each entry is a dict or a database row with entry_type, amount_cents and status.
+    """
+    totals, paid_fee_rows = _sum_ledger(entries)
+    waivers, refunds = totals["waiver"], totals["refund"]
+    escrow_dep, escrow_ref = totals["escrow_deposit"], totals["escrow_refund"]
+
+    fees_assessed = max(0, totals["fee"] + totals["adjustment"])
+    gross_payments = max(totals["payment"], paid_fee_rows)
     net_payments = max(0, gross_payments - refunds)
     balance_due = max(0, fees_assessed - waivers - net_payments)
     return {
