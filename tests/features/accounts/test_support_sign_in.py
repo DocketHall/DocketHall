@@ -136,3 +136,18 @@ def test_wrong_guesses_at_the_support_password_count_for_every_city(support_acco
             tracker.record_failure(support_account["username"], f"198.51.100.{n}")
     with tenant_context("elmwood", "tenant_elmwood"):
         assert tracker.is_locked(support_account["username"], "203.0.113.9") > 0
+
+
+def test_signing_out_with_a_made_up_support_token_keeps_nothing(api_client, support_account, monkeypatch):
+    from app.auth.config import SESSION_COOKIE
+    from app.auth import platform_support
+    from app.sign_in import session_routes
+
+    revoked = []
+    monkeypatch.setattr(session_routes, "revoke_platform_token", revoked.append)
+    real = platform_support.issue_platform_token()
+    for token in ("ps.made.up", f"{real}.x", real):
+        client = browser()
+        client.cookies.set(SESSION_COOKIE, token)
+        assert client.post("/api/logout").status_code == 200
+    assert revoked == [real]

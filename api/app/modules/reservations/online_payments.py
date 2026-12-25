@@ -16,10 +16,10 @@
 """Paying online for a facility, or a recreation program."""
 from __future__ import annotations
 
-import hmac
 
 from fastapi import HTTPException
 
+from ...env import constant_time_equal
 from ...auth.roles import has_permission
 from ...money import parse_fee_cents
 from ...payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
@@ -86,7 +86,7 @@ def _require_calendar_payer(
             raise HTTPException(status_code=404, detail=missing)
         provided_ref = reference_number.strip().upper()
         expected_ref = str(row["reference_number"] or "").strip().upper()
-        if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
+        if not provided_ref or not expected_ref or not constant_time_equal(provided_ref, expected_ref):
             raise HTTPException(status_code=404, detail=missing)
     if not row:
         raise HTTPException(status_code=404, detail=missing)

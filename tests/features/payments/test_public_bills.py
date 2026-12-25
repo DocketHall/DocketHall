@@ -118,3 +118,9 @@ def test_an_owner_does_not_see_bills_of_a_module_that_is_off(admin_client, owner
     turn_off("licensing")
     assert lookup(client, bill, verify="") == []
     assert receipt(client, bill, verify="").status_code == 404
+
+
+def test_an_amount_with_too_many_digits_is_only_a_wrong_detail(admin_client, anon_client):
+    from app.payments.bill_fields import BILL_AMOUNT_RE
+
+    assert BILL_AMOUNT_RE.match("$1,234,567.89") and not BILL_AMOUNT_RE.match("9" * 40)

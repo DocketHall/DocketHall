@@ -186,3 +186,42 @@ def test_a_large_upload_may_take_long_if_it_keeps_arriving(monkeypatch):
     status, guard = _send(monkeypatch, [0.3] * 4, after=2.5)
     assert status == 200
     assert (guard._active, guard._active_residents) == ({}, 0)
+
+
+# ------------------------------------------------------------- forms kept in memory
+def _memory(guard, client, staff, size):
+    try:
+        guard._take_memory(client, staff, size)
+    except HTTPException as exc:
+        return exc.status_code
+    return 200
+
+
+def test_forms_without_a_slot_share_a_limited_amount_of_memory():
+    guard = body_guard.BodyGuardMiddleware(None)
+    each = body_guard.MAX_FORM_MEMORY_PER_CLIENT
+    residents = [f"resident{i}" for i in range(body_guard.MAX_RESIDENT_FORM_MEMORY // each)]
+    assert [_memory(guard, name, False, each) for name in residents] == [200] * len(residents)
+    assert _memory(guard, residents[0], False, 1) == 429
+    assert _memory(guard, "another", False, 1) == 503
+    assert _memory(guard, "clerk", True, each) == 200, "Residents leave some for staff"
+    guard._release_memory(residents[0], each)
+    assert _memory(guard, "another", False, each) == 200
+
+
+def test_the_memory_is_given_back_after_each_upload(visit, monkeypatch):
+    monkeypatch.setattr(body_guard, "MAX_FORM_MEMORY_PER_CLIENT", 5 * MIB)
+    client = visit(RESIDENT)
+    for _ in range(3):
+        res = client.post("/api/permits/1/documents", files={"file": ("a.pdf", b"x" * (3 * MIB))})
+        assert res.status_code == 200
+    assert client.post("/api/permits/1/documents", files={"file": ("a.pdf", b"x" * (6 * MIB))}).status_code == 429
+
+
+def test_a_form_too_small_for_a_slot_must_keep_arriving_too(monkeypatch):
+    monkeypatch.setattr(body_guard, "LARGE_UPLOAD_BYTES", 64 * MIB)
+    monkeypatch.setattr(body_guard, "TRANSFER_GRACE_SECONDS", 0.05)
+    monkeypatch.setattr(body_guard, "MIN_BYTES_PER_SECOND", 1024 * MIB)
+    status, guard = _send(monkeypatch, [0, 30])
+    assert status == 408
+    assert (guard._active, guard._form_memory) == ({}, {})

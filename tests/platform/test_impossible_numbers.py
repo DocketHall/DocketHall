@@ -25,7 +25,15 @@ def test_a_number_that_json_cannot_hold_is_refused_and_named(admin_client, numbe
     assert ["body", "percent_fee"] in [e["loc"] for e in res.json()["detail"]]
 
 
-def test_other_mistakes_still_show_what_was_sent(admin_client):
+def test_other_mistakes_name_the_field_without_repeating_what_was_sent(admin_client):
     res = admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "utility", "percent_fee": 51})
     assert res.status_code == 422
-    assert res.json()["detail"][0]["input"] == 51
+    [error] = res.json()["detail"]
+    assert error["loc"] == ["body", "percent_fee"] and error["msg"]
+    assert set(error) == {"type", "loc", "msg"}
+
+
+def test_a_large_wrong_body_gets_a_short_answer(admin_client):
+    res = admin_client.post("/api/payments/bills/apply-late-fees", json=[[]] * 100_000)
+    assert res.status_code == 422
+    assert len(res.content) < 20_000
