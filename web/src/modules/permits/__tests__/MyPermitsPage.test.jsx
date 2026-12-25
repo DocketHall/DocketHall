@@ -73,3 +73,16 @@ it.each([
     await expect(findRowAction(/Renew permit/)).rejects.toThrow();
   }
 });
+
+it.each([
+  ['names what an open application lacks and owes', { status: 'submitted' }, true, 'Amount due: $65.00'],
+  ['names no missing documents once issued, but still the money', { status: 'issued' }, false, 'Amount due: $65.00'],
+  ['asks no money of a draft', { status: 'draft' }, true, null],
+])('%s', async (_, change, documents, due) => {
+  serve({ 'GET /api/permits/mine': [{ ...permit, ...change, missing_documents: ['Design Plans', 'Site Sketch'],
+    fee_summary: { balance_due_cents: 4000, escrow_due_cents: 2500 } }] });
+  render(<MyPermitsPage onNavigate={vi.fn()} />);
+  await screen.findByRole('button', { name: 'PRM-2026-0042' });
+  expect(screen.queryByText('Missing documents: Design Plans, Site Sketch') !== null).toBe(documents);
+  expect(screen.queryByText(/^Amount due/)?.textContent ?? null).toBe(due);
+});

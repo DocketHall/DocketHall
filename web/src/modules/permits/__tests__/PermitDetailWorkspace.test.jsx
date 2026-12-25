@@ -329,6 +329,25 @@ describe('staff actions', () => {
       ]);
     });
 
+    it.each([
+      ['approved', 'Approval Readiness Check:', 'Override readiness checks and approve anyway'],
+      ['issued', 'Issuance Readiness Check:', 'Override readiness & compliance checks and issue anyway'],
+    ])('holds a permit from being %s while a document is missing', async (status, heading, override) => {
+      const lacking = { ...settled, missing_documents: ['Design Plans'] };
+      await show(lacking, { [`PATCH ${PERMIT}`]: { ...lacking, status } });
+      type('Status', status);
+      expect(within(screen.getByText(heading).parentElement).getAllByRole('listitem').map((li) => li.textContent))
+        .toEqual(['Required documents are missing: Design Plans']);
+      blocked(saveReview());
+      check(override);
+      type('Reason for Override (required)', 'On paper');
+      fireEvent.click(saveReview());
+      await message('Updated PRM-2026-0042');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([
+        { status, override_compliance: true, override_gates: true, override_reason: 'On paper' },
+      ]);
+    });
+
     it('will not override a check without a reason', async () => {
       await show(gated, {});
       type('Status', 'issued');

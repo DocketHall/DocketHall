@@ -21,10 +21,11 @@ Know your permit number, if you have more than one application.
 ## Steps
 
 1. Open [**My Permits**](/app/my-permits).
-2. Find your application and select **Open**.
-3. Read the status near the top. **Overview & Review** shows staff notes and fees.
-4. Select **Status & Messages** to read messages.
-5. To ask a question, type it and select **Send Message**.
+2. Find your application. Under its status the list names **Missing documents** and the **Amount due**, if any.
+3. Select **Open**.
+4. Read the status near the top. **Overview & Review** shows staff notes and fees.
+5. Select **Status & Messages** to read messages.
+6. To ask a question, type it and select **Send Message**.
 
 To get a permit's PDF in another form, select **Request an accessible version**. It is beside **PDF** in [**My Permits**](/app/my-permits) and beside **Permit PDF** on an open permit. On an open permit you also choose which document: the summary, the receipt or fee statement, or, once there is one, the certificate of occupancy.
 
