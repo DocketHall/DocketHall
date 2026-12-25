@@ -6,12 +6,34 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 
+/** What a suggestion needs to be listed and found. */
+export interface ParcelSuggestion {
+  id?: number | string;
+  parcel_id?: string | null;
+  address?: string | null;
+  owner_name?: string | null;
+  building_name?: string | null;
+  suite_name?: string | null;
+}
+
+interface ParcelAutocompleteInputProps<T> {
+  id?: string;
+  placeholder?: string;
+  value?: string;
+  onChange: (value: string) => void;
+  onSelect: (parcel: T) => void;
+  parcels?: T[] | null;
+  minChars?: number;
+  type?: string;
+  listboxLabel?: string;
+}
+
 /**
  * Reusable parcel/address autocomplete input.
  * When `parcels` is supplied, filters that list in memory; otherwise queries
  * `/api/permits/parcels?q=...` as the user types.
  */
-export default function ParcelAutocompleteInput({
+export default function ParcelAutocompleteInput<T extends ParcelSuggestion = ParcelSuggestion>({
   id,
   placeholder = 'Search by Parcel ID, Address, or Owner...',
   value,
@@ -21,12 +43,12 @@ export default function ParcelAutocompleteInput({
   minChars = 1,
   type = 'text',
   listboxLabel = 'Matching properties',
-}) {
+}: ParcelAutocompleteInputProps<T>) {
   const autoId = useId();
   const baseId = id || `parcel-ac-${autoId}`;
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
-  const [remoteMatches, setRemoteMatches] = useState([]);
+  const [remoteMatches, setRemoteMatches] = useState<T[]>([]);
   const reqSeqRef = useRef(0);
 
   const q = String(value || '').trim().toLowerCase();
@@ -39,7 +61,7 @@ export default function ParcelAutocompleteInput({
       return undefined;
     }
     const timer = setTimeout(() => {
-      api(`/api/permits/parcels?q=${encodeURIComponent(q)}`)
+      api<T[]>(`/api/permits/parcels?q=${encodeURIComponent(q)}`)
         .then((list) => {
           if (reqSeqRef.current === seq) {
             setRemoteMatches(Array.isArray(list) ? list.slice(0, 12) : []);
@@ -70,7 +92,7 @@ export default function ParcelAutocompleteInput({
       .slice(0, 12);
   }, [minChars, parcels, q, remoteMatches]);
 
-  const handleSelect = (pr) => {
+  const handleSelect = (pr: T) => {
     setOpen(false);
     setActiveIdx(-1);
     onSelect(pr);

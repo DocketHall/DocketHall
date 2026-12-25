@@ -26,8 +26,17 @@ import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
+import type { PermitRecord, ReviewTag } from './types.js';
 
-function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }) {
+interface RowProps {
+  busy?: boolean;
+  setBusy: (busy: boolean) => void;
+  loadAll: () => unknown;
+  setSelectedId: (id: number) => void;
+  showToast: (message: string, type?: string) => void;
+}
+
+function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }: RowProps & { p: PermitRecord }) {
   return (
     <tr>
       <td>
@@ -51,10 +60,10 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast })
       </td>
       <td>
         <StatusBadge status={p.status} />
-        {(p.missing_documents || []).length > 0 && ['submitted', 'under_review', 'needs_info'].includes(p.status) && (
+        {p.missing_documents && p.missing_documents.length > 0 && ['submitted', 'under_review', 'needs_info'].includes(p.status) && (
           <div className="gap-above-sm"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
         )}
-        {outstandingReviewTags(p).map((t) => (
+        {outstandingReviewTags(p).map((t: ReviewTag) => (
           <div key={t.id} className="gap-above-sm">
             <span className="badge tone-info" title={t.stepName}>
               {t.label}
@@ -81,7 +90,7 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast })
               onClick={async () => {
                 setBusy(true);
                 try {
-                  const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
+                  const renewed = await api<PermitRecord>(`/api/permits/${p.id}/renew`, { method: 'POST' });
                   showToast(`Renewal ${renewed.permit_number} created`, 'ok');
                   await loadAll();
                   setSelectedId(renewed.id);
@@ -100,9 +109,28 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast })
 }
 
 /** The permit applications, a page at a time. */
+interface PermitQueueTableProps extends RowProps {
+  loadError?: string | null;
+  loaded?: boolean;
+  filtered: PermitRecord[];
+  permits: PermitRecord[];
+  statusFilter: string;
+  setStatusFilter: (status: string) => void;
+  search: string;
+  pg: {
+    pageItems: PermitRecord[];
+    page: number;
+    totalPages: number;
+    totalItems: number;
+    pageSize: number;
+    setPage: (page: number) => void;
+    setPageSize: (size: number) => void;
+  };
+}
+
 export default function PermitQueueTable({
   loadError, loadAll, loaded, filtered, permits, statusFilter, setStatusFilter, search, pg, busy, setBusy, setSelectedId, showToast,
-}) {
+}: PermitQueueTableProps) {
   return (
     <div className="card">
       {loadError ? (

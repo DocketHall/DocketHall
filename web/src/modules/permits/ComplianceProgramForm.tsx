@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
+import type { ComplianceForm } from './types.js';
 
 export const PROGRAM_TYPES = [
   'Rental Housing',
@@ -27,8 +28,19 @@ export const PROGRAM_TYPES = [
   'Other',
 ];
 
+interface ComplianceProgramFormProps {
+  form: ComplianceForm;
+  setForm: Dispatch<SetStateAction<ComplianceForm>>;
+  editId?: number | null;
+  headingRef?: Ref<HTMLHeadingElement>;
+  saveError?: unknown;
+  busy?: boolean;
+  onSubmit: FormEventHandler<HTMLFormElement>;
+  onCancel: () => void;
+}
+
 /** Registers a property for recurring inspection, or changes its program. */
-export default function ComplianceProgramForm({ form, setForm, editId, headingRef, saveError, busy, onSubmit, onCancel }) {
+export default function ComplianceProgramForm({ form, setForm, editId, headingRef, saveError, busy, onSubmit, onCancel }: ComplianceProgramFormProps) {
   return (
     <div className="card">
       <h2 ref={headingRef} tabIndex={-1}>{editId ? 'Edit Compliance Program' : 'Register Property for Recurring Inspection'}</h2>

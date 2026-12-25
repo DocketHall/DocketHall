@@ -15,23 +15,37 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { type Dispatch, type SetStateAction } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { api } from '../../core/api.js';
+import { api, type ApiError } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
+import type { Parcel, ParcelDraft } from './types.js';
 
-export const EMPTY_PARCEL = {
+export const EMPTY_PARCEL: ParcelDraft = {
   parcel_id: '', address: '', building_name: '', suite_name: '', owner_name: '', zoning_district: '', latitude: '', longitude: '',
 };
+
+interface ParcelDirectoryProps {
+  newParcel: ParcelDraft;
+  setNewParcel: Dispatch<SetStateAction<ParcelDraft>>;
+  busy?: boolean;
+  setBusy: (busy: boolean) => void;
+  parcelError?: unknown;
+  setParcelError: (error: unknown) => void;
+  parcels?: Parcel[] | null;
+  parcelQuery: string;
+  setParcelQuery: (query: string) => void;
+  loadParcels: (query: string) => unknown;
+}
 
 /** The saved parcels, with a form that adds or updates one. */
 export default function ParcelDirectory({
   newParcel, setNewParcel, busy, setBusy, parcelError, setParcelError, parcels, parcelQuery, setParcelQuery, loadParcels,
-}) {
+}: ParcelDirectoryProps) {
   const showToast = useToast();
   return (
     <div className="card">
@@ -43,8 +57,7 @@ export default function ParcelDirectory({
           if (busy) return;
           setParcelError(null);
           // Blank fields are left out, so saving a parcel that already exists keeps its values.
-          /** @type {Record<string, unknown>} */
-          const body = Object.fromEntries(Object.entries(newParcel).filter(([, v]) => String(v).trim() !== ''));
+          const body: Record<string, unknown> = Object.fromEntries(Object.entries(newParcel).filter(([, v]) => String(v).trim() !== ''));
           for (const k of ['latitude', 'longitude']) if (k in body) body[k] = Number(body[k]);
           setBusy(true);
           try {
@@ -125,7 +138,8 @@ export default function ParcelDirectory({
                       if (!(await confirmAction({ message: `Delete parcel ${pr.parcel_id} from the directory?`, confirmLabel: 'Delete', danger: true }))) return;
                       try {
                         await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
-                      } catch (err) {
+                      } catch (caught) {
+                        const err = caught as ApiError; // what api() rejects with
                         if (err.status !== 409) throw err;
                         if (!(await confirmAction({ message: err.message, confirmLabel: 'Delete Parcel and Surveys', danger: true }))) return;
                         await api(`/api/permits/parcels/${pr.id}?delete_surveys=true`, { method: 'DELETE' });

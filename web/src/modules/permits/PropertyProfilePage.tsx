@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, type RefCallback } from 'react';
 import { useToast } from '../../core/toast.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -35,15 +35,23 @@ import { useParcelSave } from './property/useParcelSave.js';
 import { useProfileLoader } from './property/useProfileLoader.js';
 import { useSurveyUpload } from './property/useSurveyUpload.js';
 
+import type { EditingParcel, PropertyProfile } from './types.js';
+
 export { pointBounds } from './property/mapGeometry.js';
 
-export default function PropertyProfilePage({ onNavigate, initialParcel = '', initialAddress = '' }) {
-  const keepRef = useKeepFocus();
+interface PropertyProfilePageProps {
+  onNavigate?: (section: string) => void;
+  initialParcel?: string;
+  initialAddress?: string;
+}
+
+export default function PropertyProfilePage({ onNavigate, initialParcel = '', initialAddress = '' }: PropertyProfilePageProps) {
+  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
   const [parcelId, setParcelId] = useState(initialParcel);
   const [address, setAddress] = useState(initialAddress);
-  const [profile, setProfile] = useState(null);
+  const [profile, setProfile] = useState<PropertyProfile | null>(null);
   const profileHeadingRef = useViewFocus(profile?.parcel?.parcel_id);
-  const [editingParcel, setEditingParcel] = useState(null);
+  const [editingParcel, setEditingParcel] = useState<EditingParcel | null>(null);
   const parcelHeadingRef = useViewFocus(editingParcel ? editingParcel.original?.parcel_id || 'new' : null);
   const showToast = useToast();
   const { parcels, mapParcels, parcelsError, mapError, loadParcels, mapRegion, setMapRegion } = useParcelDirectory();
@@ -61,7 +69,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
 
   usePageTitle(profile?.parcel ? profile.parcel.address || `Parcel ${profile.parcel.parcel_id}` : null);
 
-  const openParcel = (pid, addr) => {
+  const openParcel = (pid: string, addr: string) => {
     setParcelId(pid);
     setAddress(addr);
     loadProfile(pid, addr);

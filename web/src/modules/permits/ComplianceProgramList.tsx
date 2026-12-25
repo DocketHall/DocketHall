@@ -22,13 +22,25 @@ import EmptyState from '../../core/EmptyState.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
 import RowActions from '../../core/RowActions.jsx';
 import { PROGRAM_TYPES } from './ComplianceProgramForm.jsx';
+import type { UserPayload } from '../../core/types.js';
+import type { ComplianceProgram } from './types.js';
 
 /** A property that has not passed gets a certificate only from an administrator. */
-const hasPassed = (p) => p.last_result === 'passed' && p.status !== 'non_compliant';
+const hasPassed = (p: ComplianceProgram) => p.last_result === 'passed' && p.status !== 'non_compliant';
 
-const canIssueAnyway = (p, me) => me?.role === 'admin' && !hasPassed(p) && !p.certificate_override_at;
+type Viewer = Pick<UserPayload, 'role'> | null | undefined;
 
-function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }) {
+const canIssueAnyway = (p: ComplianceProgram, me: Viewer) => me?.role === 'admin' && !hasPassed(p) && !p.certificate_override_at;
+
+interface RowHandlers {
+  me?: Viewer;
+  load: () => Promise<unknown>;
+  onRecord: (program: ComplianceProgram) => void;
+  onEdit: (program: ComplianceProgram) => void;
+  onIssueAnyway: (program: ComplianceProgram) => void;
+}
+
+function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: RowHandlers & { p: ComplianceProgram }) {
   return (
     <tr>
       <td>
@@ -43,7 +55,7 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }) 
       <td className="small-text">
         <div>Next Due: <strong>{formatDateOnly(p.next_inspection_date, '—')}</strong> ({p.cycle_months}m)</div>
         <div>
-          {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(p.days_until_due)}d)</span>}
+          {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(Number(p.days_until_due))}d)</span>}
           {p.due_status === 'due_soon' && <span className="badge draft">Due in {p.days_until_due}d</span>}
           {p.due_status === 'ok' && <span className="badge active">On Schedule</span>}
           {p.due_status !== 'overdue' && p.due_status !== 'due_soon' && p.due_status !== 'ok' && (
@@ -106,9 +118,21 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }) 
 }
 
 /** The directory of registered properties, with its search and filters. */
+interface ComplianceProgramListProps extends RowHandlers {
+  items: ComplianceProgram[];
+  q: string;
+  setQ: (q: string) => void;
+  typeFilter: string;
+  setTypeFilter: (type: string) => void;
+  statusFilter: string;
+  setStatusFilter: (status: string) => void;
+  loadError?: string;
+  setLoadError: (error: string) => void;
+}
+
 export default function ComplianceProgramList({
   items, me, q, setQ, typeFilter, setTypeFilter, statusFilter, setStatusFilter, loadError, setLoadError, load, onRecord, onEdit, onIssueAnyway,
-}) {
+}: ComplianceProgramListProps) {
   return (
     <div className="card">
       <div className="between wraps-head">

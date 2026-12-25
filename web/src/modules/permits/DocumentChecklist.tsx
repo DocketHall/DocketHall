@@ -19,7 +19,22 @@
 import React, { useId } from 'react';
 
 /** Each document asked for, whether it has been added, and a button to add it. */
-export default function DocumentChecklist({ items, onFiles, disabled = false }) {
+interface ChecklistItem {
+  name: string;
+  done?: boolean;
+  required?: boolean;
+  note?: string;
+  /** Asked for by a setting of the permit use, not listed by the city. */
+  built_in?: boolean | string;
+}
+
+interface DocumentChecklistProps<T> {
+  items: T[];
+  onFiles: (item: T, files: File[]) => void;
+  disabled?: boolean;
+}
+
+export default function DocumentChecklist<T extends ChecklistItem>({ items, onFiles, disabled = false }: DocumentChecklistProps<T>) {
   const id = useId();
   if (!items.length) return null;
   return (

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type RefCallback } from 'react';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
@@ -29,19 +29,21 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import RecordInspectionDialog from './RecordInspectionDialog.jsx';
 import ComplianceProgramForm from './ComplianceProgramForm.jsx';
 import ComplianceProgramList from './ComplianceProgramList.jsx';
+import type { UserPayload } from '../../core/types.js';
+import type { ComplianceForm, ComplianceProgram } from './types.js';
 
 const COMPLIANCE_TABS = ['directory', 'add'];
 
-const EMPTY_FORM = {
+const EMPTY_FORM: ComplianceForm = {
   program_type: 'Rental Housing',
   property_address: '',
   parcel_id: '',
-  unit_count: /** @type {number | string} */ (1),
+  unit_count: 1,
   owner_name: '',
   local_agent_name: '',
   local_agent_phone: '',
   local_agent_email: '',
-  cycle_months: /** @type {number | string} */ (12),
+  cycle_months: 12,
   last_inspected_date: '',
   next_inspection_date: '',
   last_result: 'pending',
@@ -51,22 +53,27 @@ const EMPTY_FORM = {
   notes: '',
 };
 
-export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
-  const keepRef = useKeepFocus();
-  const [items, setItems] = useState([]);
+interface ComplianceProgramsPageProps {
+  initialTab?: string;
+  me?: UserPayload | null;
+}
+
+export default function ComplianceProgramsPage({ initialTab = '', me = null }: ComplianceProgramsPageProps) {
+  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
+  const [items, setItems] = useState<ComplianceProgram[]>([]);
   const [tab, setTab] = useUrlTab('compliance-programs', COMPLIANCE_TABS, 'directory', initialTab);
   const [q, setQ] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM });
-  const [editId, setEditId] = useState(null);
+  const [editId, setEditId] = useState<number | null>(null);
   const editHeadingRef = useViewFocus(editId);
-  const [saveError, setSaveError] = useState(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
   useEffect(() => { setSaveError(null); }, [editId]);
-  const [original, setOriginal] = useState(null);
+  const [original, setOriginal] = useState<ComplianceProgram | null>(null);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [recording, setRecording] = useState(null);
+  const [recording, setRecording] = useState<ComplianceProgram | null>(null);
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
@@ -78,7 +85,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
     if (typeFilter) params.set('program_type', typeFilter);
     if (statusFilter) params.set('status', statusFilter);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const rows = await api(`/api/permits/compliance-programs${qs}`);
+    const rows = await api<ComplianceProgram[]>(`/api/permits/compliance-programs${qs}`);
     if (seq === loadSeqRef.current) setItems(Array.isArray(rows) ? rows : []);
   }, [q, typeFilter, statusFilter]);
 
@@ -96,18 +103,20 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [load]);
 
-  const openProgram = (p) => {
+  const openProgram = (p: ComplianceProgram) => {
     setEditId(p.id);
     setOriginal(p);
     setTab('add');
-    setForm(/** @type {typeof EMPTY_FORM} */ (Object.fromEntries(Object.keys(EMPTY_FORM).map((k) => [k, p[k] ?? EMPTY_FORM[k]]))));
+    // The keys are the form's own, which is what makes the result a ComplianceForm.
+    const keys = Object.keys(EMPTY_FORM) as (keyof ComplianceForm)[];
+    setForm(Object.fromEntries(keys.map((k) => [k, p[k] ?? EMPTY_FORM[k]])) as unknown as ComplianceForm);
   };
   useEditAddress('program', {
     rows: items, editingId: editId, open: openProgram, replace: true,
     close: () => { setEditId(null); setForm({ ...EMPTY_FORM }); },
   });
 
-  const save = async (e) => {
+  const save = async (e: FormEvent) => {
     e.preventDefault();
     setSaveError(null);
     if (!form.property_address.trim()) return;
@@ -145,7 +154,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
     }
   };
 
-  const issueAnyway = async (p) => {
+  const issueAnyway = async (p: ComplianceProgram) => {
     const reason = await askConfirm({
       title: 'Issue the certificate anyway?',
       message: `${p.property_address} has not passed its latest inspection. The certificate will say so, and your name and reason are kept in the audit log.`,
@@ -163,14 +172,15 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
       showToast('Certificate issued. Open it from the list.', 'ok');
       await load();
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast((err as Error).message, 'error'); // api() rejects with an Error
     }
   };
 
   const overdueCount = items.filter((i) => i.due_status === 'overdue').length;
   const dueSoonCount = items.filter((i) => i.due_status === 'due_soon').length;
 
-  usePageTitle(editId ? `Editing: ${form.property_address}` : { directory: 'Registered Properties', add: 'Register Property' }[tab]);
+  const tabTitles: Record<string, string> = { directory: 'Registered Properties', add: 'Register Property' };
+  usePageTitle(editId ? `Editing: ${form.property_address}` : tabTitles[tab]);
 
   return (
     <section ref={keepRef} id="section-compliance-programs">
@@ -190,10 +200,10 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
             className="btn sm"
             onClick={async () => {
               try {
-                const res = await api('/api/permits/compliance-programs/send-reminders', { method: 'POST' });
+                const res = await api<{ sent_count: number; skipped_count?: number }>('/api/permits/compliance-programs/send-reminders', { method: 'POST' });
                 showToast(`Sent ${res.sent_count} reminder(s)${res.skipped_count ? ` (${res.skipped_count} missing email)` : ''}`, 'ok');
               } catch (err) {
-                showToast(err.message, 'error');
+                showToast((err as Error).message, 'error'); // api() rejects with an Error
               }
             }}
           >

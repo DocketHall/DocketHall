@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef, type RefCallback } from 'react';
 import { api, formatDateOnly } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -25,11 +25,12 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
+import type { UpcomingRenewals } from './types.js';
 
-const NOTHING = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
+const NOTHING: UpcomingRenewals = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
 
 export default function RenewalsPage() {
-  const keepRef = useKeepFocus();
+  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
   const [days, setDays] = useState(60);
   const [licenseFee, setLicenseFee] = useState('100.00');
   const [complianceFee, setComplianceFee] = useState('75.00');
@@ -46,14 +47,14 @@ export default function RenewalsPage() {
     const seq = ++seqRef.current;
     setLoading(true);
     try {
-      const res = await api(`/api/permits/renewals/upcoming?days=${days}`);
+      const res = await api<UpcomingRenewals | null>(`/api/permits/renewals/upcoming?days=${days}`);
       if (seq !== seqRef.current) return;
       setData(res || NOTHING);
       setLoadError('');
     } catch (err) {
       if (seq !== seqRef.current) return;
       setData(NOTHING); // bills are never made from the list of another window
-      setLoadError(err.message || 'Failed to load upcoming renewals');
+      setLoadError((err as Error).message || 'Failed to load upcoming renewals');
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
@@ -63,7 +64,7 @@ export default function RenewalsPage() {
 
   const pendingCount = (data.items || []).filter((it) => !it.bill_exists).length;
 
-  const [generateError, setGenerateError] = useState(null);
+  const [generateError, setGenerateError] = useState<unknown>(null);
 
   async function handleGenerate() {
     if (!(await confirmAction({
@@ -73,7 +74,7 @@ export default function RenewalsPage() {
     setGenerateError(null);
     setGenerating(true);
     try {
-      const res = await api('/api/permits/renewals/generate', {
+      const res = await api<{ created_bills: number; emailed: number }>('/api/permits/renewals/generate', {
         method: 'POST',
         body: JSON.stringify({
           days_ahead: Number(days),
