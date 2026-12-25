@@ -17,7 +17,7 @@
 
 import pytest
 from app.modules.reservations import online_payments as calendar_payments
-from app.payments import bill_checkout
+from app.payments import bill_checkout, bill_kinds
 from app.modules.permits import online_payments as permit_payments
 from fastapi import HTTPException
 from tests.support.payments import clerk, make_bill
@@ -44,7 +44,7 @@ def public_cards(monkeypatch):
     """Sets whether residents' payment cards are shown, without a database."""
 
     def show(shown):
-        for module in (bill_checkout, calendar_payments):
+        for module in (bill_kinds, calendar_payments):
             monkeypatch.setattr(module, "is_public_card_enabled", lambda _card: shown)
 
     show(True)
