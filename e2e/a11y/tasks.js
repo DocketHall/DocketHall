@@ -144,7 +144,7 @@ async function otherWays(page, as) {
     // The front page's cards are named after the page they open.
     await page.getByRole('button', { name: 'All Services' }).click();
     ways.push(...(await page.locator('main button').allInnerTexts()).map((name) => ({ opens: name.trim(), place: 'front page' })));
-    await page.locator('.store-hero').getByRole('button', { name: 'Pay a Bill' }).click();
+    await page.getByRole('group', { name: 'Popular resident actions' }).getByRole('button', { name: 'Pay a Bill' }).click();
     await page.waitForURL((url) => url.pathname !== '/');
     ways.push({ to: new URL(page.url()).pathname, name: 'Pay a Bill', place: 'front page' });
     return ways;
@@ -293,7 +293,12 @@ async function keyboardTask(page) {
   if (!await appears(dialog)) { add('3.3.4', 'the request is sent without a chance to check it'); return problems; }
   if (!await press(dialog.getByRole('button', { name: 'Send Request' }), 'the button that sends it')) return problems;
   const read = page.locator('h3:focus', { hasText: 'PRR-1' }).waitFor({ timeout: 5000 });
-  if (!await read.then(() => true, () => false)) add('2.4.3', 'the focus does not go to the request number after the request is sent');
+  if (!await read.then(() => true, () => false)) {
+    add('2.4.3', 'the focus does not go to the request number after the request is sent');
+    // Without the focus there, only a live region could have told it.
+    const said = await page.locator('[aria-live], [role=status], [role=alert]').filter({ hasText: 'PRR-1' }).count();
+    if (!said) add('4.1.3', 'the request number is shown but not told to a screen reader');
+  }
   return problems;
 }
 
@@ -349,7 +354,11 @@ export const TASKS = [
     id: 'keyboard-task', as: 'public', criteria: ['2.1.1', '2.4.3', '3.3.4', '4.1.3'], run: keyboardTask,
     faults: [
       { criterion: '2.1.1', name: 'a button Tab does not reach', plant: (page) => page.addInitScript(() => setInterval(() => { for (const b of document.querySelectorAll('button')) if (b.innerText === 'Submit Request') b.tabIndex = -1; }, 20)) },
-      { criterion: '4.1.3', name: 'an answer nobody is told', plant: (page) => page.addInitScript(() => setInterval(() => document.querySelectorAll('[aria-live], [role=status], [role=alert]').forEach((el) => { el.removeAttribute('aria-live'); el.removeAttribute('role'); }), 20)) },
+      { criterion: '4.1.3', name: 'an answer nobody is told', plant: (page) => page.addInitScript(() => {
+        const focus = HTMLElement.prototype.focus;
+        HTMLElement.prototype.focus = function (options) { if (this.tagName !== 'H3') focus.call(this, options); };
+        setInterval(() => document.querySelectorAll('[aria-live], [role=status], [role=alert]').forEach((el) => { el.removeAttribute('aria-live'); el.removeAttribute('role'); }), 20);
+      }) },
     ],
   },
   { id: 'asked-once', as: 'staff', criteria: ['3.3.7'], run: askedOnce, faults: [{ criterion: '3.3.7', name: 'contact details not filled in', run: (page) => askedOnce(page, { blank: true }) }] },

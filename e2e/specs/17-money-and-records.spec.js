@@ -63,7 +63,7 @@ test.describe('Money and records', () => {
     await page.getByLabel('Entry Type').selectOption({ label: 'Payment Received' });
     await page.getByLabel('Description (required)').fill('Paid at City Hall');
     await page.getByLabel('Amount ($) (required)').fill('50');
-    await page.getByLabel('Method', { exact: true }).fill('Check');
+    await page.getByLabel('Payment Method').fill('Check');
     await page.getByRole('button', { name: '+ Add Fee / Entry' }).click();
     await expect(page.getByRole('table', { name: 'Permit fees' })).toContainText('Paid at City Hall');
     expect(await balance()).toBe(0);
