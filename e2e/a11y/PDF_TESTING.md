@@ -269,7 +269,7 @@ criterion. The advice to residents: on a Mac, use Google Chrome or Firefox to fo
 | What happens | What to do |
 |---|---|
 | "Chromium did not show" a file | The Mac is busy. Run again with less else going on |
-| Shift+Tab is off by one link in one viewer | A lost key press. The script waits to see each Tab land, and never sends one again; check that this still works |
+| Shift+Tab is off by one link in one viewer | A lost key press. The script waits to see each Tab land, and opens the file anew when a walk did not arrive where the first one did; check that this still works |
 | A run takes far longer than usual | Check that the container has no network: Firefox otherwise downloads at each start |
 
 ## 6. Publish the results and update the statement
