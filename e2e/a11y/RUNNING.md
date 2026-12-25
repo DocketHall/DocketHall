@@ -58,6 +58,8 @@ These times were measured on 2026-12-25, unless they are called estimates.
 | `pdf-40-heard` | 1 minute for one sample; about 5 for all (estimate) | Answers for samples that did not change |
 | `pdf-50-layout` | 2 minutes | Nothing: every sample is turned and reflowed |
 | `pdf-60-reflow-judge` | Under a minute for one sample; about 3 for all (estimate) | Answers for samples that did not change |
+| `pdf-70-keyboard` | About 45 minutes (estimate) | Nothing: every sample is tried |
+| `pdf-80-keyboard-mac` | About 10 minutes (estimate) | Nothing |
 | `pdf-90-publish` | 10 seconds | |
 
 A full run, with `--fresh`, takes about 6 and a half hours (estimate), most of it the recording of the PDFs. A run before a
