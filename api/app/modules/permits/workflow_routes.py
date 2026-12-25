@@ -167,8 +167,16 @@ def _open_review_step(
         )
 
 
-def _mark_under_review(conn: Conn, permit_id: int) -> None:
-    conn.execute("UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s", (permit_id,))
+def _record_status_change(conn: Conn, permit: dict, new_status: str, username: str) -> None:
+    record_audit(
+        username, "permit.status_changed", "permits", permit["permit_number"],
+        f"{permit['permit_number']}: {permit['status']} -> {new_status}", conn=conn,
+    )
+
+
+def _mark_under_review(conn: Conn, permit: dict, username: str) -> None:
+    conn.execute("UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s", (permit["id"],))
+    _record_status_change(conn, permit, "under_review", username)
 
 
 def _record_review_request(conn: Conn, permit_id: int, user: dict, who: str, message: str) -> str:
@@ -221,7 +229,7 @@ def send_permit_for_review(
 
         _sync_assigned_to_from_workflow(conn, permit_id)
         if permit["status"] == "submitted":
-            _mark_under_review(conn, permit_id)
+            _mark_under_review(conn, permit, user["username"])
 
         act_note = _record_review_request(conn, permit_id, user, ", ".join(recipient_labels), msg)
         record_audit(user["username"], "permits.sent_for_review", "permits", str(permit_id), act_note, conn=conn)
@@ -417,6 +425,7 @@ def _ask_for_revisions(conn: Conn, permit: dict, step_name: str, username: str, 
         "review_notes = COALESCE(NULLIF(%s, ''), review_notes) WHERE id = %s",
         (message, permit["id"]),
     )
+    _record_status_change(conn, permit, "needs_info", username)
     conn.execute(
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
         "VALUES (%s, 'Revisions Required', %s, %s)",
@@ -467,7 +476,7 @@ def update_workflow_step(
         if body.status in ("approved", "na"):
             reviewer = _reviewer_for_step(conn, _start_next_step(conn, permit_id, step_id))
             if cur_permit["status"] == "submitted":
-                _mark_under_review(conn, permit_id)
+                _mark_under_review(conn, cur_permit, user["username"])
         elif body.status == "in_progress":
             step_info = conn.execute(
                 "SELECT assigned_to, department, notes FROM permit_workflow_steps WHERE id = %s",

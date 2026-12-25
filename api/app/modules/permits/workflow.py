@@ -18,7 +18,8 @@ from fastapi import HTTPException
 from typing import Any
 
 from .schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
-from ...rows import Conn
+from ...audit import record_audit
+from ...rows import Conn, returned_row
 
 def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
     if isinstance(raw_template, list) and len(raw_template) > 0:
@@ -60,7 +61,14 @@ def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username:
     cur_row = conn.execute("SELECT status FROM permits WHERE id = %s", (permit_id,)).fetchone()
     if not cur_row or cur_row["status"] != "needs_info":
         return False
-    conn.execute("UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s", (permit_id,))
+    number = returned_row(conn.execute(
+        "UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s RETURNING permit_number",
+        (permit_id,),
+    ))["permit_number"]
+    record_audit(
+        actor_username, "permit.status_changed", "permits", number,
+        f"{number}: needs_info -> under_review (applicant responded)", conn=conn,
+    )
     rev_rows = conn.execute(
         "UPDATE permit_workflow_steps SET status = 'in_progress', completed_at = NULL "
         "WHERE permit_id = %s AND status = 'revisions_required' "

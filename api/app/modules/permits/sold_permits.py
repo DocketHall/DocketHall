@@ -25,6 +25,7 @@ import uuid
 
 from fastapi import HTTPException
 
+from ...audit import record_audit
 from ...civic_time import city_today
 from ...offers import PermitSales, SoldPermit
 from ...registry import permit_types_sold_by_modules
@@ -85,11 +86,15 @@ def revoke_sold_permit(
     """Revoke the permit of a cancelled purchase and record its refund. Does nothing when there is no permit."""
     if not permit_id:
         return
-    found = conn.execute(
-        "UPDATE permits SET status = 'revoked', updated_at = now() WHERE id = %s RETURNING id", (permit_id,)
-    ).fetchone()
+    found = conn.execute("SELECT permit_number, status FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
     if not found:
         return
+    conn.execute("UPDATE permits SET status = 'revoked', updated_at = now() WHERE id = %s", (permit_id,))
+    if found["status"] != "revoked":
+        record_audit(
+            actor, "permit.status_changed", "permits", found["permit_number"],
+            f"{found['permit_number']}: {found['status']} -> revoked", conn=conn,
+        )
     if refund_cents:
         conn.execute(
             "INSERT INTO permit_fee_entries "
