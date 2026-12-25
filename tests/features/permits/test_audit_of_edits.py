@@ -115,6 +115,18 @@ def test_review_requests_revisions_and_replies_record_the_status(admin_client, a
     ]
 
 
+def test_staff_edits_to_an_applicants_draft_are_recorded(admin_client, applicant_client):
+    draft = make_permit(admin_client, applicant_client, save_as_draft=True)
+    url = f"/api/permits/{draft['id']}/draft"
+    ok(applicant_client.patch(url, json={"project_name": "Mine"}))
+    ok(admin_client.patch(url, json={"project_name": "Mine"}))
+    assert summaries("permit.updated") == []
+    ok(admin_client.patch(url, json={"owner_name": "Sam Owner", "custom_data": {"fence_height": "6"}}))
+    assert summaries("permit.updated") == [
+        f"{draft['permit_number']}: Application Details Updated (owner name), Custom Fields Updated (fence height)"
+    ]
+
+
 def test_revoking_a_sold_permit_records_the_status(permit):
     for _ in range(2):
         with pool.connection() as conn, conn.transaction():
