@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import json
+import os
 import pathlib
 import subprocess
 import time
@@ -30,6 +31,8 @@ FILES = {"page": "state-", "judge": "judge-", "screen reader": "voiceover-"}
 
 
 def _git_sha() -> str:
+    if os.environ.get("A11Y_COMMIT"):  # inside a container, which has no git
+        return os.environ["A11Y_COMMIT"]
     try:
         return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
     except Exception:

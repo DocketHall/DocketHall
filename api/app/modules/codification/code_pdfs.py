@@ -184,7 +184,7 @@ def build_full_code_pdf(
     return render_pdf_ua(
         heading_title,
         "".join(toc_parts) + "".join(body_parts),
-        extra_css='.toc, .toc ul { list-style-type: none; } .toc-page::after { content: " (page " target-counter(attr(data-to url), page) ")"; }',
+        extra_css='.toc, .toc ul { list-style-type: none; } .toc li { margin-bottom: 4pt; } .toc-page::after { content: " (page " target-counter(attr(data-to url), page) ")"; }',
     )
 
 
