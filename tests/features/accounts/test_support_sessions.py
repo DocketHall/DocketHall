@@ -132,3 +132,10 @@ def test_confirming_the_support_password_needs_a_code_that_was_not_used(support,
     assert support.put(SENSITIVE, json={}).status_code == 403
     ok(confirm(support, support_account, totp_code=code))
     assert confirm(support, support_account, totp_code=code).status_code == 401
+
+
+@pytest.mark.parametrize("action", ["setup", "enable", "disable"])
+def test_the_support_account_has_no_authenticator_to_set_up_in_a_city(support, support_account, action):
+    """Its second factor belongs to the server, not to a city's list of users."""
+    refused = support.post(f"/api/auth/totp/{action}", json={"password": support_account["password"], "code": "000000"})
+    assert refused.status_code == 400 and "support accounts" in refused.json()["detail"]

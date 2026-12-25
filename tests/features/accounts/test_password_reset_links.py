@@ -67,6 +67,13 @@ def test_a_link_sets_the_password_once_and_ends_every_session(link):
     assert use(token, "Yet-Another-Secret-8").status_code == 400
 
 
+def test_a_password_set_with_a_link_is_the_persons_own(link):
+    """Nobody is asked to replace it, as they would be with a first password."""
+    user, token = link(is_default_password=True)
+    ok(use(token))
+    assert ok(sign_in(user["username"], NEW).get("/api/me"))["is_default_password"] is False
+
+
 def test_two_people_using_a_link_at_once_cannot_both_succeed(link):
     from app.auth.config import session_token_hash
 
