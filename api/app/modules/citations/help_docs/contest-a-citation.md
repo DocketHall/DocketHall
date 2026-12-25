@@ -21,7 +21,7 @@ The citation must be unpaid and not already contested. Have its number and one m
 ## Steps
 
 1. Go to [Pay or Contest Citation](/citations).
-2. Enter the number and the **Second detail from your bill**.
+2. Enter the number and the **Second detail from your citation**.
 3. Select **Look Up Balance**.
 4. Select **Contest**.
 5. Explain why under **Reason for Contest / Hearing Request**.

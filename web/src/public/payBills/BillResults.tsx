@@ -57,11 +57,22 @@ function BillCells({ bill: b }: { bill: PublicBill }) {
 }
 
 /** What a lookup found. `proofFor` gives the detail that opens a bill again. */
-export default function BillResults({ results, searched, proofFor, ...actions }: BillActionsShared & {
+export default function BillResults({ results, citationsOnly = false, searched, proofFor, ...actions }: BillActionsShared & {
   results: PublicBill[];
+  citationsOnly?: boolean;
   searched: { term: string; proof: string };
   proofFor: (bill: PublicBill) => string;
 }) {
+  if (results.length === 0 && citationsOnly) {
+    return (
+      <p className="muted">
+        No matching citations found for "{searched.term}".{' '}
+        {searched.proof
+          ? 'Check that both details match your citation. With an Account #, the second detail must be the Citation #.'
+          : 'Also enter a second detail from your citation.'}
+      </p>
+    );
+  }
   if (results.length === 0) {
     return (
       <p className="muted">
