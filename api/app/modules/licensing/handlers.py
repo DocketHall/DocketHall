@@ -99,6 +99,7 @@ def add_contractor_license_tool(args: dict, user: dict) -> tuple[dict, dict | No
             license_type=text_arg(args, "license_type", "General Contractor"),
             email=text_arg(args, "email"),
             phone=text_arg(args, "phone"),
+            insurance_expires_at=date_arg(args, "insurance_expires_at"),
         ),
         user,
     )
