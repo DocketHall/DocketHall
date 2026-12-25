@@ -375,7 +375,7 @@ def test_card_refund_goes_to_stripe_once(admin_client, anon_client, stripe_calls
 @pytest.mark.parametrize("status", ["failed", "canceled"])
 def test_a_card_refund_that_stripe_did_not_make_cancels_nothing(admin_client, anon_client, stripe_calls, monkeypatch, status):
     map_id, period_id, spots = _setup(admin_client)
-    order = _hold(anon_client, period_id, [spots["A1"]]).json()
+    order = _hold(anon_client, period_id, [spots["1"]]).json()
     assert _details(anon_client, order).status_code == 200
     assert _pay(anon_client, order, session_id="cs_test_paid").status_code == 200
     [booking] = _staff_orders(admin_client, period_id)[0]["bookings"]
