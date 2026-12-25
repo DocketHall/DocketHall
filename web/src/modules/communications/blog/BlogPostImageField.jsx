@@ -38,7 +38,7 @@ export default function BlogPostImageField({
           <img
             src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
             alt={editingPostObj.image_alt || ''}
-            className="com-preview"
+            className="com-thumb"
           />
           <button
             type="button"
@@ -57,7 +57,7 @@ export default function BlogPostImageField({
         </div>
       )}
       {(postImageFile || editingPostObj?.has_image) && (
-        <fieldset className="com-fieldset">
+        <fieldset className="form-section list-grid gap-above-sm">
           <legend className="small-strong">Cover image for screen reader users (required)</legend>
           <label className="checkbox-row">
             <input type="radio" name="blog-img-mode" required className="keep-size" checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />

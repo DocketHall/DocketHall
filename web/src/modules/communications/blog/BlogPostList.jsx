@@ -48,7 +48,7 @@ export default function BlogPostList({ data, startEditPost }) {
             placeholder="Search posts or tags…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="com-search"
+            className="min-lg"
           />
         </div>
       </div>

@@ -91,12 +91,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
 
   return (
     <div
-      style={{
-        border: '1px solid var(--cd-slate-200)',
-        borderRadius: 8,
-        padding: '.85rem 1rem',
-        background: n.is_pinned ? 'var(--cd-amber-50)' : 'var(--cd-white)',
-      }}
+      className={`${n.is_pinned ? 'box-warn' : 'panel'} box-pad`}
     >
       <NoticeSummary n={n} />
       {(n.body || n.contact_info || n.attachment_url || companionIds.has(n.id) || updatingIds.has(n.id)) && (
@@ -136,7 +131,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
           )}
           {isOpen && (
             <div className="divided small-text">
-              {n.body && <pre className="com-prose">{n.body}</pre>}
+              {n.body && <div className="keep-lines gap-below-sm">{n.body}</div>}
               {n.contact_info && <div><strong>Contact / How to Submit:</strong> {n.contact_info}</div>}
             </div>
           )}

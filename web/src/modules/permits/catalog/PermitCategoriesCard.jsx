@@ -40,7 +40,7 @@ export default function PermitCategoriesCard({ vm }) {
       </p>
 
       <form
-        className="row new-category"
+        className="row ruled gap-below"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!newTypeName.trim()) return;

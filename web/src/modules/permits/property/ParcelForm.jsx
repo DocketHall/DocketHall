@@ -62,15 +62,15 @@ export default function ParcelForm({ editingParcel, setEditingParcel, headingRef
             placeholder="e.g. R-1"
           />
         </div>
-        <div className="field prm-field-short">
+        <div className="field field-sm">
           <label htmlFor="propertyprofilepage-lot">Lot</label>
           <input id="propertyprofilepage-lot" value={editingParcel.lot} onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, lot: value })); }} />
         </div>
-        <div className="field prm-field-short">
+        <div className="field field-sm">
           <label htmlFor="propertyprofilepage-block">Block</label>
           <input id="propertyprofilepage-block" value={editingParcel.block} onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, block: value })); }} />
         </div>
-        <div className="field prm-field-short">
+        <div className="field field-sm">
           <label htmlFor="propertyprofilepage-section">Section</label>
           <input id="propertyprofilepage-section" value={editingParcel.section} onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, section: value })); }} />
         </div>

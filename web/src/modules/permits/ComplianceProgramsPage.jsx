@@ -190,7 +190,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
 
   return (
     <section ref={keepRef} id="section-compliance-programs">
-      <div className="between prm-page-head">
+      <div className="between gap-below">
         <div>
           <h1 className="flush">Rental &amp; Fire Compliance</h1>
           <p className="muted subtitle">

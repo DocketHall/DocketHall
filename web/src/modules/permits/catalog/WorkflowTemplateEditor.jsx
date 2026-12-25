@@ -89,12 +89,12 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
   };
 
   return (
-    <div ref={rootRef} className="workflow-builder">
-      <div className="between builder-heading">
+    <div ref={rootRef} className="divided stack-md">
+      <div className="between">
         <div>Review Workflow Template</div>
         <button
           type="button"
-          className="btn sm compact"
+          className="btn sm"
           onClick={async () => {
             if (steps.length && !(await confirmAction({ message: `Replace the ${steps.length} step(s) in this workflow with the default steps?`, confirmLabel: 'Replace Steps', danger: true }))) return;
             await save(DEFAULT_WORKFLOW_STEPS);
@@ -104,11 +104,11 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
         </button>
       </div>
       {steps.length > 0 && (
-        <div className="builder-list">
+        <div className="list-grid">
           {steps.map((s, idx) => (
             <div
               key={`${s.step_name}-${idx}`}
-              className="builder-item builder-line"
+              className="between panel box-pad-sm"
             >
               <div>
                 <strong>{idx + 1}. {s.step_name}</strong>
@@ -118,7 +118,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
               <div className="item-actions">
                 <BusyButton
                   type="button"
-                  className="btn sm compact"
+                  className="btn sm"
                   unavailable={idx === 0}
                   onClick={() => moveStep(idx, -1)}
                   aria-label={`Move workflow step ${idx + 1} up`}
@@ -128,7 +128,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
                 </BusyButton>
                 <BusyButton
                   type="button"
-                  className="btn sm compact"
+                  className="btn sm"
                   unavailable={idx === steps.length - 1}
                   onClick={() => moveStep(idx, 1)}
                   aria-label={`Move workflow step ${idx + 1} down`}
@@ -138,7 +138,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
                 </BusyButton>
                 <button
                   type="button"
-                  className="btn sm danger compact"
+                  className="btn sm danger"
                   aria-label={`Remove workflow step ${idx + 1}`}
                   onClick={async () => {
                     if (!(await confirmAction({
@@ -157,7 +157,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
         </div>
       )}
       <FormError error={saveError} />
-      <div className="builder-form">
+      <div className="row">
         <label className="labelled-field">
           <span>Step</span>
           <input
@@ -188,7 +188,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
           {staff.map((u) => <option key={u.id} value={u.username}>{u.title || u.username}</option>)}
         </datalist>
         {staffError && <div role="alert" className="error-msg">Staff names could not be suggested: {staffError} Type the username instead.</div>}
-        <button type="button" className="btn sm primary compact" onClick={addStep}>
+        <button type="button" className="btn sm primary" onClick={addStep}>
           + Add Step
         </button>
       </div>

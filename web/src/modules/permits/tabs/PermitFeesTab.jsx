@@ -76,31 +76,31 @@ export default function PermitFeesTab({ permit, me = null, isManager, onUpdated 
         </div>
       </div>
 
-      <div className="ledger-totals">
-        <div className="ledger-total">
+      <div className="cluster gap-below">
+        <div className="surface box-pad-sm grow min-xs">
           <div className="muted">Fees Assessed</div>
           <strong>{fmt(fs.fees_assessed_cents)}</strong>
         </div>
-        <div className="ledger-total">
+        <div className="surface box-pad-sm grow min-xs">
           <div className="muted">Payments &amp; Waivers</div>
           <strong>{fmt((fs.payments_cents || 0) + (fs.waivers_cents || 0))}</strong>
         </div>
-        <div className={`ledger-total ${(fs.balance_due_cents || 0) > 0 ? 'owed' : 'clear'}`}>
+        <div className={`${(fs.balance_due_cents || 0) > 0 ? 'box-warn' : 'box-success'} box-pad-sm grow min-xs`}>
           <div className="muted">Balance Due</div>
           <strong>{fmt(fs.balance_due_cents)}</strong>
         </div>
-        <div className="ledger-total held">
+        <div className="box-info box-pad-sm grow min-xs">
           <div className="muted"><TermTip term="Escrow" tip={undefined}>{undefined}</TermTip> Held</div>
           <strong>{fmt(fs.escrow_held_cents)}</strong>
           {(fs.escrow_due_cents || 0) > 0 && (
-            <div className="escrow-due">{fmt(fs.escrow_due_cents)} still due before issuance</div>
+            <div className="help-text text-warn">{fmt(fs.escrow_due_cents)} still due before issuance</div>
           )}
         </div>
       </div>
 
       {isManager && (
         <>
-          <div className="subpanel fee-calculator">
+          <div className="subpanel">
             <div className="row-title"><h3 className="plain-heading">Automated Valuation / Sq-Ft Fee Calculator</h3></div>
             <FormError
               error={calcError}
@@ -223,7 +223,7 @@ export default function PermitFeesTab({ permit, me = null, isManager, onUpdated 
             <BusyButton type="submit" className="btn sm primary" busy={busy}>+ Add Fee / Entry</BusyButton>
           </form>
           {!entries.length && Number(fs.fees_assessed_cents) > 0 && (
-            <p className="muted quoted-fee-note">
+            <p className="muted flush-top">
               This permit has a quoted fee of {fmt(fs.fees_assessed_cents)}. Itemized fees you add here replace the quote;
               payments and waivers are applied to it.
             </p>
@@ -254,14 +254,14 @@ export default function PermitFeesTab({ permit, me = null, isManager, onUpdated 
                 <td>
                   <span className="badge neutral">{formatStatusLabel(fe.entry_type)}</span>
                   {fe.entry_type === 'fee' && fe.category && (
-                    <span className="badge fee-category">
+                    <span className="badge gap-left">
                       {FEE_CATEGORY_LABELS[fe.category] || fe.category}
                     </span>
                   )}
                 </td>
                 <td>
                   {editingEntryId === fe.id ? (
-                    <div className="row fee-edit">
+                    <div className="row inline-row">
                       <FormError error={editError} />
                       <input aria-label="Edit fee description" name="description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
                       <input aria-label="Edit fee amount" name="amount_dollars" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} />

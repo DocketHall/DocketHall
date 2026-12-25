@@ -25,7 +25,7 @@ export default function PermitItemsTable({ vm }) {
     <div role="region" aria-label={`Permit items in ${permitType.name}`} tabIndex={0} className="table-scroll">
     <DataTable aria-label={`Permit items in ${permitType.name}`}>
   <thead>
-    <tr><th scope="col">Permit Item / Use</th><th scope="col">Fee</th><th scope="col">GL Code</th><th scope="col">Required Attachments</th><th scope="col" className="actions-column">Actions</th></tr>
+    <tr><th scope="col">Permit Item / Use</th><th scope="col">Fee</th><th scope="col">GL Code</th><th scope="col">Required Attachments</th><th scope="col" className="col-actions">Actions</th></tr>
   </thead>
   <tbody>
     {uses.length === 0 ? (

@@ -61,10 +61,10 @@ function Report({ rev }) {
   return (
     <div
       key={rev.id}
-      className="ai-review-intro"
+      className="surface box-pad small-text"
     >
-      <div className="between ai-review-heading">
-        <span className="badge ai-check">
+      <div className="between">
+        <span className="badge info">
           {rev.check_type === 'completeness' ? 'Completeness Check' : 'City Code Check'}
         </span>
         <span className="muted fine-print">
@@ -110,7 +110,7 @@ export default function AiReviewSection({ aiState, aiBusy, aiError, runAiEvaluat
           No AI evaluations saved on this permit yet. Click a button above to run one.
         </div>
       ) : (
-        <div className="ai-reports">
+        <div className="list-grid gap-above-sm">
           {aiState.reviews.map((rev) => <Report key={rev.id} rev={rev} />)}
         </div>
       )}

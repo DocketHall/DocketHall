@@ -37,10 +37,10 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
         </span>
       </div>
 
-      <h2 ref={headingRef} tabIndex={-1} className="com-article-title">{detail.post.title}</h2>
+      <h2 ref={headingRef} tabIndex={-1} className="feature-title">{detail.post.title}</h2>
 
       {detail.post.lead_in && (
-        <p className="com-lead">
+        <p className="muted lead-text">
           {detail.post.lead_in}
         </p>
       )}
@@ -49,7 +49,7 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
         <img
           src={`${detail.post.image_url}?v=${detail.post.updated_at || ''}`}
           alt={detail.post.image_alt || ''}
-          className="blog-cover-img"
+          className="com-cover"
         />
       )}
 
@@ -62,7 +62,7 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
             <button
               key={t}
               type="button"
-              className="btn sm com-mini"
+              className="btn sm"
               onClick={() => onTag(t)}
             >
               #{t}

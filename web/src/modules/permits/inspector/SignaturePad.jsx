@@ -133,11 +133,11 @@ export default function SignaturePad({ value, onChange }) {
         className="panel prm-signature-pad"
       />
       <label htmlFor="field-typed-signature" className="hint-label gap-above-sm">Type full name to sign</label>
-      <div className="cluster prm-signature-row">
+      <div className="cluster">
         <input
           id="field-typed-signature"
           type="text"
-          className="prm-signature-input"
+          className="grow"
           value={typedName}
           onChange={(e) => setTypedName(e.target.value)}
           onKeyDown={(e) => {

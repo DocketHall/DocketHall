@@ -97,12 +97,12 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
   }
 
   return (
-    <div className="workflow-tab">
+    <div className="stack-lg">
       <div className="card">
         <h2>{isManager ? 'Department Review Workflow' : 'Review Progress'}</h2>
 
         {isManager && activeReviews.length > 0 && (
-          <div className="review-list">
+          <div className="list-grid gap-below">
             {activeReviews.map((w) => {
               const who = w.department && w.assigned_to
                 ? `${w.department} (${w.assigned_to})`
@@ -113,7 +113,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   className="item-row notice info"
                 >
                   <div>
-                    <div className="review-waiting">
+                    <div className="cluster-center">
                       <span className="badge review-tag">
                         Outstanding: {who}
                       </span>
@@ -150,7 +150,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         )}
 
         {isManager && changesStep && (
-          <div className="change-request">
+          <div className="gap-below">
             <strong>Request changes: {changesStep.step_name}</strong>
             <RequestChangesForm key={changesStep.id} permit={permit} step={changesStep} onUpdated={onUpdated} onClose={() => setChangesStepId(null)} />
           </div>
@@ -344,7 +344,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
           )}
         </div>
 
-        <div className="review-list">
+        <div className="list-grid gap-below">
           {!combinedFeed.length ? (
             <EmptyState>No messages yet.</EmptyState>
           ) : combinedFeed.map((entry) => {
@@ -353,7 +353,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
               return (
                 <div
                   key={entry.key}
-                  className="log-line"
+                  className="between surface box-pad-sm small-text"
                 >
                   <span>
                     <span className="badge neutral tag">{l.action}</span>
@@ -368,16 +368,16 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
             return (
               <div
                 key={entry.key}
-                className={`message${m.is_internal ? ' internal' : ''}`}
+                className={`${m.is_internal ? 'box-warn' : 'surface'} box-pad-sm`}
               >
-                <div className="between message-meta">
+                <div className="between gap-below-sm">
                   <span>
                     <strong>{m.sender_username}</strong> ({m.sender_role})
                     {m.is_internal && <span className="badge draft">Internal Staff Note</span>}
                   </span>
                   <span className="muted">{formatDate(m.created_at)}</span>
                 </div>
-                <div className="message-body preserve-lines">{m.body}</div>
+                <div className="small-text preserve-lines">{m.body}</div>
               </div>
             );
           })}
@@ -405,7 +405,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
           }}
         >
           <FormError error={messageError} />
-          <div className="field message-compose">
+          <div className="field">
             <label className="labelled-field">
               <span>Write a message (required)</span>
               <textarea aria-label="Write a message (required)" rows={2} required placeholder="Write a message (required)..." name="body" value={msgText} onChange={(e) => setMsgText(e.target.value)} />

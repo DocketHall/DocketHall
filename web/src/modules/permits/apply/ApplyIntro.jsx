@@ -50,7 +50,7 @@ export default function ApplyIntro({ form, settings, forSomeoneElse }) {
   const { correcting, draftId, draftNumber } = form;
   return (
     <>
-      <div className="between prm-page-head">
+      <div className="between gap-below">
         <h1 className="flush">
           {correcting ? `Correct Application ${draftNumber}` : draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
         </h1>
@@ -68,9 +68,9 @@ export default function ApplyIntro({ form, settings, forSomeoneElse }) {
       {settings?.required_documents_note && (
         <div className="card surface">
           <h2 className="panel-title">Required Documents &amp; Instructions</h2>
-          <pre className="muted prm-prose flush">
+          <p className="muted keep-lines flush">
             {settings.required_documents_note}
-          </pre>
+          </p>
         </div>
       )}
     </>

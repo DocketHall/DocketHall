@@ -28,11 +28,11 @@ export default function PermitCategoryCard(props) {
   const vm = usePermitCategory(props);
   const { permitType, onReload, expanded, editingCat } = vm;
   return (
-    <div className="permit-category">
+    <div className="panel box-pad gap-below">
       <CategoryHeader vm={vm} />
 
       {expanded && editingCat && (
-        <div className="subpanel category-editor">
+        <div className="subpanel">
         <CategoryEditForm vm={vm} />
 
           {/* These save on their own, so they stay outside the category form. */}
