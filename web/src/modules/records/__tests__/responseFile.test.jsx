@@ -11,6 +11,14 @@ describe('a records response in My Account', () => {
     expect(screen.getByRole('button', { name: 'Request an accessible version of roads.pdf (response to records request PRR-2026-0001)' })).toBeInTheDocument();
   });
 
+  it.each([['submitted', false], ['in_review', false], ['denied', false], ['ready', true], ['fulfilled', true]])(
+    'offers the file of a %s request only if the server will send it', (status, offered) => {
+      render(<AccountCard user={{ email: 'pat@example.org' }} items={[{ ...request, status }]} />);
+      expect(screen.queryByRole('link', { name: /Download \(roads\.pdf\)/ }) !== null).toBe(offered);
+      expect(screen.queryByRole('button', { name: /accessible version/ }) !== null).toBe(offered);
+    },
+  );
+
   it('offers nothing before there is a file', () => {
     render(<AccountCard user={{ email: 'pat@example.org' }} items={[{ ...request, fulfillment_filename: '' }]} />);
     expect(screen.queryByRole('button', { name: /accessible version/ })).toBeNull();

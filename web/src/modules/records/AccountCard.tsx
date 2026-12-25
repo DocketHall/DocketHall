@@ -59,7 +59,7 @@ export default function AccountCard({ user, items: recordsRequests }: { user: Us
                   <td>{statusBadge(req.status)}</td>
                   <td>{formatDateOnly(req.due_date, '—')}</td>
                   <td>
-                    {req.fulfillment_filename ? (
+                    {req.fulfillment_filename && (req.status === 'ready' || req.status === 'fulfilled') ? (
                       <div className="actions">
                       <a
                         className="btn sm"
