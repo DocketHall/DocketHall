@@ -247,6 +247,12 @@ def _pay_marked_fee(conn: Conn, permit_id: int, description: str, username: str)
         )
 
 
+def _record_before_edit(conn, permit_id: int, existing, new_cents: int | None, new_status: str | None, username: str) -> None:
+    """Record money known only from fees marked paid before an edit that moves money; a note or name alone does not."""
+    if (new_cents is not None and new_cents != existing["amount_cents"]) or (new_status is not None and new_status != existing["status"]):
+        record_marked_paid_money(conn, permit_id, username)
+
+
 @router.patch("/{permit_id}/fees/{entry_id}")
 def update_fee_entry(
     permit_id: int,
@@ -276,7 +282,7 @@ def update_fee_entry(
         if not existing:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="modify")
-        record_marked_paid_money(conn, permit_id, user["username"])
+        _record_before_edit(conn, permit_id, existing, new_cents, new_status, user["username"])
         raised = new_cents is not None and new_cents > existing["amount_cents"]
         # The added part of a paid fee has not been paid.
         if existing["entry_type"] == "fee" and existing["status"] == "paid" and raised and new_status in (None, "paid"):
