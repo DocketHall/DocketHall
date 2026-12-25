@@ -24,9 +24,9 @@ export default function AgendaContentsTab({ agenda }) {
   return (
     <div id="agenda-contents-pane">
       <div className="card">
-        <div className="agd-block">
+        <div className="gap-below">
           {agenda.body && (
-            <div className="agd-section-label agd-line">
+            <div className="kicker text-link">
               {agenda.body}
             </div>
           )}
@@ -34,12 +34,12 @@ export default function AgendaContentsTab({ agenda }) {
           {agenda.meeting_date && <div className="muted">Meeting Date: {formatDateOnly(agenda.meeting_date)}</div>}
         </div>
         <h2>Table of Contents</h2>
-        <ol className="toc-list">
+        <ol className="indented-list">
           {items.map(item => (
             <li key={item.id}>
-              {item.title}
+              <strong>{item.title}</strong>
               {item.documents?.length > 0 && (
-                <ul className="toc-docs">
+                <ul className="indented-list">
                   {item.documents.map(d => (
                     <li key={d.id}>{item.position}.{d.position} {d.title} [{d.doc_type}]</li>
                   ))}
@@ -55,9 +55,9 @@ export default function AgendaContentsTab({ agenda }) {
         {!items.length ? (
           <p className="muted">No items in this agenda yet.</p>
         ) : items.map(item => (
-          <div key={item.id} className="agd-contents-item">
-            <h3 className="agd-lead">{item.position}. {item.title}</h3>
-            {item.description && <p className="muted agd-lead">{item.description}</p>}
+          <div key={item.id} className="ruled gap-below">
+            <h3 className="flush-top gap-below-sm">{item.position}. {item.title}</h3>
+            {item.description && <p className="muted flush-top gap-below-sm">{item.description}</p>}
             {item.documents?.length > 0 ? (
               <ul className="doc-list">
                 {item.documents.map(d => (

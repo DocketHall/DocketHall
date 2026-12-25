@@ -20,13 +20,13 @@ import React from 'react';
 export default function SetupNotice({ canConfigure, onNavigate }) {
   return (
     <div
-      className="tone-warn svc-ai-setup"
+      className="tone-warn cluster-between box-pad-sm"
     >
       <span>AI API key is not configured.</span>
       {canConfigure && (
         <button
           type="button"
-          className="btn sm svc-ai-tool"
+          className="btn sm"
           onClick={() => onNavigate?.('/app/integrations')}
         >
           Email &amp; Integrations &rarr;

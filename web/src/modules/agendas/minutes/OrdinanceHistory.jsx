@@ -24,7 +24,7 @@ import { formatDateOnly } from '../../../core/api.js';
 export default function OrdinanceHistory({ ordinancesErr, ordinances, loadOrdinances }) {
   return (
     <div className="card">
-      <h3 className="agd-top-heading">Ordinance &amp; Resolution Passage History</h3>
+      <h3 className="flush-top">Ordinance &amp; Resolution Passage History</h3>
       {ordinancesErr ? (
         <LoadError message={ordinancesErr} onRetry={loadOrdinances} />
       ) : !ordinances.length ? (

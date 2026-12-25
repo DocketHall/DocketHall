@@ -50,7 +50,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
   return (
     <div className="card flush-bottom">
       <div className="between card-band">
-        <h2 className="cod-news-heading">
+        <h2 className="icon-row flush">
           <ServiceIcon id="blog" size={18} badge />
           <span>{sectionTitle}</span>
         </h2>
@@ -64,7 +64,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
           {posts.map((p) => (
             <article
               key={p.id}
-              className="surface cod-inset"
+              className="item surface"
             >
               {p.has_image && (
                 <img
@@ -86,12 +86,12 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
               </div>
               <h3 className="feature-title">
                 <a
+                  className="text-accent"
                   href={`/blog/${encodeURIComponent(p.slug)}`}
                   onClick={(e) => {
                     e.preventDefault();
                     onOpenPost(p.slug);
                   }}
-                  className="cod-title-link"
                 >
                   {p.title}
                 </a>
@@ -101,7 +101,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
               )}
               <RichTextContent text={p.body} />
               <div
-                className="between cod-news-foot"
+                className="between divided"
               >
                 <div className="cluster-center">
                   {Array.isArray(p.tags) && p.tags.map((t) => (
@@ -126,11 +126,11 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
           ))}
         </div>
       ) : (
-        <div className="cod-news-grid">
+        <div className="card-grid-auto">
           {posts.map((p) => (
             <article
               key={p.id}
-              className="cod-news-tile surface"
+              className="surface box-pad stack anchor clickable"
             >
               <div>
                 {p.has_image && (
@@ -138,7 +138,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                     src={`${p.image_url}?v=${p.updated_at || ''}`}
                     alt={p.image_alt || ''}
                     aria-hidden={p.image_alt ? undefined : 'true'}
-                    className="cod-news-image"
+                    className="blog-cover-img"
                   />
                 )}
                 <div className="cluster gap-below-sm">
@@ -148,7 +148,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                 <h3 className="block-title">
                   <button
                     type="button"
-                    className="link-btn stretched-card-trigger cod-cover-link"
+                    className="link-btn stretched-card-trigger"
                     onClick={() => onOpenPost(p.slug)}
                   >
                     {p.title}
@@ -158,7 +158,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   <div className="muted small-text">{p.lead_in}</div>
                 )}
               </div>
-              <div className="text-accent small-strong" aria-hidden="true">Read Article →</div>
+              <div className="card-actions text-accent small-strong" aria-hidden="true">Read Article →</div>
             </article>
           ))}
         </div>

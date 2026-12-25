@@ -14,10 +14,10 @@ import RequiredMark from '../../../core/RequiredMark.jsx';
 export default function RecordPaymentForm({ vm, headingRef }) {
   const { handleRecordPayment, recordError, paymentBill, payAmount, setPayAmount, payMethod, setPayMethod, payRef, setPayRef, recordingPayment, setPaymentBill } = vm;
   return (
-    <form onSubmit={handleRecordPayment} className="card stack svc-highlight">
+    <form onSubmit={handleRecordPayment} className="card stack box-info">
       <FormError error={recordError} />
       <h2 ref={headingRef} tabIndex={-1} className="card-title">Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
-      <div className="svc-field-grid">
+      <div className="card-grid">
         <label className="field"><span>Amount ($)<RequiredMark /></span><input name="payment_amount" required maxLength={32} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
         <label className="field">
           <span>Method</span>

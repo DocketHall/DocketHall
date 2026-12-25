@@ -17,7 +17,7 @@
 
 import React, { Suspense, lazy } from 'react';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
-import LiveStatus from '../../core/LiveStatus.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModulePage from './ModulePage.jsx';
 import { findTab } from './tabs.js';
 
@@ -56,13 +56,7 @@ export default function PublicTabContent(props) {
   const { activeTab, activeItemSlug, activeTabHeading, selectTab, visibleTabs, t } = props;
   const icon = visibleTabs.find((vt) => vt.id === activeTab)?.icon || activeTab;
   return (
-    <Suspense fallback={
-      <div className="card">
-        <LiveStatus className="sr-only">Loading…</LiveStatus>
-        <div className="skeleton cod-skeleton-title" />
-        <div className="skeleton cod-skeleton-block" />
-      </div>
-    }>
+    <Suspense fallback={<div className="card"><LoadingSkeleton variant="detail" label="Loading…" /></div>}>
     <div className="stack-lg">
       <div>
         <a
@@ -79,7 +73,7 @@ export default function PublicTabContent(props) {
       {activeTabHeading && !(findTab(activeTab)?.headsOwnItems && activeItemSlug) && (
         <div className="icon-row">
           <ServiceIcon id={icon} size={22} badge />
-          <h1 className="cod-tab-title">{activeTabHeading}</h1>
+          <h1 className="flush">{activeTabHeading}</h1>
         </div>
       )}
         <CurrentPage {...props} />

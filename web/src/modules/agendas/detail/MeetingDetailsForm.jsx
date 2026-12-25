@@ -29,7 +29,7 @@ export default function MeetingDetailsForm({
   return (
     <form
       data-no-unsaved // AgendaDetailPage declares these
-      className="row agd-block"
+      className="row gap-below"
      
       onSubmit={async (e) => {
         e.preventDefault();
@@ -96,7 +96,7 @@ export default function MeetingDetailsForm({
         <span id="detail-media-captions-hint" className="muted small-text">A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
       </div>
       {details.media_url.trim() !== '' && (
-        <fieldset className="agd-fieldset full-basis">
+        <fieldset className="panel box-pad full-basis">
           <legend className="strong small-text">Captions and transcript</legend>
           <div className="field">
             <label htmlFor="detail-media-transcript">Transcript {details.media_type === 'audio' ? '(required to publish)' : '(optional)'}</label>
@@ -130,7 +130,7 @@ export default function MeetingDetailsForm({
                 Save the media URL first. Captions from YouTube or Vimeo are reviewed on that site; upload a file for a direct video link.
               </span>
               {agenda.media_captions_name && (
-                <div className="agd-subline">
+                <div className="gap-above-sm">
                   Current file: {agenda.media_captions_name}{' '}
                   <button type="button" className="btn sm" onClick={async () => {
                     if (!(await confirmAction({ message: `Remove the caption file "${agenda.media_captions_name}"? Viewers will no longer have these captions.`, confirmLabel: 'Remove Caption File', danger: true }))) return;
@@ -144,7 +144,7 @@ export default function MeetingDetailsForm({
             <input
               type="checkbox"
               data-field="media_captions_confirmed"
-              className="agd-fit"
+              className="fit-width"
               checked={details.media_captions_confirmed}
               onChange={(e) => setDetails({ media_captions_confirmed: e.target.checked })}
             />
@@ -153,7 +153,7 @@ export default function MeetingDetailsForm({
         </fieldset>
       )}
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Details</BusyButton>
-      {saveMsg.text && !saveMsg.isError && <span role="status" className="ok-msg agd-flush">{saveMsg.text}</span>}
+      {saveMsg.text && !saveMsg.isError && <span role="status" className="ok-msg flush">{saveMsg.text}</span>}
       <FormError error={saveMsg.isError ? (saveMsg.error || saveMsg.text) : null} fields={{ body: 'detail-body-select', meeting_date: 'detail-date-input', meeting_time: 'detail-time-input', media_type: 'detail-media-type', media_url: 'detail-media-url' }} />
     </form>
   );

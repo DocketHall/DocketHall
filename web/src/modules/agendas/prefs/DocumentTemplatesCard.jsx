@@ -42,16 +42,16 @@ export default function DocumentTemplatesCard() {
   const { loading, loadError: loadErr, reload: load } = useLoad(fetchTemplates, 'The templates could not be loaded.');
 
   return (
-    <div className="card agd-section">
+    <div className="card">
       <h2>Document Templates (Resolutions &amp; Ordinances)</h2>
-      <p className="muted agd-intro">
+      <p className="muted flush-top">
         Customize boilerplate templates for Resolutions, Ordinances, Proclamations, and Staff Memos.
         Supported placeholders: <code>{'{{city_name}}'}</code>, <code>{'{{doc_number}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{meeting_date}}'}</code>, <code>{'{{effective_date}}'}</code>.
       </p>
       {loading && !docTemplates.length ? (
         <div role="status" aria-live="polite" className="muted">Loading…</div>
       ) : (
-        <div className="stack agd-block">
+        <div className="stack gap-below">
           {docTemplates.map((t) => (
             <div key={t.id} className="surface box-pad">
               {editing?.id === t.id ? (
@@ -79,8 +79,8 @@ export default function DocumentTemplatesCard() {
                     }
                   }}
                 >
-                  <h3 ref={editHeadingRef} tabIndex={-1} className="agd-top-heading agd-subheading">Edit {t.name}</h3>
-                  <div className="row agd-group">
+                  <h3 ref={editHeadingRef} tabIndex={-1} className="block-title">Edit {t.name}</h3>
+                  <div className="row gap-below">
                     <div className="field field-main">
                       <label htmlFor="agendaprefspage-name">Name (required)</label>
                       <input id="agendaprefspage-name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
@@ -95,7 +95,7 @@ export default function DocumentTemplatesCard() {
                       </select>
                     </div>
                   </div>
-                  <div className="field agd-group">
+                  <div className="field gap-below">
                     <label htmlFor="agendaprefspage-template-body">Template Body (required)</label>
                     <textarea id="agendaprefspage-template-body" rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
                   </div>
@@ -109,7 +109,7 @@ export default function DocumentTemplatesCard() {
                 <div className="between align-top">
                   <div>
                     <strong>{t.name}</strong> <span className="badge">{t.doc_kind}</span>
-                    {t.description && <div className="muted small-text agd-subline">{t.description}</div>}
+                    {t.description && <div className="muted subtitle">{t.description}</div>}
                   </div>
                   <div className="actions">
                     <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t })}>Edit</button>
@@ -142,7 +142,7 @@ export default function DocumentTemplatesCard() {
       <details>
         <summary className="strong">+ Create New Document Template</summary>
         <form
-          className="agd-follow"
+          className="gap-above-sm"
           onSubmit={async (e) => {
             e.preventDefault();
             setCreateErr(null);
@@ -161,7 +161,7 @@ export default function DocumentTemplatesCard() {
             }
           }}
         >
-          <div className="row agd-group">
+          <div className="row gap-below">
             <div className="field field-main">
               <label htmlFor="agendaprefspage-template-name">Template Name (required)</label>
               <input id="agendaprefspage-template-name" required placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -176,7 +176,7 @@ export default function DocumentTemplatesCard() {
               </select>
             </div>
           </div>
-          <div className="field agd-group">
+          <div className="field gap-below">
             <label htmlFor="agendaprefspage-template-body-2">Template Body (required)</label>
             <textarea id="agendaprefspage-template-body-2" rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
           </div>
@@ -185,8 +185,8 @@ export default function DocumentTemplatesCard() {
         </form>
       </details>
       {loadErr && <LoadError message={loadErr} onRetry={load} />}
-      {msg && <div role="status" className="ok-msg agd-follow">{msg}</div>}
-      {err && !editing && <div role="alert" className="error-msg agd-follow">{typeof err === 'string' ? err : err.message}</div>}
+      {msg && <div role="status" className="ok-msg">{msg}</div>}
+      {err && !editing && <div role="alert" className="error-msg">{typeof err === 'string' ? err : err.message}</div>}
     </div>
   );
 }

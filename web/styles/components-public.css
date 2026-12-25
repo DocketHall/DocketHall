@@ -15,90 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/* Full-bleed public portal hero banner */
-.hero-banner {
-  position: relative;
-  width: 100%;
-  min-height: 380px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 3rem 1.5rem;
-  background-size: cover;
-  background-position: center 40%;
-  color: #ffffff;
-}
-.hero-content {
-  max-width: 760px;
-  width: 100%;
-}
-.hero-content h1 {
-  font-size: 2.25rem;
-  font-weight: 700;
-  margin: 0 0 .5rem;
-  color: #ffffff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-}
-.hero-subtitle {
-  font-size: 1.05rem;
-  color: #ffffff;
-  margin: 0 0 1.5rem;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-}
-.hero-subtitle p {
-  margin: 0;
-  color: #ffffff;
-}
-.hero-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .4rem;
-  max-width: 100%;
-  background: #ffffff;
-  border-radius: 8px;
-  padding: 6px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
-}
-.hero-search:focus-within {
-  outline: 3px solid #93c5fd;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px #0f172a, 0 12px 28px rgba(0, 0, 0, 0.28);
-}
-.hero-search input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: #ffffff;
-  padding: .7rem 1rem .7rem 2.25rem;
-  font-size: 1rem;
-  color: #0f172a;
-  margin: 0;
-}
-.hero-search input:focus-visible {
-  outline: 2px solid var(--cd-secondary);
-  outline-offset: -2px;
-  border-radius: 4px;
-}
-.hero-search .btn.primary {
-  background: var(--cd-primary, #1e4620);
-  color: #ffffff;
-  border: none;
-  border-radius: 6px;
-  padding: .7rem 1.35rem;
-  font-weight: 600;
-}
-@media (max-width: 720px) {
-  .hero-banner {
-    min-height: 290px;
-    padding: 2rem 1rem;
-  }
-  .hero-content h1 {
-    font-size: 1.75rem;
-  }
-}
-
 /* ------------------------------------------- Action Gavel Notification Center */
 .gavel-wrap {
   position: relative;
@@ -227,18 +143,6 @@
 }
 
 /* --------------------------------------------- Store-Inspired Layout Helpers */
-.store-hero {
-  background: linear-gradient(135deg, var(--cd-tint, #f1f5f9) 0%, #ffffff 70%);
-  border: 1px solid var(--cd-border, #e2e8f0);
-  border-radius: 18px;
-  padding: 2rem 1.75rem;
-  margin-bottom: 1.5rem;
-}
-.store-hero h1 {
-  font-size: clamp(1.5rem, 3vw, 2.15rem);
-  line-height: 1.18;
-  margin: 0 0 .5rem;
-}
 .permit-apply-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -254,13 +158,6 @@
     top: 4.75rem; /* clears the sticky workspace header */
   }
 }
-@media (max-width: 768px) {
-  .store-hero {
-    padding: 1.25rem 1rem;
-    border-radius: 12px;
-  }
-}
-
 .card-grid-auto {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
@@ -370,10 +267,6 @@
 /* A link that stands alone in a card or list: at least 24px tall, which a line of small text is not. */
 .tap-link { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: .25em; min-height: 24px; min-width: 24px; overflow-wrap: anywhere; }
 
-/* The home page's email alert topics. */
-.alert-topics { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0 0 .75rem; padding: 0; border: 0; }
-.alert-topics > legend { padding: 0; margin-bottom: .35rem; font-weight: 600; }
-.alert-topics .check > input { width: 1.5rem; height: 1.5rem; margin: 0; }
 /* What was answered, before a citation contest is sent. */
 .contest-answers { margin: 0; }
 .contest-answer { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr auto; gap: .5rem 1rem; align-items: start; padding: .7rem 0; border-bottom: 1px solid #e2e8f0; }

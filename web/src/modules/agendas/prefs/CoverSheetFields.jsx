@@ -27,20 +27,20 @@ export default function CoverSheetFields({ prefs }) {
   const unreadableTime = Boolean(storedTime && !toTimeInputValue(storedTime));
   return (
     <>
-    <p className="muted agd-intro">
+    <p className="muted flush-top">
       These settings apply to all agendas when generating a PDF packet.
     </p>
-    <label className="icon-row agd-group clickable">
-      <input type="checkbox" className="agd-fit" checked={coverSheets} onChange={(e) => setCoverSheets(e.target.checked)} />
+    <label className="icon-row gap-below clickable">
+      <input type="checkbox" className="fit-width" checked={coverSheets} onChange={(e) => setCoverSheets(e.target.checked)} />
       <span>Include a cover sheet before each agenda item (with the item title and TOC page number pointing to the cover sheet)</span>
     </label>
-    <label className="icon-row agd-block clickable">
-      <input type="checkbox" className="agd-fit" checked={pageNumbers} onChange={(e) => setPageNumbers(e.target.checked)} />
+    <label className="icon-row gap-below clickable">
+      <input type="checkbox" className="fit-width" checked={pageNumbers} onChange={(e) => setPageNumbers(e.target.checked)} />
       <span>Add agenda page numbers to each page (e.g. Page 1 of 18)</span>
     </label>
 
-    <h2 className="agd-settings-heading">Cover Sheet Details</h2>
-    <div className="row agd-group">
+    <h2 className="panel-title">Cover Sheet Details</h2>
+    <div className="row gap-below">
       <div className="field field-md">
         <label htmlFor="pref-city-name">City Name</label>
         <input id="pref-city-name" placeholder="e.g. City of Northfield" value={cityName} onChange={(e) => setCityName(e.target.value)} />
@@ -55,16 +55,16 @@ export default function CoverSheetFields({ prefs }) {
         {unreadableTime && <span id="pref-meeting-time-hint" className="muted small-text">Currently &ldquo;{storedTime}&rdquo;; kept unless you pick a time.</span>}
       </div>
     </div>
-    <div className="field agd-group">
+    <div className="field gap-below">
       <label htmlFor="pref-other-notes">Other Notes / Standing Information</label>
       <textarea id="pref-other-notes" rows={2} placeholder="e.g. Televised live on Channel 12; public comment limited to 3 minutes" value={otherNotes} onChange={(e) => setOtherNotes(e.target.value)} />
     </div>
-    <div className="field agd-block">
+    <div className="field gap-below">
       <label htmlFor="pref-footer-disclosures">Page Footer / Accessibility &amp; Legal Disclosures</label>
       <textarea id="pref-footer-disclosures" rows={3} placeholder="e.g. Auxiliary aids and services are available upon request 48 hours prior to the meeting." value={footerDisclosures} onChange={(e) => setFooterDisclosures(e.target.value)} />
     </div>
 
-    <div className="field agd-short-field agd-block">
+    <div className="field excerpt gap-below">
       <label htmlFor="pref-notice-hours">Open-Meeting Posting Notice Window (hours, 0 disables)</label>
       <input
         id="pref-notice-hours"

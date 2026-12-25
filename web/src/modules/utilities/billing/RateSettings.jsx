@@ -17,7 +17,7 @@ function RateCard({ title, intro = null, prefix = '', rates, onChange, headingRe
     <div className="card stack" role="group" aria-labelledby={titleId}>
       <h2 id={titleId} ref={headingRef} tabIndex={headingRef && -1} className="card-title">{title}</h2>
       {intro}
-      <div className="svc-field-grid">
+      <div className="card-grid">
         <label className="field"><span>Water Rate ($ per divisor)</span><input name={`${prefix}water_rate_per_unit`} type="number" step="0.0001" value={rates.water_rate_per_unit} onChange={(e) => onChange({ ...rates, water_rate_per_unit: e.target.value })} /></label>
         <label className="field"><span>Water Unit Divisor</span><input name={`${prefix}water_unit_divisor`} type="number" step="1" value={rates.water_unit_divisor} onChange={(e) => onChange({ ...rates, water_unit_divisor: e.target.value })} /></label>
         <label className="field"><span>Water Minimum Charge ($)</span><input name={`${prefix}water_min_charge`} type="number" step="0.01" value={rates.water_min_charge} onChange={(e) => onChange({ ...rates, water_min_charge: e.target.value })} /></label>
@@ -40,7 +40,7 @@ function RateCard({ title, intro = null, prefix = '', rates, onChange, headingRe
         </div>
         {(rates.fixed_charges || []).map((fc, idx) => (
           <div key={idx} className="actions gap-below-sm">
-            <label className="labelled-field svc-charge-name">
+            <label className="labelled-field field-main">
               <span>Charge Description</span>
               <input aria-label="Charge Description (e.g. STATE SURCHARGE)"
                 placeholder="Charge Description (e.g. STATE SURCHARGE)"

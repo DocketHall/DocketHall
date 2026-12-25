@@ -82,7 +82,7 @@ function FacilityTerms({ facility: selectedFac, single }) {
   return (
     <>
       {selectedFac && (selectedFac.description || selectedFac.rules || selectedFac.capacity || selectedFac.hourly_fee || selectedFac.deposit_amount) && (
-        <div className="facility-terms">
+        <div className="surface box-pad">
           <div>
             <strong>{selectedFac.name}</strong> — {selectedFac.daily_fee}/24hrs
             {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}/hr` : ''}

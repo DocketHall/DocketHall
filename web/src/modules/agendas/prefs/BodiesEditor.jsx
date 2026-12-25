@@ -24,12 +24,12 @@ export default function BodiesEditor({ prefs }) {
   return (
     <>
       <h2 className="panel-title">Governing Bodies</h2>
-      <p className="muted agd-lead">
+      <p className="muted flush-top gap-below-sm">
         Bodies available when creating or editing an agenda (e.g. City Council, Parks Committee).
       </p>
-      <div className="cluster agd-group">
+      <div className="cluster gap-below">
         {bodies.map((b, idx) => (
-          <span key={b} className="badge neutral agd-chip">
+          <span key={b} className="badge neutral icon-label">
             {b}
             {bodies.length > 1 && (
               <button
@@ -45,7 +45,7 @@ export default function BodiesEditor({ prefs }) {
           </span>
         ))}
       </div>
-      <div className="row agd-block">
+      <div className="row gap-below">
         <div className="field field-lg">
           <label className="labelled-field">
             <span>Add governing body</span>

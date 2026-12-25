@@ -20,7 +20,7 @@ import React from 'react';
 export default function TransparencySummary({ summary: s, foia }) {
   return (
     <div className="card flush-bottom">
-      <div className="between cod-block-lg">
+      <div className="between gap-below">
         <p className="muted flush">
           Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance.
         </p>
@@ -34,20 +34,20 @@ export default function TransparencySummary({ summary: s, foia }) {
         </div>
       </div>
 
-      <div className="cod-figure-grid">
-        <div className="box-pad surface">
+      <div className="cluster">
+        <div className="box-pad surface field-sm">
           <div className="muted small-text">311 / Code Avg Resolution</div>
           <div className="text-accent stat-value-lg">
             {s.complaints_avg_resolution_days != null ? `${s.complaints_avg_resolution_days} days` : '—'}
           </div>
         </div>
-        <div className="box-pad surface">
+        <div className="box-pad surface field-sm">
           <div className="muted small-text">Permit Avg Turnaround</div>
           <div className="text-accent stat-value-lg">
             {s.permits_avg_turnaround_days != null ? `${s.permits_avg_turnaround_days} days` : '—'}
           </div>
         </div>
-        <div className="box-pad surface">
+        <div className="box-pad surface field-sm">
           <div className="muted small-text">FOIA On-Time Compliance</div>
           <div className="text-accent stat-value-lg">
             {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
@@ -56,7 +56,7 @@ export default function TransparencySummary({ summary: s, foia }) {
             {foia.on_time_count || 0} of {foia.fulfilled_count || 0} fulfilled on time
           </div>
         </div>
-        <div className="box-pad surface">
+        <div className="box-pad surface field-sm">
           <div className="muted small-text">FOIA Avg Fulfillment</div>
           <div className="text-accent stat-value-lg">
             {foia.avg_fulfillment_days != null ? `${foia.avg_fulfillment_days} days` : '—'}

@@ -22,11 +22,11 @@ import AgendaContentsTab from '../AgendaContentsTab.jsx';
 export default function PacketStage({ agenda, me = null }) {
   return (
     <>
-      <div className="card agd-block">
+      <div className="card gap-below">
         <div className="between">
           <div>
-            <h2 className="agd-lead">Packet &amp; Publishing</h2>
-            <p className="muted agd-flush small-text">
+            <h2 className="flush-top gap-below-sm">Packet &amp; Publishing</h2>
+            <p className="muted flush small-text">
               Review the packet order, verify PDF accessibility, and switch the agenda category to <strong>Finalized</strong> when ready to publish.
             </p>
           </div>

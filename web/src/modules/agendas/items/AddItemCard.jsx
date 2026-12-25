@@ -60,8 +60,8 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
 
   return (
     <div className="card">
-      <div className="between agd-group">
-        <h2 className="agd-flush">Add Agenda Item</h2>
+      <div className="between gap-below">
+        <h2 className="flush">Add Agenda Item</h2>
         <button type="button" className="btn sm" onClick={onOpenImportDialog}>
           Import from Another Agenda…
         </button>
@@ -82,7 +82,7 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
           </div>
           <BusyButton type="submit" className="btn primary" busy={adding}>Add Item</BusyButton>
         </div>
-        <div className="row agd-follow">
+        <div className="row gap-above-sm">
           <div className="field field-sm">
             <label htmlFor="item-presenter">Presenter (optional)</label>
             <input id="item-presenter" placeholder="e.g. City Engineer" value={presenter} onChange={(e) => setPresenter(e.target.value)} />

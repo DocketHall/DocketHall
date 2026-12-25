@@ -26,7 +26,7 @@ export default function ProposalsCard({ submissions, subsErr, agendas, categorie
     <div className="card">
       <div className="between wraps-head">
         <div className="icon-row">
-          <h2 className="agd-flush">Council &amp; Staff Proposals</h2>
+          <h2 className="flush">Council &amp; Staff Proposals</h2>
           <span className="badge draft">{submissions.length} pending</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onNavigate('#council')}>

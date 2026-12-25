@@ -25,7 +25,7 @@ export default function AgendaFilterBar({ filters, agendas, categories }) {
   } = filters;
   return (
     <>
-      <div className="actions agd-group" role="group" aria-label="Agenda status filter">
+      <div className="actions gap-below" role="group" aria-label="Agenda status filter">
         <button type="button" aria-pressed={stageFilter === 'all'} className={`category-chip${stageFilter === 'all' ? ' active' : ''}`} onClick={() => setStageFilter('all')}>
           All ({agendas.length})
         </button>
@@ -46,7 +46,7 @@ export default function AgendaFilterBar({ filters, agendas, categories }) {
           Finalized ({agendas.filter(a => isAgendaFinalized(a, categories)).length})
         </button>
       </div>
-      <div className="row agd-block">
+      <div className="row gap-below">
         <div className="field field-md">
           <label htmlFor="filter-agenda-search">Search</label>
           <input id="filter-agenda-search" type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />

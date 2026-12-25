@@ -136,7 +136,7 @@ export default function CalendarPrefsPage() {
               setAdding(false);
             }
           }}
-          className="svc-form"
+          className="stack gap-below"
         >
           <div className="row">
             <div className="field field-main">
@@ -198,7 +198,7 @@ export default function CalendarPrefsPage() {
                   <input
                     aria-label={`Daily fee for ${fac.name}`}
                     {...feeErrorProps(fac, 'daily_fee')}
-                    className="svc-fee-input"
+                    className="input-xs"
                     defaultValue={fac.daily_fee}
                     onBlur={(e) => {
                       if (!e.target.value.trim()) e.target.value = fac.daily_fee;
@@ -211,7 +211,7 @@ export default function CalendarPrefsPage() {
                   <input
                     aria-label={`Hourly fee for ${fac.name}`}
                     {...feeErrorProps(fac, 'hourly_fee')}
-                    className="svc-fee-input"
+                    className="input-xs"
                     placeholder="None"
                     defaultValue={fac.hourly_fee || ''}
                     onBlur={(e) => saveFee(e.target, fac, 'hourly_fee', 'hourly fee')}
@@ -222,7 +222,7 @@ export default function CalendarPrefsPage() {
                   <input
                     aria-label={`Deposit for ${fac.name}`}
                     {...feeErrorProps(fac, 'deposit_amount')}
-                    className="svc-fee-input"
+                    className="input-xs"
                     placeholder="None"
                     defaultValue={fac.deposit_amount || ''}
                     onBlur={(e) => saveFee(e.target, fac, 'deposit_amount', 'deposit')}
