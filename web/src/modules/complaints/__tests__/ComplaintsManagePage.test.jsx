@@ -384,7 +384,7 @@ describe('staff work on complaints', () => {
       await openCase(hidden, {}, { me: { ...officer, permissions: ['complaints.manage'] } });
       expect(screen.getByText(/^Restricted — requires/)).toBeInTheDocument();
       expect(screen.queryByText(/No name/)).not.toBeInTheDocument();
-      expect(screen.getByText(/2 confidential attachment\(s\) are hidden/)).toBeInTheDocument();
+      expect(screen.getByText(/2 confidential or unreviewed attachment\(s\) are hidden/)).toBeInTheDocument();
     });
 
     it('says when nobody gave a name', async () => {

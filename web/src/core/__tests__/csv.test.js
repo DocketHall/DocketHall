@@ -24,6 +24,12 @@ describe('csv', () => {
     }
   });
 
+  it('neutralizes a list or an object that turns into a formula', () => {
+    expect(csvCell(['=1+1', 'b'])).toBe('"\'=1+1,b"');
+    expect(csvCell({ toString: () => '@SUM(A1)' })).toBe('"\'@SUM(A1)"');
+    expect(csvCell(-1e-9)).toBe('"-1e-9"');
+  });
+
   it('keeps ordinary text, negative numbers and zero', () => {
     expect(csvCell('Smith, "Al"')).toBe('"Smith, ""Al"""');
     expect(csvCell('-12.50')).toBe('"-12.50"');

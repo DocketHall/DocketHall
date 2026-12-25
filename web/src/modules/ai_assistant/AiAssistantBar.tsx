@@ -157,6 +157,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }: AiAssi
         messages={messages}
         busy={busy}
         thinking={thinking}
+        outsideSites={status.external_search_urls}
         handleConfirm={handleConfirm}
         handleCancel={handleCancel}
         onNavigate={onNavigate}

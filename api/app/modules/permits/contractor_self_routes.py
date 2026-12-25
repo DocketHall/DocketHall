@@ -131,8 +131,8 @@ def self_register_contractor(
                     "INSERT INTO contractor_licenses "
                     "(license_number, business_name, license_type, contact_name, email, phone, address, "
                     " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-                    " bond_amount, bond_expires_at, status, user_id) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s) "
+                    " bond_amount, bond_expires_at, status, license_checked, user_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', FALSE, %s) "
                     "RETURNING {}"
                 ).format(sql.SQL(_CONTRACTOR_COLS)),
                 (
@@ -193,6 +193,7 @@ def update_my_contractor_profile(
             body.bond_expires_at is not None and bond_exp != cur["bond_expires_at"],
         ])
         next_status = "pending" if compliance_changed else cur["status"]
+        other_license = body.license_number is not None and body.license_number.strip().lower() != (cur["license_number"] or "").lower()
         contact_email = _own_contact_email(user, body.email, (cur["email"] or "").strip())
         try:
             row = conn.execute(
@@ -212,6 +213,7 @@ def update_my_contractor_profile(
                     "bond_amount = COALESCE(%s, bond_amount), "
                     "bond_expires_at = %s, "
                     "status = %s, "
+                    "license_checked = license_checked AND NOT %s, "
                     "updated_at = now() "
                     "WHERE id = %s "
                     "RETURNING {}"
@@ -231,6 +233,7 @@ def update_my_contractor_profile(
                     body.bond_amount.strip() if body.bond_amount is not None else None,
                     bond_exp,
                     next_status,
+                    other_license,
                     cur["id"],
                 ),
             ).fetchone()

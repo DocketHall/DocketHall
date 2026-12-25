@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.support.payments import ok, sql, uid
-from tests.support.website import at_the_same_moment, limit_visitors
+from tests.support.website import at_the_same_moment, from_address, limit_visitors
 
 
 class Comments:
@@ -80,6 +80,15 @@ def test_one_visitor_cannot_fill_a_post_or_form(kind, admin_client, anon_client,
     item, other = kind.make(admin_client), kind.make(admin_client)
     assert [kind.send(anon_client, item).status_code for _ in range(4)] == [201, 201, 201, 429]
     assert kind.send(anon_client, other).status_code == 201
+
+
+def test_a_full_post_or_form_still_takes_a_few_from_each_visitor(kind, admin_client, anon_client, monkeypatch):
+    limit_visitors(monkeypatch)
+    item = kind.make(admin_client)
+    from_address(monkeypatch, "198.51.100.7")
+    assert [kind.send(anon_client, item).status_code for _ in range(8)] == [201] * 7 + [429]
+    from_address(monkeypatch, "198.51.100.8")
+    assert kind.send(anon_client, item).status_code == 201
 
 
 def test_the_last_place_goes_to_one_of_two_simultaneous_senders(kind, admin_client, anon_client):

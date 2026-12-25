@@ -39,7 +39,7 @@ def files(admin_client, resident) -> dict[str, tuple[int, str]]:
     doc = sql("SELECT max(id) FROM permit_documents")[0]
     survey = sql("SELECT max(id) FROM property_surveys")[0]
     paper = sql("SELECT max(id) FROM contractor_documents")[0]
-    attached = sql("SELECT max(id) FROM complaint_documents")[0]
+    attached = sql("UPDATE complaint_documents SET pending_review = FALSE RETURNING id")[0]  # staff have looked at it
     return {
         "permit_document": (doc, f"/api/permits/{permit['id']}/documents/{doc}/accessibility"),
         "property_survey": (survey, f"/api/permits/surveys/{survey}/accessibility"),
@@ -73,6 +73,15 @@ def test_a_private_file_cannot_be_changed_or_published(admin_client, files, kind
         admin_client.get(f"{AUDIT}/{kind}/{number}/html"),
     ):
         assert res.status_code == 400 and "only checked" in res.json()["detail"], res.text
+
+
+def test_a_residents_file_stays_with_those_who_may_see_who_complained_until_it_is_reviewed(admin_client, files):
+    number, url = files["complaint_document"]
+    ok(clerk("complaints.manage").get(url))
+    sql("UPDATE complaint_documents SET pending_review = TRUE WHERE id = %s", number)
+    assert clerk("complaints.manage").get(url).status_code == 403
+    ok(clerk("complaints.manage", "complaints.view_private").get(url))
+    assert "complaint_document" not in {i["source_type"] for i in ok(admin_client.get(AUDIT))["items"]}
 
 
 def test_a_confidential_complaint_file_stays_with_those_who_may_see_it(admin_client, files):

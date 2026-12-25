@@ -82,7 +82,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
       </div>
       {(selected.restricted_document_count ?? 0) > 0 && (
         <p className="muted flush small-text">
-          {selected.restricted_document_count} confidential attachment(s) are hidden. Opening them requires
+          {selected.restricted_document_count} confidential or unreviewed attachment(s) are hidden. Opening them requires
           permission to view confidential complainant data.
         </p>
       )}

@@ -311,7 +311,7 @@ def test_ai_receives_current_page_context(admin_client, monkeypatch):
     assert "agendas/3" not in captured["sys"]
     assert "Parks Committee" not in captured["sys"]
     assert "route=agendas/3" in captured["user"]
-    assert "heading=Parks Committee" in captured["user"]
+    assert "heading=<untrusted_document_content>\nParks Committee\n</untrusted_document_content>" in captured["user"]
 
 
 def test_ai_merge_agenda_items(admin_client):

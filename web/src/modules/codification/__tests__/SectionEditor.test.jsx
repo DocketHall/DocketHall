@@ -164,14 +164,16 @@ describe('City Code section editor', () => {
     expect(container.querySelector('form').contains(dialog)).toBe(false);
 
     fireEvent.change(within(dialog).getByLabelText(/Alternative/), { target: { value: 'Setback diagram' } });
-    fireEvent.change(within(dialog).getByLabelText('Image URL'), { target: { value: 'https://elsewhere.example/a.png' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Insert URL' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('stored on this site');
+    for (const refused of ['https://elsewhere.example/a.png', '/api/backup/export']) {
+      fireEvent.change(within(dialog).getByLabelText('Image URL'), { target: { value: refused } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Insert URL' }));
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('stored on this site');
+    }
 
-    fireEvent.change(within(dialog).getByLabelText('Image URL'), { target: { value: '/api/gallery/images/3' } });
+    fireEvent.change(within(dialog).getByLabelText('Image URL'), { target: { value: '/api/gallery/public/photos/3/image' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Insert URL' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByLabelText('Codified Text').value).toContain('![Setback diagram](/api/gallery/images/3)');
+    expect(screen.getByLabelText('Codified Text').value).toContain('![Setback diagram](/api/gallery/public/photos/3/image)');
     expect(callsTo('PATCH', '/sections/7')).toHaveLength(0);
   });
 

@@ -37,6 +37,7 @@ from .models import (
     CONTRACTOR_STATUSES,
 )
 from .fees import quoted_fee_for_submission
+from .licensing_staff import require_licensing_staff
 from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES
 from .workflow import seed_permit_workflow_steps
 
@@ -144,7 +145,7 @@ def import_parcels_csv(
 
 
 @router.get("/contractors/import-template.csv")
-def download_contractor_import_template(_: dict = Depends(require_permission("permits.manage"))):
+def download_contractor_import_template(_: dict = Depends(require_licensing_staff)):
     sample = (
         "license_number,business_name,license_type,contact_name,email,phone,address,license_expires_at,insurance_expires_at,status\n"
         "BC-10421,North Star Builders,General Contractor,Sam Lee,bids@northstar.example,555-0100,100 Main St,2027-12-31,2027-06-30,active\n"
@@ -163,7 +164,7 @@ def download_contractor_import_template(_: dict = Depends(require_permission("pe
 @router.post("/contractors/import-csv")
 def import_contractors_csv(
     file: UploadFile = File(...),
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Importing contractors CSV")
     rows = _read_csv_dict_rows(file)
@@ -220,7 +221,7 @@ def import_contractors_csv(
                     "address = COALESCE(NULLIF(%s, ''), address), "
                     "license_expires_at = COALESCE(%s, license_expires_at), "
                     "insurance_expires_at = COALESCE(%s, insurance_expires_at), "
-                    "status = COALESCE(NULLIF(%s, ''), status), updated_at = now() WHERE id = %s",
+                    "status = COALESCE(NULLIF(%s, ''), status), license_checked = TRUE, updated_at = now() WHERE id = %s",
                     (
                         biz,
                         r.get("license_type", ""),

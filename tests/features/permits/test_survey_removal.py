@@ -23,7 +23,7 @@ def test_removing_a_survey_document_removes_it_from_the_property(admin_client, a
     parcel_id, address = f"PID-{uid()}", "101 Survey Ln"
     ok(admin_client.post("/api/permits/parcels", json={"parcel_id": parcel_id, "address": address}), 201)
     permit = make_permit(admin_client, applicant_client, property_address=address, parcel_id=parcel_id)
-    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "approved"}))
+    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "approved", "parcel_verified": True}))
     for title in ("Wrong lot", "Right lot"):
         ok(applicant_client.post(
             f"/api/permits/{permit['id']}/documents", data={"doc_category": "Survey", "title": title},

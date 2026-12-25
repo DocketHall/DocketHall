@@ -16,7 +16,7 @@
 
 """A contractor's certificate of insurance follows that contractor's own documents."""
 
-from tests.support.payments import ok
+from tests.support.payments import clerk, make_permit, ok
 from tests.support.permits import PDF, make_contractor
 
 URL = "/api/permits/contractors"
@@ -53,3 +53,16 @@ def test_a_replacement_is_numbered_as_the_next_revision(admin_client):
     upload(admin_client, contractor, "v1.pdf")
     after = upload(admin_client, contractor, "v2.pdf")
     assert [d["revision_round"] for d in after["documents"]] == [1, 2]
+
+
+def test_permit_staff_open_only_the_certificate_of_a_contractor_on_a_permit(admin_client, applicant_client):
+    named, other = (make_contractor(admin_client)["id"] for _ in range(2))
+    for contractor in (named, other):
+        upload(admin_client, contractor, "coi.pdf")
+    make_permit(admin_client, applicant_client, contractor_id=named)
+
+    def opened(client):
+        return [client.get(f"{URL}/{contractor}/coi/download").status_code for contractor in (named, other)]
+
+    assert opened(clerk("permits.manage")) == [200, 404]
+    assert opened(clerk("permits.manage", "licensing.manage")) == [200, 200]

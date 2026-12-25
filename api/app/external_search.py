@@ -30,6 +30,7 @@ import urllib.parse
 import urllib.request
 
 from .page_reader import PageReader
+from .read_deadline import read_until, time_left
 from .untrusted_text import wrap_untrusted
 
 logger = logging.getLogger(__name__)
@@ -226,26 +227,41 @@ def _build_pinned_opener(
     *,
     allowed_hosts: set[str] | None = None,
     max_redirects: int = 3,
+    deadline: float | None = None,
 ) -> urllib.request.OpenerDirector:
-    """Build an opener whose HTTP/HTTPS sockets connect strictly to validated pinned IPs."""
+    """Build an opener whose HTTP/HTTPS sockets connect strictly to validated pinned IPs.
+
+    With a deadline, connecting, the headers and the body must all be done by then, redirects included.
+    """
+
+    def _connect_timeout(timeout: float | None) -> float | None:
+        return timeout if deadline is None else time_left(deadline)
+
+    class _Response(http.client.HTTPResponse):
+        def __init__(self, sock, *args, **kwargs):
+            super().__init__(sock, *args, **kwargs)
+            if deadline is not None:
+                self.fp = read_until(deadline, self.fp, sock)
 
     class _PinnedHTTP(http.client.HTTPConnection):
+        response_class = _Response
         source_address: tuple[str, int] | None  # set by HTTPConnection; missing from its type stubs
 
         def connect(self):
             target = pinned_ips.get((self.host or "").lower())
             if not target:
                 raise ValueError(f"Unvalidated host connection blocked: {self.host}")
-            self.sock = socket.create_connection((target, self.port), self.timeout, self.source_address)
+            self.sock = socket.create_connection((target, self.port), _connect_timeout(self.timeout), self.source_address)
 
     class _PinnedHTTPS(http.client.HTTPSConnection):
+        response_class = _Response
         source_address: tuple[str, int] | None  # set by HTTPConnection; missing from its type stubs
 
         def connect(self):
             target = pinned_ips.get((self.host or "").lower())
             if not target:
                 raise ValueError(f"Unvalidated host connection blocked: {self.host}")
-            raw_sock = socket.create_connection((target, self.port), self.timeout, self.source_address)
+            raw_sock = socket.create_connection((target, self.port), _connect_timeout(self.timeout), self.source_address)
             ctx = self._context if hasattr(self, "_context") else ssl.create_default_context()
             self.sock = ctx.wrap_socket(raw_sock, server_hostname=self.host)
 
@@ -275,8 +291,12 @@ def ssrf_safe_urlopen(
     timeout: float = _FETCH_TIMEOUT_SEC,
     allowed_hosts: set[str] | None = None,
     max_redirects: int = 3,
+    deadline: float | None = None,
 ):
-    """Open an HTTP(S) request after validating & IP-pinning target URL and every redirect hop."""
+    """Open an HTTP(S) request after validating & IP-pinning target URL and every redirect hop.
+
+    ``timeout`` limits each wait for the site. ``deadline``, a ``time.monotonic()`` time, limits them all together.
+    """
     raw_url = req_or_url.full_url if isinstance(req_or_url, urllib.request.Request) else str(req_or_url)
     safe_url, pinned_ip = resolve_public_url(raw_url, resolve_dns=True)
     host = (urllib.parse.urlparse(safe_url).hostname or "").lower()
@@ -289,6 +309,7 @@ def ssrf_safe_urlopen(
         pinned_ips,
         allowed_hosts=allowed_hosts,
         max_redirects=max_redirects,
+        deadline=deadline,
     )
     return opener.open(req_or_url, timeout=timeout)
 
@@ -307,14 +328,16 @@ def read_bounded_bytes(resp, max_bytes: int = _MAX_FETCH_BYTES) -> bytes:
     return bytes(buf)
 
 
-def _fetch_text(url: str, *, allowed_hosts: set[str]) -> tuple[str, str]:
-    """Fetch URL if its host is in allowed_hosts and resolves to a public IP."""
+def _fetch_text(url: str, *, allowed_hosts: set[str], deadline: float) -> tuple[str, str]:
+    """Fetch URL if its host is in allowed_hosts and resolves to a public IP, by the deadline of the search at the latest."""
     parsed = urllib.parse.urlparse(url)
     host = (parsed.hostname or "").lower()
     if parsed.scheme.lower() not in ("http", "https") or host not in allowed_hosts:
         return "", ""
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT, "Accept": "text/html,application/json,application/xml;q=0.9,*/*;q=0.8"})
-    with ssrf_safe_urlopen(req, timeout=_FETCH_TIMEOUT_SEC, allowed_hosts=allowed_hosts, max_redirects=3) as resp:
+    # A site that sends one byte at a time must not keep the assistant waiting.
+    fetch_by = min(deadline, time.monotonic() + _FETCH_TIMEOUT_SEC)
+    with ssrf_safe_urlopen(req, allowed_hosts=allowed_hosts, max_redirects=3, deadline=fetch_by) as resp:
         final_host = (urllib.parse.urlparse(resp.geturl()).hostname or "").lower()
         if final_host not in allowed_hosts:
             return "", ""
@@ -401,11 +424,13 @@ def _page_link(base_url: str, href: str, allowed_hosts: set[str]) -> tuple[str, 
     return urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, "")), p.query
 
 
-def _add_from_search_api(base_origin: str, terms: list[str], allowed_hosts: set[str], candidates: list[str]) -> None:
+def _add_from_search_api(
+    base_origin: str, terms: list[str], allowed_hosts: set[str], deadline: float, candidates: list[str]
+) -> None:
     """Fast path: the WordPress REST search API, common on municipal sites."""
     try:
         wp_url = f"{base_origin}/wp-json/wp/v2/search?search={urllib.parse.quote_plus(' '.join(terms[:4]))}&per_page=4"
-        wp_raw, wp_ctype = _fetch_text(wp_url, allowed_hosts=allowed_hosts)
+        wp_raw, wp_ctype = _fetch_text(wp_url, allowed_hosts=allowed_hosts, deadline=deadline)
         if "json" in wp_ctype and wp_raw.strip().startswith("["):
             for item in json.loads(wp_raw)[:_MAX_API_RESULTS]:
                 u = str(item.get("url") or "").strip()
@@ -421,7 +446,7 @@ def _add_from_search_page(
     """The site's own search page (/?s=...), as WordPress and others have."""
     try:
         search_url = f"{base_origin}/?s={urllib.parse.quote_plus(' '.join(terms[:4]))}"
-        s_html, s_ctype = _fetch_text(search_url, allowed_hosts=allowed_hosts)
+        s_html, s_ctype = _fetch_text(search_url, allowed_hosts=allowed_hosts, deadline=deadline)
         if not (s_html and ("html" in s_ctype or "<html" in s_html[:400].lower())):
             return
         for href, _ in _read_page(s_html, deadline).main_links:
@@ -461,7 +486,7 @@ def _add_from_sitemap(
         if len(candidates) >= 8 or time.monotonic() >= deadline:
             return
         try:
-            sm_xml, _ = _fetch_text(f"{base_origin}{sm_path}", allowed_hosts=allowed_hosts)
+            sm_xml, _ = _fetch_text(f"{base_origin}{sm_path}", allowed_hosts=allowed_hosts, deadline=deadline)
             if sm_xml and "<loc>" in sm_xml:
                 for u in _sitemap_matches(sm_xml, terms, allowed_hosts, candidates):
                     if u not in candidates:
@@ -476,7 +501,7 @@ def _add_from_home_page(
 ) -> None:
     """The four links on the home page whose address or text names the most search terms."""
     try:
-        home_html, _ = _fetch_text(base_url, allowed_hosts=allowed_hosts)
+        home_html, _ = _fetch_text(base_url, allowed_hosts=allowed_hosts, deadline=deadline)
         if not home_html:
             return
         scored_links: list[tuple[int, str]] = []
@@ -503,7 +528,7 @@ def _candidate_pages(
     parsed_base = urllib.parse.urlparse(base_url)
     base_origin = f"{parsed_base.scheme}://{parsed_base.netloc}"
     candidates: list[str] = []
-    _add_from_search_api(base_origin, terms, allowed_hosts, candidates)
+    _add_from_search_api(base_origin, terms, allowed_hosts, deadline, candidates)
     if time.monotonic() < deadline:
         _add_from_search_page(base_url, base_origin, terms, allowed_hosts, deadline, candidates)
     _add_from_sitemap(base_origin, terms, allowed_hosts, deadline, candidates)
@@ -517,7 +542,7 @@ def _candidate_pages(
 
 def _page_result(base_url: str, page_url: str, terms: list[str], allowed_hosts: set[str], deadline: float) -> dict | None:
     """A page's entry in the results, or None when it says nothing about the terms."""
-    body, ctype = _fetch_text(page_url, allowed_hosts=allowed_hosts)
+    body, ctype = _fetch_text(page_url, allowed_hosts=allowed_hosts, deadline=deadline)
     if not body or ("html" not in ctype and "text" not in ctype and "<html" not in body[:400].lower()):
         return None
     title, text = html_to_text(body, deadline)

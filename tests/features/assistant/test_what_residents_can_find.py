@@ -20,7 +20,7 @@ import json
 
 import pytest
 
-from tests.support.assistant import ADMIN, PUBLIC, done, refused, run, sql, staff
+from tests.support.assistant import ADMIN, PUBLIC, done, plain, refused, run, sql, staff
 
 pytestmark = pytest.mark.usefixtures("admin_client")
 
@@ -102,7 +102,7 @@ def test_city_code_under_an_unpublished_part_is_not_found(code):
     for number in ("Z-2", "Z-3", "Z-4", "Z-5"):
         assert "not found" in refused("get_city_code_section", PUBLIC, section_number=number), number
         assert "not found" in refused("get_city_code_section", PUBLIC, section_number=number.lower()), number
-        assert done("get_city_code_section", section_number=number)["body"] == "Striped"
+        assert plain(done("get_city_code_section", section_number=number)["body"]) == "Striped"
 
 
 def test_private_and_expired_records_are_not_found():

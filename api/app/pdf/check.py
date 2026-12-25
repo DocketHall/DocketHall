@@ -38,6 +38,7 @@ from .check_worker import image_only_pages as image_only_pages
 from .check_worker import titles_disagree as titles_disagree
 from .limits import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
 from .verapdf import validate_pdf_with_verapdf
+from ..child_process import TooMuchOutput, run_limited
 from ..tenancy import get_current_tenant_slug
 from ..untrusted_text import storable
 
@@ -51,6 +52,7 @@ _WORKER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_w
 _WORKER_SLOTS = threading.BoundedSemaphore(2)  # also covers upload checks, which do not take the semaphore above
 _CHECK_TIMEOUT_SECONDS = 20
 _CHECK_MEMORY_BYTES = 384 * 1024 * 1024
+_MAX_REPORT_BYTES = 5 * 1024 * 1024
 _CHECK_LIMIT_DETAIL = (
     "This PDF could not be checked because it is too complex or damaged. "
     "Export it again from the original document and retry."
@@ -110,21 +112,19 @@ def _check_in_worker(kind: str, data: bytes, filename: str, note: str = "", expe
     if not _WORKER_SLOTS.acquire(timeout=_CHECK_TIMEOUT_SECONDS):
         raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
     try:
-        proc = subprocess.run(  # noqa: S603 - our own worker script; no shell, the file goes in on stdin
+        proc = run_limited(
             [
                 sys.executable, "-I", "-B", _WORKER_PATH,
                 str(_CHECK_TIMEOUT_SECONDS), str(_CHECK_MEMORY_BYTES),
                 kind, _worker_arg(filename), _worker_arg(note), _worker_arg(expected_title),
             ],
-            input=data,
-            capture_output=True,
-            timeout=_CHECK_TIMEOUT_SECONDS,
-            check=False,
-            cwd="/",
+            data,
+            seconds=_CHECK_TIMEOUT_SECONDS,
+            most_bytes=_MAX_REPORT_BYTES,
             env={k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "LANG") if k in os.environ},
         )
-    except subprocess.TimeoutExpired as exc:
-        logger.warning("PDF check stopped after %ss", _CHECK_TIMEOUT_SECONDS)
+    except (subprocess.TimeoutExpired, TooMuchOutput) as exc:
+        logger.warning("PDF check stopped: %s", type(exc).__name__)
         raise HTTPException(status_code=422, detail=_CHECK_LIMIT_DETAIL) from exc
     finally:
         _WORKER_SLOTS.release()

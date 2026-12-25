@@ -260,7 +260,7 @@ def search_agendas_tool(call: ToolCall) -> ToolResult:
             "packet_excerpt": wrap_untrusted(p_snip[:600]) if p_snip else "",
             "minutes_excerpt": wrap_untrusted(m_snip[:600]) if m_snip else "",
             "matched_items": [
-                {"title": wrap_untrusted(ir["title"]), "section": ir["section"], "description": wrap_untrusted((ir["description"] or "")[:200])}
+                {"title": wrap_untrusted(ir["title"]), "section": wrap_untrusted(ir["section"]), "description": wrap_untrusted((ir["description"] or "")[:200])}
                 for ir in item_rows
             ],
         })
@@ -289,7 +289,7 @@ def get_agenda_details_tool(call: ToolCall) -> ToolResult:
                 "finalized_at": ag["finalized_at"].isoformat() if ag["finalized_at"] else None,
                 "minutes_status": ag["minutes_status"],
                 "items": [
-                    {"id": it["id"], "position": it["position"], "section": it["section"], "title": wrap_untrusted(it["title"]), "description": wrap_untrusted((it["description"] or "")[:300]), "presenter": wrap_untrusted(it["presenter"]), "recommended_motion": wrap_untrusted(it["recommended_motion"])}
+                    {"id": it["id"], "position": it["position"], "section": wrap_untrusted(it["section"]), "title": wrap_untrusted(it["title"]), "description": wrap_untrusted((it["description"] or "")[:300]), "presenter": wrap_untrusted(it["presenter"]), "recommended_motion": wrap_untrusted(it["recommended_motion"])}
                     for it in items
                 ],
             },

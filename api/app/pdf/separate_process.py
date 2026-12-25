@@ -26,6 +26,7 @@ import sys
 import threading
 from typing import Any
 
+from ..child_process import TooMuchOutput, run_limited
 from ..untrusted_text import storable
 from .typesetting import minimal_env
 
@@ -38,6 +39,7 @@ JOB_SECONDS = 120
 _COUNT_SECONDS = 30
 _MEMORY_BYTES = 1024 * 1024 * 1024
 _ANSWER_BYTES = 100 * 1024 * 1024  # the largest PDF any upload accepts
+_LINE_ROOM_BYTES = 1000  # the worker keeps to the limit itself, and says so in a short line of its own
 _COUNT_BATCH_BYTES = 50 * 1024 * 1024
 
 _WAIT_SECONDS = 60
@@ -63,17 +65,16 @@ class UnreadablePdfError(Exception):
 
 def _run(worker: str, job: str, data: bytes, seconds: float, options: dict[str, Any]) -> subprocess.CompletedProcess[bytes]:
     try:
-        return subprocess.run(  # noqa: S603 - our own modules, named by the callers here; no shell
+        return run_limited(
             [sys.executable, "-B", "-m", worker, str(math.ceil(seconds)), str(_MEMORY_BYTES), str(_ANSWER_BYTES)],
-            input=b"".join((json.dumps({"job": job, "options": options}).encode("ascii"), b"\n", data)),
-            capture_output=True,
-            timeout=seconds,
-            check=False,
+            b"".join((json.dumps({"job": job, "options": options}).encode("ascii"), b"\n", data)),
+            seconds=seconds,
+            most_bytes=_ANSWER_BYTES + _LINE_ROOM_BYTES,
             cwd=Path(__file__).parents[2],
             env=minimal_env(),
         )
-    except subprocess.TimeoutExpired as exc:
-        logger.warning("PDF job %s stopped after %ss", job, round(seconds))
+    except (subprocess.TimeoutExpired, TooMuchOutput) as exc:
+        logger.warning("PDF job %s stopped: %s", job, type(exc).__name__)
         raise PdfJobError(_LIMIT_DETAIL) from exc
 
 

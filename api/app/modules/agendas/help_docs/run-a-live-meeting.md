@@ -49,6 +49,7 @@ Select the item, change what is wrong and save again. Select **Live Board On** t
 - "Unsaved changes": save before you leave the page, or the entries are lost.
 - "Live Voting Board:" followed by an error: select **Try again**. Your recorded votes are saved separately.
 - Roll call shows the name a member signs in with: their account has no first and last name. Add them under **Manage Users**. Until then, the public sees "Council Member".
+- The **Speaker Queue** is full of made-up names: select **Skip** on them. After 200 sign-ups, each internet connection can still sign up 3 people, and you can always add walk-in speakers.
 - A member's name is missing from roll call: add it on the minutes screen with **+ Member**.
 
 ## Related

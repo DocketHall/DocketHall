@@ -19,6 +19,8 @@ Use ``without_private_details`` for anything a resident sends that other people 
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
 import logging
 import os
 import subprocess
@@ -27,16 +29,22 @@ import threading
 
 from fastapi import HTTPException
 
+from .child_process import TooMuchOutput, run_limited
 from .images import strip_image_metadata
+from .tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
 
 PICTURES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic"})
 
 _WORKER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "document_privacy_worker.py")
-_WORKER_SLOTS = threading.BoundedSemaphore(2)
+_WORKER_SLOTS = threading.BoundedSemaphore(3)
+# One city never holds every slot, so that files made to be slow keep only their own city waiting.
+_SLOTS_OF_A_CITY = 2
+_CITY_SLOTS: dict[str, threading.BoundedSemaphore] = {}
 _TIMEOUT_SECONDS = 30
 _MEMORY_BYTES = 512 * 1024 * 1024
+_MAX_OUTPUT_BYTES = 50 * 1024 * 1024  # twice the largest file taken: one that is written again can grow
 _PASSWORD_NEEDED = 3  # the exit code document_privacy_worker.py uses for it
 
 _HEIC = (
@@ -54,30 +62,37 @@ _UNREADABLE = (
 )
 
 
+@contextmanager
+def _slot() -> Iterator[None]:
+    """A turn to run the worker, waited for a while."""
+    city = _CITY_SLOTS.setdefault(get_current_tenant_slug() or "default", threading.BoundedSemaphore(_SLOTS_OF_A_CITY))
+    with ExitStack() as held:
+        for slots in (city, _WORKER_SLOTS):
+            if not slots.acquire(timeout=_TIMEOUT_SECONDS):
+                raise HTTPException(status_code=503, detail="Too many files are being added. Please try again shortly.")
+            held.callback(slots.release)
+        yield
+
+
 def _in_worker(kind: str, raw: bytes, title: str = "") -> bytes:
     """Rewrite the file in a separate process with time and memory limits, so a damaged or oversized one
     cannot hold up the server.
     """
-    if not _WORKER_SLOTS.acquire(timeout=_TIMEOUT_SECONDS):
-        raise HTTPException(status_code=503, detail="Too many files are being added. Please try again shortly.")
     try:
-        proc = subprocess.run(  # noqa: S603 - our own worker script; the file goes in on stdin
-            [
-                sys.executable, "-I", "-B", _WORKER_PATH, str(_TIMEOUT_SECONDS), str(_MEMORY_BYTES), kind,
-                title.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")[:200],
-            ],
-            input=raw,
-            capture_output=True,
-            timeout=_TIMEOUT_SECONDS,
-            check=False,
-            cwd="/",
-            env={k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "LANG") if k in os.environ},
-        )
-    except subprocess.TimeoutExpired as exc:
-        logger.warning("Removing private details from a file stopped after %ss", _TIMEOUT_SECONDS)
+        with _slot():
+            proc = run_limited(
+                [
+                    sys.executable, "-I", "-B", _WORKER_PATH, str(_TIMEOUT_SECONDS), str(_MEMORY_BYTES), kind,
+                    title.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")[:200],
+                ],
+                raw,
+                seconds=_TIMEOUT_SECONDS,
+                most_bytes=_MAX_OUTPUT_BYTES,
+                env={k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "LANG") if k in os.environ},
+            )
+    except (subprocess.TimeoutExpired, TooMuchOutput) as exc:
+        logger.warning("Removing private details from a file stopped: %s", type(exc).__name__)
         raise HTTPException(status_code=400, detail=_UNREADABLE) from exc
-    finally:
-        _WORKER_SLOTS.release()
     if proc.returncode == _PASSWORD_NEEDED:
         raise HTTPException(status_code=400, detail=_LOCKED_PDF)
     if proc.returncode != 0 or not proc.stdout:

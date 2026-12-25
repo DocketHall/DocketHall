@@ -47,6 +47,17 @@ def test_the_websites_stay_when_a_change_does_not_name_them(admin_client, config
     assert status(admin_client)["external_search_urls"] == SITES
 
 
+def test_the_public_assistant_is_told_which_websites_it_may_link_to(admin_client, anon_client, configure):
+    def public_status(shown):
+        module = {"enabled": True, "features": {"public_front_page": shown}}
+        assert admin_client.patch("/api/modules/admin/ai_assistant", json=module).status_code == 200
+        return anon_client.get("/api/ai/public/status").json()
+
+    assert configure(api_key="gemini-key-12345", external_search_urls=SITES).status_code == 200
+    assert public_status(True) == {"enabled": True, "configured": True, "external_search_urls": SITES}
+    assert public_status(False) == {"enabled": False, "configured": False, "external_search_urls": []}
+
+
 @pytest.mark.parametrize("removed,left", [("meta", (True, False)), ("gemini", (False, True))])
 def test_removing_one_providers_key_keeps_the_others(admin_client, configure, removed, left):
     assert configure(api_key="gemini-key-12345", meta_api_key="meta-key-12345").status_code == 200

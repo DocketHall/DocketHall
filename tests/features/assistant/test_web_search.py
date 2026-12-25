@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import itertools
 import socket
+import threading
 import time
 import unittest
 from types import SimpleNamespace
@@ -68,7 +69,7 @@ def pages(monkeypatch):
     """A stand-in website. Returns its pages by path, and records what was fetched."""
     site = SimpleNamespace(pages={}, fetched=[], clock=0.0, seconds_per_page=0.0)
 
-    def fetch(url, *, allowed_hosts):
+    def fetch(url, *, allowed_hosts, deadline):
         site.fetched.append(url)
         site.clock += site.seconds_per_page
         return site.pages.get(url.removeprefix(SITE).split("?")[0] or ("search" if "?s=" in url else ""), ("", ""))
@@ -159,6 +160,72 @@ def test_downloads_and_images_are_not_opened(pages):
     external_search.search_external_websites("parking", [SITE])
     assert f"{SITE}parking-ok" in pages.fetched
     assert [u for u in pages.fetched if u.lower().endswith((".pdf", ".jpg"))] == []
+
+
+@pytest.fixture()
+def website(monkeypatch):
+    """Stands in for example.com: sends the given bytes at once, then one more every 0.05 seconds for 5 seconds."""
+    over = threading.Event()
+    listener = socket.create_server(("127.0.0.1", 0))
+    connected = []
+
+    def start(first, more=100):
+        def answer():
+            conn, _ = listener.accept()
+            with conn:
+                conn.recv(65536)
+                try:
+                    conn.sendall(first)
+                    while more and len(sent) < more and not over.wait(0.05):
+                        conn.sendall(b"a")
+                        sent.append(1)
+                except OSError:
+                    pass  # the reader gave up
+
+        sent = []
+        threading.Thread(target=answer, daemon=True).start()
+        return connected
+
+    def to_the_stand_in(address, timeout, *_args):
+        connected.append(address)
+        sock = socket.socket()
+        sock.settimeout(timeout)
+        sock.connect(listener.getsockname())
+        return sock
+
+    monkeypatch.setattr(external_search.socket, "getaddrinfo", lambda *_a, **_k: [(socket.AF_INET, 1, 6, "", ("93.184.216.34", 0))])
+    monkeypatch.setattr(external_search.socket, "create_connection", to_the_stand_in)
+    yield start
+    over.set()
+    listener.close()
+
+
+OPEN_HEADERS = b"HTTP/1.1 200 OK\r\nX-Slow: "
+OPEN_BODY = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 9999\r\n\r\n"
+
+
+@pytest.mark.parametrize("first,a_page,the_search", [(OPEN_HEADERS, 0.5, 60), (OPEN_BODY, 0.5, 60), (OPEN_HEADERS, 60, 0.5), (OPEN_BODY, 60, 0.5)])
+def test_a_site_that_sends_a_byte_at_a_time_is_given_up(website, monkeypatch, first, a_page, the_search):
+    website(first)
+    monkeypatch.setattr(external_search, "_FETCH_TIMEOUT_SEC", a_page)
+    started = time.monotonic()
+    with pytest.raises(TimeoutError):
+        external_search._fetch_text("http://example.com/", allowed_hosts={"example.com"}, deadline=started + the_search)
+    assert time.monotonic() - started < 3
+
+
+def test_a_page_is_fetched_from_the_checked_address(website):
+    connected = website(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 5\r\n\r\nHours", more=0)
+    page = external_search._fetch_text("http://example.com/", allowed_hosts={"example.com"}, deadline=time.monotonic() + 30)
+    assert page == ("Hours", "text/html")
+    assert connected == [("93.184.216.34", 80)]
+
+
+def test_no_site_is_called_once_the_search_is_over(website):
+    connected = website(OPEN_BODY)
+    with pytest.raises(OSError, match="too long"):
+        external_search._fetch_text("http://example.com/", allowed_hosts={"example.com"}, deadline=time.monotonic() - 1)
+    assert connected == []
 
 
 def test_a_proxy_setting_cannot_redirect_the_checked_connection(monkeypatch):

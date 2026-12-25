@@ -117,4 +117,5 @@ def test_the_assistant_finds_only_what_a_person_may_see(admin_client, anon_clien
         assert shown(owner, other) is None
         assert [d["filename"] for d in shown(owner, made)["documents"]] == ["mine.txt"]
         assert [d["filename"] for d in shown(trusted, made)["documents"]] == ["witness.txt", "mine.txt"]
+        assert shown(manager, made)["documents"] == []
         assert (shown(manager, other)["complainant_name"], shown(trusted, other)["complainant_name"]) == ("", "Pat Payer")

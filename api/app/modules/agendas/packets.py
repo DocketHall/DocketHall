@@ -321,7 +321,10 @@ def _build_packet_response(
     public_cache: bool = False,
 ) -> Response:
     stored = _stored_packet(agenda, prefs, summary=summary)
-    made = b"" if stored else _get_or_render_packet_bytes(agenda, prefs, summary=summary, public=public_cache)
+    made = b""
+    if stored is None:
+        made = _get_or_render_packet_bytes(agenda, prefs, summary=summary, public=public_cache)
+        stored = _stored_packet(agenda, prefs, summary=summary)  # so that a slow reader does not keep it in memory
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     suffix = "_agenda_only" if summary else "_packet"
     disp = "attachment" if download else "inline"
@@ -356,7 +359,10 @@ def _build_minutes_response(
     public_cache: bool = False,
 ) -> Response:
     stored = _stored_minutes(agenda, prefs)
-    made = b"" if stored else get_or_render_minutes_bytes(agenda, prefs, public=public_cache)
+    made = b""
+    if stored is None:
+        made = get_or_render_minutes_bytes(agenda, prefs, public=public_cache)
+        stored = _stored_minutes(agenda, prefs)  # so that a slow reader does not keep it in memory
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     disp = "attachment" if download else "inline"
     headers = {
@@ -563,10 +569,8 @@ def check_agenda_minutes_pdf_compliance(
 def check_agenda_document_pdf_compliance(
     agenda_id: int,
     doc_id: int,
-    user: dict = Depends(get_staff_user),
+    _: dict = Depends(get_staff_user),
 ):
-
     def _run():
-        resp = item_documents.view_document_as_pdf(agenda_id, doc_id, user)
-        return check_pdf_compliance(bytes(resp.body), f"document_{doc_id}.pdf")
+        return check_pdf_compliance(item_documents.document_as_pdf(agenda_id, doc_id), f"document_{doc_id}.pdf")
     return _run_guarded_pdf_compliance(_run)

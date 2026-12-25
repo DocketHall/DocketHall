@@ -33,6 +33,8 @@ Staff notices go only to the people chosen for that notice. With no one chosen, 
 
 Staff who watch a permit also get its updates.
 
+For new complaints, 311 requests and records requests from the public, at most 20 emails of each kind are sent in an hour, and 5 for one internet connection. The rest are saved without an email, so check the list itself after a busy day.
+
 Each new request for an accessible version of a document is emailed to the **Contact email** on the **Policy & SLA** tab of [**PDF Accessibility**](/app/pdf-accessibility). With none entered, no email is sent.
 
 ## Messages to residents and users

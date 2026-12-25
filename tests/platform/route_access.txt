@@ -359,6 +359,7 @@ GET /api/gallery/albums
 POST /api/gallery/albums
 DELETE /api/gallery/albums/{album_id}
 PATCH /api/gallery/albums/{album_id}
+POST /api/gallery/albums/{album_id}/photos
 DELETE /api/gallery/photos/{photo_id}
 PATCH /api/gallery/photos/{photo_id}
 
@@ -385,7 +386,6 @@ DELETE /api/pages/{page_id}
 PATCH /api/pages/{page_id}
 
 [any of: permits.manage]
-GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/accessibility
 GET /api/permits/surveys/{survey_id}/accessibility
 GET /api/permits/{permit_id}/documents/{doc_id}/accessibility
 POST /api/ai/permits/{permit_id}/evaluate
@@ -399,28 +399,7 @@ PATCH /api/permits/admin/types/{type_id}
 POST /api/permits/admin/uses
 DELETE /api/permits/admin/uses/{use_id}
 PATCH /api/permits/admin/uses/{use_id}
-GET /api/permits/compliance-programs
-POST /api/permits/compliance-programs
-POST /api/permits/compliance-programs/send-reminders
-DELETE /api/permits/compliance-programs/{prog_id}
-PATCH /api/permits/compliance-programs/{prog_id}
-GET /api/permits/compliance-programs/{prog_id}/certificate
-POST /api/permits/compliance-programs/{prog_id}/record-inspection
-GET /api/permits/contractors
-POST /api/permits/contractors
-POST /api/permits/contractors/import-csv
-GET /api/permits/contractors/import-template.csv
-POST /api/permits/contractors/send-reminders
-DELETE /api/permits/contractors/{contractor_id}
-PATCH /api/permits/contractors/{contractor_id}
-DELETE /api/permits/contractors/{contractor_id}/coi
-POST /api/permits/contractors/{contractor_id}/coi
 GET /api/permits/contractors/{contractor_id}/coi/download
-POST /api/permits/contractors/{contractor_id}/documents
-DELETE /api/permits/contractors/{contractor_id}/documents/{doc_id}
-GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/download
-PATCH /api/permits/contractors/{contractor_id}/documents/{doc_id}/supersede
-GET /api/permits/contractors/{contractor_id}/permits
 GET /api/permits/export.csv
 POST /api/permits/import-csv
 GET /api/permits/import-template.csv
@@ -432,8 +411,6 @@ GET /api/permits/parcels/map
 GET /api/permits/parcels/profile
 POST /api/permits/parcels/{parcel_db_id}/surveys
 DELETE /api/permits/parcels/{parcel_pk}
-POST /api/permits/renewals/generate
-GET /api/permits/renewals/upcoming
 GET /api/permits/reports/assessor
 GET /api/permits/reports/assessor.csv
 GET /api/permits/reports/assessor.pdf
@@ -467,8 +444,10 @@ PATCH /api/permits/{permit_id}/workflow/{step_id}
 
 [any of: records.manage]
 POST /api/records
+GET /api/records/requests
 DELETE /api/records/requests/{req_id}
 PATCH /api/records/requests/{req_id}
+GET /api/records/requests/{req_id}/fulfillment-file
 POST /api/records/requests/{req_id}/fulfillment-file
 DELETE /api/records/{doc_id}
 PATCH /api/records/{doc_id}
@@ -478,7 +457,6 @@ DELETE /api/records/{doc_id}/files/{file_id}
 [any of: settings.manage]
 GET /api/docs/feedback
 GET /api/backup/readiness
-POST /api/backup/seed-demo
 PUT /api/branding
 DELETE /api/branding/hero
 POST /api/branding/hero
@@ -553,8 +531,6 @@ GET /api/records
 GET /api/records/files/{file_id}/accessibility
 GET /api/records/files/{file_id}/compliance
 GET /api/records/files/{file_id}/download
-GET /api/records/requests
-GET /api/records/requests/{req_id}/fulfillment-file
 GET /api/records/{doc_id}
 
 [any of: billing.manage]
@@ -603,9 +579,6 @@ GET /api/agendas/{agenda_id}/minutes.pdf
 GET /api/agendas/{agenda_id}/minutes.pdf/compliance
 GET /api/agendas/{agenda_id}/packet.pdf
 GET /api/agendas/{agenda_id}/packet.pdf/compliance
-
-[any of: blog.manage, gallery.manage, pages.manage]
-POST /api/gallery/albums/{album_id}/photos
 
 [any of: blog.manage, pages.manage, settings.manage]
 PUT /api/branding/home-text
@@ -662,6 +635,32 @@ POST /api/permits/{permit_id}/push-to-agenda
 [all of: agendas.manage, records.manage]
 POST /api/agendas/{agenda_id}/items/{item_id}/archive-to-records
 
+[all of: licensing.manage, permits.manage]
+GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/accessibility
+GET /api/permits/compliance-programs
+POST /api/permits/compliance-programs
+POST /api/permits/compliance-programs/send-reminders
+DELETE /api/permits/compliance-programs/{prog_id}
+PATCH /api/permits/compliance-programs/{prog_id}
+GET /api/permits/compliance-programs/{prog_id}/certificate
+POST /api/permits/compliance-programs/{prog_id}/record-inspection
+GET /api/permits/contractors
+POST /api/permits/contractors
+POST /api/permits/contractors/import-csv
+GET /api/permits/contractors/import-template.csv
+POST /api/permits/contractors/send-reminders
+DELETE /api/permits/contractors/{contractor_id}
+PATCH /api/permits/contractors/{contractor_id}
+DELETE /api/permits/contractors/{contractor_id}/coi
+POST /api/permits/contractors/{contractor_id}/coi
+POST /api/permits/contractors/{contractor_id}/documents
+DELETE /api/permits/contractors/{contractor_id}/documents/{doc_id}
+GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/download
+PATCH /api/permits/contractors/{contractor_id}/documents/{doc_id}/supersede
+GET /api/permits/contractors/{contractor_id}/permits
+POST /api/permits/renewals/generate
+GET /api/permits/renewals/upcoming
+
 [administrators]
 DELETE /api/ai/config +password +self-hosted
 PUT /api/ai/config +password +self-hosted
@@ -680,6 +679,7 @@ GET /api/backup/snapshots/download +password +self-hosted
 GET /api/backup/status
 GET /api/backup/storage +self-hosted
 DELETE /api/backup/storage/object +self-hosted
+POST /api/backup/seed-demo
 POST /api/backup/storage/purge-orphans +password +self-hosted
 DELETE /api/integrations/email +password +self-hosted
 GET /api/integrations/email

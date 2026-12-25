@@ -14,9 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Checks of a password or a code, and the count of failed tries that locks an account for a while."""
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 from .. import rate_limit
+from ..auth.config import SESSION_COOKIE, session_token_hash
 from ..auth.passwords import verify_password
 from ..auth.platform_support import has_second_factor, raise_platform_totp, verify_platform_totp
 from ..auth.two_factor import verify_totp_step
@@ -50,6 +51,30 @@ def forget_failures(account: str, client_ip: str) -> None:
     rate_limit.login_tracker.clear(account, client_ip)
 
 
+# Someone who is signed in confirms the password under these. Strangers' failed sign-ins do not hold them up, or
+# anybody who knows a name could keep its owner from changing the password. So that a stolen session cannot guess
+# from many addresses instead, its own wrong guesses are also counted together.
+
+
+def _session_key(request: Request) -> str:
+    return f"session:{session_token_hash(request.cookies.get(SESSION_COOKIE) or '')}"
+
+
+def refuse_confirming_if_locked(user: dict, request: Request) -> None:
+    refuse_if_locked(user["username"], rate_limit.get_client_ip(request), "password", known_device=True)
+    refuse_if_locked(_session_key(request), "any", "password")
+
+
+def count_wrong_confirmation(user: dict, request: Request) -> None:
+    count_failure(user["username"], rate_limit.get_client_ip(request))
+    count_failure(_session_key(request), "any")
+
+
+def forget_wrong_confirmations(user: dict, request: Request) -> None:
+    forget_failures(user["username"], rate_limit.get_client_ip(request))
+    forget_failures(_session_key(request), "any")
+
+
 class WrongCode(HTTPException):
     """A missing or wrong authenticator code. Caught outside the transaction, to be counted as a failed attempt."""
 
@@ -67,7 +92,7 @@ def used_code(row: Row, code: str, *, wrong: int = 401) -> int | None:
 
 
 def confirm_password(
-    user: dict, password: str, client_ip: str, *, wrong: int = 401, detail: str = "Invalid password"
+    user: dict, password: str, request: Request, *, wrong: int = 401, detail: str = "Invalid password"
 ) -> str:
     """Refuse a wrong password, or return the hash it matches.
 
@@ -77,7 +102,7 @@ def confirm_password(
     with pool.connection() as conn:
         row = conn.execute("SELECT password_hash FROM users WHERE id = %s AND is_active", (user["id"],)).fetchone()
     if not (row and verify_password(password, row["password_hash"])):
-        count_failure(user["username"], client_ip)
+        count_wrong_confirmation(user, request)
         raise HTTPException(status_code=wrong, detail=detail)
     return row["password_hash"]
 

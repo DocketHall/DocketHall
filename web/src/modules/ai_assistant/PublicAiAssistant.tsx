@@ -171,7 +171,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         {messages.length === 0 ? (
           <Welcome onAsk={sendPrompt} />
         ) : (
-          messages.map((m, idx) => <Message key={idx} message={m} />)
+          messages.map((m, idx) => <Message key={idx} message={m} outsideSites={status.outsideSites} />)
         )}
         {error && (
           <div

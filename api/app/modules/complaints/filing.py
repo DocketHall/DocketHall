@@ -27,6 +27,7 @@ from ...dates import saved_date
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_notification_email
+from ...public_limits import may_email_staff
 from . import queries
 from .messages import confirm_receipt
 from .case_view import fetch_activity, fetch_docs, serialize_private
@@ -115,16 +116,17 @@ def create_complaint_row(
         queries.add_activity(conn, cid, "submitted", actor, f"Complaint {number} filed ({shown_channel}). No filing fee.")
         docs = fetch_docs(conn, cid, include_confidential=True)
         activity = fetch_activity(conn, cid, include_internal=False)
-        send_notification_email(
-            "complaints_submitted",
-            f"[DocketHall] New Complaint {number}",
-            f"Complaint {number} ({shown_channel}) was filed"
-            + (f" regarding {address}" if address else "")
-            + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
-            link_path=f"/app#complaints-manage/{cid}",
-            request=request,
-            conn=conn,
-        )
+        if allow_staff_channel or may_email_staff(request, "complaints_submitted"):
+            send_notification_email(
+                "complaints_submitted",
+                f"[DocketHall] New Complaint {number}",
+                f"Complaint {number} ({shown_channel}) was filed"
+                + (f" regarding {address}" if address else "")
+                + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
+                link_path=f"/app#complaints-manage/{cid}",
+                request=request,
+                conn=conn,
+            )
         confirm_receipt(
             conn,
             contact["complainant_email"],

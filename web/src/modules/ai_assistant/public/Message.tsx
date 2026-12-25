@@ -3,7 +3,7 @@ import type { ChatTurn } from '../types.js';
 
 const MarkdownMessage = lazy(() => import('../../../core/MarkdownMessage.jsx'));
 
-export default function Message({ message: m }: { message: ChatTurn }) {
+export default function Message({ message: m, outsideSites }: { message: ChatTurn; outsideSites: string[] }) {
   return (
     <div
       style={{
@@ -36,7 +36,7 @@ export default function Message({ message: m }: { message: ChatTurn }) {
           </div>
         ) : (
           <Suspense fallback={<span className="wrap-anywhere keep-lines">{m.text}</span>}>
-            <MarkdownMessage text={m.text} />
+            <MarkdownMessage text={m.text} outsideSites={outsideSites} />
           </Suspense>
         )}
       </div>

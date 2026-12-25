@@ -25,6 +25,7 @@ from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_o
 from ..registry import find_payable_kind, is_module_enabled, is_public_card_enabled
 from ..rows import Conn, Row
 from .account_balances import follow_bill, lock_utility_accounts
+from .bill_access import require_bill_number
 from .bill_kinds import find_bill_kind
 from .bills import bill_types_allowed_for, load_verified_public_bill
 
@@ -87,8 +88,10 @@ def _is_staff_or_owner(user: dict | None, row: Row) -> bool:
 def _check_bill_payer(conn: Conn, item_id: int, reference_number: str, verify: str, user: dict | None, request: Request) -> None:
     """The checkout page shows the amount, so the public needs the same second detail as to look the bill up."""
     row = conn.execute("SELECT bill_type, payer_email, reference_number FROM municipal_bills WHERE id = %s", (item_id,)).fetchone()
-    if not row or _is_staff_or_owner(user, row):
+    if row and _is_staff_or_owner(user, row):
         return
+    # First, so that an ID alone does not show whether there is such a bill or of which type.
+    row = require_bill_number(row, reference_number, request)
     _require_bill_payer(user, row, reference_number)
     load_verified_public_bill(conn, reference_number, verify, request)
 

@@ -60,6 +60,47 @@ def test_guessing_the_current_password_locks_the_account(api_client, lockouts):
     assert locked.status_code == 429 and int(locked.headers["Retry-After"]) > 0
 
 
+@pytest.fixture()
+def came_from(monkeypatch, lockouts):
+    """The address that requests come from."""
+    address = ["198.51.100.7"]
+    monkeypatch.setattr(lockouts, "get_client_ip", lambda _request: address[-1])
+    return address.append
+
+
+def confirmations(client, password):
+    """Every request of a signed-in administrator that asks for the password, as the status it is answered with."""
+    code = {"code": "000000", "password": password}
+    return [
+        client.post("/api/reauth", json={"password": password}).status_code,
+        client.post("/api/auth/totp/enable", json=code).status_code,
+        client.post("/api/auth/totp/disable", json=code).status_code,
+        change(client, current=password).status_code,
+    ]
+
+
+def test_strangers_cannot_keep_someone_who_is_signed_in_from_confirming_the_password(api_client, lockouts, came_from):
+    user = make_user("admin")
+    client = sign_in(user["username"])
+    client.cookies.delete("cg_device", path="/api")  # the session is enough
+    for n in range(lockouts.login_tracker.account_max_failures):
+        lockouts.login_tracker.record_failure(user["username"], f"203.0.113.{n}")
+    assert browser().post("/api/login", json={"username": user["username"], "password": PASSWORD}).status_code == 429
+    assert 429 not in confirmations(client, "wrong")
+    ok(change(client))
+
+
+def test_a_session_cannot_guess_the_password_from_many_addresses(api_client, lockouts, came_from):
+    name = make_user("admin")["username"]
+    client, other = sign_in(name), sign_in(name)
+    for n in range(lockouts.login_tracker.max_failures):
+        came_from(f"203.0.113.{n}")
+        assert change(client, current="wrong").status_code == 400
+    came_from("203.0.113.200")
+    assert confirmations(client, PASSWORD) == [429] * 4
+    ok(change(other))  # its owner, signed in elsewhere, can still end that session
+
+
 def test_a_successful_change_forgets_earlier_mistakes(api_client, lockouts):
     client = sign_in(make_user()["username"])
     almost = lockouts.login_tracker.max_failures - 1

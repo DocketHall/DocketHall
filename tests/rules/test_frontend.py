@@ -184,7 +184,7 @@ class Frontend2Tests(unittest.TestCase):
 
     def test_rich_text_url_validators_block_backslashes(self):
         """The link and picture URL validators must reject backslash and percent-encoded backslash URLs."""
-        # Links are checked in RichTextContent, pictures by the shared isSafeImageUrl in safeUrl.js.
+        # Links are checked in RichTextContent, pictures by the shared sameSiteImageSrc in safeUrl.js.
         for name in ("core/RichTextContent", "core/safeUrl"):
             src = source_file(name).read_text(encoding="utf-8")
             self.assertIn("/%5c/i.test(s)", src)

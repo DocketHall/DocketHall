@@ -51,6 +51,7 @@ from .numbers import CASE_NUMBERS
 from .schema import _SAFE_FILENAME_RE, MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES
 
 MAX_PUBLIC_COMPLAINT_DOCS = 10
+_NEEDS_PRIVATE = "Confidential document requires complaints.view_private"
 
 
 class Sender(NamedTuple):
@@ -206,7 +207,15 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str, request: R
         if doc["pending_review"]:
             raise HTTPException(status_code=404, detail="Document not found")
     if doc["is_confidential"] and not (private or (is_owner and user and doc["uploaded_by"] == user["username"])):
-        raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
+        raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
+    if doc["pending_review"] and not (private or is_owner):
+        raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
+
+
+def _require_may_handle(doc: Row, user: dict) -> None:
+    """Refuse staff who may not see who complained. What a resident sent can tell them, until someone has reviewed it."""
+    if (doc["is_confidential"] or doc["pending_review"]) and not has_permission(user, "complaints.view_private"):
+        raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
 
 
 def open_document(doc_id: int, user: dict | None, complaint_number: str, request: Request) -> tuple[StoredFile, str, str, str]:
@@ -231,8 +240,7 @@ def stored_document(doc_id: int, user: dict) -> Row:
         doc = queries.document_to_download(conn, doc_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
-    if doc["is_confidential"] and not has_permission(user, "complaints.view_private"):
-        raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
+    _require_may_handle(doc, user)
     return doc
 
 
@@ -240,8 +248,7 @@ def _lock_document(conn: Conn, complaint_id: int, doc_id: int, user: dict) -> Ro
     doc = queries.lock_document(conn, complaint_id, doc_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
-    if doc["is_confidential"] and not has_permission(user, "complaints.view_private"):
-        raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
+    _require_may_handle(doc, user)
     return doc
 
 

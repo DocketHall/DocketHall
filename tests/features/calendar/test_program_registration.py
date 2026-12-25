@@ -26,6 +26,7 @@ from tests.support.integrations import staff
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 from tests.support.permits import sign_up
+from tests.support.website import from_address, limit_visitors
 
 URL = "/api/calendar/programs"
 
@@ -522,6 +523,59 @@ def test_one_internet_address_has_only_so_many_unconfirmed_registrations(admin_c
     ok(open_link(anon_client, pid, next(m for m in mail() if m[0] == "child0@example.com")), 201)
     ok(join(anon_client, pid, "Late", "late@example.com"), 201)
     rate_limit.rate_limiter.reset()
+
+
+def by_phone(client, number, monkeypatch, n):
+    """A family with its own connection and phone, and no email address."""
+    from_address(monkeypatch, f"198.51.100.{n}")
+    return join(client, number, f"Child {n}", phone=f"555-01{n:02}")
+
+
+@pytest.mark.parametrize("change", [
+    "status = 'cancelled'", "confirmed_at = now()", "payment_status = 'paid'", "client_key = ''", "contact_email = 'kim@example.com'"])
+def test_families_with_only_a_phone_number_hold_at_most_half_of_a_program(admin_client, anon_client, monkeypatch, change):
+    limit_visitors(monkeypatch)
+    pid, other = program(admin_client, capacity=4), program(admin_client, capacity=4)
+    first = ok(by_phone(anon_client, pid, monkeypatch, 1), 201)
+    ok(by_phone(anon_client, pid, monkeypatch, 2), 201)
+    full = by_phone(anon_client, pid, monkeypatch, 3)
+    assert (full.status_code, full.json()["detail"][0]["loc"][-1]) == (400, "contact_email")
+    ok(by_phone(anon_client, other, monkeypatch, 3), 201)
+    ok(join(anon_client, pid, "Ann", "ann@example.com"), 201)
+    ok(join(admin_client, pid, "Walk-in", phone="555-0150"), 201)
+    sql(f"UPDATE program_registrations SET {change} WHERE id = %s", first["id"])
+    ok(by_phone(anon_client, pid, monkeypatch, 3), 201)
+
+
+def test_a_program_without_a_limit_takes_any_number_of_phone_registrations(admin_client, anon_client, monkeypatch):
+    limit_visitors(monkeypatch)
+    pid = program(admin_client, capacity=0)
+    for n in range(3):
+        ok(by_phone(anon_client, pid, monkeypatch, n), 201)
+
+
+def test_one_internet_address_cannot_take_most_of_a_program_with_many_mailboxes(admin_client, anon_client, api_app, mail, monkeypatch):
+    from app.modules.reservations import program_registration
+
+    limit_visitors(monkeypatch)
+    monkeypatch.setattr(program_registration, "MAX_UNCONFIRMED_PER_CLIENT", 2)
+    pid, other, parent = program(admin_client, capacity=6), program(admin_client, capacity=6), sign_up(api_app)
+
+    def confirmed(number, name):
+        made = ok(join(anon_client, number, name, f"{name}@example.com"), 201)
+        ok(open_link(anon_client, number, next(m for m in mail() if m[0] == f"{name}@example.com")), 201)
+        return made
+
+    from_address(monkeypatch, "198.51.100.7")
+    first = [confirmed(pid, name) for name in ("ann", "bo", "cy")][0]
+    late = join(anon_client, pid, "di", "di@example.com")
+    assert (late.status_code, "were taken from your internet connection" in late.json()["detail"]) == (429, True)
+    confirmed(other, "ed")
+    ok(join(parent, pid, "Lee", parent.user["email"]), 201)
+    sql("UPDATE program_registrations SET status = 'cancelled' WHERE id = %s", first["id"])
+    ok(join(anon_client, pid, "di", "di@example.com"), 201)
+    from_address(monkeypatch, "198.51.100.8")
+    ok(join(anon_client, pid, "flo", "flo@example.com"), 201)
 
 
 def test_plus_addresses_share_the_limit_of_their_mailbox(admin_client, anon_client):

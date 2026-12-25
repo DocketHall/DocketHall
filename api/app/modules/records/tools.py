@@ -75,7 +75,7 @@ TOOLS: list[AssistantTool] = [
         name="list_foia_requests",
         description="List or search Public Records / FOIA requests.",
         handler=handlers.list_foia_requests_tool,
-        permissions=("records.manage", "records.view"),
+        permissions=("records.manage",),
         parameters={
             "type": "OBJECT",
             "properties": {

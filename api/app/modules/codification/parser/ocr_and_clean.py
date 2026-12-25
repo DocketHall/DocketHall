@@ -383,7 +383,8 @@ def count_subsections(body: str) -> int:
     """Count distinct numbered subsections or subdivisions in formatted code body text."""
     cnt = 0
     for block in re.split(r"\n\n+", body or ""):
-        b = block.strip()
+        # The start is enough to tell, and on a very long number these patterns take minutes.
+        b = " ".join(block.strip()[:_MAX_HEADING_CHARS].split())
         if not b:
             continue
         if (

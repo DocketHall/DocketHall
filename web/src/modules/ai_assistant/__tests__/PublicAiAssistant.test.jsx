@@ -71,6 +71,21 @@ describe('PublicAiAssistant answers', () => {
     expect(screen.queryByText('When is trash day?')).toBeNull();
   });
 
+  it('links only to this site and the listed websites', async () => {
+    const reply = '[Permits](/permits), [Hours](https://example.org/hours), [Pay](https://evil.example/pay)';
+    stubFetch({
+      '/api/ai/public/status': { enabled: true, configured: true, external_search_urls: ['https://example.org/'] },
+      '/api/ai/public/command/stream': () => new Response(`event: done\ndata: ${JSON.stringify({ reply })}\n\n`),
+    });
+    render(<PublicAiAssistant embedded />);
+    const input = await screen.findByLabelText('Ask a question about city services');
+    fireEvent.change(input, { target: { value: 'Where do I pay?' } });
+    fireEvent.submit(input.closest('form'));
+    expect(await screen.findByRole('link', { name: /Hours/ })).toHaveAttribute('href', 'https://example.org/hours');
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(screen.getByTestId('public-ai-panel')).toHaveTextContent('Pay (https://evil.example/pay)');
+  });
+
   it('keeps focus on the assistant input and reads the finished answer once', async () => {
     const chunks = [
       'event: delta\ndata: {"text":"City Hall is "}\n\n',

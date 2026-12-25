@@ -33,6 +33,7 @@ export function useAiStatus() {
     can_configure: false,
     model: 'gemini-3.8-flash',
     available_models: DEFAULT_MODELS,
+    external_search_urls: [] as string[],
     loading: true,
   });
 
@@ -45,6 +46,7 @@ export function useAiStatus() {
             can_configure: !!d?.can_configure,
             model: d?.model || 'gemini-3.8-flash',
             available_models: Array.isArray(d?.available_models) && d.available_models.length ? d.available_models : DEFAULT_MODELS,
+            external_search_urls: Array.isArray(d?.external_search_urls) ? d.external_search_urls : [],
             loading: false,
           });
         })

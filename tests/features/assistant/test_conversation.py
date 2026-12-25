@@ -123,6 +123,15 @@ def test_only_so_many_tools_run_at_once_and_for_one_question(model, user, public
     assert [a["ok"] for a in answers] == [True] * most.calls_a_round + [False] * (100 - most.calls_a_round)
 
 
+@pytest.mark.parametrize("user,public,most", [(ADMIN, False, conversation.STAFF_LIMITS), (PUBLIC, True, conversation.PUBLIC_LIMITS)])
+def test_one_question_searches_other_websites_only_so_often(model, monkeypatch, user, public, most):
+    search = "search_external_website"
+    monkeypatch.setattr(conversation, "allowed_tools_for_user", lambda _user: [{"name": search}, {"name": LOOKUP}])
+    model.answers = [calls(*[search] * 5)] * 3 + [calls(LOOKUP), says("Enough.")]
+    assert ask(user, public_mode=public)["reply"] == "Enough."
+    assert model.ran == [search] * most.website_searches + [LOOKUP]
+
+
 def test_a_long_result_loses_the_end_of_its_list(model, monkeypatch):
     found = [{"n": n, "text": "x" * 1000} for n in range(500)]
     monkeypatch.setattr(conversation, "execute_tool", lambda *_: ({"ok": True, "records": found}, None))

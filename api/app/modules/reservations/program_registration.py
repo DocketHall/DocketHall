@@ -119,13 +119,28 @@ def _lock_open_program(conn: Conn, program_id: int) -> Row:
     return program
 
 
-def _refuse_too_many(conn: Conn, program_id: int, typed: dict, client_key: str) -> None:
+def _refuse_too_many(conn: Conn, program: Row, typed: dict, client_key: str) -> None:
+    program_id, capacity = program["id"], program["capacity"]
     if queries.count_for_contact(conn, program_id, typed["contact_email"], typed["contact_phone"]) >= MAX_PER_CONTACT:
         raise HTTPException(status_code=429, detail="Maximum registrations reached for this contact on this program")
     if client_key and queries.count_unconfirmed_from_client(conn, program_id, client_key) >= MAX_UNCONFIRMED_PER_CLIENT:
         raise HTTPException(
             status_code=429,
             detail="Many registrations from your internet connection are waiting to be confirmed. Open the links we emailed, sign in, or contact city hall.",
+        )
+    if not client_key or not capacity:
+        return
+    # Confirmed ones count too, or one person with many mailboxes could take every free place.
+    if queries.count_from_client(conn, program_id, client_key) >= max(MAX_UNCONFIRMED_PER_CLIENT, capacity // 2):
+        raise HTTPException(
+            status_code=429,
+            detail="Many places in this program were taken from your internet connection. Sign in, or contact city hall to register.",
+        )
+    # Nobody can check a phone number here, so made-up ones must not fill a program for a week.
+    if not typed["contact_email"] and queries.count_with_phone_only(conn, program_id) >= max(1, capacity // 2):
+        raise field_error(
+            "Enter an email address, or contact city hall to register. Many people without one are waiting for the city to confirm them.",
+            "contact_email",
         )
 
 
@@ -191,7 +206,7 @@ def register(program_id: int, body: PublicProgramRegisterIn, request: Request) -
         program = _lock_open_program(conn, program_id)
         promoted = release_expired_holds(conn, program)
         duplicate = queries.is_registered(conn, program_id, typed["participant_name"], email, typed["contact_phone"])
-        _refuse_too_many(conn, program_id, typed, sender.client_key)
+        _refuse_too_many(conn, program, typed, sender.client_key)
         place = _place_for_newcomer(conn, program, email, sender)
         # Saying so to anyone else would tell them who is enrolled. They get a hold like any other, the
         # email says they are already registered, and its link does not keep a second spot.

@@ -82,12 +82,14 @@ def check_key() -> None:
 
 
 def encrypt_secret(plaintext: str | None) -> str:
-    """Encrypt a non-empty secret string for DB storage using MultiFernet."""
+    """Encrypt a non-empty secret string for DB storage using MultiFernet.
+
+    Text that looks encrypted is encrypted like any other. Kept as given, somebody who had seen another city's
+    encrypted password could save it as their own, and the server would decrypt and use it for them.
+    """
     val = plaintext or ""
     if not val:
         return ""
-    if val.startswith(_ENC_PREFIX):
-        return val
     token = _get_multi_fernet().encrypt(val.encode("utf-8")).decode("ascii")
     return f"{_ENC_PREFIX}{token}"
 

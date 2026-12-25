@@ -18,7 +18,7 @@ Anyone with the bill. You do not need an account. The city must offer utility bi
 
 Have your bill. You need the **Account # or Reference / Citation #** and one more detail:
 
-- With an account number: a reference number or the amount of a recent bill.
+- With an account number: a reference number, your street number or your last name (or full business name). The amount alone is not enough, because many bills are for the same amount.
 - With a reference number: your account number, street number, last name (or full business name) or the bill amount.
 
 ## Steps

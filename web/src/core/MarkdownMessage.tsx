@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { hasControlChars, safeHttpUrl } from './safeUrl.js';
+import { hasControlChars, isExternalHttpUrl, safeHttpUrl, sameSiteImageSrc } from './safeUrl.js';
 
 /** What is read from an element that react-markdown made. */
 interface ElementProps {
@@ -12,7 +12,8 @@ interface ElementProps {
 }
 
 function renderTextWithLinks(text: string, keyPrefix: string, allowStaffLinks = false) {
-  const linkRe = /((?:City\s+)?Code\s+§+\s*\d+(?:\.\d+)+(?:\([^)]+\))*|Sections?\s+\d+(?:\.\d+)+(?:\([^)]+\))*|§+\s*\d+(?:\.\d+)+(?:\([^)]+\))*|(?<![$,\d])\b\d{3}\.\d{2,3}(?:\.\d+)?(?:\([^)]+\))*(?!\d|%)|\bPRM-\d{4}-\d{3,4}\b|\bCMP-\d{4}-\d{3,4}\b)/gi;
+  // No part may read ahead past the next place a match could start, or a long line would freeze the page.
+  const linkRe = /((?:City\s+)?Code\s+§+\s*\d+(?:\.\d+)+(?:\([^()]+\))*|Sections?\s+\d+(?:\.\d+)+(?:\([^()]+\))*|(?<!§)§+\s*\d+(?:\.\d+)+(?:\([^()]+\))*|(?<![$,\d])\b\d{3}\.\d{2,3}(?:\.\d+)?(?:\([^()]+\))*(?!\d|%)|\bPRM-\d{4}-\d{3,4}\b|\bCMP-\d{4}-\d{3,4}\b)/gi;
   const out: ReactNode[] = [];
   let last = 0;
   let m;
@@ -123,26 +124,6 @@ export function normalizeSafeHref(rawHref: unknown) {
   return safeHttpUrl(candidate) || null;
 }
 
-// The addresses that serve a picture. Anything else on this site would run as a request by the signed-in reader.
-const IMAGE_PATHS = [
-  /^\/api\/branding\/(?:logo|hero)$/,
-  /^\/api\/gallery\/public\/photos\/\d+\/image$/,
-  /^\/api\/codification\/images\/\d+\/[a-f0-9]{12}\.(?:png|jpg|gif|webp)$/,
-  /^\/api\/blog\/public\/(?:posts|categories)\/\d+\/image$/,
-];
-
-/** Pictures in AI text and guides load from this site only: another site would learn who read them and what their address contains. */
-export function sameSiteImageSrc(rawSrc: unknown) {
-  const src = normalizeSafeHref(rawSrc);
-  if (!src) return null;
-  try {
-    const url = new URL(src, window.location.origin);
-    return url.origin === window.location.origin && IMAGE_PATHS.some((path) => path.test(url.pathname)) ? url.pathname + url.search : null;
-  } catch {
-    return null;
-  }
-}
-
 export const textOf = (children: ReactNode): string => React.Children.toArray(children)
   .map((child) => (React.isValidElement<ElementProps>(child)
     ? textOf(child.props.children)
@@ -150,22 +131,53 @@ export const textOf = (children: ReactNode): string => React.Children.toArray(ch
   .join('');
 
 /** The site a link leads to, or '' for this site and for links whose own text is the full address. */
-function outsideHost(href: string, text: string) {
-  if (!href.startsWith('http')) return '';
+export function outsideHost(href: string, text: string) {
+  if (!isExternalHttpUrl(href)) return '';
   const url = new URL(href);
   if (url.host === window.location.host) return '';
   return text.trim() === href && !url.username && !url.password ? '' : url.host;
 }
 
+const withoutWww = (host: string) => host.replace(/^www\./, '');
+
+/**
+ * Whether a reply may link here: to this site or to a website the city lets the assistant search. What a resident
+ * wrote can make the assistant write any other address, with what it has just read in it.
+ */
+function mayLinkTo(href: string, outsideSites: string[]) {
+  if (!isExternalHttpUrl(href)) return true;
+  const url = new URL(href);
+  if (url.username || url.password) return false;
+  const hosts = [window.location.host, ...outsideSites.filter(isExternalHttpUrl).map((site) => new URL(site).host)];
+  return hosts.some((host) => withoutWww(host) === withoutWww(url.host));
+}
+
+/** A link that may not be followed: its words, and its address as plain text unless the words are the address. */
+function AddressAsText({ href, children }: { href: string; children?: ReactNode }) {
+  const words = textOf(children).trim();
+  const isAddress = words === href || `http://${words}` === href;
+  return <>{children}{!isAddress && <span className="wrap-anywhere"> ({href})</span>}</>;
+}
+
+// Each pattern stops at the next place it could start, so the time grows only with the length of the text.
 function preprocessMarkdown(rawText: unknown) {
   return String(rawText || '')
     .replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => formatMathExpression(expr))
-    .replace(/\$(?=[^\d\s])([^$\n]*[\\=^_][^$\n]*)\$/g, (_, expr) => formatMathExpression(expr))
-    .replace(/^(\s*)•\s+/gm, '$1- ')
+    .replace(/\$(?=[^\d\s])([^$\n\\=^_]*[\\=^_][^$\n]*)\$/g, (_, expr) => formatMathExpression(expr))
+    .replace(/^([^\S\n]*)•\s+/gm, '$1- ')
     .replace(/([^\n])\n([-*_]{3,})(?=\n|$)/g, '$1\n\n$2');
 }
 
-export function MarkdownMessage({ text, allowStaffLinks = false }: { text?: string | null; allowStaffLinks?: boolean }) {
+interface MarkdownMessageProps {
+  text?: string | null;
+  allowStaffLinks?: boolean;
+  /** The other websites that a reply may link to: `external_search_urls` in the assistant's status. */
+  outsideSites?: string[];
+}
+
+const NO_SITES: string[] = [];
+
+export function MarkdownMessage({ text, allowStaffLinks = false, outsideSites = NO_SITES }: MarkdownMessageProps) {
   const normalized = useMemo(() => preprocessMarkdown(text), [text]);
 
   const components = useMemo<Components>(
@@ -266,7 +278,8 @@ export function MarkdownMessage({ text, allowStaffLinks = false }: { text?: stri
       a: ({ href, children }) => {
         const safeHref = normalizeSafeHref(href);
         if (!safeHref) return <>{children}</>;
-        const newTab = safeHref.startsWith('http') || safeHref.startsWith('/code');
+        if (!mayLinkTo(safeHref, outsideSites)) return <AddressAsText href={safeHref}>{children}</AddressAsText>;
+        const newTab = isExternalHttpUrl(safeHref) || safeHref.startsWith('/code');
         const host = outsideHost(safeHref, textOf(children));
         return (
           <a
@@ -280,7 +293,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }: { text?: stri
         );
       },
     }),
-    [allowStaffLinks]
+    [allowStaffLinks, outsideSites]
   );
 
   return (

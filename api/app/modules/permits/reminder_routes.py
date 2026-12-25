@@ -20,12 +20,12 @@ from psycopg import sql
 from ... import rate_limit, tenancy
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...db import pool
 from ...mail import send_direct_email
 from .compliance_rows import row_to_comp_program
 from .contractors import _CONTRACTOR_COLS, row_to_contractor
+from .licensing_staff import require_licensing_staff
 from .queries import _COMP_COLS
 
 router = APIRouter()
@@ -33,7 +33,7 @@ router = APIRouter()
 @router.post("/contractors/send-reminders")
 def send_contractor_renewal_reminders(
     request: Request,
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     """Send renewal reminder emails to contractors whose license, insurance or bond is expired or expires within 30 days, or who have no insurance on record.
 
@@ -90,7 +90,7 @@ def send_contractor_renewal_reminders(
 @router.post("/compliance-programs/send-reminders")
 def send_compliance_program_reminders(
     request: Request,
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_licensing_staff),
 ):
     """Remind agents of inspections, and of reinspections after a failed one, that are overdue or due within 30 days."""
     require_not_demo_mode("Sending compliance program reminders")

@@ -22,6 +22,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...lookup_guard import NumberGuard
 from ...paging import cut_page
+from ...public_limits import enforce_visitor_limit
 from ...registry import require_public_card_enabled
 from ...rows import Row
 from .queries import find_request, find_request_by_number, matching_requests
@@ -32,6 +33,9 @@ from .requests import edit_foia_request, remove_request, request_answer, submit_
 
 router = APIRouter(prefix="/api/records", tags=["records"])
 
+# From one internet address in a day, which a library or city hall may share.
+_MAX_REQUESTS_PER_VISITOR = 50
+
 _REQUEST_NUMBERS = NumberGuard("records-requests", r"PRR-[0-9]{4}-[0-9]{4,}-[0-9A-F]{12}")
 
 
@@ -41,8 +45,9 @@ def _read_request(number: str) -> Row | None:
 
 
 @router.post("/requests/public", status_code=201, dependencies=[Depends(require_public_card_enabled("records"))], response_model=RecordsRequestReceiptOut, response_model_exclude_unset=True)
-def submit_public_foia_request(body: FoiaRequestIn):
-    row = submit_request(body)
+def submit_public_foia_request(body: FoiaRequestIn, request: Request):
+    enforce_visitor_limit(request, "records_requests", _MAX_REQUESTS_PER_VISITOR, 86400)
+    row = submit_request(body, request)
     return {
         "request_number": row["request_number"],
         "subject": row["subject"],
@@ -98,7 +103,7 @@ def download_foia_fulfillment_file(request_number: str, request: Request):
 @router.get("/requests/{req_id}/fulfillment-file")
 def download_foia_fulfillment_file_staff(
     req_id: int,
-    _: dict = Depends(require_permission("records.view", "records.manage")),
+    _: dict = Depends(require_permission("records.manage")),
 ):
     """Staff copy of the packet, available whatever the request status or public card settings."""
     with pool.connection() as conn:
@@ -113,7 +118,7 @@ def list_foia_requests(
     q: str = Query("", max_length=120),
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
-    _: dict = Depends(require_permission("records.view", "records.manage")),
+    _: dict = Depends(require_permission("records.manage")),
 ):
     with pool.connection() as conn:
         rows = matching_requests(conn, status=status.strip().lower(), words=q.strip(), limit=limit + 1, offset=offset)

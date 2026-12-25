@@ -190,7 +190,7 @@ def request_reservation(body: PublicReservationIn, request: Request) -> dict:
         queries.delete_expired_requests(conn)
         require_slot_available(
             conn, facility["id"], facility["name"], slot.day, slot.rental_mode, slot.start_time, slot.end_time,
-            email, contact["requester_phone"], client_key=sender.client_key,
+            email, contact["requester_phone"], client_key=sender.client_key, known=sender.known,
         )
         if token:
             _refuse_too_many_mails(email)

@@ -21,6 +21,7 @@ import io
 import os
 import shutil
 import sys
+import time
 import unittest
 
 from app.modules.codification.parser import (
@@ -65,6 +66,11 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(children[0]["title"], "Adoption of Code")
         self.assertEqual(children[1]["ordinance_ref"], "Ord. 2004-2")
         self.assertEqual(children[1]["effective_date"], "2004-01-13")
+
+    def test_counting_subsections_takes_no_longer_for_a_very_long_number(self):
+        started = time.perf_counter()
+        self.assertEqual(count_subsections("Sec 1" + ".1" * 100_000 + " y\nx\n\nSubd. 2. Fees\nare due.\n\nPlain text."), 2)
+        self.assertLess(time.perf_counter() - started, 5)
 
     def test_sequence_aware_ocr_repair_and_inline_split(self):
         raw = (

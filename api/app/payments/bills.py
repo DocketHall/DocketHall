@@ -40,6 +40,7 @@ from .bill_access import (
     lookup_hint as lookup_hint,
     may_open_online,
     pay_link as pay_link,
+    refuse_new_bills_while_off,
     require_bill_type_permission,
     require_billing_staff,
 )
@@ -75,7 +76,7 @@ def public_lookup_bills(
     """Public lookup of utility bills and citations.
 
     A reference number needs a second detail from the bill. An account number needs one of the account's
-    reference numbers or a recent amount. The signed-in customer named on a bill needs neither.
+    reference numbers, or the customer's street number or last name. The signed-in customer named on a bill needs neither.
     """
     open_types = public_bill_types()
     user = current_user(request)
@@ -125,6 +126,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
     require_bill_type_permission(user, existing["bill_type"])
     if body.bill_type is not None and body.bill_type != existing["bill_type"]:
         require_bill_type_permission(user, body.bill_type)
+        refuse_new_bills_while_off(body.bill_type)
     cur_status = (existing["payment_status"] or "").strip().lower()
     if cur_status in _TERMINAL_BILL_STATUSES and any(
         v is not None
@@ -227,6 +229,7 @@ def list_bills(
 @router.post("/bills", status_code=201, response_model=BillOut, response_model_exclude_unset=True)
 def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     require_bill_type_permission(user, body.bill_type)
+    refuse_new_bills_while_off(body.bill_type)
     clean_amount_due = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
     clean_due = validate_optional_iso_date(body.due_date, "due_date")
     line_items_json = json.dumps([li.model_dump() for li in (body.line_items or [])])

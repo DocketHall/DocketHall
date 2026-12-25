@@ -60,11 +60,17 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     assert prof_before.status_code == 200, prof_before.text
     assert len(prof_before.json()["surveys"]) == 0
 
-    # Approve the permit; subsequent survey upload is promoted into property_surveys
+    # Approving the permit does not say that the applicant may see and add to the property's records.
     appr = admin_client.patch(f"/api/permits/{pid}", json={"status": "approved"})
     assert appr.status_code == 200, appr.text
 
-    # Upload a Survey document on approved Permit #1 -> auto-indexed into property_surveys
+    assert appr.json()["parcel_verified"] is False
+    lookup = "/api/permits/surveys/lookup?address=101+Survey+Ln"
+    assert applicant_client.get(lookup).json()["count"] == 0
+
+    # Once staff confirm the property, its survey is filed, and the next one as soon as it is uploaded.
+    confirmed = admin_client.patch(f"/api/permits/{pid}", json={"parcel_verified": True})
+    assert confirmed.status_code == 200, confirmed.text
     up = applicant_client.post(
         f"/api/permits/{pid}/documents",
         data={"doc_category": "Land Survey / Photos", "title": "2026 Boundary Survey"},
@@ -76,7 +82,7 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     prof = admin_client.get("/api/permits/parcels/profile?parcel_id=PID-SURV-101")
     assert prof.status_code == 200, prof.text
     surveys = prof.json()["surveys"]
-    assert len(surveys) == 1
+    assert len(surveys) == 2
     assert surveys[0]["survey_type"] == "boundary"
 
     # Download survey PDF
@@ -85,9 +91,9 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     assert dl.content.startswith(b"%PDF-1.4")
 
     # Lookup by address returns latest survey
-    lk = applicant_client.get("/api/permits/surveys/lookup?address=101+Survey+Ln")
+    lk = applicant_client.get(lookup)
     assert lk.status_code == 200, lk.text
-    assert lk.json()["count"] == 1
+    assert lk.json()["count"] == 2
     assert lk.json()["latest"]["survey_type"] == "boundary"
 
     # Upload a historical survey directly to the parcel

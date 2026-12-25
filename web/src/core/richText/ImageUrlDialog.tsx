@@ -18,7 +18,7 @@
 import React, { useState } from 'react';
 import type { FormEvent } from 'react';
 import ModalDialog from '../ModalDialog.jsx';
-import { safeHttpUrl } from '../safeUrl.js';
+import { sameSiteImageSrc } from '../safeUrl.js';
 
 /** Mounted only while open, so it starts fresh each time. */
 interface ImageUrlDialogProps {
@@ -34,15 +34,15 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }: ImageUrlD
 
   const handleInsertImageUrlSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const cleanUrl = imageUrlInput.trim();
+    const cleanUrl = sameSiteImageSrc(imageUrlInput);
     const cleanAlt = imageAltInput.trim();
-    if (!cleanUrl || cleanUrl === 'https://') {
+    if (!imageUrlInput.trim()) {
       setImageUrlErr('Please enter an image URL.');
       return;
     }
-    if (!cleanUrl.startsWith('/') || !safeHttpUrl(cleanUrl)) {
-      // The site's security policy blocks images hosted elsewhere.
-      setImageUrlErr('Use an image stored on this site (an address starting with /). To use a picture from elsewhere, upload it to the Photo Gallery first.');
+    if (!cleanUrl) {
+      // No other address is shown as a picture; see sameSiteImageSrc.
+      setImageUrlErr('Use an image stored on this site, such as /api/gallery/public/photos/12/image. To use a picture from elsewhere, upload it to the Photo Gallery first.');
       return;
     }
     if (!cleanAlt) {

@@ -30,6 +30,7 @@ from fastapi.responses import StreamingResponse
 
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
 from .conversation import run_command
+from .providers import asked_from
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +64,8 @@ class Places:
 
 
 # Residents and staff have separate places, so neither can keep the other out.
-PUBLIC_PLACES = Places(8, a_city=4)
+# Each open answer also holds one of the server's 40 request threads (`_Events.as_sent`), so there cannot be many more.
+PUBLIC_PLACES = Places(12, a_city=3)
 STAFF_PLACES = Places(16, a_city=8)
 MAX_WAITING_EVENTS = 256
 _EXECUTOR = ThreadPoolExecutor(max_workers=PUBLIC_PLACES.total + STAFF_PLACES.total, thread_name_prefix="ai-stream")
@@ -115,7 +117,10 @@ def _converse(events: _Events, city: tuple[str, str], asked: tuple, *, public_mo
         events.send("error", {"detail": "AI request failed", "status_code": 500})
 
 
-def stream_answer(prompt: str, history: list[dict], user: dict, page_context: dict | None, *, public_mode: bool = False) -> StreamingResponse:
+def stream_answer(
+    prompt: str, history: list[dict], user: dict, page_context: dict | None, *, public_mode: bool = False, address: str = ""
+) -> StreamingResponse:
+    """The answer as it is written. ``address`` is where a resident's question came from; see ``ADDRESS_BUDGET_SHARE``."""
     give_back = (PUBLIC_PLACES if public_mode else STAFF_PLACES).take()
     if not give_back:
         raise HTTPException(status_code=429, detail="Too many concurrent AI streams. Please try again shortly.")
@@ -125,7 +130,8 @@ def stream_answer(prompt: str, history: list[dict], user: dict, page_context: di
 
     def work() -> None:
         try:
-            _converse(events, city, (prompt, history, user, page_context), public_mode=public_mode)
+            with asked_from(address):
+                _converse(events, city, (prompt, history, user, page_context), public_mode=public_mode)
         finally:
             events.end()
             give_back()

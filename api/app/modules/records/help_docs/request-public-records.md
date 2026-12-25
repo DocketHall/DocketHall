@@ -41,6 +41,7 @@ You cannot withdraw a request online. Contact City Hall.
 ## If something goes wrong
 
 - "Unable to submit public records request.": check the required fields and try again.
+- "Too many requests": many requests came from your internet connection today. Try again tomorrow, or contact City Hall.
 - No answer by the target date: contact the City Clerk with your request number.
 
 ## Related

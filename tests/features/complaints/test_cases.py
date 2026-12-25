@@ -207,16 +207,27 @@ def test_resident_upload_awaits_review_and_is_hidden_from_the_public(admin_clien
     assert uploaded.json()["documents"] == []
     assert "photo.txt" not in _public_json(anon_client, c["complaint_number"])
 
-    # Case staff can work with it without access to confidential complainant data.
-    doc = _case(staff_client, c["id"])["documents"][0]
+    doc = _case(admin_client, c["id"])["documents"][0]
     assert (doc["pending_review"], doc["is_confidential"], doc["uploaded_by"]) == (True, False, "")
     url, download = _doc_urls(c, doc)
-    assert staff_client.get(download).content == b"evidence"
+    assert admin_client.get(download).content == b"evidence"
     assert anon_client.get(download).status_code == 403
     assert anon_client.get(download, params=number).status_code == 404
 
-    released = staff_client.patch(url, json={"is_confidential": False})
+    # It may tell who complained, so staff who may not know that only learn that there is one.
+    case = _case(staff_client, c["id"])
+    assert (case["documents"], case["restricted_document_count"]) == ([], 1)
+    assert "photo.txt" not in staff_client.get("/api/complaints").text
+    assert "photo.txt" in admin_client.get("/api/complaints").text
+    assert staff_client.get(download).status_code == 403
+    assert staff_client.patch(url, json={"is_confidential": False}).status_code == 403
+    assert staff_client.delete(url).status_code == 403
+    assert staff_client.delete(f"/api/complaints/{c['id']}").status_code == 403
+
+    released = admin_client.patch(url, json={"is_confidential": False})
     assert released.status_code == 200, released.text
+    assert staff_client.get(download).content == b"evidence"
+    assert _case(staff_client, c["id"])["restricted_document_count"] == 0
     assert released.json()["documents"][0]["pending_review"] is False
     assert "photo.txt" in _public_json(anon_client, c["complaint_number"])
     assert anon_client.get(download, params=number).status_code == 200
@@ -234,12 +245,13 @@ def test_staff_can_mark_a_pending_file_confidential_or_delete_it(admin_client, a
     c = _file(anon_client)
     for name in ("a.txt", "b.txt"):
         assert _upload(anon_client, c, token=c["upload_token"], name=name).status_code == 200
-    first, second = _case(staff_client, c["id"])["documents"]
-    marked = staff_client.patch(_doc_urls(c, first)[0], json={"is_confidential": True}).json()
-    assert [d["filename"] for d in marked["documents"]] == ["b.txt"]
-    assert marked["restricted_document_count"] == 1
+    first, second = _case(admin_client, c["id"])["documents"]
+    marked = admin_client.patch(_doc_urls(c, first)[0], json={"is_confidential": True}).json()
+    assert [(d["filename"], d["pending_review"]) for d in marked["documents"]] == [("a.txt", False), ("b.txt", True)]
+    case = _case(staff_client, c["id"])
+    assert (case["documents"], case["restricted_document_count"]) == ([], 2)
     url, download = _doc_urls(c, second)
-    assert staff_client.delete(url).status_code == 200
+    assert admin_client.delete(url).status_code == 200
     assert admin_client.get(download).status_code == 404
     left = _case(admin_client, c["id"])["documents"]
     assert [(d["filename"], d["pending_review"], d["is_confidential"]) for d in left] == [("a.txt", False, True)]

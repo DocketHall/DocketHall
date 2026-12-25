@@ -26,7 +26,7 @@ from app.modules.utilities.queries import search_statements
 from app.payments import bill_checkout
 from app.payments.bill_kinds import bill_kinds, find_bill_kind, public_bill_types
 from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint
-from tests.support.payments import make_bill, ok, turn_off
+from tests.support.payments import make_bill, ok, turn_off, upload
 from tests.support.rows import row
 
 BILLS = "/api/payments/bills"
@@ -99,6 +99,26 @@ def test_staff_still_handle_the_bills_of_a_module_that_is_off(admin_client, modu
     assert [b["id"] for b in ok(admin_client.get(BILLS, params={"q": bill["reference_number"]}))] == [bill["id"]]
     paid = ok(admin_client.post(f"{BILLS}/{bill['id']}/record-payment", json={"payment_amount": "100.00"}))
     assert paid["payment_status"] == "paid"
+
+
+@pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation"), ("licensing", "license")])
+def test_no_bills_are_added_for_a_module_that_is_off(admin_client, module, bill_type):
+    fee = make_bill(admin_client, bill_type="misc")
+    turn_off(module)
+    new = {"bill_type": bill_type, "amount_due": "10.00", "reference_number": "NEW-1"}
+    file = upload(admin_client, f"{BILLS}/import-csv", f"reference_number,bill_type,amount_due\nNEW-1,{bill_type},10.00\n")
+    for res in (admin_client.post(BILLS, json=new), file, admin_client.patch(f"{BILLS}/{fee['id']}", json={"bill_type": bill_type})):
+        assert res.status_code == 404 and "turned off" in res.json()["detail"]
+    assert [b["id"] for b in ok(admin_client.get(BILLS))] == [fee["id"]]
+    make_bill(admin_client, bill_type="misc")  # belongs to no module
+
+
+def test_no_bills_are_added_for_a_module_that_is_not_installed(without_citations):
+    from app.payments.bill_access import refuse_new_bills_while_off
+
+    with pytest.raises(HTTPException, match="Citation bills cannot be added") as refused:
+        refuse_new_bills_while_off("citation")
+    assert refused.value.status_code == 404
 
 
 def _clerk(permission):

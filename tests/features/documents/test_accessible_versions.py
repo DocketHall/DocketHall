@@ -20,11 +20,14 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import shutil
+import tempfile
 import unittest
 import uuid
 import zipfile
 from datetime import date, datetime
+from pathlib import Path
 from unittest.mock import patch
 
 import pymupdf
@@ -548,6 +551,17 @@ class AccessibleVersionsTests(unittest.TestCase):
         self.assertFalse(res["available"])
         self.assertIsNone(res["compliant"])
         self.assertIn("veraPDF is not installed", res["message"])
+
+    def test_verapdf_gets_its_java_settings_and_no_passwords(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder, "verapdf")
+            program.write_text('#!/bin/sh\nprintf \'{"report": {"jobs": [{"validationResult": [{"profileName": "%s|%s"}]}]}}\' "$JAVA_OPTS" "$SESSION_SECRET"\n')
+            program.chmod(0o755)
+            with (
+                patch("app.pdf.verapdf.find_verapdf_binary", return_value=str(program)),
+                patch.dict(os.environ, {"JAVA_OPTS": "-Xmx512m", "SESSION_SECRET": "secret"}),
+            ):
+                self.assertEqual(validate_pdf_with_verapdf(b"%PDF-1.4")["profile"], "-Xmx512m|")
 
     def test_sanitize_strips_script_and_preserves_semantics(self) -> None:
         dirty = '<article><h1>Minutes</h1><script>alert(1)</script><p onclick="x()">Approved.</p></article>'

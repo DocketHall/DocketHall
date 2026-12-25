@@ -18,8 +18,8 @@
 Run it in the API's container::
 
     python -m app.city_modules list
-    python -m app.city_modules give garden_plots --city birchwood
-    python -m app.city_modules take garden_plots --city birchwood
+    python -m app.city_modules give garden_plots --city oakridge
+    python -m app.city_modules take garden_plots --city oakridge
 
 ``--city`` is the city's short name, needed only where one stack serves several cities. The change takes
 effect at once. Taking a module away keeps its records, which are there again if it is given back.

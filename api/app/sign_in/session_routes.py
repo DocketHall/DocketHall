@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from .. import audit, rate_limit, saved_contact
 from ..auth import session_queries
-from ..auth.config import SESSION_COOKIE, is_demo_mode
+from ..auth.config import COOKIE_SECURE, SESSION_COOKIE, is_demo_mode
 from ..auth.passwords import _DUMMY_HASH, hash_password, verify_password
 from ..auth.platform_support import (
     check_platform_password,
@@ -54,7 +54,10 @@ from .attempts import (
     check_support_code,
     confirm_password,
     count_failure,
+    count_wrong_confirmation,
     forget_failures,
+    forget_wrong_confirmations,
+    refuse_confirming_if_locked,
     refuse_for_now,
     refuse_if_locked,
     used_code,
@@ -219,7 +222,7 @@ def logout(request: Request, response: Response):
         else:
             with pool.connection() as conn:
                 session_queries.end_session(conn, token)
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(SESSION_COOKIE, path="/", secure=COOKIE_SECURE)
     return {"ok": True}
 
 
@@ -254,11 +257,10 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    client_ip = rate_limit.get_client_ip(request)
     if user.get("is_platform_support"):
-        return _reauthenticate_support(body, response, user, token, client_ip)
-    refuse_if_locked(user["username"], client_ip, "password")
-    confirmed = confirm_password(user, body.password, client_ip)
+        return _reauthenticate_support(body, response, user, token, rate_limit.get_client_ip(request))
+    refuse_confirming_if_locked(user, request)
+    confirmed = confirm_password(user, body.password, request)
     try:
         with pool.connection() as conn, conn.transaction():
             row = conn.execute(
@@ -273,9 +275,9 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
                 account_writes.remember_totp_step(conn, user["id"], step)
             session_queries.mark_reauthenticated(conn, token)
     except WrongCode:
-        count_failure(user["username"], client_ip)
+        count_wrong_confirmation(user, request)
         raise
-    forget_failures(user["username"], client_ip)
+    forget_wrong_confirmations(user, request)
     audit.record_audit(user["username"], "auth.reauth", "sessions", str(user["id"]), "Confirmed password for sensitive operation")
     return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
 

@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.payments import ok
+from tests.support.payments import clerk, ok
 from tests.support.website import picture, stored
 
 
@@ -74,3 +74,10 @@ def test_the_city_logo_can_be_replaced_and_removed(admin_client, anon_client):
     assert (shown.status_code, shown.headers["content-type"], shown.content[:4]) == (200, "image/png", b"\x89PNG")
     ok(admin_client.delete("/api/branding/logo"))
     assert anon_client.get(public).status_code == 404
+
+
+@pytest.mark.parametrize(("permission", "status"), [("gallery.manage", 201), ("blog.manage", 403), ("pages.manage", 403)])
+def test_only_gallery_staff_add_photos_to_an_album(album, permission, status):
+    res = clerk(permission).post(f"/api/gallery/albums/{album}/photos", data={"alt_text": "A park"},
+                                 files={"file": ("park.png", picture(), "image/png")})
+    assert res.status_code == status

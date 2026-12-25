@@ -86,14 +86,61 @@ def verify_stored_files(
     return file_keys_to_restore, actual_decompressed
 
 
-def read_archived_tables(
+def _read_table(zf: zipfile.ZipFile, path: str, expected_sha: str, max_bytes: int) -> tuple[list[dict], int]:
+    """The rows of one table, checked against the manifest, and the bytes unpacked."""
+    tbl_bytes = zip_reading.read_zip_member_bounded(zf, path, max_bytes)
+    if hashlib.sha256(tbl_bytes).hexdigest() != expected_sha:
+        raise HTTPException(status_code=400, detail=f"Checksum mismatch for {path}")
+    rows = json.loads(tbl_bytes.decode("utf-8"))
+    if not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows):
+        raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
+    return rows, len(tbl_bytes)
+
+
+class ArchivedTables:
+    """The tables to restore, all of them checked. Each is read again when it is needed: together they may not fit in memory."""
+
+    def __init__(self, zf: zipfile.ZipFile) -> None:
+        self._zf = zf
+        self._checksums: dict[str, str] = {}
+        self._broken_links: dict[str, list[tuple[str, set]]] = {}
+        self.row_counts: dict[str, int] = {}
+
+    def check(self, tname: str, expected_sha: str, max_bytes: int) -> int:
+        """Read the table once, to refuse a bad one before anything changes. Returns the bytes unpacked."""
+        rows, unpacked = _read_table(self._zf, f"data/{tname}.json", expected_sha, max_bytes)
+        self._checksums[tname] = expected_sha
+        self.row_counts[tname] = len(rows)
+        return unpacked
+
+    def rows(self, tname: str) -> list[dict]:
+        """The rows of a table, or none when the archive does not have it."""
+        if not self.row_counts.get(tname):
+            return []
+        rows, _ = _read_table(self._zf, f"data/{tname}.json", self._checksums[tname], zip_reading.MAX_IMPORT_TABLE_JSON_BYTES)
+        for column, present in self._broken_links.get(tname, []):
+            for row in rows:
+                if row.get(column) not in present:
+                    row[column] = None
+        return rows
+
+    def clear_broken_links(self) -> None:
+        """Empty references to rows of a module that was not in the app when the archive was made, but is now."""
+        modules = get_all_registered_modules()
+        tables = {table for module in modules for table, _, _, _ in module.backup_tables}
+        for link in (link for module in modules for link in module.table_links if link.parent in tables):
+            present = {row.get("id") for row in self.rows(link.parent)}
+            self._broken_links.setdefault(link.table, []).append((link.column, present))
+
+
+def check_archived_tables(
     zf: zipfile.ZipFile, manifest: dict, names: set[str], export_tables: list, has_users: bool, actual_decompressed: int
-) -> dict[str, list[dict]]:
-    """The rows of each table to restore, each file checked against the manifest."""
+) -> ArchivedTables:
+    """Check the file of each table to restore against the manifest."""
     raw_table_checksums = manifest.get("table_checksums")
     if not isinstance(raw_table_checksums, dict) or not raw_table_checksums:
         raise HTTPException(status_code=400, detail="Archive manifest is missing table_checksums")
-    table_rows: dict[str, list[dict]] = {}
+    tables = ArchivedTables(zf)
     core_names = {t for t, _, _, _ in _CORE_TABLES}
     for tname, _, _, _ in export_tables:
         if tname in _ACCOUNT_TABLES and not has_users:
@@ -107,43 +154,27 @@ def read_archived_tables(
         if not isinstance(expected_tbl_sha, str) or not expected_tbl_sha:
             raise HTTPException(status_code=400, detail=f"Archive manifest missing checksum for {path}")
         remaining_budget = max(0, zip_reading.MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
-        tbl_bytes = zip_reading.read_zip_member_bounded(zf, path, min(zip_reading.MAX_IMPORT_TABLE_JSON_BYTES, remaining_budget))
-        actual_decompressed += len(tbl_bytes)
-        if hashlib.sha256(tbl_bytes).hexdigest() != expected_tbl_sha:
-            raise HTTPException(status_code=400, detail=f"Checksum mismatch for {path}")
-        parsed_rows = json.loads(tbl_bytes.decode("utf-8"))
-        if not isinstance(parsed_rows, list) or any(not isinstance(r, dict) for r in parsed_rows):
-            raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
-        table_rows[tname] = parsed_rows
-    return table_rows
+        actual_decompressed += tables.check(
+            tname, expected_tbl_sha, min(zip_reading.MAX_IMPORT_TABLE_JSON_BYTES, remaining_budget)
+        )
+    return tables
 
 
-def versions_made_with(table_rows: dict[str, list[dict]]) -> set[str]:
+def versions_made_with(tables: ArchivedTables) -> set[str]:
     """The migrations that the city had when the archive was made."""
-    return {str(row.get("version")) for row in table_rows["schema_migrations"]}
+    return {str(row.get("version")) for row in tables.rows("schema_migrations")}
 
 
-def refuse_too_old(table_rows: dict[str, list[dict]]) -> None:
+def refuse_too_old(tables: ArchivedTables) -> None:
     """What a folded migration did cannot be done again on the archived rows."""
     release = migrations.release_to_install_first(
-        versions_made_with(table_rows) | {TABLES_VERSION}, folded_migrations()
+        versions_made_with(tables) | {TABLES_VERSION}, folded_migrations()
     )
     if release:
         raise HTTPException(
             status_code=400,
             detail=migrations.TOO_OLD.format(what="archive", first="Restore it into", release=release),
         )
-
-
-def clear_broken_links(table_rows: dict[str, list[dict]]) -> None:
-    """Empty references to rows of a module that was not in the app when the archive was made, but is now."""
-    modules = get_all_registered_modules()
-    tables = {table for module in modules for table, _, _, _ in module.backup_tables}
-    for link in (link for module in modules for link in module.table_links if link.parent in tables):
-        present = {row.get("id") for row in table_rows.get(link.parent, [])}
-        for row in table_rows.get(link.table, []):
-            if row.get(link.column) not in present:
-                row[link.column] = None
 
 
 def require_active_admin(users: list[dict]) -> None:

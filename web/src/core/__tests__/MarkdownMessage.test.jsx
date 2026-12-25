@@ -124,7 +124,7 @@ describe('MarkdownMessage', () => {
   it('blocks protocol-relative and backslash URLs in markdown links', () => {
     const text =
       'Check [phish](//evil.example/login) and [bs](/\\evil.example) vs [ok](/permits) and [ext](https://example.gov).';
-    const { container } = render(<MarkdownMessage text={text} />);
+    const { container } = render(<MarkdownMessage text={text} outsideSites={['https://example.gov/']} />);
     const links = Array.from(container.querySelectorAll('a')).map((a) => ({
       text: a.textContent,
       href: a.getAttribute('href'),
@@ -156,7 +156,7 @@ describe('MarkdownMessage', () => {
 
 describe('MarkdownMessage', () => {
   it('does not add links inside a link that is already in the message', () => {
-    const { container } = render(<MarkdownMessage text={'See [City Code § 12.04.010](https://example.com/code) and § 12.04.020.'} />);
+    const { container } = render(<MarkdownMessage text={'See [City Code § 12.04.010](https://example.com/code) and § 12.04.020.'} outsideSites={['https://example.com/']} />);
     expect(container.querySelector('a a')).toBeNull();
     expect(container.querySelectorAll('a')).toHaveLength(2);
   });

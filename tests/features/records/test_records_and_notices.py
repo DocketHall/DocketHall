@@ -206,7 +206,7 @@ def test_requester_is_emailed_once_when_the_packet_is_ready(admin_client, anon_c
     assert number in sent_emails[0]["subject"]
 
 
-def test_staff_open_the_packet_whatever_its_status(admin_client, anon_client, applicant_client):
+def test_staff_open_the_packet_whatever_its_status(admin_client, anon_client, applicant_client, api_app):
     number = _foia(anon_client)
     rid = admin_client.get("/api/records/requests", params={"q": number}).json()[0]["id"]
     url = f"/api/records/requests/{rid}/fulfillment-file"
@@ -219,6 +219,10 @@ def test_staff_open_the_packet_whatever_its_status(admin_client, anon_client, ap
     assert res.content == b"records"
     assert anon_client.get(url).status_code == 401
     assert applicant_client.get(url).status_code == 403
+    # Someone who may only read contracts does not see who asked for what.
+    viewer = _viewer(api_app)
+    assert viewer.get(url).status_code == 403
+    assert viewer.get("/api/records/requests").status_code == 403
 
 
 def test_new_foia_request_email_links_to_the_requests_tab(anon_client, monkeypatch):

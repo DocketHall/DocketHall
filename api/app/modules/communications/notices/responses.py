@@ -34,6 +34,8 @@ from ....tenancy import get_current_tenant_slug
 _MAX_RESPONSES_PER_NOTICE = 500
 # People at a library or a job center share one address, so this is far more than one person needs.
 _MAX_RESPONSES_PER_CLIENT = 40
+# Once a posting is full, a connection that sent fewer than this may still respond, so a flood does not close it to others.
+_MAX_RESPONSES_PER_CLIENT_WHEN_FULL = 5
 _NOTIFY_COOLDOWN_SECONDS = 300.0
 _NOTIFY_LAST: dict[tuple[str, int], float] = {}
 _NOTIFY_LOCK = threading.Lock()
@@ -71,10 +73,12 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
         )
     with pool.connection() as conn, conn.transaction():
         posting = _require_open(queries.lock_posting(conn, notice_id))
-        if queries.count_responses(conn, notice_id) >= _MAX_RESPONSES_PER_NOTICE:
-            raise HTTPException(status_code=409, detail="Response limit reached for this posting")
         client = client_key(get_client_ip(request), f"notice-response:{notice_id}")
-        if queries.count_responses(conn, notice_id, client) >= _MAX_RESPONSES_PER_CLIENT:
+        from_client = queries.count_responses(conn, notice_id, client)
+        is_full = queries.count_responses(conn, notice_id) >= _MAX_RESPONSES_PER_NOTICE
+        if is_full and from_client >= _MAX_RESPONSES_PER_CLIENT_WHEN_FULL:
+            raise HTTPException(status_code=409, detail="Response limit reached for this posting")
+        if from_client >= _MAX_RESPONSES_PER_CLIENT:
             raise HTTPException(
                 status_code=429,
                 detail="Too many responses to this posting have come from this connection. Please contact the city to respond.",

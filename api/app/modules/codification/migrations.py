@@ -48,4 +48,19 @@ MIGRATIONS = (
     """),
     Migration("0002", "withdraw_exemption_when_current", _withdraw_when_current_again),
     Migration("0003", "current_code_is_not_exempt", _withdraw_from_current_code, repeat_on_restore=True),
+    # For the public search. PostgreSQL works it out again whenever the title or the text changes. Whether the section is
+    # public is for each query to check. An index of a text with too many different words does not fit in a row; such a
+    # text can still be saved, and is found by its start.
+    Migration("0004", "public_search", """
+        CREATE FUNCTION code_search_words(words TEXT) RETURNS tsvector LANGUAGE plpgsql IMMUTABLE AS $$
+        BEGIN
+            RETURN to_tsvector('english'::regconfig, words);
+        EXCEPTION WHEN program_limit_exceeded THEN
+            RETURN to_tsvector('english'::regconfig, left(words, 100000));
+        END $$;
+        ALTER TABLE code_sections ADD COLUMN public_search tsvector GENERATED ALWAYS AS (
+            code_search_words(title || ' ' || body)
+        ) STORED;
+        CREATE INDEX code_sections_public_search_idx ON code_sections USING GIN (public_search);
+    """),
 )

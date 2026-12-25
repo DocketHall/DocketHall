@@ -21,6 +21,7 @@ import io
 import pytest
 
 from app import storage
+from tests.support.agendas import make_agenda
 from tests.support.payments import make_permit, sql
 from tests.support.website import overwrite_stored
 
@@ -213,6 +214,35 @@ def test_a_local_file_says_its_size(tmp_path):
     obj = client.get_object("records", "a.txt")
     assert (obj.size, obj.read()) == (5, b"hello")
     obj.close()
+
+
+@pytest.mark.parametrize(("name", "render"), [("packet.pdf", "build_agenda_packet_pdf"), ("minutes.pdf", "build_minutes_pdf")])
+def test_an_agenda_pdf_made_for_this_request_is_sent_in_pieces_too(anon_client, reads, monkeypatch, name, render):
+    from app.modules.agendas import packets
+
+    monkeypatch.setattr(packets, render, lambda *_, **__: PDF)
+    res = anon_client.get(f"/api/agendas/public/{_agenda()}/{name}")
+    assert (res.status_code, res.content) == (200, PDF)
+    assert max(reads["sizes"]) <= 65536
+    assert reads["closed"] == 1
+
+
+def test_staff_get_attachments_and_stored_pdfs_in_pieces(admin_client, reads):
+    agenda = make_agenda(admin_client, "Contract")
+    attached = sql("INSERT INTO agenda_documents (agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key) "
+                   "VALUES (%s, 1, 'Plan', 'plan.pdf', 'application/pdf', 1, '', 'big') RETURNING id", agenda["items"][0]["id"])[0]
+    _record()
+    file = sql("SELECT id FROM repository_files")[0]
+    urls = {f"/api/agendas/{agenda['id']}/documents/{attached}/pdf": "plan", f"/api/pdf/audit/record/{file}/file": "big"}
+    assert [admin_client.get(url).status_code for url in urls] == [404] * 2
+    overwrite_stored("big", PDF)
+    for url, name in urls.items():
+        res = admin_client.get(url)
+        assert (res.status_code, res.content, res.headers["cache-control"]) == (200, PDF, "private, no-store"), url
+        assert res.headers["content-type"] == "application/pdf"
+        assert res.headers["content-disposition"].startswith(f'inline; filename="{name}')
+    assert max(reads["sizes"]) <= 65536
+    assert reads["closed"] == 2
 
 
 def _permit_files(admin, applicant):

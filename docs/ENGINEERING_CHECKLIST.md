@@ -106,7 +106,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Coordinates: `_check_finite_coord` is written three times in `complaints/`.
 - [x] Sign-in check: `my_account.py:35` repeats `auth.require_authenticated`.
 - [x] PDF helpers: the restricted URL fetcher and the page-list formatter each have two copies. The fetcher is a security control, so keep exactly one.
-- [x] Frontend: one `LoadError` (three versions), `changedFields` (three, with different comparisons), `fetchAllPages`, `isSafeImageUrl`, `StatusBadge` and `hasPayableFee` (two each).
+- [x] Frontend: one `LoadError` (three versions), `changedFields` (three, with different comparisons), `fetchAllPages`, `sameSiteImageSrc`, `StatusBadge` and `hasPayableFee` (two each).
 - [x] Public pages: replace raw `fetch(` calls with one public request helper. `api.js`, `publicJson.js` and `publicFetch.js` already overlap.
 - [x] Combine the shared parts of `web/nginx.conf` and `web/nginx.demo.conf`, so a security header cannot be added to only one. Done: they include `nginx_http_common.conf` and `nginx_server_common.conf`. The two `security_headers*.conf` files stay separate, because the demo allows analytics.
 

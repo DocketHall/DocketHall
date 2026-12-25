@@ -16,7 +16,7 @@
  */
 
 
-import { isSafeImageUrl } from '../../../core/safeUrl.js';
+import { sameSiteImageSrc } from '../../../core/safeUrl.js';
 import { slugifyAnchor } from './slug.js';
 import type {
   ArticleBlock, ClauseBlock, CodeBlock, ImageBlock, SubsectionBlock, SubsectionEntry, TableBlock, TextBlock,
@@ -142,11 +142,12 @@ function clauseBlock(cm: Clause, nesting: Nesting): ClauseBlock {
 
 function otherBlock(block: string): ImageBlock | TextBlock {
   const imgMatch = block.match(IMAGE_BLOCK_RE);
-  if (imgMatch && isSafeImageUrl(imgMatch[2])) {
+  const url = imgMatch && sameSiteImageSrc(imgMatch[2]);
+  if (url) {
     return {
       type: 'image',
       alt: imgMatch[1].trim(),
-      url: imgMatch[2].trim(),
+      url,
       caption: (imgMatch[3] || '').trim(),
     };
   }

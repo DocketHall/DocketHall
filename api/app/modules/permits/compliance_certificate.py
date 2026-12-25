@@ -20,7 +20,7 @@ from psycopg import sql
 
 from ... import tenancy
 from ...audit import record_audit
-from ...auth.sessions import require_admin, require_permission
+from ...auth.sessions import require_admin
 from ...civic_time import city_today
 from ...db import pool
 from ...pdf.file_names import named_for_title
@@ -30,6 +30,7 @@ from ...pdf_accessibility.status import other_format_html
 from ...rows import Row
 from .certificates import qr_verification_html, verify_url
 from .compliance_rows import row_to_comp_program
+from .licensing_staff import require_licensing_staff
 from .models import CertificateOverrideIn
 from .printed import agent_text, day_text, last_inspection_text
 from .queries import _COMP_COLS
@@ -103,7 +104,7 @@ def issue_compliance_certificate_without_passing(
 @router.get("/compliance-programs/{prog_id}/certificate")
 def get_compliance_certificate_pdf(
     prog_id: int,
-    _: dict = Depends(require_permission("permits.manage")),
+    _: dict = Depends(require_licensing_staff),
 ):
 
     with pool.connection() as conn:
