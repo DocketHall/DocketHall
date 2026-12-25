@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from fastapi.concurrency import run_in_threadpool
 
 from ...audit import record_audit
-from ...pdf_accessibility.remediate import stored_file_problems
+from ...pdf_accessibility.file_problems import stored_file_problems
 from ...storage import StoredFileResponse
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user, require_permission
