@@ -8,6 +8,9 @@ Which way each WCAG criterion is tested is in [`pdf_criteria.json`](pdf_criteria
 every way it `needs` was used, on every sample of every kind of PDF, and found no fault. All data is made up. Never use
 a city's data here.
 
+**`scripts/wcag-run.sh pdf` does all the steps below**, and judges and records only the samples that changed. See
+[`RUNNING.md`](RUNNING.md). This page says what each step does, and how to do one by hand.
+
 ## What you need
 
 - Docker, and the API's test image: run `./scripts/test-docker.sh tests/rules/test_pdf_accessibility_report.py` once

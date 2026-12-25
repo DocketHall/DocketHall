@@ -11,7 +11,8 @@ ORDER = ("Passed", "Partly tested", "Did not pass", "Does not apply", "Not teste
 # The ways pdf_criteria.json lists under "needs". Another way is shown by its own name.
 WAYS = {
     "script": "by script", "judge": "by reading it (AI judge)", "voiceover": "with VoiceOver", "keyboard": "by keyboard",
-    "layout": "in other sizes and spacings",
+    "orientation": "by script, turning the page in a browser", "reflow": "by script, on a narrow page built from the tags",
+    "reflow_judge": "by reading that page (AI judge)",
 }
 
 
