@@ -124,7 +124,8 @@ def test_the_issue_counts_each_area_and_names_those_that_did_not_finish(tmp_path
     said = plant_bugs.write_issue(tmp_path, tmp_path / "issue.md", 1, "https://run")
     body = (tmp_path / "issue.md").read_text(encoding="utf-8")
     assert said == "title=Planted bugs: week 7\nopen=true"
-    assert "Did not finish: sign-in, who sees what, deletion, records, permits, complaints, agendas." in body and "(https://run)" in body
+    assert ("Did not finish: sign-in, who sees what, deletion, records, permits, complaints, agendas, licensing, citations, "
+            "assistant, assistant actions.") in body and "(https://run)" in body
     assert "- money: 2 of 3 got past. Time ran out before 2 more could be tried." in body
     assert body.count("- `api/app/a.py`, line 3: `a < b`") == 2
 
