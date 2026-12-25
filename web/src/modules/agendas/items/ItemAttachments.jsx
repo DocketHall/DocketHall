@@ -30,7 +30,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
   return (
     <>
       <form
-        className="row agd-follow"
+        className="row gap-above-sm"
         onSubmit={async (e) => {
           e.preventDefault();
           const f = fileInputRef.current?.files?.[0];
@@ -64,7 +64,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         Drag &amp; drop PDF, Word, Excel, PowerPoint, image, or text files onto this item to attach
       </div>
 
-      <details className="agd-follow">
+      <details className="gap-above-sm">
         <summary className="small-text">
           Or add inline text / notes as a PDF document
           <span className="sr-only">: {item.title}</span>
@@ -72,7 +72,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         <InlineTextDocForm agendaId={agenda.id} itemId={item.id} onUploaded={onAgendaUpdated} />
       </details>
 
-      <details className="agd-follow">
+      <details className="gap-above-sm">
         <summary className="small-text strong">
           Draft Resolution / Ordinance from Template (PDF)
           <span className="sr-only">: {item.title}</span>
@@ -80,7 +80,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         <InlineTemplateDocForm agenda={agenda} item={item} onGenerated={onAgendaUpdated} />
       </details>
 
-      <details className="agd-follow">
+      <details className="gap-above-sm">
         <summary className="small-text strong text-success">
           Adopt Ordinance &amp; Tag in City Code
           <span className="sr-only">: {item.title}</span>
@@ -88,7 +88,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         <AdoptToCodeForm agenda={agenda} item={item} onCodified={onAgendaUpdated} />
       </details>
 
-      <details className="agd-follow">
+      <details className="gap-above-sm">
         <summary className="small-text strong text-link">
           Archive to Public Records &amp; Contracts
           <span className="sr-only">: {item.title}</span>

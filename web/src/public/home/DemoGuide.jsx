@@ -22,9 +22,9 @@ export default function DemoGuide({ me, openAuth }) {
     <div
       role="region"
       aria-label="Interactive Demo Guide"
-      className="cod-demo-guide"
+      className="box-info box-pad cluster-between gap-below"
     >
-      <div className="cod-demo-copy">
+      <div className="field-main">
         <div className="block-title">
           Explore the Full Staff &amp; Resident Experience
         </div>
@@ -32,7 +32,7 @@ export default function DemoGuide({ me, openAuth }) {
           Want to see behind the scenes? Click <strong>Sign In</strong> in the top-right corner to try DocketHall with one click as a <strong>City Clerk</strong>, <strong>Field Inspector</strong>, <strong>Resident</strong>, or <strong>Administrator</strong>—no credentials required.
         </div>
       </div>
-      <div className="cod-demo-actions">
+      <div className="row-fixed">
         {me ? (
           <a className="btn primary" href="/app">Go to Workspace <span aria-hidden="true">&rarr;</span></a>
         ) : (

@@ -77,9 +77,9 @@ export default function AgendaMoreActions({
           id="agenda-more-actions-menu"
           role="region"
           aria-label="More agenda actions"
-          className="agd-menu panel"
+          className="agd-menu panel stack-sm"
         >
-          <div className="agd-menu-heading">
+          <div className="kicker">
             PDFs &amp; Accessibility
           </div>
           <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
@@ -91,7 +91,7 @@ export default function AgendaMoreActions({
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm align-start" />
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm align-start" />
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm align-start" />
-          <label className="btn sm agd-menu-item align-start">
+          <label className="btn sm clickable align-start">
             {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
             <input
               type="file"
@@ -120,7 +120,7 @@ export default function AgendaMoreActions({
               Revert to Assembled Agenda ({agenda.uploaded_packet_name || 'PDF'})
             </button>
           )}
-          <label className="btn sm agd-menu-item align-start">
+          <label className="btn sm clickable align-start">
             {agenda.has_uploaded_minutes ? 'Replace Uploaded Minutes PDF' : 'Upload Existing Minutes PDF'}
             <input
               type="file"
@@ -149,8 +149,8 @@ export default function AgendaMoreActions({
               Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
             </button>
           )}
-          <div className="agd-menu-rule" />
-          <div className="agd-menu-heading">
+          <div className="ruled" />
+          <div className="kicker">
             Reuse &amp; Templates
           </div>
           <button

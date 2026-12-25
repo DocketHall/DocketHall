@@ -317,7 +317,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }) {
       </div>
 
       {transferSource && (
-        <form onSubmit={handleTransfer} className="card svc-highlight">
+        <form onSubmit={handleTransfer} className="card box-info">
           <FormError error={transferError} />
           <h2>
             Transfer Service: {transferSource.service_address || transferSource.account_number} (Meter {transferSource.meter_id || '—'})

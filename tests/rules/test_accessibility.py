@@ -107,7 +107,7 @@ class AccessibilityTests(unittest.TestCase):
             [],
             f"Found outline: none/0 in web/app.css (WCAG 2.4.7 Focus Visible): {stripped_outlines}",
         )
-        self.assertIn(".hero-search:focus-within", css)
+        self.assertIn("input:focus-visible", css)
         self.assertIn("scroll-padding-bottom:", css)
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
 

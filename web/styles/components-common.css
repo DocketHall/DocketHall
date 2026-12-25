@@ -233,16 +233,12 @@ span.editable { display: inline-flex; align-items: center; }
 }
 .drag-handle:hover { background: #f1f5f9; color: #334e68; }
 .drag-handle:active { cursor: grabbing; }
-.item-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .doc-list { list-style: none; margin: .75rem 0; padding: 0; }
 .doc-list li {
   display: flex; justify-content: space-between; align-items: center; gap: .75rem;
   padding: .45rem .6rem; background: #f8fafc; border: 1px solid #e2e8f0;
   border-radius: 6px; margin-bottom: .4rem; font-size: .88rem;
 }
-.toc-list { padding-left: 1.25rem; }
-.toc-list > li { margin-bottom: .75rem; font-weight: 600; }
-.toc-docs { font-weight: 400; margin-top: .3rem; padding-left: 1.25rem; list-style: disc; color: #334e68; }
 dialog {
   border: 1px solid #d9e2ec; border-radius: 10px; padding: 1.5rem;
   width: 100%; max-width: min(360px, calc(100vw - 1.5rem)); box-shadow: 0 10px 30px rgba(0,0,0,.15);

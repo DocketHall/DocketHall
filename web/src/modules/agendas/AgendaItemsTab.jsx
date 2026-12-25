@@ -67,7 +67,7 @@ export default function AgendaItemsTab({
 
       <AddItemCard agenda={agenda} onAgendaUpdated={onAgendaUpdated} onOpenImportDialog={onOpenImportDialog} />
 
-      <div className="between agd-group">
+      <div className="between gap-below">
         <span className="muted small-text">
           Collapse sections or items to focus while organizing. Revision status saves as soon as you choose it.
         </span>

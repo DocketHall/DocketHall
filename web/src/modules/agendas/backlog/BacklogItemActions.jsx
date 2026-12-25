@@ -29,7 +29,7 @@ export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAge
   return (
     <div className="actions">
       <SelectThenApply
-        className="btn sm agd-fit"
+        className="btn sm fit-width"
         label={`Assign ${it.title} to agenda`}
         action="Add"
         data-focus-group="backlog-assign"

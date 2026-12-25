@@ -68,7 +68,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
   return (
     <section id="section-finalized-agendas">
       <div className="between wraps-head">
-        <h1 className="agd-flush">Finalized Agendas</h1>
+        <h1 className="flush">Finalized Agendas</h1>
         {onNavigate && (
           <button type="button" className="btn sm primary" onClick={() => onNavigate('#council')}>
             Propose Agenda Item &rarr;

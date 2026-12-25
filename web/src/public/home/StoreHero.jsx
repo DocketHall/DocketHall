@@ -27,7 +27,7 @@ const BUTTONS = [
 
 export default function StoreHero({ branding, canEditHomeText, onEditText, selectTab, visibleTabs }) {
   return (
-    <div className="store-hero">
+    <div className="card flush-bottom">
       <div className="between label-line">
         <h1 className="flush">
           {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
@@ -43,11 +43,11 @@ export default function StoreHero({ branding, canEditHomeText, onEditText, selec
         )}
       </div>
       {branding.home_intro_body ? (
-        <div className="cod-intro">
+        <div className="column-narrow gap-below">
           <RichTextContent text={branding.home_intro_body} />
         </div>
       ) : (
-        <p className="muted cod-intro lead-text">
+        <p className="muted column-narrow lead-text">
           Find city services, meeting agendas, City Code, permits, and online payments in one place — no account required for public information.
         </p>
       )}

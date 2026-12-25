@@ -33,7 +33,7 @@ function FoiaRequestForm({ foia }) {
 
   return (
     <form className="form-stack" onSubmit={submitFoia}>
-      <h2>Request a Public Record (FOIA / Data Practices)</h2>
+      <h2 className="panel-title">Request a Public Record (FOIA / Data Practices)</h2>
       <fieldset className="form-section">
         <legend>What you are asking for</legend>
         <Field label="Records Subject" required hint="A few words, such as “2025 road paving contracts”.">
@@ -90,8 +90,8 @@ function FoiaStatusLookup({ foia, me }) {
   const ready = foiaLookupRes?.fulfillment_filename && (foiaLookupRes.status === 'ready' || foiaLookupRes.status === 'fulfilled');
 
   return (
-    <form className="form-stack form-section" onSubmit={lookUpFoia} noValidate>
-      <h2>Check on a request</h2>
+    <form className="form-stack divided" onSubmit={lookUpFoia} noValidate>
+      <h2 className="panel-title">Check on a request</h2>
       <Field label="Track public records request number" hint="The number you were given, such as PRR-2026-0001-1A2B3C4D5E6F.">
         <input id="foia-track" name="request_number" autoComplete="off" spellCheck={false} maxLength={64} value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} />
       </Field>
@@ -122,7 +122,7 @@ function FoiaStatusLookup({ foia, me }) {
 
 export default function FoiaPanel({ foia, me = null }) {
   return (
-    <div className="foia-panel">
+    <div className="surface box-pad stack-lg gap-below">
       <FoiaRequestForm foia={foia} />
       <FoiaStatusLookup foia={foia} me={me} />
     </div>

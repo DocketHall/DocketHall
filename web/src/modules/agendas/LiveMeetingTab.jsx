@@ -228,7 +228,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       </datalist>
 
       {/* Top Clerk Controls + Item Stepper */}
-      <div className="card agd-live-card">
+      <div className="card">
         <div className="between">
           <div className="cluster-center">
             <BusyButton type="button" className="btn sm" unavailable={idx <= 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
@@ -237,7 +237,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             <label className="cluster-center">Jump to agenda item <select
               value={idx}
               onChange={(e) => setIdx(Number(e.target.value))}
-              className="agd-fit agd-picker"
+              className="fit-width excerpt"
             >
               {items.map((it, i) => (
                 <option key={it.id} value={i}>
@@ -283,10 +283,10 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
         )}
       </div>
 
-      <div className="agd-live-grid">
+      <div className="row align-top gap-below">
         {/* Left: Current Agenda Item + Speaker Timer */}
-        <div className="stack-lg">
-          <div className="card agd-live-card">
+        <div className="stack-lg field-lg">
+          <div className="card flush-bottom">
             {!item ? (
               <EmptyState>No agenda items yet. Add items in Edit Items &amp; Documents.</EmptyState>
             ) : (
@@ -295,19 +295,19 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   <span className="badge neutral">{item.section || 'Agenda Item'}</span>
                   <span className="muted small-text">Item {idx + 1} of {items.length}</span>
                 </div>
-                <h2 className="agd-lead">{item.position}. {item.title}</h2>
-                {item.presenter && <p className="agd-lead"><strong>Presenter:</strong> {item.presenter}</p>}
+                <h2 className="flush-top gap-below-sm">{item.position}. {item.title}</h2>
+                {item.presenter && <p className="flush-top gap-below-sm"><strong>Presenter:</strong> {item.presenter}</p>}
                 {item.recommended_motion && (
-                  <p className="agd-lead surface box-pad">
+                  <p className="flush-top gap-below-sm surface box-pad">
                     <strong>Recommended Motion:</strong> {item.recommended_motion}
                   </p>
                 )}
-                {item.fiscal_impact && <p className="agd-lead"><strong>Fiscal Impact:</strong> {item.fiscal_impact}</p>}
-                {item.description && <p className="muted agd-follow keep-lines">{item.description}</p>}
+                {item.fiscal_impact && <p className="flush-top gap-below-sm"><strong>Fiscal Impact:</strong> {item.fiscal_impact}</p>}
+                {item.description && <p className="muted gap-above-sm flush-bottom keep-lines">{item.description}</p>}
                 {(item.documents || []).length > 0 && (
                   <div className="divided">
                     <strong className="small-text">Attachments ({item.documents.length}):</strong>
-                    <ul className="agd-list">
+                    <ul className="indented-list small-text">
                       {item.documents.map((d) => (
                         <li key={d.id}>{d.title} <span className="muted">[{d.doc_type}]</span></li>
                       ))}
@@ -319,9 +319,9 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
           </div>
 
           {/* Public Comment Speaker Timer */}
-          <div className="card agd-live-card">
+          <div className="card flush-bottom">
             <div className="between wraps-row">
-              <h3 className="agd-flush">Public Comment Speaker Timer</h3>
+              <h3 className="flush">Public Comment Speaker Timer</h3>
               <div className="inline-group">
                 {[120, 180, 300].map((s) => (
                   <button
@@ -336,7 +336,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 ))}
               </div>
             </div>
-            <div className="row agd-center-row">
+            <div className="row inline-row">
               <div
                 style={{
                   fontSize: '2rem',
@@ -402,9 +402,9 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
         {/* Right: Live Motion, Second & Roll-Call Vote */}
         {item && (
-          <div className="card agd-live-card" data-no-unsaved>
-            <h3 className="agd-top-heading">Live Motion &amp; Roll-Call Vote</h3>
-            <div className="row agd-group">
+          <div className="card flush-bottom field-lg" data-no-unsaved>
+            <h3 className="flush-top">Live Motion &amp; Roll-Call Vote</h3>
+            <div className="row gap-below">
               <div className="field field-sm">
                 <label htmlFor="livemeetingtab-action-outcome">Action / Outcome</label>
                 <input id="livemeetingtab-action-outcome" name="minutes_action" list="live-action-datalist" placeholder="e.g. Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
@@ -414,7 +414,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 <input id="livemeetingtab-vote-tally" name="minutes_vote" placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
               </div>
             </div>
-            <div className="row agd-group">
+            <div className="row gap-below">
               <div className="field field-sm">
                 <label htmlFor="livemeetingtab-motion-by">Motion By</label>
                 <input id="livemeetingtab-motion-by" name="minutes_motion_by"
@@ -440,11 +440,11 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
             {rosterErr && <LoadError message={`Council roster: ${rosterErr}`} onRetry={loadRoster} />}
             {rollCall.length > 0 && (
-              <div className="agd-group">
-                <div className="strong small-text agd-line">Roll-Call Vote</div>
+              <div className="gap-below">
+                <div className="strong small-text">Roll-Call Vote</div>
                 <div className="stack-sm">
                   {rollCall.map((rc) => (
-                    <div key={rc.member} className="between agd-line-item">
+                    <div key={rc.member} className="between box-pad-sm panel">
                       <strong className="small-text">{rc.member}</strong>
                       <div className="inline-group">
                         {['aye', 'nay', 'abstain', 'absent'].map((vk) => (
@@ -453,10 +453,10 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                             type="button"
                             aria-pressed={rc.vote === vk}
                             aria-label={`${rc.member}: vote ${vk}`}
-                            className={`btn sm${rc.vote === vk ? ' primary' : ''} agd-vote-btn agd-tiny-btn`}
+                            className={`btn sm${rc.vote === vk ? ' primary' : ''}`}
                             onClick={() => setValues(voteChange(values, rollCall, rc.member, vk))}
                           >
-                            {vk}
+                            {vk[0].toUpperCase() + vk.slice(1)}
                           </button>
                         ))}
                       </div>
@@ -466,7 +466,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               </div>
             )}
 
-            <div className="field agd-group">
+            <div className="field gap-below">
               <label htmlFor="livemeetingtab-item-discussion-minutes-note">Item Discussion / Minutes Notes</label>
               <textarea id="livemeetingtab-item-discussion-minutes-note" name="minutes_notes" rows={2} value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} placeholder="Notes for this item…" />
             </div>

@@ -23,7 +23,7 @@ export default function BacklogFilterBar({ filters, bodies }) {
     folderOptions,
   } = filters;
   return (
-    <div className="row agd-block">
+    <div className="row gap-below">
       <div className="field field-md">
         <label htmlFor="backlog-search">Search</label>
         <input id="backlog-search" type="search" placeholder="Filter todos &amp; backlog…" value={search} onChange={(e) => setSearch(e.target.value)} />

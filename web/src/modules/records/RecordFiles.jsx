@@ -70,7 +70,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
           {selected.files.map((f) => (
             <li
               key={f.id}
-              className="svc-file-row"
+              className="between panel box-pad-sm"
             >
               <div className="shrinkable wrap-anywhere">
                 <a

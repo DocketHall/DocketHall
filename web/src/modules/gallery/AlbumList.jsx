@@ -34,7 +34,7 @@ export default function AlbumList({ selection, editor, loading, albumsError, loa
       ) : albums.length === 0 ? (
         <EmptyState>No photo albums yet. Create one above to start uploading pictures.</EmptyState>
       ) : (
-        <div className="svc-album-grid">
+        <div className="card-grid">
           {albums.map((alb) => (
             <AlbumCard
               key={alb.id}

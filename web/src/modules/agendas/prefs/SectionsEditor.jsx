@@ -23,13 +23,13 @@ export default function SectionsEditor({ prefs }) {
   const { sections, setSections, newSection, setNewSection } = prefs;
   return (
     <>
-      <h2 className="agd-settings-heading">Agenda Sections</h2>
-      <p className="muted agd-lead">
+      <h2 className="panel-title">Agenda Sections</h2>
+      <p className="muted flush-top gap-below-sm">
         Suggested section headings when adding or editing agenda items (e.g. Consent, Old Business, New Business).
       </p>
-      <div className="cluster agd-group">
+      <div className="cluster gap-below">
         {sections.map((s, idx) => (
-          <span key={s} className="badge neutral agd-chip">
+          <span key={s} className="badge neutral icon-label">
             {s}
             <button
               type="button"
@@ -43,7 +43,7 @@ export default function SectionsEditor({ prefs }) {
           </span>
         ))}
       </div>
-      <div className="row agd-block">
+      <div className="row gap-below">
         <div className="field field-lg">
           <label className="labelled-field">
             <span>Add section</span>

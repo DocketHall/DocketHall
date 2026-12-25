@@ -30,7 +30,7 @@ export default function AddBacklogCard({ form, bodies }) {
     <div className="card">
       <h2>Add Todo or Backlog Item</h2>
       <form onSubmit={handleCreate}>
-        <div className="row agd-group">
+        <div className="row gap-below">
           <div className="field field-main">
             <label htmlFor="backlog-title">Title (required)</label>
             <input id="backlog-title" required placeholder="e.g. Review Water Rates Ordinance" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -51,7 +51,7 @@ export default function AddBacklogCard({ form, bodies }) {
             <input id="backlog-target-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
           </div>
         </div>
-        <div className="row agd-group">
+        <div className="row gap-below">
           <div className="field field-md">
             <label htmlFor="backlog-recurrence">Recurrence</label>
             <select id="backlog-recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
@@ -84,7 +84,7 @@ export default function AddBacklogCard({ form, bodies }) {
             <input id="backlog-folder" list="backlog-folders-datalist" placeholder="e.g. Capital Projects" value={folder} onChange={(e) => setFolder(e.target.value)} />
           </div>
         </div>
-        <div className="row agd-group">
+        <div className="row gap-below">
           <div className="field field-md">
             <label htmlFor="backlog-motion">Recommended Motion</label>
             <input id="backlog-motion" placeholder="e.g. Move to approve..." value={motion} onChange={(e) => setMotion(e.target.value)} />
@@ -94,7 +94,7 @@ export default function AddBacklogCard({ form, bodies }) {
             <input id="backlog-fiscal" placeholder="e.g. $12,000 Water Fund" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
           </div>
         </div>
-        <div className="field agd-group">
+        <div className="field gap-below">
           <label htmlFor="backlog-desc">Description / Notes</label>
           <textarea id="backlog-desc" rows={2} placeholder="Details, follow-up notes, or context..." value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>

@@ -229,14 +229,14 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           {photos.length === 0 ? (
             <EmptyState>No published photos in this album yet.</EmptyState>
           ) : (
-            <div className="svc-photo-grid">
+            <div className="card-grid">
               {photos.map((p, idx) => (
                 <div key={p.id} className="item-card stack-sm">
                   <button
                     type="button"
                     onClick={() => setSlideIdx(idx)}
                     aria-label={`Open slideshow for ${p.title}`}
-                    className="svc-photo-button"
+                    className="icon-button"
                   >
                     <img
                       src={p.image_url}
@@ -284,9 +284,9 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       ) : albums.length === 0 ? (
         <div className="card"><EmptyState>No public photo albums available yet.</EmptyState></div>
       ) : (
-        <div className="svc-album-grid">
+        <div className="card-grid">
           {albums.map((alb) => (
-            <div key={alb.id} className="card stack-md">
+            <div key={alb.id} className="card stack-md flush">
               {alb.cover_image_url ? (
                 <img
                   src={alb.cover_image_url}
@@ -295,7 +295,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 />
               ) : (
                 <div
-                  className="tone-neutral svc-photo svc-photo-empty small-text"
+                  className="tone-neutral box-pad small-text svc-photo"
                 >
                   No Cover Photo
                 </div>
@@ -307,7 +307,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
               {alb.description && <p className="muted small-text flush">{alb.description}</p>}
               <button
                 type="button"
-                className="btn sm primary svc-tile-action"
+                className="btn sm primary card-actions"
                 aria-label={`Open Album: ${alb.title}`}
                 onClick={() => openAlbum(alb.slug || String(alb.id))}
               >
@@ -324,7 +324,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           ariaLabel={`Slideshow: ${activePhoto.title}`}
           onClose={() => setSlideIdx(null)}
         >
-          <div className="modal-card svc-lightbox">
+          <div className="modal-card lg">
             {/* Inside the dialog, and mounted before the first change. */}
             <div className="sr-only" role="status" data-testid="slide-status">{slideSpoken}</div>
             <div className="between gap-below-sm">
@@ -335,7 +335,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 Close (Esc)
               </button>
             </div>
-            <div className="svc-stage">
+            <div className="gap-below-sm">
               <img
                 src={activePhoto.image_url}
                 alt={activePhoto.alt_text}

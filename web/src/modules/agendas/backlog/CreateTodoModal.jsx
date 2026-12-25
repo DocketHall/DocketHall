@@ -87,7 +87,7 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
         <h2 id="create-todo-dialog-title">Create Todo from Item</h2>
         <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
-      <p className="muted agd-intro">
+      <p className="muted flush-top">
         Create a tracked follow-up todo linked to this agenda item.
       </p>
       <form onSubmit={handleSubmit}>
@@ -95,7 +95,7 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
           <label htmlFor="backlogpage-todo-title">Todo Title (required)</label>
           <input id="backlogpage-todo-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="row agd-group">
+        <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor="backlogpage-assigned-to-optional">Assigned To (optional)</label>
             <input id="backlogpage-assigned-to-optional" placeholder="e.g. City Clerk" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
@@ -108,7 +108,7 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
             </select>
           </div>
         </div>
-        <div className="row agd-group">
+        <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor="backlogpage-due-pop-up-date">Due / Pop-Up Date</label>
             <input id="backlogpage-due-pop-up-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />

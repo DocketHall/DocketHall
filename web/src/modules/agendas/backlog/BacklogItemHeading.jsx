@@ -35,7 +35,7 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
           }}
         />
       </h2>
-      <div className="cluster-center agd-subline">
+      <div className="cluster-center gap-above-sm">
         <span className={`badge ${isDone ? 'active' : (isDue ? 'disabled' : 'draft')}`}>
           {isDone ? 'Done' : (isDue ? 'Due' : 'Open')}
         </span>

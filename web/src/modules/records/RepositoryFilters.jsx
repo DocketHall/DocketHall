@@ -47,7 +47,7 @@ export default function RepositoryFilters({ filters }) {
         className="card cluster-tight"
       >
         <input
-          className="input svc-search"
+          className="input field-md"
           aria-label="Search records"
           placeholder="Search title, doc #, counterparty, tags..."
           value={q}
