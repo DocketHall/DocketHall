@@ -69,7 +69,7 @@ def test_a_contractor_spreadsheet_records_the_insurance_date_and_a_blank_keeps_i
     header = "license_number,business_name,insurance_expires_at"
     _import_contractors(admin_client, header, "L-1,Oakridge Builders,2099-12-31", "L-2,Pat Homes,")
     assert [_insured_until("L-1"), _insured_until("L-2")] == ["2099-12-31", None]
-    listed = ok(admin_client.get("/api/permits/contractors"))["contractors"]
+    listed = ok(admin_client.get("/api/permits/contractors"))
     assert {c["license_number"]: c["compliant"] for c in listed} == {"L-1": True, "L-2": False}
     # Neither a blank cell nor a file without the column erases the stored date.
     _import_contractors(admin_client, header, "L-1,Oakridge Builders,")
