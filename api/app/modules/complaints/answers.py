@@ -129,5 +129,7 @@ class WorkOrderStatusOut(PublicAnswer):
     priority: str | None
     status: str | None
     assigned_crew: str | None
+    # Staff's answer. Their edit screen says that whoever reported the problem sees it.
+    completion_notes: str | None
     completed_at: str
     created_at: str

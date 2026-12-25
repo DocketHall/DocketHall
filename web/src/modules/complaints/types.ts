@@ -179,8 +179,8 @@ export interface ServiceRequestStatus {
   assigned_crew: string;
   completed_at: string;
   created_at: string;
-  /** The server does not send this: the response model drops it. The status screen still asks for it. */
-  completion_notes?: string;
+  /** Staff's answer, "" until they write one. */
+  completion_notes: string;
 }
 
 /** An asset (asset_inventory.py). Dates that are not set are "". */
