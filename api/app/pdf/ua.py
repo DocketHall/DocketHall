@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import html
+import io
 import logging
 import re
 from collections.abc import Iterable, Sequence
@@ -57,30 +58,37 @@ def is_placeholder_alt(text: str | None) -> bool:
 NO_DESCRIPTION_ALT = "Image without a description"
 
 
+def _qr_png(text: str) -> bytes:
+    """A picture, not a drawing: Chrome's PDF reader announces a picture's description and passes over a drawing."""
+    # Imported here: slow to load.
+    from PIL import Image
+    from reportlab.graphics.barcode.qrencoder import QRCode, QRErrorCorrectLevel
+
+    code = QRCode(None, QRErrorCorrectLevel.L)
+    code.addData(text)
+    code.make()
+    modules, quiet = code.getModuleCount(), 4
+    side = modules + 2 * quiet
+    picture = Image.new("1", (side, side), 1)
+    for row in range(modules):
+        for column in range(modules):
+            if code.isDark(row, column):
+                picture.putpixel((column + quiet, row + quiet), 0)
+    out = io.BytesIO()
+    picture.resize((side * 8, side * 8), Image.Resampling.NEAREST).save(out, "PNG")
+    return out.getvalue()
+
+
 def qr_img_html(verify_url: str, alt: str, *, size_pt: int = 64) -> str:
     """A QR code as an <img> with real alt text (WeasyPrint ignores labels on inline SVG). Empty on failure."""
     try:
-        # Imported here: slow to load.
-        from reportlab.graphics import renderSVG
-        from reportlab.graphics.barcode import qr
-        from reportlab.graphics.shapes import Drawing
-
-        widget = qr.QrCodeWidget(verify_url)
-        x0, y0, x1, y1 = widget.getBounds()
-        drawing = Drawing(
-            size_pt, size_pt, transform=[size_pt / max(1.0, x1 - x0), 0, 0, size_pt / max(1.0, y1 - y0), 0, 0]
-        )
-        drawing.add(widget)
-        svg = renderSVG.drawToString(drawing)
-        if isinstance(svg, str):
-            svg = svg.encode("utf-8")
-        data = base64.b64encode(svg).decode("ascii")
+        data = base64.b64encode(_qr_png(verify_url)).decode("ascii")
     except Exception:
         logger.warning("Unable to draw verification QR code", exc_info=True)
         return ""
     return (
-        f'<img src="data:image/svg+xml;base64,{data}" alt="{esc(alt)}" '
-        f'style="width:{size_pt}pt;height:{size_pt}pt;flex-shrink:0;" />'
+        f'<img src="data:image/png;base64,{data}" alt="{esc(alt)}" '
+        f'style="width:{size_pt}pt;height:{size_pt}pt;flex-shrink:0;image-rendering:pixelated;" />'
     )
 
 

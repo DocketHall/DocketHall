@@ -31,6 +31,7 @@ from ...db import pool
 from ...pdf.ua import blank, data_table_html, esc, render_pdf_ua
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_to_account, row_to_settings
 from ...rows import Conn
+from ...pdf.file_names import named_for_title
 
 
 router = APIRouter()
@@ -224,7 +225,7 @@ def export_tax_certification_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="delinquent_utility_tax_roll_{yr}.pdf"',
+            "Content-Disposition": named_for_title(pdf_bytes, f"delinquent_utility_tax_roll_{yr}"),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

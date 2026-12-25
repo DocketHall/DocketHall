@@ -60,6 +60,7 @@ from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import blank, esc, kv_table_html, qr_img_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
 from ... import rate_limit, tenancy
+from ...pdf.file_names import named_for_title
 
 router = APIRouter()
 
@@ -380,10 +381,9 @@ def get_compliance_certificate_pdf(
         check_url = verify_url(conn, "recurring_compliance_programs", prog_id, tenancy.resolve_tenant_base_url())
     pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row, city_today()), letterhead, check_url, other_format)
     return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
+        content=pdf_bytes, media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="compliance-{prog_id}.pdf"',
+            "Content-Disposition": named_for_title(pdf_bytes, f"compliance-{prog_id}"),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

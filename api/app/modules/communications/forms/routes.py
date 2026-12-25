@@ -28,6 +28,7 @@ from .answers import FormReceiptOut, PublicFormOut
 from ....registry import require_public_card_enabled
 from . import answering, definitions, submissions
 from .models import FormIn, FormPatch, FormSubmitIn, SubmissionPatch
+from ....pdf.file_names import named_for_title
 
 router = APIRouter(prefix="/api/forms", tags=["forms"])
 
@@ -125,4 +126,4 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
         str(sub_id),
         f"Exported submission #{sub_id} PDF for '{title}'",
     )
-    return _download(content, "application/pdf", f'inline; filename="submission-{sub_id}.pdf"')
+    return _download(content, "application/pdf", named_for_title(content, f"submission-{sub_id}"))

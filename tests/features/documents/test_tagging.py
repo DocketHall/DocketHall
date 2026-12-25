@@ -204,6 +204,21 @@ class TaggingTests(unittest.TestCase):
                 self.assertTrue(alts[0].startswith("QR code: verify "), alts[0])
                 self.assertIn("https://city.example.gov/", alts[0])
 
+    def test_a_table_of_contents_is_tagged_as_one_and_other_lists_are_not(self):
+        # macOS Preview shows no links at all when a link sits in a plain list
+        for name in ("agenda_packet.pdf", "code_book.pdf"):
+            with self.subTest(name):
+                roles = [role for role, _ in _nodes(self.pdf(name))]
+                self.assertIn("TOC", roles)
+                self.assertEqual(roles.count("TOCI"), roles.count("Reference"))  # every entry is a link
+        self.assertNotIn("TOC", [role for role, _ in _nodes(self.pdf("attachment_docx.pdf"))])
+
+    def test_a_qr_code_is_a_picture(self):
+        # Chrome's PDF reader passes over a code that is drawn with lines
+        page = PdfReader(io.BytesIO(self.pdf("compliance_certificate.pdf"))).pages[0]
+        kinds = [x.get_object()["/Subtype"] for x in page["/Resources"]["/XObject"].values()]
+        self.assertEqual(kinds, ["/Image"])
+
     def test_code_book_contents_are_linked_nested_lists_with_heading_depth(self):
         pdf = self.pdf("code_book.pdf")
         roles = [role for role, _ in _nodes(pdf)]

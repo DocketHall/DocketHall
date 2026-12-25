@@ -28,6 +28,7 @@ from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from . import reinspections, violation_notices
 from .casework import edit_complaint
 from .models import ComplaintPatchIn, ReinspectionIn
+from ...pdf.file_names import named_for_title
 
 router = APIRouter()
 
@@ -84,7 +85,7 @@ def get_nov_pdf(
         content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{safe_number}-nov.pdf"',
+            "Content-Disposition": named_for_title(pdf, f"{safe_number}-nov"),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

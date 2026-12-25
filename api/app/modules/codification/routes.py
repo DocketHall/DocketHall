@@ -42,6 +42,7 @@ from .published import ancestors_published
 from .schema import _SAFE_FILENAME_RE
 from .services import add_chapter, add_section, edit_section
 from .tree import load_tree
+from ...pdf.file_names import named_for_title
 
 logger = logging.getLogger(__name__)
 
@@ -63,11 +64,12 @@ def get_public_code(q: str = Query("", max_length=120)):
 @router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))])
 def get_full_code_pdf(download: bool = False):
     """Compile all published City Code chapters and hierarchical sections into a single PDF."""
+    pdf = code_pdfs.full_code_pdf()
     return Response(
-        content=code_pdfs.full_code_pdf(),
+        content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'{"attachment" if download else "inline"}; filename="Municipal_City_Code.pdf"',
+            "Content-Disposition": named_for_title(pdf, "Municipal_City_Code", "attachment" if download else "inline"),
             "X-Content-Type-Options": "nosniff",
         },
     )
@@ -87,7 +89,10 @@ def get_section_pdf(section_id: int, request: Request):
         made = code_pdfs.section_pdf(section)
     name = _SAFE_FILENAME_RE.sub("_", str(section.row["section_number"] or "section")).strip("._") or "section"
     headers = {
-        "Content-Disposition": f'{disposition}; filename="Section-{name}.pdf"',
+        # An uploaded PDF keeps the section's number: its own title is whatever its author left in it.
+        "Content-Disposition": (
+            f'{disposition}; filename="Section-{name}.pdf"' if uploaded else named_for_title(made, f"Section-{name}", disposition)
+        ),
         "X-Content-Type-Options": "nosniff",
         **({} if section.is_public else {"Cache-Control": "private, no-store"}),
     }

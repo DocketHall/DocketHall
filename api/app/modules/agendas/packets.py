@@ -38,6 +38,7 @@ from ...render_limits import RenderGate, render_gate
 from ...tenancy import get_current_tenant_slug, tenant_object_key
 from ... import storage
 from .agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
+from .agenda_pdf.packet_and_minutes import meeting_title
 from .agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION, resolve_minutes_base_url
 from .helpers import (
     is_council_finalized,
@@ -48,6 +49,7 @@ from .helpers import (
 )
 from .schema import _SAFE_NAME_RE
 from . import item_documents, member_names, packet_queue, pdf_sizes
+from ...pdf.file_names import named_for
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -323,7 +325,7 @@ def _build_packet_response(
     suffix = "_agenda_only" if summary else "_packet"
     disp = "attachment" if download else "inline"
     headers = {
-        "Content-Disposition": f'{disp}; filename="{safe_title}{suffix}.pdf"',
+        "Content-Disposition": named_for(meeting_title(agenda, "Summary" if summary else "Packet"), f"{safe_title}{suffix}", disp),
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=60, stale-while-revalidate=300" if public_cache else "private, no-store",
     }
@@ -357,7 +359,7 @@ def _build_minutes_response(
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     disp = "attachment" if download else "inline"
     headers = {
-        "Content-Disposition": f'{disp}; filename="{safe_title}_minutes.pdf"',
+        "Content-Disposition": named_for(meeting_title(agenda, "Minutes" if agenda.get("minutes_status") == "approved" else "Draft Minutes", "Meeting"), f"{safe_title}_minutes", disp),
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=60, stale-while-revalidate=300" if public_cache else "private, no-store",
     }
