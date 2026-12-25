@@ -1,0 +1,54 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { formatDate } from '../../../core/api.js';
+import { ComplaintStatusBadge } from '../constants.jsx';
+import type { Complaint } from '../types.js';
+
+export default function ComplaintCard({ c, isSel, onOpen }: { c: Complaint; isSel: boolean; onOpen: (complaint: Complaint) => void }) {
+  return (
+    <article className={`${isSel ? 'box-info' : 'panel'} box-pad stack-md justify-between shrinkable`}>
+      <div>
+        <div className="cluster-between gap-below-sm">
+          <button
+            type="button"
+            data-focus-key={`complaint-${c.id}`}
+            className="link-btn small-strong"
+            aria-pressed={isSel}
+            onClick={() => onOpen(c)}
+          >
+            {c.complaint_number}
+          </button>
+          <ComplaintStatusBadge status={c.status} />
+        </div>
+        <div className="card-subject wrap-anywhere">
+          {c.subject_property_address || c.subject_person_name || '—'}
+        </div>
+        <div className="muted cluster small-text">
+          <span>Received {formatDate(c.created_at)}</span>
+          {c.ordinance_section && <span>· {c.ordinance_section}</span>}
+        </div>
+      </div>
+      <div className="divided small-text wrap-anywhere">
+        {c.final_resolution
+          ? `${c.final_resolution.slice(0, 90)}${c.final_resolution.length > 90 ? '…' : ''}`
+          : <span className="muted">Pending resolution</span>}
+      </div>
+    </article>
+  );
+}

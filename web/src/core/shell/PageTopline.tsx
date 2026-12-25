@@ -1,0 +1,66 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import type { Navigate } from '../componentTypes.js';
+import type { UserPayload } from '../types.js';
+import type { ActiveNavMeta } from '../componentTypes.js';
+import Breadcrumb from '../Breadcrumb.jsx';
+import GettingStartedCard from '../GettingStartedCard.jsx';
+
+interface PageToplineProps {
+  activeNavMeta?: ActiveNavMeta | null;
+  activeSection: string;
+  navigate: Navigate;
+  me?: UserPayload | null;
+  cityTitle?: string;
+  hash: string;
+}
+
+export default function PageTopline({ activeNavMeta, activeSection, navigate, me, cityTitle, hash }: PageToplineProps) {
+  return (
+    <div className="page-topline">
+      <Breadcrumb
+        items={[
+          { label: activeNavMeta?.groupLabel || 'Workspace', text: true },
+          ...(activeNavMeta?.recordId
+            ? [
+                { label: activeNavMeta.itemLabel, onClick: () => navigate(activeNavMeta.section!) }, // a record page has its section
+                { label: `#${activeNavMeta.recordId}` },
+              ]
+            : [{ label: activeNavMeta?.itemLabel || '' }]),
+        ].filter((it) => it.label)}
+      />
+      {!activeNavMeta?.recordId && (
+        <GettingStartedCard section={activeSection} onNavigate={navigate} userRole={me?.role} setupDone={Boolean(cityTitle)} />
+      )}
+      {activeSection !== 'help' && (
+        // A new tab, so that a half-filled form stays as it is.
+        <a
+          className="btn sm"
+          href={`/app/help?screen=${encodeURIComponent(hash.split('?')[0] || activeSection)}`}
+          target="_blank"
+          rel="noreferrer"
+          title="Help for this screen"
+        >
+          <span aria-hidden="true">?</span>
+          <span className="sr-only">Help for this screen (opens in new tab)</span>
+        </a>
+      )}
+    </div>
+  );
+}

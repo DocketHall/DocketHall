@@ -22,6 +22,7 @@ import logging
 import re
 from collections.abc import Iterable, Sequence
 
+from .lists import has_typed_list, typed_html
 from .typesetting import typeset
 
 logger = logging.getLogger(__name__)
@@ -83,11 +84,30 @@ def qr_img_html(verify_url: str, alt: str, *, size_pt: int = 64) -> str:
     )
 
 
+# A run of letters with nowhere to break, such as an email address, that could push a table off the page.
+_LONG_WORD_RE = re.compile(r"[^\s<>-]{21,}")  # "<" and ">" are only the tags that esc_lines adds
+
+
+def _cell_text(text: str) -> str:
+    """``esc_lines``, letting a very long word break. Only the word: on a whole long cell that is very slow."""
+    return _LONG_WORD_RE.sub(lambda word: f'<span class="long">{word[0]}</span>', esc_lines(text))
+
+
+def _td(value: object, tag: str = "td", attrs: str = "") -> str:
+    """One cell. A short value such as a date or an amount stays on one line."""
+    text = str(value if value is not None else "")
+    words = text.split()
+    if len(words) == 1 and len(words[0]) <= 16:
+        attrs += ' class="whole"'
+    content = typed_html(text) if "\n" in text.strip() and has_typed_list(text) else _cell_text(text)
+    return f"<{tag}{attrs}>{content}</{tag}>"
+
+
 def kv_table_html(rows: Iterable[tuple[str, object]], *, caption: str = "") -> str:
     """Render an accessible key/value table with scope='row' headers."""
     cap = f"<caption>{esc(caption)}</caption>" if caption else ""
     body = "".join(
-        f'<tr><th scope="row">{esc(k)}</th><td>{esc_lines(v)}</td></tr>'
+        f'<tr><th scope="row">{esc(k)}</th>{_td(v)}</tr>'
         for k, v in rows
     )
     return f'<table class="kv-table">{cap}<tbody>{body}</tbody></table>'
@@ -107,11 +127,10 @@ def data_table_html(
 ) -> str:
     """Render an accessible data table. Each column has a header, and the cell at ``row_header`` names its row."""
     cap = f"<caption>{esc(caption)}</caption>" if caption else ""
-    head = "".join(f'<th scope="col">{esc(h)}</th>' for h in headers)
+    head = "".join(_td(h, "th", ' scope="col"') for h in headers)
     body = "".join(
         "<tr>" + "".join(
-            f'<th scope="row">{esc_lines(cell)}</th>' if at == row_header else f"<td>{esc_lines(cell)}</td>"
-            for at, cell in enumerate(row)
+            _td(cell, "th", ' scope="row"') if at == row_header else _td(cell) for at, cell in enumerate(row)
         ) + "</tr>"
         for row in rows
     )
@@ -154,6 +173,7 @@ def render_pdf_ua(
       line-height: 1.4;
       color: #0f172a;
       margin: 0;
+      overflow-wrap: break-word;
     }}
     h1 {{ font-size: 16pt; line-height: 1.25; margin: 0 0 6pt; color: #0f172a; }}
     h2 {{ font-size: 12pt; line-height: 1.3; margin: 12pt 0 4pt; color: #1e3a8a; border-bottom: 1px solid #cbd5e1; padding-bottom: 2pt; }}
@@ -174,6 +194,8 @@ def render_pdf_ua(
     th, td {{ border: 0.5pt solid #cbd5e1; padding: 4pt 6pt; text-align: left; vertical-align: top; font-size: 8.5pt; word-wrap: break-word; }}
     thead th {{ background: #1e3a8a; color: #ffffff; font-weight: bold; }}
     tr {{ break-inside: avoid; }}
+    .whole {{ white-space: nowrap; }}
+    .long {{ overflow-wrap: anywhere; }}
     .kv-table th {{ width: 28%; background: #f1f5f9; color: #0f172a; font-weight: bold; }}
     .data-table tbody th {{ font-weight: normal; }}
     .data-table tbody tr:nth-child(even) > * {{ background: #f8fafc; }}

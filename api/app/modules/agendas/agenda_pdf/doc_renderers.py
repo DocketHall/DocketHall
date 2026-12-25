@@ -28,6 +28,7 @@ from openpyxl import load_workbook
 from PIL import Image as PILImage
 
 from ....pdf.check_worker import slide_parts
+from ....pdf.lists import typed_html
 from ....pdf.typesetting import typeset
 from ..office_files import MAX_PART_BYTES, check_unpacked_size
 from .office_html import Budget, docx_html
@@ -52,6 +53,7 @@ _MAX_IMAGE_CHARS = 30_000_000  # pictures copied out of one Word or PowerPoint f
 _SHORTENED_NOTE = "(Shortened here. Open the original attachment to read all of it.)"
 _LONG_DESCRIPTION_CHARS = 150
 _COLS_PER_TABLE = 8
+_CUT = " [cut]"
 
 
 def _read_zip_xml(zf: zipfile.ZipFile, name: str) -> bytes:
@@ -98,7 +100,8 @@ def text_blocks(data: bytes) -> list[str]:
 
 
 def _row_cells(row: Iterable) -> list[str]:
-    return [str(c if c is not None else "")[:_MAX_CELL_CHARS] for c in islice(row, _MAX_TABLE_COLS)]
+    cells = (str(c if c is not None else "") for c in islice(row, _MAX_TABLE_COLS))
+    return [c if len(c) <= _MAX_CELL_CHARS else c[:_MAX_CELL_CHARS] + _CUT for c in cells]
 
 
 def _collect_table_rows(rows: Iterable[Iterable]) -> tuple[list[list[str]], bool]:
@@ -181,6 +184,7 @@ def html_to_pdf_bytes(
       line-height: 1.45;
       color: #1f2933;
       margin: 0;
+      overflow-wrap: break-word;
     }}
     h1 {{ font-size: 18pt; line-height: 1.25; margin: 0 0 6pt; color: #0f172a; }}
     h2 {{ font-size: 12.5pt; line-height: 1.3; margin: 14pt 0 4pt; color: #1e3a8a; border-bottom: 1px solid #cbd5e1; padding-bottom: 2pt; }}
@@ -282,8 +286,7 @@ def render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     if not blocks:
         parts.append("<p>(Empty text attachment)</p>")
     else:
-        for block in blocks:
-            parts.append(f"<p>{esc_multiline(block)}</p>")
+        parts.extend(typed_html(block) for block in blocks)
     return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
@@ -310,12 +313,15 @@ def _render_table_html(
     start = _header_row_index(cells)
     parts = [f"<p>{escape_html(' '.join(c for c in r if c.strip()))}</p>" for r in cells[:start]]
     header, body = cells[start], cells[start + 1:]
-
     if max_cols <= _COLS_PER_TABLE:
         groups = [list(range(max_cols))]
     else:
         step = _COLS_PER_TABLE - 1
         groups = [[0, *range(i, min(i + step, max_cols))] for i in range(1, max_cols, step)]
+    if not body:  # names over nothing would make an empty table
+        names = ", ".join(c for c in header if c.strip())
+        parts.append(f"<p>{escape_html(names)}</p><p>(No rows are shown under these column names.)</p>")
+        groups = []
     for columns in groups:
         caption = (
             f"<caption>Columns {columns[1] + 1} to {columns[-1] + 1} of {max_cols}</caption>"
@@ -328,8 +334,7 @@ def _render_table_html(
             for i in columns) + "</tr>" for row in body)
         parts.append(
             f'<table class="att-table">{caption}<thead><tr>{thead}</tr></thead>'
-            + (f"<tbody>{tbody}</tbody>" if tbody else "")
-            + "</table>"
+            f"<tbody>{tbody}</tbody></table>"
         )
     if wider:
         parts.append(
@@ -338,6 +343,8 @@ def _render_table_html(
         )
     if truncated:
         parts.append(f"<p>(Table truncated to first {len(trimmed)} rows)</p>")
+    if any(c.endswith(_CUT) for r in cells for c in r):
+        parts.append("<p>(Text marked [cut] is shortened here. Open the original attachment to read all of it.)</p>")
     return "".join(parts)
 
 
@@ -481,7 +488,7 @@ def image_attachment_html(doc: dict, data: bytes, style: str = "max-width:100%;m
     alt = description or f"{doc.get('title') or doc.get('filename') or 'Attached image'} (no description provided)"
     out = f'<p><img src="data:image/png;base64,{b64}" alt="{escape_html(alt)}" style="{style}" /></p>'
     if len(description) > _LONG_DESCRIPTION_CHARS:  # maps and flyers: sighted readers benefit too
-        out += f"<p><strong>Description:</strong> {esc_multiline(description)}</p>"
+        out += typed_html(description, label="Description")
     return out
 
 

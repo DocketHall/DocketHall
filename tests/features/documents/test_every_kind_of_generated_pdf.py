@@ -11,9 +11,9 @@ from tests.support.pdf_samples import SITE, BuildersRun, app_folder, every_sampl
 from tests.support.pdf_structure import structure_problems
 
 # Calling one of these makes a PDF, so a function that does is a builder and needs a sample.
-RENDERERS = {"render_pdf_ua", "html_to_pdf_bytes", "_render_landscape_table_pdf", "typeset", "write_pdf"}
+RENDERERS = {"render_pdf_ua", "html_to_pdf_bytes", "render_landscape_table_pdf", "typeset", "write_pdf"}
 # These only pass a builder's page along.
-PLUMBING = {"render_pdf_ua", "html_to_pdf_bytes", "_render_landscape_table_pdf", "typeset", "_typeset"}
+PLUMBING = {"render_pdf_ua", "html_to_pdf_bytes", "render_landscape_table_pdf", "typeset", "_typeset"}
 
 
 def builders(folder: Path) -> set[tuple[str, str]]:
@@ -30,6 +30,7 @@ def builders(folder: Path) -> set[tuple[str, str]]:
 
 
 def test_every_form_of_every_pdf_is_tagged(admin_client, applicant_client, anon_client, monkeypatch, tmp_path):
+    import pdf_a11y_results as pdf_results
     from generate_pdf_ua_samples import generate_samples
     from validate_pdf_ua_tree import validate_pdf
 
@@ -49,6 +50,8 @@ def test_every_form_of_every_pdf_is_tagged(admin_client, applicant_client, anon_
     assert wrong == {}
     unsampled = sorted(f"{Path(file).name}: {name}" for file, name in builders(app_folder()) - run.seen)
     assert unsampled == [], "Add a sample of what these make to tests/support/pdf_samples.py"
+    kinds, _ = pdf_results.load_criteria()
+    assert {pdf_results.kind_of(path.name, kinds) for path in out.glob("*.pdf")} == {kind["id"] for kind in kinds}
 
 
 def test_a_new_builder_is_found(tmp_path):

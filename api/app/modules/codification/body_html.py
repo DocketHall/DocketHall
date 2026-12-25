@@ -34,6 +34,9 @@ MAX_TABLE_CELLS = 100_000  # in all the tables of one section
 MAX_DOCUMENT_CHARS = 100_000_000
 MAX_DOCUMENT_PICTURES = 1000
 MAX_PICTURE_SECONDS = 120
+# A table with more columns than this is printed in parts.
+_COLUMNS_ON_A_PAGE = 10
+_COLUMNS_PER_PART = 8
 
 _MD_IMAGE_LINE_RE = re.compile(r"^!\[([^\]]*)\]\(([^)\s]+)\)$")
 _MD_TABLE_SEP_RE = re.compile(r"^\|?[\s:-]+\|[\s|:-]*$")
@@ -196,9 +199,18 @@ def _table_html(lines: list[str], i: int) -> tuple[str, int]:
         cells = _split_md_table_row(lines[i])
         rows.append((cells + [""] * (len(headers) - len(cells)))[: len(headers)])
         i += 1
-    thead = "".join(f'<th scope="col">{esc(h)}</th>' for h in headers)
-    tbody = "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in row) + "</tr>" for row in rows)
-    return f'<table class="data-table"><thead><tr>{thead}</tr></thead><tbody>{tbody}</tbody></table>', i
+    columns = list(range(len(headers)))
+    groups = [columns]
+    if len(columns) > _COLUMNS_ON_A_PAGE:  # each part repeats the first column, so it can be understood alone
+        step = _COLUMNS_PER_PART - 1
+        groups = [[0, *columns[at:at + step]] for at in range(1, len(columns), step)]
+    out = []
+    for group in groups:
+        caption = f"<caption>Columns {group[1] + 1} to {group[-1] + 1} of {len(headers)}</caption>" if len(groups) > 1 else ""
+        thead = "".join(f'<th scope="col">{esc(headers[c])}</th>' for c in group)
+        tbody = "".join("<tr>" + "".join(f"<td>{esc(row[c])}</td>" for c in group) + "</tr>" for row in rows)
+        out.append(f'<table class="data-table">{caption}<thead><tr>{thead}</tr></thead><tbody>{tbody}</tbody></table>')
+    return "".join(out), i
 
 
 def _figure_html(url: str, alt: str) -> str:

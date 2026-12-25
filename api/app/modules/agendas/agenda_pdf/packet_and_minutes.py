@@ -20,13 +20,14 @@ from collections.abc import Callable
 
 
 from ....env import settings as env_settings
+from ....pdf.lists import has_typed_list, typed_html
 from ....pdf.separate_process import page_counts
 from ....pdf.ua import blank, qr_img_html
 
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 7
+PDF_RENDERER_VERSION = 9
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -99,14 +100,14 @@ def _render_agenda_summary(  # noqa: C901, PLR0912
                 parts.append('<div class="item-block">')
                 parts.append(f'<h3>{item["position"]}. {escape_html(item["title"])}{rev_html}</h3>')
                 if item.get("description"):
-                    parts.append(f'<p class="item-meta">{esc_multiline(item["description"])}</p>')
+                    parts.append(typed_html(item["description"], cls="item-meta"))
                 for lbl, key in (
                     ("Presenter", "presenter"),
                     ("Recommended Motion", "recommended_motion"),
                     ("Fiscal Impact", "fiscal_impact"),
                 ):
                     if item.get(key):
-                        parts.append(f'<p class="item-meta"><strong>{lbl}:</strong> {esc_multiline(item[key])}</p>')
+                        parts.append(typed_html(item[key], label=lbl, cls="item-meta"))
                 docs = item.get("documents", [])
                 if docs:
                     parts.append('<ul class="doc-list">')
@@ -117,7 +118,7 @@ def _render_agenda_summary(  # noqa: C901, PLR0912
 
     if prefs.get("footer_disclosures"):
         parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
-        parts.append(f'<p class="notes">{esc_multiline(prefs["footer_disclosures"])}</p>')
+        parts.append(typed_html(prefs["footer_disclosures"], cls="notes"))
 
     sum_title = _meeting_title(agenda, "Summary")
     return html_to_pdf_bytes("\n".join(parts), title=sum_title, include_page_numbers=include_page_numbers)
@@ -170,7 +171,7 @@ def _attachment_html(agenda: dict, doc: dict, raw: bytes, base_url: str) -> str:
         return _pdf_attachment_html(agenda, doc, raw, base_url)
     if dtype == "TEXT":
         blocks = text_blocks(raw) or ["(Empty text attachment)"]
-        return "".join(f"<p>{esc_multiline(blk)}</p>" for blk in blocks)
+        return "".join(typed_html(blk) for blk in blocks)
     if dtype in ("PNG", "JPG"):
         return image_attachment_html(doc, raw)
     if dtype == "CSV":
@@ -225,7 +226,7 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
 
     if prefs.get("footer_disclosures"):
         parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
-        parts.append(f'<p class="notes">{esc_multiline(prefs["footer_disclosures"])}</p>')
+        parts.append(typed_html(prefs["footer_disclosures"], cls="notes"))
 
     embedded_chars = 0
     for item in items:
@@ -245,14 +246,14 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
             parts.append(f'<p class="kicker">{kicker}</p>')
             parts.append(f'<h2>{item["position"]}. {escape_html(item["title"])}{rev_tag}</h2>')
             if item.get("description"):
-                parts.append(f'<p>{esc_multiline(item["description"])}</p>')
+                parts.append(typed_html(item["description"]))
             for lbl, key in (
                 ("Presenter", "presenter"),
                 ("Recommended Motion", "recommended_motion"),
                 ("Fiscal Impact", "fiscal_impact"),
             ):
                 if item.get(key):
-                    parts.append(f'<p><strong>{lbl}:</strong> {esc_multiline(item[key])}</p>')
+                    parts.append(typed_html(item[key], label=lbl))
             parts.append("</section>")
         elif docs:
             parts.append(f'<h2 id="item-{item["position"]}">{item["position"]}. {escape_html(item["title"])}</h2>')
@@ -349,11 +350,11 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
 
     if agenda.get("minutes_attendance"):
         parts.append("<h2>Attendance &amp; Roll Call</h2>")
-        parts.append(f'<p>{esc_multiline(agenda["minutes_attendance"])}</p>')
+        parts.append(typed_html(agenda["minutes_attendance"]))
     if agenda.get("minutes_notes"):
         parts.append("<h2>General Meeting Notes</h2>")
         notes = "\n".join(ln for ln in agenda["minutes_notes"].splitlines() if ln.strip() != MINUTES_DRAFT_END)
-        parts.append(f'<p>{esc_multiline(notes)}</p>')
+        parts.append(typed_html(notes))
 
     items = agenda.get("items", [])
     if not items:
@@ -383,7 +384,7 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
             if action_parts:
                 parts.append(f'<p class="item-meta">{" &nbsp;|&nbsp; ".join(action_parts)}</p>')
             if item.get("minutes_notes"):
-                parts.append(f'<p class="item-meta">{esc_multiline(item["minutes_notes"])}</p>')
+                parts.append(typed_html(item["minutes_notes"], cls="item-meta"))
             elif not action_parts:
                 parts.append('<p class="item-meta"><em>No action or notes recorded.</em></p>')
             parts.append("</div>")
@@ -468,9 +469,12 @@ def render_legislative_document_pdf(
             if s.lower().endswith("[/center]"):
                 s = s[:-9]
             s = s.strip()
-        escaped = esc_multiline(s)
+        is_list = has_typed_list(s)
+        escaped = typed_html(s) if is_list else esc_multiline(s)
         escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
         align = "center" if centered else "justify"
+        if is_list:
+            return escaped
         return f'<p style="margin:0 0 10pt;text-align:{align};">{escaped}</p>'
 
     body_html = "\n".join(_fmt_para(p) for p in paragraphs)

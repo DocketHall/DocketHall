@@ -12,6 +12,7 @@ import { formatDateOnly } from '../../../core/api.js';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import RowActions from '../../../core/RowActions.jsx';
+import statementParts from './statementParts.js';
 
 export default function StatementBatches({ batches, mailingBatchId, handleMailBatch }) {
   return (
@@ -46,9 +47,14 @@ export default function StatementBatches({ batches, mailingBatchId, handleMailBa
                   >
                     {mailingBatchId === b.batch_id ? 'Mailing…' : 'Send via Mail Service'}
                   </BusyButton>
-                  <a className="btn sm" aria-label={`Download All Statements PDF for batch ${b.batch_id} (opens in new tab)`} href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
-                    Download All Statements PDF
-                  <span className="sr-only"> (opens in new tab)</span></a>
+                  {statementParts(safeHttpUrl(b.pdf_url), b.bill_count).map(({ href, range }) => {
+                    const text = range ? `Statements ${range} PDF` : 'Download All Statements PDF';
+                    return (
+                      <a key={href} className="btn sm" aria-label={`${text} for batch ${b.batch_id} (opens in new tab)`} href={href} target="_blank" rel="noreferrer">
+                        {text}
+                      </a>
+                    );
+                  })}
                 </RowActions>
               </td>
               </tr>

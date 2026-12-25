@@ -23,6 +23,41 @@ import { publicJson } from '../../../public/publicJson.js';
 const sentence = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 const TONES = { Passed: 'ok', 'Did not pass': 'danger', 'Not tested': 'warn' };
 
+const Badge = ({ result }) => <span className={`badge nowrap ${TONES[result] || 'neutral'}`}>{result}</span>;
+
+/** The PDFs that DocketHall makes are tested apart from its screens, so they have their own table. */
+function PdfResults({ pdf }) {
+  return (
+    <>
+      <h3 id="pdf-accessibility-results">Test Results for the PDF Files This Software Makes</h3>
+      <p>Tested by an automated script on {pdf.tested_on}, on made-up sample data. No person has checked these PDFs. Files that someone uploads are not covered.</p>
+      <p>Kinds of PDF tested: {pdf.kinds.join('; ')}.</p>
+      <div className="table-scroll" role="region" tabIndex={0} aria-labelledby="pdf-accessibility-results">
+        <DataTable aria-labelledby="pdf-accessibility-results">
+          <thead>
+            <tr>
+              <th scope="col">Criterion</th>
+              <th scope="col">Level</th>
+              <th scope="col">Result</th>
+              <th scope="col">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pdf.criteria.map((c) => (
+              <tr key={c.id}>
+                <td>{c.id} {c.title}{c.new_in_2_2 && ' (new in WCAG 2.2)'}</td>
+                <td>{c.level}</td>
+                <td><Badge result={c.result} /></td>
+                <td>{c.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      </div>
+    </>
+  );
+}
+
 /** Every WCAG criterion, and how DocketHall did on it in its own tests. */
 export default function AccessibilityResults() {
   const [results, setResults] = useState(/** @type {any} */ (null));
@@ -59,7 +94,7 @@ export default function AccessibilityResults() {
                 <tr key={c.id}>
                   <td>{c.id} {c.title}{c.new_in_2_2 && ' (new in WCAG 2.2)'}</td>
                   <td>{c.level}</td>
-                  <td><span className={`badge nowrap ${TONES[c.result] || 'neutral'}`}>{c.result}</span></td>
+                  <td><Badge result={c.result} /></td>
                   <td>
                     {c.tested.length > 0 && `${sentence(c.tested.join(', '))}, on ${c.places} ${c.places === 1 ? 'page or task' : 'pages and tasks'}. `}
                     {c.note}
@@ -70,6 +105,7 @@ export default function AccessibilityResults() {
           </DataTable>
         </div>
       )}
+      {!error && results?.pdf && <PdfResults pdf={results.pdf} />}
     </div>
   );
 }

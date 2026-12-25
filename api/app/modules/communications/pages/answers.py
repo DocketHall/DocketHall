@@ -63,6 +63,22 @@ class CriterionResultOut(PublicAnswer):
     note: str
 
 
+class PdfCriterionResultOut(PublicAnswer):
+    id: str
+    title: str
+    level: str
+    new_in_2_2: bool
+    result: str
+    note: str
+
+
+class PdfResultsOut(PublicAnswer):
+    tested_on: str
+    kinds: list[str]
+    criteria: list[PdfCriterionResultOut]
+
+
 class AccessibilityResultsOut(PublicAnswer):
     tested_on: str
     criteria: list[CriterionResultOut]
+    pdf: PdfResultsOut

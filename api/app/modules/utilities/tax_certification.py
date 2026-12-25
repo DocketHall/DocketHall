@@ -204,19 +204,21 @@ def export_tax_certification_pdf(
         ]
         for it in items
     ]
-    if not rows:
-        rows = [["—", "No delinquent accounts meeting certification threshold", "—", "—", "$0.00", "$0.00", "$0.00"]]
-
     headers = ["Parcel ID", "Service Address", "Account #", "Customer / Owner", "Balance", "Admin Fee", "Total"]
     body = (
         f"<h1>{esc(util_name)}</h1>"
         f"<h2>Year-End Delinquent Utility Assessment Roll — {'Certified to Property Taxes' if is_certified else 'Pending Certification'} ({yr})</h2>"
         f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
-        f"{data_table_html(headers, rows)}"
-        '<p style="margin-top:18pt;">I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.</p>'
-        f'<p style="margin-top:24pt;">Signature: {blank("22em")} &nbsp;&nbsp;&nbsp;&nbsp; Date: {blank("10em")}</p>'
-        "<p>City Clerk / Utility Billing Officer</p>"
     )
+    if rows:
+        body += (
+            f"{data_table_html(headers, rows)}"
+            '<p style="margin-top:18pt;">I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.</p>'
+            f'<p style="margin-top:24pt;">Signature: {blank("22em")} &nbsp;&nbsp;&nbsp;&nbsp; Date: {blank("10em")}</p>'
+            "<p>City Clerk / Utility Billing Officer</p>"
+        )
+    else:
+        body += "<p>No delinquent accounts meet the certification threshold, so there is nothing to certify.</p>"
     pdf_bytes = render_pdf_ua(f"Delinquent Utility Assessment Roll ({yr})", body, margin="0.5in")
     return Response(
         content=pdf_bytes,

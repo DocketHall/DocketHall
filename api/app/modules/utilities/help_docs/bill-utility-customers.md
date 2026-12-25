@@ -29,7 +29,7 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 5. Leave `outside_city` blank to keep what each account says. Enter `yes` or `no` only to change it. A new account is inside the city unless you enter `yes`.
 6. Choose the file and select **Upload CSV & Generate Bills PDF**.
 7. Read the result and fix any rows that were not billed. Upload only the fixed rows. Uploading the whole file again bills everyone twice.
-8. Select **Download Combined Statements PDF** and check several statements.
+8. Select **Download Combined Statements PDF** and check several statements. One file holds at most 200 statements. A larger batch has a button for each 200, and you need them all.
 9. To mail them, select **Send via Mail Service**, read the count and confirm.
 
 ## What happens next
