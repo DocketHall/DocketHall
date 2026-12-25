@@ -1,0 +1,120 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
+import ModalDialog from '../../../core/ModalDialog.jsx';
+import ModalHeader from '../../../core/ModalHeader.jsx';
+import { api } from '../../../core/api.js';
+import { editedFields } from '../../../core/recordForm.js';
+import { workOrderToForm } from './caseForms.js';
+import type { Dispatch, FormEvent, SetStateAction } from 'react';
+import type { useToast } from '../../../core/toast.jsx';
+import type { WorkOrderForm } from './caseForms.js';
+import type { WorkOrder } from '../types.js';
+
+/** The work order open in the dialog: what staff can edit, and which one it is. */
+export type EditingWorkOrder = WorkOrderForm & Pick<WorkOrder, 'id' | 'work_order_number'>;
+
+export default function WorkOrderDialog({
+  editingWo, setEditingWo, savingWo, setSavingWo, woList, setWoList, error, setError, showToast,
+}: {
+  editingWo: EditingWorkOrder;
+  setEditingWo: Dispatch<SetStateAction<EditingWorkOrder | null>>;
+  savingWo: boolean;
+  setSavingWo: (saving: boolean) => void;
+  woList: WorkOrder[];
+  setWoList: Dispatch<SetStateAction<WorkOrder[]>>;
+  error: unknown;
+  setError: (key: string, value: unknown) => void;
+  showToast: ReturnType<typeof useToast>;
+}) {
+  const close = () => { setEditingWo(null); setError('wo', null); };
+  const closeUnlessSaving = () => { if (!savingWo) close(); };
+
+  async function handleSave(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSavingWo(true);
+    setError('wo', null);
+    try {
+      const original = woList.find((x) => x.id === editingWo.id) || {};
+      const updated = await api<WorkOrder>(`/api/complaints/work-orders/${editingWo.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(editedFields(workOrderToForm(original), editingWo)),
+      });
+      setWoList((prev) => prev.map((x) => (x.id === editingWo.id ? updated : x)));
+      setEditingWo(null);
+      showToast('Work order details saved', 'ok');
+    } catch (err) {
+      setError('wo', err);
+    } finally {
+      setSavingWo(false);
+    }
+  }
+
+  return (
+    <ModalDialog
+      ariaLabelledBy="edit-wo-title"
+      onClose={closeUnlessSaving}
+      className="modal-backdrop"
+    >
+      <div className="modal-card md">
+        <ModalHeader id="edit-wo-title" onClose={closeUnlessSaving}>Edit Work Order — {editingWo.work_order_number}</ModalHeader>
+        <form
+          onSubmit={handleSave}
+          className="stack"
+        >
+          <div className="row">
+            <div className="field field-sm">
+              <label htmlFor="wo-edit-crew">Assigned Crew</label>
+              <input id="wo-edit-crew" value={editingWo.assigned_crew} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f!, assigned_crew: value })); }} />
+            </div>
+            <div className="field min-sm">
+              <label htmlFor="wo-edit-prio">Priority</label>
+              <select id="wo-edit-prio" value={editingWo.priority} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f!, priority: value })); }}>
+                <option value="low">Low</option>
+                <option value="normal">Normal</option>
+                <option value="high">High</option>
+                <option value="emergency">Emergency</option>
+              </select>
+            </div>
+          </div>
+          <div className="row">
+            <div className="field field-sm">
+              <label htmlFor="wo-edit-asset">Asset ID (optional)</label>
+              <input id="wo-edit-asset" value={editingWo.asset_id} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f!, asset_id: value })); }} />
+            </div>
+            <div className="field field-sm">
+              <label htmlFor="wo-edit-cost">Estimated Cost (optional)</label>
+              <input id="wo-edit-cost" value={editingWo.estimated_cost} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f!, estimated_cost: value })); }} />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="wo-edit-notes">Completion / Staff Notes</label>
+            <textarea id="wo-edit-notes" aria-describedby="wo-edit-notes-hint" rows={3} value={editingWo.completion_notes} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f!, completion_notes: value })); }} />
+            <p id="wo-edit-notes-hint" className="field-hint">Whoever reported this sees these notes when they check the request number.</p>
+          </div>
+          <FormError error={error} fields={{ assigned_crew: 'wo-edit-crew', priority: 'wo-edit-prio', asset_id: 'wo-edit-asset', estimated_cost: 'wo-edit-cost', completion_notes: 'wo-edit-notes' }} />
+          <div className="actions actions-end">
+            <BusyButton type="button" className="btn" busy={savingWo} onClick={close}>Cancel</BusyButton>
+            <BusyButton type="submit" className="btn primary" busy={savingWo}>{savingWo ? 'Saving…' : 'Save Details'}</BusyButton>
+          </div>
+        </form>
+      </div>
+    </ModalDialog>
+  );
+}
