@@ -24,11 +24,11 @@ from ..registry import is_module_enabled, is_public_card_enabled, module_bill_ki
 GENERAL_KINDS = (
     BillKind(
         "license", module="licensing", label="License", number_prefix="LIC",
-        permission="licensing.manage", ledger_route="license-fees",
+        permission="licensing.manage", ledger_route="license-fees", account_in_reference=True,
     ),
     BillKind(
         "misc", module="", label="Other", number_prefix="FEE",
-        permission="licensing.manage", ledger_route="license-fees",
+        permission="licensing.manage", ledger_route="license-fees", account_in_reference=True,
     ),
 )
 
@@ -43,8 +43,15 @@ def find_bill_kind(bill_type: str | None) -> BillKind | None:
 
 
 def public_bill_types() -> set[str]:
-    """The types residents may look up now without signing in."""
-    return {kind.bill_type for kind in bill_kinds() if kind.public_card and is_public_card_enabled(kind.public_card)}
+    """The types residents may look up and pay now without signing in.
+
+    Licenses and other fees have no section of the home page of their own. They are looked up on the Pay Bills page, so
+    they are open whenever that page is: when a bill service that has a section is shown.
+    """
+    shown = {kind.bill_type for kind in bill_kinds() if kind.public_card and is_public_card_enabled(kind.public_card)}
+    if shown:
+        shown |= {kind.bill_type for kind in GENERAL_KINDS} & types_in_use()
+    return shown
 
 
 def types_in_use() -> set[str]:

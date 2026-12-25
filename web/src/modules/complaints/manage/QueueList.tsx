@@ -21,9 +21,17 @@ import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import Pagination from '../../../core/Pagination.jsx';
 import { formatLocalDate } from '../../../core/api.js';
+import { formatRelativeTime } from '../../../core/actionItemsUtils.js';
 import { ComplaintStatusBadge } from '../constants.jsx';
 import type { useManageLists } from './useManageLists.js';
 import type { Complaint } from '../types.js';
+
+/** The start of what was reported, enough to tell one complaint from another. */
+function snippet(text: string) {
+  const clean = (text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '—';
+  return clean.length > 90 ? `${clean.slice(0, 89).trimEnd()}…` : clean;
+}
 
 export default function QueueList({ queue, pg, selected, openCase }: {
   queue: ReturnType<typeof useManageLists>['queue'];
@@ -47,7 +55,8 @@ export default function QueueList({ queue, pg, selected, openCase }: {
           <thead>
             <tr>
               <th scope="col">#</th>
-              {!selected && <th scope="col">Received</th>}
+              <th scope="col">About</th>
+              <th scope="col">Received</th>
               <th scope="col">Property</th>
               {!selected && <th scope="col">Ordinance</th>}
               <th scope="col">Status</th>
@@ -69,7 +78,11 @@ export default function QueueList({ queue, pg, selected, openCase }: {
                     {c.complaint_number}
                   </button>
                 </td>
-                {!selected && <td className="nowrap">{formatLocalDate(c.created_at)}</td>}
+                <td>{snippet(c.conduct_description)}</td>
+                <td className="nowrap">
+                  {formatLocalDate(c.created_at)}
+                  <div className="muted small-text">{formatRelativeTime(c.created_at)}</div>
+                </td>
                 <td>{c.subject_property_address || '—'}</td>
                 {!selected && <td>{c.ordinance_section || '—'}</td>}
                 <td><ComplaintStatusBadge status={c.status} /></td>

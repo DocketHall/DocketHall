@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -24,8 +24,8 @@ import { FEE_CATEGORY_LABELS } from './feeLedgerFormat.js';
 import type { PermitDetail } from '../detailTypes.js';
 
 /** Adds one fee, payment, refund, escrow movement or waiver to the ledger. */
-export default function FeeEntryForm({ permit, busy, setBusy, onUpdated }: {
-  permit: PermitDetail; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
+export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, onUpdated }: {
+  permit: PermitDetail; paymentAsked?: number; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
 }) {
   const [entryError, setEntryError] = useState<unknown>(null);
   const [feeType, setFeeType] = useState('fee');
@@ -35,6 +35,13 @@ export default function FeeEntryForm({ permit, busy, setBusy, onUpdated }: {
   const [feeMethod, setFeeMethod] = useState('');
   const [feeRef, setFeeRef] = useState('');
   const showToast = useToast();
+  const amountRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!paymentAsked) return;
+    setFeeType('payment');
+    amountRef.current?.focus();
+  }, [paymentAsked]);
 
   return (
     <form
@@ -98,7 +105,7 @@ export default function FeeEntryForm({ permit, busy, setBusy, onUpdated }: {
       </div>
       <div className="field field-short">
         <label htmlFor={`fee-amt-${permit.id}`}>Amount ($) (required)</label>
-        <input id={`fee-amt-${permit.id}`} required type="number" step="0.01" min="0.01" placeholder="150.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
+        <input id={`fee-amt-${permit.id}`} ref={amountRef} required type="number" step="0.01" min="0.01" placeholder="150.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
       </div>
       <div className="field field-grow">
         <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>

@@ -26,7 +26,7 @@ For a permit:
 2. Select **Fees & Escrow**.
 3. Select **Download Receipt or Fee Statement PDF**. It is a fee statement until the city has received a payment.
 
-For a utility bill or citation:
+For a utility bill, citation, license renewal or other city fee:
 
 1. Go to [Pay Bills](/pay).
 2. Enter your number and the **Second detail from your bill**.
@@ -37,7 +37,7 @@ After you pay online, the bill and its **PDF** are shown when you come back.
 
 If you cannot use the PDF, select **Request an accessible version** beside it.
 
-For a license or other fee, sign in, open **My Account** and select **View / Pay** beside the bill.
+For a license renewal or other fee, the second detail is your street number or last name (for a business, its full name). If you are signed in, you can also open **My Account** and select **View / Pay** beside the bill.
 
 ## What happens next
 

@@ -82,7 +82,7 @@ def email_promotions(conn: Conn, promoted: list[Promotion], program: Row) -> Non
 def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: int | None, token: str, duplicate: bool) -> bool:
     """Send the new registration's number and what to do next. False when no message could be sent."""
     email = registration["contact_email"]
-    if not email or not check_public_confirm_email_rate_limit(email):
+    if not email or not check_public_confirm_email_rate_limit(email, "program"):
         return False
     number, fee, status = registration["registration_number"], registration["fee_amount"], registration["status"]
     if status == "waitlisted":

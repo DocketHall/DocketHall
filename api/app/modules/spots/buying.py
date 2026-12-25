@@ -432,7 +432,7 @@ def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str, request
             status_code=400,
             detail="Paying later depends on a link that we email to you. Pay now, or release these spots and choose them again with an email address.",
         )
-    if not check_public_confirm_email_rate_limit(email):
+    if not check_public_confirm_email_rate_limit(email, "spot"):
         raise HTTPException(
             status_code=429,
             detail=f"We already sent several emails to {email}. Open the link in the latest one, pay now, or contact city hall.",
@@ -524,7 +524,7 @@ def _send_payment_reminder(
         request=request,
         conn=conn,
     )
-    if email and (confirmed or check_public_confirm_email_rate_limit(email)):
+    if email and (confirmed or check_public_confirm_email_rate_limit(email, "spot")):
         send_direct_email(
             [email],
             f"[DocketHall] Pay by {due_day} to keep your spot: {order['order_number']}",

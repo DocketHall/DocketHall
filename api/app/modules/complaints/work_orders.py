@@ -134,6 +134,7 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
             "We email you when work starts, when it is done, or if it is cancelled.",
             "/#complaints",
             request,
+            purpose="service_request",
         )
     return wo
 

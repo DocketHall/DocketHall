@@ -39,6 +39,7 @@ import WorkspaceHeader from './workspace/WorkspaceHeader.jsx';
 import { usePermitActions } from './workspace/usePermitActions.js';
 import { usePermitData } from './workspace/usePermitData.js';
 import { usePermitForms } from './workspace/usePermitForms.js';
+import { usePaymentAsked } from './workspace/usePaymentAsked.js';
 import { useWorkspaceDrafts } from './workspace/useWorkspaceDrafts.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import type { Me, PermitDetail } from './detailTypes.js';
@@ -64,6 +65,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
   const tab = picked === 'inspections' && !inspectionsEnabled ? 'overview' : picked;
   const headingRef = useViewFocus(permit.id, { focusOnMount: true });
   const keepRef = useKeepFocus();
+  const { paymentAsked, askPayment } = usePaymentAsked(tab, setTab);
   usePageTitle(`${permit.permit_number}: ${tab.charAt(0).toUpperCase()}${tab.slice(1)}`);
   const forms = usePermitForms(permit, within);
   const contractorsOn = useFeature('licensing', 'contractors');
@@ -115,7 +117,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
         setTab={setTab}
       />
 
-      {isManager && <PermitNextStep key={permit.id} permit={permit} onUpdated={onUpdated} onOpenFees={() => setTab('fees')} />}
+      {isManager && <PermitNextStep key={permit.id} permit={permit} onUpdated={onUpdated} onOpenFees={askPayment} />}
       {!isManager && permit.status === 'needs_info' && (
         <ApplicantChangesPanel permit={permit} onUpdated={onUpdated} onOpenDocuments={() => setTab('documents')} />
       )}
@@ -154,6 +156,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
         isManager={isManager}
         inspectionsEnabled={inspectionsEnabled}
         staffUsers={data.staffUsers}
+        paymentAsked={paymentAsked}
         onUpdated={onUpdated}
       >
         <OverviewTab

@@ -124,11 +124,13 @@ def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict, reques
         return case
 
 
-def confirm_receipt(conn: Conn, email: str, subject: str, body: str, link_path: str, request: Request | None) -> None:
+def confirm_receipt(
+    conn: Conn, email: str, subject: str, body: str, link_path: str, request: Request | None, *, purpose: str
+) -> None:
     """Send the number of what was just sent in to the address given with it.
 
     Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
     """
-    if "@" in email and check_public_confirm_email_rate_limit(email):
+    if "@" in email and check_public_confirm_email_rate_limit(email, purpose):
         mail.send_direct_email([email], subject, body, link_path=link_path, request=request, conn=conn)
 

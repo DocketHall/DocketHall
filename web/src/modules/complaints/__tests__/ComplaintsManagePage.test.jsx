@@ -780,3 +780,17 @@ describe('switched-off work orders', () => {
     expect(mockApi.mock.calls.some(([path]) => path.startsWith('/api/complaints/work-orders'))).toBe(false);
   });
 });
+
+describe('the complaint queue list', () => {
+  it('says what each complaint is about and how old it is', async () => {
+    const received = new Date(Date.now() - 12 * 24 * 60 * 60 * 1000).toISOString();
+    const long = `Trailer parked on the front lawn ${'and more '.repeat(20)}`;
+    await openPage([
+      makeCase({ id: 61, complaint_number: 'COM-2026-0061', conduct_description: 'Barking dog every night', created_at: received }),
+      makeCase({ id: 62, complaint_number: 'COM-2026-0062', conduct_description: long }),
+    ]);
+    const row = (await screen.findByText('Barking dog every night')).closest('tr');
+    expect(row).toHaveTextContent('12d ago');
+    expect(screen.getByText(/^Trailer parked on the front lawn.*…$/).textContent.length).toBeLessThanOrEqual(90);
+  });
+});

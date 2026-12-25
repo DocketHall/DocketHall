@@ -25,9 +25,9 @@ import type { ReactNode } from 'react';
 import type { Me, PermitDetail, StaffUser } from '../detailTypes.js';
 
 /** The open tab. The overview is passed in, as it is built from the workspace's own state. */
-export default function PermitTabPanel({ tab, permit, me, isManager, inspectionsEnabled, staffUsers, onUpdated, children }: {
+export default function PermitTabPanel({ tab, permit, me, isManager, inspectionsEnabled, staffUsers, paymentAsked, onUpdated, children }: {
   tab: string; permit: PermitDetail; me?: Me | null; isManager?: boolean; inspectionsEnabled?: boolean;
-  staffUsers?: StaffUser[]; onUpdated: (permit: PermitDetail) => void; children?: ReactNode;
+  staffUsers?: StaffUser[]; paymentAsked?: number; onUpdated: (permit: PermitDetail) => void; children?: ReactNode;
 }) {
   return (
     <>
@@ -35,7 +35,7 @@ export default function PermitTabPanel({ tab, permit, me, isManager, inspections
 
       {tab === 'planning' && <PermitPlanningTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 
-      {tab === 'fees' && <PermitFeesTab permit={permit} me={me} isManager={isManager} onUpdated={onUpdated} />}
+      {tab === 'fees' && <PermitFeesTab permit={permit} me={me} isManager={isManager} paymentAsked={paymentAsked} onUpdated={onUpdated} />}
 
       {tab === 'workflow' && (
         <PermitWorkflowTab

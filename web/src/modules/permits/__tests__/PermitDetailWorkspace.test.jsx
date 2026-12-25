@@ -857,3 +857,24 @@ describe('accessible versions of the permit PDFs', () => {
     expect(choices()).toEqual(['Permit summary', 'Receipt or fee statement']);
   });
 });
+
+describe('Record Payment on the next step', () => {
+  it('opens the fee form on a payment, and only that time', async () => {
+    const owing = { ...permit, status: 'approved', fee_summary: { fees_assessed_cents: 12000, balance_due_cents: 4000 } };
+    render(<PermitDetailWorkspace permit={owing} isManager onUpdated={vi.fn()} onBack={vi.fn()} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+    expect(screen.getByLabelText('Entry Type')).toHaveValue('payment');
+    expect(document.activeElement).toBe(screen.getByLabelText('Amount ($) (required)'));
+
+    // Chosen something else and pressed again: back to a payment.
+    fireEvent.change(screen.getByLabelText('Entry Type'), { target: { value: 'waiver' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+    expect(screen.getByLabelText('Entry Type')).toHaveValue('payment');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Documents/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Fees/ }));
+    expect(screen.getByLabelText('Entry Type')).toHaveValue('fee');
+    await act(async () => {});
+  });
+});

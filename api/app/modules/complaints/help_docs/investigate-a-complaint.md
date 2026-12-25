@@ -22,7 +22,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 
 1. Open [**Complaint Queue & Investigations**](/app/complaints-manage).
 2. To record a phone or counter complaint, select **+ Log Oral / Staff Complaint**, choose **Intake Channel**, describe the conduct and select **Save Complaint**. Choose **Anonymous** to keep no name.
-3. On **Complaint Queue**, select a complaint number.
+3. On **Complaint Queue**, select a complaint number. **About** starts with what was reported, and **Received** shows the date and how long ago that was.
 4. Fill in **Assigned Staff**, **Assisting Agency** and **Status**, such as **Investigating**. Keep private remarks in **Internal Staff Notes**. Select **Save Case**.
 5. Add files under **Attachments**. Check **Confidential (exclude from public log)** before choosing a private file. Without it, the file is public as soon as it uploads.
 6. For files a resident sent, open the file, then choose **Make Public** or **Make Confidential**. This takes the permission to see who complained, because a photo or letter can show it. Without it, you see how many files are hidden.

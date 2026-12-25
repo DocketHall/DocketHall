@@ -94,7 +94,7 @@ def _forward(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
 
 def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
     """Thank the sender. Anyone can type someone else's address, so this repeats nothing that was typed."""
-    if "@" not in answer.email or not check_public_confirm_email_rate_limit(answer.email):
+    if "@" not in answer.email or not check_public_confirm_email_rate_limit(answer.email, "form"):
         return
     mail.send_direct_email(
         [answer.email],

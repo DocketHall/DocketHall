@@ -95,7 +95,16 @@ describe('ActionGavel', () => {
     const trigger = await screen.findByRole('button', { name: /Action items, 2 pending/ });
     fireEvent.click(trigger);
 
-    fireEvent.click(screen.getByRole('button', { name: /Resolve All/ }));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const resolveAll = screen.getByRole('button', { name: 'Resolve All' });
+    // It follows the work instead of heading it.
+    expect(screen.getByText('Park Trail Grant Resolution').compareDocumentPosition(resolveAll)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(resolveAll);
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith('Mark 2 action item(s) shown here as resolved?'));
+    expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve-all', expect.anything());
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(resolveAll);
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/notifications/resolve-all', {

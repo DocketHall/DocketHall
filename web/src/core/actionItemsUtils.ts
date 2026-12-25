@@ -30,7 +30,7 @@ export async function resolveActionItems(keys: string[]) {
   }
 }
 
-export const CATEGORY_LABELS: Record<string, string> = { accessibility: 'Accessibility', ...ACTION_LABELS };
+export const CATEGORY_LABELS: Record<string, string> = { accessibility: 'Accessibility', backup: 'Backup', ...ACTION_LABELS };
 
 export function formatRelativeTime(iso: string | null | undefined) {
   if (!iso) return '';

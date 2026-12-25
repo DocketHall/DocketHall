@@ -56,7 +56,7 @@ def test_bills_of_a_module_that_is_not_installed_are_left_to_administrators(with
     assert find_bill_kind("citation") is None
     assert "citation" in bill_types_allowed_for({"permissions": ["billing.manage"]})
     assert bill_types_allowed_for({"permissions": ["citations.manage"]}) == set()
-    assert public_bill_types() == {"utility"}
+    assert public_bill_types() == {"utility", "license", "misc"}
     bill = row(id=1, reference_number="CIT-1", bill_type="citation", payer_email="pat@example.com")
     with pytest.raises(HTTPException) as refused:
         bill_checkout._require_bill_payer(None, bill, "CIT-1")
