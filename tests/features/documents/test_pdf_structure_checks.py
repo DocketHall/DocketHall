@@ -62,10 +62,10 @@ def test_every_row_of_a_data_table_is_named_by_one_of_its_cells():
 def test_draft_minutes_say_so_in_the_title_and_on_every_page():
     from app.modules.agendas.agenda_pdf import build_minutes_pdf
 
-    agenda = {"id": 1, "title": "Council", "items": [], "minutes_notes": "\n".join(["A line of notes."] * 90)}
+    agenda = {"id": 1, "title": "Council", "meeting_date": "2027-03-01", "items": [], "minutes_notes": "\n".join(["A line of notes."] * 90)}
     made = build_minutes_pdf(agenda, lambda key: b"", watermark_draft=True)
     with pymupdf.open(stream=made, filetype="pdf") as pdf:
-        assert pdf.metadata["title"] == "Council — Draft Minutes"
+        assert pdf.metadata["title"] == "Council — Draft Minutes (2027-03-01)"
         assert pdf.page_count > 1
         assert all("DRAFT — UNAPPROVED MINUTES" in " ".join(page.get_text().split()) for page in pdf)
     reader = PdfReader(io.BytesIO(made))
