@@ -999,6 +999,11 @@ _ROW_LOCK_CHECKS = (
     ("users.py", "delete_user"),
 )
 
+# A lock taken by a helper protects nothing unless the change still calls it.
+_ROW_LOCK_CALLERS = (
+    ("users.py", "update_user", "_lock_account_to_change("),
+)
+
 
 def check_row_locks() -> list[str]:
     findings: list[str] = []
@@ -1008,6 +1013,10 @@ def check_row_locks() -> list[str]:
             findings.append(f"api/app/{rel_path}: missing {fn_name}(), which must lock rows with FOR UPDATE")
         elif "FOR UPDATE" not in fn_seg:
             findings.append(f"api/app/{rel_path}: {fn_name}() must use row-level FOR UPDATE locking")
+    for rel_path, fn_name, call in _ROW_LOCK_CALLERS:
+        fn_seg = _find_function(_app_source(rel_path), fn_name)
+        if fn_seg is None or call not in fn_seg:
+            findings.append(f"api/app/{rel_path}: {fn_name}() must lock the row by calling {call.rstrip('(')}()")
     return findings
 
 
