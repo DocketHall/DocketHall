@@ -1,0 +1,231 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The building inspection summary: on screen, as CSV and as PDF."""
+import io
+from datetime import date
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
+from psycopg import sql
+
+from ...auth.sessions import require_permission
+from ...civic_time import city_timezone
+from ...csv_utils import safe_csv_writer
+from ...dates import parse_optional_date
+from ...db import pool
+from ...pdf.file_names import named_for_title
+from ...rows import Conn, Row
+from .report_common import BAD_DATE
+from .report_pdf import render_landscape_table_pdf
+
+router = APIRouter()
+
+_MOST_INSPECTION_PERMITS = 10_000  # the query below reads no more
+
+
+def _inspector_clauses(tz: ZoneInfo, status: str, start_date: date | None, end_date: date | None) -> tuple[sql.Composable, list]:
+    local_date = sql.SQL("(COALESCE(p.issued_at, p.created_at) AT TIME ZONE {})::date").format(sql.Literal(tz.key))
+    clauses: list[sql.Composable] = [sql.SQL("p.status IN ('submitted', 'under_review', 'approved', 'issued')")]
+    params: list = []
+    if status == "issued":
+        clauses.append(sql.SQL("p.status = 'issued'"))
+    elif status == "as_built_pending":
+        clauses.append(sql.SQL("p.as_built_status IN ('pending_submission', 'under_review', 'revision_requested')"))
+    elif status == "inspection_requested":
+        clauses.append(sql.SQL("EXISTS (SELECT 1 FROM permit_inspections pi WHERE pi.permit_id = p.id AND pi.result = 'scheduled')"))
+    if start_date is not None:
+        clauses.append(sql.SQL("{} >= %s").format(local_date))
+        params.append(start_date)
+    if end_date is not None:
+        clauses.append(sql.SQL("{} <= %s").format(local_date))
+        params.append(end_date)
+    where_sql = sql.SQL(" AND ").join(clauses)
+    return where_sql, params
+
+
+def _scheduled_inspections(conn: Conn, permit_ids: list[int], insp_filter: str) -> dict[int, list[str]]:
+    """What is still to be inspected on each permit, by the inspector asked for if one was."""
+    pending: dict[int, list[str]] = {}
+    if not permit_ids:
+        return pending
+    i_rows = conn.execute(
+        "SELECT permit_id, inspection_type, scheduled_date, inspector "
+        "FROM permit_inspections WHERE permit_id = ANY(%s) AND result = 'scheduled' ORDER BY id ASC",
+        (permit_ids,),
+    ).fetchall()
+    for row in i_rows:
+        sdate = row["scheduled_date"]
+        insp_name = row["inspector"]
+        if insp_filter and insp_name and insp_filter.lower() not in insp_name.lower():
+            continue
+        lbl = row["inspection_type"] + (f" ({sdate})" if sdate else "") + (f" [{insp_name}]" if insp_name else "")
+        pending.setdefault(row["permit_id"], []).append(lbl)
+    return pending
+
+
+def _inspector_row(r: Row, pending: list[str], tz: ZoneInfo) -> dict:
+    contact_parts = [x for x in (r["applicant_name"], r["contractor_name"], r["applicant_phone"]) if x]
+    return {
+        "permit_number": r["permit_number"],
+        "property_address": r["property_address"] or "",
+        "contact": " / ".join(contact_parts),
+        "permit_type": " — ".join(x for x in (r["permit_type_name"], r["permit_use_name"]) if x),
+        "scope_summary": r["project_description"] or "",
+        "issued_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
+        "pending_inspections": "; ".join(pending),
+        "as_built_status": (r["as_built_status"] or "not_required").replace("_", " "),
+        "latest_note": r["review_notes"] or "",
+        "status": r["status"] or "",
+    }
+
+
+def _build_inspector_rows(
+    conn: Conn,
+    inspector: str,
+    status: str,
+    start_date: date | None,
+    end_date: date | None,
+) -> tuple[list[dict], bool]:
+    """The rows, and whether the read limit was reached, which the inspector filter would otherwise hide."""
+    tz = city_timezone(conn)
+    insp_filter = inspector.strip()
+    where_sql, params = _inspector_clauses(tz, status, start_date, end_date)
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT p.id, p.permit_number, p.property_address, p.applicant_name, p.applicant_phone, "
+            "       p.contractor_name, p.permit_type_name, p.permit_use_name, p.project_description, "
+            "       p.issued_at, p.as_built_status, p.review_notes, p.status, p.assigned_to "
+            "FROM permits p WHERE {} "
+            "ORDER BY p.status ASC, p.property_address ASC, p.id DESC "
+            "LIMIT 10000"
+        ).format(where_sql),
+        params,
+    ).fetchall()
+    pending = _scheduled_inspections(conn, [r["id"] for r in rows], insp_filter)
+
+    out = []
+    for r in rows:
+        if insp_filter:
+            has_matching_insp = r["id"] in pending
+            assigned_match = insp_filter.lower() in (r["assigned_to"] or "").lower()
+            if not (has_matching_insp or assigned_match):
+                continue
+        out.append(_inspector_row(r, pending.get(r["id"], []), tz))
+    return out, len(rows) >= _MOST_INSPECTION_PERMITS
+
+
+@router.get("/reports/inspector")
+def get_inspector_report(
+    inspector: str = Query("", max_length=120),
+    status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = parse_optional_date(start_date, BAD_DATE)
+    ed = parse_optional_date(end_date, BAD_DATE)
+    with pool.connection() as conn:
+        rows, _cut = _build_inspector_rows(conn, inspector, status, sd, ed)
+    return {"rows": rows, "count": len(rows)}
+
+
+@router.get("/reports/inspector.csv")
+def export_inspector_report_csv(
+    inspector: str = Query("", max_length=120),
+    status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = parse_optional_date(start_date, BAD_DATE)
+    ed = parse_optional_date(end_date, BAD_DATE)
+    with pool.connection() as conn:
+        rows, _cut = _build_inspector_rows(conn, inspector, status, sd, ed)
+    buf = io.StringIO()
+    w = safe_csv_writer(buf)
+    w.writerow([
+        "Permit #",
+        "Property Address",
+        "Applicant / Contractor Name & Phone",
+        "Permit Type",
+        "Scope Summary",
+        "Issued Date",
+        "Open / Pending Inspections",
+        "As-Built Status",
+        "Latest Staff Note",
+    ])
+    for r in rows:
+        w.writerow([
+            r["permit_number"],
+            r["property_address"],
+            r["contact"],
+            r["permit_type"],
+            r["scope_summary"],
+            r["issued_date"],
+            r["pending_inspections"],
+            r["as_built_status"],
+            r["latest_note"],
+        ])
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="building-inspection-summary.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/reports/inspector.pdf")
+def export_inspector_report_pdf(
+    inspector: str = Query("", max_length=120),
+    status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = parse_optional_date(start_date, BAD_DATE)
+    ed = parse_optional_date(end_date, BAD_DATE)
+    with pool.connection() as conn:
+        rows, cut = _build_inspector_rows(conn, inspector, status, sd, ed)
+    subtitle = f"Inspector: {inspector or 'All'} · Filter: {status} · Total: {len(rows)} (grouped by status & street)"
+    pdf_bytes = render_landscape_table_pdf(
+        "Active Building Inspection Summary",
+        subtitle,
+        ["Permit #", "Address", "Applicant / Contractor", "Permit Type", "Scope", "Issued", "Pending Inspections", "As-Built", "Staff Note"],
+        [
+            [
+                r["permit_number"], r["property_address"], r["contact"], r["permit_type"],
+                r["scope_summary"], r["issued_date"], r["pending_inspections"],
+                r["as_built_status"], r["latest_note"],
+            ]
+            for r in rows
+        ],
+        read_limit_reached=cut,
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": named_for_title(pdf_bytes, "building-inspection-summary"),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )

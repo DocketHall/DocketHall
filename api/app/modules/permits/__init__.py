@@ -21,7 +21,7 @@ from ...module_parts import (
 from ...registry import CivicModule
 from . import ai_review_routes, all_routes, pages, schema, tools
 from .address_records import ADDRESS_RECORDS
-from .compliance import run_daily_compliance_digest
+from .operational_report import run_daily_compliance_digest
 from .licensing_records import LICENSING_RECORDS
 from .migrations import MIGRATIONS
 from .online_payments import PERMIT_PAYMENTS

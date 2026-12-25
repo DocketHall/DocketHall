@@ -65,7 +65,7 @@ class DemoModeTests(unittest.TestCase):
         from app.modules.agendas import publishing
         from app.backup import offsite as backup_mod
         from app.payments import late_fees
-        from app.modules.permits import compliance as comp_mod
+        from app.modules.permits import operational_report as comp_mod
         from app.modules.permits import renewals as ren_mod
 
         def _boom(*args, **kwargs):
@@ -254,7 +254,7 @@ class DemoModeTests(unittest.TestCase):
         from app.modules.codification import routes as codification_routes
         from app.modules.complaints import enforcement as complaints_enforcement
         from app.modules.permits import documents as permit_documents
-        from app.modules.permits import contractor_routes
+        from app.modules.permits import contractor_document_routes, surveys as permit_surveys
         from fastapi import HTTPException
 
         fake_file = MagicMock()
@@ -271,9 +271,9 @@ class DemoModeTests(unittest.TestCase):
                 submission_documents.upload_council_submission_document(1, fake_file, "Doc", demo_user),
                 item_documents.upload_document(1, 1, fake_file, "Doc", demo_user),
                 permit_documents.upload_permit_document(1, fake_req, fake_file, "Other", "Doc", None, 1, demo_user),
-                permit_documents.upload_historical_survey(1, fake_file, "boundary", "", "", "", demo_user),
-                contractor_routes.upload_contractor_coi(1, fake_file, True, demo_user),
-                contractor_routes.upload_contractor_document(1, fake_file, "COI", True, demo_user),
+                permit_surveys.upload_historical_survey(1, fake_file, "boundary", "", "", "", demo_user),
+                contractor_document_routes.upload_contractor_coi(1, fake_file, True, demo_user),
+                contractor_document_routes.upload_contractor_document(1, fake_file, "COI", True, demo_user),
                 notice_routes.upload_notice_attachment(1, fake_file, demo_user),
                 complaints_enforcement.upload_complaint_document(1, fake_req, fake_file, "evidence", "", False, ""),
                 codification_routes.upload_section_image(1, fake_file, demo_user),
@@ -297,9 +297,9 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.communications.notices import publishing as notices, routes as notice_routes
-        from app.modules.permits import compliance
-        from app.modules.permits import documents as pdocs
-        from app.modules.permits import contractor_routes as ic
+        from app.modules.permits import operational_report
+        from app.modules.permits import documents as pdocs, surveys
+        from app.modules.permits import contractor_document_routes as contractor_docs, contractor_self_routes as ic
         from app.modules.agendas import publishing
         from fastapi import HTTPException
 
@@ -317,7 +317,7 @@ class DemoModeTests(unittest.TestCase):
             self.assertEqual(c2.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c3:
-                asyncio.run(pdocs.upload_historical_survey(1, fake_file, "boundary", "", "", "", user))
+                asyncio.run(surveys.upload_historical_survey(1, fake_file, "boundary", "", "", "", user))
             self.assertEqual(c3.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c4:
@@ -329,11 +329,11 @@ class DemoModeTests(unittest.TestCase):
             self.assertEqual(c4.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c5:
-                asyncio.run(ic.upload_contractor_coi(1, fake_file, True, user))
+                asyncio.run(contractor_docs.upload_contractor_coi(1, fake_file, True, user))
             self.assertEqual(c5.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c6:
-                asyncio.run(ic.upload_contractor_document(1, fake_file, "Bond", True, user))
+                asyncio.run(contractor_docs.upload_contractor_document(1, fake_file, "Bond", True, user))
             self.assertEqual(c6.exception.status_code, 403)
 
         # Scheduled background jobs no-op without touching DB when is_demo_mode() is True
@@ -344,12 +344,12 @@ class DemoModeTests(unittest.TestCase):
             patch.object(notices, "pool", boom_pool),
             patch.object(publishing, "is_demo_mode", return_value=True),
             patch.object(publishing, "pool", boom_pool),
-            patch.object(compliance, "is_demo_mode", return_value=True),
-            patch.object(compliance, "pool", boom_pool),
+            patch.object(operational_report, "is_demo_mode", return_value=True),
+            patch.object(operational_report, "pool", boom_pool),
         ):
             self.assertEqual(notices.run_scheduled_publishing(), 0)
             self.assertEqual(publishing.run_scheduled_publishing(), 0)
-            self.assertEqual(compliance.run_daily_compliance_digest(), {"sent": False, "items": 0})
+            self.assertEqual(operational_report.run_daily_compliance_digest(), {"sent": False, "items": 0})
 
     def test_daily_jobs_short_circuit_in_demo_mode(self):
         from app import background

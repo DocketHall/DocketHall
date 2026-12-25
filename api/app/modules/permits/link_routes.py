@@ -17,7 +17,9 @@
 """Core permit catalog, application, review, workflow, inspection, and message routes."""
 """Links between permits, such as one that must be issued before another."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from ...env import settings as env_settings
 from ...audit import record_audit
@@ -29,6 +31,8 @@ from .loading import check_permit_access, get_permit_or_404
 from .models import PermitLinkIn
 
 router = APIRouter()
+# Apart from the other link routes: it is registered later, with the routes that search across permits.
+candidates_router = APIRouter()
 
 
 _MAX_LINKS_PER_PERMIT = env_settings.max_links_per_permit
@@ -148,3 +152,52 @@ def delete_permit_link(
             conn=conn,
         )
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+
+
+@candidates_router.get("/link-candidates")
+def list_link_candidates(
+    q: Annotated[str, Query(max_length=200)] = "",
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    is_mgr = has_permission(user, "permits.manage")
+    ql = f"%{q.strip()}%"
+    with pool.connection() as conn:
+        if is_mgr:
+            if q.strip():
+                rows = conn.execute(
+                    "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
+                    "FROM permits WHERE permit_number ILIKE %s OR property_address ILIKE %s OR project_name ILIKE %s OR permit_type_name ILIKE %s "
+                    "ORDER BY id DESC LIMIT 50",
+                    (ql, ql, ql, ql),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
+                    "FROM permits ORDER BY id DESC LIMIT 50"
+                ).fetchall()
+        else:
+            if q.strip():
+                rows = conn.execute(
+                    "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
+                    "FROM permits WHERE applicant_user_id = %s AND (permit_number ILIKE %s OR property_address ILIKE %s OR project_name ILIKE %s OR permit_type_name ILIKE %s) "
+                    "ORDER BY id DESC LIMIT 50",
+                    (user["id"], ql, ql, ql, ql),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
+                    "FROM permits WHERE applicant_user_id = %s ORDER BY id DESC LIMIT 50",
+                    (user["id"],),
+                ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "permit_number": r["permit_number"],
+            "permit_type_name": r["permit_type_name"],
+            "permit_use_name": r["permit_use_name"],
+            "property_address": r["property_address"],
+            "project_name": r["project_name"],
+            "status": r["status"],
+        }
+        for r in rows
+    ]

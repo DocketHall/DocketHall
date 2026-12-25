@@ -25,10 +25,13 @@ from .documents import router as documents_router
 from .fee_routes import router as fees_router
 from .file_check_routes import router as file_checks_router
 from .inspections import router as inspections_router
-from .link_routes import router as links_router
+from .link_routes import candidates_router as link_candidates_router, router as links_router
 from .messages import router as messages_router
+from .operational_report import router as operational_report_router
+from .parcel_views import router as parcel_views_router
 from .parcels import router as parcels_router
 from .public_hearing import router as public_hearing_router
+from .reminder_routes import router as reminders_router
 from .renewals import permit_router as renew_router, router as renewals_router
 from .reports import router as reports_router
 from .routes import router as core_router
@@ -53,6 +56,10 @@ for _part in (
     public_hearing_router,
     renewals_router,
     compliance_router,
+    parcel_views_router,
+    reminders_router,
+    operational_report_router,
+    link_candidates_router,
     reports_router,
     documents_router,
     file_checks_router,

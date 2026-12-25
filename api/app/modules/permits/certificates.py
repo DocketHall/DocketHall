@@ -27,7 +27,7 @@ from ...civic_time import city_timezone, city_today
 from ...confirm_pages import email_link_page
 from ...db import pool
 from ...pdf.letterhead import letterhead_html
-from ...pdf.ua import blank, data_table_html, esc, kv_table_html, render_pdf_ua
+from ...pdf.ua import blank, data_table_html, esc, kv_table_html, qr_img_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
 from ...rows import Conn, Row
 from .certificate_rule import has_certificate_status, latest_inspections, missing_pass
@@ -172,6 +172,24 @@ def verify_url(conn: Conn, table: str, record_id: int, base_url: str) -> str:
         sql.SQL("SELECT verify_code FROM {} WHERE id = %s").format(sql.Identifier(table)), (record_id,)
     ).fetchone()
     return f"{base_url}/api/permits/public/verify?code={row['verify_code']}" if row else ""
+
+
+def qr_verification_html(label: str, verify_url: str, *, alt: str = "") -> str:
+    """Box with a QR code that opens the public page about this record. Flex, not a table, so it is not announced as a data table."""
+
+    qr_img = qr_img_html(verify_url, alt or f"QR code: verify {label} at {verify_url}")
+    return (
+        '<div style="margin:16pt 0 8pt;background:#f8fafc;border:0.5pt solid #cbd5e1;padding:6pt 8pt;'
+        'display:flex;justify-content:space-between;align-items:center;gap:12pt;">'
+        '<div style="font-size:8.5pt;min-width:0;overflow-wrap:anywhere;">'
+        '<h2 style="margin:0;border:none;padding:0;font-size:8.5pt;color:inherit;">Official Verification</h2>'
+        f"{esc(label)}<br/>"
+        f"Authorized Official: {blank('14em')}<br/>"
+        f"Verify: {esc(verify_url)}"
+        "</div>"
+        f"{qr_img}"
+        "</div>"
+    )
 
 
 def _printed_record(conn: Conn, code: str) -> Row | None:

@@ -1,0 +1,242 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The assessor's permit log: on screen, as CSV and as PDF."""
+import io
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
+from psycopg import sql
+
+from ...auth.sessions import require_permission
+from ...civic_time import city_timezone
+from ...csv_utils import safe_csv_writer
+from ...dates import parse_optional_date
+from ...db import pool
+from ...money import parse_estimate_dollars
+from ...pdf.file_names import named_for_title
+from ...rows import Conn
+from .report_common import BAD_DATE, fmt_mdy, get_city_title
+from .report_pdf import render_landscape_table_pdf
+
+router = APIRouter()
+
+def _assessor_period_label(start_date: date | None, end_date: date | None) -> str:
+    if start_date is None and end_date is None:
+        return "All Dates"
+    if start_date and end_date and start_date.year == end_date.year:
+        return str(start_date.year)
+    return f"{start_date or 'Start'} to {end_date or 'Present'}"
+
+
+def _build_assessor_rows(
+    conn: Conn,
+    date_field: str,
+    start_date: date | None,
+    end_date: date | None,
+    status: str,
+) -> list[dict]:
+    tz = city_timezone(conn)
+    column = {"closed": "closed_at", "filed": "created_at"}.get(date_field, "issued_at")
+    col_sql = sql.SQL("(p.{} AT TIME ZONE {})::date").format(sql.Identifier(column), sql.Literal(tz.key))
+    clauses: list[sql.Composable] = []
+    params: list = []
+    if status in ("issued", "closed"):
+        clauses.append(sql.SQL("p.status = %s"))
+        params.append(status)
+    elif status == "all_statuses":
+        clauses.append(sql.SQL("p.status <> 'draft'"))
+    else:
+        clauses.append(sql.SQL("p.status IN ('issued', 'closed')"))
+    if start_date is not None:
+        clauses.append(sql.SQL("{} >= %s").format(col_sql))
+        params.append(start_date)
+    if end_date is not None:
+        clauses.append(sql.SQL("{} <= %s").format(col_sql))
+        params.append(end_date)
+    where_sql = sql.SQL(" AND ").join(clauses)
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT p.permit_number, p.parcel_id, p.property_address, p.owner_name, "
+            "       p.permit_type_name, p.permit_use_name, p.project_description, "
+            "       p.estimated_value, p.created_at, p.issued_at, p.closed_at, "
+            "       p.assessment_final_date, p.status "
+            "FROM permits p WHERE {} "
+            "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC "
+            "LIMIT 10000"
+        ).format(where_sql),
+        params,
+    ).fetchall()
+    return [
+        {
+            "permit_number": r["permit_number"],
+            "file_date": r["created_at"].astimezone(tz).date().isoformat() if r["created_at"] else "",
+            "status": r["status"] or "",
+            "closed_date": r["closed_at"].astimezone(tz).date().isoformat() if r["closed_at"] else "",
+            "permit_type": r["permit_type_name"] or "",
+            "permit_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
+            "owner_name": r["owner_name"] or "",
+            "owner_address": r["property_address"] or "",
+            "project_value": round(parse_estimate_dollars(r["estimated_value"]), 2),
+            "project_description": r["project_description"] or "",
+            "assessment_final_date": r["assessment_final_date"].isoformat() if r["assessment_final_date"] else "",
+            # Compatibility fields
+            "parcel_id": r["parcel_id"] or "",
+            "property_address": r["property_address"] or "",
+            "work_type": " — ".join(x for x in (r["permit_type_name"], r["permit_use_name"]) if x),
+            "estimated_value": r["estimated_value"] or "",
+            "issued_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
+        }
+        for r in rows
+    ]
+
+
+@router.get("/reports/assessor")
+def get_assessor_report(
+    date_field: Literal["issued", "closed", "filed"] = "issued",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
+    status: Literal["issued", "closed", "all", "all_statuses"] = "all",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = parse_optional_date(start_date, BAD_DATE)
+    ed = parse_optional_date(end_date, BAD_DATE)
+    with pool.connection() as conn:
+        city_title = get_city_title(conn)
+        rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+    total_val = round(sum(r["project_value"] for r in rows), 2)
+    return {
+        "city_title": city_title,
+        "rows": rows,
+        "count": len(rows),
+        "total_project_value": total_val,
+    }
+
+
+@router.get("/reports/assessor.csv")
+def export_assessor_report_csv(
+    date_field: Literal["issued", "closed", "filed"] = "issued",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
+    status: Literal["issued", "closed", "all", "all_statuses"] = "all",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = parse_optional_date(start_date, BAD_DATE)
+    ed = parse_optional_date(end_date, BAD_DATE)
+    with pool.connection() as conn:
+        city_title = get_city_title(conn)
+        rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+    total_val = round(sum(r["project_value"] for r in rows), 2)
+    period_label = _assessor_period_label(sd, ed)
+    buf = io.StringIO()
+    w = safe_csv_writer(buf)
+    w.writerow([f"{city_title} Permit Log for {period_label}"])
+    w.writerow([
+        "Permit Number",
+        "File Date",
+        "Status",
+        "Closed Date",
+        "Permit Type",
+        "Permit Date",
+        "Owner Name",
+        "Owner Address",
+        "Project Value",
+        "Current Use Proposed Changes",
+        "Assessment Final Date",
+    ])
+    for r in rows:
+        w.writerow([
+            r["permit_number"],
+            fmt_mdy(r["file_date"]),
+            r["status"],
+            fmt_mdy(r["closed_date"]),
+            r["permit_type"],
+            fmt_mdy(r["permit_date"]),
+            r["owner_name"],
+            r["owner_address"],
+            f"{r['project_value']:.2f}",
+            r["project_description"],
+            fmt_mdy(r["assessment_final_date"]),
+        ])
+    w.writerow(["Total", "", "", "", "", "", "", "", f"{total_val:.2f}", "", ""])
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="assessor-permit-log.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/reports/assessor.pdf")
+def export_assessor_report_pdf(
+    date_field: Literal["issued", "closed", "filed"] = "issued",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
+    status: Literal["issued", "closed", "all", "all_statuses"] = "all",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = parse_optional_date(start_date, BAD_DATE)
+    ed = parse_optional_date(end_date, BAD_DATE)
+    with pool.connection() as conn:
+        city_title = get_city_title(conn)
+        rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+    total_val = round(sum(r["project_value"] for r in rows), 2)
+    period_label = _assessor_period_label(sd, ed)
+    subtitle = (
+        f"Filter: {date_field} date ({start_date or 'start'} to {end_date or 'present'}) · "
+        f"Status: {status} · Total Permits: {len(rows)} · Total Project Value: ${total_val:,.2f}"
+    )
+    pdf_rows = [
+        [
+            r["permit_number"],
+            fmt_mdy(r["file_date"]),
+            r["status"],
+            fmt_mdy(r["closed_date"]),
+            r["permit_type"],
+            fmt_mdy(r["permit_date"]),
+            r["owner_name"],
+            r["owner_address"],
+            f"${r['project_value']:,.2f}",
+            r["project_description"],
+            fmt_mdy(r["assessment_final_date"]),
+        ]
+        for r in rows
+    ]
+    pdf_bytes = render_landscape_table_pdf(
+        f"{city_title} Permit Log for {period_label}",
+        subtitle,
+        [
+            "Permit Number", "File Date", "Status", "Closed Date", "Permit Type",
+            "Permit Date", "Owner Name", "Owner Address", "Project Value",
+            "Current Use Proposed Changes", "Assessment Final Date",
+        ],
+        pdf_rows,
+        totals=["Total", "", "", "", "", "", "", "", f"${total_val:,.2f}", "", ""],
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": named_for_title(pdf_bytes, "assessor-permit-log"),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )

@@ -102,24 +102,24 @@ def test_a_parcels_surveys_open_only_to_a_confirmed_permit_holder(admin_client, 
 
 
 def test_a_survey_for_an_unknown_parcel_never_reaches_storage(admin_client, monkeypatch):
-    from app.modules.permits import documents
+    from app.modules.permits import surveys
 
     def fail():
         raise RuntimeError("storage was used")
 
-    monkeypatch.setattr(documents, "document_storage", fail)
+    monkeypatch.setattr(surveys, "document_storage", fail)
     assert add_survey(admin_client, 999999).status_code == 404
 
 
 def test_a_survey_that_cannot_be_recorded_is_not_kept(admin_client, monkeypatch):
-    from app.modules.permits import documents
+    from app.modules.permits import surveys
 
     parcel = make_parcel(admin_client, f"P-{uid()}")
 
     def fail(*_, **__):
         raise RuntimeError("no audit log")
 
-    monkeypatch.setattr(documents, "record_audit", fail)
+    monkeypatch.setattr(surveys, "record_audit", fail)
     with pytest.raises(RuntimeError, match="no audit log"):
         add_survey(admin_client, parcel["id"])
     assert not stored_files(f"surveys/{parcel['id']}/")

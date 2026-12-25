@@ -25,7 +25,7 @@ from tests.support.payments import make_permit, ok, sql
 
 def test_a_deadline_is_still_today_at_11pm_in_the_city(admin_client, applicant_client, monkeypatch):
     from app import civic_time
-    from app.modules.permits import compliance, loading
+    from app.modules.permits import compliance_rows, loading
 
     deadline = dt.date(2026, 12, 21)
     late_evening = dt.datetime(2026, 12, 22, 5, 0, tzinfo=dt.UTC)  # 11 p.m. on the 21st in Chicago
@@ -51,7 +51,7 @@ def test_a_deadline_is_still_today_at_11pm_in_the_city(admin_client, applicant_c
         "next_inspection_date": deadline.isoformat()}), 201)
 
     monkeypatch.setattr(civic_time, "datetime", CityClock)
-    for module in (loading, compliance):
+    for module in (loading, compliance_rows):
         monkeypatch.setattr(module, "date", ServerDate)
 
     clock = ok(admin_client.get(f"/api/permits/{permit['id']}"))["statutory_clock"]
