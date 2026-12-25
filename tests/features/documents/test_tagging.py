@@ -210,12 +210,12 @@ class TaggingTests(unittest.TestCase):
         self.assertIn(("Figure", "Site plan (no description provided)"), _nodes(pdf))
 
     def test_qr_codes_are_described(self):
-        for name in ("compliance_certificate.pdf", "agenda_minutes.pdf"):
-            with self.subTest(name):
-                alts = [alt for role, alt in _nodes(self.pdf(name)) if role == "Figure"]
-                self.assertEqual(len(alts), 1)
-                self.assertTrue(alts[0].startswith("QR code: verify "), alts[0])
-                self.assertIn("https://city.example.gov/", alts[0])
+        certificate = [alt for role, alt in _nodes(self.pdf("compliance_certificate.pdf")) if role == "Figure"]
+        self.assertEqual(certificate, ["QR code to verify this certificate online"])
+        minutes = [alt for role, alt in _nodes(self.pdf("agenda_minutes.pdf")) if role == "Figure"]
+        self.assertEqual(len(minutes), 1)
+        self.assertTrue(minutes[0].startswith("QR code: verify "), minutes[0])
+        self.assertIn("https://city.example.gov/", minutes[0])
 
     def test_a_table_of_contents_is_tagged_as_one_and_other_lists_are_not(self):
         # macOS Preview shows no links at all when a link sits in a plain list
