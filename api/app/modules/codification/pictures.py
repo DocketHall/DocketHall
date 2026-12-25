@@ -43,7 +43,8 @@ MEDIA_TYPES = {
 }
 _FILE_NAME_RE = re.compile(r"^[a-f0-9]{12}\.(png|jpg|gif|webp)$")
 _URL_RE = re.compile(r"^/api/codification/images/(\d+)/([a-f0-9]{12}\.(?:png|jpg|gif|webp))$")
-_MD_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
+# Neither part holds "[", so that a text full of them does not take a time that grows with its square.
+_MD_IMAGE_RE = re.compile(r"!\[([^\[\]]*)\]\(([^)\s\[]+)\)")
 
 
 def neutralise_placeholder_alts(body: str | None) -> str:

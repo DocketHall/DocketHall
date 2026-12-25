@@ -126,7 +126,7 @@ def ask_to_verify(
     if not proof:
         return _ask(user_id, user["username"], address_id, values)
     name, raw, content_type = proof
-    key = f"address-proofs/{uuid.uuid4().hex}{os.path.splitext(name)[1].lower()}"
+    key = tenancy.tenant_object_key(f"address-proofs/{uuid.uuid4().hex}{os.path.splitext(name)[1].lower()}")
     with staged_object(get_storage_client(), document_bucket(), key, io.BytesIO(raw), length=len(raw), content_type=content_type):
         return _ask(user_id, user["username"], address_id, {**values, "proof_file_key": key, "proof_file_name": name})
 

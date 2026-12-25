@@ -16,11 +16,11 @@
 """Paying a bill online: who may pay, what is owed, and crediting the payment."""
 from __future__ import annotations
 
-import hmac
 from urllib.parse import quote
 
 from fastapi import HTTPException, Request
 
+from ..env import constant_time_equal
 from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ..registry import find_payable_kind, is_module_enabled, is_public_card_enabled
 from ..rows import Conn, Row
@@ -104,7 +104,7 @@ def _require_bill_payer(user: dict | None, row: Row, reference_number: str) -> N
         raise HTTPException(status_code=404, detail="Public payment for this bill type is disabled")
     provided_ref = reference_number.strip().upper()
     expected_ref = str(row["reference_number"] or "").strip().upper()
-    if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
+    if not provided_ref or not expected_ref or not constant_time_equal(provided_ref, expected_ref):
         raise HTTPException(status_code=404, detail="Bill or citation not found")
 
 

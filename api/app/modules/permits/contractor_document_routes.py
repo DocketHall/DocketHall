@@ -14,23 +14,19 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Staff work on a contractor's documents and Certificate of Insurance."""
-import re
-
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import Response
 from psycopg import sql
 
-from ... import storage
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...db import pool
-from ...storage import document_bucket, get_object_or_404, remove_storage_objects, safe_inline_media_type
+from ...storage import remove_storage_objects
 from .contractor_uploads import store_contractor_document
+from .file_downloads import send_private_file
 from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor, sync_contractor_active_coi
 
-_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
 
 @router.post("/contractors/{contractor_id}/coi", status_code=201)
@@ -73,22 +69,8 @@ def download_contractor_document(
         ).fetchone()
     if not row or not row["object_key"]:
         raise HTTPException(status_code=404, detail="Contractor document not found")
-    obj = get_object_or_404(document_bucket(), row["object_key"], detail="Document file not found in storage")
-    try:
-        content = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
-    finally:
-        obj.close()
-        obj.release_conn()
-    safe = _SAFE_FILENAME_RE.sub("_", row["filename"] or "coi.pdf")
-    media_type, disp = safe_inline_media_type(content, row["content_type"])
-    return Response(
-        content=content,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'{disp}; filename="{safe}"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
+    return send_private_file(
+        row["object_key"], row["filename"], row["content_type"], unnamed="coi.pdf", missing="Document file not found in storage",
     )
 
 
@@ -160,22 +142,8 @@ def download_contractor_coi(
         ).fetchone()
     if not row or not row["coi_object_key"]:
         raise HTTPException(status_code=404, detail="Certificate of Insurance not on file for this contractor")
-    obj = get_object_or_404(document_bucket(), row["coi_object_key"], detail="COI file not found in storage")
-    try:
-        content = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="COI file exceeds size limit")
-    finally:
-        obj.close()
-        obj.release_conn()
-    safe = _SAFE_FILENAME_RE.sub("_", row["coi_filename"] or "coi.pdf")
-    media_type, disp = safe_inline_media_type(content, row["coi_content_type"])
-    return Response(
-        content=content,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'{disp}; filename="{safe}"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
+    return send_private_file(
+        row["coi_object_key"], row["coi_filename"], row["coi_content_type"], unnamed="coi.pdf", missing="COI file not found in storage",
     )
 
 

@@ -15,6 +15,7 @@
 
 """Admin Storage & Orphaned Files inspection and cleanup endpoints."""
 
+from contextlib import suppress
 import logging
 import re
 from datetime import datetime, timedelta, UTC
@@ -86,7 +87,10 @@ def _add_column_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
             with conn.transaction():
                 rows = conn.execute(sql_query).fetchall()
             for r in rows:
-                _add_ref(refs, r["key"], fmt.format(label=r["label"]))
+                label = fmt.format(label=r["label"])
+                _add_ref(refs, r["key"], label)
+                with suppress(ValueError):  # Some rows name the file without the city's folder.
+                    _add_ref(refs, tenant_object_key(r["key"]), label)
         except UndefinedTable:
             logger.debug("Skipping unbootstrapped table in storage ref query %s", sql_query, exc_info=True)
 

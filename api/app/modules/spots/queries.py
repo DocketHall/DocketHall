@@ -293,6 +293,26 @@ def count_household_spots(conn: Conn, period_id: int, household_key: str) -> int
     ))["n"]
 
 
+def lock_household_of(conn: Conn, order_id: int) -> None:
+    """``lock_household`` for an order that counts toward one. Take it before the order's row lock."""
+    row = conn.execute("SELECT period_id, household_key FROM spot_orders WHERE id = %s", (order_id,)).fetchone()
+    if row and row["household_key"]:
+        lock_household(conn, row["period_id"], row["household_key"])
+
+
+def is_over_household_limit(conn: Conn, order_id: int) -> bool:
+    """Whether an expired order, whose spots no longer count, would take its household past the limit."""
+    row = conn.execute(
+        "SELECT o.period_id, o.household_key, p.household_limit, "
+        "       (SELECT COUNT(*) FROM spot_bookings b WHERE b.order_id = o.id AND b.status = 'expired') AS spots "
+        "FROM spot_orders o JOIN spot_periods p ON p.id = o.period_id WHERE o.id = %s",
+        (order_id,),
+    ).fetchone()
+    if not row or not row["household_key"] or not row["household_limit"]:
+        return False
+    return count_household_spots(conn, row["period_id"], row["household_key"]) + row["spots"] > row["household_limit"]
+
+
 def insert_order(conn: Conn, values: dict) -> int:
     return insert_row(conn, "spot_orders", values)["id"]
 

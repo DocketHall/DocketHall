@@ -33,6 +33,7 @@ from .env import is_managed_hosting, settings as env_settings
 from .auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from .db import pool
 from . import external_search, outbox
+from .integrations.saved_secrets import mask_key
 from .webhook_delivery import send_delivery, row_to_delivery
 from .tenancy import get_current_tenant_slug
 from .registry import module_of_event, modules_shown
@@ -106,15 +107,6 @@ def validate_target_url(raw: str) -> str:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-def _mask_secret(secret: str) -> str:
-    s = (secret or "").strip()
-    if not s:
-        return ""
-    if len(s) <= 10:
-        return "••••"
-    return f"{s[:6]}••••{s[-4:]}"
-
-
 def _row_to_webhook(r) -> dict:
     plain_secret = decrypt_secret(r["secret"])
     return {
@@ -122,7 +114,7 @@ def _row_to_webhook(r) -> dict:
         "name": r["name"],
         "target_url": r["target_url"],
         "has_secret": bool(plain_secret.strip()),
-        "secret_preview": _mask_secret(plain_secret),
+        "secret_preview": mask_key(plain_secret),
         "events": r["events"] if isinstance(r["events"], list) else [],
         "enabled": bool(r["enabled"]),
         "created_by": r["created_by"],

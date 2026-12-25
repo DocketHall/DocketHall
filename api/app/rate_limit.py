@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 import heapq
 import logging
 from collections import defaultdict, deque
@@ -121,6 +122,8 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/permits/public/lookup", 60, 60),
     ("GET", "/api/permits/public/verify", 60, 60),
     ("GET", "/api/public/search", 60, 60),
+    ("GET", "/api/docs/public", 60, 60),
+    ("POST", "/api/docs/feedback", 30, 60),
     ("GET", "/api/public/share-card", 60, 60),
     ("GET", "/api/public/transparency", 30, 60),
     ("GET", "/api/public/performance", 30, 60),
@@ -274,7 +277,9 @@ def check_public_confirm_email_rate_limit(email: str, limit: int = 3, window_sec
         return True
 
     tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
-    key = f"{tenant}:{(email or '').strip().lower()}"
+    # pat+1@example.com and pat@example.com are one mailbox.
+    mailbox = re.sub(r"\+[^@]*@", "@", (email or "").strip().lower())
+    key = f"{tenant}:{mailbox}"
     allowed, _, _ = rate_limiter.check("public_confirm_email", key, limit, window_sec)
     return allowed
 

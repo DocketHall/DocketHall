@@ -31,7 +31,7 @@ from ...pdf.ua import blank, data_table_html, esc, kv_table_html, qr_img_html, r
 from ...pdf_accessibility.status import other_format_html
 from ...rows import Conn, Row
 from .certificate_rule import has_certificate_status, latest_inspections, missing_pass
-from .inspections import require_inspections_enabled
+from .inspections import APPLICANT_NOTE, require_inspections_enabled
 from .loading import check_permit_access, get_permit_or_404
 from .models import CertificateOverrideIn
 from .printed import contractor_text, day_text, local_day_text, pair_text
@@ -133,11 +133,14 @@ def _certificate_html(conn: Conn, permit: dict, *, passed: bool) -> str:
     def when(i: dict) -> str:
         return local_day_text(i["completed_at"], tz) or day_text(i["scheduled_date"]) or "Not recorded"
 
+    def inspector_note(i: dict) -> str:
+        return "Passed" if i["notes"].startswith(APPLICANT_NOTE) else i["notes"] or "Passed"
+
     if passed:
         title, text = "Certificate of Occupancy & Completion", _PASSED_TEXT
         inspections = "<h2>Completed &amp; Passed Inspections</h2>" + data_table_html(
             ["Inspection Type", "Date", "Inspector", "Notes"],
-            [[i["inspection_type"], when(i), i["inspector"] or "Not recorded", i["notes"] or "Passed"]
+            [[i["inspection_type"], when(i), i["inspector"] or "Not recorded", inspector_note(i)]
              for i in permit["inspections"] if i["result"] == "passed"],
         )
     else:

@@ -20,7 +20,6 @@ Payments takes money for permits, reservations and more. Each feature lists its 
 """
 from __future__ import annotations
 
-import hmac
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -28,6 +27,7 @@ from typing import NamedTuple
 
 from fastapi import Request
 
+from .env import constant_time_equal
 from .rows import Conn
 
 # Raised with a 400 when a captured payment does not cover the fee. Staff see it as the reason the money was held.
@@ -150,4 +150,4 @@ def is_verified_owner(user: dict | None, record_email: str | None) -> bool:
         return False
     u_email = (user.get("email") or "").strip().lower()
     r_email = (record_email or "").strip().lower()
-    return bool(u_email and r_email and hmac.compare_digest(u_email, r_email))
+    return bool(u_email and r_email and constant_time_equal(u_email, r_email))

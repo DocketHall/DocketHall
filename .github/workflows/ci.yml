@@ -306,9 +306,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="WCAG check failed on main"
+          export title="WCAG check failed on main"
           body="The accessibility check failed for ${GITHUB_SHA}. ${RUN_URL}"
-          issue="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')"
+          # Only an issue this workflow opened counts, whatever other people name theirs.
+          issue="$(gh issue list --state open --app github-actions --limit 100 --json number,title \
+            --jq '[.[] | select(.title == env.title)][0].number // empty')"
           if [ -n "$issue" ]; then
             gh issue comment "$issue" --body "$body"
           else

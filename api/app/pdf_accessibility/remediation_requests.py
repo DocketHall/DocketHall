@@ -45,6 +45,8 @@ router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
 _VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
 _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY = 3
+# Anyone may send a request. Past this, staff still see them in the list and in the menu.
+_MAX_STAFF_EMAILS_PER_HOUR = 20
 
 
 def add_business_days(start: datetime, days: int) -> datetime:
@@ -151,6 +153,9 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
                 "WHERE LOWER(requester_email) = LOWER(%s) AND created_at > now() - interval '1 day'",
                 (email,),
             ))[0]
+        in_last_hour = returned_row(conn.execute(
+            "SELECT COUNT(*) FROM pdf_remediation_requests WHERE created_at > now() - interval '1 hour'"
+        ))[0]
         row = returned_row(conn.execute(
             "INSERT INTO pdf_remediation_requests "
             "(source_type, source_id, document_title, document_url, requester_name, requester_email, requester_phone, "
@@ -174,7 +179,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
         days_text = f"{sla_days} business day{'' if sla_days == 1 else 's'}"
         answer_by = f"{due_text} ({days_text}, not counting federal holidays)"
         emailed = bool(email) and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY and send_receipt(conn, email, contact, row["id"], answer_by)
-        if contact["contact_email"]:
+        if contact["contact_email"] and in_last_hour < _MAX_STAFF_EMAILS_PER_HOUR:
             tell_staff(conn, contact, row["id"], answer_by)
 
     message = (

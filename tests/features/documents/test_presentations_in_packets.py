@@ -130,3 +130,42 @@ def test_a_very_long_chart_is_shortened(monkeypatch):
 ])
 def test_numbers_read_as_the_chart_shows_them(raw, code, shown):
     assert number_text(raw, code) == shown
+
+
+# ------------------------------------------------------------------ small files that would fill the memory
+
+
+def test_a_long_number_format_is_read_quickly_and_ignored():
+    import time
+
+    start = time.process_time()
+    assert number_text("1200", "[$" * 20_000) == "1200"
+    assert [number_text("1", "[$" * 127) for _ in range(500)] == ["$1"] * 500
+    assert time.process_time() - start < 1
+    assert number_text("1200", "[$€-407]#,##0") == "€1,200"
+
+
+def test_a_long_outer_label_is_not_copied_whole_to_every_point():
+    from defusedxml import ElementTree
+
+    from app.modules.agendas.agenda_pdf.chart_numbers import chart_tables
+
+    inner = "".join(f'<c:pt idx="{n}"><c:v>{n}</c:v></c:pt>' for n in range(500))
+    labels = f'<c:cat><c:multiLvlStrRef><c:multiLvlStrCache><c:lvl>{inner}</c:lvl><c:lvl><c:pt idx="0"><c:v>{"A" * 50_000}</c:v></c:pt></c:lvl></c:multiLvlStrCache></c:multiLvlStrRef></c:cat>'
+    [table] = chart_tables(ElementTree.fromstring(chart(f"<c:ser>{labels}<c:val>{cache('num', range(500))}</c:val></c:ser>")))
+    assert len(table.labels) == 500
+    assert sum(map(len, table.labels.values())) <= 500 * 200
+
+
+@pytest.mark.parametrize("wide_cell", ["first", "spanning"])
+def test_tables_inside_the_cells_of_wide_tables_do_not_multiply(wide_cell):
+    from app.modules.agendas.agenda_pdf.doc_renderers import render_docx_body_html
+
+    names = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    wide = '<w:tcPr><w:gridSpan w:val="99"/></w:tcPr>'
+    inside = "<w:p><w:r><w:t>deep</w:t></w:r></w:p>"
+    for _ in range(4):
+        cells = f"<w:tc>{inside}</w:tc><w:tc>{wide}</w:tc>" if wide_cell == "first" else f"<w:tc/><w:tc>{wide}{inside}</w:tc>"
+        inside = f"<w:tbl><w:tr>{cells}</w:tr><w:tr><w:tc/></w:tr></w:tbl>"
+    html = render_docx_body_html(office.archive({"word/document.xml": f"<w:document {names}><w:body>{inside}</w:body></w:document>"}))
+    assert html.count("deep") == 17  # the parts of the innermost table, however many are around it

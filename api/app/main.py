@@ -18,7 +18,6 @@ import logging
 import os
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg import DataError
@@ -120,14 +119,14 @@ app = FastAPI(
 app.add_middleware(body_guard.BodyGuardMiddleware)
 
 
+_MAX_ERRORS_SHOWN = 100
+
+
 @app.exception_handler(RequestValidationError)
-async def refuse_invalid_request(request: Request, exc: RequestValidationError):
-    try:
-        return await request_validation_exception_handler(request, exc)
-    except ValueError:
-        # The answer repeats what was sent, and JSON cannot hold NaN or Infinity.
-        detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
-        return JSONResponse(status_code=422, content={"detail": detail})
+async def refuse_invalid_request(_request: Request, exc: RequestValidationError):
+    # Without what was sent: repeating a large body holds up every other request, and JSON cannot hold NaN or Infinity.
+    detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()[:_MAX_ERRORS_SHOWN]]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.exception_handler(DataError)

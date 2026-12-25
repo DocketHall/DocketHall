@@ -25,6 +25,7 @@ from typing import NamedTuple
 
 from fastapi import HTTPException, Request
 
+from ...env import constant_time_equal
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...db import pool
@@ -200,7 +201,7 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str, request: R
         if not is_public_card_enabled("complaints"):
             raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
         expected = (doc["complaint_number"] or "").upper()
-        if not CASE_NUMBERS.find(complaint_number, request, lambda given: hmac.compare_digest(given, expected) or None):
+        if not CASE_NUMBERS.find(complaint_number, request, lambda given: constant_time_equal(given, expected) or None):
             raise HTTPException(status_code=403, detail="Complaint number or authorization required")
         if doc["pending_review"]:
             raise HTTPException(status_code=404, detail="Document not found")

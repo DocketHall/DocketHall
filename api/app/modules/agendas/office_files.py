@@ -64,13 +64,19 @@ def check_unpacked_size(
             total += size
 
 
+class _Discard:
+    """Keeps nothing of what is parsed: a small file can hold millions of empty elements."""
+
+
 def _read_all(archive: zipfile.ZipFile, folder: str) -> None:
     """Unpack every part, which checks its checksum, and parse the ones that hold the document."""
     for info in archive.infolist():
         with archive.open(info) as part:
             if info.filename.startswith(folder) and info.filename.endswith((".xml", ".rels")):
-                for _, element in ET.iterparse(part):
-                    element.clear()
+                parser = ET.XMLParser(target=_Discard())
+                while chunk := part.read(65536):
+                    parser.feed(chunk)
+                parser.close()
             while part.read(1024 * 1024):
                 pass
 

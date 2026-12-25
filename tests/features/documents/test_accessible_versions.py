@@ -632,3 +632,28 @@ def test_every_kind_of_stored_pdf_that_the_database_allows_has_its_features_rule
     assert "".join(TABLES.split()).count(f"source_typeIN({listed})") == 2
     assert kinds == ["agenda_document", "agenda_packet", "agenda_minutes", "notice", "codification", "record"]
     assert find_stored_pdf_kind("invalid_type") is None
+
+
+def test_the_result_email_does_not_repeat_what_a_stranger_typed(admin_client, anon_client, monkeypatch):
+    sent: list[str] = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(s + b) or 1)
+    made = anon_client.post("/api/pdf/public/remediation-requests", json={
+        "document_title": "Refund due at evil.example", "requester_email": f"victim-{uuid.uuid4().hex[:8]}@example.com"}).json()
+    sent.clear()
+    assert admin_client.patch(f"/api/pdf/remediation-requests/{made['id']}", json={"status": "declined"}).status_code == 200
+    assert len(sent) == 1 and "evil.example" not in sent[0]
+
+
+def test_many_requests_do_not_fill_the_citys_mailbox(admin_client, anon_client, monkeypatch):
+    sent: list[str] = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(s) or 1)
+    monkeypatch.setattr(remediation_requests, "_MAX_STAFF_EMAILS_PER_HOUR", 2)
+    with pool.connection() as conn:
+        conn.execute("DELETE FROM pdf_remediation_requests")
+    set_policy(admin_client, contact_email="ada@city.example")
+    try:
+        for _ in range(4):
+            assert anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_phone": "555-0100"}).status_code == 200
+        assert len(sent) == 2
+    finally:
+        set_policy(admin_client, contact_email="")

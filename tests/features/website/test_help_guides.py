@@ -126,3 +126,17 @@ def test_feedback_is_counted_without_saying_who_sent_it(anon_client, admin_clien
         {"kind": "helpful", "subject": "apply-for-a-permit", "hits": 2},
         {"kind": "no_results", "subject": "dog license", "hits": 1},
     ]
+
+
+def test_help_guides_have_a_ceiling_that_still_lets_staff_shorten_one(admin_client, monkeypatch):
+    from app import docs
+
+    assert admin_client.post("/api/docs", json={"title": "One", "body": "x" * 60}).status_code == 201
+    monkeypatch.setattr(docs, "_MAX_CITY_GUIDE_TEXT", 100)
+    refused = admin_client.post("/api/docs", json={"title": "Two", "body": "x" * 60})
+    assert (refused.status_code, "full" in refused.json()["detail"]) == (409, True)
+    assert _edit(admin_client, "permits-guide", body="x" * 60).status_code == 409
+    assert _edit(admin_client, "one", body="x" * 90).status_code == 200
+    monkeypatch.setattr(docs, "_MAX_CITY_GUIDES", 1)
+    assert admin_client.post("/api/docs", json={"title": "Two", "body": ""}).status_code == 409
+    assert _edit(admin_client, "one", body="Short").status_code == 200

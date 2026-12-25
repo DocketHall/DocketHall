@@ -32,7 +32,8 @@ BillType = Literal["utility", "citation", "license", "misc"]
 BillStatus = Literal["unpaid", "paid", "waived"]
 
 
-BILL_AMOUNT_RE = re.compile(r"^\$?\s*\d[\d,]*(?:\.\d{1,2})?$")
+# Longer numbers are no amount of money, and too long for exact arithmetic.
+BILL_AMOUNT_RE = re.compile(r"^\$?\s*\d[\d,]{0,14}(?:\.\d{1,2})?$")
 
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")

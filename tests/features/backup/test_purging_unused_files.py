@@ -163,3 +163,39 @@ def test_another_city_sees_its_own_files_and_backups(api_client, monkeypatch):
         with pytest.raises(HTTPException) as refused:
             storage_admin._validate_tenant_key("agendas/9999/old.txt")
         assert refused.value.status_code == 403
+
+
+def test_a_file_named_without_its_citys_folder_is_in_use_and_backed_up(api_client, monkeypatch):
+    import zipfile
+
+    from app import tenancy
+    from app.backup import export, offsite, storage_admin
+
+    with another_city(monkeypatch) as (slug, schema), tenancy.tenant_context(slug, schema):
+        store("address-proofs/old.pdf", b"%PDF-1.4 proof")
+        user = sql("INSERT INTO users (username, email, password_hash) VALUES ('pat', 'pat@example.com', 'x') RETURNING id")[0]
+        sql("INSERT INTO address_verifications (user_id, address_text, household_key, connection, proof_kind, proof_file_key) "
+            "VALUES (%s, '12 Oak Street', 'x', 'owner', 'utility_bill', 'address-proofs/old.pdf')", user)
+        _, items = storage_admin._scan_storage(0)
+        assert {i["key"]: i["status"] for i in items} == {f"tenants/{slug}/address-proofs/old.pdf": "referenced"}
+        path = export.build_backup_zip(include_users=True, exported_by="admin")
+        try:
+            with zipfile.ZipFile(path) as archive:
+                assert any(name.endswith("address-proofs/old.pdf") for name in archive.namelist())
+        finally:
+            os.unlink(path)
+
+        for day in (1, 2, 3):
+            store(f"backups/{slug}/dockethall_backup_2020010{day}_010000.zip", b"backup")
+        client, bucket, folder = offsite.document_storage(), offsite.document_bucket(), f"backups/{slug}/"
+        assert offsite._prune_snapshots(client, bucket, folder, {"retain_backups_count": 1}) == 2
+        assert {k for k in stored() if "backups/" in k} == {f"tenants/{slug}/backups/{slug}/dockethall_backup_20200103_010000.zip"}
+
+
+def test_every_column_that_names_a_file_follows_a_restore_into_another_city():
+    from app.backup import export, restore
+    from app.registry import get_all_registered_modules
+
+    own = {column for columns in export._OBJECT_KEY_COLUMNS.values() for column in columns}
+    of_modules = {files.column for module in get_all_registered_modules() for files in module.files.stored}
+    assert own | of_modules <= restore._OBJECT_KEY_VALUE_COLUMNS

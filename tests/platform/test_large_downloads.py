@@ -21,7 +21,7 @@ import io
 import pytest
 
 from app import storage
-from tests.support.payments import sql
+from tests.support.payments import make_permit, sql
 from tests.support.website import overwrite_stored
 
 TEXT = b"Minutes of the city council. " * 20_000
@@ -213,3 +213,31 @@ def test_a_local_file_says_its_size(tmp_path):
     obj = client.get_object("records", "a.txt")
     assert (obj.size, obj.read()) == (5, b"hello")
     obj.close()
+
+
+def _permit_files(admin, applicant):
+    """The addresses of a permit's, a property's and a contractor's file, all stored as "big"."""
+    permit = make_permit(admin, applicant)["id"]
+    plan = sql("INSERT INTO permit_documents (permit_id, filename, content_type, object_key) "
+               "VALUES (%s, 'plan.pdf', 'application/pdf', 'big') RETURNING id", permit)[0]
+    parcel = sql("INSERT INTO permit_parcels (parcel_id, address) VALUES ('BIG-1', '1 Oak St') RETURNING id")[0]
+    survey = sql("INSERT INTO property_surveys (property_id, filename, content_type, object_key) "
+                 "VALUES (%s, 'plan.pdf', 'application/pdf', 'big') RETURNING id", parcel)[0]
+    builder = sql("INSERT INTO contractor_licenses (business_name, license_number, coi_filename, coi_content_type, coi_object_key) "
+                  "VALUES ('Acme', 'L-1', 'plan.pdf', 'application/pdf', 'big') RETURNING id")[0]
+    paper = sql("INSERT INTO contractor_documents (contractor_id, filename, content_type, object_key) "
+                "VALUES (%s, 'plan.pdf', 'application/pdf', 'big') RETURNING id", builder)[0]
+    return [f"/api/permits/{permit}/documents/{plan}/download", f"/api/permits/surveys/{survey}/download",
+            f"/api/permits/contractors/{builder}/documents/{paper}/download", f"/api/permits/contractors/{builder}/coi/download"]
+
+
+def test_private_permit_files_are_sent_in_pieces_too(admin_client, applicant_client, reads):
+    urls = _permit_files(admin_client, applicant_client)
+    assert [admin_client.get(url).status_code for url in urls] == [404] * 4
+    overwrite_stored("big", PDF)
+    for url in urls:
+        res = admin_client.get(url)
+        assert (res.status_code, res.content, res.headers["cache-control"]) == (200, PDF, "private, no-store"), url
+        assert res.headers["content-disposition"] == 'inline; filename="plan.pdf"'
+    assert max(reads["sizes"]) <= 65536
+    assert reads["closed"] == 4
