@@ -269,10 +269,12 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
             changes.append("Auto-Issued on Payment")
             email_changes.append("Status: Auto-Issued upon payment confirmation")
         log_permit_activity(conn, permit_id, body, user, changes, notes_changed)
-        if (changes or notes_changed) and not status_change:  # a status change writes its own audit entry
+        # A status change writes its own audit entry, which says nothing about the other edits sent with it.
+        edited = [c for c in changes if not (status_change and c.startswith("Status -> "))]
+        if edited or notes_changed:
             record_audit(
                 user["username"], "permit.updated", "permits", cur["permit_number"],
-                f"{cur['permit_number']}: {', '.join(changes) or 'Review notes updated'}", conn=conn,
+                f"{cur['permit_number']}: {', '.join(edited) or 'Review notes updated'}", conn=conn,
             )
         result = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         send_permit_update_notices(

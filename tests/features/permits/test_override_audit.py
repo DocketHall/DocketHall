@@ -72,3 +72,16 @@ def test_a_balance_override_with_nothing_owing_is_not_recorded(admin_client, app
     patch(admin_client, paid, "closed", override_unpaid_balance=True, payment_status="paid")
     assert audits("permits.balance_override") == []
     assert "Override" not in activity(paid)
+
+
+def test_other_edits_sent_with_a_status_change_are_audited(admin_client, applicant_client):
+    permit, _ = held_permit(admin_client, applicant_client)
+    patch(admin_client, permit, "under_review", assigned_to="pat", owner_name="Sam Owner")
+    patch(admin_client, permit, "approved", review_notes="Looks right")
+    patch(admin_client, permit, "issued")  # nothing but the status
+    number = permit["permit_number"]
+    assert summaries("permit.updated") == [
+        f"{number}: Assigned -> pat, Application Details Updated",
+        f"{number}: Review notes updated",
+    ]
+    assert len(summaries("permit.status_changed")) == 3
