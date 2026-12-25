@@ -1,0 +1,86 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useCallback, useRef, useState } from 'react';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { REQUEST_LABELS } from './constants.js';
+import type { RemediationRequest } from './types.js';
+import type { ShowToast } from '../../core/toast.jsx';
+
+const QUESTIONS: Partial<Record<string, [string, string]>> = {
+  fulfilled: ['Mark this request fulfilled?', 'Mark fulfilled'],
+  declined: ['Decline this request?', 'Decline request'],
+};
+
+/** Residents' requests for accessible versions. */
+export function useRequests({ loadAudit, showToast }: { loadAudit: () => Promise<void>; showToast: ShowToast }) {
+  const [requests, setRequests] = useState<RemediationRequest[]>([]);
+  const [requestsErr, setRequestsErr] = useState('');
+  const [loadingReqs, setLoadingReqs] = useState(false);
+  const [reqNoteById, setReqNoteById] = useState<Record<string, string>>({});
+  const [requestResult, setRequestResult] = useState('');
+  const requestsHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  const loadRequests = useCallback(async () => {
+    setLoadingReqs(true);
+    try {
+      setRequests(await fetchAllPages('/api/pdf/remediation-requests', { rowsOf: (answer) => answer.items || [], firstPageBare: true }));
+      setRequestsErr('');
+    } catch (err) {
+      setRequestsErr((err as Error).message || 'Failed to load accessibility requests');
+    } finally {
+      setLoadingReqs(false);
+    }
+  }, []);
+
+  async function updateRequestStatus(reqItem: RemediationRequest, nextStatus: string) {
+    const [title, confirmLabel] = QUESTIONS[nextStatus] || [];
+    if (title && !(await confirmAction({
+      title,
+      message: `Request #${reqItem.id}, "${reqItem.document_title}". `
+        + (reqItem.requester_email
+          ? `An email with the result and your resolution note goes to ${reqItem.requester_email} now.`
+          : `No email will be sent, because the person gave no email address.${reqItem.requester_phone ? ` Call ${reqItem.requester_phone}.` : ''}`),
+      confirmLabel,
+      danger: nextStatus === 'declined',
+    }))) return;
+    setRequestResult('');
+    try {
+      const res = await api<{ result_emailed?: boolean } | null>(`/api/pdf/remediation-requests/${reqItem.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: nextStatus,
+          // Only an edited note is sent, so a status change alone never clears the stored one
+          ...(reqItem.id in reqNoteById ? { resolution_note: reqNoteById[reqItem.id] } : {}),
+        }),
+      });
+      setReqNoteById(({ [reqItem.id]: _sent, ...rest }) => rest);
+      const emailed = res?.result_emailed ? `An email was sent to ${reqItem.requester_email}.` : 'No email was sent.';
+      setRequestResult(`Request #${reqItem.id} is now: ${REQUEST_LABELS[nextStatus]}.${title ? ` ${emailed}` : ''}`);
+      // The pressed button is removed with the status change, so keep focus nearby
+      requestsHeadingRef.current?.focus();
+      await loadRequests();
+      await loadAudit();
+    } catch (err) {
+      showToast((err as Error).message || 'The request could not be updated', 'error');
+    }
+  }
+
+  return { requests, requestsErr, loadingReqs, reqNoteById, setReqNoteById, requestResult, requestsHeadingRef, loadRequests, updateRequestStatus };
+}
