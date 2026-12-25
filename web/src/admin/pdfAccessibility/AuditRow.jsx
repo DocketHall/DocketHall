@@ -42,7 +42,7 @@ function DocumentCell({ it }) {
 function SelectCell({ it, rowKey, selected, toggleSelected }) {
   return (
     <td data-label="Select">
-      {it.triage_status !== 'archived_exempt' && (
+      {it.triage_status !== 'archived_exempt' && !it.check_only && (
         <input type="checkbox" aria-label={`Select ${it.title}`} checked={selected.includes(rowKey)} onChange={() => toggleSelected(rowKey)} />
       )}
     </td>
@@ -56,6 +56,9 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }) {
   if (shownFor !== stored) { // saved, here or by a bulk change
     setShownFor(stored);
     setChoice(stored);
+  }
+  if (it.check_only) {
+    return <td data-label="Triage" className="small-text"><span className="muted">Not sorted</span></td>;
   }
   return (
     <td data-label="Triage" className="small-text">
@@ -148,6 +151,9 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
 function ActionsCell(props) {
   const { it, openReview, undoReview } = props;
   const failing = (it.checks || []).some((c) => c.status === 'fail');
+  if (it.check_only) {
+    return <td data-label="Actions" className="small-text narrow">Checked only. Open it from its own screen.</td>;
+  }
   return (
     <td data-label="Actions" className="nowrap">
       <div className="cluster">

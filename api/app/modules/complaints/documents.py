@@ -224,6 +224,17 @@ def open_document(doc_id: int, user: dict | None, complaint_number: str, request
     return stored, media_type, disposition, safe_filename(doc["filename"])
 
 
+def stored_document(doc_id: int, user: dict) -> Row:
+    """Where a file is kept and its name, for staff who may open it."""
+    with pool.connection() as conn:
+        doc = queries.document_to_download(conn, doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if doc["is_confidential"] and not has_permission(user, "complaints.view_private"):
+        raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
+    return doc
+
+
 def _lock_document(conn: Conn, complaint_id: int, doc_id: int, user: dict) -> Row:
     doc = queries.lock_document(conn, complaint_id, doc_id)
     if not doc:

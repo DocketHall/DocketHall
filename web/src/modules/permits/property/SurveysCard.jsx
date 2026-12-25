@@ -21,6 +21,7 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { formatDate } from '../../../core/api.js';
 import SurveyForm from './SurveyForm.jsx';
+import FileCheckNote from '../../../core/FileCheckNote.jsx';
 
 export default function SurveysCard({ profile, survey }) {
   const { showSurveyForm, setShowSurveyForm } = survey;
@@ -59,6 +60,7 @@ export default function SurveysCard({ profile, survey }) {
                   <a className="btn sm" href={`/api/permits/surveys/${s.id}/download`} target="_blank" rel="noreferrer">
                     Download PDF
                   <span className="sr-only"> (opens in new tab)</span></a>
+                  <FileCheckNote url={`/api/permits/surveys/${s.id}/accessibility`} name={s.filename} />
                 </td>
               </tr>
             ))}

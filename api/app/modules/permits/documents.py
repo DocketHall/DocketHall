@@ -77,6 +77,7 @@ from .compliance import qr_verification_html
 from .printed import day_text, moment_text, payment_text
 from ... import storage
 from ...pdf.letterhead import letterhead_html
+from ...pdf_accessibility.remediate import stored_file_problems
 from ...pdf.ua import data_table_html, esc, esc_lines, kv_table_html, render_pdf_ua
 from ...rows import Conn, returned_row
 
@@ -571,6 +572,25 @@ def download_permit_document(
             "Cache-Control": "private, no-store",
         },
     )
+
+
+@router.get("/{permit_id}/documents/{doc_id}/accessibility")
+def check_permit_document(permit_id: int, doc_id: int, _: dict = Depends(require_permission("permits.manage"))):
+    """What a screen reader would have trouble with. Staff are warned; no upload is refused for it."""
+    with pool.connection() as conn:
+        row = queries.permit_document(conn, permit_id, doc_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return stored_file_problems(row["object_key"], row["filename"])
+
+
+@router.get("/surveys/{survey_id}/accessibility")
+def check_property_survey(survey_id: int, _: dict = Depends(require_permission("permits.manage"))):
+    with pool.connection() as conn:
+        row = conn.execute("SELECT filename, object_key FROM property_surveys WHERE id = %s", (survey_id,)).fetchone()
+    if not row or not row["object_key"]:
+        raise HTTPException(status_code=404, detail="Survey file not found")
+    return stored_file_problems(row["object_key"], row["filename"])
 
 
 @router.patch("/{permit_id}/documents/{doc_id}/supersede")

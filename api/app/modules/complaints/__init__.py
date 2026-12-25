@@ -16,7 +16,7 @@
 """Administrative & Code Complaints module definition."""
 from ...module_parts import (
     Account, AccountList, Alerts, BackupTable, BellItems, Files, PublicCard, PublicSite, RetentionRule, StoredFiles,
-    TableLink,
+    StoredPdfKind, StoredPdfTable, TableLink,
 )
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
@@ -191,6 +191,22 @@ MODULE = CivicModule(
             StoredFiles("complaint_documents", "object_key", "Complaint {label}", "'#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
         ),
         folders={"complaints": "311 & Code Enforcement"},
+        pdfs=(
+            StoredPdfKind(
+                "complaint_document", "complaints", "complaints.manage", "Complaints", position=60,
+                stored_in=StoredPdfTable(
+                    "complaint_documents", "object_key",
+                    title_sql="(SELECT complaint_number FROM complaints c WHERE c.id = complaint_id) || ': ' || COALESCE(NULLIF(title, ''), filename)",
+                    filename_sql="filename",
+                    listed_sql="NOT is_confidential AND LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+                ),
+                public_url=lambda _conn, file_id: f"/api/complaints/documents/{file_id}/download",
+                is_public=lambda _conn, _file_id: False,
+                resident_facing=False,
+                has_typed_title=False,
+                check_only=True,
+            ),
+        ),
     ),
     assistant_tools=tools.TOOLS,
     offers=(CODE_CASES,),

@@ -25,6 +25,7 @@ You need a parcel ID or a street address.
 3. Read the sections. **Open** beside a permit or code case takes you to it.
 4. To add a parcel, select **+ Add Property**, fill it in and select **Save Property**. To correct one, select **Edit Property**.
 5. To file an old survey, select **+ Upload Historical Survey**, choose the file and select **Save Survey**.
+   - **Accessibility warning** beside a survey means that some people could not read it. Open the warning to see why.
 6. To see parcels on a map, select **Interactive Parcel / GIS Map**.
 
 ## What happens next

@@ -27,6 +27,7 @@ import LoadError from '../../core/LoadError.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
+import { confirmFileToSend } from '../../core/confirmFileToSend.js';
 
 export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }) {
   const { items: foiaItems, setItems: setFoiaItems } = list;
@@ -106,6 +107,10 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                               const input = e.target;
                               const f = input.files?.[0];
                               if (!f) return;
+                              if (!(await confirmFileToSend(f))) {
+                                input.value = '';
+                                return;
+                              }
                               const fd = new FormData();
                               fd.append('file', f);
                               try {

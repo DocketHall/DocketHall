@@ -17,6 +17,7 @@
 
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
+import FileCheckNote from '../../../core/FileCheckNote.jsx';
 
 export default function ContractorDocRow({ c, d, load, showToast }) {
   return (
@@ -41,6 +42,7 @@ export default function ContractorDocRow({ c, d, load, showToast }) {
       >
         {d.filename || d.title || 'Document'}
       <span className="sr-only"> (opens in new tab)</span></a>
+      <FileCheckNote url={`/api/permits/contractors/${c.id}/documents/${d.id}/accessibility`} name={d.filename} />
       <button
         type="button"
         className="btn sm"

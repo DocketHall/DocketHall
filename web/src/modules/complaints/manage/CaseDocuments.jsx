@@ -16,6 +16,7 @@
  */
 
 import { formatSize } from '../../../core/api.js';
+import FileCheckNote from '../../../core/FileCheckNote.jsx';
 
 function DocStatusBadges({ doc }) {
   const badge = (label, background, color) => (
@@ -85,6 +86,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
             ({d.doc_category}, {formatSize(d.size_bytes)})
           </span>
           <DocStatusBadges doc={d} />
+          <FileCheckNote url={`/api/complaints/documents/${d.id}/accessibility`} name={d.filename} />
           <span className="actions gap-above-sm">
             {(d.is_confidential || d.pending_review) && (
               <button type="button" className="btn sm" aria-label={`Make public: ${d.filename}`} onClick={() => handleDocVisibility(d, false)}>

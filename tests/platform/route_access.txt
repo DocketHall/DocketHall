@@ -292,6 +292,7 @@ GET /api/codification/sections/{section_id}/revisions
 POST /api/codification/sections/{section_id}/split
 
 [any of: complaints.manage]
+GET /api/complaints/documents/{doc_id}/accessibility
 GET /api/complaints
 GET /api/complaints/assets
 POST /api/complaints/assets
@@ -381,6 +382,9 @@ DELETE /api/pages/{page_id}
 PATCH /api/pages/{page_id}
 
 [any of: permits.manage]
+GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/accessibility
+GET /api/permits/surveys/{survey_id}/accessibility
+GET /api/permits/{permit_id}/documents/{doc_id}/accessibility
 POST /api/ai/permits/{permit_id}/evaluate
 GET /api/ai/permits/{permit_id}/reviews
 GET /api/permits
@@ -627,7 +631,7 @@ POST /api/payments/unapplied/{payment_id}/resolve
 GET /api/sla/alerts
 GET /api/sla/rules
 
-[any of: agendas.manage, codification.manage, notices.manage, records.manage, settings.manage]
+[any of: agendas.manage, codification.manage, complaints.manage, notices.manage, permits.manage, records.manage, settings.manage]
 POST /api/pdf/accessible-html
 POST /api/pdf/check
 GET /api/pdf/companions/{source_type}/{source_id}

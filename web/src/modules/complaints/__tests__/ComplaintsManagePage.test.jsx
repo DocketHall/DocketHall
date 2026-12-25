@@ -597,6 +597,17 @@ describe('staff work on complaints', () => {
       expect(writes()).toEqual([]);
     });
 
+    it('warns about a file that is hard to read, on the case and before it is made public', async () => {
+      const pdf = { ...doc, id: 6, title: 'survey.pdf', filename: 'survey.pdf' };
+      await openCase({ documents: [pdf] }, { 'GET /api/complaints/documents/6/accessibility': { problems: ['It has no tags.'] } });
+      expect(await screen.findByText('It has no tags.')).toBeInTheDocument();
+      window.confirm.mockReturnValueOnce(false);
+      press('Make public: survey.pdf');
+      await settle();
+      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Accessibility warning: It has no tags.'));
+      expect(writes()).toEqual([]);
+    });
+
     it('deletes a file only after confirming', async () => {
       const { change } = await openCase({ documents: [doc] });
       window.confirm.mockReturnValueOnce(false);
