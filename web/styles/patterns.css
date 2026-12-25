@@ -60,6 +60,7 @@
 /* Looks that several areas had written for themselves. */
 .actions-end { justify-content: flex-end; }
 .align-top { align-items: flex-start; }
+.align-end { align-items: flex-end; }
 .anchor { position: relative; }
 .block-title, h2.block-title, h3.block-title { margin: 0 0 .25rem; font-size: 1rem; font-weight: 600; color: var(--ui-text); }
 .box-pad { padding: .75rem; border-radius: 6px; }
