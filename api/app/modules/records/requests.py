@@ -26,6 +26,7 @@ from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
+from ...money import require_plain_amount
 from ...public_limits import may_email_staff
 from ...rows import Conn, Row
 from ...sla import get_sla_target_days
@@ -104,6 +105,16 @@ def email_requester(row: Row, *, conn: Conn) -> None:
     )
 
 
+def _require_answer(row: Row) -> None:
+    """A fulfilled request hands over a file, or says in writing why there is none."""
+    if row["status"] == "fulfilled" and not (row["fulfillment_filename"] or row["response_notes"].strip()):
+        raise field_error(
+            "Upload the response file first, or explain in Response Notes why there is none, "
+            "such as no matching records or records handed over another way.",
+            "response_notes",
+        )
+
+
 def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
     """Change a records request, and tell the requester when it is ready, fulfilled or denied."""
     require_not_demo_mode("Updating FOIA requests")
@@ -111,6 +122,8 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
     if norm_status is not None and norm_status not in FOIA_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
     due_date = optional_iso_date(body.due_date, "due_date") if body.due_date is not None else None
+    if body.fee_estimate is not None:
+        require_plain_amount(body.fee_estimate, "fee_estimate")
     changes = {
         "status": norm_status,
         "assigned_to": body.assigned_to.strip() if body.assigned_to is not None else None,
@@ -124,6 +137,8 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
             raise HTTPException(status_code=404, detail="Records request not found")
         prev_status = (locked["status"] or "").strip().lower()
         row = change_request(conn, req_id, {name: value for name, value in changes.items() if value is not None})
+        if norm_status is not None or body.response_notes is not None:
+            _require_answer(row)
         if norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
             email_requester(row, conn=conn)
     record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {row['status']}")

@@ -205,6 +205,10 @@ test.describe('Whole tasks by clicking', () => {
 
     await staff.goto('/app/records-repo/foia');
     await expect(staff.locator('main')).toContainText(subject);
+    await button(staff, `Edit FOIA request ${number}`).click();
+    await staff.getByLabel('Response Notes').fill('No matching records.');
+    await button(staff, 'Save Details').click();
+    await expect(staff.getByText('FOIA details saved')).toBeVisible();
     await staff.getByLabel(`Status for FOIA request ${number}`).selectOption('fulfilled');
     await expect(staff.getByText('FOIA request updated')).toBeVisible();
 
