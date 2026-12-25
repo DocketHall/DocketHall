@@ -150,7 +150,8 @@ describe('PDF accessibility audit, requests and settings', () => {
     routes.push(['GET', '/api/pdf/settings', () => (ok ? jsonResponse({ publish_policy: 'strict', remediation_sla_days: 7 }) : jsonResponse({ detail: 'Settings unavailable' }, 500))]);
     render(<PdfAccessibilityPage canManageSettings />);
     fireEvent.click(await screen.findByRole('tab', { name: /Policy/ }));
-    const alert = await screen.findByText(/Settings unavailable/);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Settings unavailable');
     expect(screen.queryByRole('button', { name: 'Save Policy Settings' })).toBeNull();
     ok = true;
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));

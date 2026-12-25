@@ -25,6 +25,7 @@ import { editedFields } from '../../core/recordForm.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 
 const COMPLAINT_NOTIFICATION_EVENTS = [
   {
@@ -162,7 +163,7 @@ export default function ComplaintPrefsPage() {
                   />
                 </div>
                 <div className="field field-sm">
-                  <label htmlFor="cp-hearing-days">Days to Ask for a Hearing</label>
+                  <label htmlFor="cp-hearing-days">Days to Ask for a Hearing<RequiredMark /></label>
                   <input
                     id="cp-hearing-days"
                     type="number"

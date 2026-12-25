@@ -50,6 +50,6 @@ export default {
     },
   ],
   footer: [
-    { column: 'Payments', order: 10, label: 'Pay Utility Bill', tab: 'pay' },
+    { column: 'Payments', order: 10, label: 'Pay Utility Bill', tab: 'utilities' },
   ],
 };

@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = (process.env.CIVICDESK_LIVE_URL || 'http://localhost:8080').replace(/\/+$/, '');
 
-const WCAG = /1[89]-wcag-.*\.spec\.js/;
-const TASKS = /2\d-.*\.spec\.js/;
+const WCAG = /(1[89]|2[0-9])-wcag-.*\.spec\.js/;
+const TASKS = /2\d-(?!wcag-).*\.spec\.js/;
 
 export default defineConfig({
   testDir: './specs',
@@ -42,6 +42,7 @@ export default defineConfig({
         viewport: { width: 390, height: 844 },
       },
     },
+    { name: 'wcag-samples', testMatch: /00-wcag-samples\.setup\.js/, use: { ...devices['Desktop Chrome'] } },
     {
       // Each test makes its own records, so they may run side by side: npx playwright test --project tasks --workers 4
       name: 'tasks',
@@ -53,6 +54,7 @@ export default defineConfig({
       // Only reads pages, so its tests may run side by side: npx playwright test --project wcag --workers 4
       name: 'wcag',
       testMatch: WCAG,
+      dependencies: ['wcag-samples'],
       fullyParallel: true,
       use: { ...devices['Desktop Chrome'], trace: 'off', video: 'off', screenshot: 'off' },  // problems are listed in words
     },

@@ -24,6 +24,7 @@ import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
 import { useLoad } from './useLoad.js';
+import LoadError from './LoadError.jsx';
 
 /** Online payments that were received but could not be credited, with a way to settle each. */
 export default function UnappliedPaymentsCard({ onResolved }) {
@@ -64,9 +65,7 @@ export default function UnappliedPaymentsCard({ onResolved }) {
 
   if (loadError) {
     return (
-      <div className="error-msg" role="alert">
-        {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
-      </div>
+      <LoadError message={loadError} onRetry={load} />
     );
   }
   if (!payments.length) return null;

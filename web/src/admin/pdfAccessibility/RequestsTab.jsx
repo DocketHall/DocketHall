@@ -21,6 +21,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { REQUEST_LABELS } from './constants.js';
+import LoadError from '../../core/LoadError.jsx';
 
 const BADGES = { fulfilled: 'active', open: 'disabled' };
 
@@ -97,10 +98,7 @@ function RequestList(props) {
   const { requests, requestsErr, loadingReqs, loadRequests } = props;
   if (requestsErr) {
     return (
-      <div className="error-msg" role="alert">
-        {requestsErr}{' '}
-        <button type="button" className="btn sm" onClick={loadRequests}>Try again</button>
-      </div>
+      <LoadError message={requestsErr} onRetry={loadRequests} />
     );
   }
   if (requests.length === 0) {

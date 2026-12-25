@@ -39,7 +39,7 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
         </select>
       </div>
       <div className="field field-grow">
-        <span className="field-label">Active Reviewers</span>
+        <div className="field-label"><h2 className="plain-heading">Active Reviewers</h2></div>
         <div className="cluster-center">
           {outstandingTags.length > 0 ? outstandingTags.map((t) => (
             <span key={t.id} className="badge review-tag">

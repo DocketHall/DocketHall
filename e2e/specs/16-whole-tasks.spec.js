@@ -134,6 +134,7 @@ test.describe('Whole tasks by clicking', () => {
     await button(staff, 'Add Item').click();
     await expect(staff.locator('main')).toContainText('Repair the bridge');
     await staff.getByLabel('Agenda Category').selectOption({ label: 'Finalized Agendas' });
+    await staff.getByRole('button', { name: 'Save: Agenda Category' }).click();
     await staff.getByRole('dialog', { name: 'Finalize agenda' }).getByRole('button', { name: 'Finalize' }).click();
     await expect(staff.getByText(/^Posted \/ Finalized:/)).toBeVisible();
 
@@ -197,7 +198,7 @@ test.describe('Whole tasks by clicking', () => {
     await resident.getByLabel(/^Records Subject/).fill(subject);
     await button(resident, 'Submit Request').click();
     await button(resident, 'Send Request').click();
-    const number = (await resident.getByText(/Submitted PRR-/).textContent()).match(/PRR-[\w-]+/)[0];
+    const number = (await resident.getByRole('heading', { name: /Your request number is PRR-/ }).textContent()).match(/PRR-[\w-]+/)[0];
 
     await staff.goto('/app/records-repo/foia');
     await expect(staff.locator('main')).toContainText(subject);

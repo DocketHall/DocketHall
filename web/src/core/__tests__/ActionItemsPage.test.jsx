@@ -99,6 +99,16 @@ describe('ActionItemsPage focus', () => {
     history.replaceState(null, '', '/');
   });
 
+  it('puts the focus in the search box when the filters are cleared', async () => {
+    mockApi.mockResolvedValue({ items: [{ key: 'a:1', category: 'agendas', severity: 'normal', badge: 'Agenda', title: 'Trail grant', route: '#x' }], count: 1 });
+    render(<ToastProvider><ActionItemsPage me={{ id: 1 }} /></ToastProvider>);
+    const search = await screen.findByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear Filters' }));
+    expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
+  });
+
   it('moves focus to the next row when the pressed row is removed', async () => {
     const items = [1, 2].map((n) => ({ key: `k${n}`, title: `Item ${n}`, category: 'a', badge: 'B', route: '#x' }));
     mockApi.mockImplementation((path) => Promise.resolve(path === '/api/notifications/pending' ? { items } : {}));

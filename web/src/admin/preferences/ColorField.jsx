@@ -27,11 +27,11 @@ export default function ColorField({ colorKey: key, label, form, setForm }) {
   const pickerVal = /^#[0-9a-f]{6}$/i.test(shown) ? shown : DEFAULT_THEME[key];
   return (
     <div className="field">
-      <label htmlFor={`pref-${key}`}>{label}</label>
+      <label id={`pref-${key}-label`} htmlFor={`pref-${key}`}>{label}</label>
       <div className="icon-row">
         <input
           type="color"
-          aria-label={label}
+          aria-labelledby={`pref-${key}-label`}
           value={pickerVal}
           onChange={(e) => {
             const next = { ...themeOf(form), [key]: e.target.value };

@@ -21,6 +21,7 @@ import LoadingSkeleton from './LoadingSkeleton.jsx';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
+import LoadError from './LoadError.jsx';
 
 export default function ModuleNotificationsCard({ moduleId, title = 'Notifications & Routing', events = [] }) {
   const showToast = useToast();
@@ -134,9 +135,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading notification settings…" />
       ) : loadError ? (
-        <div className="error-msg" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
-        </div>
+        <LoadError message={loadError} onRetry={load} />
       ) : (
         <form onSubmit={handleSave} className="stack-lg">
           <FormError error={saveError} />
@@ -193,7 +192,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                   </label>
                 </div>
 
-                <div>
+                <div role="group" aria-label={`Notify DocketHall Users: ${ev.label}`}>
                   <div className="card-subject">
                     Notify DocketHall Users
                   </div>

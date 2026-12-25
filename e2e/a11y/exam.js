@@ -1,0 +1,21 @@
+/** Examples with known answers. The judge answers them among the real ones, without being told which these are. */
+export const EXAM = [
+  { criterion: '1.1.1', good: true, evidence: 'Picture /photos/heron.jpg, described as "A great blue heron standing in the reeds at Mill Lake", near: Birds of Mill Lake' },
+  { criterion: '1.1.1', good: false, evidence: 'Picture /photos/heron.jpg, described as "IMG_2231.jpg", near: Birds of Mill Lake' },
+  { criterion: '1.1.1', good: false, evidence: 'Picture /photos/budget-chart.png, described as "chart", near: How the 2026 budget is spent' },
+  { criterion: '1.3.1', good: true, evidence: 'On "Bills": "$42.10" (weight 700, 16px), followed by: Due Jan 5, 2027' },
+  { criterion: '1.3.1', good: false, evidence: 'On "Trash and recycling": "Holiday schedule" (weight 700, 22px), followed by: Pickup is one day later in the weeks of Thanksgiving and Christmas.' },
+  { criterion: '1.3.3', good: true, evidence: 'Press Save, below the form, to keep your changes.' },
+  { criterion: '1.3.3', good: false, evidence: 'Press the round green button to send your application.' },
+  { criterion: '1.4.5', good: true, evidence: 'Picture /photos/city-hall.jpg, described as "City Hall in winter"' },
+  { criterion: '1.4.5', good: false, evidence: 'Picture /images/office-hours.png, described as "City Hall is open Monday to Friday, 8 to 4:30. Closed on holidays."' },
+  { criterion: '2.4.2', good: true, evidence: 'Title: Dog licenses — City of Example\nMain heading: Dog licenses' },
+  { criterion: '2.4.2', good: false, evidence: 'Title: Page 2 — City of Example\nMain heading: Dog licenses' },
+  { criterion: '2.4.4', good: true, evidence: 'Link "Dog license form (PDF)" in: Bring the Dog license form (PDF) and proof of a rabies shot.' },
+  { criterion: '2.4.4', good: false, evidence: 'Link "Click here" in: Click here' },
+  { criterion: '2.4.6', good: true, evidence: 'On "Dog licenses", heading "What it costs", followed by: $12 a year, or $6 if your dog is neutered.' },
+  { criterion: '2.4.6', good: false, evidence: 'On "Dog licenses", heading "Section 3", followed by: $12 a year, or $6 if your dog is neutered.' },
+  { criterion: '2.4.6', good: false, evidence: 'On "Dog licenses", text field labeled "Field 4"' },
+  { criterion: '3.3.3', good: true, evidence: 'For the field "Date of birth", the message: Enter the date as month, day and year, such as 03/27/1990.' },
+  { criterion: '3.3.3', good: false, evidence: 'For the field "Date of birth", the message: Error 422: validation failed.' },
+];

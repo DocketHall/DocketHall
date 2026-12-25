@@ -21,6 +21,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
+import SentConfirmation from '../../../core/SentConfirmation.jsx';
 
 const CATEGORIES = [
   ['Pothole / Street', 'Pothole / Street'],
@@ -127,13 +128,11 @@ export default function ServiceRequestForm({ service, me = null }) {
           fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
         />
         {woDone && (
-          <div className="form-success">
-            <h3>Request sent</h3>
+          <SentConfirmation key={woDone.work_order_number} heading={<>Request sent. Your work order number is <span className="reference">{woDone.work_order_number}</span></>}>
             <p>
-              Your work order number is <span className="reference">{woDone.work_order_number}</span> ({woDone.category}).
-              Keep it: it is how you check on this request. It is already filled in below.
+              For: {woDone.category}. Keep the number: it is how you check on this request. It is already filled in below.
             </p>
-          </div>
+          </SentConfirmation>
         )}
         <div className="form-actions">
           <BusyButton type="submit" className="btn primary" busy={woSubmitting}>{woSubmitting ? 'Submitting…' : 'Submit 311 Request'}</BusyButton>

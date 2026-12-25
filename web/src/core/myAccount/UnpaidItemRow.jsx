@@ -32,7 +32,7 @@ export default function UnpaidItemRow({ item, data, user, displayName, payingKey
   className="cluster-between cor-unpaid-row"
 >
   <div>
-    <strong>{item.label}</strong> &middot; <span className="muted">{item.detail}</span>
+    <h3 className="plain-heading cor-inline">{item.label}</h3> &middot; <span className="muted">{item.detail}</span>
   </div>
       <div className="cluster-center">
         <strong>{item.fee_amount}</strong>

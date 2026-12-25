@@ -43,10 +43,11 @@ export default function NoticeAttachmentFields({ vm }) {
           value={form.attachment_url}
           onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, attachment_url: value })); }}
         />
+        <label htmlFor="notice-file">Upload notice attachment</label>
         <input
           key={fileInputKey}
+          id="notice-file"
           type="file"
-          aria-label="Upload notice attachment"
           accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
           className="help-text"
           onChange={handleFileChosen}

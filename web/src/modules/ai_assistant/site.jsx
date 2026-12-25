@@ -55,5 +55,8 @@ export default {
       props: () => ({ activeTab: 'assistant', embedded: true }),
     },
   ],
+  footer: [
+    { column: 'City Hall', order: 45, label: 'Ask City Hall', tab: 'assistant' },
+  ],
   floating: [{ order: 10, tab: 'assistant', Tool: PublicAiAssistant }],
 };

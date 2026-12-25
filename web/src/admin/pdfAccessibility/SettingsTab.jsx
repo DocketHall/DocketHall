@@ -21,6 +21,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { SETTINGS_TEXT_FIELDS } from './constants.js';
+import LoadError from '../../core/LoadError.jsx';
 
 function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
   return (
@@ -86,10 +87,7 @@ export default function SettingsTab(props) {
     <div className="card">
       <h2>PDF Accessibility Policy &amp; Turnaround SLA</h2>
       {settingsErr && (
-        <div className="error-msg" role="alert">
-          {settingsErr}{' '}
-          <button type="button" className="btn sm" onClick={loadSettings}>Try again</button>
-        </div>
+        <LoadError message={settingsErr} onRetry={loadSettings} />
       )}
       {!settingsErr && policy === null && <LoadingSkeleton variant="table" label="Loading policy settings…" />}
       {policy !== null && <form onSubmit={saveSettings} className="single-column column-narrow">

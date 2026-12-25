@@ -75,7 +75,6 @@ export function useFoiaRequest(me) {
         fallback: 'Unable to submit public records request.',
       });
       setFoiaResult({ ...result, noReply: !replyTo });
-      announce(`Request received. Your request number is ${result.request_number}.`);
       setFoiaLookupNum(result.request_number || '');
       setFoiaLookupRes(null);
       saveKnownContact({

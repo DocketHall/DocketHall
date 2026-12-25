@@ -287,8 +287,12 @@ describe('what can be done to an account', () => {
     const granted = { ...pat, permissions: ['permits.review', 'records.manage'] };
     const routes = await openUsers([adminRow, granted]);
     const select = () => screen.getByLabelText(`User type for ${pat.username}`);
+    const change = () => fireEvent.click(screen.getByRole('button', { name: `Change: User type for ${pat.username}` }));
     mockConfirm.mockResolvedValueOnce(false);
     fireEvent.change(select(), { target: { value: 'read_only' } });
+    await settle();
+    expect(mockConfirm).not.toHaveBeenCalled();  // browsing the menu must do nothing
+    change();
     await settle();
     expect(mockConfirm.mock.calls[0][0].message).toBe(
       `Change ${pat.username} from Non-Administrative Staff to Read-Only? Their 2 extra module grant(s) will be removed.`,
@@ -298,6 +302,7 @@ describe('what can be done to an account', () => {
 
     routes['PATCH /api/users/2'] = () => { routes['/api/users'] = [adminRow, { ...pat, role: 'read_only' }]; return {}; };
     fireEvent.change(select(), { target: { value: 'read_only' } });
+    change();
     await waitFor(() => expect(select()).toHaveValue('read_only'));
     expect(sentBody('PATCH', '/api/users/2')).toEqual({ role: 'read_only' });
     expect(within(row(pat.username)).getByText('Role preset only')).toBeInTheDocument();
@@ -306,6 +311,7 @@ describe('what can be done to an account', () => {
   it('keeps the old user type when the change is refused', async () => {
     await openUsers([adminRow, pat], { 'PATCH /api/users/2': new Error('Cannot change admin role') });
     fireEvent.change(screen.getByLabelText(`User type for ${pat.username}`), { target: { value: 'admin_staff' } });
+    fireEvent.click(screen.getByRole('button', { name: `Change: User type for ${pat.username}` }));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Cannot change admin role', 'error'));
     expect(mockConfirm.mock.calls[0][0].message).not.toMatch(/grant/);
     expect(screen.getByLabelText(`User type for ${pat.username}`)).toHaveValue('non_admin_staff');

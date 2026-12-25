@@ -101,7 +101,7 @@ export default function PermitFeesTab({ permit, me = null, isManager, onUpdated 
       {isManager && (
         <>
           <div className="subpanel">
-            <strong className="row-title">Automated Valuation / Sq-Ft Fee Calculator</strong>
+            <div className="row-title"><h3 className="plain-heading">Automated Valuation / Sq-Ft Fee Calculator</h3></div>
             <FormError
               error={calcError}
               fields={{ valuation_dollars: `fee-calc-val-${permit.id}`, square_feet: `fee-calc-sqft-${permit.id}`, plan_review_pct: `fee-calc-pct-${permit.id}` }}
@@ -213,7 +213,7 @@ export default function PermitFeesTab({ permit, me = null, isManager, onUpdated 
               <input id={`fee-amt-${permit.id}`} required type="number" step="0.01" min="0.01" placeholder="150.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
             </div>
             <div className="field field-grow">
-              <label htmlFor={`fee-method-${permit.id}`}>Method</label>
+              <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>
               <input id={`fee-method-${permit.id}`} placeholder="Check / Card" name="payment_method" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)} />
             </div>
             <div className="field field-grow">

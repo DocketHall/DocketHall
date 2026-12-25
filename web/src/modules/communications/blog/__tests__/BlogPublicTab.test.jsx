@@ -63,7 +63,7 @@ describe('BlogPublicTab', () => {
       : reply({ categories: [], posts: [], tags: [] }));
     render(<BlogPublicTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Subscribe by Email' }));
-    fireEvent.change(screen.getByLabelText('Enter your email for new blog post alerts'), { target: { value: 'a@b' } });
+    fireEvent.change(screen.getByLabelText('Enter your email for new blog post alerts (required)'), { target: { value: 'a@b' } });
     fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address');
   });

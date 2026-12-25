@@ -34,7 +34,7 @@ const ZONES = [
 export default function TimezoneSelect({ id, value, effective = '', onChange, disabled = false }) {
   const known = ZONES.some(([zone]) => zone === value);
   return (
-    <select id={id} aria-label="City Time Zone" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+    <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
       <option value="">Server default{!value && effective ? ` (${effective})` : ''}</option>
       {ZONES.map(([zone, label]) => <option key={zone} value={zone}>{label} — {zone}</option>)}
       {value && !known && <option value={value}>{value}</option>}

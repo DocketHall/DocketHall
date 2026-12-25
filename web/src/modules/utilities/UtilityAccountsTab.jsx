@@ -20,6 +20,7 @@ import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import LoadError from '../../core/LoadError.jsx';
 
 const EMPTY_ACCT = {
   account_number: '',
@@ -237,9 +238,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }) {
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading accounts…" />
         ) : loadError ? (
-          <div className="error-msg" role="alert">
-            {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
-          </div>
+          <LoadError message={loadError} onRetry={load} />
         ) : !filtered.length ? (
           <EmptyState>No utility accounts match your filter.</EmptyState>
         ) : (

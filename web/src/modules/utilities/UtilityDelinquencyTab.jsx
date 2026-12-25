@@ -21,6 +21,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import { focusElement } from '../../core/useViewFocus.js';
 import NoParcelAccounts from './NoParcelAccounts.jsx';
+import LoadError from '../../core/LoadError.jsx';
 
 function lateFeeRule(settings) {
   const flat = `${formatMoney(Number(settings.late_fee_flat || 0))}`;
@@ -169,9 +170,7 @@ export default function UtilityDelinquencyTab({ settings }) {
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading delinquent roll…" />
         ) : loadError ? (
-          <div className="error-msg" role="alert">
-            {loadError} <button type="button" className="btn sm" onClick={loadRoll}>Try again</button>
-          </div>
+          <LoadError message={loadError} onRetry={loadRoll} />
         ) : !roll.items?.length ? (
           <EmptyState>No unpaid utility accounts currently qualify for {year} property tax certification.</EmptyState>
         ) : (
