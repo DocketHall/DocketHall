@@ -22,6 +22,8 @@ Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
 3. Push and open a pull request.
 4. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
 
+One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
+
 You do not need to run the test suites before committing. `scripts/install-hooks.sh` installs a pre-commit hook of fast checks, but `--no-verify` skips it.
 
 Keep a refactor in its own pull request, separate from fixes.

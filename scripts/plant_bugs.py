@@ -23,6 +23,10 @@ The bugs are worked out from the code, so new code gets them too. Each belongs t
 ``WEEKS_IN_CYCLE``, and the files take turns, so running out of time skips no file.
 
 Each area of a weekly run saves what got past (``--save``), and ``--issue`` puts them together for one GitHub issue.
+
+A pull request is checked in the same way, but only in the lines it changes (``--changed-since``), and it fails when a
+bug gets past. ``--plan`` says whether there is anything to try, ``--measure`` runs one share of the tests to learn which
+of them run those lines, and ``--measured`` plants the bugs once every share is done.
 """
 
 from __future__ import annotations
@@ -44,7 +48,7 @@ import time
 import tokenize
 import zlib
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -56,6 +60,8 @@ WEEKS_IN_CYCLE = 4
 MOST_TEST_SECONDS = 90
 # GitHub refuses a longer issue body than 65,536 characters.
 MOST_ISSUE_CHARACTERS = 65_000
+# A pull request has few bugs, so each may have more of the tests than in a weekly run.
+MOST_TEST_SECONDS_FOR_A_CHANGE = 180
 
 # What each area changes, and the tests that should notice. Paths are relative to api/app and tests.
 AREAS: dict[str, tuple[list[str], list[str]]] = {
@@ -340,6 +346,111 @@ def choose(bugs: list[Bug], week: int | None) -> list[Bug]:
     return [bug for *_, bug in sorted(turns, key=lambda t: (t[1] > 0, t[0], t[2].path))]
 
 
+# ------------------------------------------------------------------ only what a change touches
+
+
+_HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
+_MARK = re.compile(r"#\s*harmless\b\s*(?::(.*))?$")
+
+
+def _git(root: Path, *arguments: str) -> str:
+    done = subprocess.run(["git", "-c", "core.quotePath=false", *arguments], cwd=root, capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(f"git {' '.join(arguments)} failed: {done.stderr.strip()}")
+    return done.stdout
+
+
+def changed_lines(base: str, root: Path = ROOT) -> dict[str, set[int]]:
+    """The lines of each Python file under api/app that were added or changed since this work left ``base``."""
+    start = _git(root, "merge-base", base, "HEAD").strip()
+    said = _git(root, "diff", "--unified=0", "--find-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/",
+                "--dst-prefix=b/", start, "--", "api/app")
+    changed: dict[str, set[int]] = defaultdict(set)
+    path, in_header = "", False
+    for line in said.splitlines():
+        if line.startswith("diff --git "):
+            path, in_header = "", True
+        elif in_header and line.startswith("+++ b/"):
+            path = line[6:].rstrip("\t")
+        elif found := _HUNK.match(line):
+            in_header = False
+            first, count = int(found[1]), int(found[2] or 1)
+            if path.endswith(".py"):
+                changed[path].update(range(first, first + count))
+    return {path: lines for path, lines in changed.items() if lines}
+
+
+def _marks(source: bytes) -> dict[int, tuple[str, bool]]:
+    """Each ``# harmless:`` comment: its line, its reason, and whether it has the line to itself."""
+    marks = {}
+    for token in tokenize.tokenize(io.BytesIO(source).readline):
+        if token.type == tokenize.COMMENT and (found := _MARK.search(token.string)):
+            marks[token.start[0]] = ((found[1] or "").strip(), not token.line[: token.start[1]].strip())
+    return marks
+
+
+def _replaced_lines(bug: Bug, source: bytes) -> range:
+    first = source.count(b"\n", 0, bug.start) + 1
+    return range(first, first + source.count(b"\n", bug.start, bug.end) + 1)
+
+
+def _mark_of(bug: Bug, source: bytes, marks: dict[int, tuple[str, bool]]) -> str | None:
+    """The reason this bug is marked harmless ("" when none is given), or None when it is not marked.
+
+    The mark is on a line the bug changes, or in the comments just above that line or above its statement.
+    """
+    text = source.split(b"\n")
+    replaced = _replaced_lines(bug, source)
+    found = [marks[line][0] for line in replaced if line in marks]
+    for line in {replaced.start, bug.lines.start}:
+        above = line - 1
+        while above > 0 and text[above - 1].lstrip().startswith(b"#"):
+            if above in marks and marks[above][1]:
+                found.append(marks[above][0])
+            above -= 1
+    return max(found, key=len) if found else None
+
+
+@dataclass
+class Changes:
+    """What a change gives to try, and what its author marked as making no difference."""
+    bugs: list[Bug]
+    harmless: list[tuple[Bug, str]] = field(default_factory=list)
+    unexplained: list[Bug] = field(default_factory=list)  # marked without a reason, so still tried
+
+
+def changed_bugs(base: str, root: Path = ROOT) -> Changes:
+    changes = Changes([])
+    for path, lines in sorted(changed_lines(base, root).items()):
+        source = (root / path).read_bytes()
+        marks = _marks(source)
+        for bug in bugs_in(path, source):
+            if lines.isdisjoint(_replaced_lines(bug, source)):
+                continue
+            reason = _mark_of(bug, source, marks)
+            if reason:
+                changes.harmless.append((bug, reason))
+                continue
+            if reason is not None:
+                changes.unexplained.append(bug)
+            changes.bugs.append(bug)
+    changes.bugs = choose(changes.bugs, None)
+    return changes
+
+
+def closeness(changed_tests: set[str]) -> Callable[[Bug, str], int]:
+    """Which tests to try first: those the change touches, then those named for the same part of the app."""
+    def rank(bug: Bug, test: str) -> int:
+        file = test.partition("::")[0]
+        if file in changed_tests:
+            return 0
+        parts = set(Path(bug.path).with_suffix("").parts[2:]) - {"modules", "__init__", "routes", "queries"}
+        words = {word for part in parts for word in part.split("_") if len(word) > 3} | parts
+        named = set(re.split(r"[/_.]", file))
+        return 1 if words & named else 2
+    return rank
+
+
 # ------------------------------------------------------------------ inside pytest (loaded with -p plant_bugs)
 
 _reports: dict[str, dict] = {}
@@ -368,6 +479,7 @@ def pytest_sessionfinish(session):
 # ------------------------------------------------------------------ running the tests
 
 NOTICED, MISSED, NOT_RUN, BROKE = "noticed", "missed", "not run", "broke"
+UNSETTLED = "not settled"  # for a change: the tests that might have noticed were not all tried
 # The app never started, or PostgreSQL could not read the query: nothing was learned about the tests.
 _NEVER_STARTED = re.compile(r"conftest\.py:\d+: in (api_app|api_client|_baseline|_modules)\b")
 _UNREADABLE_QUERY = re.compile(
@@ -379,6 +491,11 @@ class Result:
     bug: Bug
     verdict: str
     detail: str = ""
+    left_out: int = 0  # tests that run the line but were too slow to try
+
+
+def _any_order(bug: Bug, test: str) -> int:  # noqa: ARG001 - the weekly run goes by time alone
+    return 0
 
 
 @dataclass
@@ -387,15 +504,17 @@ class Tests:
     seconds: dict[str, float]
     failing: list[str]
     by_line: dict[str, dict[int, set[str]]] = field(default_factory=dict)
+    most_seconds: float = MOST_TEST_SECONDS
+    rank: Callable[[Bug, str], int] = _any_order
 
     def for_bug(self, bug: Bug) -> list[str]:
-        """The tests that ran this statement, quickest first. All of them if it only ran while the app started."""
+        """The tests that ran this statement, closest and then quickest first. All of them if it only ran while the app started."""
         ran = self.by_line.get(bug.path, {})
         contexts = set().union(*(ran.get(line, set()) for line in bug.lines))
         names = {c.rpartition("|")[0] for c in contexts if c.endswith("|run")}
         if contexts and not names:
             names = set(self.seconds)
-        return sorted(names & set(self.seconds), key=lambda n: (self.seconds[n], n))
+        return sorted(names & set(self.seconds), key=lambda n: (self.rank(bug, n), self.seconds[n], n))
 
 
 def _pytest(tree: Path, arguments: list[str], result: Path, *, timeout: float | None = None, **env: str) -> tuple[int | None, dict, str]:
@@ -451,7 +570,7 @@ def try_bug(bug: Bug, tree: Path, work: Path, tests: Tests, database: str) -> Re
     chosen, seconds = [], 0.0
     for name in names:
         seconds += tests.seconds[name]
-        if chosen and seconds > MOST_TEST_SECONDS:
+        if chosen and seconds > tests.most_seconds:
             break
         chosen.append(name)
     left_out = len(names) - len(chosen)
@@ -463,13 +582,14 @@ def try_bug(bug: Bug, tree: Path, work: Path, tests: Tests, database: str) -> Re
     try:
         code, reports, said = _pytest(
             tree, ["-x", "-p", "no:randomly", *sorted({n.partition("::")[0] for n in chosen})], work / f"{database}.result.json",
-            timeout=60 + 4 * MOST_TEST_SECONDS, POSTGRES_DB=database, PLANT_BUGS_TESTS=str(selected))
+            timeout=60 + 4 * tests.most_seconds, POSTGRES_DB=database, PLANT_BUGS_TESTS=str(selected))
     finally:
         file.write_bytes(source)
     if code is None:
         return Result(bug, NOTICED, "the tests never finished")
     if code == 0:
-        return Result(bug, MISSED, f"{len(chosen)} tests ran this line and passed" + (f"; {left_out} slower ones were not tried" if left_out else ""))
+        return Result(bug, MISSED, f"{len(chosen)} tests ran this line and passed" + (f"; {left_out} slower ones were not tried" if left_out else ""),
+                      left_out)
     failed = next(((n, r) for n, r in reports.items() if r["failed"]), None)
     if failed is None or (failed[1]["failed"] == "setup" and _NEVER_STARTED.search(failed[1]["text"])):
         return Result(bug, BROKE, "the app did not start" if failed else f"the tests could not be read: {said.strip().splitlines()[-1:]}")
@@ -478,7 +598,8 @@ def try_bug(bug: Bug, tree: Path, work: Path, tests: Tests, database: str) -> Re
     return Result(bug, NOTICED, failed[0])
 
 
-def run(bugs: list[Bug], paths: list[str], processes: int, minutes: float) -> tuple[Tests, list[Result]]:
+def run(bugs: list[Bug], paths: list[str], processes: int, minutes: float, measured: Tests | None = None) -> tuple[Tests, list[Result]]:
+    """Try the bugs. Without ``measured``, first run the tests in ``paths`` on the unchanged app."""
     sys.path[:0] = [str(ROOT), str(ROOT / "api")]
     from tests.support.database import create_worker_database
 
@@ -490,7 +611,7 @@ def run(bugs: list[Bug], paths: list[str], processes: int, minutes: float) -> tu
     with tempfile.TemporaryDirectory(prefix="planted-bugs-") as made:
         work = Path(made)
         trees = [_copy(ROOT, work / f"copy{n}") for n in range(processes)]
-        tests = try_unchanged(trees[0], work, paths, processes)
+        tests = measured or try_unchanged(trees[0], work, paths, processes)
         print(f"{len(tests.seconds)} tests pass on the unchanged app. Trying up to {len(bugs)} bugs.", flush=True)
 
         def work_through(number: int) -> None:
@@ -600,6 +721,156 @@ def write_issue(folder: Path, body: Path, week: int, run_url: str) -> str:
     return f"title=Planted bugs: week {week}\nopen={str(worth_opening).lower()}"
 
 
+# ------------------------------------------------------------------ checking a change
+
+
+def save_measured(tests: Tests, paths: set[str], to: Path) -> None:
+    """One share of the run on the unchanged app: only the lines of the files that have bugs."""
+    to.parent.mkdir(parents=True, exist_ok=True)
+    by_line = {path: {line: sorted(found) for line, found in lines.items()} for path, lines in tests.by_line.items() if path in paths}
+    to.write_text(json.dumps({"seconds": tests.seconds, "failing": tests.failing, "by_line": by_line}), encoding="utf-8")
+
+
+def load_measured(folder: Path) -> Tests:
+    shares = [json.loads(f.read_text(encoding="utf-8")) for f in sorted(folder.glob("*.json"))]
+    if not shares:
+        raise SystemExit(f"{folder} has no measured tests")
+    tests = Tests({}, [])
+    for share in shares:
+        tests.seconds.update(share["seconds"])
+        tests.failing = sorted({*tests.failing, *share["failing"]})
+        for path, lines in share["by_line"].items():
+            merged = tests.by_line.setdefault(path, {})
+            for line, found in lines.items():
+                merged.setdefault(int(line), set()).update(found)
+    return tests
+
+
+def settle(result: Result, tests: Tests) -> Result:
+    """Do not say a bug got past when a test that might have noticed it was never tried."""
+    if result.verdict not in (MISSED, NOT_RUN):
+        return result
+    ran = tests.by_line.get(result.bug.path, {})
+    failing = {c.rpartition("|")[0] for line in result.bug.lines for c in ran.get(line, ())} & set(tests.failing)
+    if failing:
+        return Result(result.bug, UNSETTLED, f"a test that runs this line fails without any bug: {min(failing)}")
+    if result.left_out:
+        return Result(result.bug, UNSETTLED, result.detail, result.left_out)
+    return result
+
+
+def _bug_list(bugs: list[tuple[Bug, str]]) -> list[str]:
+    return _listed([Result(bug, "", detail) for bug, detail in bugs])
+
+
+def changes_report(changes: Changes, tests: Tests | None, results: list[Result]) -> str:
+    """The job summary for one pull request. ``tests`` is None when there was nothing to try."""
+    of = {v: [r for r in results if r.verdict == v] for v in (MISSED, NOT_RUN, NOTICED, BROKE, UNSETTLED)}
+    tried = {r.bug.key for r in results}
+    untried = [(bug, "") for bug in changes.bugs if bug.key not in tried] if tests else []
+    past = len(of[MISSED]) + len(of[NOT_RUN])
+    lines = ["## Planted bugs in the lines this change touches", ""]
+    if not changes.bugs:
+        lines += ["**Passed.** The changed lines under api/app give nothing to try.", ""]
+    else:
+        verdict = f"**Failed. {past} of {len(changes.bugs)} bugs got past the tests.**" if past else "**Passed. No bug got past the tests.**"
+        lines += [verdict, "", f"Noticed: {len(of[NOTICED])}. Not settled: {len(of[UNSETTLED])}. Not tried: {len(untried)}. "
+                  f"Broke the app: {len(of[BROKE])}.", ""]
+    if past:
+        lines += ["For each, add a test that fails with the change. If the change makes no difference that anyone could see, "
+                  "say why in a comment on the line: <code># harmless: the reason</code>.", ""]
+    if tests and tests.failing:
+        lines += [f"### {len(tests.failing)} tests fail without any bug", "",
+                  "Fix these first. A bug that only they could have noticed is listed as not settled.", "",
+                  *(f"- <code>{html.escape(name)}</code>" for name in tests.failing), ""]
+    for heading, listed in (
+        ("No test noticed", _listed(of[MISSED])),
+        ("No test runs the line", _listed(of[NOT_RUN])),
+        ("Not settled, which does not fail the check", _listed(of[UNSETTLED])),
+        ("Not tried because time ran out, which does not fail the check", _bug_list(untried)),
+        ("Marked harmless, so not tried", _bug_list(changes.harmless)),
+        ("Marked harmless without a reason, so tried all the same", _bug_list([(b, "") for b in changes.unexplained])),
+        ("Not counted: these broke the app or a query outright", _listed(of[BROKE])),
+    ):
+        if listed:
+            lines += [f"### {heading}", "", *listed, ""]
+    if of[NOTICED]:
+        lines += ["<details><summary>Noticed</summary>", "", *_listed(of[NOTICED]), "", "</details>", ""]
+    return "\n".join(lines)
+
+
+def _command_text(text: str) -> str:
+    """Text for a workflow command, which ends at a line break."""
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def _write_summary(text: str) -> None:
+    print(text)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+            summary.write(text + "\n")
+
+
+def _show(changes: Changes) -> None:
+    for bug in changes.bugs:
+        print(f"{bug.path}:{bug.line} {bug.what}")
+    for bug, reason in changes.harmless:
+        print(f"{bug.path}:{bug.line} {bug.what}  [harmless: {reason}]")
+    print(f"{len(changes.bugs)} bugs")
+
+
+def _plan(changes: Changes) -> None:
+    """Tell the workflow whether there is anything to try, and sum up right away when there is not."""
+    print(f"{len(changes.bugs)} bugs to try, {len(changes.harmless)} marked harmless")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write(f"bugs={len(changes.bugs)}\n")
+    if not changes.bugs:
+        _write_summary(changes_report(changes, None, []))
+
+
+def _measure(changes: Changes, to: Path, processes: int) -> None:
+    with tempfile.TemporaryDirectory(prefix="planted-bugs-") as made:
+        work = Path(made)
+        tests = try_unchanged(_copy(ROOT, work / "unchanged"), work, [], processes)
+    save_measured(tests, {bug.path for bug in changes.bugs}, to)
+    print(f"{len(tests.seconds)} tests pass and {len(tests.failing)} fail on the unchanged app")
+
+
+def _try_changes(changes: Changes, base: str, folder: Path | None, processes: int, minutes: float) -> int:
+    """Plant the bugs of a change. Gives the exit code: 1 when one got past."""
+    if not changes.bugs:
+        _write_summary(changes_report(changes, None, []))
+        return 0
+    measured = load_measured(folder) if folder else None
+    if measured:
+        start = _git(ROOT, "merge-base", base, "HEAD").strip()
+        measured.most_seconds = MOST_TEST_SECONDS_FOR_A_CHANGE
+        measured.rank = closeness(set(_git(ROOT, "diff", "--name-only", start, "--", "tests").splitlines()))
+    tests, results = run(changes.bugs, [], processes, minutes, measured)
+    results = [settle(result, tests) for result in results]
+    _write_summary(changes_report(changes, tests, results))
+    past = [r for r in results if r.verdict in (MISSED, NOT_RUN)]
+    for result in past:
+        said = "No test noticed this" if result.verdict == MISSED else "No test runs this line"
+        print(f"::error file={result.bug.path},line={result.bug.line},title=Planted bug got past::{said}: {_command_text(result.bug.what)}")
+    return 1 if past else 0
+
+
+def check_changes(given: argparse.Namespace) -> int:
+    """Everything ``--changed-since`` does. Gives the exit code."""
+    changes = changed_bugs(given.changed_since)
+    if given.list:
+        _show(changes)
+    elif given.plan:
+        _plan(changes)
+    elif given.measure:
+        _measure(changes, given.measure, given.processes)
+    else:
+        return _try_changes(changes, given.changed_since, given.measured, given.processes, given.minutes)
+    return 0
+
+
 def area_files(area: str) -> list[str]:
     found: list[str] = []
     # A file named by itself in another area belongs to that one, whose tests check it.
@@ -627,7 +898,7 @@ def _say(given: argparse.Namespace, area: str, week: int | None, tests: Tests, r
             print(f"::warning title=Planted bugs ({area})::{missed} bugs got past the tests. The job summary lists them.")
 
 
-def main() -> None:
+def _options() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--area", choices=AREAS, help="which part of the app; not needed with --file")
     parser.add_argument("--file", help="plant bugs only in this file, all of them unless --week is given")
@@ -639,6 +910,22 @@ def main() -> None:
     parser.add_argument("--save", type=Path, help="also write what got past to this file, for --issue")
     parser.add_argument("--issue", type=Path, help="plant nothing: write the issue for the areas saved in this folder")
     parser.add_argument("--body", type=Path, help="where --issue writes the issue's text")
+    parser.add_argument("--changed-since", metavar="REF", help="plant bugs only in the lines of api/app changed since REF; fail if one gets past")
+    parser.add_argument("--plan", action="store_true", help="with --changed-since: only say how many bugs there are")
+    parser.add_argument("--measure", type=Path, help="with --changed-since: only run the tests (the share TEST_SHARD names) and save them here")
+    parser.add_argument("--measured", type=Path, help="with --changed-since: use the tests saved in this folder")
+    return parser
+
+
+def _refuse_mixed_options(parser: argparse.ArgumentParser, given: argparse.Namespace) -> None:
+    if not given.changed_since:
+        parser.error("--plan, --measure and --measured need --changed-since")
+    if given.area or given.file or given.tests or given.week is not None:
+        parser.error("--changed-since works out the files and tests itself")
+
+
+def main() -> None:
+    parser = _options()
     given = parser.parse_args()
 
     if given.issue:
@@ -647,6 +934,9 @@ def main() -> None:
         week = given.week if given.week is not None else this_week()
         print(write_issue(given.issue, given.body, week, os.environ.get("RUN_URL", "")))
         return
+    if given.changed_since or given.plan or given.measure or given.measured:
+        _refuse_mixed_options(parser, given)
+        sys.exit(check_changes(given))
     area = given.area
     if given.file:
         area = area or next((a for a in AREAS if given.file in area_files(a)), None)

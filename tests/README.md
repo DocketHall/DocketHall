@@ -54,7 +54,7 @@ To try one file while you work on it (a Python file under `api/app`), with the q
 
 `--tests tests/features/payments/test_late_fees.py` uses those tests instead of the whole area's, which starts much sooner.
 
-The result is in the summary of each job. Bugs that get past never fail the build. Instead, a weekly run or a manual run
+The result is in the summary of each job. In the weekly run, bugs that get past never fail the build. Instead, a weekly run or a manual run
 on `main` opens an issue named for its week, such as “Planted bugs: week 105700”. It says how many got past in each area,
 lists them, and names any area that did not finish. Running the same week again updates that issue while it is open. Close
 it once you have dealt with the list. No issue is opened from a pull request or another branch, nor when every area
@@ -64,3 +64,34 @@ finished and nothing got past.
 - **No test of this area runs the line**: start there.
 - **Not counted**: the app or a query broke outright, which says nothing about the tests.
 - **Noticed**: a test failed, or never finished. A test that fails now and then on its own can put a bug here by mistake.
+
+### On every pull request
+
+[`planted-bugs-on-changes.yml`](../.github/workflows/planted-bugs-on-changes.yml) plants the same mistakes, but only in the lines
+under `api/app` that the pull request changes, compared with its base branch. The check, `planted-bugs-in-changes`, **fails when
+one gets past**: no test noticed it, or no test runs the line. Add a test that fails with that change.
+
+Some changes make no difference that anyone could see. Say why in a comment on the line, or in the comment lines just above the
+line or its statement (inside a query string no comment fits, so put it above the statement):
+
+```python
+    if len(rows) > 0:  # harmless: with no rows the loop below does nothing either way
+```
+
+The reason is required: without one the mark does not count. A mark above a statement covers every mistake in that statement. The
+job summary lists each mistake that a mark left out, with its reason.
+
+- A pull request that changes no lines under `api/app`, or none that give a mistake, is done in a minute. One that only removes
+  lines gives none, and neither does one that only changes or deletes tests.
+- Otherwise three jobs run the whole backend suite on the unchanged app, to learn which tests run each line, and one plants the
+  mistakes. For each, it tries the tests the pull request changes first, then those named for the same part of the app.
+- It starts no mistake after 20 minutes, and runs at most 180 seconds of tests against each. What was **not tried**, and what was
+  **not settled** because slower tests were left out, is listed in the summary and **does not fail** the check.
+- A test that fails without any mistake is named in the summary. A mistake that only it could have noticed is not settled.
+- A mistake that breaks the app or a query outright is not counted.
+
+To see what a branch would be given, after committing (Python 3.15, nothing else to install):
+
+```bash
+python3.15 scripts/plant_bugs.py --changed-since origin/main --list
+```
