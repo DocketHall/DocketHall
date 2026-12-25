@@ -995,7 +995,7 @@ _ROW_LOCK_CHECKS = (
     ("payments/bill_checkout.py", "_mark_bill_paid"),
     ("payments/late_fees.py", "apply_late_fees_impl"),
     ("payments/bills.py", "delete_bill"),
-    ("users.py", "update_user"),
+    ("users.py", "_lock_account_to_change"),
     ("users.py", "delete_user"),
 )
 

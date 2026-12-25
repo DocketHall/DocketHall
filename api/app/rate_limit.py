@@ -199,63 +199,64 @@ def is_rate_limiting_enabled() -> bool:
     return env_settings.civicdesk_test_pg.strip() != "1"
 
 
-def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None:  # noqa: C901, PLR0912
+# Limits for addresses with an id in them, which come before the plain prefixes of _RULES.
+_FIRST_PATTERNS = (
+    ("GET", "/api/notices/public/", "/attachment", "/api/notices/public/attachment", 30, 60),
+    ("POST", "/api/agendas/council/submissions/", "/documents", "/api/agendas/council/submissions/documents", 20, 60),
+)
+
+# (method, start of the path, end of the path, rule, limit, seconds). The first that fits counts.
+_PATTERNS = (
+    ("GET", "/api/payments/public/bills/", "/receipt.pdf", "/api/payments/public/bills/receipt.pdf", 30, 60),
+    ("GET", "/api/agendas/public/", "/packet.pdf", "/api/agendas/public/pdf", 20, 60),
+    ("GET", "/api/agendas/public/", "/minutes.pdf", "/api/agendas/public/pdf", 20, 60),
+    ("GET", "/api/agendas/public/", "/live-board", "/api/agendas/public/live-board", 60, 60),
+    ("GET", "/api/agendas/public/", "/speakers", "/api/agendas/public/speakers", 60, 60),
+    ("POST", "/api/permits/", "/submit", "/api/permits/submit", 10, 60),
+    ("POST", "/api/permits/", "/documents", "/api/permits/documents", 20, 60),
+    ("POST", "/api/permits/", "/inspections", "/api/permits/inspections", 15, 60),
+    ("POST", "/api/permits/", "/messages", "/api/permits/messages", 20, 60),
+    ("POST", "/api/permits/", "/renew", "/api/permits/renew", 10, 60),
+    ("POST", "/api/permits/", "/links", "/api/permits/links", 20, 60),
+    ("POST", "/api/forms/public/", "/submit", "/api/forms/public/submit", 10, 60),
+    ("POST", "/api/agendas/public/", "/speakers", "/api/agendas/public/speakers", 20, 60),
+    ("POST", "/api/agendas/public/", "/comments", "/api/agendas/public/comments", 20, 60),
+    ("POST", "/api/blog/public/posts/", "/comments", "/api/blog/public/posts/comments", 20, 60),
+    ("POST", "/api/notices/public/", "/respond", "/api/notices/public/respond", 20, 60),
+    ("POST", "/api/calendar/programs/", "/register", "/api/calendar/programs/register", 20, 60),
+)
+
+# Whole addresses, each its own rule.
+_EXACT = {
+    ("POST", "/api/permits"): (10, 60),
+    ("POST", "/api/permits/contractors/mine"): (10, 300),
+    ("PATCH", "/api/permits/contractors/mine"): (10, 300),
+    ("POST", "/api/permits/contractors/mine/coi"): (5, 600),
+    ("POST", "/api/complaints"): (30, 60),
+}
+
+
+def _first_fit(patterns, method: str, path: str) -> tuple[str, int, int] | None:
+    for rule_method, start, end, rule, limit, window in patterns:
+        if method == rule_method and path.startswith(start) and path.endswith(end):
+            return rule, limit, window
+    return None
+
+
+def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None:
     m = method.upper()
-    if m == "GET" and path.startswith("/api/notices/public/") and path.endswith("/attachment"):
-        return "/api/notices/public/attachment", 30, 60
-    if m == "POST" and path.startswith("/api/agendas/council/submissions/") and path.endswith("/documents"):
-        return "/api/agendas/council/submissions/documents", 20, 60
+    if found := _first_fit(_FIRST_PATTERNS, m, path):
+        return found
     for rule_m, prefix, limit, window in _RULES:
         if m == rule_m and _covers(prefix, path):
             return prefix, limit, window
-    if m == "GET":
-        if path.startswith("/api/payments/public/bills/") and path.endswith("/receipt.pdf"):
-            return "/api/payments/public/bills/receipt.pdf", 30, 60
-        if path.startswith("/api/agendas/public/") and (
-            path.endswith("/packet.pdf") or path.endswith("/minutes.pdf")
-        ):
-            return "/api/agendas/public/pdf", 20, 60
-        if path.startswith("/api/agendas/public/") and path.endswith("/live-board"):
-            return "/api/agendas/public/live-board", 60, 60
-        if path.startswith("/api/agendas/public/") and path.endswith("/speakers"):
-            return "/api/agendas/public/speakers", 60, 60
-        if path.startswith("/api/agendas/public/") and path.count("/") == 4:
-            return "/api/agendas/public/detail", 60, 60
-    if m == "POST":
-        if path == "/api/permits":
-            return "/api/permits", 10, 60
-        if path.startswith("/api/permits/") and path.endswith("/submit"):
-            return "/api/permits/submit", 10, 60
-        if path.startswith("/api/permits/") and path.endswith("/documents"):
-            return "/api/permits/documents", 20, 60
-        if path.startswith("/api/permits/") and path.endswith("/inspections"):
-            return "/api/permits/inspections", 15, 60
-        if path.startswith("/api/permits/") and path.endswith("/messages"):
-            return "/api/permits/messages", 20, 60
-        if path.startswith("/api/permits/") and path.endswith("/renew"):
-            return "/api/permits/renew", 10, 60
-        if path.startswith("/api/permits/") and path.endswith("/links"):
-            return "/api/permits/links", 20, 60
-        if path == "/api/permits/contractors/mine":
-            return "/api/permits/contractors/mine", 10, 300
-        if path.startswith("/api/forms/public/") and path.endswith("/submit"):
-            return "/api/forms/public/submit", 10, 60
-        if path.startswith("/api/agendas/public/") and path.endswith("/speakers"):
-            return "/api/agendas/public/speakers", 20, 60
-        if path.startswith("/api/agendas/public/") and path.endswith("/comments"):
-            return "/api/agendas/public/comments", 20, 60
-        if path.startswith("/api/blog/public/posts/") and path.endswith("/comments"):
-            return "/api/blog/public/posts/comments", 20, 60
-        if path.startswith("/api/notices/public/") and path.endswith("/respond"):
-            return "/api/notices/public/respond", 20, 60
-        if path.startswith("/api/calendar/programs/") and path.endswith("/register"):
-            return "/api/calendar/programs/register", 20, 60
-        if path == "/api/complaints":
-            return "/api/complaints", 30, 60
-        if path == "/api/permits/contractors/mine/coi":
-            return "/api/permits/contractors/mine/coi", 5, 600
-    if m == "PATCH" and path == "/api/permits/contractors/mine":
-        return "/api/permits/contractors/mine", 10, 300
+    if (m, path) in _EXACT:
+        return path, *_EXACT[m, path]
+    if found := _first_fit(_PATTERNS, m, path):
+        return found
+    # One agenda's page.
+    if m == "GET" and path.startswith("/api/agendas/public/") and path.count("/") == 4:
+        return "/api/agendas/public/detail", 60, 60
     return None
 
 

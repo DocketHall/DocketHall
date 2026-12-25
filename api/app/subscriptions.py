@@ -44,7 +44,7 @@ from .module_parts import AlertTopic
 from .registry import get_all_registered_modules, get_enabled_module_ids, is_module_enabled, modules_shown
 from .paging import cut_page
 from .subscriptions_models import SubscribeOut, TopicsOut
-from .rows import Conn, returned_row
+from .rows import Row, Conn, returned_row
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
@@ -207,26 +207,32 @@ def list_public_topics():
     return {"topics": [t for t in _topic_answers(_topics()) if t["module_id"] in enabled]}
 
 
-@router.post("/subscribe", response_model=SubscribeOut, response_model_exclude_unset=True)
-def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
+def _subscriber_address(raw: str) -> str:
     try:
-        email = validate_optional_email(body.email).lower()
+        email = validate_optional_email(raw).lower()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Please enter a valid email address") from exc
     if not email:
         raise HTTPException(status_code=400, detail="Please enter a valid email address")
+    return email
+
+
+def _chosen_topics(topics: list[str]) -> list[str]:
     enabled = set(get_enabled_module_ids())
     allowed = {topic_id for topic_id, (module_id, _) in _topics().items() if module_id in enabled}
-    chosen = [t for t in dict.fromkeys(body.topics) if t in allowed]
+    chosen = [t for t in dict.fromkeys(topics) if t in allowed]
     if not chosen:
         raise field_error("Please select at least one notification topic", "topics")
+    return chosen
 
-    phone = re.sub(r"[^0-9+]", "", (body.phone or "").strip())[:24]
+
+def _save_unconfirmed(email: str, topics: list[str], phone: str) -> tuple[list[tuple[int, str, str, bool]], bool]:
+    """A row for each topic, as (id, topic, token, active). Also whether email can be sent."""
     # Never activate outbound SMS directly from unauthenticated public signups without verification.
     sms_enabled = False
     subs: list[tuple[int, str, str, bool]] = []
     with pool.connection() as conn, conn.transaction():
-        for t in chosen:
+        for t in topics:
             row = returned_row(conn.execute(
                 "INSERT INTO public_subscriptions (email, topic, token, is_active, phone, sms_enabled) "
                 "VALUES (%s, %s, %s, FALSE, %s, %s) "
@@ -236,67 +242,85 @@ def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
             ))
             subs.append((row["id"], t, row["token"], bool(row["is_active"])))
         smtp = None if is_demo_mode() else get_smtp_config(conn)
+    return subs, bool(smtp)
 
-    base = get_app_base_url(request, require_configured=True) if smtp else ""
-    can_mail = bool(smtp and base)
-    allowed_email = can_mail and check_public_confirm_email_rate_limit(email)
-    email_sent = False
-    if allowed_email:
-        pending = [sub for sub in subs if not sub[3]]
-        lines = []
-        tokens = []
-        now = datetime.now(UTC)
-        if pending:
-            confirm_token = secrets.token_urlsafe(32)
-            tokens = [(_hash_token(confirm_token), sub[0], now + timedelta(hours=_CONFIRM_LINK_HOURS)) for sub in pending]
-            lines += [
-                f"Someone asked for DocketHall public email alerts ({base}) to be sent to this address:",
-                "",
-                *(f"- {_topic_label(t)}" for _, t, _, _ in pending),
-                "",
-                f"To start them, open this link and press Confirm: {base}/api/subscriptions/confirm?token={confirm_token}",
-                "",
-                f"The link works once and expires in {_CONFIRM_LINK_HOURS} hours. If you did not ask for this, ignore this email.",
-            ]
-        active = [sub for sub in subs if sub[3]]
-        if active:
-            lines += [""] if lines else []
-            lines.append(f"You already receive these DocketHall public email alerts ({base}):")
-            lines += [f"- {_topic_label(t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
-        msg_body = "\n".join(lines)
 
-        with pool.connection() as conn, conn.transaction():
-            conn.execute("DELETE FROM subscription_confirm_tokens WHERE expires_at < %s", (now,))
-            for token_row in tokens:
-                conn.execute(
-                    "INSERT INTO subscription_confirm_tokens (token_hash, subscription_id, expires_at) VALUES (%s, %s, %s)",
-                    token_row,
-                )
-            email_sent = bool(send_direct_email(
-                [email],
-                "[DocketHall] Confirm Your Public Email Alert Subscription",
-                msg_body,
-                conn=conn,
-                expires_in=timedelta(hours=_CONFIRM_LINK_HOURS),
-            ))
+def _confirmation_lines(base: str, pending: list[tuple[int, str, str, bool]], confirm_token: str) -> list[str]:
+    return [
+        f"Someone asked for DocketHall public email alerts ({base}) to be sent to this address:",
+        "",
+        *(f"- {_topic_label(t)}" for _, t, _, _ in pending),
+        "",
+        f"To start them, open this link and press Confirm: {base}/api/subscriptions/confirm?token={confirm_token}",
+        "",
+        f"The link works once and expires in {_CONFIRM_LINK_HOURS} hours. If you did not ask for this, ignore this email.",
+    ]
 
+
+def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base: str) -> bool:
+    """One message with a link for what is new and a list of what is already on."""
+    pending = [sub for sub in subs if not sub[3]]
+    lines: list[str] = []
+    tokens = []
+    now = datetime.now(UTC)
+    if pending:
+        confirm_token = secrets.token_urlsafe(32)
+        tokens = [(_hash_token(confirm_token), sub[0], now + timedelta(hours=_CONFIRM_LINK_HOURS)) for sub in pending]
+        lines += _confirmation_lines(base, pending, confirm_token)
+    active = [sub for sub in subs if sub[3]]
+    if active:
+        lines += [""] if lines else []
+        lines.append(f"You already receive these DocketHall public email alerts ({base}):")
+        lines += [f"- {_topic_label(t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
+    msg_body = "\n".join(lines)
+
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("DELETE FROM subscription_confirm_tokens WHERE expires_at < %s", (now,))
+        for token_row in tokens:
+            conn.execute(
+                "INSERT INTO subscription_confirm_tokens (token_hash, subscription_id, expires_at) VALUES (%s, %s, %s)",
+                token_row,
+            )
+        return bool(send_direct_email(
+            [email],
+            "[DocketHall] Confirm Your Public Email Alert Subscription",
+            msg_body,
+            conn=conn,
+            expires_in=timedelta(hours=_CONFIRM_LINK_HOURS),
+        ))
+
+
+def _subscribe_answer(email: str, count: int, email_sent: bool, held_back: bool) -> str:
     if email_sent:
-        message = f"Confirmation email sent to {email} for {len(subs)} alert topic(s)."
-    elif can_mail and not allowed_email:
-        message = (
+        return f"Confirmation email sent to {email} for {count} alert topic(s)."
+    if held_back:
+        return (
             f"We already sent several confirmation emails to {email}. "
             "Check your inbox and spam folder, or try again in an hour."
         )
-    else:
-        message = (
-            "We could not send a confirmation email right now, so your alerts are not active yet. "
-            "Please try again later or contact City Hall."
-        )
+    return (
+        "We could not send a confirmation email right now, so your alerts are not active yet. "
+        "Please try again later or contact City Hall."
+    )
+
+
+@router.post("/subscribe", response_model=SubscribeOut, response_model_exclude_unset=True)
+def subscribe(body: SubscribeIn, request: Request):
+    email = _subscriber_address(body.email)
+    chosen = _chosen_topics(body.topics)
+    phone = re.sub(r"[^0-9+]", "", (body.phone or "").strip())[:24]
+    subs, has_smtp = _save_unconfirmed(email, chosen, phone)
+
+    base = get_app_base_url(request, require_configured=True) if has_smtp else ""
+    can_mail = bool(has_smtp and base)
+    allowed_email = can_mail and check_public_confirm_email_rate_limit(email)
+    email_sent = _send_confirmation(email, subs, base) if allowed_email else False
+
     return {
         "email": email,
         "subscribed_topics": [t for _, t, _, _ in subs],
         "email_sent": email_sent,
-        "message": message,
+        "message": _subscribe_answer(email, len(subs), email_sent, can_mail and not allowed_email),
     }
 
 
@@ -448,18 +472,8 @@ def _validate_bulletin_link(raw: str) -> str:
     raise HTTPException(status_code=400, detail="Bulletin link must start with https://, http://, or /")
 
 
-@router.post("/bulletin")
-def send_email_bulletin(  # noqa: C901, PLR0912
-    body: BulletinIn,
-    request: Request,
-    user: dict = Depends(_require_bulletin_writer),
-):
-    require_not_demo_mode("Sending email bulletins")
-    subj = body.subject.strip()
-    msg_body = body.body.strip()
-    if not subj or not msg_body:
-        raise HTTPException(status_code=400, detail="Subject and message body are required")
-    topic = (body.topic or "all").strip()
+def _bulletin_module(topic: str, user: dict) -> str:
+    """The module of a bulletin's topic, after checking that this person may write to its subscribers."""
     mod_id = ""
     req_perms = ["*"]  # everyone who signed up for anything can be written to only by an administrator
     if topic != "all":
@@ -471,11 +485,12 @@ def send_email_bulletin(  # noqa: C901, PLR0912
         raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
     if not any(has_permission(user, p) for p in req_perms):
         raise HTTPException(status_code=403, detail=f"Insufficient permissions to send bulletins for topic '{topic}'")
-    clean_link = _validate_bulletin_link(body.link_path)
+    return mod_id
 
+
+def _bulletin_recipients(topic: str) -> list[Row]:
     with pool.connection() as conn:
-        smtp_cfg = get_smtp_config(conn)
-        if not smtp_cfg:
+        if not get_smtp_config(conn):
             raise HTTPException(status_code=400, detail="Outgoing SMTP email is not configured/enabled")
         if topic == "all":
             rows = conn.execute(
@@ -489,27 +504,50 @@ def send_email_bulletin(  # noqa: C901, PLR0912
             ).fetchall()
     if not rows:
         raise HTTPException(status_code=400, detail="No active subscribers found for the selected topic")
+    return rows
 
-    smtp_host, smtp_port, sender, app_pw, smtp_user = smtp_cfg
-    base = get_app_base_url(request, require_configured=True)
-    extra_link = ""
-    if clean_link:
-        if clean_link.lower().startswith(("http://", "https://")):
-            extra_link = clean_link
-        elif base:
-            extra_link = f"{base}{clean_link}"
 
+def _full_bulletin_link(link: str, base: str) -> str:
+    if not link:
+        return ""
+    if link.lower().startswith(("http://", "https://")):
+        return link
+    return f"{base}{link}" if base else ""
+
+
+def _queue_bulletin(rows: list[Row], subject: str, message: str, link: str, base: str, topic: str, module_id: str) -> None:
     with pool.connection() as conn, conn.transaction():
         for r in rows:
             em, tok = r["email"], r["token"]
-            parts = [msg_body]
-            if extra_link:
-                parts.append(f"More details: {extra_link}")
+            parts = [message]
+            if link:
+                parts.append(f"More details: {link}")
             if base:
                 parts.append(f"---\nUnsubscribe: {_unsubscribe_url(base, tok)}")
             _queue_subscriber_email(
-                conn, em, tok, base, subj, "\n\n".join(parts), label=f"subscription:{topic}", module_id=mod_id
+                conn, em, tok, base, subject, "\n\n".join(parts), label=f"subscription:{topic}", module_id=module_id
             )
+
+
+@router.post("/bulletin")
+def send_email_bulletin(
+    body: BulletinIn,
+    request: Request,
+    user: dict = Depends(_require_bulletin_writer),
+):
+    require_not_demo_mode("Sending email bulletins")
+    subj = body.subject.strip()
+    msg_body = body.body.strip()
+    if not subj or not msg_body:
+        raise HTTPException(status_code=400, detail="Subject and message body are required")
+    topic = (body.topic or "all").strip()
+    mod_id = _bulletin_module(topic, user)
+    clean_link = _validate_bulletin_link(body.link_path)
+    rows = _bulletin_recipients(topic)
+
+    base = get_app_base_url(request, require_configured=True)
+    extra_link = _full_bulletin_link(clean_link, base)
+    _queue_bulletin(rows, subj, msg_body, extra_link, base, topic, mod_id)
     record_audit(
         user["username"],
         "subscription.bulletin_sent",
