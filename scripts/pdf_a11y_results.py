@@ -28,17 +28,19 @@ STATEMENT = ROOT / "docs/ACCESSIBILITY_STATEMENT.md"
 TABLE_START = "<!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->"
 TABLE_END = "<!-- end of PDF test results -->"
 RESULTS = ("Passed", "Did not pass", "Does not apply", "Not tested")
-STILL = {"script": "a script", "judge": "a reading of it", "voiceover": "VoiceOver", "person": "a check by a person"}
+STILL = {
+    "judge": "a review by an AI model", "voiceover": "a test with the VoiceOver screen reader", "person": "a check by a person",
+}
 # What each script check shows when it finds nothing
 FOUND_NOTHING = {
     "contrast": "A script measured the contrast of the text. Words inside pictures were not measured.",
-    "descriptions": "A script found a description on each tagged picture.",
-    "tables": "A script found header cells in the tables.",
+    "descriptions": "A script found a description on each picture that is marked for screen readers.",
+    "tables": "A script found that the tables have marked headings.",
     "headings": "A script found no skipped heading level.",
-    "order": "A script compared the reading order with the page.",
+    "order": "A script compared the order a screen reader follows with the order on the page, and found no step backward.",
     "title": "A script found a title on each file.",
-    "links": "A script found no bare or unclear link.",
-    "language": "A script found a language set on each file.",
+    "links": 'A script found no link that reads as a web address alone or as an unclear word, such as "here".',
+    "language": "A script found that each file says which language it is in.",
 }
 
 
@@ -167,11 +169,11 @@ def note_for(criterion: dict[str, Any], results: set[str]) -> str:
         return criterion["doesNotApply"]
     if results == {"Passed"}:
         return " ".join(FOUND_NOTHING[name] for name in criterion["checks"])
-    if results != {"Not tested"} or not criterion.get("checks"):
+    if results != {"Not tested"}:
         return ""
-    done = " ".join(FOUND_NOTHING[name] for name in criterion["checks"])
+    done = [FOUND_NOTHING[name] for name in criterion.get("checks", [])]
     missing = [STILL[way] for way in criterion["needs"] if way != "script"]
-    return f"{done} Still needed: {' and '.join(missing)}." if missing else done
+    return " ".join(done + ([f"Still needed: {' and '.join(missing)}."] if missing else []))
 
 
 def to_publish(found: dict[str, dict[str, list[str]]], sha: str, now_iso: str) -> dict[str, Any]:
