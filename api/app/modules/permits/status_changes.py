@@ -338,6 +338,15 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
             "VALUES (%s, 'Auto-Issued on Payment', %s, 'Fixed-fee permit automatically issued upon payment confirmation.')",
             (permit_id, actor_username),
         )
+        # The actor is whoever recorded the payment: a staff member, or "stripe" for one made online.
+        record_audit(
+            actor_username,
+            "permit.status_changed",
+            "permits",
+            permit["permit_number"],
+            f"{permit['permit_number']}: {cur_status} -> issued (automatically, on payment)",
+            conn=conn,
+        )
         maybe_trigger_as_built_pending(conn, permit_id)
         return True
     return False
