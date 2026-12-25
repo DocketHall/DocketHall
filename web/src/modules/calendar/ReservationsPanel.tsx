@@ -29,7 +29,7 @@ export default function ReservationsPanel({
   busyResId, patchReservation, setEditingRes, loadAll,
 }: {
   reservations: Reservation[];
-  reservationsPg: ReturnType<typeof usePagination> & { pageItems: Reservation[] };
+  reservationsPg: ReturnType<typeof usePagination<Reservation>>;
   statusFilter: string;
   changeStatusFilter: (status: string) => void;
   loading: boolean;

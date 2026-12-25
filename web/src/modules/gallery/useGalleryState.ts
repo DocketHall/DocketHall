@@ -30,9 +30,7 @@ export type PhotoEditor = ReturnType<typeof usePhotoEditor>;
 /** The albums, which one is open (from the address), and the upload error for it. */
 export function useAlbumSelection(initialAlbumId: number | null) {
   const [albums, setAlbums] = useState<Album[]>([]);
-  // useUrlItemId is JavaScript: its default makes initialId look null-only, and its pair is not a tuple.
-  const useAlbumId = useUrlItemId as (section: string, initialId: number | null) => [number | null, (id: number | null) => void];
-  const [selectedAlbumId, setSelectedAlbumId] = useAlbumId('gallery-manage', initialAlbumId);
+  const [selectedAlbumId, setSelectedAlbumId] = useUrlItemId('gallery-manage', initialAlbumId);
   const photosHeadingRef = useViewFocus(selectedAlbumId, { ready: Boolean(selectedAlbumId) });
   const [uploadError, setUploadError] = useState<unknown>(null);
   useEffect(() => { setUploadError(null); }, [selectedAlbumId]);

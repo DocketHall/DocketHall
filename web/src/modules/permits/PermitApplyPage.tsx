@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo, useRef, type RefCallback, type ComponentProps, type ComponentType, type FormEvent } from 'react';
+import React, { useMemo, useRef, type FormEvent } from 'react';
 import { useFeature } from '../../core/features.js';
 import { hasPermission } from '../../core/api.js';
 import { loadKnownContact } from '../../core/contactPrefill.js';
@@ -45,9 +45,6 @@ import { useSaveApplication } from './apply/useSaveApplication.js';
 import { useSurveyNotice } from './apply/useSurveyNotice.js';
 import type { UserPayload } from '../../core/types.js';
 import type { CatalogType, CatalogUse } from './types.js';
-
-// LocationFields is JavaScript, and its default makes TypeScript think `me` can only be null.
-const Location = LocationFields as ComponentType<Omit<ComponentProps<typeof LocationFields>, 'me'> & { me?: UserPayload | null }>;
 
 /** The chosen type and use, and what the type requires. */
 function useSelection(catalog: { types?: CatalogType[]; uses?: CatalogUse[] }, typeId: number | string, useId: number | string) {
@@ -80,12 +77,12 @@ const PROPERTY_FIELDS = ['parcel_id', 'owner_name', 'estimated_value', 'contract
 interface PermitApplyPageProps {
   initialTypeId?: number | null;
   initialUseId?: number | null;
-  onNavigate?: (section: string) => void;
+  onNavigate: (section: string) => void;
   me?: UserPayload | null;
 }
 
 export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate, me = null }: PermitApplyPageProps) {
-  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
+  const keepRef = useKeepFocus();
   // Staff enter applications for other people, so nothing of their own is filled in.
   const forSomeoneElse = hasPermission(me, 'permits.manage');
   const initialContact = useMemo(
@@ -144,7 +141,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             </ApplicationSection>
 
             <ApplicationSection section="property" title="Property">
-              <Location {...fields} me={forSomeoneElse ? null : me} showParcel={showProperty} surveyNotice={surveyNotice} />
+              <LocationFields {...fields} me={forSomeoneElse ? null : me} showParcel={showProperty} surveyNotice={surveyNotice} />
             </ApplicationSection>
 
             {showProperty && (

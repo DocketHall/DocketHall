@@ -29,7 +29,7 @@ export default function EventsPanel({ form, editor, events, eventsPg, loading, l
   form: ReturnType<typeof useEventFormState>;
   editor: ReturnType<typeof useEventEditor>;
   events: CalendarEvent[];
-  eventsPg: ReturnType<typeof usePagination> & { pageItems: CalendarEvent[] };
+  eventsPg: ReturnType<typeof usePagination<CalendarEvent>>;
   loading: boolean;
   loadError: string;
   loadAll: () => Promise<void>;

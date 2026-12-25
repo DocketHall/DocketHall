@@ -62,7 +62,7 @@ describe('accessibility rules for component markup', () => {
     const unboundedGridMinmax = [];
     const modalLabelIssues = [];
     for (const { rel, text } of files) {
-      if (rel !== 'src/core/ConfirmDialog.jsx' && /\b(?:window\.)?(?:confirm|prompt|alert)\s*\(/.test(text)) {
+      if (rel !== 'src/core/ConfirmDialog.tsx' && /\b(?:window\.)?(?:confirm|prompt|alert)\s*\(/.test(text)) {
         nativeConfirms.push(rel);
       }
       if (/<label\b[^>]*>[\s\S]{0,400}?<input\b[^>]*type=["']file["'][^>]*(?:display\s*:\s*['"]none['"]|\bhidden\b)/.test(text)) {
@@ -117,7 +117,7 @@ describe('accessibility rules for component markup', () => {
       if (tableLabels.some((lbl) => !lbl.trim() || /\(\s*of\s*\)/i.test(lbl))) {
         malformedTableLabels.push(rel);
       }
-      for (const tm of rel.endsWith('core/DataTable.jsx') ? [] : text.matchAll(/<(?:table|DataTable)\b/g)) {
+      for (const tm of rel.endsWith('core/DataTable.tsx') ? [] : text.matchAll(/<(?:table|DataTable)\b/g)) {
         const before = text.slice(Math.max(0, tm.index - 450), tm.index);
         if (!before.includes('role="region"') || !before.includes('tabIndex={0}')) {
           unwrappedTables.push(rel);

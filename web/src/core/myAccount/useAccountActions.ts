@@ -18,7 +18,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { FieldValues } from '../formFields.js';
-import type { AccountSummary, UnpaidItem } from './types.js';
+import type { AccountData, UnpaidItem } from './types.js';
 import { api } from '../api.js';
 import { confirmPayment } from '../billPayments.js';
 import { saveKnownContact } from '../contactPrefill.js';
@@ -28,7 +28,7 @@ import { useToast } from '../toast.jsx';
 
 /** Paying online, saving the profile and asking for a verification email. */
 export function useAccountActions({ data, load, profile }: {
-  data: AccountSummary | null | undefined; load: () => unknown; profile: FieldValues;
+  data: AccountData | null | undefined; load: () => unknown; profile: FieldValues;
 }) {
   const showToast = useToast();
   const [savingProfile, setSavingProfile] = useState(false);

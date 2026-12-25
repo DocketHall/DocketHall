@@ -55,8 +55,7 @@ function sectionIdFromUrl() {
 }
 
 export default function CodificationAdminPage({ me, initialTab = '', initialSectionId = null }: CodificationAdminPageProps) {
-  // useKeepFocus is JavaScript: its useState(null) hides that the setter is a ref callback.
-  const keepRef = useKeepFocus() as (node: HTMLElement | null) => void;
+  const keepRef = useKeepFocus();
   const [editingId, setEditingId] = useState(() => initialSectionId || sectionIdFromUrl());
   const [editorKey, setEditorKey] = useState(0);
   const [newSecChapId, setNewSecChapId] = useState('');

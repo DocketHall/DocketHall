@@ -56,7 +56,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     ...Object.fromEntries((Object.entries(EMPTY_PROFILE) as [keyof ContractorProfileForm, string][]).map( // EMPTY_PROFILE's own keys
       ([k, empty]) => [k, contractor?.[k] || empty])),
     email: contractor?.email || userEmail || '',
-  });
+  } as ContractorProfileForm); // fromEntries forgets the names; EMPTY_PROFILE has every one
   const { form, setForm } = record;
 
   const load = useCallback(async () => {

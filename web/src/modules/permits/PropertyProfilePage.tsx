@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useMemo, useState, type RefCallback } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -35,18 +35,19 @@ import { useParcelSave } from './property/useParcelSave.js';
 import { useProfileLoader } from './property/useProfileLoader.js';
 import { useSurveyUpload } from './property/useSurveyUpload.js';
 
-import type { EditingParcel, PropertyProfile } from './types.js';
+import type { PropertyProfile } from './detailTypes.js';
+import type { EditingParcel } from './property/ProfileHeader.jsx';
 
 export { pointBounds } from './property/mapGeometry.js';
 
 interface PropertyProfilePageProps {
-  onNavigate?: (section: string) => void;
+  onNavigate: (section: string) => void;
   initialParcel?: string;
   initialAddress?: string;
 }
 
 export default function PropertyProfilePage({ onNavigate, initialParcel = '', initialAddress = '' }: PropertyProfilePageProps) {
-  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
+  const keepRef = useKeepFocus();
   const [parcelId, setParcelId] = useState(initialParcel);
   const [address, setAddress] = useState(initialAddress);
   const [profile, setProfile] = useState<PropertyProfile | null>(null);
@@ -124,7 +125,8 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
       {editingParcel && (
         <ParcelForm
           editingParcel={editingParcel}
-          setEditingParcel={setEditingParcel}
+          // The form is open only while there is a parcel to change.
+          setEditingParcel={setEditingParcel as (change: (parcel: EditingParcel) => EditingParcel) => void}
           headingRef={parcelHeadingRef}
           parcelError={parcelError}
           savingParcel={savingParcel}

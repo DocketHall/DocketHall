@@ -26,7 +26,7 @@ export default function ProgramList({
   programs, programsPg, loading, loadError, loadPrograms, openRoster, startEdit, deleteProgram,
 }: {
   programs: Program[];
-  programsPg: ReturnType<typeof usePagination> & { pageItems: Program[] };
+  programsPg: ReturnType<typeof usePagination<Program>>;
   loading: boolean;
   loadError: string;
   loadPrograms: () => void;

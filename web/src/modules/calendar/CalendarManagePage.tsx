@@ -40,7 +40,7 @@ export default function CalendarManagePage({ initialTab = '' }: { initialTab?: s
   const programsOn = useFeature('reservations', 'programs');
   const eventsOn = useFeature('calendar', 'events');
   const tabs = useMemo(
-    () => [rentalsOn && 'reservations', eventsOn && 'events', programsOn && 'programs'].filter(Boolean),
+    () => [rentalsOn && 'reservations', eventsOn && 'events', programsOn && 'programs'].filter(Boolean) as string[], // the filter drops each false
     [rentalsOn, eventsOn, programsOn],
   );
   const [tab, setTab] = useUrlTab('calendar-manage', tabs, tabs[0], initialTab);

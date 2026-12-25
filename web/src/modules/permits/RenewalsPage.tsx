@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState, useRef, type RefCallback } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { api, formatDateOnly } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -30,7 +30,7 @@ import type { UpcomingRenewals } from './types.js';
 const NOTHING: UpcomingRenewals = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
 
 export default function RenewalsPage() {
-  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
+  const keepRef = useKeepFocus();
   const [days, setDays] = useState(60);
   const [licenseFee, setLicenseFee] = useState('100.00');
   const [complianceFee, setComplianceFee] = useState('75.00');

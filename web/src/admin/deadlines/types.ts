@@ -1,0 +1,50 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** A deadline rule (api/app/sla.py, `_row_to_rule`). The day counts are text while being typed. */
+export interface SlaRule {
+  rule_key: string;
+  label: string;
+  module_id: string;
+  target_days: number | string;
+  warning_days: number | string;
+  escalation_email: string;
+  auto_escalate: boolean;
+  enabled: boolean;
+}
+
+export interface SlaSummary {
+  total: number;
+  overdue: number;
+  warning: number;
+  by_rule?: Record<string, { overdue: number; warning: number }>;
+}
+
+export interface SlaAlert {
+  rule_key: string;
+  module_id: string;
+  record_id: number;
+  reference: string;
+  title: string;
+  detail: string;
+  status: string;
+  due_date: string;
+  days_remaining: number;
+  severity: 'overdue' | 'warning';
+  link_hash: string;
+  label?: string;
+}

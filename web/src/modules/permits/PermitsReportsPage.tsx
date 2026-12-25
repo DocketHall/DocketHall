@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { RefCallback } from 'react';
 import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -26,8 +25,8 @@ import InspectorFeeReport from './reports/InspectorFeeReport.jsx';
 import AssessorLog from './reports/AssessorLog.jsx';
 import InspectionSummary from './reports/InspectionSummary.jsx';
 
-export default function PermitsReportsPage({ onNavigate }: { onNavigate?: (section: string) => void }) {
-  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
+export default function PermitsReportsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
+  const keepRef = useKeepFocus();
   const vm = usePermitReports();
   const { data, loading, loadError, load, showToast } = vm;
 

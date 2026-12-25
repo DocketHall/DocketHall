@@ -17,14 +17,14 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { BillPayload } from '../types.js';
+import type { BillRecord } from '../componentTypes.js';
 import { amountToCents, centsToAmount, postPayment, remainingCents } from '../billPayments.js';
 import { useToast } from '../toast.jsx';
 
 /** The record-payment and refund dialog; `paymentBill` is the bill it is open for. */
 export function useRecordPayment(loadBills: () => unknown) {
   const showToast = useToast();
-  const [paymentBill, setPaymentBill] = useState<BillPayload | null>(null);
+  const [paymentBill, setPaymentBill] = useState<BillRecord | null>(null);
   const [paymentMode, setPaymentMode] = useState('payment'); // 'payment' | 'refund'
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('check');
@@ -33,7 +33,7 @@ export function useRecordPayment(loadBills: () => unknown) {
   const [cancelDebt, setCancelDebt] = useState(false);
   const [recordingPayment, setRecordingPayment] = useState(false);
 
-  const handleRecordPayment = (bill: BillPayload, mode = 'payment') => {
+  const handleRecordPayment = (bill: BillRecord, mode = 'payment') => {
     setPaymentMode(mode);
     setPaymentBill(bill);
     setPayAmount(centsToAmount(mode === 'refund' ? amountToCents(bill.amount_paid) || amountToCents(bill.amount_due) : remainingCents(bill)));

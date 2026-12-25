@@ -23,9 +23,6 @@ import type { AuthMode } from './types.js';
 
 type Setter<T> = (value: T) => void;
 
-// core/http.js has no types yet, so its `detail` reads as always undefined.
-const Refusal = ApiError as new (message: string, status: number, detail: unknown) => ApiError;
-
 /** How a step reports what happened. */
 interface Report {
   setError: Setter<string | ApiError>;
@@ -57,7 +54,7 @@ export async function confirmPasswordReset(
   },
 ) {
   if (password !== confirmPassword) {
-    setError(new Refusal('Passwords do not match.', 400, [{ loc: ['body', 'confirm_password'], msg: 'Passwords do not match.' }]));
+    setError(new ApiError('Passwords do not match.', 400, [{ loc: ['body', 'confirm_password'], msg: 'Passwords do not match.' }]));
     return;
   }
   const r = await publicRequest('/api/password-reset/confirm', {

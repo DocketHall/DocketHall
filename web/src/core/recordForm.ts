@@ -70,11 +70,11 @@ export const changedRecordFields = (next: FieldValues, original: FieldValues | n
  * `changes()` returns only the edited fields, `markSaved()` is called after a successful
  * save, and `reset()` discards edits.
  */
-export function useRecordForm(
-  recordId: string | number | null | undefined, values: FieldValues, { within = '' }: { within?: string } = {},
+export function useRecordForm<T extends FieldValues>(
+  recordId: string | number | null | undefined, values: T, { within = '' }: { within?: string } = {},
 ) {
   const valuesJson = JSON.stringify(values);
-  const [form, setForm] = useState(values);
+  const [form, setForm] = useState<T>(values);
   const baseRef = useRef({ recordId, values });
 
   useEffect(() => {
@@ -88,7 +88,8 @@ export function useRecordForm(
     });
   }, [recordId, valuesJson]);
 
-  const changes = () => changedRecordFields(form, baseRef.current.values);
+  // Only fields of the form are compared, so what differs is part of one.
+  const changes = () => changedRecordFields(form, baseRef.current.values) as Partial<T>;
   const reset = () => setForm(baseRef.current.values);
   useUnsavedChanges(() => Object.keys(changes()).length > 0, { within, discard: reset });
 

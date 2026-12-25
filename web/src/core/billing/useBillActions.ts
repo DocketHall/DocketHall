@@ -19,14 +19,14 @@ import { confirmAction, useConfirmDialog } from '../ConfirmDialog.jsx';
 import { api } from '../api.js';
 import { centsToAmount, remainingCents } from '../billPayments.js';
 import { useToast } from '../toast.jsx';
-import type { BillPayload } from '../types.js';
+import type { BillRecord } from '../componentTypes.js';
 
 /** Reopen, mark paid, waive and delete. */
 export function useBillActions(loadBills: () => unknown) {
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
-  const handleReopen = async (bill: BillPayload) => {
+  const handleReopen = async (bill: BillRecord) => {
     const reason = await askConfirm({
       title: `Reopen ${bill.reference_number}?`,
       message: bill.payment_status === 'paid'
@@ -49,7 +49,7 @@ export function useBillActions(loadBills: () => unknown) {
     }
   };
 
-  const handleSetStatus = async (bill: BillPayload, payment_status: string) => {
+  const handleSetStatus = async (bill: BillRecord, payment_status: string) => {
     const owed = `$${centsToAmount(remainingCents(bill))}`;
     const ok = await confirmAction(payment_status === 'paid'
       ? {
@@ -80,7 +80,7 @@ export function useBillActions(loadBills: () => unknown) {
     }
   };
 
-  const handleDelete = async (bill: BillPayload) => {
+  const handleDelete = async (bill: BillRecord) => {
     if (!(await confirmAction({ title: `Delete ${bill.reference_number}?`, message: 'The bill and its payment history will be deleted. This cannot be undone.', confirmLabel: 'Delete bill', danger: true }))) return;
     try {
       await api(`/api/payments/bills/${bill.id}`, { method: 'DELETE' });

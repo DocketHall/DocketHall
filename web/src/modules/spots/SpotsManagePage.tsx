@@ -27,7 +27,6 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import type { UserPayload } from '../../core/types.js';
 import type { StaffSpotMap, StaffSpotPeriod } from './types.js';
-import type { Ref } from 'react';
 
 const BASE = '/api/calendar/spots';
 const VIEWS: [string, string][] = [['orders', 'Reservations'], ['maps', 'Maps & Layout'], ['periods', 'Seasons & Sales']];
@@ -50,7 +49,7 @@ export default function SpotsManagePage({ me = null, initialTab = '' }: { me?: U
   const { loading, loadError: error, reload } = useLoad(fetchAll, 'Spot sales could not be loaded.', { quiet: true });
 
   return (
-    <section id="section-spots" ref={keepRef as Ref<HTMLElement> /* a callback ref that TypeScript reads as a state setter */}>
+    <section id="section-spots" ref={keepRef}>
       <h1>Pick-a-Spot</h1>
       <div className="row gap-below" role="group" aria-label="Spot reservation views">
         {VIEWS.map(([id, label]) => (

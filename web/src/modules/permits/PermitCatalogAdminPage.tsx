@@ -15,8 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { ComponentProps, ComponentType } from 'react';
-import type { RefCallback } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
@@ -26,13 +24,8 @@ import PortalSettingsForm from './catalog/PortalSettingsForm.jsx';
 import PermitCategoriesCard from './catalog/PermitCategoriesCard.jsx';
 import ValuationBracketsCard from './catalog/ValuationBracketsCard.jsx';
 
-// The card is JavaScript, and its default makes TypeScript think it takes no events.
-const NotificationsCard = ModuleNotificationsCard as ComponentType<
-  Omit<ComponentProps<typeof ModuleNotificationsCard>, 'events'> & { events: typeof PERMIT_NOTIFICATION_EVENTS }
->;
-
 export default function PermitCatalogAdminPage({ initialTab = '' }: { initialTab?: string }) {
-  const keepRef = useKeepFocus() as RefCallback<HTMLElement>; // the hook is JavaScript and does not say what it holds
+  const keepRef = useKeepFocus();
   const vm = useCatalogAdmin(initialTab);
   const { types, loadError, loadFirst, tab, setTab } = vm;
 
@@ -73,7 +66,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }: { initialTab
       )}
 
       {tab === 'notifications' && (
-      <NotificationsCard
+      <ModuleNotificationsCard
         moduleId="permits"
         title="Permit Email Notifications"
         events={PERMIT_NOTIFICATION_EVENTS}

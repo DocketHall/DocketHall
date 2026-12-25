@@ -22,17 +22,17 @@ import { formPayload } from '../formFields.js';
 import { useLoad } from '../useLoad.js';
 import type { FieldValues } from '../formFields.js';
 import type { SavedAddress } from '../types.js';
-import type { AccountSummary } from './types.js';
+import type { AccountData } from './types.js';
 
 const NO_PROFILE = { first_name: '', last_name: '', email: '', phone: '', preferred_contact: '' };
 
 /** The account's activity, and the profile fields it fills in. */
 export function useAccountSummary() {
-  const [data, setData] = useState<AccountSummary | null>(null);
+  const [data, setData] = useState<AccountData | null>(null);
   const [profile, setProfile] = useState<FieldValues>(NO_PROFILE);
 
   const fetchSummary = useCallback(async () => {
-    const res = await api<AccountSummary>('/api/my-account/summary');
+    const res = await api<AccountData>('/api/my-account/summary');
     setData(res);
     setProfile(formPayload(NO_PROFILE, res?.user));
     const full = [res?.user?.first_name, res?.user?.last_name].filter(Boolean).join(' ');
@@ -48,7 +48,7 @@ export function useAccountSummary() {
   // Without loading the page again, which would undo an unsaved change to the profile.
   const setAddresses = useCallback((addresses: SavedAddress[]) => {
     // Addresses can only be changed on a page that has loaded.
-    setData((d) => ({ ...d!, user: { ...d!.user, addresses } }));
+    setData((d) => ({ ...d!, user: { ...d!.user!, addresses } }));
     window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: { addresses } }));
   }, []);
 

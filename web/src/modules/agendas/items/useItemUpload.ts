@@ -21,7 +21,7 @@ import { usePdfUpload } from '../../../core/usePdfUpload.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { UserPayload } from '../../../core/types.js';
-import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
+import type { Agenda, AgendaItem, UpdateAgenda, UploadCheck } from '../types.js';
 
 interface UploadTarget {
   me: UserPayload | null;
@@ -47,7 +47,7 @@ export default function useItemUpload({ me, agenda, item, onAgendaUpdated }: Upl
     setUploading(true);
     let latest: Agenda | null = null;
     const uploaded: File[] = [];
-    const checks: [unknown, File][] = [];
+    const checks: [UploadCheck | null | undefined, File][] = [];
     const failed: string[] = [];
     for (const f of files) {
       const fields: Record<string, string> = {};

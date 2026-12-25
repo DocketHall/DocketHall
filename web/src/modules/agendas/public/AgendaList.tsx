@@ -63,7 +63,7 @@ function AgendaFilters({ list, headingRef: listHeadingRef }: AgendaFiltersProps)
 
 interface AgendaListProps {
   list: ReturnType<typeof useAgendaList>;
-  pg: ReturnType<typeof usePagination>;
+  pg: ReturnType<typeof usePagination<AgendaSummary>>;
   view: AgendaView;
   headingRef: RefObject<HTMLParagraphElement | null>;
 }
