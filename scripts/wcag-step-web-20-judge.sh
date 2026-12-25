@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# does: Has fresh AI judges read the words and pictures that nobody has judged yet
+# needs: node claude
+# time: 5 minutes for up to 360 new items
+source scripts/wcag-lib.sh
+results="$WCAG_WORK/web-results"
+# shellcheck disable=SC2329  # judge_round calls these two
+make() { run node e2e/a11y/judging.js bundle "$results" "$1"; }
+# shellcheck disable=SC2329
+score() { run node e2e/a11y/judging.js score "$1" "$2" "$(date +%F)"; }
+status=0
+judge_round "$WCAG_WORK/web-bundle" make score || status=$?
+# What counts is put into the browser run's results, so that no second run is needed.
+case "$status" in 0|3) run node e2e/a11y/judging.js settle "$results" ;; esac
+exit "$status"
