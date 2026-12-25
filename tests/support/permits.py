@@ -76,7 +76,8 @@ def catch_mail(monkeypatch):
     import importlib
 
     sent = []
-    for name in ("routes", "notices", "status_changes", "documents", "workflow_routes", "inspections", "messages", "renewals", "compliance", "parcels", "spreadsheet_imports", "contractor_routes"):
+    for name in ("routes", "notices", "status_changes", "documents", "workflow_routes", "inspections", "messages", "renewals", "compliance", "parcels", "spreadsheet_imports", "contractor_routes",
+                 "contractor_self_routes", "operational_report", "reminder_routes"):
         module = importlib.import_module(f"app.modules.permits.{name}")
         for sender in ("send_direct_email", "send_notification_email"):
             if hasattr(module, sender):
