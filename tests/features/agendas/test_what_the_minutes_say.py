@@ -32,8 +32,8 @@ def test_the_minutes_print_who_came_and_what_was_decided(admin_client):
     draft = pdf_text(admin_client.get(f"{url}/minutes.pdf").content)
     for part in (
         "Marchmeeting", "Attendance&RollCallPresent:LeeAbsent:Kim", "GeneralMeetingNotesOpenedat7:00<sharp>",
-        "1.CrosswalkAction:Approved|Motion:Lee(Second:Ito)|Vote:4-1PaintinMay",
-        "2.BudgetAction:Tabled|Second:Kim", "3.ParkingNoactionornotesrecorded.",
+        "1.CrosswalkAction:ApprovedMotion:Lee(Second:Ito)Vote:4-1PaintinMay",
+        "2.BudgetAction:TabledSecond:Kim", "3.ParkingNoactionornotesrecorded.",
     ):
         assert part in draft, part
     assert draft.count("NewBusiness") == 1
