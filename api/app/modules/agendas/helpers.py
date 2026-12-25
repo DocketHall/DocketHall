@@ -29,7 +29,7 @@ from ...auth.roles import has_permission
 from ...pdf.ua import is_placeholder_alt
 from ...rows import Conn, returned_row
 from ...site_settings.queries import load_city_name, load_site_settings
-from .office_files import is_readable_office_file
+from .office_files import MAX_PART_BYTES, MAX_PARTS, MAX_TOTAL_BYTES, OfficeFileTooLarge, is_readable_office_file
 from .schema import (
     ALLOWED_DOCS,
     DEFAULT_BODIES,
@@ -170,6 +170,26 @@ def touch_agenda(conn: Conn, agenda_id: int, *, mark_amended: bool = True) -> No
         conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (agenda_id,))
 
 
+def _require_office_file_for_packet(ext: str, data: bytes) -> None:
+    """Refuse a Word, Excel or PowerPoint file that the packet could not show."""
+    try:
+        readable = is_readable_office_file(ext, data)
+    except OfficeFileTooLarge as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"This file is too large to show in the packet. Unpacked, it can hold up to {MAX_TOTAL_BYTES // 1024**2} MB in all, "
+                f"{MAX_PART_BYTES // 1024**2} MB for one picture or other part, and {MAX_PARTS} parts. "
+                "Compress its pictures, remove any video or sound, or split it, and upload it again. You can also save it as a PDF and upload that."
+            ),
+        ) from exc
+    if not readable:
+        raise HTTPException(
+            status_code=400,
+            detail="This file is damaged and could not be read. Open it in the program that made it, save a new copy and upload that.",
+        )
+
+
 def validate_doc(filename: str, data: bytes) -> tuple[str, str]:
     ext = os.path.splitext(filename.lower())[1]
     if ext not in ALLOWED_DOCS:
@@ -181,11 +201,8 @@ def validate_doc(filename: str, data: bytes) -> tuple[str, str]:
         raise HTTPException(status_code=400, detail="File is not a valid PDF")
     if ext in _ZIP_EXTS and not data.startswith(b"PK\x03\x04"):
         raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
-    if ext in _ZIP_EXTS and not is_readable_office_file(ext, data):
-        raise HTTPException(
-            status_code=400,
-            detail="This file is damaged and could not be read. Open it in the program that made it, save a new copy and upload that.",
-        )
+    if ext in _ZIP_EXTS:
+        _require_office_file_for_packet(ext, data)
     if ext == ".png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise HTTPException(status_code=400, detail="File is not a valid PNG")
     if ext in (".jpg", ".jpeg") and not data.startswith(b"\xff\xd8\xff"):

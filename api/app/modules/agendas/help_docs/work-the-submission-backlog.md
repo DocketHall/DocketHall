@@ -48,7 +48,7 @@ Use **To Backlog** on the agenda item to take it off. A declined or accepted pro
 - "Submission has already been reviewed": someone else decided on it. Reload the page.
 - A file added to a backlog item is refused: PDF, Word, Excel and PowerPoint files are checked for accessibility, and the message says what to correct. For a damaged file, save a new copy in the program that made it and upload that.
 - The agenda you want is not listed: it is finalized.
-- A file added after you accepted shows **pending approval**: use the **Approve** or **Decline** button that names the file. If the agenda item was removed since, you can only decline the file.
+- A file added after you accepted shows **pending approval**: use the **Approve** or **Decline** button that names the file. You can write a reason when you decline it. If the agenda item was removed since, you can only decline the file.
 
 ## Related
 

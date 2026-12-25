@@ -95,7 +95,7 @@ def test_a_damaged_office_file_does_not_show_the_error(kind, monkeypatch):
     def fail(_):
         raise OSError(SECRET)
 
-    monkeypatch.setattr(doc_renderers, "_validate_zip_archive_budget", fail)
+    monkeypatch.setattr(doc_renderers, "check_unpacked_size", fail)
     html = OFFICE[kind][0](OFFICE[kind][1])
     assert "Unable to read" in html and SECRET not in html
 

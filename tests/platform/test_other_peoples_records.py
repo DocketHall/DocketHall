@@ -19,6 +19,7 @@
 `one_of_each.py` says what each name in a route's address stands for and makes the records.
 """
 
+import re
 from contextlib import contextmanager
 
 import pytest
@@ -26,7 +27,8 @@ from psycopg import sql as names
 
 from tests.platform.test_route_access import MARKS, WHO, _all_permissions
 from tests.support.complaints import attach, file_complaint, say
-from tests.support.one_of_each import PDF_SOURCES, kinds_named, one_of_each, open_everything, publish, requests_that_say_enough, start_numbers_at
+from tests.support.ids_in_requests import ANYONE_MAY_NAME, SAME_ANSWER, ids_in, with_ids
+from tests.support.one_of_each import PDF_SOURCES, add, kinds_named, one_of_each, open_everything, publish, requests_that_say_enough, start_numbers_at
 from tests.support.payments import ok, sql
 from tests.support.platform import MISSING_ID, another_city, browser, operations, sign_up, stored
 from tests.support.platform import outside_calls_blocked  # noqa: F401
@@ -40,6 +42,12 @@ NOT_RECORDS = {
 KNOWN_BY_NUMBER = {"order_number", "reference_number", "request_number"}
 # Asked before the other changes, because one of those settles what these need to be still open.
 FIRST = {"DELETE /api/my-account/addresses/{address_id}/verification", "POST /api/calendar/spots/orders/{order_id}/release"}
+# Times, numbers of records and random names, which differ from one request to the next
+NUMBERS = re.compile(r"\d{4}-\d\d-\d\d[T\d:.+-]*|[0-9a-fA-F]{8,}|\d{3,}")
+# Asked after the others, because these move away what the others name.
+THEN = {"POST /api/agendas/backlog/{item_id}/assign", "POST /api/agendas/council/submissions/{sub_id}/accept",
+        "POST /api/agendas/{agenda_id}/items/{item_id}/move"}
+ANY_SOURCE = {"source_type": "agenda_document", "source_id": 1}
 
 
 @pytest.fixture()
@@ -198,6 +206,89 @@ def test_a_person_reaches_no_record_of_another(api_client, routes, outside_calls
     assert stored() >= files
     publish()
     _open_for(refusals, (city.admin, city.owner, city.member))
+
+
+class IdInRequest:
+    """A route's request whose body or query names a record, with everything else in it from `made`."""
+
+    def __init__(self, op, field, made):
+        self.op, self.field, self.made, self.name = op, field, made, f"{op.name} {field}"
+        self.at = op.at({**{name: made[kind] for name, kind in kinds_named(op).items()}, **ANY_SOURCE}) if op.names else op
+        self.kinds = ids_in(op)
+
+    def answer(self, client, number):
+        """What this person hears when the field has this number, without the numbers that differ from one request to the next."""
+        try:
+            res = self.at.send(client, **with_ids(self.op, self.made, {self.field: number}))
+        except Exception as exc:  # the test client passes on what a visitor would see as a server error
+            return 500, repr(exc)
+        return res.status_code, NUMBERS.sub("#", res.text.replace(str(number), "#"))
+
+    def nobodys(self, client):
+        return self.answer(client, MISSING_ID if isinstance(self.made[self.kinds[self.field]], int) else "nobody")
+
+
+@pytest.fixture()
+def ids_named(api_app, monkeypatch):
+    """Every route with an id in its body or query, and that field. Those of the public come last, when the records are public."""
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example.com")
+    monkeypatch.setenv("TENANT_BASE_DOMAIN", "example.com")
+    ops = operations(api_app, "GET", "POST", "PUT", "PATCH", "DELETE")
+    return [(op, field) for op in sorted(ops, key=lambda op: (op.name in THEN, _needs_public(op))) for field in reversed(ids_in(op))]
+
+
+def _for_all(op):
+    return WHO.get(op.name) in ("everyone", "signed in")
+
+
+def _needs_public(op):
+    """Whether the route takes only public records: those of the public, and staff who sell a spot."""
+    return _for_all(op) or op.name == "POST /api/calendar/spots/orders"
+
+
+def test_an_id_in_a_request_reaches_no_record_of_another_city(cities, ids_named):
+    there, here = cities  # a table of the first city is what a query finds that names no city
+    with there.current():
+        publish()
+        before = _contents()
+    wrong = {}
+    for op, field in ids_named:
+        if _needs_public(op):
+            with here.current():
+                publish()
+        request = IdInRequest(op, field, here.made)
+        nobodys = request.nobodys(here.admin)
+        theirs, ours = (request.answer(here.admin, city.made[request.kinds[field]]) for city in (there, here))
+        if theirs != nobodys or 500 in (nobodys[0], ours[0]) or (ours == nobodys) != (request.name in SAME_ANSWER):
+            wrong[request.name] = [str(answer)[:90] for answer in (theirs, nobodys, ours)]
+    with there.current():
+        assert _changed(before) == []
+    assert not wrong, "The answers for the other city's record, for nobody's and for our own:" + _listed(wrong)
+
+
+def test_an_id_in_a_request_reaches_no_record_of_another_person(api_client, ids_named, outside_calls_blocked):  # noqa: F811
+    city = City("default", "public", 50_000)
+    neighbor, colleague = city.person(), city.person("council_member")
+    own_permit = add("permits", permit_number="P-OWN", applicant_user_id=neighbor.user["id"], applicant_username=neighbor.user["username"],
+                     permit_type_id=city.made["permit_types"], permit_use_id=city.made["permit_uses"], status="draft")
+    own_proposal = add("council_submissions", submitted_by=colleague.user["id"], submitted_username=colleague.user["username"])
+    before, asked, let_in, unproven = _contents(), [], {}, {}
+    for op, field in ids_named:
+        if (_for_all(op) or ".submit" in WHO[op.name]) and ids_in(op)[field] not in ANYONE_MAY_NAME and f"{op.name} {field}" not in SAME_ANSWER:
+            asked.append(IdInRequest(op, field, city.made))
+            request = IdInRequest(op, field, {**city.made, "permits": own_permit, "council_submissions": own_proposal})
+            for person in (neighbor, colleague):
+                answer = request.answer(person, city.made[request.kinds[field]])
+                if answer[0] not in (401, 403, 404) and (answer[0] == 500 or answer != request.nobodys(person)):
+                    let_in[f"{person.user['username']} {request.name}"] = answer
+    assert not let_in, _listed(let_in)
+    assert _changed(before) == []
+    publish()
+    for request in asked:
+        answer, nobodys = request.answer(city.admin, city.made[request.kinds[request.field]]), request.nobodys(city.admin)
+        if answer == nobodys or answer[0] == 500:
+            unproven[request.name] = (answer, nobodys)
+    assert asked and not unproven, _listed(unproven)
 
 
 def test_nobody_writes_on_another_persons_complaint(api_app, admin_client):

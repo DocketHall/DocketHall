@@ -52,8 +52,8 @@ ignore_missing_imports = true
 source = ["api/app"]
 
 [tool.coverage.report]
-# The floor, checked whenever --cov is used (CI). 90.06% on 2026-12-22; raise it, never lower it.
-fail_under = 89.5
+# The floor, checked whenever --cov is used (CI). 93.44% on 2026-12-24; raise it, never lower it.
+fail_under = 93
 # tests/platform/test_row_reads.py runs code under this made-up name, so there is no source to report.
 omit = ["*/api/app/example.py"]
 precision = 2

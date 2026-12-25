@@ -115,6 +115,25 @@ def test_staff_hear_about_a_late_file_and_the_member_about_the_decision(admin_cl
     assert not [i for i in bell if i["badge"] == "Proposal File"]
 
 
+@pytest.mark.parametrize("said, told", [({"review_note": " Too blurry to read. "}, "Too blurry to read."), ({}, ""), (None, "")])
+def test_the_member_reads_why_a_late_file_was_declined(admin_client, member, proposal, monkeypatch, said, told):
+    accept(admin_client, proposal)
+    late = ok(attach(member, proposal), 201)["id"]
+    mail = outgoing_mail(monkeypatch)
+    ok(admin_client.post(f"{file_url(proposal, late)}/decline", json=said))
+    [document] = ok(member.get(URL))[0]["documents"]
+    assert (document["approval_status"], document["review_note"]) == ("declined", told)
+    assert (f"Reason: {told}" if told else "Ask the clerk") in mail[-1]["body"]
+    assert ("Reason:" in mail[-1]["body"]) == bool(told)
+
+
+def test_a_reason_for_a_late_file_has_a_limit(admin_client, member, proposal):
+    accept(admin_client, proposal)
+    late = ok(attach(member, proposal), 201)["id"]
+    assert admin_client.post(f"{file_url(proposal, late)}/decline", json={"review_note": "x" * 1001}).status_code == 422
+    assert sql("SELECT approval_status FROM council_submission_documents") == ("pending",)
+
+
 def test_a_proposal_whose_item_was_removed_says_so_and_takes_no_files(admin_client, member, proposal):
     agenda = accept(admin_client, proposal)
     ok(attach(member, proposal), 201)

@@ -127,7 +127,7 @@ BACKUP_TABLES: list[BackupTable] = [
         "council_submission_documents",
         [
             "id", "submission_id", "title", "filename", "content_type", "size_bytes",
-            "sha256", "object_key", "uploaded_by", "uploaded_username", "approval_status",
+            "sha256", "object_key", "uploaded_by", "uploaded_username", "approval_status", "review_note",
             "reviewed_by", "reviewed_username", "agenda_doc_id", "created_at", "reviewed_at",
         ],
         set(),

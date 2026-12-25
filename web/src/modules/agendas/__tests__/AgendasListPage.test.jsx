@@ -359,11 +359,13 @@ describe('agenda actions', () => {
       expect(apiCalls(mockApi, 'POST', path)).toHaveLength(1);
     });
 
-    it('sends the reason for declining a proposal', async () => {
-      const path = `${SUBS}/20/decline`;
+    it.each([
+      ['a proposal', 'Decline Fix the park', `${SUBS}/20/decline`],
+      ['one late file', 'Decline lights.pdf', `${SUBS}/21/documents/30/decline`],
+    ])('sends the reason for declining %s', async (_, name, path) => {
       routes[`POST ${path}`] = () => { subs = []; return {}; };
-      await open('queue', 'Decline Fix the park');
-      fireEvent.click(button('Decline Fix the park'));
+      await open('queue', name);
+      fireEvent.click(button(name));
       fireEvent.change(await screen.findByLabelText(/^Reason/), { target: { value: ' Already funded ' } });
       await answer('Decline');
       await screen.findByText('No pending council or staff proposals.');

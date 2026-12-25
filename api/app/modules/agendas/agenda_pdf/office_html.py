@@ -15,7 +15,7 @@
 
 """Turn DOCX and PPTX XML into HTML that keeps headings, lists, tables and image descriptions.
 
-Callers check the archive budget (``_validate_zip_archive_budget``) before opening the ZIP and pass a
+Callers check the archive budget (``check_unpacked_size``) before opening the ZIP and pass a
 ``Budget``, which bounds the work done on the XML and the size of the HTML that comes out of it.
 """
 from __future__ import annotations

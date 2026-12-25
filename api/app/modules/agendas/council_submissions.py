@@ -196,7 +196,7 @@ def list_council_submissions(
         docs_by_sub: dict[int, list[dict]] = {sid: [] for sid in sub_ids}
         if sub_ids:
             doc_rows = conn.execute(
-                "SELECT id, submission_id, title, filename, size_bytes, approval_status, "
+                "SELECT id, submission_id, title, filename, size_bytes, approval_status, review_note, "
                 "       uploaded_username, created_at "
                 "FROM council_submission_documents "
                 "WHERE submission_id = ANY(%s) ORDER BY id ASC",
@@ -209,6 +209,7 @@ def list_council_submissions(
                     "filename": dr["filename"],
                     "size_bytes": dr["size_bytes"],
                     "approval_status": dr["approval_status"],
+                    "review_note": dr["review_note"],
                     "uploaded_username": dr["uploaded_username"],
                     "created_at": dr["created_at"].isoformat() if dr["created_at"] else None,
                 })
@@ -598,9 +599,10 @@ def approve_council_submission_document(
 
 @router.post("/council/submissions/{sub_id}/documents/{doc_id}/decline")
 def decline_council_submission_document(
-    sub_id: int, doc_id: int, request: Request, user: dict = Depends(get_staff_user)
+    sub_id: int, doc_id: int, request: Request, body: DeclineSubmissionIn | None = None, user: dict = Depends(get_staff_user)
 ):
     """Decline a pending post-acceptance attachment on a council submission."""
+    note = body.review_note.strip() if body else ""
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "SELECT sd.approval_status, sd.filename, s.submitted_by, s.title AS proposal "
@@ -614,9 +616,9 @@ def decline_council_submission_document(
             raise HTTPException(status_code=400, detail="Document is not pending approval")
         conn.execute(
             "UPDATE council_submission_documents "
-            "SET approval_status = 'declined', reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
+            "SET approval_status = 'declined', review_note = %s, reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
             "WHERE id = %s",
-            (user["id"], user["username"], doc_id),
+            (note, user["id"], user["username"], doc_id),
         )
         record_audit(
             user["username"],
@@ -629,7 +631,8 @@ def decline_council_submission_document(
         _email_submitter(
             conn, row["submitted_by"],
             f"[DocketHall] File Declined: {row['proposal']}",
-            f"The file '{row['filename']}' was not added to your agenda item '{row['proposal']}'. Ask the clerk if you need to know why.",
+            f"The file '{row['filename']}' was not added to your agenda item '{row['proposal']}'."
+            + (f"\n\nReason: {note}" if note else " Ask the clerk if you need to know why."),
             link_path="/app#council", request=request,
         )
     return {"status": "declined"}
