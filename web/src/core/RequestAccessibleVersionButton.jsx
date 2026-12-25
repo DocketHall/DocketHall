@@ -37,7 +37,7 @@ const NO_CONTACT = 'Give an email address or a phone number, so that the city ca
  *
  * @param {{
  *   documentTitle?: string, documentUrl?: string, sourceType?: string, sourceId?: number | null,
- *   documents?: { label: string, title: string, url: string, sourceType: string, sourceId: number }[],
+ *   documents?: { label: string, title: string, url: string, sourceType: string, sourceId: number | null }[],
  *   label?: string, className?: string,
  *   me?: { email?: string, first_name?: string, last_name?: string } | null,
  * }} props

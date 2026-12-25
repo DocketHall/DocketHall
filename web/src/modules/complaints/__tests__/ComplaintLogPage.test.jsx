@@ -39,6 +39,7 @@ describe('ComplaintLogPage', () => {
     render(<ComplaintLogPage initialId={3} />);
     const link = await screen.findByRole('link', { name: /report\.pdf/ });
     expect(link).toHaveAttribute('href', '/api/complaints/documents/8/download?complaint_number=COM-2026-0003');
+    expect(screen.getByRole('button', { name: 'Request an accessible version of report.pdf (complaint COM-2026-0003)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('link', { name: /report\.pdf/ })).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/app/complaints-log');

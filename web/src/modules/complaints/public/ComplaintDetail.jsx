@@ -18,6 +18,8 @@
 import React from 'react';
 import { formatDate } from '../../../core/api.js';
 import { ComplaintStatusBadge } from '../constants.jsx';
+import { isPdf } from '../../../core/isPdf.js';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 
 export default function ComplaintDetail({ complaint: selected, headingRef: detailHeadingRef, onClose }) {
   return (
@@ -63,6 +65,9 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
             {selected.documents.map((d) => (
               <li key={d.id}>
                 <a href={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} target="_blank" rel="noreferrer">{d.filename}<span className="sr-only"> (opens in new tab)</span></a>
+                {isPdf(d) && (
+                  <>{' '}<RequestAccessibleVersionButton documentTitle={`${d.filename} (complaint ${selected.complaint_number})`} documentUrl={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} /></>
+                )}
               </li>
             ))}
           </ul>

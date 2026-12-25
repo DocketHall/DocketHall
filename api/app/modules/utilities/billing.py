@@ -28,6 +28,7 @@ from ...db import pool
 from ...money import format_dollars, read_cents
 from ...payable import LateFeeRule
 from ...payments import _BILL_COLS, render_utility_batch_pdf, row_to_bill, late_fees
+from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
 from ...rows import Conn, Row
@@ -296,9 +297,10 @@ def list_batches() -> list[dict]:
 def batch_pdf(batch_id: str, limit: int, offset: int) -> bytes:
     with pool.connection() as conn:
         rows = queries.statements_in_batch(conn, batch_id, limit, offset)
+        other_format = other_format_html(conn)
     if not rows:
         raise HTTPException(status_code=404, detail="No utility statements found for this batch")
-    return render_utility_batch_pdf([row_to_bill(r, include_private=True) for r in rows])
+    return render_utility_batch_pdf([row_to_bill(r, include_private=True) for r in rows], other_format)
 
 
 # ------------------------------------------------------------------ late fees

@@ -779,3 +779,22 @@ describe('lookups that fail', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/permits that can be linked/);
   });
 });
+
+describe('accessible versions of the permit PDFs', () => {
+  const choices = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Request an accessible version of permit PRM-2026-0042 PDFs' }));
+    return Array.from(screen.getByRole('combobox', { name: /Which document/ }).querySelectorAll('option'), (o) => o.textContent).slice(1);
+  };
+
+  it('offers the applicant every PDF they can open', async () => {
+    render(<PermitDetailWorkspace permit={{ ...permit, status: 'issued', certificate_override_at: '2026-12-01T12:00:00Z' }} onUpdated={vi.fn()} onBack={vi.fn()} />);
+    await act(async () => {});
+    expect(choices()).toEqual(['Permit summary', 'Receipt or fee statement', 'Certificate of occupancy']);
+  });
+
+  it('leaves out a certificate there is none of yet', async () => {
+    render(<PermitDetailWorkspace permit={{ ...permit, status: 'issued' }} onUpdated={vi.fn()} onBack={vi.fn()} />);
+    await act(async () => {});
+    expect(choices()).toEqual(['Permit summary', 'Receipt or fee statement']);
+  });
+});

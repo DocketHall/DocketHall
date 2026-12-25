@@ -28,6 +28,9 @@ def office(admin):
     """The city's name, address and phone, which head the printed papers."""
     ok(admin.put("/api/branding", json={
         "city_title": "City of Oakridge", "office_address": "1 Town Sq\nOakridge, MN 55000", "office_phone": "651-555-0100"}))
+    ok(admin.put("/api/pdf/settings", json={
+        "contact_name": "Jo Lee", "contact_title": "ADA Coordinator",
+        "contact_phone": "651-555-0101", "contact_email": "access@oakridge.example.gov"}))
 
 
 def _inspect(admin, permit, result, kind="Final"):
