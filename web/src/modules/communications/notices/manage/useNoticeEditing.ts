@@ -17,6 +17,8 @@
 
 import { api } from '../../../../core/api.js';
 import { checkPdfFileBeforeUpload } from '../../../../core/a11y.js';
+import { isOfficeFile } from '../../../../core/fileProblems.js';
+import { officeWarning } from '../../../../core/warnPdf.js';
 import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import { editedFields } from '../../../../core/recordForm.js';
 import { holdFocus } from '../../../../core/holdFocus.js';
@@ -50,7 +52,11 @@ export function useNoticeEditing(state: Listed) {
       setForm((prev) => (prev.attachment_alt === baseForm.attachment_alt ? { ...prev, attachment_alt: '' } : prev));
     }
     const res = await checkPdfFileBeforeUpload(f);
-    if (attachFileRef.current !== f || !res || res.compliant) return;
+    if (!f || attachFileRef.current !== f || !res || res.compliant) return;
+    if (isOfficeFile(f.name)) {
+      setPdfWarn(officeWarning(f, res));
+      return;
+    }
     const textCheck = (res.checks || []).find((c: { id?: string; status?: string }) => c.id === 'text');
     if (textCheck && textCheck.status === 'fail') {
       setPdfWarn('WCAG 2.1 AA Warning: This PDF has no selectable text layer (scanned image). Run OCR before publishing.');

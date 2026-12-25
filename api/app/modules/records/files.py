@@ -29,6 +29,7 @@ from ...env import settings as env_settings
 from ...pdf import check as pdf_check
 from ...pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
 from ...pdf_accessibility import companions as pdf_companions, exemptions
+from ...pdf_accessibility.file_problems import stored_file_problems
 from ...rows import Row
 from ...storage import (
     ALLOWED_RECORDS_DOCUMENT_EXTS,
@@ -132,6 +133,12 @@ def check_file(file_id: int) -> dict:
             pdf_check._PDF_CHECK_SEMAPHORE.release()
     finally:
         _TENANT_CHECK_LIMITER.release(tenant_slug)
+
+
+def file_problems(file_id: int) -> dict[str, list[str]]:
+    """What is wrong with this file, in plain words, for the warning beside it."""
+    row = _file_or_404(file_id)
+    return stored_file_problems(row["object_key"], row["filename"])
 
 
 def check_record_exists(doc_id: int) -> None:

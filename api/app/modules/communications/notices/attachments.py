@@ -29,6 +29,7 @@ from ....db import pool
 from ....images import strip_image_metadata
 from ....pdf.ua import is_placeholder_alt
 from ....pdf_accessibility import companions as pdf_companions, exemptions
+from ....pdf_accessibility.file_problems import stored_file_problems
 from ....rows import require_row
 from ....storage import (
     StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, safe_inline_media_type,
@@ -113,6 +114,15 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
     if old_key and old_key != key:
         remove_storage_objects([old_key])
     return shown_notice(row)
+
+
+def attachment_problems(notice_id: int) -> dict[str, list[str]]:
+    """What is wrong with a notice's file, in plain words, for the warning staff see."""
+    with pool.connection() as conn:
+        row = queries.stored_attachment(conn, notice_id)
+    if not row or not row["attachment_key"]:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    return stored_file_problems(row["attachment_key"], row["attachment_filename"] or "")
 
 
 def public_file(notice_id: int) -> PublicFile | str:

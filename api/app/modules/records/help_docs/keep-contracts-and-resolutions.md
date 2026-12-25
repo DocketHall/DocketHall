@@ -27,7 +27,7 @@ Have the document files and their dates. Each file can be up to 50 MB. Decide wh
 5. Check **Publish to public repository endpoint** only if the public may see it. **Auto-unpublish from Public Portal after Expiration Date** hides it when it expires.
 6. Select **Save Record**.
 7. Open the record and add its files under **Attached Files**.
-8. Check each PDF with **Check PDF**.
+8. Check each PDF with **Check PDF**. A Word, Excel or PowerPoint file with a problem has an **Accessibility warning** beside it. Open the warning to see what to correct, then upload the corrected file and remove the old one.
 
 An agenda item can also be saved here: on the agenda, open **Archive to Public Records & Contracts**. Once the agenda is finalized, that is public unless you uncheck **Publish to Public Records portal**. Items on a draft agenda are saved without being published.
 

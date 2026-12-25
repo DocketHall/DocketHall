@@ -367,6 +367,7 @@ POST /api/notices
 DELETE /api/notices/{notice_id}
 GET /api/notices/{notice_id}
 PATCH /api/notices/{notice_id}
+GET /api/notices/{notice_id}/attachment/accessibility
 POST /api/notices/{notice_id}/attachment
 GET /api/notices/{notice_id}/responses
 
@@ -548,6 +549,7 @@ POST /api/utilities/accounts/apply
 
 [any of: records.manage, records.view]
 GET /api/records
+GET /api/records/files/{file_id}/accessibility
 GET /api/records/files/{file_id}/compliance
 GET /api/records/files/{file_id}/download
 GET /api/records/requests

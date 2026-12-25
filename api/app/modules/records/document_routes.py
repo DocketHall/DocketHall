@@ -136,6 +136,14 @@ def check_record_file_compliance(
     return files.check_file(file_id)
 
 
+@router.get("/files/{file_id}/accessibility")
+def record_file_problems(
+    file_id: int,
+    _: dict = Depends(require_permission("records.view", "records.manage")),
+):
+    return files.file_problems(file_id)
+
+
 @router.delete("/{doc_id}/files/{file_id}")
 def delete_record_file(
     doc_id: int,
