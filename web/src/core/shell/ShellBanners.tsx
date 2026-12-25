@@ -24,6 +24,7 @@ import { downloadBackupArchive } from '../api.js';
 interface SessionBannersProps {
   headerHeight: number;
   sessionWarnMinutes: number | null;
+  sessionCapped: boolean;
   sessionExpired: boolean;
   extendingSession: boolean;
   handleExtendSession: () => void;
@@ -37,7 +38,7 @@ interface AccountBannersProps {
   showToast: ShowToast;
 }
 
-export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionExpired, extendingSession, handleExtendSession }: SessionBannersProps) {
+export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionCapped, sessionExpired, extendingSession, handleExtendSession }: SessionBannersProps) {
   return (
     <div className="session-banners" style={{ position: 'sticky', top: headerHeight, zIndex: 40 }}>
     {sessionWarnMinutes !== null && (
@@ -46,16 +47,21 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionExpire
         role="alert"
       >
         <span>
-          <strong>Session Expiring Soon:</strong> Your session will expire in about {sessionWarnMinutes} minute{sessionWarnMinutes === 1 ? '' : 's'}. Extend your session to avoid losing unsaved work.
+          <strong>Session Expiring Soon:</strong> Your session will expire in about {sessionWarnMinutes} minute{sessionWarnMinutes === 1 ? '' : 's'}.{' '}
+          {sessionCapped
+            ? 'It is about to reach its maximum length and cannot be extended. Save your work now. To continue afterward, sign in again.'
+            : 'Extend your session to avoid losing unsaved work.'}
         </span>
-        <BusyButton
-          type="button"
-          className="btn sm primary"
-          busy={extendingSession}
-          onClick={handleExtendSession}
-        >
-          {extendingSession ? 'Extending…' : 'Stay Signed In'}
-        </BusyButton>
+        {!sessionCapped && (
+          <BusyButton
+            type="button"
+            className="btn sm primary"
+            busy={extendingSession}
+            onClick={handleExtendSession}
+          >
+            {extendingSession ? 'Extending…' : 'Stay Signed In'}
+          </BusyButton>
+        )}
       </div>
     )}
 

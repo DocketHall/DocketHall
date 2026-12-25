@@ -105,7 +105,7 @@ def summary(conn: Conn) -> str:
         "These tests have limits:",
         "- They are DocketHall's own automated tests, not an independent audit.\n"
         "- They do not cover what the city adds, such as documents, photos, page text and colors, or outside services such as payments, maps and video.\n"
-        + (f"- They used {heard}. Screen readers for Windows were not tested.\n" if heard else "- They did not use a screen reader.\n")
+        + (f"- The tests used {heard} on only a few tasks and controls. Screen readers for Windows were not tested.\n" if heard else "- They did not use a screen reader.\n")
         + f"- An AI model, {saved['judge']}, judged the words and pictures that need a reader. No person has checked its answers.",
         _pdf_summary(conn),
     ))

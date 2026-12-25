@@ -54,9 +54,11 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
       role="tablist"
       aria-label="Workspace view"
       onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
           e.preventDefault();
-          const nextView = effectiveNavView === 'staff' ? 'member' : 'staff';
+          // Home is the first tab and End the last; with two tabs, either arrow goes to the other one.
+          const other = effectiveNavView === 'staff' ? 'member' : 'staff';
+          const nextView = e.key === 'Home' ? 'staff' : e.key === 'End' ? 'member' : other;
           setNavView(nextView);
           const buttons = e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]');
           buttons[nextView === 'staff' ? 0 : 1]?.focus();
