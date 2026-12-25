@@ -18,7 +18,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { api } from '../../core/api.js';
+import { api, holdSignInRedirect } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { SetFormError } from './types.js';
@@ -69,6 +69,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     }))) return;
     setFormError('restore', null);
     setMsg('Restoring archive…');
+    const release = holdSignInRedirect();
     try {
       const fd = new FormData();
       fd.append('file', file);
@@ -86,6 +87,8 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     } catch (err) {
       setMsg('');
       setFormError('restore', err);
+    } finally {
+      release();
     }
   };
 

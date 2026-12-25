@@ -8,7 +8,7 @@ import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../test/fetch.js';
 import ActionGavel from '../ActionGavel.jsx';
-import { api, clearClientSessionCaches, downloadBackupArchive, signOut } from '../api.js';
+import { api, clearClientSessionCaches, downloadBackupArchive, signOut, holdSignInRedirect } from '../api.js';
 import { ToastProvider } from '../toast.jsx';
 
 describe('clearClientSessionCaches', () => {
@@ -57,6 +57,21 @@ describe('clearClientSessionCaches', () => {
     expect(sessionStorage.getItem('dockethall_permit_prefill')).toBeNull();
     expect(deleteMock).toHaveBeenCalledWith('dockethall-shell-v1');
     expect(replaceMock).toHaveBeenCalledWith('/?next=%2Fapp%23%2Fapp%2Fpermits');
+  });
+
+  it('stays on the page for a 401 while the redirect is held, then leaves again', async () => {
+    vi.stubGlobal('caches', { delete: vi.fn().mockResolvedValue(true) });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ detail: 'Not authenticated' }) }));
+    const replaceMock = vi.fn();
+    vi.stubGlobal('location', { replace: replaceMock });
+
+    const release = holdSignInRedirect();
+    await expect(api('/api/ai/status')).rejects.toThrow('Not authenticated');
+    expect(replaceMock).not.toHaveBeenCalled();
+    release();
+
+    await expect(api('/api/ai/status')).rejects.toThrow('Session expired');
+    expect(replaceMock).toHaveBeenCalledTimes(1);
   });
 
   it('clears client session caches on 401 response in _downloadZipResponse', async () => {

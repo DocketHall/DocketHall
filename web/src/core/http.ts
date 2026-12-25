@@ -144,6 +144,21 @@ function _encodeRequest(rawBody: unknown, optHeaders: HeadersInit | undefined) {
   return { headers, body: body as BodyInit | null | undefined };  // whatever else was given, fetch gets as it is
 }
 
+let _signInHolds = 0;
+
+/**
+ * Stop a 401 from leaving the page until the returned function is called. A restore signs everyone
+ * out, so any other request made while it runs is refused, and leaving then would cut off its answer.
+ */
+export function holdSignInRedirect() {
+  _signInHolds += 1;
+  let held = true;
+  return () => {
+    if (held) _signInHolds -= 1;
+    held = false;
+  };
+}
+
 /** The session is over: forget what was cached and go to sign in, then back here. */
 function _leaveForSignIn() {
   clearClientSessionCaches();
@@ -164,7 +179,7 @@ export async function apiFetch(path: string, opts: ApiOptions = {}): Promise<Res
   if (!skipReauth && await _needsReauth(r) && await _requestReauth()) {
     r = await send();
   }
-  if (r.status === 401 && !skipAuthRedirect) {
+  if (r.status === 401 && !skipAuthRedirect && !_signInHolds) {
     _leaveForSignIn();
   }
   const method = String(restOpts.method || 'GET').toUpperCase();
