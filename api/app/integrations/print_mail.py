@@ -28,7 +28,8 @@ from ..crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secr
 from ..db import pool
 from ..env import is_managed_hosting, settings as env_settings
 from ..rows import Conn
-from .saved_secrets import mask_key, require_new_secret
+from ..key_masks import mask_key
+from .saved_secrets import require_new_secret
 
 
 router = APIRouter()

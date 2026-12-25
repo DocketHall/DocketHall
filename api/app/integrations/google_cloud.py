@@ -30,7 +30,7 @@ from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..env import is_managed_hosting
 from ..rows import Conn
-from .saved_secrets import mask_key
+from ..key_masks import mask_key
 
 
 router = APIRouter()

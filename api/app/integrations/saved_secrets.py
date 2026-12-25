@@ -13,18 +13,8 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Keys and passwords that are saved: how they are shown, and when they must be typed again."""
+"""Keys and passwords that are saved: when they must be typed again."""
 from fastapi import HTTPException
-
-
-def mask_key(key: str) -> str:
-    """Enough of a long key to tell which one is saved. A shorter one could be guessed from its ends."""
-    k = (key or "").strip()
-    if not k:
-        return ""
-    if len(k) < 20:
-        return "••••••••"
-    return f"{k[:4]}••••••••{k[-4:]}"
 
 
 def require_new_secret(cur_secret: str, new_secret_given: bool, before: tuple, after: tuple, detail: str) -> None:
