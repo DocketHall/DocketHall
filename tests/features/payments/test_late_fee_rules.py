@@ -15,6 +15,7 @@
 """Late fee rules: who is charged, what is refused, and when the emails go out."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 import pytest
 from pydantic import ValidationError
@@ -29,6 +30,13 @@ AUTOMATIC = "/api/payments/automation-settings"
 
 def overdue(admin, bill_type="citation", **over):
     return make_bill(admin, bill_type=bill_type, due_date=days_ago(60), payer_email="pat@example.com", **over)
+
+
+def city_days_ago(days):
+    """By the city's own calendar, which can be a day behind the server's."""
+    from app.civic_time import city_today
+
+    return (city_today() - timedelta(days=days)).isoformat()
 
 
 def due(bill):
@@ -124,6 +132,47 @@ def test_a_notice_is_not_repeated_the_next_time(admin_client, sent):
     overdue(admin_client)
     automatic(admin_client)
     assert [payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] for _ in range(2)] == [1, 0]
+
+
+def test_an_unpaid_bill_is_reminded_about_again_after_thirty_days(admin_client, sent):
+    from app import payments
+
+    bill = overdue(admin_client)
+    automatic(admin_client)
+    reminded = []
+    for days in (29, 30):
+        sql("UPDATE municipal_bills SET statement_meta = jsonb_build_object('last_delinquency_notice_date', %s::text) WHERE id = %s",
+            city_days_ago(days), bill["id"])
+        reminded.append(payments.run_daily_late_fees_and_delinquency()["delinquency_notices"])
+    assert reminded == [0, 1]
+
+
+@pytest.mark.parametrize(("days", "status", "reminders"), [(10, "unpaid", 0), (11, "unpaid", 1), (11, "partial", 1), (60, "paid", 0), (60, "waived", 0)])
+def test_reminders_go_out_for_unpaid_bills_once_the_citys_days_have_passed(admin_client, sent, days, status, reminders):
+    from app import payments
+
+    bill = overdue(admin_client)
+    sql("UPDATE municipal_bills SET due_date = %s, payment_status = %s WHERE id = %s", city_days_ago(days), status, bill["id"])
+    automatic(admin_client, delinquency_notice_days=10)
+    assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == reminders
+
+
+def test_no_reminders_for_the_bills_of_a_module_that_is_off(admin_client, sent):
+    from app import payments
+
+    overdue(admin_client, "utility")
+    automatic(admin_client)
+    turn_off("utilities")
+    assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 0
+
+
+def test_nothing_is_charged_or_sent_while_automatic_fees_are_off(admin_client, sent):
+    from app import payments
+
+    bill = overdue(admin_client)
+    automatic(admin_client, auto_late_fees_enabled=False)
+    assert payments.run_daily_late_fees_and_delinquency()["enabled"] is False
+    assert (due(bill), sent) == ("$100.00", [])
 
 
 def test_a_bill_being_paid_does_not_hold_up_the_others(admin_client, sent):
