@@ -206,7 +206,7 @@ class UntrustedTextTests(unittest.TestCase):
         # list_work_orders
         conn_wo = _FakeConn([[row(work_order_number="WO-2026-0001", category="Pothole", location="1st & Elm", description="deep hole", priority="high", status="open", assigned_crew="crew-a",
                                 source_complaint_id=None, asset_id="", estimated_cost="", reporter_name="", reporter_email="", completion_notes="",
-                                completed_at=None, created_at=None, updated_at=None, latitude=None, longitude=None, asset_record_id=None, id=1)]])
+                                completed_at=None, created_at=None, updated_at=None, latitude=None, longitude=None, asset_record_id=None, photo_object_key="", id=1)]])
         res_wo, _ = run_table_tool(conn_wo, "list_work_orders", {}, user, "staff1")
         wo0 = res_wo["work_orders"][0]
         self.assertTrue(wo0["category"].startswith("<untrusted_document_content>"))

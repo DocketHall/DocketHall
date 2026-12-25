@@ -125,7 +125,7 @@ def _map_archived_user_ids(manifest: dict, current_users: list[Row]) -> dict[int
 
 _OBJECT_KEY_VALUE_COLUMNS = frozenset({
     "object_key", "coi_object_key", "city_logo_key", "hero_image_key", "fulfillment_object_key",
-    "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key", "source_object_key", "proof_file_key",
+    "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key", "source_object_key", "proof_file_key", "photo_object_key",
 })
 
 
