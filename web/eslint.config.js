@@ -2,13 +2,16 @@ import js from '@eslint/js';
 import globals from 'globals';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
+import tseslint from 'typescript-eslint';
 import moduleFolders from './eslint-rules/moduleFolders.js';
+
+const unused = { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' };
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },
   js.configs.recommended,
   {
-    files: ['src/**/*.{js,jsx}'],
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',
@@ -34,7 +37,7 @@ export default [
       'react/jsx-uses-react': 'error',
       'react/jsx-uses-vars': 'error',
       'react/jsx-no-undef': 'error',
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      'no-unused-vars': ['error', unused],
       'no-empty': ['error', { allowEmptyCatch: true }],
       'no-eval': 'error',
       'no-implied-eval': 'error',
@@ -53,8 +56,22 @@ export default [
     },
   },
   {
-    files: ['src/**/*.{js,jsx}'],
-    ignores: ['src/core/safeUrl.js', 'src/**/*.test.{js,jsx}', 'src/**/__tests__/**'],
+    // TypeScript files get every rule above and below. Only the rules that cannot read types are swapped out.
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: { parser: tseslint.parser },
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    rules: {
+      // Turns off core rules such as no-undef that misread types; tsc reports each of those mistakes.
+      ...tseslint.configs.eslintRecommended.rules,
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', unused],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': 'allow-with-description' }],
+    },
+  },
+  {
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/core/safeUrl.{js,ts}', 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -76,7 +93,7 @@ export default [
   {
     // Nothing outside a module's folder imports from it. Each exception is two modules that share their pages.
     // Nothing but main.jsx imports from admin/.
-    files: ['src/**/*.{js,jsx}'],
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
     ignores: ['src/**/__tests__/**'],
     plugins: { local: { rules: { 'module-folders': moduleFolders } } },
     rules: {
@@ -86,8 +103,8 @@ export default [
   {
     // Size and complexity limits for production code. Existing offenders are counted
     // in eslint-suppressions.json; only remove from that file, never add.
-    files: ['src/**/*.{js,jsx}'],
-    ignores: ['src/**/*.test.{js,jsx}', 'src/**/__tests__/**', 'src/test/**'],
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**', 'src/test/**'],
     rules: {
       'max-lines-per-function': ['error', { max: 200, skipBlankLines: true, skipComments: true, IIFEs: true }],
       complexity: ['error', 20],

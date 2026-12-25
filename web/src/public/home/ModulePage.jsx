@@ -19,7 +19,7 @@ import React, { lazy } from 'react';
 
 // The public page of each module that has one, by folder name: src/modules/<module id>/PublicPage.jsx.
 const PAGES = Object.fromEntries(
-  Object.entries(import.meta.glob('../../modules/*/PublicPage.jsx'))
+  Object.entries(import.meta.glob('../../modules/*/PublicPage.{jsx,tsx}'))
     .map(([path, load]) => [path.split('/').at(-2), lazy(/** @type {any} */ (load))]),
 );
 

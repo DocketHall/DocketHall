@@ -9,9 +9,10 @@
     "checkJs": true,
     "noEmit": true,
     "strict": false,
+    "isolatedModules": true,
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.js", "src/**/*.jsx"],
+  "include": ["src/**/*.js", "src/**/*.jsx", "src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["src/**/__tests__", "src/**/*.test.*", "src/test"]
 }

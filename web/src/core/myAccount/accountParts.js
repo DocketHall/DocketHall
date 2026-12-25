@@ -29,7 +29,7 @@
  *   - page: { id, title, text, Page }, which fills My Account
  *   - forms: { list, Card }, above the alert subscriptions
  */
-const PARTS = Object.entries(import.meta.glob('../../modules/*/account.jsx', { eager: true, import: 'default' }))
+const PARTS = Object.entries(import.meta.glob('../../modules/*/account.{jsx,tsx}', { eager: true, import: 'default' }))
   .map(([path, part]) => ({ moduleId: path.split('/').at(-2), .../** @type {any} */ (part) }))
   .sort((a, b) => a.order - b.order);
 

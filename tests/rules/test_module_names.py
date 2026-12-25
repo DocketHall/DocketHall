@@ -23,6 +23,7 @@ import re
 
 from tests.rules.test_import_boundaries import LAYERS
 from tests.support.paths import REPO
+from tests.support.web_source import MARKUP, source_files
 
 APP = REPO / "api" / "app"
 WEB = REPO / "web" / "src"
@@ -66,7 +67,7 @@ def _named_on_the_web(ids):
     named = re.compile(rf"""(['"`])({names})\1|^\s*({names}):|/modules/({names})/""", re.MULTILINE)
     # The other folders of public/ are the features' own pages.
     shared = [WEB / "core", WEB / "admin", WEB / "public" / "home"]
-    for path in [*WEB.glob("*.jsx"), *(path for folder in shared for path in folder.rglob("*.js*"))]:
+    for path in [*(p for p in WEB.glob("*") if p.suffix in MARKUP), *(path for folder in shared for path in source_files(folder))]:
         if "__tests__" in path.parts:
             continue
         for match in named.finditer(path.read_text(encoding="utf-8")):
@@ -86,5 +87,5 @@ def test_shared_code_names_no_module():
 
 
 def test_every_folder_of_staff_pages_belongs_to_a_module():
-    folders = {p.parent.name for p in (WEB / "modules").glob("*/index.jsx")}
+    folders = {p.parent.name for p in (WEB / "modules").glob("*/index.*") if p.suffix in MARKUP}
     assert not folders - _module_ids(), f"No server module has these names, so the pages never load: {folders - _module_ids()}"

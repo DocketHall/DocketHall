@@ -6,7 +6,7 @@ import { WEB_ROOT } from '../sourceFiles.js';
 
 function problems(file, code) {
   const config = /** @type {any} */ ({
-    files: ['**/*.{js,jsx}'],
+    files: ['**/*.{js,jsx,ts,tsx}'],
     plugins: { local: { rules: { 'module-folders': moduleFolders } } },
     rules: { 'local/module-folders': ['error', { allowed: { licensing: ['permits'] } }] },
   });
@@ -45,6 +45,7 @@ it.each([
 
 it.each([
   ['main.jsx', 'import', './admin/routes.js'],
+  ['main.tsx', 'import', './admin/routes.js'],
   ['admin/routes.js', 'lazy import', './users/a.js'],
   ['admin/users/a.js', 'import', '../../core/a.js'],
   ['modules/spots/tabs/a.js', 'import', '../b.js'],

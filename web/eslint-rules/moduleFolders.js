@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 const SRC = path.resolve(import.meta.dirname, '../src');
-const WORKSPACE_ENTRY = path.join(SRC, 'main.jsx');
+const WORKSPACE_ENTRIES = ['main.jsx', 'main.tsx'].map((name) => path.join(SRC, name));
 
 /** The folder under src/modules/ that a file is in, or null. */
 function moduleOf(file) {
@@ -32,7 +32,7 @@ export default {
     const check = ({ source }) => {
       if (typeof source?.value !== 'string' || !source.value.startsWith('.')) return;
       const file = path.resolve(path.dirname(context.filename), source.value);
-      if (isAdmin(file) && !isAdmin(context.filename) && context.filename !== WORKSPACE_ENTRY) {
+      if (isAdmin(file) && !isAdmin(context.filename) && !WORKSPACE_ENTRIES.includes(context.filename)) {
         context.report({ node: source, messageId: 'admin' });
       }
       const target = moduleOf(file);

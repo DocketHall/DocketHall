@@ -30,7 +30,7 @@
  *   - HeaderTool: a component in the header, for staff
  *   - ResidentTool: { Tool, feature }, a component on residents' pages while that switch of the module is on
  */
-const FOLDERS = import.meta.glob('../modules/*/index.jsx');
+const FOLDERS = import.meta.glob('../modules/*/index.{jsx,tsx}');
 const MODULE_LOADERS = Object.fromEntries(
   Object.entries(FOLDERS).map(([path, load]) => [path.split('/').at(-2), load]),
 );

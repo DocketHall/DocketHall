@@ -18,9 +18,10 @@
 import re
 
 from tests.support.paths import REPO
+from tests.support.web_source import MARKUP, source_files
 
 WEB = REPO / "web"
-PAGES = [p for p in (WEB / "src").rglob("*.jsx") if "__tests__" not in p.parts]
+PAGES = [p for p in source_files(suffixes=MARKUP) if "__tests__" not in p.parts]
 # Lower this when you remove some. Never raise it: use a class from web/styles/, or add one there.
 MOST_INLINE_STYLES = 98
 
