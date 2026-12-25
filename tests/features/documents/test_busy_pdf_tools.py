@@ -106,7 +106,7 @@ def test_a_job_is_refused_while_every_place_is_taken(admin_client, name, whose):
 def test_a_job_gives_its_places_back(admin_client, monkeypatch, name, fails):
     from app.modules.agendas import packets
     from app.modules.records import files
-    from app.pdf_accessibility import remediate as pdf_remediate
+    from app.pdf_accessibility import remediate as pdf_remediate, stored_audit
 
     method, url, sent = JOBS[name](admin_client)
     before = [places_left(*p) for p in places(name).values()]
@@ -116,7 +116,7 @@ def test_a_job_gives_its_places_back(admin_client, monkeypatch, name, fails):
 
         for module in (files, packets):
             monkeypatch.setattr(module, "check_pdf_compliance", fail)
-        monkeypatch.setattr(pdf_remediate, "setup_warnings", fail)
+        monkeypatch.setattr(stored_audit, "setup_warnings", fail)
         monkeypatch.setattr(pdf_remediate, "remediate_pdf_bytes", fail)
         monkeypatch.setattr(pdf_remediate, "pdf_to_accessible_html", fail)
         with pytest.raises(RuntimeError, match="worker lost"):

@@ -13,8 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""PDF WCAG 2.1 AA / ADA remediation, accessible HTML conversion, and site-wide audit."""
-
+"""PDF WCAG 2.1 AA / ADA remediation, accessible HTML conversion, and the routes for stored files."""
 import base64
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -24,14 +23,12 @@ import io
 import logging
 import os
 import re
-import time
 from typing import Any, NamedTuple
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
-from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
@@ -39,36 +36,24 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
 from ..module_parts import StoredPdfKind
-from ..registry import find_stored_pdf_kind, is_module_enabled, stored_pdf_kinds
 from ..storage import document_bucket, document_storage, staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
-from .. import storage
 from ..pdf import check as pdf_check
 from ..pdf.access import require_document_staff
-from ..pdf.check import (
-    NEEDS_REVIEW,
-    _TENANT_CHECK_LIMITER,
-    check_office_compliance,
-)
 from ..pdf.check_worker import format_page_list
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..pdf.separate_process import PdfJobError, UnreadablePdfError, run_job
+from ..rows import Conn
+from . import stored_files
+from .stored_audit import _audit_report, _check_slot, _load_audit_context, _scan_audit_targets
+from .stored_files import is_key_in_current_tenant, original_bytes, repaired_from, resolve_single_target, stored_pdf_kind
 from .web_versions import remember_conversion, unsure_word_warnings
-from .status import (
-    compliance_date,
-    mark_companion_stale_if_changed,
-    require_source_permission,
-    setup_warnings,
-    source_types_for,
-    what_a_change_withdraws,
-)
-from ..rows import Conn, Row
+from .status import mark_companion_stale_if_changed, require_source_permission, source_types_for, what_a_change_withdraws
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-_MAX_PDF_BYTES = 50 * 1024 * 1024
 _REPAIR_WORKER = "app.pdf_accessibility.repair_worker"
 
 
@@ -186,7 +171,7 @@ def remediate_pdf_bytes(
     )
     if not text_added and not done["actions"]:
         return pdf_bytes, before, before, actions
-    if len(remediated_bytes) > _MAX_PDF_BYTES:
+    if len(remediated_bytes) > stored_files.MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="The repaired file would be over 50 MB, so the file was not changed")
     actions.extend(done["actions"])
     after = pdf_check.check_pdf_compliance(remediated_bytes, filename=done["title"])
@@ -265,112 +250,26 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "", original: bytes | 
     }
 
 
-def _collect_audit_targets(
-    conn: Conn, module_filter: str = "all", limit: int | None = 100, source_types: list[str] | None = None
-) -> list[dict[str, Any]]:
-    """Stored documents to check. `source_types` limits them to the kinds a person may open."""
-    slug = get_current_tenant_slug() or "default"
-    targets: list[dict[str, Any]] = []
-    for mod_id, kind in stored_pdf_kinds():
-        source_type = kind.source_type
-        if not is_module_enabled(mod_id) or (source_types is not None and source_type not in source_types):
-            continue
-        if module_filter != "all" and module_filter.lower() != kind.label.lower():
-            continue
-        try:
-            with conn.transaction():
-                rows = kind.stored_in.files(conn)
-        except UndefinedTable:
-            logger.debug("Skipping unbootstrapped PDF audit query %s", source_type, exc_info=True)
-            continue
-        for r in rows:
-            sid, key, label, fname = r["id"], r["object_key"], r["label"], r["filename"]
-            clean_key = (key or "").lstrip("/")
-            if not clean_key:
-                continue
-            if slug == "default" and clean_key.startswith("tenants/"):
-                continue
-            if slug != "default" and not clean_key.startswith(f"tenants/{slug}/"):
-                continue
-            targets.append({
-                "source_type": source_type,
-                "source_id": sid,
-                "module": kind.label, "check_only": kind.check_only,
-                "object_key": clean_key,
-                "title": label,
-                "filename": fname or os.path.basename(clean_key),
-            })
-            if limit is not None and len(targets) >= limit:
-                return targets
-    return targets
-
-
-def read_bounded_storage_pdf(bucket: str, object_key: str) -> bytes:
-
-    obj = storage.get_object_or_404(bucket, object_key, detail="Stored PDF not found")
-    try:
-        raw = obj.read(_MAX_PDF_BYTES + 1)
-    finally:
-        obj.close()
-        if hasattr(obj, "release_conn"):
-            obj.release_conn()
-    if len(raw) > _MAX_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="Stored PDF exceeds 50 MB limit")
-    return raw
-
-
-def repaired_from(conn: Conn, source_type: str, source_id: int, sha256: str) -> list[Row]:
-    """The kept files that this one was made from by repairs, newest first. The last is the file as it was received."""
-    found: list[Row] = []
-    for row in conn.execute(
-        "SELECT object_key, sha256, repaired_sha256 FROM pdf_original_versions "
-        "WHERE source_type = %s AND source_id = %s AND repaired_sha256 <> '' ORDER BY id DESC",
-        (source_type, source_id),
-    ).fetchall():
-        if row["repaired_sha256"] == (found[-1]["sha256"] if found else sha256):
-            found.append(row)
-    return found
-
-
-def original_bytes(source_type: str, source_id: int, sha256: str) -> bytes | None:
-    """The file as it was received, when the one with this hash is a repair of it."""
-    with pool.connection() as conn:
-        earlier = repaired_from(conn, source_type, source_id, sha256)
-    if not earlier or not is_key_in_current_tenant(earlier[-1]["object_key"]):
-        return None
-    try:
-        return read_bounded_storage_pdf(document_bucket(), earlier[-1]["object_key"].lstrip("/"))
-    except HTTPException:
-        logger.warning("The original of %s #%s could not be read", source_type, source_id, exc_info=True)
-        return None
-
-
-def is_key_in_current_tenant(object_key: str) -> bool:
-    clean_key = (object_key or "").lstrip("/")
-    if not clean_key:
-        return False
-    slug = get_current_tenant_slug() or "default"
-    if slug == "default" and clean_key.startswith("tenants/"):
-        return False
-    return not (slug != "default" and not clean_key.startswith(f"tenants/{slug}/"))
-
-
-def resolve_single_target(conn: Conn, source_type: str, source_id: int) -> dict[str, Any]:
-    found = find_stored_pdf_kind(source_type)
-    if not found:
-        raise HTTPException(status_code=400, detail="Unsupported PDF source type")
-    mod_id, kind = found
-    if not is_module_enabled(mod_id):
-        raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
-    row = kind.stored_in.find(conn, source_id)
-    if not row or not row["object_key"] or not is_key_in_current_tenant(row["object_key"]):
-        raise HTTPException(status_code=404, detail="Stored PDF record not found")
-    return {"object_key": row["object_key"].lstrip("/"), "default_title": row["label"]}
-
-
 def _remaining(report: dict[str, Any]) -> list[str]:
     """What the automatic checks still find. The tool only sets metadata and adds OCR text."""
     return [f"{c['label']}: {c['detail']}" for c in report.get("checks", []) if c["status"] != "pass"]
+
+
+@contextmanager
+def _ocr_slot(work: str) -> Iterator[None]:
+    """One turn with OCR for this organization and this server, or a 429 when they are busy."""
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=429, detail=f"Too many concurrent PDF {work} jobs for this organization. Please retry shortly.")
+    try:
+        if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail=f"Too many concurrent PDF {work} jobs. Please retry shortly.")
+        try:
+            yield
+        finally:
+            _PDF_OCR_SEMAPHORE.release()
+    finally:
+        _TENANT_OCR_LIMITER.release(tenant_slug)
 
 
 @router.post("/remediate")
@@ -384,8 +283,8 @@ async def remediate_uploaded_pdf(
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
     # audit-exempt: stateless uploaded-PDF remediation
     require_not_demo_mode("Remediating PDFs")
-    data = await file.read(_MAX_PDF_BYTES + 1)
-    if len(data) > _MAX_PDF_BYTES:
+    data = await file.read(stored_files.MAX_PDF_BYTES + 1)
+    if len(data) > stored_files.MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
 
     tenant_slug = get_current_tenant_slug() or "default"
@@ -429,8 +328,8 @@ async def convert_uploaded_pdf_to_html(
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
     # audit-exempt: stateless uploaded-PDF HTML conversion
     require_not_demo_mode("Converting PDFs to web pages")
-    data = await file.read(_MAX_PDF_BYTES + 1)
-    if len(data) > _MAX_PDF_BYTES:
+    data = await file.read(stored_files.MAX_PDF_BYTES + 1)
+    if len(data) > stored_files.MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
@@ -445,312 +344,6 @@ async def convert_uploaded_pdf_to_html(
             _PDF_OCR_SEMAPHORE.release()
     finally:
         _TENANT_OCR_LIMITER.release(tenant_slug)
-
-
-_MAX_AUDIT_TOTAL_BYTES = 100 * 1024 * 1024  # 100 MiB aggregate per audit request
-_MAX_AUDIT_SECONDS = 45  # the page asks for the rest in its next request
-
-
-_OLD_OFFICE_EXTENSIONS = (".doc", ".xls", ".ppt")
-_OFFICE_EXTENSIONS = (".docx", ".xlsx", ".pptx")
-
-
-class _AuditContext(NamedTuple):
-    """What the database says about the documents one audit request will scan."""
-
-    targets: list[dict[str, Any]]
-    total_available: int
-    triage_map: dict[tuple[str, int], tuple[str, str]]
-    companion_map: dict[tuple[str, int], tuple[str, str, str | None]]
-    review_map: dict[tuple[str, int], Row]
-    original_keys: set[tuple[str, int]]
-    finalized_keys: set[tuple[str, int]]
-    open_requests: int
-    warnings: list
-    compliance_date: str
-
-
-def _target_matches_triage(
-    target: dict[str, Any],
-    triage: str,
-    triage_map: dict[tuple[str, int], tuple[str, str]],
-    companion_map: dict[tuple[str, int], tuple[str, str, str | None]],
-) -> bool:
-    k = (str(target["source_type"]), int(target["source_id"]))
-    tr_st = triage_map.get(k, ("active", ""))[0]
-    cp_st = companion_map.get(k, ("", "", None))[0]
-    if triage == "active":
-        return tr_st == "active"
-    if triage == "archive_candidate":
-        return tr_st == "archive_candidate"
-    if triage == "archived_exempt":
-        return tr_st == "archived_exempt"
-    if triage == "companion_approved":
-        return cp_st == "approved"
-    if triage == "stale_companion":
-        return cp_st == "stale"
-    return True
-
-
-def stored_pdf_kind(source_type: str) -> StoredPdfKind:
-    found = find_stored_pdf_kind(source_type)
-    if not found:
-        # Never treat a kind nobody registered as unlocked.
-        raise RuntimeError(f"No module registered the stored PDF kind {source_type!r}")
-    return found[1]
-
-
-def _finalized_target_keys(conn: Conn, targets: list[dict[str, Any]]) -> set[tuple[str, int]]:
-    keys = {(str(t["source_type"]), int(t["source_id"])) for t in targets}
-    return {(st, sid) for st, sid in keys if stored_pdf_kind(st).is_locked(conn, sid)}
-
-
-def _load_audit_context(
-    conn: Conn, *, module: str, status: str, triage: str, limit: int, offset: int, source_types: list[str]
-) -> _AuditContext:
-    triage_map: dict[tuple[str, int], tuple[str, str]] = {}
-    companion_map: dict[tuple[str, int], tuple[str, str, str | None]] = {}
-    all_targets = _collect_audit_targets(conn, module_filter=module, limit=None, source_types=source_types)
-    for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
-        triage_map[(str(r["source_type"]), int(r["source_id"]))] = (str(r["triage_status"]), str(r["exempt_reason"] or ""))
-    for r in conn.execute("SELECT source_type, source_id, status, reviewed_by, reviewed_at FROM accessible_html_companions").fetchall():
-        companion_map[(str(r["source_type"]), int(r["source_id"]))] = (str(r["status"]), str(r["reviewed_by"] or ""), r["reviewed_at"].isoformat() if r["reviewed_at"] else None)
-    req_row = conn.execute(
-        "SELECT COUNT(*) FROM pdf_remediation_requests WHERE status IN ('open', 'in_progress')"
-    ).fetchone()
-    open_requests = int(req_row[0]) if req_row else 0
-    review_map = {
-        (str(r["source_type"]), int(r["source_id"])): r
-        for r in conn.execute(
-            "SELECT source_type, source_id, source_sha256, reviewed_by, reviewed_at, note FROM pdf_human_reviews"
-        ).fetchall()
-    }
-
-    original_keys = {
-        (str(r["source_type"]), int(r["source_id"]))
-        for r in conn.execute("SELECT source_type, source_id FROM pdf_original_versions").fetchall()
-    }
-
-    warnings = setup_warnings(conn)
-
-    filtered_targets = (
-        [t for t in all_targets if _target_matches_triage(t, triage, triage_map, companion_map)]
-        if triage != "all" else all_targets
-    )
-    # offset counts documents scanned, so a status filter can page past the per-request byte limit
-    targets = filtered_targets[offset : offset + limit] if status == "all" else filtered_targets[offset:]
-    return _AuditContext(
-        targets=targets,
-        total_available=len(filtered_targets),
-        triage_map=triage_map,
-        companion_map=companion_map,
-        review_map=review_map,
-        original_keys=original_keys,
-        finalized_keys=_finalized_target_keys(conn, targets),
-        open_requests=open_requests,
-        warnings=warnings,
-        compliance_date=compliance_date(conn).isoformat(),
-    )
-
-
-def _failed_read_report(filename: str, detail: str) -> dict[str, Any]:
-    return {
-        "filename": filename,
-        "page_count": 0,
-        "compliant": False,
-        "summary": "Non-Compliant",
-        "score": 0,
-        "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": detail}],
-    }
-
-
-def _check_audit_target(bucket, target: dict[str, Any]) -> tuple[dict[str, Any], int, str]:
-    """Read and check one stored document: its report, the bytes read, and its digest ("" if not checked)."""
-
-    size = 0
-    try:
-        raw = read_bounded_storage_pdf(bucket, target["object_key"])
-        size = len(raw)
-        ext = os.path.splitext(target["filename"].lower())[1]
-        if ext in _OLD_OFFICE_EXTENSIONS:
-            rep = _unchecked_report(target["filename"], f"Old {ext} files cannot be checked. Republish as a web page or a current format.")
-        elif ext in _OFFICE_EXTENSIONS:
-            rep = check_office_compliance(raw, target["filename"])
-        else:
-            expected = target["title"] if stored_pdf_kind(target["source_type"]).has_typed_title else ""
-            rep = pdf_check.check_pdf_compliance(raw, filename=target["filename"], expected_title=expected)
-        return rep, size, hashlib.sha256(raw).hexdigest()
-    except HTTPException as exc:
-        return _failed_read_report(target["filename"], str(exc.detail)), size, ""
-    except Exception:
-        logger.warning("Failed reading or checking stored PDF %s", target["object_key"], exc_info=True)
-        return _failed_read_report(target["filename"], "Could not read or parse PDF"), size, ""
-
-
-def _audit_item(target: dict[str, Any], rep: dict[str, Any], digest: str, ctx: _AuditContext) -> dict[str, Any]:
-    """One row of the audit list: the report plus what is known about the document."""
-
-    key = (str(target["source_type"]), int(target["source_id"]))
-    tr_status, tr_reason = ctx.triage_map.get(key, ("active", ""))
-    comp_status, comp_by, comp_at = ctx.companion_map.get(key, ("", "", None))
-    is_resident_facing = stored_pdf_kind(target["source_type"]).resident_facing
-    score_val = int(rep.get("score") or 0)
-    priority_score = (
-        (0 if tr_status == "archived_exempt" else 40)
-        + (20 if is_resident_facing else 0)
-        + (25 if comp_status == "stale" else (15 if comp_status != "approved" and rep.get("summary") != NEEDS_REVIEW else 0))
-        + max(0, 100 - score_val)
-    )
-    return {
-        **target,
-        **rep,
-        "triage_status": tr_status,
-        "exempt_reason": tr_reason,
-        "archived_label": "Archived reference document" if tr_status == "archived_exempt" else "",
-        "companion_status": comp_status or None,
-        "companion_reviewed_by": comp_by,
-        "companion_reviewed_at": comp_at,
-        "is_finalized": key in ctx.finalized_keys,
-        "priority_score": priority_score,
-        "is_pdf": not target["filename"].lower().endswith(_OFFICE_EXTENSIONS + _OLD_OFFICE_EXTENSIONS),
-        "human_review": (
-            {"reviewed_by": review["reviewed_by"], "reviewed_at": review["reviewed_at"].isoformat(), "note": review["note"]}
-            if (review := ctx.review_map.get(key)) and review["source_sha256"] == digest else None
-        ),
-        "has_original": key in ctx.original_keys,
-    }
-
-
-def _scan_audit_targets(ctx: _AuditContext, status: str, limit: int) -> tuple[list[dict[str, Any]], int, bool]:
-    """Check documents until the page is full or a byte or time limit is reached.
-
-    Returns the matching rows, how many documents were scanned, and whether a limit cut the scan short.
-    """
-
-    bucket = document_bucket()
-    items: list[dict[str, Any]] = []
-    bytes_read = 0
-    scanned_count = 0
-    truncated = False
-    status_map = {
-        "needs_review": NEEDS_REVIEW,
-        "needs_attention": "Needs Attention",
-        "non_compliant": "Non-Compliant",
-    }
-    want_summary = status_map.get(status)
-    deadline = time.monotonic() + _MAX_AUDIT_SECONDS
-    for t in ctx.targets:
-        if bytes_read >= _MAX_AUDIT_TOTAL_BYTES or time.monotonic() > deadline:
-            truncated = True
-            break
-        if len(items) >= limit:
-            break
-        scanned_count += 1
-        rep, size, digest = _check_audit_target(bucket, t)
-        bytes_read += size
-        if want_summary is not None and rep.get("summary") != want_summary:
-            continue
-        items.append(_audit_item(t, rep, digest, ctx))
-    return items, scanned_count, truncated
-
-
-def _filter_audit_items(items: list[dict[str, Any]], status: str, triage: str) -> list[dict[str, Any]]:
-
-    wanted_summary = {"needs_review": NEEDS_REVIEW, "needs_attention": "Needs Attention", "non_compliant": "Non-Compliant"}
-    if status in wanted_summary:
-        items = [it for it in items if it["summary"] == wanted_summary[status]]
-    if triage in ("active", "archive_candidate", "archived_exempt"):
-        items = [it for it in items if it["triage_status"] == triage]
-    elif triage == "companion_approved":
-        items = [it for it in items if it["companion_status"] == "approved"]
-    elif triage == "stale_companion":
-        items = [it for it in items if it["companion_status"] == "stale"]
-    return items
-
-
-def _audit_report(
-    items: list[dict[str, Any]],
-    ctx: _AuditContext,
-    *,
-    status: str,
-    triage: str,
-    offset: int,
-    scanned_count: int,
-    truncated: bool,
-) -> dict[str, Any]:
-
-    # These counts cover everything scanned, before the status and triage filters.
-    total = len(items)
-    review_cnt = sum(1 for it in items if it["summary"] == NEEDS_REVIEW)
-    warn_cnt = sum(1 for it in items if it["summary"] == "Needs Attention")
-    fail_cnt = sum(1 for it in items if it["summary"] == "Non-Compliant")
-    active_needing_attention = sum(
-        1 for it in items
-        if it["triage_status"] == "active"
-        and it["summary"] != NEEDS_REVIEW
-        and it["companion_status"] != "approved"
-    )
-    companions_approved = sum(1 for it in items if it["companion_status"] == "approved")
-    companions_stale = sum(1 for it in items if it["companion_status"] == "stale")
-    archived_exempt = sum(1 for it in items if it["triage_status"] == "archived_exempt")
-    avg_score = int(round(sum(it["score"] for it in items) / total)) if total else None
-
-    items = _filter_audit_items(items, status, triage)
-    items.sort(key=lambda it: (-int(it.get("priority_score") or 0), it["score"], it["title"]))
-    next_offset_val = (offset + scanned_count) if (offset + scanned_count) < ctx.total_available else None
-    has_more = next_offset_val is not None
-    return {
-        "summary": {
-            "total": total,
-            "scanned": scanned_count,
-            "total_available": ctx.total_available,
-            "next_offset": next_offset_val,
-            "has_more": has_more,
-            "needs_review": review_cnt,
-            "human_reviewed": sum(1 for it in items if it["human_review"]),
-            "needs_attention": warn_cnt,
-            "non_compliant": fail_cnt,
-            "average_score": avg_score,
-            "truncated": truncated,
-            "active_needing_attention": active_needing_attention,
-            "companions_approved": companions_approved,
-            "companions_stale": companions_stale,
-            "archived_exempt": archived_exempt,
-            "open_requests": ctx.open_requests,
-        },
-        "items": items,
-        "warnings": ctx.warnings,
-        "compliance_date": ctx.compliance_date,
-    }
-
-
-@contextmanager
-def _check_slot() -> Iterator[None]:
-    """One turn with the checker, or a 503 when it is busy."""
-    tenant_slug = get_current_tenant_slug() or "default"
-    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=503, detail="PDF compliance checker is busy for this organization. Please retry shortly.")
-    try:
-        if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
-        try:
-            yield
-        finally:
-            pdf_check._PDF_CHECK_SEMAPHORE.release()
-    finally:
-        _TENANT_CHECK_LIMITER.release(tenant_slug)
-
-
-def check_stored_document(source_type: str, source_id: int) -> tuple[dict[str, Any], str]:
-    """The automatic checks of the file stored now, and its hash ("" when it could not be read)."""
-    with pool.connection() as conn:
-        targets = _collect_audit_targets(conn, limit=None, source_types=[source_type])
-    target = next((t for t in targets if t["source_id"] == source_id), None)
-    if target is None:
-        raise HTTPException(status_code=404, detail="There is no stored file for this document")
-    with _check_slot():
-        report, _, digest = _check_audit_target(document_bucket(), target)
-    return report, digest
 
 
 @router.get("/audit")
@@ -768,7 +361,6 @@ def audit_stored_pdfs(
     they are made and replaced whenever their content changes, and notice files linked from another website, which the
     server does not fetch.
     """
-
     with _check_slot():
         with pool.connection() as conn:
             ctx = _load_audit_context(
@@ -780,17 +372,6 @@ def audit_stored_pdfs(
     return _audit_report(
         items, ctx, status=status, triage=triage, offset=offset, scanned_count=scanned_count, truncated=truncated
     )
-
-
-def _unchecked_report(filename: str, detail: str) -> dict[str, Any]:
-    return {
-        "filename": filename,
-        "page_count": 0,
-        "compliant": False,
-        "summary": "Non-Compliant",
-        "score": 0,
-        "checks": [{"id": "read", "label": "File Format", "status": "fail", "detail": detail}],
-    }
 
 
 class AuditRemediateIn(BaseModel):
@@ -817,8 +398,49 @@ def _require_withdrawal_confirmed(conn: Conn, body: AuditRemediateIn) -> tuple[b
     return approved, exempt
 
 
+class _Repair(NamedTuple):
+    """A repaired file that is about to replace the stored one, and what it was made from."""
+
+    target: dict[str, Any]
+    raw: bytes
+    remediated: bytes
+    new_key: str
+    new_digest: str
+
+
+def _new_object_key(object_key: str) -> str:
+    """Where the repaired file goes: beside the old one, under a new name."""
+    stripped_orig = strip_tenant_prefix(object_key)
+    parent_dir = stripped_orig.rsplit("/", 1)[0] if "/" in stripped_orig else "remediated"
+    base_name = os.path.basename(stripped_orig) or "document.pdf"
+    return tenant_object_key(f"{parent_dir}/{uuid.uuid4().hex[:12]}_{base_name}")
+
+
+def _replace_stored_file(
+    conn: Conn, body: AuditRemediateIn, user: dict, kind: StoredPdfKind, repair: _Repair
+) -> tuple[bool, bool]:
+    """Point the record at the repaired file and keep the old one. Answers what the change withdrew."""
+    old_key = kind.stored_in.key(conn, body.source_id, lock="FOR UPDATE").lstrip("/")
+    if not old_key:
+        raise HTTPException(status_code=404, detail="Stored PDF record not found")
+    if old_key != repair.target["object_key"]:
+        raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
+    kind.require_unlocked(conn, body.source_id)
+    web_version_withdrawn, exemption_revoked = _require_withdrawal_confirmed(conn, body)
+    kind.stored_in.replace(conn, body.source_id, repair.new_key, len(repair.remediated), repair.new_digest)
+    # The file as it was received is kept: it may be the record copy
+    conn.execute(
+        "INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes, created_by, repaired_sha256) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (body.source_type, body.source_id, old_key, hashlib.sha256(repair.raw).hexdigest(), len(repair.raw), user["username"], repair.new_digest),
+    )
+
+    mark_companion_stale_if_changed(conn, body.source_type, body.source_id, repair.new_digest)
+    return web_version_withdrawn, exemption_revoked
+
+
 @router.post("/audit/remediate")
-def remediate_stored_pdf(  # noqa: PLR0915
+def remediate_stored_pdf(
     body: AuditRemediateIn,
     user: dict = Depends(require_permission("settings.manage")),
 ):
@@ -833,27 +455,17 @@ def remediate_stored_pdf(  # noqa: PLR0915
         kind = stored_pdf_kind(body.source_type)
         kind.require_unlocked(conn, body.source_id)
 
-    tenant_slug = get_current_tenant_slug() or "default"
-    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs for this organization. Please retry shortly.")
-    try:
-        if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
-        try:
-            client = document_storage()
-            bucket = document_bucket()
-            raw = read_bounded_storage_pdf(bucket, target["object_key"])
+    with _ocr_slot("remediation"):
+        client = document_storage()
+        bucket = document_bucket()
+        raw = stored_files.read_bounded_storage_pdf(bucket, target["object_key"])
 
-            remediated_bytes, before, after, actions = remediate_pdf_bytes(
-                raw,
-                title=body.title.strip() or target["default_title"],
-                language=body.language,
-                run_ocr=body.run_ocr,
-            )
-        finally:
-            _PDF_OCR_SEMAPHORE.release()
-    finally:
-        _TENANT_OCR_LIMITER.release(tenant_slug)
+        remediated_bytes, before, after, actions = remediate_pdf_bytes(
+            raw,
+            title=body.title.strip() or target["default_title"],
+            language=body.language,
+            run_ocr=body.run_ocr,
+        )
 
     result = {
         "source_type": body.source_type,
@@ -874,10 +486,8 @@ def remediate_stored_pdf(  # noqa: PLR0915
         _require_withdrawal_confirmed(conn, body)
 
     new_digest = hashlib.sha256(remediated_bytes).hexdigest()
-    stripped_orig = strip_tenant_prefix(target["object_key"])
-    parent_dir = stripped_orig.rsplit("/", 1)[0] if "/" in stripped_orig else "remediated"
-    base_name = os.path.basename(stripped_orig) or "document.pdf"
-    new_key = tenant_object_key(f"{parent_dir}/{uuid.uuid4().hex[:12]}_{base_name}")
+    new_key = _new_object_key(target["object_key"])
+    repair = _Repair(target=target, raw=raw, remediated=remediated_bytes, new_key=new_key, new_digest=new_digest)
 
     with staged_object(  # noqa: SIM117
         client,
@@ -888,22 +498,7 @@ def remediate_stored_pdf(  # noqa: PLR0915
         content_type="application/pdf",
     ):
         with pool.connection() as conn, conn.transaction():
-            old_key = kind.stored_in.key(conn, body.source_id, lock="FOR UPDATE").lstrip("/")
-            if not old_key:
-                raise HTTPException(status_code=404, detail="Stored PDF record not found")
-            if old_key != target["object_key"]:
-                raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
-            kind.require_unlocked(conn, body.source_id)
-            web_version_withdrawn, exemption_revoked = _require_withdrawal_confirmed(conn, body)
-            kind.stored_in.replace(conn, body.source_id, new_key, len(remediated_bytes), new_digest)
-            # The file as it was received is kept: it may be the record copy
-            conn.execute(
-                "INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes, created_by, repaired_sha256) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (body.source_type, body.source_id, old_key, hashlib.sha256(raw).hexdigest(), len(raw), user["username"], new_digest),
-            )
-
-            mark_companion_stale_if_changed(conn, body.source_type, body.source_id, new_digest)
+            web_version_withdrawn, exemption_revoked = _replace_stored_file(conn, body, user, kind, repair)
             scope_note = "metadata/OCR only, tagged" if after.get("is_tagged") else "metadata/OCR only, untagged"
             record_audit(
                 user["username"],
@@ -923,7 +518,7 @@ def remediate_stored_pdf(  # noqa: PLR0915
 
 
 def _staff_pdf_response(object_key: str, filename: str) -> Response:
-    data = read_bounded_storage_pdf(document_bucket(), object_key)
+    data = stored_files.read_bounded_storage_pdf(document_bucket(), object_key)
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._") or "document.pdf"
     return Response(
         content=data,
@@ -964,7 +559,7 @@ def original_pdf_file(
         ).fetchone()
         target = resolve_single_target(conn, source_type, source_id)
     if row:
-        current = hashlib.sha256(read_bounded_storage_pdf(document_bucket(), target["object_key"])).hexdigest()
+        current = hashlib.sha256(stored_files.read_bounded_storage_pdf(document_bucket(), target["object_key"])).hexdigest()
         with pool.connection() as conn:
             earlier = repaired_from(conn, source_type, source_id, current)
         # A repair made before the chain was recorded has only the order to go by
@@ -984,19 +579,9 @@ def stored_pdf_accessible_html(
     require_source_permission(user, source_type)
     with pool.connection() as conn:
         target = resolve_single_target(conn, source_type, source_id)
-    tenant_slug = get_current_tenant_slug() or "default"
-    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs for this organization. Please retry shortly.")
-    try:
-        if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
-        try:
-            raw = read_bounded_storage_pdf(document_bucket(), target["object_key"])
-            original = original_bytes(source_type, source_id, hashlib.sha256(raw).hexdigest())
-            result = pdf_to_accessible_html(raw, title=target["default_title"], original=original)
-        finally:
-            _PDF_OCR_SEMAPHORE.release()
-    finally:
-        _TENANT_OCR_LIMITER.release(tenant_slug)
+    with _ocr_slot("conversion"):
+        raw = stored_files.read_bounded_storage_pdf(document_bucket(), target["object_key"])
+        original = original_bytes(source_type, source_id, hashlib.sha256(raw).hexdigest())
+        result = pdf_to_accessible_html(raw, title=target["default_title"], original=original)
     remember_conversion(source_type, source_id, result)
     return result

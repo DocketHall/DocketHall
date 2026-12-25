@@ -26,9 +26,8 @@ from unittest.mock import MagicMock
 import pymupdf
 import pytest
 from app.db import pool
+from app.pdf_accessibility.web_page import _clean_companion_body_html, _render_companion_html_page
 from app.pdf_accessibility.companions import (
-    _clean_companion_body_html,
-    _render_companion_html_page,
     check_pdf_publish_policy,
     enforce_document_upload_policy,
     enforce_pdf_upload_policy,

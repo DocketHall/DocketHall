@@ -65,7 +65,7 @@ def stored_key(kind, number) -> str:
 
 def test_the_audit_lists_every_kind_in_a_fixed_order(admin_client, documents):
     from app.db import pool
-    from app.pdf_accessibility.remediate import _collect_audit_targets
+    from app.pdf_accessibility.stored_audit import _collect_audit_targets
 
     with pool.connection() as conn:
         listed = _collect_audit_targets(conn)
@@ -230,7 +230,7 @@ def test_a_module_can_bring_a_kind_of_its_own(admin_client, monkeypatch):
         public=PublicSite(accessibility_warnings=lambda _conn: ["Check the plans."]),
     )
     monkeypatch.setattr(registry, "_REGISTERED", {**registry._REGISTERED, "plans": module})
-    monkeypatch.setattr("app.pdf_accessibility.remediate.is_module_enabled", lambda _module: True)
+    monkeypatch.setattr("app.pdf_accessibility.stored_audit.is_module_enabled", lambda _module: True)
     report = ok(admin_client.get(AUDIT))
     assert [(i["source_type"], i["title"]) for i in report["items"] if i["module"] == "Plans"] == [("plan", "Plan: Hearing")]
     assert "Check the plans." in report["warnings"]

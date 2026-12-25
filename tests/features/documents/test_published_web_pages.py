@@ -1,6 +1,6 @@
 """The public page made from a web version keeps to one main heading, one main region and a narrow screen."""
 
-from app.pdf_accessibility.companions import _render_companion_html_page
+from app.pdf_accessibility.web_page import _render_companion_html_page
 
 
 def render(content, **extra):

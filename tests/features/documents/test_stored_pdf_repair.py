@@ -109,7 +109,7 @@ def endless_file(monkeypatch):
         def close(self):
             pass
 
-    monkeypatch.setattr("app.pdf_accessibility.remediate._MAX_PDF_BYTES", 1000)
+    monkeypatch.setattr("app.pdf_accessibility.stored_files.MAX_PDF_BYTES", 1000)
     monkeypatch.setattr("app.storage.get_object_or_404", lambda *_, **__: Endless())
     return asked
 
@@ -135,7 +135,7 @@ def test_another_citys_file_is_never_opened(admin_client, monkeypatch):
     other = "tenants/oakridge/notices/a.pdf"
     sql("UPDATE city_notices SET attachment_key = %s WHERE id = %s", other, number)
     sql("INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes) VALUES ('notice', %s, %s, '', 1)", number, other)
-    monkeypatch.setattr("app.pdf_accessibility.remediate.read_bounded_storage_pdf", lambda *args: asked.append(args) or text_pdf())
+    monkeypatch.setattr("app.pdf_accessibility.stored_files.read_bounded_storage_pdf", lambda *args: asked.append(args) or text_pdf())
     assert repair(admin_client, "notice", number).status_code == 404
     for use in ("file", "html", "original"):
         assert admin_client.get(f"{AUDIT}/notice/{number}/{use}").status_code == 404
@@ -149,7 +149,7 @@ def test_another_citys_file_is_never_opened(admin_client, monkeypatch):
 ])
 def test_the_audit_skips_a_module_that_was_never_installed_but_no_other_problem(admin_client, change, error):
     from app.db import pool
-    from app.pdf_accessibility.remediate import _collect_audit_targets
+    from app.pdf_accessibility.stored_audit import _collect_audit_targets
     from psycopg import errors
 
     number = make_notice(admin_client)

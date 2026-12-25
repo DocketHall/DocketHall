@@ -27,7 +27,7 @@ import time
 import pytest
 from app import render_limits
 from app.pdf import check as pdf_check
-from app.pdf_accessibility import companions as pdf_companions
+from app.pdf_accessibility import web_page
 from app.modules.agendas.agenda_pdf import doc_renderers
 from app.modules.codification.parser import book_builder, clean_pdf_pages, ocr_and_clean, split_section_body_into_children
 from fastapi import HTTPException
@@ -136,16 +136,16 @@ def test_ordinary_code_text_keeps_its_layout():
 )
 def test_largest_accessible_version_renders_in_bounded_time(body):
     start = time.perf_counter()
-    pdf_companions._render_companion_html_page({"title": "T", "html_content": body})
+    web_page._render_companion_html_page({"title": "T", "html_content": body})
     assert time.perf_counter() - start < GENEROUS_SECONDS
 
 
 def test_accessible_version_is_formatted_once():
-    pdf_companions._clean_companion_body_html.cache_clear()
+    web_page._clean_companion_body_html.cache_clear()
     for _ in range(3):
-        page = pdf_companions._render_companion_html_page({"title": "T", "html_content": "<p>One,<br>two<br>•<br>three</p>"})
+        page = web_page._render_companion_html_page({"title": "T", "html_content": "<p>One,<br>two<br>•<br>three</p>"})
     assert "<p>One, two</p>\n<ul>\n<li>three" in page
-    assert pdf_companions._clean_companion_body_html.cache_info().misses == 1
+    assert web_page._clean_companion_body_html.cache_info().misses == 1
 
 
 def test_pdf_check_stops_at_its_time_limit(monkeypatch, tmp_path):

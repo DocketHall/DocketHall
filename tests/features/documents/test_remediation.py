@@ -30,7 +30,7 @@ from unittest.mock import MagicMock, patch
 
 import pymupdf
 import pytest
-from app.pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate
+from app.pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate, stored_audit, stored_files
 from app.pdf import ocr
 from app.db import pool
 from fastapi import HTTPException
@@ -359,7 +359,7 @@ class RemediationTests(unittest.TestCase):
             self.assertEqual(ctx2.exception.status_code, 429)
 
     def test_pdf_remediate_tenant_key_guard(self):
-        from app.pdf_accessibility.remediate import is_key_in_current_tenant
+        from app.pdf_accessibility.stored_files import is_key_in_current_tenant
         from app.tenancy import tenant_context
 
         with tenant_context("default", "public"):
@@ -376,7 +376,6 @@ class RemediationTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules import register_builtin_modules
-        from app.pdf_accessibility import remediate as pdf_remediate
         from fastapi import HTTPException
 
         register_builtin_modules()
@@ -401,10 +400,10 @@ class RemediationTests(unittest.TestCase):
             return mod_id == "records"
 
         with (
-            patch.object(pdf_remediate, "is_module_enabled", side_effect=_only_records),
-            patch.object(pdf_remediate, "get_current_tenant_slug", return_value="default"),
+            patch.object(stored_audit, "is_module_enabled", side_effect=_only_records),
+            patch.object(stored_audit, "get_current_tenant_slug", return_value="default"),
         ):
-            targets = pdf_remediate._collect_audit_targets(_FakeConn())
+            targets = stored_audit._collect_audit_targets(_FakeConn())
         self.assertEqual([t["source_type"] for t in targets], ["record", "records_response"])
         self.assertTrue(all("FROM agenda_documents" not in q and "FROM city_notices" not in q for q in executed_sql))
 
@@ -412,9 +411,9 @@ class RemediationTests(unittest.TestCase):
             def execute(self, *args, **kwargs):
                 raise AssertionError("DB must not be queried for disabled module")
 
-        with patch.object(pdf_remediate, "is_module_enabled", return_value=False):
+        with patch.object(stored_files, "is_module_enabled", return_value=False):
             with self.assertRaises(HTTPException) as ctx:
-                pdf_remediate.resolve_single_target(_BoomConn(), "agenda_document", 1)
+                stored_files.resolve_single_target(_BoomConn(), "agenda_document", 1)
             self.assertEqual(ctx.exception.status_code, 404)
             self.assertIn("disabled", ctx.exception.detail.lower())
 
@@ -436,7 +435,7 @@ class RemediationTests(unittest.TestCase):
 
     @pytest.mark.usefixtures("api_app")  # reads which modules are on
     def test_collect_audit_targets_skips_undefined_table_and_fails_closed_on_other_errors(self):
-        from app.pdf_accessibility import remediate as pdf_remediate
+        from app.pdf_accessibility import stored_audit
         from psycopg.errors import UndefinedTable
 
         class _FakeResult:
@@ -462,11 +461,11 @@ class RemediationTests(unittest.TestCase):
                     return _FakeResult([row(id=1, object_key="agendas/pkt.pdf", label="Meeting", filename="packet.pdf")])
                 return _FakeResult([])
 
-        targets = pdf_remediate._collect_audit_targets(_FakeConn(fail_unexpected=False))
+        targets = stored_audit._collect_audit_targets(_FakeConn(fail_unexpected=False))
         self.assertTrue(any(t["object_key"] == "agendas/pkt.pdf" for t in targets))
 
         with self.assertRaises(RuntimeError):
-            pdf_remediate._collect_audit_targets(_FakeConn(fail_unexpected=True))
+            stored_audit._collect_audit_targets(_FakeConn(fail_unexpected=True))
 
     def test_pdf_remediate_rejects_over_500_pages_before_ocr(self):
         from app.pdf_accessibility import remediate as pdf_remediate

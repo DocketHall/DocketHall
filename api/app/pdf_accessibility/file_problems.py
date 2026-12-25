@@ -20,7 +20,8 @@ from fastapi import HTTPException
 
 from ..pdf import check as pdf_check
 from ..storage import document_bucket
-from .remediate import _OFFICE_EXTENSIONS, _OLD_OFFICE_EXTENSIONS, _check_slot, read_bounded_storage_pdf
+from . import stored_files
+from .stored_audit import _OFFICE_EXTENSIONS, _OLD_OFFICE_EXTENSIONS, _check_slot
 
 
 def stored_file_problems(object_key: str, filename: str) -> dict[str, list[str]]:
@@ -31,7 +32,7 @@ def stored_file_problems(object_key: str, filename: str) -> dict[str, list[str]]
     if ext != ".pdf" and ext not in _OFFICE_EXTENSIONS:
         return {"problems": []}
     with _check_slot():
-        raw = read_bounded_storage_pdf(document_bucket(), object_key.lstrip("/"))
+        raw = stored_files.read_bounded_storage_pdf(document_bucket(), object_key.lstrip("/"))
         try:
             report = pdf_check.check_any_file(raw, filename)
         except HTTPException as exc:

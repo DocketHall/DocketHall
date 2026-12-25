@@ -31,9 +31,9 @@ import pymupdf
 import pytest
 from app.modules.communications.pages import statement
 from app.pdf import check as pdf_check
-from app.pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate
+from app.pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate, remediation_requests, safe_html
 from app.db import pool
-from app.pdf_accessibility.companions import html_to_plain_text, sanitize_accessible_html
+from app.pdf_accessibility.safe_html import html_to_plain_text, sanitize_accessible_html
 from app.pdf.ua import data_table_html, render_pdf_ua
 from app.pdf.verapdf import parse_verapdf_json, validate_pdf_with_verapdf
 from PIL import Image
@@ -213,7 +213,7 @@ def test_conversion_keeps_headings_lists_tables_and_images():
         + data_table_html(["Permit", "Fee"], [["Deck", "$5"], ["Shed", "$7"]])
     )
     out = pdf_remediate.pdf_to_accessible_html(tagged_pdf(body), "Fees")
-    html = pdf_companions.sanitize_accessible_html(out["html"])
+    html = safe_html.sanitize_accessible_html(out["html"])
     assert out["from_tags"]
     assert "<h2>Fees</h2>" in html and "<li>one</li>" in html
     assert '<th scope="col">Permit</th>' in html
@@ -221,7 +221,7 @@ def test_conversion_keeps_headings_lists_tables_and_images():
 
 
 def test_sanitizer_only_keeps_embedded_images_with_descriptions():
-    clean = pdf_companions.sanitize_accessible_html(
+    clean = safe_html.sanitize_accessible_html(
         f'<img src="{PIXEL}" alt="Seal"><img src="{PIXEL}"><img src="https://x.example/a.png" alt="remote">'
     )
     assert clean.count("<img") == 1 and "Seal" in clean
@@ -344,9 +344,9 @@ def test_exemption_needs_an_old_date_and_every_condition(admin_client):
 # ------------------------------------------------------------------ DOC-20
 def test_due_date_counts_business_days():
     friday = datetime(2026, 12, 18, 16, 0)
-    assert pdf_companions.add_business_days(friday, 1).date().isoformat() == "2026-12-21"
+    assert remediation_requests.add_business_days(friday, 1).date().isoformat() == "2026-12-21"
     # Christmas Day is not one
-    assert pdf_companions.add_business_days(friday, 5).date().isoformat() == "2026-12-28"
+    assert remediation_requests.add_business_days(friday, 5).date().isoformat() == "2026-12-28"
 
 
 def test_request_emails_confirmation_and_result(admin_client, anon_client, monkeypatch):
@@ -559,7 +559,7 @@ class AccessibleVersionsTests(unittest.TestCase):
         self.assertEqual(html_to_plain_text(clean), "Minutes Approved.")
 
     def test_list_public_companions_filters_visibility_and_rejects_bad_type(self) -> None:
-        from app.pdf_accessibility.companions import list_public_companions
+        from app.pdf_accessibility.public_routes import list_public_companions
         from fastapi import HTTPException, Response
 
         class _FakeCursor:
@@ -589,8 +589,8 @@ class AccessibleVersionsTests(unittest.TestCase):
                 return _FakeConn()
 
         resp = Response()
-        with patch("app.pdf_accessibility.companions.pool", _FakePool()), patch(
-            "app.pdf_accessibility.companions._is_parent_publicly_visible",
+        with patch("app.pdf_accessibility.public_routes.pool", _FakePool()), patch(
+            "app.pdf_accessibility.public_routes._is_parent_publicly_visible",
             side_effect=lambda _conn, _st, sid: sid in (10, 12),
         ):
             out = list_public_companions(resp, source_type="agenda_packet")

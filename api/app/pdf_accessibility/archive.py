@@ -26,11 +26,14 @@ from ..db import pool
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from ..rows import Conn
 from ..storage import StoredFileResponse, open_stored_file, safe_inline_media_type
-from .companions import _plain_public_page, _request_link, _validate_source_type, web_only_url
+from .companions import web_only_url
 from .exemptions import archive_entry, file_url, is_public_document, long_date
 from .models import ArchiveOut
 from .request_emails import is_reachable
-from .remediate import resolve_single_target, stored_pdf_kind
+from .remediation_requests import request_link
+from .stored_files import resolve_single_target, stored_pdf_kind
+from .stored_source import validate_source_type
+from .web_page import _plain_public_page
 from .status import compliance_date, contact_line, get_accessibility_contact
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
@@ -99,7 +102,7 @@ def _entries(conn: Conn, only: tuple[str, int] | None) -> list[dict[str, Any]]:
 
 def _line(item: dict[str, Any]) -> str:
     title = html.escape(item["title"])
-    ask = _request_link(item["title"], item["request_url"], item["source_type"], item["source_id"])
+    ask = request_link(item["title"], item["request_url"], item["source_type"], item["source_id"])
     dated = f' ({html.escape(item["document_date"])})' if item["document_date"] else ""
     return (
         f'<li><a href="{html.escape(item["url"], quote=True)}">{title}</a>{dated}. {_UNUSABLE} '
@@ -168,7 +171,7 @@ def public_document_archive(
 @router.get("/public/archive/{source_type}/{source_id}/file")
 def archived_file(source_type: str, source_id: int):
     """The file of one archived document."""
-    st = _validate_source_type(source_type)
+    st = validate_source_type(source_type)
     with pool.connection() as conn:
         if not archive_entry(conn, st, source_id):
             raise HTTPException(status_code=404, detail="This document is not in the archive")

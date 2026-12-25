@@ -29,7 +29,8 @@ from .db import pool
 from .module_answers import answer_of
 from .notification_items import Bell, snippet, table_exists
 from .payments.notifications import payment_reversal_items, unapplied_payment_items
-from .pdf_accessibility.companions import remediation_request_items, stale_companion_items
+from .pdf_accessibility.companions import stale_companion_items
+from .pdf_accessibility.remediation_requests import remediation_request_items
 from .registry import get_all_registered_modules, get_enabled_modules
 from .rows import Cursor
 
