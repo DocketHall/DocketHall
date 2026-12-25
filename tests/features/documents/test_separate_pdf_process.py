@@ -158,12 +158,12 @@ def test_a_page_is_drawn_in_gray(tmp_path):
 def test_the_repair_job_sets_details_once():
     about, _ = repair_worker.describe(text_pdf())
     assert about == {"encrypted": False, "pages": 1, "language": ""}
-    done, pdf = repair_worker.update_details(text_pdf("One", "Two"), title=" Rates ", language="es", add_bookmarks=True)
+    done, pdf = repair_worker.update_details(text_pdf("One", "Two"), title=" Rates ", language="es")
     assert done["title"] == "Rates" and len(done["actions"]) == 3
     assert not pymupdf.open(stream=pdf, filetype="pdf").get_toc()  # a bookmark for every page number helps nobody
     assert repair_worker.describe(pdf)[0]["language"] == "es"
     for title in ("", "Rates"):
-        again, _ = repair_worker.update_details(pdf, title=title, language="", add_bookmarks=True)
+        again, _ = repair_worker.update_details(pdf, title=title, language="")
         assert again == {"title": "Rates", "actions": []}
 
 

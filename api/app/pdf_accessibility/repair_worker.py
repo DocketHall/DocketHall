@@ -223,13 +223,11 @@ def _show_title_in_window(root_obj: DictionaryObject) -> list[str]:
     return ["Enabled DisplayDocTitle window preference"]
 
 
-def update_details(
-    data: bytes, title: str, language: str, add_bookmarks: bool = False, fallback_title: str = ""  # noqa: ARG001 - add_bookmarks is still accepted from callers and does nothing
-) -> tuple[dict[str, Any], bytes]:
+def update_details(data: bytes, title: str, language: str, fallback_title: str = "") -> tuple[dict[str, Any], bytes]:
     """Set the title, window preference and, when given, the language. Answers with the title and what was done.
 
-    A language is never guessed, and ``add_bookmarks`` does nothing: a bookmark for every page number raised the score
-    and helped nobody find anything. ``actions`` is empty when nothing in the file had to change.
+    A language is never guessed, and no bookmarks are added: one for every page number raised the score and helped
+    nobody find anything. ``actions`` is empty when nothing in the file had to change.
     """
     reader = PdfReader(io.BytesIO(data))
     # Clone the whole document: append() copies pages only and would drop its tags and language
