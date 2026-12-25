@@ -125,3 +125,5 @@ def test_registered_contractor_certificate_counts_as_insurance(admin_client, db)
     assert _apply(admin_client, admin_client, **fields)["missing_documents"] == ["Certificate of Insurance"]
     db("UPDATE contractor_licenses SET coi_object_key = 'coi.pdf' WHERE id = %s", (contractor["id"],))
     assert _apply(admin_client, admin_client, **fields)["missing_documents"] == []
+    db("UPDATE contractor_licenses SET insurance_expires_at = '2020-01-01' WHERE id = %s", (contractor["id"],))
+    assert _apply(admin_client, admin_client, **fields)["missing_documents"] == ["Certificate of Insurance"]

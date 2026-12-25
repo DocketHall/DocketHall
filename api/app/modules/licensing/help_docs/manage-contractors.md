@@ -30,9 +30,11 @@ Have the license number, business name, expiration dates and certificate of insu
 ## What happens next
 
 - **Compliance Gate** shows **Compliant** or **Blocked** with the reason.
+- A contractor needs an insurance date that has not passed, or with no date, a certificate on file. Without either one, the contractor is **Blocked**.
 - A permit for a blocked contractor cannot be issued unless staff override the check.
-- On a permit, a contractor who is not blocked shows as **Licensed & Insured** only with an insurance date that has not passed, or with no date, a certificate on file. Otherwise it shows **Licensed**.
-- Reminders are emailed to contractors with an email address who are blocked or have a date within 30 days. Registrations with the status **Pending** get none until you review them.
+- On a permit, a contractor who is not blocked shows as **Licensed & Insured**.
+- A contractor’s certificate counts as the **Certificate of Insurance** that a permit asks for, unless the insurance date has passed.
+- Reminders are emailed to contractors with an email address who are blocked, including those with no insurance on record, or have a date within 30 days. Registrations with the status **Pending** get none until you review them.
 - A contractor who changes their license details online may go back to **Pending** for you to check.
 
 ## How to undo it

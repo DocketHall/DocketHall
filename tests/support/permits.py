@@ -61,7 +61,7 @@ def attach(client, permit, category="Plans", name="plan.pdf", **data):
 
 
 def make_contractor(admin, **over):
-    body = {"license_number": f"LIC-{uid()}", "business_name": "Oakridge Builders", **over}
+    body = {"license_number": f"LIC-{uid()}", "business_name": "Oakridge Builders", "insurance_expires_at": "2099-12-31", **over}
     return ok(admin.post("/api/permits/contractors", json=body), 201)
 
 

@@ -44,7 +44,11 @@ def test_a_contractor_is_insured_only_with_a_current_date_or_a_certificate(expir
         )
     ) | {"status": "active", "insurance_expires_at": expires, "coi_object_key": certificate}
 
-    assert row_to_contractor(registration, _TODAY)["insured"] is insured
+    found = row_to_contractor(registration, _TODAY)
+    assert (found["insured"], found["compliant"]) == (insured, insured)
+    missing = ["No liability insurance on record"] if expires is None and not certificate else []
+    lapsed = [f"Liability insurance expired on {expires.isoformat()}"] if expires and not insured else []
+    assert found["compliance_issues"] == missing + lapsed
 
 
 
