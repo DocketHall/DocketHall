@@ -288,7 +288,7 @@ def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch)
     from app.modules.permits import reminder_routes
 
     monkeypatch.setattr(rate_limit, "is_rate_limiting_enabled", lambda: False)
-    monkeypatch.setattr(reminder_routes, "send_direct_email", lambda *args, **kwargs: None)
+    monkeypatch.setattr(reminder_routes, "send_direct_email", lambda *args, **kwargs: 1)
 
     def reminded():
         return admin_client.post("/api/permits/contractors/send-reminders").json()["recipients"]
