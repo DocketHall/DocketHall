@@ -13,6 +13,5 @@
   "api/app/pdf_accessibility/safe_html.py": 1,
   "web/src/modules/communications/PagesAndFormsPublicTabs.jsx": 2,
   "web/src/modules/complaints/ComplaintLogPage.jsx": 2,
-  "web/src/modules/permits/MyPermitsPage.tsx": 1,
   "web/src/public/PayBillsPublicTab.jsx": 2
 }
