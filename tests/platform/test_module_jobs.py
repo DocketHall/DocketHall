@@ -74,6 +74,7 @@ def jobs(monkeypatch):
     monkeypatch.setattr(background.payments, "run_daily_late_fees_and_delinquency", jobs.named("late_fees_and_delinquency"))
     monkeypatch.setattr(background.backup, "run_scheduled_offsite_backup", jobs.named("scheduled_offsite_backup"))
     monkeypatch.setattr(background.backup, "run_retention_policies", jobs.named("retention_policies"))
+    monkeypatch.setattr(background.backup, "retry_failed_removals", lambda: None)
     monkeypatch.setattr(background, "advisory_lock", lambda _lock: nullcontext(True))
     monkeypatch.setattr(background.job_runs, "claim_daily_run", jobs.claim)
     monkeypatch.setattr(background.job_runs, "record_failure", lambda label, _error: jobs.failed.append(label))
