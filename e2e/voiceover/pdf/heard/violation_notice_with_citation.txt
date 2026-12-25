@@ -1,0 +1,99 @@
+##### Preview
+=== full read-through ===
+[open] Preview violation underscore notice underscore with underscore citation.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Administrative Citation & Notice of Violation
+[prev] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[prev] City of Oakridge
+--- from the top ---
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Administrative Citation & Notice of Violation
+[next] Case Number:
+[next] C-1E9155FD
+[next] · Date Issued: December 25, 2026
+[next] Case Summary table No selection.
+[in] In Case Summary table No selection.column 1 of 2Property slash Location
+[next] column 2 of 21 Main St
+[next] column 1 of 2Subject slash Owner
+[next] column 2 of 2Kim Owner
+[next] column 1 of 2Ordinance Cited
+[next] column 2 of 24-2
+[next] column 1 of 2Date of Violation
+[next] column 2 of 2Not recorded
+[next] column 1 of 2Compliance Deadline
+[next] column 2 of 2None set
+[next] column 1 of 2Next Reinspection
+[next] column 2 of 2None scheduled
+[next] column 1 of 2Administrative Citation
+[next] column 2 of 2$150.00
+[next] column 1 of 2Issuing Official
+[next] column 2 of 2City Code Enforcement
+[next] City Code Enforcement column 2, row 8
+[out] Out of Case Summary table
+[next] heading level 2 Observed Violation
+[next] Grass over 12 inches. The whole front yard.
+[next] heading level 2 Required Corrective Action
+[next] Mow the yard.
+[next] heading level 2 Your Right to a Hearing
+[next] You have the right to request a public hearing before the City Council within 10 days of this Notice. The last day to ask is January 4, 2027. To ask for a hearing, contact the city.
+[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
+=== title: window chooser ===
+[open] Preview violation underscore notice underscore with underscore citation.pdf – 1 page window document group has keyboard focus
+[windows] violation underscore notice underscore with underscore citation.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview violation underscore notice underscore with underscore citation.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Administrative Citation & Notice of Violation
+[rotor] Heading menu / On item 1: Administrative Citation & Notice of Violation
+[adown] 2: Observed Violation
+[adown] 2: Required Corrective Action
+[adown] 2: Your Right to a Hearing
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: Administrative Citation & Notice of Violation
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Administrative Citation & Notice of Violation
+=== table moves ===
+[open] Preview violation underscore notice underscore with underscore citation.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Case Summary table
+[in] In Case Summary table No selection.column 1 of 2Property slash Location
+[down] Subject slash Owner column 1, row 2
+[down] Ordinance Cited column 1, row 3
+[down] Date of Violation column 1, row 4
+[down] Compliance Deadline column 1, row 5
+[down] Next Reinspection column 1, row 6
+[down] Administrative Citation column 1, row 7
+[down] Issuing Official column 1, row 8
+[next] column 2 of 2City Code Enforcement
+[moveUp] Administrative Citation$150.00
+[moveUp] Next ReinspectionNone scheduled
+[moveUp] Compliance DeadlineNone set
+[moveUp] Date of ViolationNot recorded
+[moveUp] Ordinance Cited4-2
+[moveUp] Subject / OwnerKim Owner
+[moveUp] Property / Location1 Main St
+[moveUp] 1 Main St column 2, row 1
+[next] column 1 of 2Subject slash Owner
+[down] Ordinance Cited column 1, row 3
+[down] Date of Violation column 1, row 4
+[down] Compliance Deadline column 1, row 5
+[down] Next Reinspection column 1, row 6
+[down] Administrative Citation column 1, row 7
+[down] Issuing Official column 1, row 8
+[prev] column 2 of 2$150.00
+[prev] column 1 of 2Administrative Citation
+[prev] column 2 of 2None scheduled
+[moveUp] Compliance DeadlineNone set
+[moveUp] Date of ViolationNot recorded
+[moveUp] Ordinance Cited4-2
+[moveUp] Subject / OwnerKim Owner
+[moveUp] Property / Location1 Main St
+[moveUp] 1 Main St column 2, row 1
+[out] Out of Case Summary table
+--- table 2 ---
+[t] Last table Case Summary table
+(no further table found)
+=== end ===

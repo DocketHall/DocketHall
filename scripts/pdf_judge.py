@@ -80,18 +80,23 @@ def score(key: dict[str, Any], answers: dict[str, dict[str, Any]], way: str, cri
                 if "sample" in entry:
                     row = kept.setdefault(entry["fingerprint"], {"sample": entry["sample"], way: {}})
                     verdict = said[name][criterion]
-                    row[way][criterion] = {"pass": bool(verdict["pass"]), **({} if verdict["pass"] else {"why": verdict["why"]})}
+                    # Two samples can say the same thing. A failure of either stands.
+                    if row[way].get(criterion, {}).get("pass", True):
+                        row[way][criterion] = {"pass": bool(verdict["pass"]), **({} if verdict["pass"] else {"why": verdict["why"]})}
+                    if verdict.get("viewer"):
+                        row.setdefault("viewer_limits", {})[criterion] = verdict["viewer"]
     return {"answers": kept, "exam": exams}
 
 
-def save(found: dict[str, Any], way: str, judge: str, day: str, path: pathlib.Path = ANSWERS) -> None:
+def save(found: dict[str, Any], way: str, judge: str, day: str, path: pathlib.Path = ANSWERS, **more: str) -> None:
     """Replaces what was saved for this way of testing, and leaves the other way alone."""
     saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"answers": {}, "rounds": {}}
-    answers = {mark: {k: v for k, v in row.items() if k != way} for mark, row in saved["answers"].items()}
+    mine = (way, "viewer_limits") if way == "voiceover" else (way,)
+    answers = {mark: {k: v for k, v in row.items() if k not in mine} for mark, row in saved["answers"].items()}
     for mark, row in found["answers"].items():
         answers.setdefault(mark, {"sample": row["sample"]}).update(row)
     saved["answers"] = {mark: row for mark, row in sorted(answers.items(), key=lambda item: item[1]["sample"]) if len(row) > 1}
-    saved["rounds"][way] = {"judge": judge, "date": day, "exam": found["exam"]}
+    saved["rounds"][way] = {"judge": judge, "date": day, **more, "exam": found["exam"]}
     path.write_text(json.dumps(saved, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -107,7 +112,17 @@ def main() -> None:
     mark.add_argument("out", type=pathlib.Path, help="the folder bundle wrote, with an answers.json in each batch folder")
     mark.add_argument("--judge", required=True, help='the model, such as "Claude Opus 5.6"')
     mark.add_argument("--date", required=True)
+    mark.add_argument("--heard", help='for what VoiceOver said: the screen reader and viewers, in words. Scores bundle-heard answers')
+    heard = commands.add_parser("bundle-heard")
+    heard.add_argument("samples", type=pathlib.Path, help="the very files VoiceOver read")
+    heard.add_argument("out", type=pathlib.Path)
+    heard.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
+    if args.command == "bundle-heard":
+        import pdf_judge_heard
+
+        pdf_judge_heard.bundle(args.samples, args.out, args.seed)
+        return
     if args.command == "bundle":
         bundle(args.samples, args.out, args.batches, args.seed)
         return
@@ -116,12 +131,13 @@ def main() -> None:
     missing = sorted({name.split("/")[0] for name in key} - set(answers))
     if missing:
         raise SystemExit(f"No answers yet from: {', '.join(missing)}")
-    found = score(key, answers, "judge", CRITERIA)
-    save(found, "judge", args.judge, args.date)
+    way = "voiceover" if args.heard else "judge"
+    found = score(key, answers, way, ("1.3.1", "1.3.2", "4.1.2") if args.heard else CRITERIA)
+    save(found, way, args.judge, args.date, **({"heard": args.heard} if args.heard else {}))
     for row in found["exam"]:
         if row["missed"] or row["good_refused"]:
             print(f"{row['batch']} {row['criterion']}: missed {row['missed']}, refused good {row['good_refused']}, counts: {row['counts']}")
-    failed = [(row["sample"], c, v["why"]) for row in found["answers"].values() for c, v in row["judge"].items() if not v["pass"]]
+    failed = [(row["sample"], c, v["why"]) for row in found["answers"].values() for c, v in row[way].items() if not v["pass"]]
     print(f"{len(found['answers'])} samples answered, {len(failed)} failures")
     for sample, criterion, why in sorted(failed):
         print(f"  {sample} {criterion}: {why}")

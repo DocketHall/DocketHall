@@ -1,0 +1,123 @@
+##### Preview
+=== full read-through ===
+[open] Preview hearing underscore letters.pdf – Page 1 of 3 window document group has keyboard focus
+[h] heading level 1 Notice of Public Hearing — Zoning & Land Use
+[prev] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[prev] City of Oakridge
+--- from the top ---
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Notice of Public Hearing — Zoning & Land Use
+[next] Date: December 25, 2026
+[next] To:
+[next] Pat Neighbor
+[next] 12 Elm St (Parcel: P-12)
+[next] Dear Pat Neighbor,
+[next] Please take notice that an application (
+[next] PRM-2026-0003
+[next] — Type C065686E: Use C065686E) has been filed for the property
+[next] located at
+[next] 47380 Pay St
+[next] . The zoning district is not recorded.
+[next] Hearing:
+[next] January 12, 2027 at 6:30 PM
+[next] Place:
+[next] Council Chambers
+[next] 1 Town Sq
+[next] Applicant:
+[next] Alex Applicant
+[next] All interested residents and abutting property owners are invited to attend and be heard, or to send written comments before the hearing.
+[next] Send written comments to:
+[next] planning@oakridge.example
+[next] Sincerely,
+[next] Planning & Zoning Administration
+[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
+[next] Page 2 City of Oakridge
+[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
+[next] heading level 1 Notice of Public Hearing — Zoning & Land Use
+[next] Date: December 25, 2026
+[next] To:
+[next] Sam Neighbor
+[next] 14 Elm St (Parcel: P-14)
+[next] Dear Sam Neighbor,
+[next] Please take notice that an application (
+[next] PRM-2026-0003
+[next] — Type C065686E: Use C065686E) has been filed for the property
+[next] located at
+[next] 47380 Pay St
+[next] . The zoning district is not recorded.
+[next] Hearing:
+[next] January 12, 2027 at 6:30 PM
+[next] Place:
+[next] Council Chambers
+[next] 1 Town Sq
+[next] Applicant:
+[next] Alex Applicant
+[next] All interested residents and abutting property owners are invited to attend and be heard, or to send written comments before the hearing.
+[next] Send written comments to:
+[next] planning@oakridge.example
+[next] Sincerely,
+[next] Planning & Zoning Administration
+[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
+[next] Page 3 heading level 1 Abutting Property Owners Mailing Roster
+[next] table No selection.
+[in] In table No selection. Owner Name column 1, row 1
+[next] Mailing slash Property Address column 2, row 1
+[next] Parcel ID column 3, row 1
+[next] Owner NamePat Neighbor
+[next] Mailing / Property Address12 Elm St
+[next] Parcel IDP-12
+[next] Owner NameSam Neighbor
+[next] Mailing / Property Address14 Elm St
+[next] Parcel IDP-14
+[next] P-14 column 3, row 3
+[out] Out of table
+[next] table No selection.
+=== title: window chooser ===
+[open] Preview hearing underscore letters.pdf – Page 1 of 3 window document group has keyboard focus
+[windows] hearing underscore letters.pdf – Page 1 of 3 window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview hearing underscore letters.pdf – Page 1 of 3 window document group has keyboard focus
+[h] heading level 1 Notice of Public Hearing — Zoning & Land Use
+[rotor] Heading menu / On item 1: Notice of Public Hearing — Zoning & Land Use
+[adown] 1: Notice of Public Hearing — Zoning & Land Use
+[adown] 1: Abutting Property Owners Mailing Roster
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 2
+[adown] on page 2
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Content Chooser menu / No items in Content Chooser menu
+[aright] Heading menu / On item 1: Notice of Public Hearing — Zoning & Land Use
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu, Content Chooser menu)
+[esc] Closing Heading menu / heading level 1 Notice of Public Hearing — Zoning & Land Use
+=== table moves ===
+[open] Preview hearing underscore letters.pdf – Page 1 of 3 window document group has keyboard focus
+--- table 1 ---
+[t] Page 3 containing
+[in] In Page 3 containing heading level 1 Abutting Property Owners Mailing Roster 2 items heading level 1 Abutting Property Owners Mailing Roster
+(could not go into it)
+--- table 2 ---
+[t] table No selection.
+[in] In table No selection. Owner Name column 1, row 1
+[down] Pat Neighbor
+[down] Sam Neighbor
+[down] Sam Neighbor column 1, row 3
+[next] Mailing / Property Address14 Elm St
+[moveUp] Pat Neighbor12 Elm St
+[moveUp] Mailing slash Property Address
+[moveUp] Mailing slash Property Address column 2, row 1
+[next] Parcel ID column 3, row 1
+[down] Pat NeighborP-12
+[down] Sam NeighborP-14
+[down] P-14 column 3, row 3
+[prev] Mailing / Property Address14 Elm St
+[prev] Owner NameSam Neighbor
+[prev] Parcel IDP-12
+[moveUp] Parcel ID
+[moveUp] Parcel ID column 3, row 1
+[out] Out of table
+--- table 3 ---
+[t] Last table table
+(no further table found)
+=== end ===

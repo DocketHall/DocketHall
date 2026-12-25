@@ -1,0 +1,190 @@
+# How DocketHall's PDFs are tested
+
+No person checks these PDFs. Scripts check them, an AI model judges their pages and tags, and the same model judges
+what the VoiceOver screen reader said, which is recorded. The results go on each city's accessibility statement, which
+says exactly that.
+
+Which way each WCAG criterion is tested is in [`pdf_criteria.json`](pdf_criteria.json). A criterion passes only when
+every way it `needs` was used, on every sample of every kind of PDF, and found no fault. All data is made up. Never use
+a city's data here.
+
+## What you need
+
+- Docker, and the API's test image: run `./scripts/test-docker.sh tests/rules/test_pdf_accessibility_report.py` once
+  to build it (`civicdesk-api-test:latest`). Build it again when `api/requirements*.txt` changes.
+- A work folder outside the repository, under your home folder. Docker on a Mac cannot see files under `/tmp`.
+- For VoiceOver: an Apple silicon Mac with the virtual machine described under [VoiceOver](#4-record-voiceover).
+
+The commands below are run from the repository's top folder, with:
+
+```bash
+export WORK="$HOME/pdf-testing"
+mkdir -p "$WORK"
+```
+
+## 1. Make the samples and run veraPDF
+
+```bash
+scripts/make-pdf-samples.sh "$WORK/samples"
+```
+
+This writes every kind of PDF that DocketHall makes, from made-up data, and checks each one against PDF/UA-1 with the
+version of veraPDF that CI uses. Every line must say `PASS`. A new kind of PDF also needs a line under `kinds` in
+`pdf_criteria.json`.
+
+## 2. Script checks and their planted faults
+
+The script checks are in `tests/support/pdf_structure.py` and `scripts/validate_pdf_ua_tree.py`. They measure
+contrast, reading order, headings, table headers, link words, the room around links, titles, language, picture
+descriptions and form fields. CI runs them on the samples (`tests/features/documents/test_every_kind_of_generated_pdf.py`),
+with planted faults in `tests/features/documents/test_pdf_structure_checks.py`.
+
+The report (step 5) runs them again. First it gives each check a small PDF with one fault in it (`planted_faults` in
+`scripts/pdf_a11y_results.py`), and stops if a check misses its fault.
+
+## 3. The AI judge reads the samples
+
+```bash
+scripts/pdf-in-docker.sh "$WORK" pdf_judge.py bundle /work/samples /work/bundle --batches 3
+```
+
+(`/work` is how the container sees `$WORK`. Empty `$WORK/bundle` before a second run.)
+
+For each sample this writes a text file (title, language, bookmarks, tag tree in reading order, links and their
+sizes, pictures, colors) and a picture of each page at 100% and 200% zoom. Among them it mixes the files of
+`scripts/pdf_judge_exam.py`: for each criterion, at least one file with a fault only a reader can find, and a good
+one. The files are named `doc01`, `doc02` and so on, so that nothing tells them apart. `bundle/key.json` says which is
+which. Every batch gets the whole exam.
+
+Then, for each `bundle/batchN` folder, start a new AI agent that has not seen this repository or the key.
+
+- **Model:** Claude Opus. The one used for the saved results is named in `pdf_answers.json`.
+- **Words to give it, and nothing more:**
+  `Read instructions.md in <full path of the batch folder> and do what it says. Read and write only inside that folder.`
+- **Instructions:** `bundle` copies them into the folder from [`pdf_judge_prompt.md`](pdf_judge_prompt.md).
+
+In Claude Code, ask for one subagent per batch with those words. Do not let the agent that runs these steps answer
+itself. Each judge writes `answers.json` in its folder. Then:
+
+```bash
+scripts/pdf-in-docker.sh "$WORK" pdf_judge.py score /work/bundle --judge "Claude Opus 5.6" --date "$(date +%F)"
+```
+
+**The pass rule.** A judge's answers for a criterion are kept only when it failed every faulty file planted for that
+criterion. Otherwise they are dropped, and the criterion stays "Not tested" for those samples. A good file that a
+judge failed is printed and recorded, but does not drop anything. A sample fails a criterion when its judge said so.
+Read each failure before you act on it: fix the PDF, or if the judge is wrong, say why and judge that sample again
+with a new agent. Never edit an answer.
+
+The answers are saved in `e2e/a11y/pdf_answers.json`, with who judged, when, and how the judge did on the planted
+files. Each answer is tied to a fingerprint of what the sample says (its words, tags and colors, without numbers,
+codes and line breaks). A sample that changed has no answer until it is judged again.
+
+## 4. Record VoiceOver
+
+VoiceOver cannot run in CI, and it must never be turned on on your own Mac for this. It runs in a virtual machine,
+and a silent voice writes down the words it is sent. Nobody listens.
+
+### Set up the machine, once
+
+1. An Apple silicon Mac with [Tart](https://tart.run). macOS runs at most two virtual machines at once.
+2. `tart clone ghcr.io/cirruslabs/macos-tahoe-base:latest voiceover` (a 27 GB download). That image has System
+   Integrity Protection off, which the silent voice needs. Turn it off nowhere else.
+3. Run `e2e/voiceover/run-in-vm.sh` once, as its top comment says. It starts the machine and installs Node,
+   Guidepup, Playwright's browsers (among them Chrome for Testing) and the voice.
+
+If `tart` is not on your PATH, set `TART` to the program, and `TART_HOME` to the folder that holds its machines.
+The saved recording was made with macOS 26.6.2, Safari 26.6.2, Preview 11.0, Node 24.23.0, Guidepup 0.41.1 and
+Chrome for Testing (chromium-1260), with VoiceOver's default settings.
+
+### Record
+
+```bash
+"${TART:-tart}" run voiceover --no-graphics --no-audio &            # unless it is running
+caffeinate -is e2e/voiceover/pdf/record.sh "$WORK/samples" "$WORK/recording"
+```
+
+It takes about five hours. Run it again to pick up where it stopped. A second machine can take part of the work:
+name it in `VOICEOVER_VM` and give `run-pdf-in-vm.sh` the files. One file, or single keys:
+
+```bash
+e2e/voiceover/run-pdf-in-vm.sh Preview read+title+lists+tables /tmp/try "$WORK/samples/memo.pdf"
+e2e/voiceover/run-pdf-in-vm.sh Safari 'do:next*3,in,h' /tmp/try "$WORK/samples/memo.pdf"
+```
+
+Keep the recording and the samples it was made from together: the judge must be shown the very files VoiceOver read.
+
+### Known traps
+
+| What happens | What to do |
+|---|---|
+| The first file after the machine starts says `Preview is not responding` | Delete its notes and record it again |
+| `Safari not responding` near the end of a file | The machine is slow after keys pressed past the last item. Record again only if words are missing |
+| Safari's rotor offers no headings or links for a PDF | The script narrows the Item Chooser (VO-I) with a word. It also matches ordinary text |
+| Chrome's "next table" finds nothing, or stays in the first table | Use the `chrometables` part, whose notes go to `chrome/table-moves/`. The `table moves` part misses tables in Chrome |
+| Chrome finds no heading in a file, so the read-through does not start | Record it with single keys (`do:`) from a picture, into `chrome/code_section-retry/` |
+| Chrome shows "Restore pages?", Preview reopens at the last page, Safari piles up tabs | The script makes a new Chrome profile and a new copy of the file, and deletes Safari's saved tabs, in the machine only |
+| Lines that only say "You are currently on ..." | VoiceOver's hints. They are dropped in the next step |
+
+## 5. The AI judge reads what VoiceOver said
+
+```bash
+python3 scripts/pdf_heard_words.py "$WORK/recording" e2e/voiceover/pdf/heard
+scripts/pdf-in-docker.sh "$WORK" pdf_judge.py bundle-heard /work/samples /work/heard-bundle
+```
+
+The first command puts what every app said about one sample into one file, without the hints. Those files are kept in
+the repository: they are the evidence. `/work/samples` must be the files that were recorded.
+
+VoiceOver cannot be made to misread on demand, so the planted faults here are altered copies of real recordings:
+cells without their header names, headings not said as headings, passages out of order, links not said as links, and
+links without names (`PLANTED` in `scripts/pdf_judge_heard.py`). No batch holds both a recording and its altered copy.
+When you add a sample that a planted fault is made from, or rename one, change `PLANTED`.
+
+Run three new judges as in step 3, with the same words, on `heard-bundle/batch1` to `batch3`. Their instructions come
+from [`pdf_heard_prompt.md`](pdf_heard_prompt.md). Then:
+
+```bash
+scripts/pdf-in-docker.sh "$WORK" pdf_judge.py score /work/heard-bundle --judge "Claude Opus 5.6" --date "$(date +%F)" \
+  --heard "VoiceOver on macOS 26.6.2 (Preview for every sample, and Safari and Chrome for the public ones)"
+```
+
+The pass rule is the same as in step 3. A criterion fails when the file is at fault. When one app misreads what the
+tags clearly hold and another app reads it right, that is recorded under `viewer_limits` in `pdf_answers.json`, and
+the statement's list of viewer limits in `docs/ACCESSIBILITY_STATEMENT.md` must say so.
+
+## 6. Publish the results and update the statement
+
+Commit the code first, so that the results can name its commit. Then:
+
+```bash
+scripts/pdf-in-docker.sh "$WORK" generate_a11y_evidence.py --pdf-samples /work/samples --out /work/report --publish
+```
+
+This writes `api/app/modules/communications/pages/pdf_accessibility_results.json`, which each city's accessibility
+statement shows, and the tables in `docs/ACCESSIBILITY_STATEMENT.md`. A kind passes a criterion only when each of its
+samples has a kept, passing answer for every way the criterion needs. Read the report before you commit it. The words
+around the tables, in the statement and in `accessibility_results.py`, are public wording: have a fresh AI agent check
+that they claim no more than the tests showed, above all that no person checked. Then run
+`tests/rules/test_pdf_accessibility_report.py` in CI by pushing.
+
+## When to repeat
+
+- Before a release.
+- After a change to how any PDF is drawn (`api/app/pdf/`, `agenda_pdf/`, or a builder), or to a kind of PDF. A sample
+  that reads differently loses its answers, and its kind shows "Not tested" until it is judged and recorded again.
+- When veraPDF, macOS, Safari, Chrome or the judge's model changes.
+
+A change that only moves things on the page can keep the same words and tags. Judge and record again after a change
+to layout or color, even though the fingerprint may not change.
+
+## What a person may still check
+
+The tests do not cover these, and the statement must not claim them:
+
+- Orientation (1.3.4), reflow (1.4.10) and text spacing (1.4.12) on a real device or viewer.
+- The keyboard without a screen reader: 2.1.1, 2.1.2, 2.4.3, 2.4.7 and 2.4.11.
+- A person who uses a screen reader, listening. Nobody has.
+- Windows screen readers, Adobe Acrobat, Firefox, and Google Chrome itself (Chrome for Testing was used).
+- Printing and mailing: whether text is large enough on paper, and addresses fit an envelope window.
+- A city's own logo, files and words.
