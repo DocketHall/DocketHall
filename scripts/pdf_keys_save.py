@@ -55,15 +55,15 @@ def main() -> None:
 
     said = {name: json.loads((args.run / name / "results.json").read_text())
             for viewer in VIEWERS for name in (viewer, f"{viewer}-planted")}
-    criteria = sorted(set(PLANTED.values()))
+    criteria = sorted({c for several in PLANTED.values() for c in several})
     exam, counts = [], set()
     for criterion in criteria:
         for viewer in VIEWERS:
-            faulty = [name for name, c in PLANTED.items() if c == criterion and viewer in PROVEN_IN.get(name, VIEWERS)]
+            faulty = [name for name, several in PLANTED.items() if criterion in several and viewer in PROVEN_IN.get(name, VIEWERS)]
             planted = said[f"{viewer}-planted"]
-            missed = [name for name in faulty if not planted.get(name, {}).get("problems", {}).get(criterion)]
+            missed = [name for name in faulty if not planted.get(name, {}).get("problems", {}).get(criterion)] or ([] if faulty else ["nothing planted"])
             exam.append({"viewer": viewer, "criterion": criterion, "faulty": len(faulty), "missed": missed})
-            if faulty and not missed:
+            if not missed:
                 counts.add((viewer, criterion))
     answers, complete = verdicts(args.samples, said, counts, criteria)
     saved = {"answers": answers, "rounds": {"keyboard": {"date": args.date, "viewers": list(VIEWERS), "exam": exam}}}
