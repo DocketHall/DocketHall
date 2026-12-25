@@ -130,7 +130,7 @@ def test_late_fees_charge_only_the_requested_bill_type_and_can_be_previewed(admi
 
 def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, monkeypatch):
     sent: list[str] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda _to, subject, *_a, **_k: sent.append(subject))
+    monkeypatch.setattr("app.mail.send_direct_email", lambda _to, subject, *_a, **_k: sent.append(subject) or 1)
     monkeypatch.setattr(late_fees, "is_module_enabled", lambda _m: True)
     due = _days_ago(60)
     contested = _create_bill(admin_client, due_date=due, payer_email="a@example.com")
@@ -268,7 +268,7 @@ class LateFeesTests(unittest.TestCase):
         email_mock = MagicMock()
         deferred_emails: list[tuple[str, str, str]] = []
         with patch("app.mail.send_direct_email", email_mock):
-            applied, emailed = late_fees.apply_late_fees_impl(
+            applied = late_fees.apply_late_fees_impl(
                 _LateFeeRaceConn(),
                 flat_cents=1000,
                 pct=0.0,
@@ -278,7 +278,6 @@ class LateFeesTests(unittest.TestCase):
                 deferred_emails=deferred_emails,
             )
         self.assertEqual(applied, 0)
-        self.assertEqual(emailed, 0)
         self.assertEqual(deferred_emails, [])
         email_mock.assert_not_called()
 
@@ -308,7 +307,7 @@ class LateFeesTests(unittest.TestCase):
         def _fake_apply_impl(conn, **kwargs):
             self.assertIsNotNone(kwargs.get("deferred_emails"))
             kwargs["deferred_emails"].append(("r@example.com", "Subj", "Body"))
-            return 1, 1
+            return 1
 
         def _fake_send(*args, **kwargs):
             self.assertTrue(state["in_conn"])

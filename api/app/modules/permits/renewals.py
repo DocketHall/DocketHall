@@ -442,8 +442,8 @@ def run_recurring_renewals(
                     + (f"\n\n{pay_note}" if pay_note else ""),
                 ))
         for recipient, subject, body_txt in pending_emails:
-            send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", request=request, conn=conn)
-            emailed += 1
+            if send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", request=request, conn=conn):
+                emailed += 1
 
     return {
         "days_ahead": days_ahead,

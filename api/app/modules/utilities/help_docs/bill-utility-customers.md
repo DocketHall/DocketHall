@@ -38,6 +38,7 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 - Earlier unpaid bills for the account are marked **Rolled over to next statement**, so the amount is owed once, on the new bill.
 - The upload does not email anyone.
 - Mailing skips accounts marked paperless, accounts without a complete mailing address and statements already mailed.
+- The mail service reports where each letter is. A letter it cancels shows **canceled**. It was not sent, and DocketHall does not send it again, so print that statement and mail it yourself.
 
 To record a payment from this screen, select **Record Payment** beside the bill, fill in **Method** and **Check / Reference #**, then select **Confirm Payment**.
 

@@ -82,6 +82,11 @@ def resolve_event_recipients(conn: Conn, event_key: str) -> list[str]:
     return recipients
 
 
+def is_set_up(conn: Conn) -> bool:
+    """Whether outgoing email is on and complete. While it is not, nothing is queued."""
+    return mail_server.get_smtp_config(conn) is not None
+
+
 def _is_allowed_host(netloc: str) -> bool:
     """Validate host header against ALLOWED_HOSTS env var (fail-closed when unset)."""
     raw = env_settings.allowed_hosts.strip()

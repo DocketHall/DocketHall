@@ -190,11 +190,12 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, request: Request)
                 errors.append({"row": row_number, "reference_number": label, "error": str(problem)})
         _update_balances(conn, accounts, owed_before)
         to_email = [(bill, done) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
+        emailed = 0
         for bill, done in to_email:
             subject, body = _email_text(bill, done)
-            mail.send_direct_email([bill.payer_email], subject, body, link_path=pay_link(done.reference_number), request=request, conn=conn)
+            emailed += bool(mail.send_direct_email([bill.payer_email], subject, body, link_path=pay_link(done.reference_number), request=request, conn=conn))
     created = sum(done.is_new for _, done in saved)
     return {
         "created": created, "updated": len(saved) - created, "skipped": len(errors),
-        "emailed": len(to_email), "errors": errors,
+        "emailed": emailed, "errors": errors,
     }

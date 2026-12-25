@@ -66,8 +66,8 @@ def export_operational_report_csv(user: dict = Depends(require_permission("permi
     w.writerow(["Recurring Compliance", "Overdue", cp["overdue"]])
     w.writerow(["Recurring Compliance", "Due <= 30d", cp["due_soon"]])
     ce = rep["code_enforcement"]
-    w.writerow(["Code Enforcement", "Open Cases", ce["open"]])
-    w.writerow(["Code Enforcement", "Overdue Deadlines", ce["overdue"]])
+    w.writerow(["Code Enforcement", "Open Cases", "Unavailable" if ce["open"] is None else ce["open"]])
+    w.writerow(["Code Enforcement", "Overdue Deadlines", "Unavailable" if ce["overdue"] is None else ce["overdue"]])
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",

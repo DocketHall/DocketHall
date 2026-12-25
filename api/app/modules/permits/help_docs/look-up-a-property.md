@@ -40,6 +40,7 @@ Edit the parcel again. You can delete a parcel from **Parcel Directory** on the 
 
 - "Parcel ID is required": every saved parcel needs one.
 - A permit or case is missing from the profile: check that its parcel ID or address is spelled the same way.
+- The map says **Code cases unavailable**: the open cases could not be counted. It does not mean that there are none. Try again, or check the complaint list.
 - Parcels are missing from the map: add coordinates under **Parcel Directory** on the review queue.
 
 ## Related

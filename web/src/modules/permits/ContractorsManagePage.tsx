@@ -22,6 +22,8 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useContractors } from './contractors/useContractors.js';
 import ContractorForm from './contractors/ContractorForm.jsx';
 import ContractorDirectory from './contractors/ContractorDirectory.jsx';
+import { reminderSummary, type ReminderResult } from '../../core/sentCount.js';
+import MailOffNote from '../../core/MailOffNote.jsx';
 
 export default function ContractorsManagePage({ initialTab = '' }: { initialTab?: string }) {
   const keepRef = useKeepFocus();
@@ -49,8 +51,9 @@ export default function ContractorsManagePage({ initialTab = '' }: { initialTab?
             className="btn sm"
             onClick={async () => {
               try {
-                const res = await api<{ sent_count: number; skipped_count?: number }>('/api/permits/contractors/send-reminders', { method: 'POST' });
-                showToast(`Sent ${res.sent_count} reminder(s)${res.skipped_count ? ` (${res.skipped_count} missing email)` : ''}`, 'ok');
+                const res = await api<ReminderResult>('/api/permits/contractors/send-reminders', { method: 'POST' });
+                const done = reminderSummary(res);
+                showToast(done.message, done.type);
               } catch (err) {
                 showToast((err as Error).message, 'error'); // api() rejects with an Error
               }
@@ -60,6 +63,8 @@ export default function ContractorsManagePage({ initialTab = '' }: { initialTab?
           </button>
         </div>
       </div>
+
+      <MailOffNote>no renewal reminders can be sent.</MailOffNote>
 
       <div className="tabs" role="tablist" aria-label="Contractor management sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'directory'} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>

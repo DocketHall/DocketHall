@@ -24,6 +24,7 @@ import SummaryCards from './reports/SummaryCards.jsx';
 import InspectorFeeReport from './reports/InspectorFeeReport.jsx';
 import AssessorLog from './reports/AssessorLog.jsx';
 import InspectionSummary from './reports/InspectionSummary.jsx';
+import MailOffNote from '../../core/MailOffNote.jsx';
 
 export default function PermitsReportsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
   const keepRef = useKeepFocus();
@@ -64,8 +65,10 @@ export default function PermitsReportsPage({ onNavigate }: { onNavigate: (sectio
             className="btn sm"
             onClick={async () => {
               try {
-                const res = await api<{ sent?: boolean }>('/api/permits/reports/send-daily-digest', { method: 'POST' });
-                showToast(res.sent ? 'Daily compliance digest sent to staff recipients' : 'No overdue/expiring items to report', 'ok');
+                const res = await api<{ sent?: boolean; items?: number }>('/api/permits/reports/send-daily-digest', { method: 'POST' });
+                if (res.sent) showToast('Daily compliance digest sent to staff recipients', 'ok');
+                else if (res.items) showToast('The digest was not sent. Check that outgoing email is set up and that permit notices have recipients.', 'error');
+                else showToast('No overdue/expiring items to report', 'ok');
               } catch (err) {
                 showToast((err as Error).message, 'error'); // api() rejects with an Error
               }
@@ -78,6 +81,8 @@ export default function PermitsReportsPage({ onNavigate }: { onNavigate: (sectio
           </a>
         </div>
       </div>
+
+      <MailOffNote>the daily digest cannot be sent.</MailOffNote>
 
       <SummaryCards data={data} onNavigate={onNavigate} />
 

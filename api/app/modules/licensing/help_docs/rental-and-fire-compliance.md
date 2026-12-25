@@ -44,6 +44,7 @@ Select **Edit** to correct dates, status or certificate number, then **Save Prog
 - There is no **Cert** link: the property's latest inspection has not passed.
 - No reminder reached someone: check **Agent Email**. Owners without one are skipped.
 - "Compliance program reminders were recently sent.": wait a few minutes.
+- A message counts reminders as not sent, or the page says that outgoing email is not set up: [set up outgoing email](set-up-outgoing-email.md). Contact those agents yourself until then.
 
 ## Related
 

@@ -35,6 +35,7 @@ Staff with the "Manage All Bills, Payments, Late Fees & Utility Accounts" permis
 - The daily run adds the fee to each bill that is past its due date and grace period. A bill gets at most one late fee.
 - Contested, dismissed and waived bills are skipped. So are bills without a due date, and bills of a module that is turned off.
 - Payers with an email address on the bill are told about the fee. Reminders repeat every 30 days until the bill is paid.
+- While [outgoing email is not set up](set-up-outgoing-email.md), the page says so. Fees are still charged, but nobody is told. No reminder is recorded, so reminders start once email works.
 - You can still add late fees by hand.
 
 ## How to undo it

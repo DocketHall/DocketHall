@@ -285,13 +285,15 @@ def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
                 p_counts[pr["parcel_id"].lower()] = p_counts.get(pr["parcel_id"].lower(), 0) + 1
             if pr["property_address"]:
                 p_counts[pr["property_address"].lower()] = p_counts.get(pr["property_address"].lower(), 0) + 1
-        ce_counts: dict[str, int] = {}
+        ce_counts: dict[str, int] | None = {}  # None when they could not be counted
         cases = find_offer(CodeCases) if has_permission(user, "complaints.manage") else None
         if cases:
             try:
-                ce_counts = cases.open_by_address(conn)
+                with conn.transaction():
+                    ce_counts = cases.open_by_address(conn)
             except Exception:
                 logger.warning("Could not count open complaints by address", exc_info=True)
+                ce_counts = None
     out = []
     for r in rows:
         pid = r["parcel_id"] or ""
@@ -305,6 +307,6 @@ def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
             "latitude": r["latitude"],
             "longitude": r["longitude"],
             "active_permits": p_counts.get(pid.lower(), 0) or p_counts.get(addr.lower(), 0),
-            "open_code_cases": ce_counts.get(addr.lower(), 0),
+            "open_code_cases": None if ce_counts is None else ce_counts.get(addr.lower(), 0),
         })
     return out

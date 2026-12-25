@@ -138,6 +138,7 @@ POST /api/my-account/addresses/{address_id}/verification
 PUT /api/my-account/profile
 GET /api/my-account/summary
 POST /api/my-account/verify-email/request
+GET /api/notifications/mail-status
 GET /api/notifications/pending
 POST /api/notifications/resolve
 POST /api/notifications/resolve-all

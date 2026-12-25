@@ -71,7 +71,7 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
         const [cx, cy] = (mp.longitude != null && mp.latitude != null)
           ? proj(Number(mp.longitude), Number(mp.latitude))
           : [55 + (idx % 8) * 68, 48 + Math.floor(idx / 8) * 58];
-        const fill = mp.open_code_cases > 0 ? 'var(--cd-red-600)' : (mp.active_permits > 0 ? 'var(--cd-blue-700)' : 'var(--cd-green-700)');
+        const fill = (mp.open_code_cases ?? 0) > 0 ? 'var(--cd-red-600)' : mp.open_code_cases === null ? 'var(--cd-slate-600)' : (mp.active_permits > 0 ? 'var(--cd-blue-700)' : 'var(--cd-green-700)');
         const selectParcel = () => openParcel(mp.parcel_id || '', mp.address || '');
         return (
           <g
@@ -95,7 +95,7 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
             <text aria-hidden="true" x={cx} y={cy + 20} textAnchor="middle" fontSize="9" fill="var(--cd-slate-700)">
               {mp.parcel_id}
             </text>
-            <title>{`${mp.parcel_id} — ${mp.address} (Permits: ${mp.active_permits}, Code: ${mp.open_code_cases})`}</title>
+            <title>{`${mp.parcel_id} — ${mp.address} (Permits: ${mp.active_permits}, Code: ${mp.open_code_cases ?? 'unavailable'})`}</title>
           </g>
         );
       })}

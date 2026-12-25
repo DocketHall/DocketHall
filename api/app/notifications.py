@@ -61,6 +61,14 @@ def _require_user(request: Request) -> dict:
     return user
 
 
+@router.get("/mail-status")
+def mail_status(request: Request) -> dict[str, bool]:
+    """Whether outgoing email is set up, so that a screen can say beforehand that nothing will be sent."""
+    _require_user(request)
+    with pool.connection() as conn:
+        return {"configured": mail.is_set_up(conn)}
+
+
 def _payment_items(bell: Bell) -> list[dict]:
     """Payments that could not be credited, were disputed, or were refunded in Stripe."""
     if bell.is_resident or not table_exists(bell.cur, "unapplied_payments"):

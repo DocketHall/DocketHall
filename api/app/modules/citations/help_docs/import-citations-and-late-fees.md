@@ -43,6 +43,7 @@ To add late fees:
 - A row with a new or blank `reference_number` creates a citation. A row matching an existing number updates it, so include all its details. The amount changes only if the citation is unpaid.
 - Paid bills are left alone.
 - With **Email notices** checked, at most 200 emails are sent per file.
+- While outgoing email is not set up, the screen says so, and the counts of emails are zero.
 - A late fee is added once to each unpaid or partly paid citation past its due date. Contested, dismissed and waived citations are skipped. There is no grace period here.
 
 ## How to undo it

@@ -28,7 +28,7 @@ COLUMNS = "reference_number,bill_type,account_number,payer_name,payer_email,amou
 @pytest.fixture()
 def sent(monkeypatch):
     mails = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_a, **_k: mails.append(to))
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_a, **_k: mails.append(to) or 1)
     return mails
 
 
@@ -237,7 +237,7 @@ def test_a_failure_late_in_the_file_saves_none_of_it(admin_client, monkeypatch):
 
 def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
     mails = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **over: mails.append((to, subject, body, over)))
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **over: mails.append((to, subject, body, over)) or 1)
     make_bill(admin_client, reference_number="IMP-9")
     sql("UPDATE municipal_bills SET payment_status = 'paid' WHERE reference_number = 'IMP-9'")
     columns = COLUMNS.replace("amount_due,", "amount_due,description,")

@@ -34,7 +34,7 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
         {(BILL_STATUS_LABELS as Record<string, string>)[b.payment_status] || b.payment_status}</td>
       <td>
         {b.mail_status ? (
-          <span className={`badge ${b.mail_status === 'delivered' ? 'ok' : (b.mail_status === 'failed' || b.mail_status === 'returned' ? 'danger' : 'review')}`}>
+          <span className={`badge ${b.mail_status === 'delivered' ? 'ok' : (['failed', 'returned', 'canceled'].includes(b.mail_status) ? 'danger' : 'review')}`}>
             {b.mail_status}
           </span>
         ) : '—'}

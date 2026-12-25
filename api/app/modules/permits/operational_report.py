@@ -139,13 +139,16 @@ def _program_counts(conn: Conn, today: date) -> dict:
 
 
 def _code_enforcement_totals(conn: Conn, today: date, include: bool) -> dict:
-    code_enf = {"total": 0, "open": 0, "overdue": 0}
+    """Counts of code cases. Each is None, not zero, when they could not be counted."""
+    code_enf: dict[str, int | None] = {"total": 0, "open": 0, "overdue": 0}
     cases = find_offer(CodeCases) if include else None
     if cases:
         try:
-            code_enf = cases.totals(conn, today)._asdict()
+            with conn.transaction():
+                code_enf = cases.totals(conn, today)._asdict()
         except Exception:
-            logger.debug("Code enforcement summary skipped in operational report", exc_info=True)
+            logger.warning("Could not count code cases for the operational report", exc_info=True)
+            code_enf = {"total": None, "open": None, "overdue": None}
     return code_enf
 
 
@@ -182,18 +185,20 @@ def run_daily_compliance_digest(
         lines.append(f"• Contractor Licenses: {rep['contractors']['blocked']} non-compliant, {rep['contractors']['expiring_soon']} expiring <= 30 days")
     if is_feature_enabled("licensing", "compliance_programs") and (rep["compliance_programs"]["overdue"] or rep["compliance_programs"]["due_soon"]):
         lines.append(f"• Rental & Fire Compliance: {rep['compliance_programs']['overdue']} overdue, {rep['compliance_programs']['due_soon']} due <= 30 days")
-    if is_feature_enabled("complaints", "nov_enforcement") and rep["code_enforcement"]["overdue"]:
+    if is_feature_enabled("complaints", "nov_enforcement") and rep["code_enforcement"]["overdue"] is None:
+        lines.append("• Code Enforcement Deadlines: unavailable, so check the cases in DocketHall")
+    elif is_feature_enabled("complaints", "nov_enforcement") and rep["code_enforcement"]["overdue"]:
         lines.append(f"• Code Enforcement Deadlines: {rep['code_enforcement']['overdue']} overdue NOV/reinspection case(s)")
     if not lines:
         return {"sent": False, "items": 0}
-    send_notification_email(
+    queued = send_notification_email(
         "permits_updated",
         "[DocketHall] Daily Municipal Compliance & Deadline Digest",
         "Daily operational summary of items needing attention:\n\n" + "\n".join(lines),
         link_path="/app#permits-reports",
         request=request,
     )
-    return {"sent": True, "items": len(lines), "summary": lines}
+    return {"sent": queued > 0, "items": len(lines), "summary": lines}
 
 
 @router.post("/reports/send-daily-digest")

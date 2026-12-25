@@ -119,7 +119,8 @@ export interface ReportSummary {
   inspections: { scheduled: number; passed: number; failed: number; partial: number };
   contractors: { total: number; compliant: number; blocked: number; expiring_soon: number };
   compliance_programs: { total: number; ok: number; due_soon: number; overdue: number };
-  code_enforcement: { total: number; open: number; overdue: number };
+  /** Each is null when the cases could not be counted. */
+  code_enforcement: { total: number | null; open: number | null; overdue: number | null };
 }
 
 export type PermitReports = ReturnType<typeof usePermitReports>;

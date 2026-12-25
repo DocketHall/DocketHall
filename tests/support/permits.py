@@ -81,7 +81,7 @@ def catch_mail(monkeypatch):
         module = importlib.import_module(f"app.modules.permits.{name}")
         for sender in ("send_direct_email", "send_notification_email"):
             if hasattr(module, sender):
-                monkeypatch.setattr(module, sender, lambda to, subject, body, **_: sent.append((to, subject, body)))
+                monkeypatch.setattr(module, sender, lambda to, subject, body, **_: sent.append((to, subject, body)) or 1)
     return sent
 
 

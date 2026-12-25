@@ -24,6 +24,7 @@ import { api } from '../../core/api.js';
 import { centsToAmount } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
 import { useLoad } from '../../core/useLoad.js';
+import MailOffNote from '../../core/MailOffNote.jsx';
 
 const URL = '/api/payments/automation-settings';
 
@@ -152,6 +153,7 @@ export default function LateFeesPage() {
           </fieldset>
           <fieldset className="form-section">
             <legend>Emails</legend>
+            <MailOffNote>no payer is emailed about a late fee or reminded until it is.</MailOffNote>
             {check('send_emails', 'Email payers when a late fee is added, and remind them while a bill is unpaid')}
             {form.send_emails && number(
               'delinquency_notice_days', 'First Reminder (Days)', { min: 1, max: 180 },

@@ -24,6 +24,7 @@ import { useToast } from '../toast.jsx';
 import { BILL_TYPE_LABELS } from './constants.js';
 import type { Ledger } from './constants.js';
 import type { JsonAnswer } from '../types.js';
+import { mailIsSetUp } from '../mailStatus.js';
 
 /** CSV import and late fees. Held by the page so that results survive a change of tab. */
 export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills: () => unknown }) {
@@ -78,6 +79,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
         body: JSON.stringify({ bill_type: lateFeeType, flat_fee: lateFeeFlat, send_emails: lateFeeEmails, dry_run }),
       });
       const preview = await post(true);
+      const mailOff = lateFeeEmails && (await mailIsSetUp()) === false;
       const typeLabel = BILL_TYPE_LABELS[lateFeeType] || lateFeeType;
       if (!preview.applied) {
         showToast(`No overdue bills of type "${typeLabel}" need a late fee`, 'ok');
@@ -86,7 +88,8 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       const ok = await confirmAction({
         title: 'Apply late fees?',
         message: `Add late fees totaling $${centsToAmount(preview.fee_total_cents)} to ${preview.applied} overdue bill(s) of type "${typeLabel}"`
-          + `${lateFeeEmails ? ` and email ${preview.emails} payer(s)` : ''}?`,
+          + `${lateFeeEmails && !mailOff ? ` and email ${preview.emails} payer(s)` : ''}?`
+          + `${mailOff ? ' Outgoing email is not set up, so no payer will be emailed.' : ''}`,
         confirmLabel: 'Apply late fees',
         danger: true,
       });

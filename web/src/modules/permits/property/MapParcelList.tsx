@@ -33,7 +33,7 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }: {
         </div>
       ) : mapParcels.map((mp) => {
         const isSel = selectedMp && selectedMp.id === mp.id;
-        const dotColor = mp.open_code_cases > 0 ? 'var(--cd-red-600)' : (mp.active_permits > 0 ? 'var(--cd-blue-600)' : 'var(--cd-green-700)');
+        const dotColor = (mp.open_code_cases ?? 0) > 0 ? 'var(--cd-red-600)' : mp.open_code_cases === null ? 'var(--cd-slate-600)' : (mp.active_permits > 0 ? 'var(--cd-blue-600)' : 'var(--cd-green-700)');
         return (
           <button
             key={mp.id}
@@ -61,11 +61,12 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }: {
               {mp.zoning_district ? ` · ${mp.zoning_district}` : ''}
               {mp.owner_name ? ` · ${mp.owner_name}` : ''}
             </div>
-            {(mp.active_permits > 0 || mp.open_code_cases > 0) && (
+            {mp.open_code_cases === null && <div className="muted small-text">Code cases unavailable</div>}
+            {(mp.active_permits > 0 || (mp.open_code_cases ?? 0) > 0) && (
               <div className="muted small-text">
                 {mp.active_permits > 0 ? `${mp.active_permits} active permit(s)` : ''}
-                {mp.active_permits > 0 && mp.open_code_cases > 0 ? ' · ' : ''}
-                {mp.open_code_cases > 0 ? `${mp.open_code_cases} open code case(s)` : ''}
+                {mp.active_permits > 0 && (mp.open_code_cases ?? 0) > 0 ? ' · ' : ''}
+                {(mp.open_code_cases ?? 0) > 0 ? `${mp.open_code_cases} open code case(s)` : ''}
               </div>
             )}
           </button>

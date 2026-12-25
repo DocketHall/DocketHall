@@ -473,7 +473,8 @@ export interface MapParcel extends Pick<
   Parcel, 'id' | 'parcel_id' | 'address' | 'owner_name' | 'zoning_district' | 'latitude' | 'longitude'
 > {
   active_permits: number;
-  open_code_cases: number;
+  /** null when the cases could not be counted. */
+  open_code_cases: number | null;
 }
 
 /** A survey as GET /surveys/lookup names the latest one. */

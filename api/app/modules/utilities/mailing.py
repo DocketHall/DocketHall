@@ -348,7 +348,7 @@ MAX_MAIL_WEBHOOK_BYTES = 1024 * 1024  # 1 MiB
 
 
 class MailWebhookOut(PublicAnswer):
-    """``ignored`` answers an event with no job; ``updated`` and ``mail_status`` answer one with a job."""
+    """``ignored`` answers an event with no job, or one that says nothing about where the letter is."""
 
     ok: bool
     ignored: bool | None = None
@@ -461,25 +461,40 @@ def _mail_event(raw_body: bytes) -> tuple[str, str]:
     return job_id, ev_type
 
 
-def _mail_status(ev_type: str) -> str:
-    if "deliver" in ev_type:
-        return "delivered"
-    if "return" in ev_type:
-        return "returned"
-    if "transit" in ev_type or "processed_for_delivery" in ev_type:
-        return "in_transit"
-    if "fail" in ev_type or "reject" in ev_type:
-        return "failed"
-    return "mailed"
+# What an event says about the letter, by its name without "letter." and "certified.". These are Lob's event types
+# (https://github.com/lob/lob-openapi) and the plain words another service may send. Any other event says nothing
+# about where the letter is, so the statement keeps the status it has: that includes a proof being rendered, a view,
+# and everything about the return envelope, which is not the statement.
+_MAIL_STATUSES = {
+    "mailed": "mailed",
+    "in_transit": "in_transit",
+    "in_local_area": "in_transit",
+    "processed_for_delivery": "in_transit",
+    "re-routed": "in_transit",
+    "international_exit": "in_transit",
+    "pickup_available": "in_transit",
+    "delivered": "delivered",
+    "returned": "returned",
+    "returned_to_sender": "returned",
+    "failed": "failed",
+    "rejected": "failed",
+    "deleted": "canceled",
+    "canceled": "canceled",
+    "cancelled": "canceled",
+}
+
+
+def _mail_status(ev_type: str) -> str | None:
+    return _MAIL_STATUSES.get(ev_type.removeprefix("letter.").removeprefix("certified."))
 
 
 def _process_webhook(headers: Mapping[str, str], raw_body: bytes) -> dict:
     _require_verified_webhook(headers, raw_body)
     job_id, ev_type = _mail_event(raw_body)
-    if not job_id:
+    new_status = _mail_status(ev_type)
+    if not job_id or not new_status:
         return {"ok": True, "ignored": True}
 
-    new_status = _mail_status(ev_type)
     with pool.connection() as conn:
         updated = record_mail_progress(conn, job_id, new_status)
     return {"ok": True, "updated": updated, "mail_status": new_status}

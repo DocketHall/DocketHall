@@ -26,6 +26,8 @@ import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import type { UpcomingRenewals } from './types.js';
+import { mailIsSetUp } from '../../core/mailStatus.js';
+import MailOffNote from '../../core/MailOffNote.jsx';
 
 const NOTHING: Omit<UpcomingRenewals, 'days_ahead'> = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
 
@@ -67,8 +69,14 @@ export default function RenewalsPage() {
   const [generateError, setGenerateError] = useState<unknown>(null);
 
   async function handleGenerate() {
+    let emails = '';
+    if (sendEmails) {
+      emails = (await mailIsSetUp()) === false
+        ? '. Outgoing email is not set up, so no notice will be emailed'
+        : ' and email a notice for each one that has an address';
+    }
     if (!(await confirmAction({
-      message: `Create ${pendingCount} renewal bill(s)${sendEmails ? ' and email a notice for each one that has an address' : ''}?`,
+      message: `Create ${pendingCount} renewal bill(s)${emails}?`,
       confirmLabel: 'Generate Bills',
     }))) return;
     setGenerateError(null);
@@ -134,6 +142,7 @@ export default function RenewalsPage() {
       <div className="card">
         <h2 className="flush-top">Renewal Generation Settings</h2>
         <FormError error={generateError} />
+        <MailOffNote>renewal bills are made without any email notice.</MailOffNote>
         <div className="card-grid align-end">
           <div>
             <label htmlFor="renewalspage-lookahead-window" className="muted hint-label">Lookahead Window</label>
