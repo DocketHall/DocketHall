@@ -24,6 +24,7 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ...civic_time import city_today
+from ...dates import parse_optional_date
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -140,8 +141,8 @@ def import_parcels_csv(
 @router.get("/contractors/import-template.csv")
 def download_contractor_import_template(_: dict = Depends(require_permission("permits.manage"))):
     sample = (
-        "license_number,business_name,license_type,contact_name,email,phone,address,license_expires_at,status\n"
-        "BC-10421,North Star Builders,General Contractor,Sam Lee,bids@northstar.example,555-0100,100 Main St,2027-12-31,active\n"
+        "license_number,business_name,license_type,contact_name,email,phone,address,license_expires_at,insurance_expires_at,status\n"
+        "BC-10421,North Star Builders,General Contractor,Sam Lee,bids@northstar.example,555-0100,100 Main St,2027-12-31,2027-06-30,active\n"
     )
     return Response(
         content=sample,
@@ -184,6 +185,13 @@ def import_contractors_csv(
                     skipped += 1
                     errors.append(f"Row {idx}: invalid license_expires_at '{exp_raw}'")
                     continue
+            ins_raw = (r.get("insurance_expires_at") or "").strip()
+            try:
+                ins_exp = parse_optional_date(ins_raw)
+            except HTTPException:
+                skipped += 1
+                errors.append(f"Row {idx}: invalid insurance_expires_at '{ins_raw}', expected YYYY-MM-DD")
+                continue
             try:
                 clean_email = validate_optional_email(r.get("email", ""))
             except ValueError as exc:
@@ -198,6 +206,7 @@ def import_contractors_csv(
                 conn.execute(
                     "UPDATE contractor_licenses SET business_name = %s, license_type = %s, contact_name = %s, "
                     "email = %s, phone = %s, address = %s, license_expires_at = COALESCE(%s, license_expires_at), "
+                    "insurance_expires_at = COALESCE(%s, insurance_expires_at), "
                     "status = %s, updated_at = now() WHERE id = %s",
                     (
                         biz,
@@ -207,6 +216,7 @@ def import_contractors_csv(
                         r.get("phone", ""),
                         r.get("address", ""),
                         lic_exp,
+                        ins_exp,
                         st,
                         existing["id"],
                     ),
@@ -214,8 +224,9 @@ def import_contractors_csv(
             else:
                 conn.execute(
                     "INSERT INTO contractor_licenses "
-                    "(license_number, business_name, license_type, contact_name, email, phone, address, license_expires_at, status) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    "(license_number, business_name, license_type, contact_name, email, phone, address, "
+                    " license_expires_at, insurance_expires_at, status) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     (
                         lic,
                         biz,
@@ -225,6 +236,7 @@ def import_contractors_csv(
                         r.get("phone", ""),
                         r.get("address", ""),
                         lic_exp,
+                        ins_exp,
                         st,
                     ),
                 )

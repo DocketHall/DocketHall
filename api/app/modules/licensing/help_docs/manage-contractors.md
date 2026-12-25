@@ -18,6 +18,8 @@ You need two permissions: **Manage Contractors, Compliance Programs & Renewals**
 
 Have the license number, business name, expiration dates and certificate of insurance.
 
+To add many contractors at once, an administrator can send a spreadsheet (CSV file) to the contractor import. It has no screen. Its template has an `insurance_expires_at` column for the insurance expiry date, written as YYYY-MM-DD. It may be left blank, and a blank cell keeps the date already stored.
+
 ## Steps
 
 1. Open [**Contractors & Licenses**](/app/contractors).

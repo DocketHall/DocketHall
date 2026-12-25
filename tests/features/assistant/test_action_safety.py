@@ -421,6 +421,10 @@ def test_other_actions_run_through_the_normal_routes(run):
     lic = run("add_contractor_license", business_name="Bo Builders", license_number=f"L-{tag}")
     assert lic["ok"] and run("add_contractor_license", business_name="Bo", license_number=f"L-{tag}")["ok"] is False
     assert run("update_contractor_license", license_number=f"L-{tag}", status="suspended")["status"] == "suspended"
+    insured = run("add_contractor_license", business_name="Ins", license_number=f"I-{tag}", insurance_expires_at="2099-12-31")
+    assert _sql("SELECT insurance_expires_at::text FROM contractor_licenses WHERE id = %s", (insured["contractor_id"],)) == [("2099-12-31",)]
+    refused = run("add_contractor_license", business_name="Ins", license_number=f"J-{tag}", insurance_expires_at="next June")
+    assert refused["ok"] is False and "insurance_expires_at" in refused["error"]
     prog = run("create_compliance_program", program_type="Fire", property_address="1 Main")
     assert run("record_compliance_inspection", program_id=prog["program_id"], result="pass")["result"] == "passed"
     rec = run("create_public_record", title=f"Rec {tag}", category="Policy")

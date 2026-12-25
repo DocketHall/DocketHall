@@ -23,7 +23,7 @@ from . import handlers
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="add_contractor_license",
-        description="Add a contractor license record. It counts as non-compliant until insurance is recorded on Contractors & Licenses.",
+        description="Add a contractor license record. It counts as non-compliant until an insurance expiry date or a certificate is recorded.",
         action=rest_action("add_contractor_license", handlers.add_contractor_license_tool),
         permissions=("licensing.manage",),
         parameters={
@@ -34,12 +34,14 @@ TOOLS: list[AssistantTool] = [
                 "license_type": {"type": "STRING", "description": "e.g. 'General Contractor', 'Plumbing', 'Mechanical', 'Electrical'"},
                 "email": {"type": "STRING", "description": "Contact email"},
                 "phone": {"type": "STRING", "description": "Contact phone"},
+                "insurance_expires_at": {"type": "STRING", "description": "Liability insurance expiry YYYY-MM-DD, only if the user gave it"},
             },
             "required": ["business_name", "license_number"],
         },
         features=("contractors",),
         also_needs=("permits", "permits.manage"),
-        title=lambda a: f"Add contractor license '{a.get('business_name', '')}' ({a.get('license_number', '')})",
+        title=lambda a: f"Add contractor license '{a.get('business_name', '')}' ({a.get('license_number', '')})"
+        + (f", insured until {a['insurance_expires_at']}" if a.get("insurance_expires_at") else ""),
         defaults={"license_type": "General Contractor"},
     ),
     AssistantTool(
