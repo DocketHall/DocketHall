@@ -38,29 +38,59 @@ export const PROJECT_CATEGORIES = [
   },
 ];
 
-function scoreUse(use: PermitUse, typeName: string, q: string, words: string[]) {
-  const hay = `${typeName} ${use.name} ${use.description || ''}`.toLowerCase();
-  let score = 0;
-  for (const w of words) {
-    if (hay.includes(w)) score += w.length;
-  }
-  if (q.includes('fence') && /fence.*under 7|fence/i.test(use.name)) score += 10;
-  if (q.includes('shed') && /shed/i.test(use.name)) score += 10;
-  return score;
+// Words that say nothing about which permit it is. "new", "home" and "house" count only as part of a whole name.
+const IGNORED = new Set(('a an and are around at back be behind build building by can do for from front get have home house i in into is it its ' +
+  'like make me my need new next of on onto or our out permit property put replace side some that the their them this to up want we ' +
+  'with would yard add adding install installing replacing').split(' '));
+
+// Other words for what a permit is usually called.
+const SAME: Record<string, string> = {
+  roofing: 'roof', reroof: 'roof', reroofing: 'roof', shingle: 'roof', fencing: 'fence', decking: 'deck', house: 'home',
+  renovate: 'remodel', renovation: 'remodel', bathroom: 'remodel', kitchen: 'remodel', basement: 'remodel',
+  demolish: 'demolition', teardown: 'demolition', excavate: 'excavation', excavating: 'excavation', digging: 'excavation',
+  canoe: 'kayak', chickens: 'chicken',
+};
+
+/** The words of a text, lower-cased, without plurals, each under one spelling. */
+function wordsOf(text: string) {
+  return (text.toLowerCase().match(/[a-z0-9]+/g) || []).map((word) => {
+    const one = word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word;
+    return SAME[one] || one;
+  });
 }
 
-/** The use that best matches a typed description (already trimmed and lower-cased), or null. */
-export function findBestUse(q: string, catalog: Catalog) {
-  const words = q.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
-  let best: PermitUse | null = null;
-  let bestScore = 0;
-  for (const u of catalog.uses || []) {
-    const tName = (catalog.types || []).find((t) => t.id === u.permit_type_id)?.name || '';
-    const score = scoreUse(u, tName, q, words);
-    if (score > bestScore) {
-      bestScore = score;
-      best = u;
-    }
+const NAME_POINTS = 10;
+const TYPE_POINTS = 3;
+const DESCRIPTION_POINTS = 1;
+// A name or type has to match, or several words of the description.
+const ENOUGH = 3;
+// The whole name was typed, such as "new home".
+const WHOLE_NAME_POINTS = 20;
+
+function scoreUse(use: PermitUse, typeName: string, typed: string[]) {
+  // What is in brackets explains the name; it is not what the permit is called.
+  const name = wordsOf(use.name.replace(/\([^)]*\)/g, ' '));
+  const type = new Set(wordsOf(typeName));
+  const about = new Set(wordsOf(`${use.name} ${use.description || ''}`));
+  let score = ` ${typed.join(' ')} `.includes(` ${name.join(' ')} `) ? WHOLE_NAME_POINTS : 0;
+  for (const word of new Set(typed.filter((w) => !IGNORED.has(w)))) {
+    if (name.includes(word)) score += NAME_POINTS;
+    else if (type.has(word)) score += TYPE_POINTS;
+    else if (about.has(word)) score += DESCRIPTION_POINTS;
   }
-  return best;
+  // A name with a condition in brackets is for a narrower case.
+  return { score, narrow: use.name.includes('('), length: name.length };
+}
+
+/** The uses that fit a typed description, the best first; of two that fit as well, the more general one. */
+export function findUses(q: string, catalog: Catalog) {
+  const typed = wordsOf(q);
+  return (catalog.uses || [])
+    .map((use) => {
+      const typeName = (catalog.types || []).find((t) => t.id === use.permit_type_id)?.name || '';
+      return { use, ...scoreUse(use, typeName, typed) };
+    })
+    .filter((found) => found.score >= ENOUGH)
+    .sort((a, b) => b.score - a.score || Number(a.narrow) - Number(b.narrow) || a.length - b.length)
+    .map((found) => found.use);
 }

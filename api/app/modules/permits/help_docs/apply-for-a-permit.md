@@ -28,7 +28,7 @@ Have these ready:
 1. Go to the [permits page](/permits) on the city website.
 2. Find your kind of work and select **Apply Online**.
 3. Sign in, or create an account.
-4. Check the permit type and use. If you are not sure, describe your project and select **Find Right Permit**.
+4. Check the permit type and use. If you are not sure, describe your project and select **Find Right Permit**. It picks the closest match and may name others to check. If nothing fits, choose the type and use yourself.
 5. Fill in your details and the property address. Fields marked "required" must be filled in. The city needs an email or a phone number to reply to you; the email of your account is enough.
 6. Describe the work. The estimated cost is one amount, such as $15,000, not words. Some permits are priced from it, so they require it.
 7. If the city lists documents for this kind of work, each one shows **Required** or **Optional**. Select **Add File** beside it, and it changes from **Not added** to **✓ Added**. For anything not listed, choose the **Document category**, then add the files with **Select Files**.
