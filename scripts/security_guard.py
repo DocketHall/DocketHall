@@ -317,12 +317,12 @@ def check_vendor_urlopen(source: Source) -> list[str]:
     ]
 
 
-# 6b. Raw storage client outside storage.py
+# 6b. Raw storage client outside storage/
 def check_raw_storage_client(source: Source) -> list[str]:
-    if source.rel == "storage.py":
+    if source.rel.startswith("storage/"):
         return []
     return [
-        f"{source.rel}:{node.lineno}: get_raw_storage_client() outside storage.py; use get_storage_client() (TenantStorage)"
+        f"{source.rel}:{node.lineno}: get_raw_storage_client() outside storage/; use get_storage_client() (TenantStorage)"
         for node in _calls(source.tree)
         if _call_name(node) == "get_raw_storage_client"
     ]
@@ -631,7 +631,7 @@ def check_response_iteration(source: Source) -> list[str]:
     return findings
 
 
-# 20. Raw .put_object() calls outside storage.py, backup/, and explicit non-transactional allowlist
+# 20. Raw .put_object() calls outside storage/, backup/, and explicit non-transactional allowlist
 _PUT_OBJECT_ALLOWLIST = {
     ("modules/agendas/packets.py", "_get_or_render_packet_bytes"),
     ("modules/agendas/packets.py", "get_or_render_minutes_bytes"),
@@ -640,7 +640,7 @@ _PUT_OBJECT_ALLOWLIST = {
 
 
 def check_raw_put_object(source: Source) -> list[str]:
-    if source.rel == "storage.py" or source.rel.startswith("backup/"):
+    if source.rel.startswith(("storage/", "backup/")):
         return []
     return [
         f"{source.rel}:{sub.lineno}: raw .put_object() in {node.name}(); use staged_object() from app.storage"
