@@ -73,3 +73,19 @@ def test_the_shares_in_the_state_report_are_rounded_up_too(admin_client, permit)
     assert (row["city_fee"], row["city_fee_75"]) == (22.5, 16.88)
     assert (row["plan_check_fee"], row["plan_check_fee_75"]) == (22.5, 16.88)
     assert row["surcharge"] == 1.63  # 0.0005 of the valuation
+
+
+def test_nothing_is_calculated_without_a_valuation_or_an_area(admin_client, permit):
+    charged = calculate(admin_client, permit, square_feet=90, add_to_ledger=True)["fee_summary"]
+    url = f"/api/permits/{permit['id']}"
+    assert admin_client.post(f"{url}/fees/calculate", json={"valuation_dollars": 0, "square_feet": 0, "add_to_ledger": True}).status_code == 400
+    assert ok(admin_client.get(url))["fee_summary"] == charged
+
+
+def test_a_new_calculation_replaces_the_fees_of_that_permit_only(admin_client, applicant_client, permit):
+    neighbor = make_permit(admin_client, applicant_client, fee="")
+    for one in (permit, neighbor):
+        calculate(admin_client, one, square_feet=90, plan_review_pct=0, add_to_ledger=True)
+    again = calculate(admin_client, permit, square_feet=100, plan_review_pct=0, add_to_ledger=True)
+    assert again["fee_summary"]["fees_assessed_cents"] == 2500
+    assert [e["amount_cents"] for e in ok(admin_client.get(f"/api/permits/{neighbor['id']}"))["fee_entries"]] == [2250]

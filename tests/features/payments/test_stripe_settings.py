@@ -39,6 +39,11 @@ def test_external_payment_page_is_shown_to_the_public(admin_client, anon_client)
     assert ok(anon_client.get("/api/payments/config"))["external_payment_url"] == "https://pay.example/city"
 
 
+def test_spaces_pasted_around_the_payment_page_are_dropped(admin_client):
+    saved = ok(admin_client.put(URL, json={"external_payment_url": " https://pay.example/city "}))
+    assert saved["external_payment_url"] == "https://pay.example/city"
+
+
 def test_the_permit_payment_page_is_used_when_the_city_has_not_set_one(admin_client, anon_client):
     def shown():
         return ok(anon_client.get("/api/payments/config"))["external_payment_url"]

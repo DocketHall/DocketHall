@@ -72,3 +72,13 @@ def test_an_account_without_a_parcel_id_is_left_out_and_keeps_its_balance(admin_
     for left in missing:
         stored = account(left["id"])
         assert (stored["previous_balance"], stored["tax_certified_year"], certified(left)) == (70, None, None)
+
+
+def test_each_year_has_its_own_roll(admin_client):
+    before, now = (make_account(admin_client, parcel_id=f"PAR-{n}") for n in (1, 2))
+    for made, year in ((before, 2030), (now, 2031)):
+        sql("UPDATE utility_accounts SET previous_balance = 80 WHERE id = %s", made["id"])
+        assert ok(admin_client.post(f"{CERTIFY}?year={year}"))["certified_count"] == 1
+    for made, other, year in ((before, now, 2030), (now, before, 2031)):
+        exported = admin_client.get(f"/api/utilities/tax-certification.csv?year={year}").text
+        assert made["account_number"] in exported and other["account_number"] not in exported

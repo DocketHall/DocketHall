@@ -57,6 +57,7 @@ def _create_bill(client, **over) -> dict:
         ("Oakdale Properties LLC", "412 Oak Ave", "llc", False),
         ("Oakdale Properties LLC", "412 Oak Ave", "properties", False),
         ("Oakdale Properties LLC", "412 Oak Ave", "oakdale properties", True),
+        ("Doe Jane M", "412 Oak Ave", "m", False),
     ],
 )
 def test_account_lookup_proof(name, address, proof, accepted):
@@ -154,6 +155,12 @@ def test_a_bill_cannot_be_changed_to_nonsense(admin_client, change):
     bill = make_bill(admin_client)
     assert admin_client.patch(f"/api/payments/bills/{bill['id']}", json=change).status_code == 400
     assert sql("SELECT amount_due_cents, amount_paid_cents, due_date, dispute_status FROM municipal_bills WHERE id = %s", bill["id"]) == (10000, None, "", "")
+
+
+def test_deleting_a_bill_leaves_the_others(admin_client):
+    wrong, right = make_bill(admin_client), make_bill(admin_client)
+    ok(admin_client.delete(f"/api/payments/bills/{wrong['id']}"))
+    assert sql("SELECT array_agg(id) FROM municipal_bills") == ([right["id"]],)
 
 
 def test_the_account_balance_follows_a_deleted_bill(admin_client):
