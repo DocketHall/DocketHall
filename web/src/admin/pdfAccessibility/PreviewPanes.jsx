@@ -26,7 +26,7 @@ function ConvertedText({ pages }) {
       role="region"
       aria-label="Converted text"
       tabIndex={0}
-      className="panel adm-box adm-preview-text"
+      className="panel box-pad scroll-y keep-size"
     >
       <article className="accessible-pdf-doc">
         {(pages || []).map((pg) => (
@@ -34,7 +34,7 @@ function ConvertedText({ pages }) {
             <h3>Page {pg.page}</h3>
             {pg.paragraphs && pg.paragraphs.length > 0 ? (
               pg.paragraphs.map((para, idx) => (
-                <p key={idx} className="adm-preline">{para}</p>
+                <p key={idx} className="keep-lines">{para}</p>
               ))
             ) : (
               <p><em>No extractable text on this page.</em></p>

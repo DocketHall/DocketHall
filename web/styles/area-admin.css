@@ -16,63 +16,6 @@
  */
 
 /* Styles for the admin screens. */
-
-/* Headings */
-h2.adm-section-title { margin: 0 0 .5rem; font-size: 1.1rem; }
-h2.adm-section-title.adm-section-break { margin-top: 1.25rem; }
-
-/* Spacing around blocks. .adm-flush comes after the headings so it can take their margin away. */
-.adm-rule { margin: 1rem 0; border: 0; border-top: 1px solid var(--ui-line); }
-
-/* Text */
-.adm-mono { font-family: ui-monospace, monospace; }
-.adm-break { word-break: break-all; }
-.adm-preline { white-space: pre-line; }
-.adm-wrap { white-space: normal; }
 .adm-select-all { user-select: all; }
-.adm-alert-detail { display: block; margin-top: .25rem; }
-
-/* Boxes and callouts */
-.adm-box { padding: .75rem; border: 1px solid var(--ui-line); border-radius: 6px; }
-.adm-box-error { background: var(--ui-error-bg); border-color: var(--ui-error-text); color: var(--ui-error-text); font-size: .9rem; }
-.adm-box-success { background: var(--ui-success-bg); border-color: var(--ui-success-text); color: var(--ui-success-text); font-size: .9rem; }
-.adm-note { background: var(--ui-bg-muted); border: 0; border-left: 4px solid var(--ui-line-strong); font-size: .85rem; }
-.adm-note-warn { background: var(--ui-warn-bg); border-left-color: var(--ui-warn-text); }
-.banner.adm-banner-stack { flex-direction: column; align-items: flex-start; gap: .25rem; margin-bottom: 1rem; border-color: var(--ui-warn-text); }
-.adm-token { margin-right: .25rem; padding: 0 .25rem; background: var(--ui-bg); border: 1px solid var(--ui-warn-line); border-radius: 6px; }
-.adm-log { max-height: 240px; margin-top: .5rem; padding: .5rem; background: var(--ui-bg-dark); color: var(--ui-text-inverse); border-radius: 6px; font-size: .75rem; }
-.adm-preview-text { max-height: 55vh; overflow-y: auto; line-height: 1.5; }
-
-/* Layout */
-.adm-stack { display: grid; gap: .5rem; align-content: start; min-width: 0; }
-.adm-stack-start { justify-items: start; }
-.adm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
-.adm-grid-compact { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
-.adm-grid-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
-.adm-grid-end { align-items: end; }
-.adm-field-pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: .75rem; }
-.adm-preset { display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; }
-.adm-search { display: flex; flex: 1 1 260px; gap: .5rem; min-width: 0; max-width: 100%; }
-.adm-grow { flex: 1 1 200px; min-width: 0; }
-
-/* Checkbox and radio rows */
-.adm-choice { display: flex; align-items: flex-start; gap: .5rem; cursor: pointer; }
-.adm-choice-box { flex-shrink: 0; margin: .25rem 0 0; }
-.adm-group-title { float: left; width: 100%; margin-bottom: .5rem; padding: 0; font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ui-text-muted); }
-.adm-clear { clear: both; }
-
-/* Controls. The element names outrank the full-width rules for selects inside cards on phones. */
-select.adm-compact { padding: .25rem .5rem; font-size: .8rem; }
-input.adm-fill, select.adm-fill, textarea.adm-fill { width: 100%; min-width: 0; }
+.adm-image-preview { max-width: min(100%, 280px); max-height: 90px; object-fit: contain; }
 input.adm-swatch { flex-shrink: 0; width: 42px; height: 34px; padding: .25rem; cursor: pointer; }
-
-/* Table cells and rows */
-.adm-subrow { padding: .75rem 1rem; background: var(--ui-bg-muted); }
-.adm-cell-note { max-width: 180px; white-space: normal; }
-.adm-grant { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-
-/* Images */
-.adm-image-preview { max-width: min(100%, 280px); max-height: 90px; border: 1px solid var(--ui-line-strong); border-radius: 6px; }
-.adm-logo-preview { max-width: min(100%, 220px); max-height: 72px; padding: .25rem; background: var(--ui-bg); }
-.adm-cover { object-fit: cover; }
-.adm-qr { padding: .5rem; background: var(--ui-bg); }

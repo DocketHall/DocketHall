@@ -89,74 +89,10 @@ header.global-header {
 }
 
 /* ------------------------------------------- 9-Dots Civic App Launcher */
-.civic-launcher-wrap,
-.account-menu-wrap {
+.civic-launcher-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
-}
-.civic-launcher-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 120;
-  width: min(360px, calc(100vw - 1.5rem));
-  max-height: min(520px, calc(100vh - 5rem));
-  overflow-y: auto;
-  background: #ffffff;
-  color: #0f172a;
-  border: 1px solid var(--cd-border);
-  border-radius: 16px;
-  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
-  padding: .9rem;
-}
-.civic-launcher-section-label {
-  font-size: .72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .05em;
-  color: #475569;
-  margin: .35rem .25rem .45rem;
-}
-.civic-launcher-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .35rem;
-}
-.civic-launcher-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: .4rem;
-  padding: .65rem .35rem;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #0f172a;
-  text-decoration: none;
-  text-align: center;
-  font-size: .78rem;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  min-height: 76px;
-  width: 100%;
-  transition: background-color .12s ease, border-color .12s ease;
-}
-.civic-launcher-tile:hover {
-  background: #f1f5f9;
-  border-color: var(--cd-border-interactive);
-}
-.civic-launcher-tile[aria-current="page"] {
-  background: var(--cd-tint);
-  border-color: var(--cd-primary);
-  color: var(--cd-primary);
-}
-.civic-launcher-divider {
-  border: 0;
-  border-top: 1px solid #e2e8f0;
-  margin: .65rem 0;
 }
 
 /* ------------------------------------------- Account Avatar Menu */
@@ -191,41 +127,6 @@ header.global-header {
   justify-content: center;
   flex-shrink: 0;
 }
-.account-menu-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 120;
-  width: min(290px, calc(100vw - 1.5rem));
-  background: #ffffff;
-  color: #0f172a;
-  border: 1px solid var(--cd-border);
-  border-radius: 16px;
-  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
-  padding: .85rem;
-}
-.account-menu-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  padding: .55rem .65rem;
-  border-radius: 8px;
-  border: 0;
-  background: transparent;
-  color: #1f2933;
-  font-size: .88rem;
-  font-weight: 500;
-  text-decoration: none;
-  text-align: left;
-  cursor: pointer;
-}
-.account-menu-item:hover {
-  background: #f1f5f9;
-  color: var(--cd-primary);
-}
-.account-menu-item.danger { color: #b91c1c; }
-.account-menu-item.danger:hover { background: #fef2f2; color: #991b1b; }
 
 /* ------------------------------------------- Category Chips & Merchandising */
 .category-chip-bar {

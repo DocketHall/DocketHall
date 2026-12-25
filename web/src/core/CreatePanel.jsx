@@ -47,7 +47,7 @@ export default function CreatePanel({ label, editing = false, savedCount = 0, ch
   }, [shown]);
 
   return (
-    <div className="create-panel">
+    <div className="gap-below">
       {!editing && (
         <button
           type="button"
@@ -59,7 +59,7 @@ export default function CreatePanel({ label, editing = false, savedCount = 0, ch
           {shown ? 'Close Form' : label}
         </button>
       )}
-      <div id={panelId} ref={panelRef} hidden={!shown}>{children}</div>
+      <div id={panelId} ref={panelRef} className="gap-above" hidden={!shown}>{children}</div>
     </div>
   );
 }

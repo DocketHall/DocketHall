@@ -26,7 +26,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
       data-no-unsaved // the page declares its unsaved rules
       noValidate // so a blank or out-of-range number is explained in the form
       onSubmit={(e) => { e.preventDefault(); onSave(); }}
-      className="surface adm-box"
+      className="surface box-pad"
     >
       <FormError error={error} />
       <div className="between wraps-row">
@@ -44,8 +44,8 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           Enabled
         </label>
       </div>
-      <div className="adm-grid adm-grid-end">
-        <div>
+      <div className="row">
+        <div className="field field-md">
           <label htmlFor={`sla-target-${r.rule_key}`} className="muted hint-label">Target (Calendar Days)</label>
           <input id={`sla-target-${r.rule_key}`} name="target_days"
             type="number"
@@ -55,7 +55,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
             onChange={(e) => onChange({ target_days: e.target.value })}
           />
         </div>
-        <div>
+        <div className="field field-md">
           <label htmlFor={`sla-warn-${r.rule_key}`} className="muted hint-label">Warning Window (Days Before)</label>
           <input id={`sla-warn-${r.rule_key}`} name="warning_days"
             type="number"
@@ -65,7 +65,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
             onChange={(e) => onChange({ warning_days: e.target.value })}
           />
         </div>
-        <div>
+        <div className="field field-md">
           <label htmlFor={`sla-email-${r.rule_key}`} className="muted hint-label">Manager Escalation Email(s)</label>
           <input id={`sla-email-${r.rule_key}`} name="escalation_email"
             type="text"
@@ -74,7 +74,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
             onChange={(e) => onChange({ escalation_email: e.target.value })}
           />
         </div>
-        <div className="between">
+        <div className="between field-md">
           <label className="check-option">
             <input
               type="checkbox"

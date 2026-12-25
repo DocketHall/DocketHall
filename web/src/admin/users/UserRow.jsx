@@ -91,7 +91,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
               value={u.role}
               label={`User type for ${u.username}`}
               action="Change"
-              className="adm-compact"
+              className="text-xs"
               onApply={(role) => changeRole(u, role)}
             >
               <option value="council_member">Council Member</option>

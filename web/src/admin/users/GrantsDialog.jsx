@@ -110,7 +110,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
 
 function GrantsLegend({ roleLabel, roleCount, extraCount, removedCount }) {
   return (
-    <div className="grants-legend">
+    <div className="cluster-center gap-below">
       <span className="badge neutral">Role ({roleLabel}): {roleCount}</span>
       <span className="badge info">Extra added: {extraCount}</span>
       {removedCount > 0 && <span className="badge danger">Will remove: {removedCount}</span>}
@@ -121,19 +121,19 @@ function GrantsLegend({ roleLabel, roleCount, extraCount, removedCount }) {
 function GrantsPermissions({ groupedPerms, rolePerms, originalPerms, roleLabel, grantsDraft, toggleDraftPerm }) {
   const id = useId();
   return (
-    <div className="grants-grid">
+    <div className="card-grid">
       {groupedPerms.map(grp => {
         const activeCount = grp.items.filter(p => rolePerms.has(p.key) || grantsDraft.includes(p.key)).length;
         return (
-          <fieldset key={grp.id} className="grants-group">
-            <legend className="grants-group-title">{grp.title}</legend>
+          <fieldset key={grp.id} className="surface box-pad shrinkable flush">
+            <legend className="kicker">{grp.title}</legend>
             {activeCount > 0 && (
-              <span className="grants-group-count">
+              <span className="hint-label muted gap-below-sm">
                 <span aria-hidden="true">{activeCount}/{grp.items.length}</span>
                 <span className="sr-only">{activeCount} of {grp.items.length} given</span>
               </span>
             )}
-            <div className="grants-list">
+            <div className="stack-sm">
               {grp.items.map(p => {
                 const included = rolePerms.has(p.key);
                 const isExtra = !included && grantsDraft.includes(p.key);
@@ -141,11 +141,12 @@ function GrantsPermissions({ groupedPerms, rolePerms, originalPerms, roleLabel, 
                 const isRemoved = !checked && originalPerms.has(p.key);
                 const state = included ? 'role' : isExtra ? 'extra' : isRemoved ? 'removed' : '';
                 const badge = { role: 'Role', extra: 'Extra', removed: 'Removed' }[state];
+                const tone = { role: 'surface', extra: 'box-info', removed: 'box-error' }[state] || '';
                 const meaning = { role: `Included in ${roleLabel}`, extra: 'Added beyond the role', removed: 'Will be removed on save' }[state];
                 const stateId = `${id}-${p.key}`;
                 return (
-                  <div key={p.key} className={`grant-row ${state}`}>
-                    <label className="grant-label" title={meaning}>
+                  <div key={p.key} className={`between gap-sm box-pad-sm ${tone}`}>
+                    <label className="check-option align-top grow" title={meaning}>
                       <input
                         type="checkbox"
                         checked={checked}
@@ -156,7 +157,7 @@ function GrantsPermissions({ groupedPerms, rolePerms, originalPerms, roleLabel, 
                       <span>{p.label}</span>
                     </label>
                     {badge && (
-                      <span id={stateId} className="badge">{badge}<span className="sr-only">: {meaning}</span></span>
+                      <span id={stateId} className={`badge ${{ role: 'neutral', extra: 'info', removed: 'danger' }[state]}`}>{badge}<span className="sr-only">: {meaning}</span></span>
                     )}
                   </div>
                 );

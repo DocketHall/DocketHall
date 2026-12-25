@@ -76,6 +76,15 @@ jobs:
           cache-dependency-path: api/requirements*.txt
       - name: Install API & dev test dependencies
         run: pip install --require-hashes -r api/requirements-dev.txt
+      # Making or dropping a test city takes up to 2,800 locks in one transaction. The default leaves room for 6,400 on the
+      # whole server, and four test processes share it. The setting needs a restart.
+      - name: Give PostgreSQL room for the locks of several test cities at once
+        env:
+          SERVER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$SERVER" psql -U civicdesk -d civicdesk_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
+          docker restart "$SERVER"
+          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U civicdesk -d civicdesk_test; do sleep 1; done'
       - name: Run this job's share of the backend tests
         env:
           CIVICDESK_TEST_PG: "1"

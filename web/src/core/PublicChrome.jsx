@@ -47,7 +47,7 @@ export function UrgentAlertBanner({ branding }) {
       }}
     >
       <div
-        className="cluster-between cor-alert-inner"
+        className="cluster-between"
       >
         <div>
           {branding.alert_title?.trim() && (
@@ -77,11 +77,11 @@ export function PoweredByDocketHall() {
       href="https://www.dockethall.com"
       target="_blank"
       rel="noreferrer"
-      className="cor-powered"
+      className="icon-label text-link"
     >
       <DocketHallLogo size={20} />
       <span>
-        Powered by <strong className="cor-powered-name">DocketHall</strong>
+        Powered by <strong>DocketHall</strong>
       </span>
       <span aria-hidden="true" className="text-accent strong">&rarr;</span>
       <span className="sr-only"> (opens in new tab)</span>
@@ -218,7 +218,6 @@ export function DocketHallLogo({ size = 24 }) {
       width={size}
       height={size}
       aria-hidden="true"
-      className="cor-logo"
     />
   );
 }
@@ -267,7 +266,7 @@ export function PublicHeader({
       <div className="brand icon-row">
         <a
           href={brandHref}
-          className="cor-brand-link"
+          className="icon-row"
           title="Go to main page"
           onClick={onBrandClick}
         >
@@ -412,14 +411,14 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
         {hint && <p id="header-omnibox-hint" role="alert" className="gap-above flush-bottom">{hint}</p>}
         {searchError && <p role="alert" className="gap-above flush-bottom">{searchError}</p>}
         {Array.isArray(results) && (
-          <div className="stack-sm cor-search-results">
+          <div className="stack-sm scroll-y gap-above">
             {results.length === 0 ? (
-              <p className="muted cor-flush">No results found for “{searched}”.</p>
+              <p className="muted flush">No results found for “{searched}”.</p>
             ) : results.slice(0, 8).map((item, idx) => (
               <button
                 key={`${item.module_id}-${item.id || idx}`}
                 type="button"
-                className="account-menu-item cor-search-result"
+                className="item panel"
                 onClick={() => {
                   onClose?.();
                   if (onSelectResult) onSelectResult(item);
@@ -442,7 +441,7 @@ export function DemoBanner({ demoMode }) {
   return (
     <div
       role="status"
-      className="cor-demo-banner"
+      className="box-warn box-pad-sm"
     >
       <strong>Public Demo</strong> — resets every 2 hours. Do not enter real personal information.{' '}
       <span>·</span>{' '}
@@ -451,7 +450,7 @@ export function DemoBanner({ demoMode }) {
         href="https://www.dockethall.com/"
         target="_blank"
         rel="noreferrer"
-        className="cor-demo-link"
+        className="text-link strong"
       >
         Managed hosting &amp; pricing at www.dockethall.com <span aria-hidden="true">&rarr;</span>
         <span className="sr-only"> (opens in new tab)</span>

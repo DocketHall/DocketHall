@@ -185,9 +185,9 @@ export default function ActionItemsPage({ me, onNavigate }) {
               placeholder="Search action items…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="cor-search-input"
+              className="field-lg"
             />
-            <div className="actions cor-tight-actions">
+            <div className="actions">
               {[
                 { id: 'all', label: 'All Severities' },
                 { id: 'urgent', label: `Urgent (${urgentCount})` },
@@ -206,7 +206,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           </div>
 
           {categories.length > 1 && (
-            <div className="actions cor-tight-actions">
+            <div className="actions">
               <button
                 type="button"
                 className={`category-chip${categoryFilter === 'all' ? ' active' : ''}`} aria-pressed={categoryFilter === 'all'}
@@ -290,7 +290,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 )}
               </div>
 
-              <h2 className="plain-heading cor-task-title">{readableDates(it.title)}</h2>
+              <h2 className="plain-heading item-title">{readableDates(it.title)}</h2>
               {it.detail && (
                 <div className="muted gap-between">
                   {readableDates(it.detail)}

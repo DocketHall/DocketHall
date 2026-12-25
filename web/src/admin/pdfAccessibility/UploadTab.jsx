@@ -28,7 +28,7 @@ function UploadCheck({ uploadCheck }) {
       {uploadCheck && !uploadCheck.compliant && (
         <div
           role="status"
-          className="adm-box adm-note adm-note-warn"
+          className="box-warn box-pad small-text"
         >
           <strong>Upload-time check: {uploadCheck.summary}.</strong>{' '}
           {uploadCheck.is_tagged === false && 'This PDF is untagged. '}
@@ -38,7 +38,7 @@ function UploadCheck({ uploadCheck }) {
       {uploadCheck && uploadCheck.compliant && (
         <div
           role="status"
-          className="adm-box adm-note"
+          className="surface box-pad small-text"
         >
           <strong>Automatic checks found no problems.</strong> They cannot tell whether the file is accessible: a person must review it.
         </div>
@@ -50,8 +50,8 @@ function UploadCheck({ uploadCheck }) {
 function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang, uploadOcr, setUploadOcr }) {
   return (
     <>
-      <div className="adm-field-pair">
-        <div>
+      <div className="row">
+        <div className="field field-main">
           <label htmlFor="pdf-a11y-title" className="muted hint-label">Document Title (optional)</label>
           <input
             id="pdf-a11y-title"
@@ -61,7 +61,7 @@ function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang,
             placeholder="Defaults to filename or existing PDF title"
           />
         </div>
-        <div>
+        <div className="field field-sm">
           <label htmlFor="pdfaccessibilitypage-language" className="muted hint-label">Language (optional)</label>
           <input id="pdfaccessibilitypage-language"
             type="text"
@@ -94,7 +94,7 @@ export default function UploadTab(props) {
         <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title' }} />
         <div>
           <label htmlFor="pdf-a11y-file" className="muted hint-label">PDF File<RequiredMark /></label>
-          <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} className="adm-fill" />
+          <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} className="w-full" />
         </div>
 
         <div role="status" className="muted small-text">{uploadChecking ? 'Running automatic checks…' : ''}</div>

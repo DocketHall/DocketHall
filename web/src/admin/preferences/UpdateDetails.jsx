@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function UpdateDetails({ info }) {
   return (
-    <div className="adm-stack small-text">
+    <div className="stack-md small-text">
       <div className="cluster-section">
         <div><strong>Running Commit:</strong> <code>{info.current_commit}</code></div>
         <div><strong>Latest on GitHub:</strong> <code>{info.latest_commit}</code></div>
@@ -37,7 +37,7 @@ export default function UpdateDetails({ info }) {
       )}
 
       {info.upgrade_status && info.upgrade_status.state && info.upgrade_status.state !== 'idle' && (
-        <div className="surface adm-box small-text">
+        <div className="surface box-pad small-text">
           <strong>Upgrade Status:</strong> {info.upgrade_status.state}
           {info.upgrade_status.message ? ` — ${info.upgrade_status.message}` : ''}
         </div>
@@ -46,7 +46,7 @@ export default function UpdateDetails({ info }) {
       {info.upgrade_log && (
         <details>
           <summary className="text-link small-text">View Upgrade Log</summary>
-          <pre tabIndex={0} aria-label="Upgrade log" className="adm-log scroll-x">
+          <pre tabIndex={0} aria-label="Upgrade log" className="surface box-pad-sm text-xs scroll-y scroll-x">
             {info.upgrade_log}
           </pre>
         </details>

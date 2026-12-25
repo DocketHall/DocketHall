@@ -191,7 +191,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
   return (
         <form className="card stack" onSubmit={handleLogOral}>
           <h2 className="flush">Log Oral, Anonymous, or Written Complaint</h2>
-          <div className="cmp-field-grid">
+          <div className="field-row">
             <label>
               <div className="muted small-text">Intake Channel</div>
               <select

@@ -27,11 +27,11 @@ export default function BackupAlerts({ policy, offsiteError, policyError, loadPo
       {activeOffsiteError && (
         <div
           role="alert"
-          className="adm-box adm-box-error gap-below"
+          className="box-error box-pad small-text text-error gap-below"
         >
           <strong>Offsite Backup Failed:</strong> {activeOffsiteError}
           {policy.last_offsite_error_at && !offsiteError && (
-            <span className="adm-alert-detail small-text">
+            <span className="hint-label gap-above-sm">
               Recorded at {formatDate(policy.last_offsite_error_at)}
             </span>
           )}

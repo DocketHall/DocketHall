@@ -24,7 +24,7 @@ import EmailServerFields from './EmailServerFields.jsx';
 function EmailSummary({ emailCfg }) {
   return (
     <div
-      className="surface adm-box gap-below adm-stack small-text"
+      className="surface box-pad gap-below stack-md small-text"
     >
       <div><strong>SMTP Server:</strong> <code>{emailCfg.smtp_host}:{emailCfg.smtp_port}</code></div>
       {emailCfg.smtp_username && <div><strong>SMTP Username:</strong> <code>{emailCfg.smtp_username}</code></div>}

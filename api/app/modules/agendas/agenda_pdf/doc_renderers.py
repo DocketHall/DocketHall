@@ -29,6 +29,7 @@ from PIL import Image as PILImage
 
 from ....pdf.check_worker import slide_parts
 from ....pdf.typesetting import typeset
+from ..office_files import MAX_PART_BYTES, check_unpacked_size
 from .office_html import Budget, docx_html, pptx_slide_html
 
 logger = logging.getLogger(__name__)
@@ -36,9 +37,6 @@ logger = logging.getLogger(__name__)
 PILImage.MAX_IMAGE_PIXELS = 25_000_000
 _MAX_IMAGE_DIM = (2000, 2000)
 
-_MAX_XML_MEMBER_BYTES = 10 * 1024 * 1024
-_MAX_ZIP_TOTAL_BYTES = 25 * 1024 * 1024
-_MAX_ZIP_MEMBERS = 500
 _MAX_PPTX_SLIDES = 150
 _MAX_SPREADSHEET_SHEETS = 10
 _MAX_TABLE_ROWS = 1000
@@ -57,40 +55,13 @@ _COLS_PER_TABLE = 8
 
 def _read_zip_xml(zf: zipfile.ZipFile, name: str) -> bytes:
     info = zf.getinfo(name)
-    if info.file_size > _MAX_XML_MEMBER_BYTES:
+    if info.file_size > MAX_PART_BYTES:
         raise ValueError(f"XML member {name} exceeds maximum allowed size")
     with zf.open(info, "r") as fh:
-        raw = fh.read(_MAX_XML_MEMBER_BYTES + 1)
-    if len(raw) > _MAX_XML_MEMBER_BYTES:
+        raw = fh.read(MAX_PART_BYTES + 1)
+    if len(raw) > MAX_PART_BYTES:
         raise ValueError(f"XML member {name} exceeds maximum allowed size")
     return raw
-
-
-def _validate_zip_archive_budget(
-    data: bytes,
-    max_member_bytes: int = _MAX_XML_MEMBER_BYTES,
-    max_total_bytes: int = _MAX_ZIP_TOTAL_BYTES,
-    max_members: int = _MAX_ZIP_MEMBERS,
-) -> None:
-    """Verify actual decompressed member and total sizes before handing a ZIP/XLSX to openpyxl."""
-    with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        infos = zf.infolist()
-        if len(infos) > max_members:
-            raise ValueError("Archive contains too many entries")
-        total = 0
-        for info in infos:
-            if info.is_dir():
-                continue
-            if info.file_size > max_member_bytes:
-                raise ValueError(f"Archive member {info.filename} exceeds maximum allowed size")
-            remaining = min(max_member_bytes, max_total_bytes - total)
-            if remaining < 0:
-                raise ValueError("Archive decompressed size exceeds maximum allowed budget")
-            with zf.open(info, "r") as fh:
-                chunk = fh.read(remaining + 1)
-            if len(chunk) > max_member_bytes or total + len(chunk) > max_total_bytes:
-                raise ValueError(f"Archive member {info.filename} exceeds decompressed size budget")
-            total += len(chunk)
 
 
 def _office_budget() -> Budget:
@@ -151,7 +122,7 @@ def render_docx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     """Convert a .docx keeping headings, lists, tables with header rows and image alt text."""
     top = int(heading_tag[1]) if heading_tag in ("h2", "h3", "h4") else 2
     try:
-        _validate_zip_archive_budget(data)
+        check_unpacked_size(data)
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             return docx_html(zf, _read_zip_xml, _image_bytes_to_png_b64, top_level=top, budget=_office_budget())
     except Exception:
@@ -404,7 +375,7 @@ def render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     tag = heading_tag if heading_tag in ("h2", "h3", "h4") else "h2"
     parts: list[str] = []
     try:
-        _validate_zip_archive_budget(data)
+        check_unpacked_size(data)
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             graphics = sum(1 for n in zf.namelist() if n.startswith(("xl/media/", "xl/charts/chart")))
         if graphics:
@@ -470,7 +441,7 @@ def render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     tag = heading_tag if heading_tag in ("h2", "h3", "h4") else "h2"
     parts: list[str] = []
     try:
-        _validate_zip_archive_budget(data)
+        check_unpacked_size(data)
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             names = set(zf.namelist())
             slides = slide_parts(names, lambda n: ET.fromstring(_read_zip_xml(zf, n)) if n in names else None)

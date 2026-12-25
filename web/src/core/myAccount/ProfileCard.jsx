@@ -33,7 +33,7 @@ export default function ProfileCard({ account, actions }) {
   });
   return (
     <div className="card">
-      <h2 className="cor-flush-top">Profile</h2>
+      <h2 className="flush-top">Profile</h2>
       <form onSubmit={handleSaveProfile} className="form-stack">
         <div className="field-row">
           <Field label="First Name">

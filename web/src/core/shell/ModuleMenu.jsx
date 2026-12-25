@@ -26,7 +26,7 @@ function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features 
   return (
     <NavLink section={it.section} active={isItemActive} navigate={navigate}>
       {<ServiceIcon id={it.icon || it.section} size={13} />}
-      <span className="cor-nav-label">{it.label}</span>
+      <span className="wrap-anywhere">{it.label}</span>
       {badges[it.badge] > 0 && isFeatureOn(features, mod.id, it.badge) && (
         <> <span className="badge draft">{badges[it.badge]}</span></>
       )}
@@ -68,7 +68,7 @@ export default function ModuleMenu(props) {
         title={it.label}
       >
         <ServiceIcon id={it.icon || mod.id} size={15} />
-        <span className="cor-nav-label">
+        <span className="wrap-anywhere">
           {effectiveNavView === 'member' ? it.label : mod.name}
         </span>
       </NavLink>

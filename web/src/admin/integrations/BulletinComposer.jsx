@@ -63,11 +63,11 @@ export function BulletinComposer({ topics, showToast }) {
   };
 
   return (
-    <details className="subtle-box mb-lg">
-      <summary className="font-semibold text-sm">
+    <details className="surface box-pad gap-below">
+      <summary className="disclosure">
         Send Email Bulletin / Newsletter to Subscribers
       </summary>
-      <form onSubmit={handleSend} className="grid-gap-sm mt-md">
+      <form onSubmit={handleSend} className="list-grid gap-above">
         <FormError error={error} fields={{ topic: 'bul-topic', subject: 'bul-subj', body: 'bul-body', link_path: 'bul-link' }} />
         <div className="row">
           <div className="field field-md">

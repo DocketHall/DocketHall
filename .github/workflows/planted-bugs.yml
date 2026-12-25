@@ -1,0 +1,71 @@
+name: Planted bugs
+
+# Not a check that a pull request must pass: it changes a copy of the app and reports which changes no test noticed.
+# See "Planted bugs" in tests/README.md. Budget: four jobs of at most 45 minutes each, once a week.
+on:
+  schedule:
+    - cron: "17 7 * * 0"
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Which week's bugs to plant, as a number (blank: this week's)"
+        default: ""
+      minutes:
+        description: "Start no more bugs after this many minutes"
+        default: "30"
+  pull_request:  # a short run, to show that a change to the tool itself works
+    paths: [scripts/plant_bugs.py, .github/workflows/planted-bugs.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plant:
+    name: plant (${{ matrix.area }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        area: [money, sign-in, who sees what, deletion]
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+        env:
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: api/requirements*.txt
+      - name: Install API & dev test dependencies
+        run: pip install --require-hashes -r api/requirements-dev.txt
+      - name: Plant this week's bugs, and list in the job summary those that no test noticed
+        env:
+          CIVICDESK_TEST_PG: "1"
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+          AREA: ${{ matrix.area }}
+          WEEK: ${{ inputs.week }}
+          MINUTES: ${{ inputs.minutes || (github.event_name == 'pull_request' && '12' || '30') }}
+        run: python scripts/plant_bugs.py --area "$AREA" ${WEEK:+--week "$WEEK"} --minutes "$MINUTES" --processes 4

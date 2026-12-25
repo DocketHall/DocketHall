@@ -42,7 +42,7 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
       {untagged && (
         <div
           role="status"
-          className="adm-box adm-note adm-note-warn gap-below"
+          className="box-warn box-pad small-text gap-below"
         >
           <strong>Document is still untagged.</strong> Metadata and OCR updates alone do not add PDF structure tags (<code>/MarkInfo</code> / <code>/StructTreeRoot</code>). Screen readers will not get headings, lists, or table structure — use <strong>Convert to a Web Page</strong>, then correct the result.
         </div>

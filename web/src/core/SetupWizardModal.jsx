@@ -187,7 +187,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 1 && (
           <div className="stack">
-            <p className="muted cor-flush">
+            <p className="muted flush">
               Enable only the modules your municipality uses (Agendas, Permits, Code Enforcement, Records, Calendar, Utilities, Forms, Codification).
             </p>
             <div className="actions">
@@ -201,7 +201,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 2 && (
           <div className="stack">
-            <p className="muted cor-flush">
+            <p className="muted flush">
               SMTP Email Status:{' '}
               <span className={`badge ${emailStatus === 'configured' ? 'active' : 'draft'}`}>
                 {EMAIL_STATUS_LABELS[emailStatus]}
@@ -218,7 +218,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 3 && (
           <div className="stack">
-            <p className="muted cor-flush">
+            <p className="muted flush">
               Publish standard Accessibility Statement (WCAG 2.1 AA), Privacy Policy, and Portal Terms of Use pages in one click.
             </p>
             <div className="actions">
@@ -232,7 +232,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 4 && (
           <div className="stack">
-            <p className="muted cor-flush">
+            <p className="muted flush">
               Invite staff &amp; council members, or import existing parcels, contractors, and historical permits via CSV.
             </p>
             <div className="actions">

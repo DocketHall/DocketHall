@@ -22,10 +22,10 @@ export default function LogoField({ images }) {
   const { hasLogo, logoVer, logoLoadErr, setLogoLoadErr, uploadLogoFile, handleRemoveLogo } = images;
   const [dragOver, setDragOver] = useState(false);
   return (
-  <div className="settings-section-row">
-    <div className="settings-section-meta">
+  <div className="stack-md ruled gap-below">
+    <div>
       <h2 className="block-title">City Logo</h2>
-      <p>Prints on the public portal header, Agenda packets, and Permit PDFs.</p>
+      <p className="muted small-text flush">Prints on the public portal header, Agenda packets, and Permit PDFs.</p>
     </div>
     <div className="field">
       <label htmlFor="pref-logo-file">City Logo (prints on first page &amp; page header)</label>
@@ -36,7 +36,7 @@ export default function LogoField({ images }) {
           alt="City Logo"
           src={`/api/branding/logo?t=${logoVer}`}
           onError={() => setLogoLoadErr(true)}
-          className="adm-image-preview adm-logo-preview"
+          className="panel adm-image-preview"
         />
       )}
       <LiveStatus className="muted small-text">

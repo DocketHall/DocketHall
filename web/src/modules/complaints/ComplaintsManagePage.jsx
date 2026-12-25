@@ -118,7 +118,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
 
           <QueueFilters q={q} setQ={setQ} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
 
-          <div className={`complaints-split-layout${selected ? '' : ' single'}`}>
+          <div className={`split-detail-layout${selected ? '' : ' single'}`}>
             <QueueList queue={queue} pg={pg} selected={selected} openCase={(c) => { if (c.id !== selected?.id) guardNavigation(() => openCase(c)); }} />
 
             {selected && editForm && (

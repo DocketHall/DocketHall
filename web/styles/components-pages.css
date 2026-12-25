@@ -75,20 +75,16 @@
   gap: .25rem 1rem; flex-wrap: wrap; margin-bottom: .75rem;
 }
 .page-topline .page-breadcrumb { margin: 0; padding-top: .3rem; }
-.quick-start { font-size: .84rem; max-width: 100%; }
-.quick-start-bar { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; }
-.quick-start.open { flex-basis: 100%; background: #f8fafc; border: 1px solid #bfdbfe; border-radius: 10px; padding: .6rem .9rem .85rem; }
-.quick-start.open .quick-start-bar { justify-content: space-between; }
-.quick-start-body { margin-top: .5rem; font-size: .9rem; }
+
 .modal-backdrop.top { z-index: 1100; }
 @media (max-width: 820px) {
   .page-topline .page-breadcrumb { padding-top: 0; }
-  .quick-start-bar { justify-content: flex-start; }
+
 }
 @media (max-width: 480px) {
   /* The sign-in dialog offers "Create an account" too. */
   header.global-header .header-register { display: none; }
-  .quick-start-bar { flex-wrap: nowrap; }
+
   /* No room for the name beside the staff buttons; the logo stands in, and screen readers still get the name. */
   header.workspace-header .brand img:not([hidden]) ~ #brand-city-title {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -112,9 +108,7 @@
 .page-header-text { min-width: 0; }
 .page-header h1 { margin: 0; }
 .page-header .muted { margin-top: .25rem; font-size: .9rem; }
-.create-panel { margin-bottom: 1rem; }
-.create-panel > div { margin-top: .75rem; }
-.empty-state-desc:last-child { margin-bottom: 0; }
+
 .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
 .modal-header .btn { flex-shrink: 0; }
 .page-narrow { max-width: 960px; }
@@ -137,8 +131,6 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
 }
 
 /* Staff / member view switch. A class, not an inline shadow, so the focus ring still shows. */
-.view-tab[aria-selected="true"] { box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
-.view-tab:focus-visible { box-shadow: 0 0 0 4px #0f172a; }
 
 /* Public calendar month: a table on wide screens, a list of days on narrow ones. */
 .cal-grid { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 4px; }
@@ -162,26 +154,6 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
 }
 
 /* Module Grants: each permission shows whether the role, an extra grant, or a removal applies. */
-.grants-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .65rem; }
-.grants-legend .badge { font-size: .8rem; font-weight: 500; }
-.grants-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: .75rem; }
-.grants-group { position: relative; min-width: 0; margin: 0; border: 1px solid var(--cd-slate-200); border-radius: 6px; padding: .65rem .8rem; background: var(--cd-slate-50); }
-.grants-group-title { float: left; width: 100%; margin-bottom: .45rem; padding: 0 2.5rem 0 0; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--cd-slate-600); }
-.grants-group-count { position: absolute; top: .65rem; right: .8rem; font-size: .72rem; font-weight: 600; color: var(--cd-slate-600); }
-.grants-list { clear: both; display: flex; flex-direction: column; gap: .3rem; }
-.grant-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .4rem; padding: .25rem .4rem; border: 1px solid transparent; border-radius: 5px; line-height: 1.35; }
-.grant-row .grant-label { display: flex; align-items: flex-start; gap: .45rem; flex: 1; min-width: 0; font-size: .86rem; line-height: 1.35; cursor: pointer; }
-.grant-row .grant-label input { width: auto; margin: .18rem 0 0; flex-shrink: 0; }
-.grant-row .badge { font-size: .68rem; padding: .1rem .4rem; flex-shrink: 0; }
-.grant-row.role { background: var(--cd-slate-100); border-color: var(--cd-slate-200); }
-.grant-row.role .grant-label { color: var(--cd-slate-700); cursor: default; }
-.grant-row.role .badge { background: var(--cd-slate-200); color: var(--cd-slate-700); }
-.grant-row.extra { background: var(--cd-blue-50); border-color: var(--cd-blue-200); }
-.grant-row.extra .grant-label { color: var(--cd-blue-900); }
-.grant-row.extra .badge { background: var(--cd-blue-100); color: var(--cd-blue-800); }
-.grant-row.removed { background: var(--cd-red-50); border-color: var(--cd-red-200); }
-.grant-row.removed .grant-label { color: var(--cd-red-800); text-decoration: line-through; }
-.grant-row.removed .badge { background: var(--cd-red-100); color: var(--cd-red-800); }
 
 /* Reserving a facility or joining a program. */
 .availability { display: grid; gap: .5rem; }
@@ -198,4 +170,4 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
 /* The saved addresses under My Account. */
 .address-list { display: grid; gap: .75rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 .address-list > li { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid #e2e8f0; overflow-wrap: anywhere; }
-.address-list-actions { display: flex; gap: .5rem; }
+

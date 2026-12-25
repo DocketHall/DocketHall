@@ -163,7 +163,7 @@ export default function RequestAccessibleVersionButton({
       {receipt && !open && <span className="field-hint">{receipt}</span>}
       {open && (
         <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={closeModal}>
-          <div className="modal-card sm cor-request-card">
+          <div className="modal-card sm">
             <div className="modal-header">
               <h2 id={titleId}>Request an Accessible Version</h2>
               <button type="button" className="btn sm" aria-label="Close dialog" onClick={closeModal}><span aria-hidden="true">✕</span></button>

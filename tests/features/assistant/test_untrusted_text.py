@@ -71,11 +71,11 @@ class _FakeConn_2:
 
 class UntrustedTextTests(unittest.TestCase):
     def test_docx_xml_size_cap_and_defusedxml(self):
-        from app.modules.agendas.agenda_pdf.doc_renderers import _MAX_XML_MEMBER_BYTES, _read_zip_xml
+        from app.modules.agendas.agenda_pdf.doc_renderers import MAX_PART_BYTES, _read_zip_xml
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("word/document.xml", b"a" * (_MAX_XML_MEMBER_BYTES + 1))
+            zf.writestr("word/document.xml", b"a" * (MAX_PART_BYTES + 1))
         buf.seek(0)
         with zipfile.ZipFile(buf, "r") as zf:
             with self.assertRaises(ValueError):

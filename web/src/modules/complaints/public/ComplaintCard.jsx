@@ -21,19 +21,7 @@ import { ComplaintStatusBadge } from '../constants.jsx';
 
 export default function ComplaintCard({ c, isSel, onOpen }) {
   return (
-    <article
-      style={{
-        border: isSel ? '2px solid var(--cd-primary)' : '1px solid var(--cd-border)',
-        borderRadius: 12,
-        padding: '.95rem 1.05rem',
-        background: isSel ? 'var(--cd-blue-50)' : 'var(--cd-white)',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        gap: '.5rem',
-        minWidth: 0,
-      }}
-    >
+    <article className={`${isSel ? 'box-info' : 'panel'} box-pad stack-md justify-between shrinkable`}>
       <div>
         <div className="cluster-between gap-below-sm">
           <button
@@ -55,7 +43,7 @@ export default function ComplaintCard({ c, isSel, onOpen }) {
           {c.ordinance_section && <span>· {c.ordinance_section}</span>}
         </div>
       </div>
-      <div className="cmp-section cmp-card-body wrap-anywhere">
+      <div className="divided small-text wrap-anywhere">
         {c.final_resolution
           ? `${c.final_resolution.slice(0, 90)}${c.final_resolution.length > 90 ? '…' : ''}`
           : <span className="muted">Pending resolution</span>}

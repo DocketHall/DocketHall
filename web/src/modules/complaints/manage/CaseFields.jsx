@@ -20,7 +20,7 @@ import { ASSISTING_AGENCIES, COMPLAINT_STATUSES, ENFORCEMENT_STAGES } from '../c
 /** The short fields of a case. */
 export default function CaseFields({ editForm, setEditForm, codeSections, codeSectionsFailed }) {
   return (
-    <div className="cmp-field-grid">
+    <div className="field-row">
       <label>
         <div className="muted small-text">Status</div>
         <select

@@ -46,6 +46,10 @@ def backlog_item(admin):
     return f"/api/agendas/backlog/{max(i['id'] for i in made) if isinstance(made, list) else made['id']}/documents"
 
 
+def council_proposal(admin):
+    return f"/api/agendas/council/submissions/{ok(admin.post('/api/agendas/council/submissions', json={'title': 'Park plan'}), 201)['id']}/documents"
+
+
 @pytest.fixture(params=[agenda_item, backlog_item])
 def url(request, admin_client):
     return request.param(admin_client)
@@ -95,9 +99,31 @@ def test_a_presentation_with_a_broken_slide_is_refused(admin_client, url):
     assert refused.status_code == 400 and "damaged" in refused.json()["detail"]
 
 
-def test_a_large_file_is_not_called_damaged(admin_client):
-    large = office.deck([office.slide("Goals")], extra={"ppt/media/film.mp4": bytes(26 * 1024 * 1024)})
-    ok(send(admin_client, agenda_item(admin_client), "plan.pptx", large), 201)
+MB = 1024 * 1024
+TOO_LARGE = {
+    "one part": {"ppt/media/film.mp4": bytes(10 * MB + 1)},
+    "all parts together": {f"ppt/media/{n}.png": bytes(9 * MB) for n in range(3)},
+    "the number of parts": {f"ppt/media/{n}.png": b"" for n in range(500)},
+}
+
+
+@pytest.mark.parametrize("extra", TOO_LARGE)
+@pytest.mark.parametrize("place", [agenda_item, backlog_item, council_proposal])
+def test_a_file_too_large_for_the_packet_is_refused_with_the_limit(admin_client, place, extra):
+    large = office.deck([office.slide("Goals")], extra=TOO_LARGE[extra])
+    refused = send(admin_client, place(admin_client), "plan.pptx", large, override_reason="Needed tonight")
+    assert refused.status_code == 400
+    for told in ("too large to show in the packet", "25 MB in all", "10 MB for one", "500 parts", "save it as a PDF"):
+        assert told in refused.json()["detail"]
+
+
+def test_a_large_file_that_fits_is_shown_in_the_packet(admin_client):
+    url = agenda_item(admin_client)
+    large = office.deck([office.slide("Goals")], extra={f"ppt/media/{n}.png": bytes(10 * MB) for n in range(2)})
+    ok(send(admin_client, url, "plan.pptx", large), 201)
+    packet = admin_client.get(f"{url.split('/items/')[0]}/packet.pdf")
+    text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(packet.content)).pages)
+    assert "Slide 1: Goals" in text and "Unable to read" not in text
 
 
 def test_the_packet_shows_slides_in_the_order_of_the_presentation(admin_client):

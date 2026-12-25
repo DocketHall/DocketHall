@@ -35,3 +35,28 @@ Tests run in random order. The seed is printed first; repeat an order with `-p r
 - Test what the app does: send a request or call the function, then check the result. Do not check that some text appears in the source.
 - The database and stored files return to their just-installed state before every test, so create what you need and do not clean up.
 - Put a permission or security test beside the feature it protects.
+
+## Planted bugs
+
+Coverage shows that a line ran, not that a test would notice if it were wrong. So once a week
+[`planted-bugs.yml`](../.github/workflows/planted-bugs.yml) makes small mistakes in a copy of the app, one at a time: `<` becomes `<=`,
+a refusal is skipped, a condition leaves a query. It runs the tests that use that line, and lists the mistakes that got past them.
+It covers money, sign-in, who may see what, and automatic deletion. The areas are at the top of
+[`plant_bugs.py`](../scripts/plant_bugs.py), which works the mistakes out from the code. Each week takes a quarter
+of them, with the files taking turns. What time does not allow is counted in the summary, and comes earlier in a later round.
+
+To try one file while you work on it (a Python file under `api/app`), with the quickest tests that cover it:
+
+```bash
+./scripts/test-docker.sh plant-bugs --file api/app/payments/late_fees.py --minutes 10
+./scripts/test-docker.sh plant-bugs --file api/app/payments/late_fees.py --list      # only show the bugs
+```
+
+`--tests tests/features/payments/test_late_fees.py` uses those tests instead of the whole area's, which starts much sooner.
+
+The result is in the summary of each job. It never fails the build:
+
+- **No test noticed**: add a test that fails with that change. Some changes make no difference that anyone could see; leave those.
+- **No test of this area runs the line**: start there.
+- **Not counted**: the app or a query broke outright, which says nothing about the tests.
+- **Noticed**: a test failed, or never finished. A test that fails now and then on its own can put a bug here by mistake.

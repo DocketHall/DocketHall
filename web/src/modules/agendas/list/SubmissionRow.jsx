@@ -162,8 +162,17 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                   busy={busy}
                   data-focus-group="submission-decline"
                   onClick={() => runSubmission(async () => {
-                    if (!(await askConfirm({ title: `Decline the attachment "${d.filename}"?`, confirmLabel: 'Decline', danger: true }))) return;
-                    await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, { method: 'POST' });
+                    const reason = await askConfirm({
+                      title: `Decline the attachment "${d.filename}"?`,
+                      promptLabel: 'Reason (optional, sent to the person who proposed it)',
+                      confirmLabel: 'Decline',
+                      danger: true,
+                    });
+                    if (reason === null) return;
+                    await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, {
+                      method: 'POST',
+                      body: JSON.stringify({ review_note: reason.trim() }),
+                    });
                     showToast(`Declined "${d.filename}"`, 'ok');
                     await onReloadSubs();
                   })}

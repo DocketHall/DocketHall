@@ -22,8 +22,8 @@ export default function ArchivePasswordFields({ policy, setPolicy }) {
   const saved = !!policy.has_archive_password;
   const on = !!policy.encrypt_archives;
   return (
-    <div className="grid-gap-sm">
-      <label className="inline-flex items-center gap-sm font-semibold">
+    <div className="list-grid">
+      <label className="check-option strong">
         <input
           type="checkbox"
           checked={on}
@@ -32,7 +32,7 @@ export default function ArchivePasswordFields({ policy, setPolicy }) {
         />
         Encrypt Offsite Backups
       </label>
-      <p id="bk-encrypt-help" className={`text-sm mt-0 mb-0${on ? ' muted' : ''}`}>
+      <p id="bk-encrypt-help" className={`small-text flush${on ? ' muted' : ''}`}>
         {on
           ? 'Keep the archive password somewhere other than this server. Nobody can open the backups without it, and it cannot be recovered. A new password applies to later backups only.'
           : 'Not encrypted: anyone who can read the bucket can read the backups, including names, addresses and confidential records.'}

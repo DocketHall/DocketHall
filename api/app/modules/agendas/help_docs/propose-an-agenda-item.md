@@ -35,7 +35,7 @@ Have a title, and any background and files.
 - Staff are told, and you get a confirmation email if your account has an address and the city has email set up.
 - Staff accept it onto an agenda or decline it. You are emailed either way. They may pick a different meeting from the one you asked for.
 - If they decline it, their reason, when they give one, is in the email and under **My Submissions**.
-- You can still add files after staff accept it. Staff approve or decline each one, and you are emailed.
+- You can still add files after staff accept it. Staff approve or decline each one, and you are emailed. If they give a reason for declining a file, it is in the email and beside the file.
 - Submitting does not guarantee a place on an agenda.
 
 ## How to undo it
@@ -48,6 +48,7 @@ While it is waiting, use **Edit** to change it or **Delete**, in its ⋯ menu, t
 - "Only pending submissions can be edited": it has been decided.
 - "The item was saved, but these attachments were not uploaded": save again to retry, or remove those files.
 
+- "This file is too large to show in the packet": unpacked, an Office file can hold up to 25 MB, 10 MB for one picture or other part, and 500 parts. Compress its pictures, remove video and sound, split it, or add a PDF.
 - "It did not pass the accessibility checks": correct the file in the program that made it and add it again, or send it to the clerk.
 - **Item removed**: staff took the agenda item off after they accepted it. It cannot take more files. Ask the clerk, or submit a new proposal.
 

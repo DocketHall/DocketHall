@@ -601,10 +601,8 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
 class GeneratedPdfsTests(unittest.TestCase):
     def test_zip_budget_and_weasyprint_url_fetcher_guards(self):
         from app.pdf.typesetting import restricted_weasyprint_url_fetcher
-        from app.modules.agendas.agenda_pdf.doc_renderers import (
-            _read_zip_xml,
-            _validate_zip_archive_budget,
-        )
+        from app.modules.agendas.agenda_pdf.doc_renderers import _read_zip_xml
+        from app.modules.agendas.office_files import check_unpacked_size
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -612,13 +610,13 @@ class GeneratedPdfsTests(unittest.TestCase):
         raw_zip = buf.getvalue()
 
         with self.assertRaises(ValueError):
-            _validate_zip_archive_budget(raw_zip, max_member_bytes=1024, max_total_bytes=4096)
+            check_unpacked_size(raw_zip, max_part_bytes=1024, max_total_bytes=4096)
         with self.assertRaises(ValueError):
-            _validate_zip_archive_budget(raw_zip, max_member_bytes=4096, max_total_bytes=1024)
-        _validate_zip_archive_budget(raw_zip, max_member_bytes=4096, max_total_bytes=4096)
+            check_unpacked_size(raw_zip, max_part_bytes=4096, max_total_bytes=1024)
+        check_unpacked_size(raw_zip, max_part_bytes=4096, max_total_bytes=4096)
 
         with zipfile.ZipFile(io.BytesIO(raw_zip), "r") as zf:
-            with mock.patch("app.modules.agendas.agenda_pdf.doc_renderers._MAX_XML_MEMBER_BYTES", 1024):
+            with mock.patch("app.modules.agendas.agenda_pdf.doc_renderers.MAX_PART_BYTES", 1024):
                 with self.assertRaises(ValueError):
                     _read_zip_xml(zf, "xl/sheet1.xml")
 

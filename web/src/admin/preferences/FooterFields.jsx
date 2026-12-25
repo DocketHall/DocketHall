@@ -21,7 +21,7 @@ import React from 'react';
 export default function FooterFields({ form, setField }) {
   return (
     <>
-      <h2 className="adm-section-title adm-section-break">Public Portal Footer</h2>
+      <h2 className="panel-title divided">Public Portal Footer</h2>
       <p className="muted gap-below flush-top">
         Shown at the bottom of the Public Portal, Permits Portal, and City Code pages.
       </p>

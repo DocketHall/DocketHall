@@ -29,7 +29,7 @@ export default function IntegrationsHeader({ user, isManagedLocked }) {
       </div>
       {isManagedLocked && (
         <div
-          className="surface adm-box gap-below muted"
+          className="surface box-pad gap-below muted"
         >
           Email (SMTP), Google Cloud, and AI Assistant credentials, Print &amp; Mail, and webhooks are managed by your hosting provider. You can manage Subscribers &amp; Bulletins, Stripe payments, and Microsoft 365 SSO here.
         </div>

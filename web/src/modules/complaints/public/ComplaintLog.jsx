@@ -46,10 +46,10 @@ function ComplaintLookup({ log, onItemChange }) {
     <>
       <form
         onSubmit={lookUp}
-        className="cmp-track-form"
+        className="cluster-center ruled gap-below"
       >
         <label htmlFor="pub-track-num" className="small-strong flush-top flush-bottom">Track complaint by number</label>
-        <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" className="cmp-track-input" />
+        <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" className="narrow" />
         <button type="submit" className="btn sm">Look Up</button>
       </form>
       {trackErr && <div id="pub-track-err" className="error-msg gap-below" role="alert">{trackErr}</div>}
@@ -61,9 +61,9 @@ function LogFilters({ log }) {
   const { q, setQ, statusFilter, setStatusFilter } = log;
 
   return (
-    <div className="cmp-filters">
-      <input aria-label="Search complaints" className="cmp-search" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <select aria-label="Filter complaints by status" className="cmp-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+    <div className="cluster gap-below">
+      <input aria-label="Search complaints" className="field-lg" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <select aria-label="Filter complaints by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
         <option value="">All Statuses</option>
         {COMPLAINT_STATUSES.filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </select>

@@ -33,7 +33,7 @@ export default function ReadinessCard({ readiness, readinessErr }) {
       ) : (
         <div className="stack-md">
           {(readiness.checks || []).map((chk) => (
-            <div key={chk.id} className="between adm-box gap-sm box-pad-sm">
+            <div key={chk.id} className="between panel gap-sm box-pad-sm">
               <div className="icon-row">
                 <span className={`badge ${chk.done ? 'active' : 'draft'}`}>{chk.done ? 'Done' : 'Pending'}</span>
                 <strong>{chk.label}</strong>

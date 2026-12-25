@@ -201,24 +201,24 @@ export default function AssetsManageTab() {
   return (
     <div className="stack-lg">
       {summary && (
-        <div className="cmp-stats">
-          <div className="card boxed-pad flush-top flush-bottom">
+        <div className="cluster">
+          <div className="panel box-pad field-sm">
             <div className="muted small-text">Total Assets</div>
             <div className="stat-value">{summary.total}</div>
           </div>
-          <div className="card boxed-pad flush-top flush-bottom">
+          <div className="panel box-pad field-sm">
             <div className="muted small-text">Operational</div>
             <div className="stat-value text-success">{summary.operational}</div>
           </div>
-          <div className="card boxed-pad flush-top flush-bottom">
+          <div className="panel box-pad field-sm">
             <div className="muted small-text">Needs Attention</div>
-            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.needs_attention ? 'var(--cd-amber-700)' : 'inherit' }}>
+            <div className={`stat-value${summary.needs_attention ? ' text-warn' : ''}`}>
               {summary.needs_attention}
             </div>
           </div>
-          <div className="card boxed-pad flush-top flush-bottom">
+          <div className="panel box-pad field-sm">
             <div className="muted small-text">PM Due / Overdue</div>
-            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.pm_due ? 'var(--cd-red-800)' : 'inherit' }}>
+            <div className={`stat-value${summary.pm_due ? ' text-error' : ''}`}>
               {summary.pm_due}
             </div>
           </div>
@@ -242,7 +242,7 @@ export default function AssetsManageTab() {
         <div className="card">
           <h2 ref={formHeadingRef} tabIndex={-1} className="flush-top">{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
           <form onSubmit={saveAsset} className="stack">
-            <div className="cmp-field-grid">
+            <div className="field-row">
               <div>
                 <label htmlFor="assetsmanagetab-asset-tag-auto-if-blank" className="muted hint-label">Asset Tag (auto if blank)</label>
                 <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, asset_tag: value })); }} placeholder="e.g. HYD-014" />

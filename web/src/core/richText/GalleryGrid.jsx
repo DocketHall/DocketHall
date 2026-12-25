@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function GalleryGrid({ photos, query, onPick }) {
   return (
-  <div className="cor-gallery">
+  <div className="card-grid gap-below">
     {photos
       .filter((p) => {
         const q = query.trim().toLowerCase();
@@ -34,7 +34,7 @@ export default function GalleryGrid({ photos, query, onPick }) {
         <button
           key={p.id}
           type="button"
-          className="item-card cor-gallery-item"
+          className="item panel"
           onClick={() => onPick(p)}
         >
           <img
