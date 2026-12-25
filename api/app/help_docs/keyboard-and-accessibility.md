@@ -15,7 +15,8 @@ You can use DocketHall with a keyboard. It has no special shortcuts to memorize.
 | --- | --- | --- |
 | Any page | Tab and Shift+Tab | Move forward and back |
 | Start of a page | Enter on the skip link | Jump to the main content |
-| Dialogs, menus and panels | Esc | Close and return to where you were |
+| Dialogs, menus and pop-up panels | Esc | Close and return to where you were |
+| A form that opens on the page | Enter or Space on **Close Form** | Close the form |
 | Tabs | Left, Right, Home, End | Change tab |
 | Action menus | Up, Down, Home, End | Move through choices |
 | Editable values | Enter or Space | Start editing |
@@ -28,7 +29,7 @@ You can use DocketHall with a keyboard. It has no special shortcuts to memorize.
 
 - Pages reflow at narrow widths and at high zoom.
 - Reduced-motion and high-contrast settings on your device are respected.
-- A warning appears before you are signed out. Select **Stay Signed In** to continue.
+- When you are signed in to your workspace, a warning appears in the last five minutes of your session. Select **Stay Signed In** to continue. Public pages do not show this warning. A session also has a maximum length. When yours is about to reach it, the warning says so, and you must sign in again to continue.
 - Help pages can be printed, and headings can be linked to.
 
 ## How it was tested

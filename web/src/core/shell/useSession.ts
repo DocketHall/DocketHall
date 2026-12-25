@@ -45,6 +45,9 @@ function usePaymentConfirmation(showToast: Toast) {
   }, [showToast]);
 }
 
+/** How long before the end the warning shows. */
+const WARN_MS = 5 * 60 * 1000;
+
 /** The session's end: warning before it, extending it, and noticing when it has passed. */
 export function useSession({ sessionExpiresAt, setSessionExpiresAt, mainRef, showToast }: {
   sessionExpiresAt: string | null;
@@ -55,6 +58,8 @@ export function useSession({ sessionExpiresAt, setSessionExpiresAt, mainRef, sho
   const [sessionExpired, setSessionExpired] = useState(false);
   const [sessionWarnMinutes, setSessionWarnMinutes] = useState<number | null>(null);
   const [extendingSession, setExtendingSession] = useState(false);
+  // The end time that asking for more could not move far enough: the session is at its longest life.
+  const [cappedExpiry, setCappedExpiry] = useState<string | null>(null);
 
   useEffect(() => {
     const onExpired = () => setSessionExpired(true);
@@ -76,7 +81,7 @@ export function useSession({ sessionExpiresAt, setSessionExpiresAt, mainRef, sho
         return;
       }
       const remainingMs = expMs - Date.now();
-      if (remainingMs > 0 && remainingMs <= 5 * 60 * 1000) {
+      if (remainingMs > 0 && remainingMs <= WARN_MS) {
         setSessionWarnMinutes(Math.max(1, Math.ceil(remainingMs / 60000)));
       } else {
         setSessionWarnMinutes(null);
@@ -91,9 +96,15 @@ export function useSession({ sessionExpiresAt, setSessionExpiresAt, mainRef, sho
     setExtendingSession(true);
     try {
       const res = await api('/api/session/extend', { method: 'POST' });
-      if (res?.session_expires_at) setSessionExpiresAt(res.session_expires_at);
-      // The banner, and the button that was just pressed, are about to go.
+      const expiresAt: string | undefined = res?.session_expires_at;
+      if (expiresAt) setSessionExpiresAt(expiresAt);
+      // The button that was just pressed is about to go, with or without its banner.
       if (document.activeElement?.closest?.('.session-banners')) mainRef.current?.focus();
+      // An end still inside the warning time means the server has no more time to give. The banner says so.
+      if (expiresAt && Date.parse(expiresAt) - Date.now() <= WARN_MS) {
+        setCappedExpiry(expiresAt);
+        return;
+      }
       setSessionWarnMinutes(null);
       showToast('Session extended.', 'ok');
     } catch (err) {
@@ -103,5 +114,7 @@ export function useSession({ sessionExpiresAt, setSessionExpiresAt, mainRef, sho
     }
   }, [showToast, mainRef, setSessionExpiresAt]);
 
-  return { sessionExpired, sessionWarnMinutes, extendingSession, handleExtendSession };
+  const sessionCapped = cappedExpiry !== null && cappedExpiry === sessionExpiresAt;
+
+  return { sessionExpired, sessionWarnMinutes, sessionCapped, extendingSession, handleExtendSession };
 }
