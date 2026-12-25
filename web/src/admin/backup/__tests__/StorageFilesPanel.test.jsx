@@ -21,6 +21,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, stubFetch } from '../../../test/fetch.js';
 import StorageFilesPanel from '../StorageFilesPanel.jsx';
 
+const mockToast = vi.fn();
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
+
 describe('purge choices', () => {
   it('does not offer a purge window the server refuses', async () => {
     stubFetch({ '/api/backup/storage': { summary: {}, items: [] } });
@@ -73,5 +76,33 @@ describe('purging', () => {
       expect(typeof postCalls[0][1].body).toBe('string');
       expect(JSON.parse(postCalls[0][1].body)).toMatchObject({ dry_run: true });
     });
+  });
+});
+
+describe('purge results', () => {
+  beforeEach(() => { mockToast.mockReset(); window.confirm = vi.fn(() => true); });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  async function purge(failed) {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts = {}) => {
+      if (String(url).startsWith('/api/backup/storage?')) return jsonResponse({ summary: { orphaned_count: 3 }, items: [] });
+      return JSON.parse(opts.body).dry_run
+        ? jsonResponse({ dry_run: true, count: 3, total_bytes: 360, keys: [] })
+        : jsonResponse({ dry_run: false, deleted_count: 3 - failed, freed_bytes: 120 * (3 - failed), failed_count: failed });
+    });
+    render(<StorageFilesPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: /Purge Orphaned \(3\)/i }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalled());
+  }
+
+  it('says how many files could not be deleted and what to do', async () => {
+    await purge(2);
+    expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(/^Purged 1 .* 2 file\(s\) could not be deleted.*try again/), 'error');
+  });
+
+  it('reports plain success when every file was deleted', async () => {
+    await purge(0);
+    expect(mockToast).toHaveBeenCalledWith(expect.not.stringContaining('could not'), 'ok');
   });
 });

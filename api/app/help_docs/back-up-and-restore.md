@@ -54,6 +54,7 @@ The **Record Retention** tab can delete old closed records for good. Check your 
 - "Wrong archive password, or the file is damaged": use the password that was set when the snapshot was made.
 - "Offsite backups are set to be encrypted, but no archive password is saved": a restore does not bring the password back. Enter it on the **Scheduled Offsite (S3)** tab.
 - "Backup archive exceeds maximum upload size": use the server backup scripts.
+- "Could not be deleted and are still in storage", after **Purge Orphaned** on the **Storage & Files** tab: the other files were deleted. Select **Purge Orphaned** again. If it fails again, have your server administrator check the server log.
 
 ## Related
 
