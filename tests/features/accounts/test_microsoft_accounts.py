@@ -416,3 +416,48 @@ def test_signing_in_with_microsoft_is_noted_on_that_account_only(linking, anon_c
     linking.sign_in(anon_client, email=user["email"])
     assert user_field(user["id"], "last_login_at") is not None
     assert user_field(other["id"], "last_login_at") is None
+
+
+# ------------------------------------------------------------- the saved settings
+def test_another_integrations_settings_are_not_read_as_microsofts(admin_client):
+    sql("INSERT INTO core_integrations (provider, enabled, project_id) VALUES ('elsewhere', TRUE, 'other-project')")
+    sql("UPDATE core_integrations SET enabled = TRUE")
+    saved = ok(admin_client.get("/api/integrations/o365"))
+    assert (saved["enabled"], saved["tenant_id"]) == (False, "")
+
+
+def test_a_setting_that_is_not_sent_keeps_its_saved_value(admin_client):
+    turn_on(admin_client, auto_provision=True)
+    ok(admin_client.put("/api/integrations/o365", json={"allowed_domains": "other.example"}))
+    saved = ok(admin_client.get("/api/integrations/o365"))
+    assert (saved["enabled"], saved["tenant_id"], saved["client_id"], saved["auto_provision"], saved["allowed_domains"]) == (
+        True, TENANT, CLIENT, True, "other.example")
+
+
+def test_turning_microsoft_sign_in_on_needs_a_client_secret(admin_client):
+    res = admin_client.put("/api/integrations/o365", json={"enabled": True, "tenant_id": TENANT, "client_id": CLIENT})
+    assert res.status_code == 400 and "Client Secret" in res.json()["detail"]
+
+
+@pytest.mark.parametrize(("wanted", "lands_on"), [
+    ("/app/a\x01b", "/app"), ("/app/a\x7fb", "/app"), ("/app/documents?q=a b", "/app/documents?q=a b"),
+])
+def test_a_return_address_may_hold_spaces_but_no_control_characters(wanted, lands_on):
+    from app.sso import _sanitize_next_url
+
+    assert _sanitize_next_url(wanted) == lands_on
+
+
+# ------------------------------------------------------------- what linking an account changes
+def test_linking_a_residents_account_leaves_other_residents_passwords_alone(linking, anon_client):
+    other, user = make_user(), make_user(email_verified=True)
+    linking.sign_in(anon_client, email=user["email"])
+    assert signed_in_as(anon_client) == user["username"]
+    assert user_field(other["id"], "password_hash") == other["password_hash"]
+
+
+def test_linking_a_staff_account_keeps_its_password(linking, anon_client):
+    user = make_user("admin_staff", email_verified=True)
+    linking.sign_in(anon_client, email=user["email"])
+    assert signed_in_as(anon_client) == user["username"]
+    assert user_field(user["id"], "password_hash") == user["password_hash"]

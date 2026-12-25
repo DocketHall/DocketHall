@@ -35,3 +35,25 @@ def test_failed_sign_in_counts_are_bounded():
     for i in range(LIMIT + 20):
         tracker.record_failure(f"name-{i}", "203.0.113.5")
     assert len(tracker._failures) == LIMIT and len(tracker._account_failures) == LIMIT, "A flood must not wipe every count"
+
+
+def test_no_more_request_counts_than_the_limit_are_ever_kept():
+    from app.rate_limit import SlidingWindowLimiter
+
+    limiter = SlidingWindowLimiter()
+    limiter.MAX_KEYS = 3
+    for i in range(8):
+        limiter.check("rule", f"client-{i}", 5, 60)
+        assert len(limiter._hits) <= 3
+
+
+def test_no_more_failed_sign_in_counts_than_the_limit_are_ever_kept():
+    from app.rate_limit import LoginAttemptTracker
+
+    one_name, many_names = (LoginAttemptTracker(max_failures=100, account_max_failures=100) for _ in range(2))
+    one_name.MAX_KEYS = many_names.MAX_KEYS = 3
+    for i in range(8):
+        one_name.record_failure("pat", f"198.51.100.{i}")
+        assert len(one_name._failures) <= 3
+        many_names.record_failure(f"name-{i}", "203.0.113.5")
+        assert len(many_names._account_failures) <= 3

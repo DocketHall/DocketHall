@@ -37,7 +37,8 @@ def _totp_code(secret_b32: str, counter: int) -> str:
 
 def verify_totp_step(secret_b32: str, code: str, *, min_step: int = 0, window: int = 1) -> int | None:
     clean = (code or "").strip().replace(" ", "")
-    if not secret_b32 or len(clean) != 6 or not clean.isdigit():
+    # isdigit() alone allows other alphabets' digits, which compare_digest cannot take.
+    if not secret_b32 or len(clean) != 6 or not (clean.isascii() and clean.isdigit()):
         return None
     step = int(datetime.now(UTC).timestamp()) // 30
     for delta in range(-window, window + 1):

@@ -30,6 +30,7 @@ from app.rate_limit import LoginAttemptTracker, match_rate_limit_rule
 from app.tenancy import tenant_context
 
 from tests.support.paths import REPO
+from tests.support.payments import sql
 
 ROOT = REPO
 
@@ -572,3 +573,132 @@ def test_with_shared_limits_one_persons_mistakes_are_not_counted_against_another
     tracker = LoginAttemptTracker(max_failures=2)
     assert tracker.record_failure("pat", "198.51.100.1") == 0
     assert tracker.record_failure("sam", "198.51.100.2") == 0
+
+
+# ------------------------------------------------------------- which proxies and addresses
+def test_proxies_listed_by_address_or_range_are_believed_and_no_others(monkeypatch):
+    monkeypatch.setenv("TRUSTED_PROXIES", "*, 10.0.0.0/8")
+
+    def counted_as(peer):
+        request = SimpleNamespace(client=SimpleNamespace(host=peer), headers={"x-forwarded-for": "198.51.100.7"})
+        return rate_limit.get_client_ip(request)
+
+    assert counted_as("10.1.2.3") == "198.51.100.7"
+    # With a list given, this machine is a proxy only if the list says so.
+    assert counted_as("127.0.0.1") == "127.0.0.1"
+
+
+def test_only_one_agendas_page_has_the_limit_for_it():
+    assert match_rate_limit_rule("GET", "/api/agendas/public/7") == ("/api/agendas/public/detail", 60, 60)
+    for method, path in [("POST", "/api/agendas/public/7"), ("GET", "/api/elsewhere/7"), ("GET", "/api/agendas/public/7/unlisted")]:
+        assert match_rate_limit_rule(method, path) is None, f"{method} {path}"
+
+
+# ------------------------------------------------------------- limits on outgoing email
+def test_with_limits_switched_off_email_is_never_held_back(monkeypatch):
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+    assert [rate_limit.check_public_confirm_email_rate_limit("pat@example.com", limit=1) for _ in range(2)] == [True, True]
+    assert [rate_limit.check_form_forward_email_rate_limit(7, limit=1) for _ in range(2)] == [True, True]
+
+
+def test_each_form_of_each_city_forwards_only_so_much_email(monkeypatch):
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "1")
+    with tenant_context("alpha", "tenant_alpha"):
+        assert [rate_limit.check_form_forward_email_rate_limit(7, limit=1) for _ in range(2)] == [True, False]
+        assert rate_limit.check_form_forward_email_rate_limit(8, limit=1) is True
+    with tenant_context("beta", "tenant_beta"):
+        assert rate_limit.check_form_forward_email_rate_limit(7, limit=1) is True
+
+
+# ------------------------------------------------------------- how long to wait
+@pytest.fixture()
+def clock(monkeypatch):
+    """The time that limits kept in this process go by."""
+    clock = SimpleNamespace(now=10_000.0, time=lambda: clock.now, monotonic=lambda: clock.now)
+    monkeypatch.setattr(rate_limit, "time", clock)
+    monkeypatch.delenv("SHARED_RATE_LIMIT", raising=False)
+    return clock
+
+
+def test_a_refused_request_is_told_how_long_to_wait(clock):
+    def ask():
+        return rate_limit.rate_limiter.check("lookups", "198.51.100.1", 1, 60)
+
+    ask()
+    clock.now += 20
+    assert ask() == (False, 0, 41)
+
+
+def test_a_long_limit_is_not_forgotten_when_a_newcomer_asks_under_a_short_one(clock):
+    def hourly():
+        return rate_limit.rate_limiter.check("hourly", "198.51.100.1", 1, 3600)[0]
+
+    assert hourly() is True
+    clock.now += 120
+    rate_limit.rate_limiter.check("quick", "198.51.100.2", 5, 60)
+    assert hourly() is False
+
+
+def test_a_locked_account_is_told_the_seconds_that_are_left(clock):
+    tracker = LoginAttemptTracker(max_failures=100, account_max_failures=1, lockout_sec=300)
+    tracker.record_failure("pat", "198.51.100.1")
+    clock.now += 100
+    assert tracker.is_locked("pat", "198.51.100.2") == 201
+
+
+# ------------------------------------------------------------- limits kept in the database
+def test_with_shared_limits_a_refused_request_is_told_how_long_to_wait(shared_clock):
+    def ask():
+        return rate_limit.rate_limiter.check("lookups", "198.51.100.1", 1, 60)
+
+    ask()
+    shared_clock.now += 20
+    assert ask() == (False, 0, 41)
+
+
+def test_with_shared_limits_an_answer_says_how_many_requests_are_left(shared_clock):
+    assert [rate_limit.rate_limiter.check("lookups", "198.51.100.1", 3, 60)[1] for _ in range(4)] == [2, 1, 0, 0]
+
+
+def test_with_shared_limits_a_short_limit_does_not_wipe_a_long_one(shared_clock):
+    def hourly():
+        return rate_limit.rate_limiter.check("hourly", "198.51.100.1", 1, 3600)[0]
+
+    assert hourly() is True
+    shared_clock.now += 120
+    rate_limit.rate_limiter.check("quick", "198.51.100.1", 5, 60)
+    assert hourly() is False
+
+
+def test_with_shared_limits_long_dead_requests_are_swept_away(shared_clock):
+    sql("INSERT INTO public.rate_limit_hits (rule_key, client_ip, hit_at) VALUES ('gone', 'someone', %s)", shared_clock.now - 200_000)
+    rate_limit.rate_limiter.check("lookups", "198.51.100.1", 1, 60)
+    assert sql("SELECT count(*) FROM public.rate_limit_hits WHERE rule_key = 'gone'")[0] == 0
+
+
+def test_with_shared_limits_one_lockout_does_not_reach_other_people(shared_clock):
+    tracker = LoginAttemptTracker(max_failures=1)
+    tracker.record_failure("pat", "198.51.100.1")
+    assert tracker.is_locked("pat", "198.51.100.1") > 0
+    assert tracker.is_locked("sam", "198.51.100.2") == 0
+
+
+def test_with_shared_limits_signing_in_clears_only_that_persons_lockout(shared_clock):
+    tracker = LoginAttemptTracker(max_failures=1)
+    tracker.record_failure("pat", "198.51.100.1")
+    tracker.record_failure("sam", "198.51.100.2")
+    tracker.clear("pat", "198.51.100.1")
+    assert tracker.is_locked("pat", "198.51.100.1") == 0
+    assert tracker.is_locked("sam", "198.51.100.2") > 0
+
+
+def test_with_shared_limits_a_known_browser_is_spared_only_what_others_did(shared_clock):
+    tracker = LoginAttemptTracker(max_failures=100, account_max_failures=2)
+    tracker.record_failure("pat", "203.0.113.1")
+    tracker.record_failure("pat", "203.0.113.2")
+    assert tracker.is_locked("pat", "198.51.100.1") > 0
+    assert tracker.is_locked("pat", "198.51.100.1", known_device=True) == 0
+
+    # Its own mistakes still count.
+    LoginAttemptTracker(max_failures=1).record_failure("sam", "198.51.100.1")
+    assert tracker.is_locked("sam", "198.51.100.1", known_device=True) > 0
