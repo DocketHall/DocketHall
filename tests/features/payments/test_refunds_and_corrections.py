@@ -236,3 +236,53 @@ def test_reopening_a_waived_bill_keeps_what_was_paid_before(admin_client):
     reopened = admin_client.post(f"{url}/reopen", json={"reason": "Waived in error"}).json()
     assert (reopened["payment_status"], reopened["amount_paid"]) == ("partial", "$40.00")
     assert _transactions(admin_client, bill["id"]) == [("payment", 4000)]
+
+
+def test_reopening_acts_on_the_bill_named(admin_client):
+    _create_bill(admin_client)  # an older bill that is not settled
+    url = f"/api/payments/bills/{_create_bill(admin_client)['id']}"
+    assert admin_client.post(f"{url}/record-payment", json={"payment_amount": "100"}).status_code == 200
+    reopened = admin_client.post(f"{url}/reopen", json={"reason": "Wrong bill"})
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["payment_status"] == "unpaid"
+
+
+def test_a_refund_leaves_every_other_bill_alone(admin_client):
+    other, bill = _create_bill(admin_client), _create_bill(admin_client)
+    for one in (other, bill):
+        admin_client.post(f"/api/payments/bills/{one['id']}/record-payment", json={"payment_amount": "100"})
+    res = admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "100"})
+    assert res.status_code == 200, res.text
+    kept = _get_bill(admin_client, other["id"])
+    assert (kept["payment_status"], kept["amount_paid"]) == ("paid", "$100.00")
+
+
+def test_a_refund_of_a_bill_that_does_not_exist_is_refused(admin_client):
+    res = admin_client.post("/api/payments/bills/999999/refund", json={"refund_amount": "10"})
+    assert res.status_code == 404, res.text
+
+
+def test_reopening_voids_the_last_payment_and_not_a_later_refund(admin_client):
+    bill = _create_bill(admin_client)
+    url = f"/api/payments/bills/{bill['id']}"
+    admin_client.post(f"{url}/record-payment", json={"payment_amount": "120", "allow_overpayment": True})
+    admin_client.post(f"{url}/refund", json={"refund_amount": "20"})
+    reopened = admin_client.post(f"{url}/reopen", json={"reason": "Wrong bill"})
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["payment_status"] == "unpaid"
+    assert _transactions(admin_client, bill["id"]) == [("payment", 12000), ("refund", 2000), ("void", 10000)]
+
+
+def test_a_change_that_moves_no_money_leaves_the_account_as_it_was(admin_client):
+    number = f"NOTE-{_uid()}"
+    _create_account(admin_client, number)
+    bill = _create_bill(admin_client, bill_type="utility", account_number=number)
+
+    def touched():
+        with pool.connection() as conn:
+            return conn.execute("SELECT updated_at FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0]
+
+    before = touched()
+    res = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"notes": "Called the customer"})
+    assert res.status_code == 200, res.text
+    assert touched() == before

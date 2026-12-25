@@ -53,6 +53,15 @@ def test_staff_cannot_reach_a_bill_of_another_department(admin_client, what):
     assert admin_client.request(method, url, json=body).status_code == 200
 
 
+def test_a_payment_is_checked_against_the_type_of_the_bill_named(admin_client):
+    citations = clerk("citations.manage")
+    make_bill(citations)  # an older bill that this clerk may take payments for
+    theirs = make_bill(admin_client, bill_type="utility", account_number="ACCT-THEIRS")
+    res = citations.post(f"{BILLS}/{theirs['id']}/record-payment", json={"payment_amount": "5.00"})
+    assert res.status_code == 403, res.text
+    assert sql("SELECT amount_paid_cents FROM municipal_bills WHERE id = %s", theirs["id"]) == (None,)
+
+
 def test_staff_create_bills_only_for_their_department(admin_client):
     citations = clerk("citations.manage")
     assert citations.post(BILLS, json={"bill_type": "utility", "amount_due": "5.00"}).status_code == 403

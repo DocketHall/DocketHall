@@ -17,6 +17,8 @@
 import csv
 import io
 
+import pytest
+
 from tests.support.payments import make_account, make_bill, ok, sql
 from tests.support.permits import pdf_text
 
@@ -59,6 +61,14 @@ def test_a_statement_shows_the_old_balance_the_charges_and_the_price_of_paying_l
                  "PreviousBalance$12.34Payments$2.00", "WATER$60.10SEWER$40.01TotalDue$110.45",
                  "paidafterDueDateof02/03/2030", "$125.45", "PAYABLETO:CITYOFOAKRIDGE"):
         assert part.upper() in text.upper(), part
+
+
+@pytest.mark.parametrize("adjustments, printed", [(5, "$5.00"), (0, "None")])
+def test_a_statement_shows_the_adjustment_or_says_there_is_none(admin_client, adjustments, printed):
+    made = make_account(admin_client)
+    bill = ok(admin_client.post("/api/utilities/generate-bill", json={
+        "account_id": made["id"], "adjustments": adjustments, "line_items_override": [{"label": "WATER", "amount": "$20.00"}]}), 201)
+    assert f"ADJUSTMENTS{printed}".upper() in paper(admin_client, bill).upper()
 
 
 def test_the_tax_roll_has_the_right_accounts_and_sums(admin_client):

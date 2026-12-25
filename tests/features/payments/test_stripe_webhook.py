@@ -66,6 +66,8 @@ def test_untrusted_deliveries_get_one_answer_and_change_nothing(admin_client, an
 
 def test_oversized_delivery_is_refused(anon_client):
     assert deliver(anon_client, b"x" * (1024 * 1024 + 1)).status_code == 413
+    # One byte less is read, and then refused for what it says.
+    assert deliver(anon_client, b"x" * (1024 * 1024)).status_code == 400
 
 
 @pytest.mark.parametrize("cents", [None, 0, -5])

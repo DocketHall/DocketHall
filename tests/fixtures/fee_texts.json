@@ -31,5 +31,7 @@
   {"text": "$12.345", "cents": 0, "saves": false},
   {"text": "-$50.00", "cents": 0, "saves": false},
   {"text": "-50.00", "cents": 0, "saves": false},
-  {"text": "-.50", "cents": 0, "saves": false}
+  {"text": "-.50", "cents": 0, "saves": false},
+  {"text": "25 each", "cents": 2500, "saves": true},
+  {"text": "$5 + 10 each", "cents": 500, "saves": false}
 ]
