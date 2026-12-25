@@ -6,6 +6,8 @@ from dataclasses import replace
 
 import pytest
 
+from tests.support.payments import sql
+
 _FIELDS = ("title", "category", "audience", "sort_order", "body", "is_published")
 
 
@@ -132,6 +134,8 @@ def test_only_the_most_common_searches_without_an_answer_are_kept(anon_client, a
     from app import docs
 
     monkeypatch.setattr(docs, "_MAX_SEARCHES_KEPT", 3)
+    # Other feedback about the same words is not a search: it takes no room, and it stays.
+    sql("INSERT INTO core_help_feedback (kind, subject, hits) VALUES ('helpful', 'oldest', 9)")
 
     def search(phrase):
         ok = anon_client.post("/api/docs/feedback", json={"kind": "no_results", "subject": phrase})
@@ -141,9 +145,12 @@ def test_only_the_most_common_searches_without_an_answer_are_kept(anon_client, a
     for phrase in ("dog license", "dog license", "oldest", "newer"):
         search(phrase)
     listed = lambda: {f["subject"] for f in admin_client.get("/api/docs/feedback").json()}  # noqa: E731
-    assert listed() == {"apply-for-a-permit", "dog license", "oldest", "newer"}
+    searches = "SELECT array_agg(subject ORDER BY subject) FROM core_help_feedback WHERE kind = 'no_results'"
+    assert sql(searches)[0] == ["dog license", "newer", "oldest"]
     search("newest")
-    assert listed() == {"apply-for-a-permit", "dog license", "newer", "newest"}
+    assert sql(searches)[0] == ["dog license", "newer", "newest"]
+    assert {"apply-for-a-permit", "dog license", "newer", "newest"} <= listed()
+    assert sql("SELECT hits FROM core_help_feedback WHERE kind = 'helpful' AND subject = 'oldest'") == (9,)
 
 
 def test_help_guides_have_a_ceiling_that_still_lets_staff_shorten_one(admin_client, monkeypatch):

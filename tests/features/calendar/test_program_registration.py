@@ -547,6 +547,21 @@ def test_families_with_only_a_phone_number_hold_at_most_half_of_a_program(admin_
     ok(by_phone(anon_client, pid, monkeypatch, 3), 201)
 
 
+@pytest.mark.parametrize("change", ["status = 'cancelled'", "contact_verified = TRUE", "confirmed_at = now()", "payment_status = 'paid'"])
+def test_a_settled_registration_makes_room_for_another_from_the_same_connection(admin_client, anon_client, monkeypatch, change):
+    from app.modules.reservations import program_registration
+
+    limit_visitors(monkeypatch)
+    monkeypatch.setattr(program_registration, "MAX_UNCONFIRMED_PER_CLIENT", 2)
+    from_address(monkeypatch, "198.51.100.7")
+    pid = program(admin_client, capacity=100)
+    first = [ok(join(anon_client, pid, name, f"{name}@example.com"), 201) for name in ("ann", "bo")][0]
+    late = join(anon_client, pid, "cy", "cy@example.com")
+    assert (late.status_code, "waiting to be confirmed" in late.json()["detail"]) == (429, True)
+    sql(f"UPDATE program_registrations SET {change} WHERE id = %s", first["id"])
+    ok(join(anon_client, pid, "cy", "cy@example.com"), 201)
+
+
 def test_a_program_without_a_limit_takes_any_number_of_phone_registrations(admin_client, anon_client, monkeypatch):
     limit_visitors(monkeypatch)
     pid = program(admin_client, capacity=0)

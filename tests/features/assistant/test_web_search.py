@@ -96,6 +96,15 @@ def test_what_a_site_says_is_marked(pages):
     assert "parking rules" in plain(found["excerpt"]) and found["excerpt"].startswith(MARK)
 
 
+def test_no_time_is_left_at_the_deadline_itself(monkeypatch):
+    from app import read_deadline
+
+    monkeypatch.setattr(read_deadline, "time", SimpleNamespace(monotonic=lambda: 100.0))
+    assert read_deadline.time_left(100.5) == 0.5
+    with pytest.raises(TimeoutError):
+        read_deadline.time_left(100.0)
+
+
 def test_a_slow_site_is_given_up_after_the_time_limit(pages):
     pages.seconds_per_page = 5
     pages.pages = {"": links("parking-1", "parking-2"), "search": links("parking-1", "parking-2")}

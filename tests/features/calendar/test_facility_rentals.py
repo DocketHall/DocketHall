@@ -127,7 +127,7 @@ def test_only_so_many_requests_from_strangers_may_wait(admin_client, anon_client
         ok(ask(admin_client, hall, event_date=day(n + 1)), 201)
     assert refusal(ask(anon_client, hall)) == (429, "You already have the maximum number of pending reservation requests")
     sql("INSERT INTO facility_reservations (facility_id, reservation_number, event_date, requester_name, status) "
-        "SELECT %s, 'RES-' || n, CURRENT_DATE + n, 'Kim', 'pending' FROM generate_series(100, 124) n", hall)
+        "SELECT %s, 'RES-' || n, CURRENT_DATE + n, 'Kim', 'pending' FROM generate_series(100, 121) n", hall)  # 25 with the three above
     assert refusal(ask(anon_client, hall, requester_phone="555-0199")) == (
         429, "Too many pending reservation requests for this facility; sign in with a confirmed email address, or try again later")
     resident = sign_up(api_app)
