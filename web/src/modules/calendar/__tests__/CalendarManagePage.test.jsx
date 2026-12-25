@@ -32,11 +32,13 @@ describe('events and lists', () => {
   let events;
   let reservations;
   let failing;
+  let mailOn;
   const calls = (method) => mockApi.mock.calls.filter(([, o]) => o?.method === method);
   const show = (tab) => render(<ToastProvider><CalendarManagePage initialTab={tab} /></ToastProvider>);
 
   beforeEach(() => {
     failing = false;
+    mailOn = true;
     events = [event(1, { start_time: 'Noon', end_time: '2:00 PM', location: 'Park' })];
     reservations = [];
     history.replaceState(null, '', '/app/calendar-manage');
@@ -44,6 +46,7 @@ describe('events and lists', () => {
     mockApi.mockImplementation(async (path, opts) => {
       if (opts?.method) return {};
       if (failing) throw new Error('Server unavailable');
+      if (path === '/api/notifications/mail-status') return { configured: mailOn };
       const url = new URL(path, 'http://x');
       const offset = Number(url.searchParams.get('offset'));
       return (url.pathname.endsWith('/events') ? events : reservations).slice(offset, offset + 500);
@@ -85,6 +88,16 @@ describe('events and lists', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: confirm }));
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status });
+  });
+
+  it('does not promise an email while email is not set up', async () => {
+    mailOn = false;
+    reservations = [reservation(7, { requester_name: 'Pat Doe', requester_email: 'pat@example.com', event_date: '2099-05-05' })];
+    show('reservations');
+    fireEvent.click(await findRowAction('Cancel Reservation'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Outgoing email is not set up, so tell them yourself.');
+    expect(dialog).not.toHaveTextContent('is emailed');
   });
 
   it('lists upcoming reservations first, however many old ones there are', async () => {

@@ -25,6 +25,7 @@ import { holdFocus } from '../../core/holdFocus.js';
 import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
 import type { Reservation } from './types.js';
+import { mailIsSetUp } from '../../core/mailStatus.js';
 
 const CONSEQUENCE: Record<string, string> = {
   cancelled: 'The date opens to others at once.',
@@ -40,7 +41,13 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
 }) {
   // Ending a reservation tells the person who asked for it, so say what is about to end.
   async function endReservation(status: string, verb: string) {
-    const told = r.requester_email ? `${r.requester_email} is emailed about it.` : 'No email address was given, so tell them yourself.';
+    let told = 'No email address was given, so tell them yourself.';
+    if (r.requester_email) {
+      const mail = await mailIsSetUp();
+      if (mail) told = `${r.requester_email} is emailed about it.`;
+      else if (mail === false) told = 'Outgoing email is not set up, so tell them yourself.';
+      else told = 'Whether email is set up could not be checked, so tell them yourself.';
+    }
     const agreed = await confirmAction({
       title: `${verb} reservation ${r.reservation_number}?`,
       message: `${r.facility_name} on ${formatDateOnly(r.event_date)}, for ${r.requester_name}. ${CONSEQUENCE[status]} ${told}${

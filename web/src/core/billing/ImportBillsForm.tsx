@@ -21,6 +21,7 @@ import type { BillTools } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import FormError from '../FormError.jsx';
 import RequiredMark from '../RequiredMark.jsx';
+import MailOffNote from '../MailOffNote.jsx';
 
 type ImportBillsFormProps = { ledger: Ledger } & Pick<BillTools,
   'csvRef' | 'sendImportEmails' | 'setSendImportEmails' | 'importing' | 'importError' | 'handleImportCsv'>;
@@ -37,6 +38,7 @@ export default function ImportBillsForm({ ledger, csvRef, sendImportEmails, setS
         <input type="checkbox" checked={sendImportEmails} onChange={e => setSendImportEmails(e.target.checked)} />
         Email notices
       </label>
+      <MailOffNote>no notice will be emailed for imported bills.</MailOffNote>
       <a className="btn sm" href="/api/payments/bills/import-template.csv" download="dockethall-bills-import-template.csv">
         Download Template CSV
       </a>

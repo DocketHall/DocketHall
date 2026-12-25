@@ -151,6 +151,19 @@ describe('the operational summary', () => {
     expect(onNavigate).toHaveBeenCalledWith(target);
   });
 
+  it('says when the digest had items but reached nobody', async () => {
+    serve({ [`POST ${REPORTS}/send-daily-digest`]: { sent: false, items: 2 } });
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Send Daily Digest Now' }));
+    await message('The digest was not sent. Check that outgoing email is set up and that permit notices have recipients.');
+  });
+
+  it('shows code case figures that could not be counted as unavailable', async () => {
+    serve({ [`${REPORTS}/summary`]: { ...summary, code_enforcement: { total: null, open: null, overdue: null } } });
+    await show();
+    expect(screen.getByText('Open Cases:', { exact: false })).toHaveTextContent('Open Cases: Unavailable');
+  });
+
   it('sends the daily digest and says whether there was anything to send', async () => {
     let answer = { sent: true, items: 3 };
     serve({ [`POST ${REPORTS}/send-daily-digest`]: () => answer });

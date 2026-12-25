@@ -43,7 +43,8 @@ export function latToWorldY(lat: number, zoom: number) {
 
 /** Status as a glyph and words, so map pins do not rely on colour alone (WCAG 1.4.1). */
 export function parcelStatus(p: Pick<MapParcel, 'open_code_cases' | 'active_permits'>) {
-  if (p.open_code_cases > 0) return { glyph: '!', label: 'open code case' };
+  if ((p.open_code_cases ?? 0) > 0) return { glyph: '!', label: 'open code case' };
+  if (p.open_code_cases === null) return { glyph: '?', label: 'code cases unavailable' };
   if (p.active_permits > 0) return { glyph: 'P', label: 'active permit' };
   return { glyph: '✓', label: 'clear' };
 }

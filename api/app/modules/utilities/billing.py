@@ -22,7 +22,6 @@ from typing import NamedTuple
 from fastapi import HTTPException, Request
 from psycopg.types.json import Jsonb
 
-from ... import mail
 from ...email_addresses import checked_email
 from ...db import pool
 from ...money import format_dollars, read_cents
@@ -325,7 +324,7 @@ def apply_utility_late_fees(request: Request, *, send_emails: bool, dry_run: boo
     with pool.connection() as conn, conn.transaction():
         mode = row_to_settings(queries.billing_settings(conn)).get("late_fee_mode", "percent")
         rule = late_fee_rule(conn)
-        applied, emailed = late_fees.apply_late_fees_impl(
+        applied = late_fees.apply_late_fees_impl(
             conn,
             flat_cents=rule.flat_cents,
             pct=rule.percent,
@@ -337,8 +336,7 @@ def apply_utility_late_fees(request: Request, *, send_emails: bool, dry_run: boo
             combine=rule.combine,
             preview=preview,
         )
-        for recipient, subject, body_txt in deferred_emails:
-            mail.send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
+        emailed = late_fees.send_late_fee_emails(conn, deferred_emails, request)
     if preview is not None:
         return {"dry_run": True, "mode": mode, **preview}
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": rule.percent, "late_fee_flat": rule.flat_cents / 100.0}

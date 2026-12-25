@@ -65,7 +65,7 @@ export function buildPins(mapParcels: MapParcel[], mapRegion: string, geoCache: 
         ...mp,
         lat: c.lat,
         lon: c.lon,
-        color: mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#2563eb' : '#15803d'),
+        color: (mp.open_code_cases ?? 0) > 0 ? '#dc2626' : mp.open_code_cases === null ? '#4b5563' : (mp.active_permits > 0 ? '#2563eb' : '#15803d'),
       };
     })
     .filter((pin) => pin !== null);

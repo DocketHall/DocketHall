@@ -42,6 +42,7 @@ Waive or delete an unwanted bill under [**License & Other Fees**](/app/license-f
 
 - The button is unavailable: everything listed already has a bill.
 - Someone got no notice: add their email to the record. The bill is still created.
+- The page says that outgoing email is not set up: bills are still created, and no notice is emailed. [Set up outgoing email](set-up-outgoing-email.md). Notices are not sent later for bills that already exist.
 
 ## Related
 

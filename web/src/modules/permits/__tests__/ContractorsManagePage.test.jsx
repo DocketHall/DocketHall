@@ -229,6 +229,18 @@ describe('renewal reminders', () => {
     expect(apiCalls(mockApi, 'POST', `${LIST}/send-reminders`)).toHaveLength(1);
   });
 
+  it('says beforehand that email is off, and what was not sent', async () => {
+    serve({
+      '/api/notifications/mail-status': { configured: false },
+      [`POST ${LIST}/send-reminders`]: { sent_count: 0, skipped_count: 0, unsent_count: 2, recipients: [] },
+    });
+    show();
+    await rowOf('Oakridge Builders');
+    expect(await screen.findByText('Outgoing email is not set up, so no renewal reminders can be sent.')).toBeInTheDocument();
+    click('Send 30-Day Renewal Reminders');
+    await message('Sent 0 reminder(s) (2 not sent: check outgoing email)');
+  });
+
   it('shows why they were not sent', async () => {
     serve({ [`POST ${LIST}/send-reminders`]: new Error('Contractor renewal reminders were recently sent.') });
     show();

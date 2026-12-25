@@ -31,6 +31,8 @@ import ComplianceProgramForm from './ComplianceProgramForm.jsx';
 import ComplianceProgramList from './ComplianceProgramList.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { ComplianceForm, ComplianceProgram } from './types.js';
+import { reminderSummary, type ReminderResult } from '../../core/sentCount.js';
+import MailOffNote from '../../core/MailOffNote.jsx';
 
 const COMPLIANCE_TABS = ['directory', 'add'];
 
@@ -200,8 +202,9 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
             className="btn sm"
             onClick={async () => {
               try {
-                const res = await api<{ sent_count: number; skipped_count?: number }>('/api/permits/compliance-programs/send-reminders', { method: 'POST' });
-                showToast(`Sent ${res.sent_count} reminder(s)${res.skipped_count ? ` (${res.skipped_count} missing email)` : ''}`, 'ok');
+                const res = await api<ReminderResult>('/api/permits/compliance-programs/send-reminders', { method: 'POST' });
+                const done = reminderSummary(res);
+                showToast(done.message, done.type);
               } catch (err) {
                 showToast((err as Error).message, 'error'); // api() rejects with an Error
               }
@@ -211,6 +214,8 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
           </button>
         </div>
       </div>
+
+      <MailOffNote>no reminders can be sent.</MailOffNote>
 
       <div className="tabs" role="tablist" aria-label="Compliance program sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'directory'} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>

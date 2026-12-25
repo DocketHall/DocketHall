@@ -39,6 +39,8 @@ Exports change nothing. A sent digest cannot be recalled. **Reset Defaults** put
 
 - "No issued permits found for …": pick another year or period.
 - "Daily compliance digest was recently sent.": wait a few minutes.
+- "The digest was not sent.": [set up outgoing email](set-up-outgoing-email.md), and choose who gets permit update notices on [**Permit Preferences**](/app/preferences-permits).
+- A code enforcement figure says **Unavailable**: the cases could not be counted. It does not mean that there are none.
 
 ## Related
 

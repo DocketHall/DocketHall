@@ -50,7 +50,7 @@ def test_no_daily_summary_is_sent_in_the_demo(admin_client, monkeypatch):
     from app.modules.permits import operational_report
 
     sent = []
-    monkeypatch.setattr(operational_report, "send_notification_email", lambda _topic, subject, *_a, **_k: sent.append(subject))
+    monkeypatch.setattr(operational_report, "send_notification_email", lambda _topic, subject, *_a, **_k: sent.append(subject) or 1)
     sql("INSERT INTO contractor_licenses (license_number, business_name, license_expires_at) VALUES ('L-1', 'Fence Co', CURRENT_DATE - 1)")
     monkeypatch.setenv("DEMO_MODE", "true")
     assert operational_report.run_daily_compliance_digest()["sent"] is False

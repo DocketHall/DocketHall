@@ -58,6 +58,7 @@ def send_contractor_renewal_reminders(
     ctrs = [row_to_contractor(r, today) for r in rows]
     sent: list[str] = []
     skipped = 0
+    unsent = 0
     for c in ctrs:
         if c["compliant"] and not c["expiring_soon"]:
             continue
@@ -66,7 +67,7 @@ def send_contractor_renewal_reminders(
             skipped += 1
             continue
         issues_txt = "; ".join(c["compliance_issues"]) if c["compliance_issues"] else "Credential expiring within 30 days"
-        send_direct_email(
+        queued = send_direct_email(
             [email],
             f"[DocketHall] Contractor License / COI Renewal Reminder ({c['license_number']})",
             f"Hello {c['contact_name'] or c['business_name']},\n\n"
@@ -78,9 +79,12 @@ def send_contractor_renewal_reminders(
             link_path="/app/my-account/contractor",
             request=request,
         )
-        sent.append(email)
+        if queued:
+            sent.append(email)
+        else:
+            unsent += 1
     record_audit(user["username"], "permits.contractor_reminders", "contractor_licenses", "bulk", f"Sent {len(sent)} contractor reminder(s)")
-    return {"sent_count": len(sent), "skipped_count": skipped, "recipients": sent}
+    return {"sent_count": len(sent), "skipped_count": skipped, "unsent_count": unsent, "recipients": sent}
 
 
 @router.post("/compliance-programs/send-reminders")
@@ -109,6 +113,7 @@ def send_compliance_program_reminders(
     progs = [row_to_comp_program(r, today) for r in rows]
     sent: list[str] = []
     skipped = 0
+    unsent = 0
     for p in progs:
         days = p["days_until_due"]
         if days is None or days > 30:
@@ -118,7 +123,7 @@ def send_compliance_program_reminders(
         if not email:
             skipped += 1
             continue
-        send_direct_email(
+        queued = send_direct_email(
             [email],
             f"[DocketHall] {p['program_type']} {kind.capitalize()} Due — {p['property_address']}",
             f"Hello {p['local_agent_name'] or p['owner_name'] or 'Property Representative'},\n\n"
@@ -128,6 +133,9 @@ def send_compliance_program_reminders(
             link_path="/directory",
             request=request,
         )
-        sent.append(email)
+        if queued:
+            sent.append(email)
+        else:
+            unsent += 1
     record_audit(user["username"], "permits.compliance_reminders", "recurring_compliance_programs", "bulk", f"Sent {len(sent)} compliance reminder(s)")
-    return {"sent_count": len(sent), "skipped_count": skipped, "recipients": sent}
+    return {"sent_count": len(sent), "skipped_count": skipped, "unsent_count": unsent, "recipients": sent}

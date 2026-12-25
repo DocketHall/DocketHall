@@ -130,9 +130,9 @@ export default function SummaryCards({ data, onNavigate }: { data: ReportSummary
         <div className="card">
           <h2>Code Enforcement</h2>
           <div className="tally-list">
-            <div>Total Cases: <strong>{ce.total}</strong></div>
-            <div>Open Cases: <strong>{ce.open}</strong></div>
-            <div>Overdue Deadlines: <strong className="past-due">{ce.overdue}</strong></div>
+            <div>Total Cases: <strong>{ce.total ?? 'Unavailable'}</strong></div>
+            <div>Open Cases: <strong>{ce.open ?? 'Unavailable'}</strong></div>
+            <div>Overdue Deadlines: <strong className="past-due">{ce.overdue ?? 'Unavailable'}</strong></div>
           </div>
           <button type="button" className="btn sm" onClick={() => onNavigate('#complaints-manage')}>
             Open Code Enforcement

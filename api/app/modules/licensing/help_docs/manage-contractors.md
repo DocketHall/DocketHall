@@ -49,6 +49,7 @@ Edit the record again, or set **Status** to **Suspended**. To take a registratio
 
 - "License number … already exists": search for it and edit that record.
 - "Contractor renewal reminders were recently sent.": wait a few minutes.
+- A message counts reminders as not sent, or the page says that outgoing email is not set up: [set up outgoing email](set-up-outgoing-email.md). Contact those contractors yourself until then.
 - The page says you do not have permission: ask an administrator for both permissions above.
 
 ## Related

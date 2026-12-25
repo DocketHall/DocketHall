@@ -21,6 +21,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.money import format_cents
+from tests.support.outbox import mail_settings
 from tests.support.payments import account, days_ago, make_account, make_bill, ok, sql, turn_off
 
 BILLS = "/api/payments/bills/apply-late-fees"
@@ -44,12 +45,15 @@ def due(bill):
 
 
 @pytest.fixture()
-def sent(monkeypatch):
+def sent(admin_client, monkeypatch):
     """Subjects of the emails, each with whether it was saved in the transaction of the change it reports."""
     mails = []
 
     def send(_to, subject, *_a, conn=None, **_k):
         mails.append((subject.split("] ")[1].split(" —")[0], conn is not None))
+        return 1
+
+    mail_settings()
 
     monkeypatch.setattr("app.mail.send_direct_email", send)
     return mails

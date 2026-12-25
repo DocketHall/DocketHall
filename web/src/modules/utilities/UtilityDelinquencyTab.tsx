@@ -25,6 +25,7 @@ import LoadError from '../../core/LoadError.jsx';
 import LateFeeAgingCard from './LateFeeAgingCard.jsx';
 import TaxRollRule from './TaxRollRule.jsx';
 import type { TaxRoll, Thrown, UtilitySettings } from './types.js';
+import { mailIsSetUp } from '../../core/mailStatus.js';
 
 // The most accounts the server puts in one tax roll PDF.
 const ACCOUNTS_PER_PDF = 3000;
@@ -67,9 +68,10 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
         showToast('No overdue utility bills need a late fee', 'ok');
         return;
       }
+      const mailOff = (await mailIsSetUp()) === false;
       const ok = await confirmAction({
         title: 'Apply late fees?',
-        message: `Add late fees totaling $${centsToAmount(preview.fee_total_cents)} to ${preview.applied} overdue utility bill(s) and email ${preview.emails} customer(s)?`,
+        message: `Add late fees totaling $${centsToAmount(preview.fee_total_cents)} to ${preview.applied} overdue utility bill(s)${mailOff ? '? Outgoing email is not set up, so no customer will be emailed.' : ` and email ${preview.emails} customer(s)?`}`,
         confirmLabel: 'Apply late fees',
         danger: true,
       });

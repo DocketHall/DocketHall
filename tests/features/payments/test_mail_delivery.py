@@ -156,6 +156,29 @@ def test_the_final_report_stands(admin_client, anon_client, letters, status):
     assert stored(batch["bills"][0]) == final
 
 
+@pytest.mark.parametrize(("event", "status"), [
+    ("letter.deleted", "canceled"), ("letter.rejected", "failed"), ("letter.in_local_area", "in_transit"),
+    ("letter.certified.delivered", "delivered"), ("letter.re-routed", "in_transit"),
+])
+def test_each_event_is_recorded_as_what_it_means(admin_client, anon_client, letters, event, status):
+    batch = import_batch(admin_client)
+    ok(mail(admin_client, batch))
+    assert ok(report(anon_client, event))["mail_status"] == status
+    assert stored(batch["bills"][0])[0] == status
+
+
+@pytest.mark.parametrize("event", [
+    "letter.rendered_pdf", "letter.viewed", "letter.return_envelope.delivered", "letter.return_envelope.returned_to_sender",
+    "letter.informed_delivery.email_sent", "letter.something_new",
+])
+def test_an_event_that_says_nothing_about_the_letter_changes_nothing(admin_client, anon_client, letters, event):
+    batch = import_batch(admin_client)
+    ok(mail(admin_client, batch))
+    ok(report(anon_client, "letter.in_transit"))
+    assert ok(report(anon_client, event)) == {"ok": True, "ignored": True}
+    assert stored(batch["bills"][0])[0] == "in_transit"
+
+
 def test_untrusted_reports_get_one_answer(mail_on, anon_client, monkeypatch):
     monkeypatch.delenv("PRINT_MAIL_WEBHOOK_SECRET", raising=False)
     answers = [report(anon_client, secret="wrong"), report(anon_client, age=301), report(anon_client, headers={})]

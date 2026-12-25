@@ -10,6 +10,10 @@ routes: [integrations]
 
 No email is sent until [outgoing email is set up](set-up-outgoing-email.md). A demo site sends none.
 
+Until then, the screens that send notices or reminders say that email is not set up: contractors, compliance programs, renewals, the permit reports digest, bill import, late fees, and reservation cancellations. The counts they show afterward include only messages that are really waiting to be sent.
+
+The daily compliance summary is also not sent while nobody is chosen for it, and **Send Daily Digest Now** says so.
+
 ## Staff notices
 
 Staff notices go only to the people chosen for that notice. With no one chosen, no email is sent. Choose recipients where the table says, then select **Save Notification Routing**.
