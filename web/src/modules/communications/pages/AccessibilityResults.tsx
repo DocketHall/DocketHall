@@ -56,7 +56,7 @@ function PdfResults({ pdf }: { pdf: PdfTestResults }) {
   return (
     <>
       <h3 id="pdf-accessibility-results">Test Results for the PDF Files This Software Makes</h3>
-      <p>Tested on {pdf.tested_on}, on made-up sample data, by automated scripts, an AI model and recorded screen reader speech. No person has checked these PDFs. Files that someone uploads are not covered.</p>
+      <p>Results put together on {pdf.tested_on}, from made-up sample data. Scripts checked the PDFs, and an AI model judged them and a written record of what a screen reader said. The record may be from an earlier version of the software. No person has checked these PDFs or the AI model&apos;s answers. Files that someone uploads are not covered.</p>
       <p>Kinds of PDF tested: {pdf.kinds.join('; ')}.</p>
       <div className="table-scroll" role="region" tabIndex={0} aria-labelledby="pdf-accessibility-results">
         <DataTable aria-labelledby="pdf-accessibility-results">
