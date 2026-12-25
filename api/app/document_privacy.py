@@ -61,7 +61,7 @@ def _in_worker(kind: str, raw: bytes, title: str = "") -> bytes:
     if not _WORKER_SLOTS.acquire(timeout=_TIMEOUT_SECONDS):
         raise HTTPException(status_code=503, detail="Too many files are being added. Please try again shortly.")
     try:
-        proc = subprocess.run(  # noqa: S603
+        proc = subprocess.run(  # noqa: S603 - our own worker script; the file goes in on stdin
             [
                 sys.executable, "-I", "-B", _WORKER_PATH, str(_TIMEOUT_SECONDS), str(_MEMORY_BYTES), kind,
                 title.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")[:200],

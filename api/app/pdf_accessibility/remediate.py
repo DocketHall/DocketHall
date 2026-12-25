@@ -489,27 +489,30 @@ def remediate_stored_pdf(
     new_key = _new_object_key(target["object_key"])
     repair = _Repair(target=target, raw=raw, remediated=remediated_bytes, new_key=new_key, new_digest=new_digest)
 
-    with staged_object(  # noqa: SIM117
-        client,
-        bucket,
-        new_key,
-        io.BytesIO(remediated_bytes),
-        length=len(remediated_bytes),
-        content_type="application/pdf",
+    with (
+        staged_object(
+            client,
+            bucket,
+            new_key,
+            io.BytesIO(remediated_bytes),
+            length=len(remediated_bytes),
+            content_type="application/pdf",
+        ),
+        pool.connection() as conn,
+        conn.transaction(),
     ):
-        with pool.connection() as conn, conn.transaction():
-            web_version_withdrawn, exemption_revoked = _replace_stored_file(conn, body, user, kind, repair)
-            scope_note = "metadata/OCR only, tagged" if after.get("is_tagged") else "metadata/OCR only, untagged"
-            record_audit(
-                user["username"],
-                "pdf.remediate",
-                body.source_type,
-                str(body.source_id),
-                f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%, {scope_note})"
-                + ("; web version withdrawn" if web_version_withdrawn else "")
-                + ("; exemption removed" if exemption_revoked else ""),
-                conn=conn,
-            )
+        web_version_withdrawn, exemption_revoked = _replace_stored_file(conn, body, user, kind, repair)
+        scope_note = "metadata/OCR only, tagged" if after.get("is_tagged") else "metadata/OCR only, untagged"
+        record_audit(
+            user["username"],
+            "pdf.remediate",
+            body.source_type,
+            str(body.source_id),
+            f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%, {scope_note})"
+            + ("; web version withdrawn" if web_version_withdrawn else "")
+            + ("; exemption removed" if exemption_revoked else ""),
+            conn=conn,
+        )
 
     return {
         **result, "object_key": new_key, "changed": True, "original_kept": True,

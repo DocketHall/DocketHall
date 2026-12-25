@@ -105,7 +105,7 @@ def _row_to_user(row: Row) -> dict:
         "email_verified": email_verified,
         "first_name": first_name,
         "last_name": last_name,
-        **({"totp_enabled": bool(row["totp_enabled"])} if "totp_enabled" in row.keys() else {}),  # noqa: SIM118  # a Row is a tuple
+        **({"totp_enabled": bool(row["totp_enabled"])} if "totp_enabled" in row.keys() else {}),  # noqa: SIM118 - a Row is a tuple, so `in row` searches the values
     }
 
 
@@ -203,7 +203,7 @@ def _insert_user(conn: Conn, body: CreateUserIn, username: str, email: str, perm
 
 
 @router.post("", status_code=201)
-def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # type: ignore[assignment]
+def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # type: ignore[assignment]  # FastAPI needs a plain Request annotation
     # FastAPI only injects a parameter annotated as plain Request; None is for direct calls.
     require_not_demo_mode("Creating user accounts")
     username, clean_email = _new_account_names(body)

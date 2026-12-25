@@ -117,7 +117,7 @@ class LocalStorageClient:
                 break
         return out
 
-    def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):  # noqa: ARG002
+    def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):  # noqa: ARG002 - the storage interface; a file on disk keeps no content type
         path = self._resolve(bucket_name, object_name)
         parent_dir = os.path.dirname(path)
         os.makedirs(parent_dir, exist_ok=True)

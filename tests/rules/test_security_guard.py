@@ -264,6 +264,16 @@ class SecurityGuardTests(unittest.TestCase):
 
             self.assertEqual(len(findings), 5, f"Unexpected findings: {findings}")
 
+    def test_security_guard_knows_what_a_combined_with_does_before_the_connection(self) -> None:
+        def findings(header: str) -> list[str]:
+            text = f"with {header}:\n    pass\n"
+            source = security_guard.Source("sample.py", text, ast.parse(text))
+            return security_guard.check_io_inside_db_checkout(source)
+
+        # What is listed ahead of the connection is entered before it is taken, and left after it is given back.
+        self.assertEqual(findings("staged_object(c, b, k, d), pool.connection() as conn, conn.transaction()"), [])
+        self.assertTrue(findings("pool.connection() as conn, staged_object(c, b, k, d)"))
+
     def test_security_guard_check26_includes_put(self) -> None:
         src = (ROOT / "scripts" / "security_guard.py").read_text(encoding="utf-8")
         self.assertIn('(".post(", ".patch(", ".put(")', src)

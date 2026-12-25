@@ -88,10 +88,9 @@ class BotoS3StorageClient:
         pinned_ip: str | None = None,
     ):
         # Imported here: slow to load.
-        # boto3 and botocore ship no type information.
-        import boto3  # type: ignore[import-untyped]
-        from botocore.client import Config  # type: ignore[import-untyped]
-        from botocore.exceptions import ClientError  # type: ignore[import-untyped]
+        import boto3  # type: ignore[import-untyped]  # ships no type information
+        from botocore.client import Config  # type: ignore[import-untyped]  # ships no type information
+        from botocore.exceptions import ClientError  # type: ignore[import-untyped]  # ships no type information
 
         self._ClientError = ClientError
         self._assume_bucket_exists = assume_bucket_exists
@@ -163,7 +162,7 @@ class BotoS3StorageClient:
                 ))
         return out
 
-    def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):  # noqa: ARG002
+    def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):  # noqa: ARG002 - the storage interface passes length; boto3 reads to the end
         self._ensure_bucket(bucket_name)
         if hasattr(data, "seek"):
             with suppress(OSError, ValueError):

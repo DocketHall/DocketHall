@@ -114,27 +114,30 @@ async def store_contractor_document(
                 raise HTTPException(status_code=404, detail="Contractor license not found")
 
         client = document_storage()
-        with staged_object(client, document_bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype):  # noqa: SIM117
-            with pool.connection() as conn, conn.transaction():
-                _lock_contractor_for_upload(conn, contractor_id, max_docs=max_docs, reject_suspended=reject_suspended)
-                next_round = _next_round(conn, contractor_id, doc_category)
-                if supersede_existing:
-                    conn.execute(
-                        "UPDATE contractor_documents SET is_superseded = TRUE "
-                        "WHERE contractor_id = %s AND doc_category = %s AND COALESCE(is_superseded, FALSE) = FALSE",
-                        (contractor_id, doc_category),
-                    )
+        with (
+            staged_object(client, document_bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype),
+            pool.connection() as conn,
+            conn.transaction(),
+        ):
+            _lock_contractor_for_upload(conn, contractor_id, max_docs=max_docs, reject_suspended=reject_suspended)
+            next_round = _next_round(conn, contractor_id, doc_category)
+            if supersede_existing:
                 conn.execute(
-                    "INSERT INTO contractor_documents "
-                    "(contractor_id, doc_category, title, filename, content_type, size_bytes, object_key, uploaded_by, revision_round, is_superseded) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE)",
-                    (contractor_id, doc_category, orig_name, orig_name, ctype, len(data), obj_key, user["username"], next_round),
+                    "UPDATE contractor_documents SET is_superseded = TRUE "
+                    "WHERE contractor_id = %s AND doc_category = %s AND COALESCE(is_superseded, FALSE) = FALSE",
+                    (contractor_id, doc_category),
                 )
-                sync_contractor_active_coi(conn, contractor_id)
-                row = _contractor_after_upload(conn, contractor_id, set_pending_status=set_pending_status)
-                c = row_to_contractor(row, city_today(conn))
-                attach_contractor_documents(conn, [c])
-                record_audit(user["username"], "permits.contractor_coi_upload", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id}: {orig_name} (v{next_round})", conn=conn)
+            conn.execute(
+                "INSERT INTO contractor_documents "
+                "(contractor_id, doc_category, title, filename, content_type, size_bytes, object_key, uploaded_by, revision_round, is_superseded) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE)",
+                (contractor_id, doc_category, orig_name, orig_name, ctype, len(data), obj_key, user["username"], next_round),
+            )
+            sync_contractor_active_coi(conn, contractor_id)
+            row = _contractor_after_upload(conn, contractor_id, set_pending_status=set_pending_status)
+            c = row_to_contractor(row, city_today(conn))
+            attach_contractor_documents(conn, [c])
+            record_audit(user["username"], "permits.contractor_coi_upload", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id}: {orig_name} (v{next_round})", conn=conn)
         return c
 
     return await run_in_threadpool(_persist)

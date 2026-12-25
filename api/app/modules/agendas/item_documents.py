@@ -90,48 +90,51 @@ async def upload_document(
             check = enforce(conn, user, "agenda_document", 0, data, filename=safe_name, override_reason=override_reason)
 
         object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-        with staged_object(  # noqa: SIM117
-            document_storage(),
-            document_bucket(),
-            object_key,
-            io.BytesIO(data),
-            length=len(data),
-            content_type=content_type,
+        with (
+            staged_object(
+                document_storage(),
+                document_bucket(),
+                object_key,
+                io.BytesIO(data),
+                length=len(data),
+                content_type=content_type,
+            ),
+            pool.connection() as conn,
+            conn.transaction(),
         ):
-            with pool.connection() as conn, conn.transaction():
-                require_agenda_not_finalized(conn, agenda_id)
-                if not conn.execute(
-                    "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-                    (item_id, agenda_id),
-                ).fetchone():
-                    raise HTTPException(status_code=404, detail="Agenda item not found")
-                next_pos = returned_row(conn.execute(
-                    "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-                    (item_id,),
-                ))[0]
-                conn.execute(
-                    "INSERT INTO agenda_documents "
-                    "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, "
-                    "uploaded_by, alt_text) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                    (
-                        item_id,
-                        next_pos,
-                        doc_title,
-                        safe_name,
-                        content_type,
-                        len(data),
-                        digest,
-                        object_key,
-                        user["id"],
-                        alt_text.strip() if isinstance(alt_text, str) else "",
-                    ),
-                )
-                touch_agenda(conn, agenda_id)
-                loaded = load_agenda(conn, agenda_id)
-                if loaded is None:
-                    raise HTTPException(status_code=404, detail="Agenda not found")
-                return {**loaded, "upload_check": check}
+            require_agenda_not_finalized(conn, agenda_id)
+            if not conn.execute(
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
+                (item_id, agenda_id),
+            ).fetchone():
+                raise HTTPException(status_code=404, detail="Agenda item not found")
+            next_pos = returned_row(conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+                (item_id,),
+            ))[0]
+            conn.execute(
+                "INSERT INTO agenda_documents "
+                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, "
+                "uploaded_by, alt_text) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    item_id,
+                    next_pos,
+                    doc_title,
+                    safe_name,
+                    content_type,
+                    len(data),
+                    digest,
+                    object_key,
+                    user["id"],
+                    alt_text.strip() if isinstance(alt_text, str) else "",
+                ),
+            )
+            touch_agenda(conn, agenda_id)
+            loaded = load_agenda(conn, agenda_id)
+            if loaded is None:
+                raise HTTPException(status_code=404, detail="Agenda not found")
+            return {**loaded, "upload_check": check}
 
     return await run_in_threadpool(_store_document)
 
@@ -165,43 +168,46 @@ def create_text_document(
             raise HTTPException(status_code=404, detail="Agenda item not found")
 
     object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-    with staged_object(  # noqa: SIM117
-        document_storage(),
-        document_bucket(),
-        object_key,
-        io.BytesIO(data),
-        length=len(data),
-        content_type="text/plain; charset=utf-8",
+    with (
+        staged_object(
+            document_storage(),
+            document_bucket(),
+            object_key,
+            io.BytesIO(data),
+            length=len(data),
+            content_type="text/plain; charset=utf-8",
+        ),
+        pool.connection() as conn,
+        conn.transaction(),
     ):
-        with pool.connection() as conn, conn.transaction():
-            require_agenda_not_finalized(conn, agenda_id)
-            if not conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-                (item_id, agenda_id),
-            ).fetchone():
-                raise HTTPException(status_code=404, detail="Agenda item not found")
-            next_pos = returned_row(conn.execute(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-                (item_id,),
-            ))[0]
-            conn.execute(
-                "INSERT INTO agenda_documents "
-                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (
-                    item_id,
-                    next_pos,
-                    doc_title,
-                    safe_name,
-                    "text/plain; charset=utf-8",
-                    len(data),
-                    digest,
-                    object_key,
-                    user["id"],
-                ),
-            )
-            touch_agenda(conn, agenda_id)
-            return load_agenda(conn, agenda_id)
+        require_agenda_not_finalized(conn, agenda_id)
+        if not conn.execute(
+            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
+            (item_id, agenda_id),
+        ).fetchone():
+            raise HTTPException(status_code=404, detail="Agenda item not found")
+        next_pos = returned_row(conn.execute(
+            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+            (item_id,),
+        ))[0]
+        conn.execute(
+            "INSERT INTO agenda_documents "
+            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                item_id,
+                next_pos,
+                doc_title,
+                safe_name,
+                "text/plain; charset=utf-8",
+                len(data),
+                digest,
+                object_key,
+                user["id"],
+            ),
+        )
+        touch_agenda(conn, agenda_id)
+        return load_agenda(conn, agenda_id)
 
 
 @router.post("/{agenda_id}/items/{item_id}/generate-document", status_code=201)
@@ -264,48 +270,51 @@ def generate_document_from_template(
     safe_name = f"{slug[:60]}.pdf"
     digest = hashlib.sha256(pdf_bytes).hexdigest()
     object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-    with staged_object(  # noqa: SIM117
-        document_storage(),
-        document_bucket(),
-        object_key,
-        io.BytesIO(pdf_bytes),
-        length=len(pdf_bytes),
-        content_type="application/pdf",
+    with (
+        staged_object(
+            document_storage(),
+            document_bucket(),
+            object_key,
+            io.BytesIO(pdf_bytes),
+            length=len(pdf_bytes),
+            content_type="application/pdf",
+        ),
+        pool.connection() as conn,
+        conn.transaction(),
     ):
-        with pool.connection() as conn, conn.transaction():
-            require_agenda_not_finalized(conn, agenda_id)
-            if not conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-                (item_id, agenda_id),
-            ).fetchone():
-                raise HTTPException(status_code=404, detail="Agenda item not found")
-            next_pos = returned_row(conn.execute(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-                (item_id,),
-            ))[0]
+        require_agenda_not_finalized(conn, agenda_id)
+        if not conn.execute(
+            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
+            (item_id, agenda_id),
+        ).fetchone():
+            raise HTTPException(status_code=404, detail="Agenda item not found")
+        next_pos = returned_row(conn.execute(
+            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+            (item_id,),
+        ))[0]
+        conn.execute(
+            "INSERT INTO agenda_documents "
+            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                item_id,
+                next_pos,
+                label,
+                safe_name,
+                "application/pdf",
+                len(pdf_bytes),
+                digest,
+                object_key,
+                user["id"],
+            ),
+        )
+        if doc_num:
             conn.execute(
-                "INSERT INTO agenda_documents "
-                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (
-                    item_id,
-                    next_pos,
-                    label,
-                    safe_name,
-                    "application/pdf",
-                    len(pdf_bytes),
-                    digest,
-                    object_key,
-                    user["id"],
-                ),
+                "UPDATE agenda_items SET ordinance_number = %s WHERE id = %s AND agenda_id = %s",
+                (doc_num, item_id, agenda_id),
             )
-            if doc_num:
-                conn.execute(
-                    "UPDATE agenda_items SET ordinance_number = %s WHERE id = %s AND agenda_id = %s",
-                    (doc_num, item_id, agenda_id),
-                )
-            touch_agenda(conn, agenda_id)
-            return load_agenda(conn, agenda_id)
+        touch_agenda(conn, agenda_id)
+        return load_agenda(conn, agenda_id)
 
 
 @router.delete("/{agenda_id}/items/{item_id}/documents/{doc_id}")

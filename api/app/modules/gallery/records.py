@@ -62,7 +62,7 @@ PHOTO_COLS = (
 def album_dict(conn: Conn, r, *, public_only: bool = False, photo_count: int | None = None, first_photo_id: int | None = None) -> dict:
     aid = r["id"]
     cover_id = r["cover_photo_id"]
-    if "photo_count" in r.keys():  # noqa: SIM118
+    if "photo_count" in r.keys():  # noqa: SIM118 - a Row is a tuple, so `in r` searches the values
         resolved_count = int(r["photo_count"] or 0)
         resolved_first = r["first_photo_id"]
     elif photo_count is not None:

@@ -107,34 +107,37 @@ def _hero_file(raw: bytes) -> tuple[bytes, str, str]:
 
 def _store_logo(out_bytes: bytes, ext: str, content_type: str, user: dict) -> dict:
     new_key = tenant_object_key(f"preferences/city_logo_{uuid.uuid4().hex[:12]}.{ext}")
-    with staged_object(  # noqa: SIM117
-        document_storage(),
-        document_bucket(),
-        new_key,
-        io.BytesIO(out_bytes),
-        length=len(out_bytes),
-        content_type=content_type,
+    with (
+        staged_object(
+            document_storage(),
+            document_bucket(),
+            new_key,
+            io.BytesIO(out_bytes),
+            length=len(out_bytes),
+            content_type=content_type,
+        ),
+        pool.connection() as conn,
+        conn.transaction(),
     ):
-        with pool.connection() as conn, conn.transaction():
-            old_row = conn.execute(
-                "SELECT city_logo_key FROM site_settings WHERE id = 1 FOR UPDATE"
-            ).fetchone()
-            old_key = old_row["city_logo_key"] if old_row else ""
-            conn.execute(
-                "UPDATE site_settings SET city_logo_key = %s, updated_at = now() WHERE id = 1",
-                (new_key,),
+        old_row = conn.execute(
+            "SELECT city_logo_key FROM site_settings WHERE id = 1 FOR UPDATE"
+        ).fetchone()
+        old_key = old_row["city_logo_key"] if old_row else ""
+        conn.execute(
+            "UPDATE site_settings SET city_logo_key = %s, updated_at = now() WHERE id = 1",
+            (new_key,),
+        )
+        actor = user.get("username", "") if isinstance(user, dict) else ""
+        if actor:
+            record_audit(
+                actor,
+                "branding.logo_upload",
+                "preferences",
+                "1",
+                "Uploaded city logo",
+                conn=conn,
             )
-            actor = user.get("username", "") if isinstance(user, dict) else ""
-            if actor:
-                record_audit(
-                    actor,
-                    "branding.logo_upload",
-                    "preferences",
-                    "1",
-                    "Uploaded city logo",
-                    conn=conn,
-                )
-            prefs = load_site_settings(conn)
+        prefs = load_site_settings(conn)
 
     if old_key and old_key != new_key:
         remove_storage_objects([old_key])
@@ -209,34 +212,37 @@ _HERO_MEDIA = {
 
 def _store_hero(out_bytes: bytes, ext: str, content_type: str, user: dict) -> dict:
     new_key = tenant_object_key(f"preferences/hero_banner_{uuid.uuid4().hex[:12]}.{ext}")
-    with staged_object(  # noqa: SIM117
-        document_storage(),
-        document_bucket(),
-        new_key,
-        io.BytesIO(out_bytes),
-        length=len(out_bytes),
-        content_type=content_type,
+    with (
+        staged_object(
+            document_storage(),
+            document_bucket(),
+            new_key,
+            io.BytesIO(out_bytes),
+            length=len(out_bytes),
+            content_type=content_type,
+        ),
+        pool.connection() as conn,
+        conn.transaction(),
     ):
-        with pool.connection() as conn, conn.transaction():
-            old_row = conn.execute(
-                "SELECT hero_image_key FROM site_settings WHERE id = 1 FOR UPDATE"
-            ).fetchone()
-            old_key = old_row["hero_image_key"] if old_row else ""
-            conn.execute(
-                "UPDATE site_settings SET hero_image_key = %s, updated_at = now() WHERE id = 1",
-                (new_key,),
+        old_row = conn.execute(
+            "SELECT hero_image_key FROM site_settings WHERE id = 1 FOR UPDATE"
+        ).fetchone()
+        old_key = old_row["hero_image_key"] if old_row else ""
+        conn.execute(
+            "UPDATE site_settings SET hero_image_key = %s, updated_at = now() WHERE id = 1",
+            (new_key,),
+        )
+        actor = user.get("username", "") if isinstance(user, dict) else ""
+        if actor:
+            record_audit(
+                actor,
+                "branding.hero_upload",
+                "preferences",
+                "1",
+                "Uploaded hero banner",
+                conn=conn,
             )
-            actor = user.get("username", "") if isinstance(user, dict) else ""
-            if actor:
-                record_audit(
-                    actor,
-                    "branding.hero_upload",
-                    "preferences",
-                    "1",
-                    "Uploaded hero banner",
-                    conn=conn,
-                )
-            prefs = load_site_settings(conn)
+        prefs = load_site_settings(conn)
 
     if old_key and old_key != new_key:
         remove_storage_objects([old_key])

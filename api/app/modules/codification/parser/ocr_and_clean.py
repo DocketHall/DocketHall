@@ -157,12 +157,10 @@ def _is_boundary_line(line: str, prev_line: str = "") -> bool:
                 if (rest and rest[0].islower()) or (rx == _PREFIXED_SEC_LINE_RE and prev_wrap_ref):
                     return False
             return True
-    if (  # noqa: SIM103
+    return bool(
         _DOT_OUTLINE_RE.match(line)
         and (not prev or prev.endswith((".", ":", ";", ")", '"', "!", "?")) or len(prev) <= 72)
-    ):
-        return True
-    return False
+    )
 
 
 def _repeated_edge_templates(pages: list[list[str]]) -> set[str]:

@@ -159,44 +159,47 @@ def send_minutes_for_approval(
     digest = hashlib.sha256(pdf_bytes).hexdigest()
 
     obj_key = tenant_object_key(f"agendas/{body.target_agenda_id}/minutes/{uuid.uuid4().hex[:8]}_{filename}")
-    with staged_object(  # noqa: SIM117
-        document_storage(),
-        document_bucket(),
-        obj_key,
-        io.BytesIO(pdf_bytes),
-        length=len(pdf_bytes),
-        content_type="application/pdf",
+    with (
+        staged_object(
+            document_storage(),
+            document_bucket(),
+            obj_key,
+            io.BytesIO(pdf_bytes),
+            length=len(pdf_bytes),
+            content_type="application/pdf",
+        ),
+        pool.connection() as conn,
+        conn.transaction(),
     ):
-        with pool.connection() as conn, conn.transaction():
-            require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
-            require_minutes_editable(conn, body.target_agenda_id, user)
-            pos_row = conn.execute(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-                (body.target_agenda_id,),
-            ).fetchone()
-            next_pos = pos_row[0] if pos_row else 1
-            item_row = returned_row(conn.execute(
-                "INSERT INTO agenda_items "
-                "(agenda_id, position, title, description, section, recommended_motion, source_agenda_id) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                (
-                    body.target_agenda_id,
-                    next_pos,
-                    item_title,
-                    f"Proposed meeting minutes from {agenda['title']}{date_part} submitted for approval.",
-                    section_name,
-                    rec_motion,
-                    agenda_id,
-                ),
-            ))
-            new_item_id = item_row["id"]
-            conn.execute(
-                "INSERT INTO agenda_documents "
-                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                "VALUES (%s, 1, %s, %s, 'application/pdf', %s, %s, %s, %s)",
-                (new_item_id, doc_title, filename, len(pdf_bytes), digest, obj_key, db_user_id(user)),
-            )
-            conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (body.target_agenda_id,))
+        require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
+        require_minutes_editable(conn, body.target_agenda_id, user)
+        pos_row = conn.execute(
+            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+            (body.target_agenda_id,),
+        ).fetchone()
+        next_pos = pos_row[0] if pos_row else 1
+        item_row = returned_row(conn.execute(
+            "INSERT INTO agenda_items "
+            "(agenda_id, position, title, description, section, recommended_motion, source_agenda_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                body.target_agenda_id,
+                next_pos,
+                item_title,
+                f"Proposed meeting minutes from {agenda['title']}{date_part} submitted for approval.",
+                section_name,
+                rec_motion,
+                agenda_id,
+            ),
+        ))
+        new_item_id = item_row["id"]
+        conn.execute(
+            "INSERT INTO agenda_documents "
+            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+            "VALUES (%s, 1, %s, %s, 'application/pdf', %s, %s, %s, %s)",
+            (new_item_id, doc_title, filename, len(pdf_bytes), digest, obj_key, db_user_id(user)),
+        )
+        conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (body.target_agenda_id,))
 
     record_audit(
         user["username"],

@@ -66,12 +66,15 @@ async def read_picture(file: UploadFile, prefix: str) -> Picture:
 @contextmanager
 def _stored(picture: Picture) -> Iterator[Conn]:
     """A transaction with the picture in storage. The file is removed again if the transaction fails."""
-    with staged_object(  # noqa: SIM117
-        document_storage(), document_bucket(), picture.key, io.BytesIO(picture.data),
-        length=len(picture.data), content_type=picture.media_type,
+    with (
+        staged_object(
+            document_storage(), document_bucket(), picture.key, io.BytesIO(picture.data),
+            length=len(picture.data), content_type=picture.media_type,
+        ),
+        pool.connection() as conn,
+        conn.transaction(),
     ):
-        with pool.connection() as conn, conn.transaction():
-            yield conn
+        yield conn
 
 
 def require_category(category_id: int) -> None:

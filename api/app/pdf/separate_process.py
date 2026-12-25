@@ -63,7 +63,7 @@ class UnreadablePdfError(Exception):
 
 def _run(worker: str, job: str, data: bytes, seconds: float, options: dict[str, Any]) -> subprocess.CompletedProcess[bytes]:
     try:
-        return subprocess.run(  # noqa: S603
+        return subprocess.run(  # noqa: S603 - our own modules, named by the callers here; no shell
             [sys.executable, "-B", "-m", worker, str(math.ceil(seconds)), str(_MEMORY_BYTES), str(_ANSWER_BYTES)],
             input=b"".join((json.dumps({"job": job, "options": options}).encode("ascii"), b"\n", data)),
             capture_output=True,

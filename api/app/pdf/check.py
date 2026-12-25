@@ -29,10 +29,15 @@ from fastapi.concurrency import run_in_threadpool
 from .access import require_document_staff
 # The checks that other modules also use on their own; check_worker.py runs them.
 from .check_office import OFFICE_EXTENSIONS
-from .check_report import NEEDS_REVIEW, is_placeholder_alt, is_placeholder_title  # noqa: F401
-from .check_tags import analyze_structure, table_needs_headers  # noqa: F401
-from .check_worker import image_only_pages, titles_disagree  # noqa: F401
+from .check_report import NEEDS_REVIEW as NEEDS_REVIEW
+from .check_report import is_placeholder_alt as is_placeholder_alt
+from .check_report import is_placeholder_title as is_placeholder_title
+from .check_tags import analyze_structure as analyze_structure
+from .check_tags import table_needs_headers as table_needs_headers
+from .check_worker import image_only_pages as image_only_pages
+from .check_worker import titles_disagree as titles_disagree
 from .limits import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
+from .verapdf import validate_pdf_with_verapdf
 from ..tenancy import get_current_tenant_slug
 from ..untrusted_text import storable
 
@@ -105,7 +110,7 @@ def _check_in_worker(kind: str, data: bytes, filename: str, note: str = "", expe
     if not _WORKER_SLOTS.acquire(timeout=_CHECK_TIMEOUT_SECONDS):
         raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
     try:
-        proc = subprocess.run(  # noqa: S603
+        proc = subprocess.run(  # noqa: S603 - our own worker script; no shell, the file goes in on stdin
             [
                 sys.executable, "-I", "-B", _WORKER_PATH,
                 str(_CHECK_TIMEOUT_SECONDS), str(_CHECK_MEMORY_BYTES),
@@ -179,8 +184,6 @@ async def check_uploaded_pdf(
     finally:
         _TENANT_CHECK_LIMITER.release(tenant_slug)
 
-
-from .verapdf import validate_pdf_with_verapdf  # noqa: E402
 
 
 @router.post("/verapdf")

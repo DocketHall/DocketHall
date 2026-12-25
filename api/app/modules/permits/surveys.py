@@ -211,26 +211,28 @@ async def upload_historical_survey(
         orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
         ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
         obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
-        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
-            with pool.connection() as conn:
-                # The parcel may have been deleted while the file was being stored.
-                if not conn.execute("SELECT 1 FROM permit_parcels WHERE id = %s FOR KEY SHARE", (parcel_db_id,)).fetchone():
-                    raise HTTPException(status_code=404, detail="Parcel not found")
-                row = returned_row(conn.execute(
-                    "INSERT INTO property_surveys "
-                    "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
-                    "VALUES (%s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                    "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
-                    (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
-                ))
-                record_audit(
-                    user["username"],
-                    "permits.survey_uploaded",
-                    "property_surveys",
-                    str(row["id"]),
-                    f"Uploaded {stype} survey {orig_name} for parcel #{parcel_db_id}",
-                    conn=conn,
-                )
+        with (
+            staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype),
+            pool.connection() as conn,
+        ):
+            # The parcel may have been deleted while the file was being stored.
+            if not conn.execute("SELECT 1 FROM permit_parcels WHERE id = %s FOR KEY SHARE", (parcel_db_id,)).fetchone():
+                raise HTTPException(status_code=404, detail="Parcel not found")
+            row = returned_row(conn.execute(
+                "INSERT INTO property_surveys "
+                "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+                "VALUES (%s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
+                (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
+            ))
+            record_audit(
+                user["username"],
+                "permits.survey_uploaded",
+                "property_surveys",
+                str(row["id"]),
+                f"Uploaded {stype} survey {orig_name} for parcel #{parcel_db_id}",
+                conn=conn,
+            )
         return {
             "id": row["id"],
             "property_id": row["property_id"],
