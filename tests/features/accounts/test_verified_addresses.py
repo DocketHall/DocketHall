@@ -16,6 +16,7 @@
 """Asking the city to verify an address, how staff decide, and whom the city then counts as a resident."""
 
 import json
+from datetime import date, timedelta
 
 import pytest
 
@@ -406,3 +407,129 @@ def test_waiting_requests_come_a_page_at_a_time(resident, clerk):
     assert (len(ok(first)["requests"]), first.headers["x-has-more"]) == (2, "true")
     rest = clerk.get(f"{RESIDENCY}/requests", params={"limit": 2, "offset": 2})
     assert (len(ok(rest)["requests"]), rest.headers["x-has-more"]) == (1, "false")
+
+
+def households(client) -> list[str]:
+    from app.db import pool
+    from app.residency import resident_households
+
+    with pool.connection() as conn:
+        return resident_households(conn, client.user["id"])
+
+
+def today():
+    from app.civic_time import city_today
+    from app.db import pool
+
+    with pool.connection() as conn:
+        return city_today(conn)
+
+
+def test_only_an_approval_that_still_runs_makes_a_household(resident, clerk):
+    ask(resident, add(resident))
+    assert households(resident) == []
+    approved = approve(clerk)
+    assert len(households(resident)) == 1
+    sql("UPDATE address_verifications SET expires_on = %s", today() - timedelta(days=1))
+    assert households(resident) == []
+    sql("UPDATE address_verifications SET expires_on = %s", today())
+    ok(clerk.post(f"{RESIDENCY}/verified/{approved['id']}/end", json={"reason": "Moved away"}))
+    assert households(resident) == []
+
+
+def test_a_declined_request_after_an_expired_approval_shows_no_end_date(resident, clerk):
+    home = add(resident)
+    ask(resident, home)
+    approve(clerk)
+    sql("UPDATE address_verifications SET expires_on = %s", today() - timedelta(days=1))
+    ask(resident, home)
+    [request] = waiting(clerk)
+    ok(clerk.post(f"{RESIDENCY}/requests/{request['id']}/decline", json={"reason": "Old bill"}))
+    now = standing(resident, home)
+    assert (now["state"], now["until"]) == ("declined", "")
+
+
+def test_deciding_one_request_keeps_the_proof_of_another(resident, clerk):
+    neighbor = person(last_name="Roe")
+    ask(resident, add(resident))
+    ask(neighbor, add(neighbor, line1="4 Elm Street"))
+    first = waiting(clerk)[0]
+    ok(clerk.post(f"{RESIDENCY}/requests/{first['id']}/approve", json={"proof_kind": "lease"}))
+    assert is_stored(proof_key(neighbor))
+
+
+def test_a_request_is_withdrawn_only_by_its_sender_and_only_for_that_address(resident, clerk):
+    home, cabin = add(resident), add(resident, label="Cabin", line1="4 Shore Road")
+    ask(resident, home)
+    ask(resident, cabin)
+    assert person().delete(f"{ADDRESSES}/{home}/verification").status_code == 409
+    assert standing(resident, home)["waiting"]
+    ok(resident.delete(f"{ADDRESSES}/{home}/verification"))
+    assert (standing(resident, home)["waiting"], standing(resident, cabin)["waiting"]) == (False, True)
+
+
+def test_deleting_an_address_leaves_other_approvals(resident, clerk):
+    home = add(resident)
+    ask(resident, home)
+    approve(clerk)
+    neighbor = person(last_name="Roe")
+    elm = add(neighbor, line1="4 Elm Street")
+    ask(neighbor, elm)
+    approve(clerk)
+    ok(resident.delete(f"{ADDRESSES}/{home}"))
+    assert standing(neighbor, elm)["is_resident"]
+
+
+def test_staff_search_the_verified_through_the_last_day(resident, clerk):
+    ask(resident, add(resident))
+    approve(clerk)
+    sql("UPDATE address_verifications SET expires_on = %s", today())
+
+    def found(search):
+        return len(ok(clerk.get(f"{RESIDENCY}/verified", params={"search": search}))["people"])
+
+    assert (found(""), found(" lee "), found("12 oak"), found("nobody")) == (1, 1, 1, 0)
+
+
+@pytest.mark.parametrize(("line1", "days_left", "counted"), [
+    ("12 Oak Street", 0, True), ("12 Oak Street", -1, False), ("4 Elm Street", 30, False),
+])
+def test_the_hint_counts_only_others_still_verified_at_that_address(resident, clerk, line1, days_left, counted):
+    neighbor = person(last_name="Roe")
+    ask(neighbor, add(neighbor, line1=line1))
+    approve(clerk)
+    sql("UPDATE address_verifications SET expires_on = %s", today() + timedelta(days=days_left))
+    ask(resident, add(resident))
+    assert waiting(clerk)[0]["hints"] == (["Other people verified at this address: 1."] if counted else [])
+
+
+def test_an_approval_given_on_leap_day_ends_on_february_28(rules, monkeypatch):
+    from app import residency
+    from app.db import pool
+
+    monkeypatch.setattr(residency, "city_today", lambda conn: date(2028, 2, 29))
+    with pool.connection() as conn:
+        assert residency.last_day(conn, "owner") == date(2031, 2, 28)
+
+
+def test_ten_requests_a_day_are_taken_and_no_more(resident):
+    home = add(resident)
+    for _ in range(10):
+        ask(resident, home)
+        ok(resident.delete(f"{ADDRESSES}/{home}/verification"))
+    assert send(resident, home).status_code == 429
+
+
+def test_a_file_of_exactly_the_largest_size_is_taken(resident):
+    from app.residency_routes import MAX_PROOF_BYTES
+
+    file = ("bill.pdf", b"%PDF-1.4".ljust(MAX_PROOF_BYTES, b" "), "application/pdf")
+    ok(send(resident, add(resident), file=file), 201)
+
+
+@pytest.mark.parametrize(("last_name", "customer"), [("", "Pat Lee"), ("Lee", " ")])
+def test_the_hint_says_nothing_about_names_when_one_is_missing(clerk, last_name, customer):
+    sql("INSERT INTO utility_accounts (account_number, customer_name, service_address) VALUES ('U-1', %s, '12 Oak St')", customer)
+    someone = person(last_name=last_name)
+    ask(someone, add(someone))
+    assert waiting(clerk)[0]["hints"] == ["Utility account at this address."]

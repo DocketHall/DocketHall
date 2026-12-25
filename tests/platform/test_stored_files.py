@@ -362,3 +362,25 @@ def test_every_file_of_a_city_is_kept_under_its_own_name(api_app, test_storage_d
     new = files() - before
     assert len(new) > len(KINDS)
     assert all(f"/tenants/{slug}/" in f"/{name}" for name in new), new
+
+
+@pytest.mark.parametrize(("declared", "data", "inline"), [
+    ("image/jpeg", b"\xff\xd8\xff picture", True), ("image/jpeg", PAGE, False), ("image/png", b"\xff\xd8\xff picture", False),
+    ("image/gif", b"GIF89a picture", True), ("image/gif", PAGE, False), ("image/png", b"GIF89a picture", False),
+    ("image/webp", b"RIFF0000WEBP", True), ("image/webp", PAGE, False), ("image/png", b"RIFF0000WEBP", False),
+])
+def test_a_picture_opens_in_the_browser_only_as_what_it_is(declared, data, inline):
+    from app.storage.file_types import safe_inline_media_type
+
+    expected = (declared, "inline") if inline else ("application/octet-stream", "attachment")
+    assert safe_inline_media_type(data, declared) == expected
+
+
+@pytest.mark.parametrize("data", [b"not a picture at all", b"RIFF0000WAVEfmt ", b"0000 000WEBPfmt "])
+def test_a_file_that_is_not_webp_is_refused_as_one(data):
+    from app.storage.file_types import validate_document_upload
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException):
+        validate_document_upload("photo.webp", data)
+    assert validate_document_upload("photo.webp", b"RIFF0000WEBP") == "image/webp"

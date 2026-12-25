@@ -84,3 +84,28 @@ def test_a_message_and_its_mail_are_saved_together(admin_client, applicant_clien
     with pytest.raises(RuntimeError):
         say(applicant_client if sender == "resident" else admin_client, complaint)
     assert messages(complaint) == 0
+
+
+def test_an_empty_message_is_refused(applicant_client, complaint):
+    assert say(applicant_client, complaint, "   ").status_code == 400
+    assert messages(complaint) == 0
+
+
+def test_the_resident_is_not_mailed_an_internal_note(admin_client, complaint, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_, **__: sent.append(to))
+    ok(say(admin_client, complaint, "Between us", is_internal=True), 201)
+    assert sent == []
+
+
+@pytest.mark.parametrize(("address", "allowed", "mailed"), [
+    ("pat@example.com", True, True), ("pat@example.com", False, False), ("front desk", True, False),
+])
+def test_a_receipt_goes_only_to_an_email_address_within_its_limit(monkeypatch, address, allowed, mailed):
+    from app.modules.complaints import messages as module
+
+    sent = []
+    monkeypatch.setattr(module, "check_public_confirm_email_rate_limit", lambda _: allowed)
+    monkeypatch.setattr(module.mail, "send_direct_email", lambda to, *_, **__: sent.append(to))
+    module.confirm_receipt(None, address, "Received", "Your number is 1", "/#complaints", None)
+    assert sent == ([[address]] if mailed else [])

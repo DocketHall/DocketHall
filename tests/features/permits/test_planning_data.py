@@ -146,3 +146,20 @@ def test_the_decision_clock_stops_once_a_permit_is_decided(status, urgency):
 
     clock = compute_statutory_clock({"complete_date": "2026-03-02"}, status, date(2026, 3, 3))
     assert clock["urgency"] == urgency
+
+
+@pytest.mark.parametrize(("today", "urgency"), [
+    (date(2026, 4, 16), "ok"), (date(2026, 4, 17), "warning"), (date(2026, 5, 1), "warning"), (date(2026, 5, 2), "overdue"),
+])
+def test_the_decision_clock_warns_for_the_last_two_weeks(today, urgency):
+    from app.modules.permits.loading import compute_statutory_clock
+
+    # Sixty days after March 2 is May 1.
+    assert compute_statutory_clock({"complete_date": "2026-03-02"}, "submitted", today)["urgency"] == urgency
+
+
+@pytest.mark.parametrize("given", [{}, {"abutting_owners": None}, {"abutting_owners": "Pat Lee"}])
+def test_planning_data_without_a_list_of_neighbors_has_an_empty_one(given):
+    from app.modules.permits.loading import clean_planning_data
+
+    assert clean_planning_data(given)["abutting_owners"] == []
