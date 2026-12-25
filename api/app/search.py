@@ -49,7 +49,7 @@ def global_public_search(q: str = Query("", max_length=200)):
     term = q.strip()
     if len(term) < 2:
         return {"query": term, "results": []}
-    results: dict[tuple, dict] = {}
+    found: dict[tuple, dict] = {}
     searches = variants(term)
     # The first search is what was typed, as it was typed.
     patterns = [f"%{term}%", *(f"%{words}%" for words in searches[1:])]
@@ -58,8 +58,9 @@ def global_public_search(q: str = Query("", max_length=200)):
             if module.public.search and is_public_card_enabled(module.id):
                 for like in patterns:
                     for hit in answer_of(conn, module.id, "search results", partial(module.public.search, conn, like), []):
-                        results.setdefault(identity(hit), {"tier": module.public.search_tier, **hit})
-    return {"query": term, "results": ranked(list(results.values()), searches)[:40]}
+                        found.setdefault(identity(hit), {"tier": module.public.search_tier, **hit})
+    results = ranked(list(found.values()), searches)
+    return {"query": term, "results": results[:40]}
 
 
 @router.get("/transparency", dependencies=[Depends(require_public_card_enabled("transparency"))], response_model=TransparencyOut, response_model_exclude_unset=True)

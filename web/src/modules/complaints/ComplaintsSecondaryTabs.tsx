@@ -77,7 +77,13 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                   <tr key={wo.id}>
                     <td className="small-text"><strong>{wo.work_order_number}</strong><div className="muted small-text">{wo.priority}</div></td>
                     <td className="small-text">{wo.category}{wo.asset_id && <div className="muted small-text">Asset: {wo.asset_id}</div>}</td>
-                    <td className="small-text"><strong>{wo.location || '—'}</strong><div className="muted small-text">{wo.description}</div></td>
+                    <td className="small-text"><strong>{wo.location || '—'}</strong><div className="muted small-text">{wo.description}</div>
+                      {wo.has_photo && (
+                        <a className="small-text" href={`/api/complaints/work-orders/${wo.id}/photo`} target="_blank" rel="noreferrer">
+                          View Photo<span className="sr-only"> for {wo.work_order_number} (opens in new tab)</span>
+                        </a>
+                      )}
+                    </td>
                     <td>{wo.assigned_crew || 'Unassigned'}</td>
                     <td>
                       <select

@@ -17,7 +17,7 @@
 
 import type { MapParcel } from '../detailTypes.js';
 
-export const TILE_SIZE = 256;
+export { TILE_SIZE, latToWorldY, lonToWorldX } from '../../../core/mapTiles.js';
 
 /** `[minX, maxX, minY, maxY]` in one pass; spreading a large layer into Math.min overflows the stack. */
 export function pointBounds(points: [number, number][]) {
@@ -29,16 +29,6 @@ export function pointBounds(points: [number, number][]) {
     if (y > b[3]) b[3] = y;
   }
   return points.length ? b : [0, 1, 0, 1];
-}
-
-export function lonToWorldX(lon: number, zoom: number) {
-  return ((lon + 180) / 360) * (2 ** zoom) * TILE_SIZE;
-}
-
-export function latToWorldY(lat: number, zoom: number) {
-  const clamped = Math.max(-85.0511, Math.min(85.0511, lat));
-  const rad = (clamped * Math.PI) / 180;
-  return ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * (2 ** zoom) * TILE_SIZE;
 }
 
 /** Status as a glyph and words, so map pins do not rely on colour alone (WCAG 1.4.1). */

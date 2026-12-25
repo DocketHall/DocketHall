@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
+import PointPicker from '../../../core/PointPicker.jsx';
 import AddressPicker from '../../../core/AddressPicker.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
@@ -65,7 +66,10 @@ function ServiceRequestTracker({ service }: { service: Service }) {
 }
 
 export default function ServiceRequestForm({ service, me = null }: { service: Service; me?: Resident | null }) {
-  const { woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation } = service;
+  const { woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation, chooseLocation, setPhoto, photoBox } = service;
+  const [showMap, setShowMap] = useState(false);
+  const [lat, lon] = [woForm.latitude, woForm.longitude].map((text) => (text.trim() ? Number(text) : NaN));
+  const point = Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
   const set = (key: keyof Service['woForm']) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => { const { value } = e.target; setWoForm((f) => ({ ...f, [key]: value })); };
 
   return (
@@ -94,23 +98,34 @@ export default function ServiceRequestForm({ service, me = null }: { service: Se
             value={woForm.location}
             onChange={(location) => setWoForm((f) => ({ ...f, location }))}
           />
+          <div className="stack">
+            <p className="field-hint">
+              Mark the spot, such as one on a trail with no street address. Your device asks before it shares where you are,
+              and the map comes from OpenStreetMap.
+            </p>
+            <div className="actions">
+              <button type="button" className="btn" onClick={pinLocation}>Use My Location</button>
+              <button type="button" className="btn" aria-expanded={showMap} onClick={() => setShowMap((v) => !v)}>
+                {showMap ? 'Hide Map' : 'Choose on a Map'}
+              </button>
+            </div>
+            {showMap && <PointPicker point={point} onPick={chooseLocation} />}
+            {point && <p className="flush" role="status">Map location chosen: {lat.toFixed(5)}, {lon.toFixed(5)}</p>}
+          </div>
           <details open={Boolean(woForm.latitude || woForm.longitude) || undefined}>
-            <summary className="disclosure text-link">Add a map location</summary>
-            <div className="stack gap-above">
-              <p className="field-hint">Use this when there is no street address, such as a spot on a trail. Your device will ask before it shares where you are.</p>
-              <div className="form-actions">
-                <button type="button" className="btn" onClick={pinLocation}>Pin My GPS Location</button>
-              </div>
-              <div className="field-row short">
-                <Field label="Latitude (optional)" hint="For example 45.068000">
-                  <input id="pub-311-lat" name="latitude" inputMode="decimal" value={woForm.latitude} onChange={set('latitude')} />
-                </Field>
-                <Field label="Longitude (optional)" hint="For example -92.971000">
-                  <input id="pub-311-lng" name="longitude" inputMode="decimal" value={woForm.longitude} onChange={set('longitude')} />
-                </Field>
-              </div>
+            <summary className="disclosure text-link">Type coordinates instead</summary>
+            <div className="field-row short gap-above">
+              <Field label="Latitude (optional)" hint="For example 45.068000">
+                <input id="pub-311-lat" name="latitude" inputMode="decimal" value={woForm.latitude} onChange={set('latitude')} />
+              </Field>
+              <Field label="Longitude (optional)" hint="For example -92.971000">
+                <input id="pub-311-lng" name="longitude" inputMode="decimal" value={woForm.longitude} onChange={set('longitude')} />
+              </Field>
             </div>
           </details>
+          <Field label="Photo (optional)" hint="One picture, up to 8 MB. Only city staff see it. The place and camera saved in it are removed.">
+            <input key={photoBox} id="pub-311-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
+          </Field>
         </fieldset>
         <fieldset className="form-section">
           <legend>About you</legend>
@@ -137,6 +152,7 @@ export default function ServiceRequestForm({ service, me = null }: { service: Se
             <p>
               For: {woDone.category}. Keep the number: it is how you check on this request. It is already filled in below.
             </p>
+            {woDone.photoError && <p className="error-msg">Your request was sent, but the photo was not added: {woDone.photoError}</p>}
           </SentConfirmation>
         )}
         <div className="form-actions">

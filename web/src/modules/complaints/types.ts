@@ -167,6 +167,7 @@ export interface WorkOrder {
   updated_at: string;
   latitude: number | null;
   longitude: number | null;
+  has_photo?: boolean;
 }
 
 /** What the public is told about a service request (WorkOrderStatusOut in answers.py). */

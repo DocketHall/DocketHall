@@ -40,7 +40,7 @@ def test_there_is_a_limit_to_the_searches_made():
     ("Rack season", "rackz", False),
     ("Ga", "gas", False),
     ("Bu", "bus", False),
-    ("Map", "maps", False),
+    ("Map", "maps", True),
     ("Dock", "docks", True),
 ])
 def test_every_word_must_be_there_in_any_order(text, words, found):

@@ -16,6 +16,9 @@
 """Public works orders and 311 requests: adding, changing, finding and deleting them."""
 from __future__ import annotations
 
+import io
+import mimetypes
+import os
 import secrets
 
 from fastapi import HTTPException, Request
@@ -25,20 +28,29 @@ from ... import mail, webhooks
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
+from ...document_privacy import without_private_details
 from ...field_errors import field_error
 from ...mail import send_notification_email
 from ...public_limits import may_email_staff
 from ...rows import Conn, Row
+from ...storage import (
+    StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, staged_object,
+    validate_document_upload,
+)
+from ...tenancy import tenant_object_key
 from ...writes import NOW
 from . import work_order_queries as queries
 from .messages import confirm_receipt
 from .case_view import iso_or_empty
+from .documents import safe_filename
 from .models import PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
 from .numbers import ORDER_NUMBERS
 from .queries import now_unless_set
 
 WO_PRIORITIES = ("low", "normal", "high", "emergency")
 WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
+PHOTO_TYPES = frozenset({".jpg", ".jpeg", ".png", ".webp", ".heic"})
+MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
 def _row_to_wo(r: Row) -> dict:
@@ -63,6 +75,7 @@ def _row_to_wo(r: Row) -> dict:
         "latitude": r["latitude"],
         "longitude": r["longitude"],
         "asset_record_id": r["asset_record_id"],
+        "has_photo": bool(r["photo_object_key"]),
     }
 
 
@@ -239,16 +252,51 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
     return _row_to_wo(row)
 
 
+def add_photo(work_order_number: str, filename: str | None, raw: bytes, request: Request) -> None:
+    """The photo that goes with a 311 request. Whoever sent the request has its number."""
+    order = ORDER_NUMBERS.find(work_order_number, request, _read_order)
+    if not order:
+        raise HTTPException(status_code=404, detail="Work order not found")
+    name = safe_filename(os.path.basename(filename or "photo"))
+    validate_document_upload(name, raw, allowed_exts=PHOTO_TYPES)
+    # Where and with what it was taken is removed: it can say where the reporter lives.
+    raw = without_private_details(name, raw)
+    key = tenant_object_key(f"complaints/work-orders/{order['id']}/{secrets.token_hex(8)}_{name}")
+    with (
+        staged_object(document_storage(), document_bucket(), key, io.BytesIO(raw), length=len(raw)),
+        pool.connection() as conn,
+        conn.transaction(),
+    ):
+        if not queries.add_photo(conn, order["id"], key, name):
+            raise HTTPException(status_code=409, detail="A photo can no longer be added to this request.")
+        record_audit(
+            "anonymous", "complaints.wo_photo", "public_works_orders", str(order["id"]),
+            f"Photo added to {order['work_order_number']}", conn=conn,
+        )
+
+
+def open_photo(wo_id: int) -> tuple[StoredFile, str, str]:
+    """A request's photo, its media type and its name."""
+    with pool.connection() as conn:
+        photo = queries.order_photo(conn, wo_id)
+    if not photo:
+        raise HTTPException(status_code=404, detail="This work order has no photo")
+    stored = open_stored_file(photo["photo_object_key"])
+    name = safe_filename(photo["photo_filename"])
+    return stored, mimetypes.guess_type(name)[0] or "application/octet-stream", name
+
+
 def delete_order(wo_id: int, user: dict) -> None:
     with pool.connection() as conn:
-        number = queries.delete_order(conn, wo_id)
-        if number is None:
+        deleted = queries.delete_order(conn, wo_id)
+        if deleted is None:
             raise HTTPException(status_code=404, detail="Work order not found")
         record_audit(
             user["username"],
             "complaints.wo_delete",
             "public_works_orders",
             str(wo_id),
-            f"Deleted {number}",
+            f"Deleted {deleted['work_order_number']}",
             conn=conn,
         )
+    remove_storage_objects([deleted["photo_object_key"]])

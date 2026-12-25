@@ -37,7 +37,10 @@ export function useServiceRequest(me?: UserPayload | null) {
     latitude: '',
     longitude: '',
   });
-  const [woDone, setWoDone] = useState<ServiceRequestStatus | null>(null);
+  const [woDone, setWoDone] = useState<(ServiceRequestStatus & { photoError?: string }) | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  // A new key empties the file box.
+  const [photoBox, setPhotoBox] = useState(0);
   const [woLookupNum, setWoLookupNum] = useState('');
   const [woLookupRes, setWoLookupRes] = useState<ServiceRequestStatus | null>(null);
   const [woLookupErr, setWoLookupErr] = useState<unknown>(null);
@@ -72,7 +75,21 @@ export function useServiceRequest(me?: UserPayload | null) {
         body: payload,
         fallback: 'Unable to submit 311 service request.',
       });
-      setWoDone(done);
+      // The request is in by now, so a photo that is refused must not look as if nothing was sent.
+      let photoError = '';
+      if (photo) {
+        const sent = new FormData();
+        sent.append('work_order_number', done.work_order_number);
+        sent.append('file', photo);
+        try {
+          await publicFetch('/api/complaints/work-orders/public/photo', { body: sent, fallback: 'The photo was not accepted.' });
+        } catch (err) {
+          photoError = (err as Thrown).message;
+        }
+        setPhoto(null);
+        setPhotoBox((n) => n + 1);
+      }
+      setWoDone({ ...done, photoError });
       // Kept for the next request and the next form, and the number is ready to check.
       saveKnownContact({ name: woForm.reporter_name, email: woForm.reporter_email });
       setWoLookupNum(done.work_order_number || '');
@@ -105,6 +122,11 @@ export function useServiceRequest(me?: UserPayload | null) {
     );
   }
 
+  function chooseLocation({ lat, lon }: { lat: number; lon: number }) {
+    setWoForm((f) => ({ ...f, latitude: lat.toFixed(6), longitude: lon.toFixed(6) }));
+    announce('The map location was added to the form.');
+  }
+
   async function lookUpRequest(e?: FormEvent<HTMLFormElement>) {
     e?.preventDefault?.();
     if (woLookupBusy) return;
@@ -133,7 +155,7 @@ export function useServiceRequest(me?: UserPayload | null) {
   }
 
   return {
-    woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation,
+    woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation, chooseLocation, setPhoto, photoBox,
     woLookupNum, setWoLookupNum, woLookupRes, woLookupErr, woLookupBusy, lookUpRequest,
   };
 }
