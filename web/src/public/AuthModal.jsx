@@ -179,14 +179,14 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         <button type="button" className="btn sm" data-dialog-close="" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
       {reason && mode === 'login' && (
-        <p className="muted small-text cod-first">{reason}</p>
+        <p className="muted small-text flush-top">{reason}</p>
       )}
       {demoMode && mode === 'login' && (
-        <div className="ruled cod-block-lg">
-          <div className="cod-auth-label">
+        <div className="ruled gap-below">
+          <div className="subheading">
             One-Click Demo Sign In
           </div>
-          <div className="cod-demo-grid">
+          <div className="cluster">
             {[
               ['clerk', 'Try as City Clerk'],
               ['inspector', 'Try as Inspector'],
@@ -234,12 +234,12 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         </div>
       )}
       {o365Enabled && mode === 'login' && (
-        <div className="ruled cod-block">
+        <div className="ruled gap-below">
           <a
             href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
-            className="cod-provider-btn"
+            className="btn"
           >
-            <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true">
+            <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true" className="gap-right">
               <rect x="1" y="1" width="9" height="9" fill="#f25022" />
               <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
               <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
@@ -391,7 +391,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           }}
         />
         <LiveStatus className="ok-msg">{info}</LiveStatus>
-        <div className="dialog-actions cod-dialog-actions">
+        <div className="dialog-actions gap-above">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <BusyButton type="submit" className="btn primary" busy={busy}>
             {busy
@@ -409,7 +409,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       <div className="muted-small gap-above">
         Fields marked with * are required.
       </div>
-      <div className="cod-auth-switch stack-sm">
+      <div className="link-list gap-above">
         {mode === 'login' && (
           <button
             type="button"

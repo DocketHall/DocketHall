@@ -22,29 +22,29 @@ import { GlobalSearchBar } from '../PublicHomeWidgets.jsx';
 export default function HeroBanner({ branding, canEditHomeText, onEditText, selectTab }) {
   return (
     <section
-      className="hero-banner"
+      className="home-hero"
       aria-label="City welcome banner"
       style={{
         backgroundImage: `linear-gradient(var(--cd-scrim), var(--cd-scrim-deep)), url('/api/branding/hero')`,
       }}
     >
-      <div className="hero-content">
-        <h1>
+      <div className="card column-narrow grow flush">
+        <h1 className="flush-top">
           {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
         </h1>
-        <div className="hero-subtitle">
+        <div className="gap-below">
           {branding.home_intro_body ? (
             <RichTextContent text={branding.home_intro_body} />
           ) : (
             <p>Your hub for city services, public records, and community updates</p>
           )}
         </div>
-        <GlobalSearchBar heroMode onSelectTab={selectTab} />
+        <GlobalSearchBar onSelectTab={selectTab} />
         {canEditHomeText && (
           <div className="gap-above">
             <button
               type="button"
-              className="btn sm cod-hero-btn"
+              className="btn sm"
               onClick={onEditText}
             >
               Edit Page Text

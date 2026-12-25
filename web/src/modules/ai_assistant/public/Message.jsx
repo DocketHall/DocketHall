@@ -25,7 +25,7 @@ export default function Message({ message: m }) {
         {m.role === 'user' ? (
           m.text
         ) : m.streaming && !m.text ? (
-          <div className="ai-thinking-bubble svc-ai-thinking-bare">
+          <div className="icon-row">
             <span className="ai-thinking-dots" aria-hidden="true">
               <span />
               <span />

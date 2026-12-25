@@ -51,7 +51,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
       <h2>Inspections &amp; Field Checklists</h2>
       {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them.</p>}
       {!isManager && permit.status !== 'approved' && permit.status !== 'issued' ? (
-        <p className="muted scheduling-closed">
+        <p className="muted surface box-pad-sm">
           Self-service inspection scheduling opens once your permit is <strong>Approved</strong> or <strong>Issued</strong>.
         </p>
       ) : (
@@ -201,7 +201,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                   </tr>
                   {isOpen && (
                     <tr>
-                      <td colSpan={isManager ? 7 : 6} className="checklist-cell">
+                      <td colSpan={isManager ? 7 : 6} className="surface box-pad">
                         <strong className="row-title">
                           Field Checklist — {ins.inspection_type}
                         </strong>
@@ -210,8 +210,8 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                         ) : (
                           <div className="item-stack">
                             {cl.map((ci, idx) => (
-                              <div key={idx} className="checklist-line">
-                                <span className="checklist-item">{ci.item}</span>
+                              <div key={idx} className="cluster-center">
+                                <span className="field-main">{ci.item}</span>
                                 {isManager ? (
                                   <>
                                     <select aria-label={`Status of ${ci.item}`}
@@ -252,7 +252,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                         )}
                         {isManager && (
                           <form
-                            className="checklist-add"
+                            className="row"
                             onSubmit={async (e) => {
                               e.preventDefault();
                               if (!newCheckItem.trim()) return;
@@ -273,7 +273,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                             <button type="submit" className="btn sm" aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</button>
                           </form>
                         )}
-                        <div className="inspection-files">
+                        <div className="divided stack-md">
                           <div className="between">
                             <strong>Field Photos &amp; Inspection Attachments</strong>
                             <label className="btn sm">
@@ -310,7 +310,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                           {docs.filter((d) => d.inspection_id === ins.id).length === 0 ? (
                             <span className="muted fine-print">No photos/files attached to this inspection yet.</span>
                           ) : (
-                            <div className="inspection-file-list">
+                            <div className="cluster">
                               {docs.filter((d) => d.inspection_id === ins.id).map((d) => (
                                 <a key={d.id} className="btn sm" href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">
                                   {d.filename} ({formatSize(d.size_bytes)})

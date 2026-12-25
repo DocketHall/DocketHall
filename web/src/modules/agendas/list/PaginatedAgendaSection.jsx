@@ -38,10 +38,10 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
     }
   };
   return (
-    <div className="agd-block">
-      <h2 className="agd-group">{sec.name} ({sec.rows.length})</h2>
+    <div className="gap-below">
+      <h2 className="gap-below">{sec.name} ({sec.rows.length})</h2>
       {!sec.rows.length ? (
-        <p className="muted agd-intro">No agendas in this category.</p>
+        <p className="muted flush-top">No agendas in this category.</p>
       ) : (
         <>
           <div role="region" tabIndex={0} aria-label={sec.name} className="scroll-x">
@@ -69,7 +69,7 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
                       <div className="actions">
                         <button type="button" className="btn sm primary" aria-label={`Open agenda ${a.title}`} data-focus-key={`agenda-open-${a.id}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
                         <select
-                          className="btn sm agd-fit"
+                          className="btn sm fit-width"
                           aria-label={`Category for ${a.title}`}
                           title="Saves when changed"
                           data-focus-key={`agenda-category-${a.id}`}

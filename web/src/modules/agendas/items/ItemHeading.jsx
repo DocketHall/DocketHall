@@ -33,7 +33,7 @@ export default function ItemHeading({
   ].filter(Boolean);
 
   return (
-    <div className="align-top inline-group">
+    <div className="align-top inline-group shrinkable">
       <span
         className="drag-handle"
         aria-hidden="true"
@@ -134,7 +134,7 @@ export default function ItemHeading({
               multiline
               value={item.description || ''}
               placeholder="Add summary or notes…"
-              className="muted agd-subline"
+              className="muted subtitle"
               title={`Click to edit summary or notes for ${item.title}`}
               onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                 method: 'PATCH', body: JSON.stringify({ description: next }),
@@ -145,7 +145,7 @@ export default function ItemHeading({
                 {itemMeta.join(' · ')}
               </div>
             )}
-            <div className="muted small-text agd-subline icon-row">
+            <div className="muted small-text gap-above-sm icon-row">
               <span>Video timestamp:</span>
               <InlineEditable
                 value={item.video_timestamp || ''}

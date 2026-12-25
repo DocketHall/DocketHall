@@ -155,13 +155,13 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       </div>
 
       {contractor && contractor.status === 'pending' && (
-        <div className="prm-notice prm-notice-warn">
+        <div className="box-warn box-pad-sm gap-below text-warn">
           Your registration or compliance update is pending staff review.
         </div>
       )}
 
       {contractor && contractor.compliance_issues?.length > 0 && (
-        <div role="alert" className="prm-notice prm-notice-error">
+        <div role="alert" className="box-error box-pad-sm gap-below text-error">
           <strong>Compliance Notice:</strong> {contractor.compliance_issues.join('; ')}
         </div>
       )}

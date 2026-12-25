@@ -23,7 +23,7 @@ import { safeHttpUrl, isExternalHttpUrl } from '../../core/safeUrl.js';
 import { publicRequest } from '../../core/publicRequest.js';
 import { announce } from '../../core/announce.js';
 
-export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
+export default function GlobalSearchBar({ onSelectTab }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState(null);
   const [searched, setSearched] = useState('');
@@ -59,25 +59,9 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   };
 
   return (
-    <div className={`${heroMode ? '' : 'card'} flush-bottom`}>
-      <form onSubmit={runSearch} className={heroMode ? 'hero-search' : 'row'} style={heroMode ? undefined : { alignItems: 'center', gap: '.5rem' }}>
-        <div className="cod-search-field">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="var(--cd-slate-500)"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="cod-search-icon"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="M21 21l-4.35-4.35" />
-          </svg>
-          <input
+    <div>
+      <form onSubmit={runSearch} className="row inline-row">
+        <input
             ref={inputRef}
             type="search"
             aria-label="Search all public services"
@@ -88,9 +72,8 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
               if (hint) setHint('');
               if (!e.target.value.trim()) setResults(null);
             }}
-            className="cod-search-input"
+            className="field-md"
           />
-        </div>
         <BusyButton type="submit" className="btn primary icon-label" busy={busy}>
           <svg
             aria-hidden="true"
@@ -117,27 +100,18 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
       {/* Mounted before the text so that screen readers pick up changes. */}
       <div role="status">
         {hint && (
-          <p style={{ margin: '.45rem 0 0', fontSize: '.84rem', color: heroMode ? 'var(--cd-white)' : 'var(--cd-slate-600)' }}>
+          <p className="muted small-text gap-above-sm flush-bottom">
             {hint}
           </p>
         )}
       </div>
 
       {Array.isArray(results) && (
-        <div
-          className={heroMode ? 'card' : ''}
-          style={{
-            marginTop: '.75rem',
-            borderTop: heroMode ? undefined : '1px solid var(--cd-slate-200)',
-            paddingTop: '.65rem',
-            textAlign: 'left',
-            color: 'var(--cd-slate-900)',
-          }}
-        >
+        <div className="divided">
           {results.length === 0 ? (
             <p className="muted flush">No matching public items found for &ldquo;{searched}&rdquo;.</p>
           ) : (
-            <div className="cod-hit-list">
+            <div className="stack-md scroll-y">
               {results.map((item, idx) => (
                 <button
                   key={`${item.module_id}-${idx}`}
@@ -149,16 +123,18 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                       onSelectTab(item.tab, item.slug || '');
                     }
                   }}
-                  className="cod-pick cod-hit"
+                  className="item surface"
                 >
+                  <div className="head-row">
                   <div className="media-row">
                     <ServiceIcon id={item.module_id} size={16} badge />
                     <div className="shrinkable">
                       <div className="item-title">{item.title}</div>
-                      {item.subtitle && <div className="muted small-text cod-truncate">{item.subtitle}</div>}
+                      {item.subtitle && <div className="muted small-text">{item.subtitle}</div>}
                     </div>
                   </div>
-                  <span className="badge neutral cod-keep">{item.module_label}</span>
+                  <span className="badge neutral nowrap">{item.module_label}</span>
+                  </div>
                 </button>
               ))}
             </div>

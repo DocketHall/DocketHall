@@ -201,7 +201,7 @@ function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen,
       >
         {me && <ActionGavel me={me} />}
       </PublicHeader>
-      {signOutError && <div className="error-msg cod-shell-alert" role="alert">{signOutError}</div>}
+      {signOutError && <div className="error-msg boxed-pad" role="alert">{signOutError}</div>}
       <HeaderSearchOverlay
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
@@ -263,7 +263,7 @@ function PublicHomePage() {
   const showHero = enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && !notFound && branding.has_hero_image;
 
   return (
-    <div className="cod-shell">
+    <div className="page-shell">
       <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={Boolean(branding.demo_mode)} />
       <UrgentAlertBanner branding={branding} />
@@ -288,10 +288,10 @@ function PublicHomePage() {
           <HeroBanner branding={branding} canEditHomeText={canEditHomeText} onEditText={editor.openHomeEditor} selectTab={selectTab} />
         )}
 
-        <div className="cod-home-main">
+        <div className="home-main">
         {me?.is_default_password && (
           <div
-            className="banner show tone-error cod-signout-banner"
+            className="banner show tone-error box-error gap-below"
             role="alert"
           >
             <span>

@@ -17,7 +17,7 @@
 
 .row > .form-error { flex-basis: 100%; }
 /* Item cards hold selects and file inputs that must not set the card's width (WCAG 1.4.10). */
-.item-card, .item-header > *, .item-card form > *, .item-card details { min-width: 0; max-width: 100%; }
+.item-card, .item-card form > *, .item-card details { min-width: 0; max-width: 100%; }
 .item-card select, .item-card input[type="file"] { min-width: 0; max-width: 100%; }
 header {
   display: flex; align-items: center; justify-content: space-between;

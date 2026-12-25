@@ -4,7 +4,7 @@ import SparkleIcon from './SparkleIcon.jsx';
 export default function PanelHeader({ embedded, hasMessages, onClear, onClose }) {
   return (
     <div
-      className="svc-ai-header"
+      className="between box-pad-sm ruled"
     >
       <div className="media-row">
         <SparkleIcon size={17} />
@@ -19,7 +19,7 @@ export default function PanelHeader({ embedded, hasMessages, onClear, onClose })
             type="button"
             onClick={onClear}
             title="Clear conversation"
-            className="svc-ai-header-button"
+            className="btn sm"
           >
             Clear
           </button>
@@ -30,7 +30,7 @@ export default function PanelHeader({ embedded, hasMessages, onClear, onClose })
             onClick={onClose}
             title="Close assistant"
             aria-label="Close assistant"
-            className="svc-ai-header-button"
+            className="btn sm"
           >
             &times;
           </button>

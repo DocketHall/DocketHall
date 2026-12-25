@@ -260,7 +260,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </div>
       )}
 
-      <div className="svc-tiles">
+      <div className="list-grid">
         {shown.map((p) => {
           const spotsText = p.capacity > 0
             ? (p.is_full ? 'Full (Waitlist open)' : `${p.spots_remaining} of ${p.capacity} spots left`)
@@ -268,7 +268,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           return (
             <div
               key={p.id}
-              className="svc-tile"
+              className="card stack flush"
             >
               <div>
                 <div className="head-row">
@@ -286,7 +286,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                 )}
                 {!single && p.description && <p className="subtitle">{p.description}</p>}
               </div>
-              <div className="svc-tile-foot">
+              <div className="between card-actions">
                 <div className="small-text">
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
@@ -313,7 +313,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       </div>
 
       {selectedProg && (
-        <form onSubmit={submitRegistration} className="form-stack program-form">
+        <form onSubmit={submitRegistration} className="form-stack gap-above">
           <div className="between">
             <h3 id="prog-reg-form-heading" tabIndex={-1}>
               {selectedProg.is_full ? 'Join Waitlist' : 'Register'}: {selectedProg.title} ({selectedProg.fee_amount})
@@ -391,7 +391,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           </div>
         </form>
         {lookupErr && <div className="error-msg" role="alert">{lookupErr}</div>}
-        <LiveStatus className="surface svc-lookup-result">
+        <LiveStatus className="surface box-pad small-text gap-above-sm">
           {lookupRes && (
             <>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}

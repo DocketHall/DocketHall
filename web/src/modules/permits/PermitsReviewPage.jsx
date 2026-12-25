@@ -176,7 +176,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
   return (
     <section ref={keepRef} id="section-permits-review">
-      <div className="between prm-page-head">
+      <div className="between gap-below">
         <h1 className="flush">Permit Review Queue</h1>
         <div className="actions">
           {inspectionsEnabled && (
@@ -285,15 +285,15 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
               <label htmlFor="permitsreviewpage-owner-name">Owner Name</label>
               <input id="permitsreviewpage-owner-name" value={newParcel.owner_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, owner_name: value })); }} />
             </div>
-            <div className="field prm-field-short">
+            <div className="field field-sm">
               <label htmlFor="permitsreviewpage-building">Building</label>
               <input id="permitsreviewpage-building" value={newParcel.building_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, building_name: value })); }} />
             </div>
-            <div className="field prm-field-short">
+            <div className="field field-sm">
               <label htmlFor="permitsreviewpage-suite-unit">Suite/Unit</label>
               <input id="permitsreviewpage-suite-unit" value={newParcel.suite_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, suite_name: value })); }} />
             </div>
-            <div className="field prm-field-short">
+            <div className="field field-sm">
               <label htmlFor="permitsreviewpage-zoning">Zoning</label>
               <input id="permitsreviewpage-zoning" placeholder="e.g. R-1" value={newParcel.zoning_district} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, zoning_district: value })); }} />
             </div>
@@ -307,7 +307,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             </div>
             <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Parcel</BusyButton>
           </form>
-          <div className="field prm-search-field">
+          <div className="field narrow gap-below-sm">
             <label htmlFor="perm-parcel-search">Search parcels</label>
             <input id="perm-parcel-search" type="search" placeholder="Parcel ID, address or owner" value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
           </div>

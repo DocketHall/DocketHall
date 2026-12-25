@@ -71,7 +71,7 @@ export default function PermitsPublicTab({ me, onRequireAuth }) {
       <PermitLookupCard />
 
       <div className="card">
-        <div className="prm-title-row">
+        <div className="cluster-center gap-below">
           <ServiceIcon id="permits" size={20} badge />
           <h2 className="flush">Search Permits &amp; Apply Online</h2>
         </div>

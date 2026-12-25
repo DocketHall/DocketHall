@@ -243,7 +243,7 @@ export default function ProgramsManageTab({ onCountChange }) {
       <div className="card">
         <h2 ref={formHeadingRef} tabIndex={-1}>{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
         <form onSubmit={saveProgram} className="stack">
-          <div className="svc-field-grid">
+          <div className="card-grid">
             <div>
               <label htmlFor="programsmanagetab-program-title" className="muted hint-label">Program Title (required)</label>
               <input id="programsmanagetab-program-title" required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />

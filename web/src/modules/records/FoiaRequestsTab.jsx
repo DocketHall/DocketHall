@@ -72,7 +72,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
           ) : (
             <>
             <div role="region" tabIndex={0} aria-label="Public Records / FOIA Requests" className="scroll-x">
-            <DataTable aria-label="Public Records / FOIA Requests" className="border-collapse">
+            <DataTable aria-label="Public Records / FOIA Requests">
               <thead>
                 <tr>
                   <th scope="col">Request #</th>

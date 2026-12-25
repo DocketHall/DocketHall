@@ -28,7 +28,7 @@ export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAge
   return (
     <div className="actions">
       <select
-        className="btn sm agd-fit"
+        className="btn sm fit-width"
         defaultValue=""
         aria-label={`Assign ${it.title} to agenda`}
         data-focus-group="backlog-assign"

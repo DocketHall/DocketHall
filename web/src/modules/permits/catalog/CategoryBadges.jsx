@@ -21,25 +21,25 @@ export default function CategoryBadges({ permitType, uses }) {
   return (
     <>
       <strong>{permitType.name}</strong>
-      <span className="badge neutral">
+      <span className="badge neutral gap-left">
         {uses.length} {uses.length === 1 ? 'item' : 'items'}
       </span>
-      <span className="badge">
+      <span className="badge gap-left">
         {permitType.kind === 'annual_license' ? 'Annual License' : 'Zoning / Construction'}
       </span>
       {permitType.expiration_rule && permitType.expiration_rule !== 'none' && (
-        <span className="badge">
+        <span className="badge gap-left">
           {permitType.expiration_rule === 'calendar_year' ? 'Expires Dec 31' : 'Expires +365d'}
         </span>
       )}
       {permitType.pricing_mode && permitType.pricing_mode !== 'quote_required' && (
-        <span className="badge instant-price">
+        <span className="badge ok gap-left">
           {permitType.pricing_mode === 'fixed_instant' ? 'Fixed Instant' : 'Base + Review'}
           {permitType.base_fee_cents != null ? ` (${formatMoney((permitType.base_fee_cents / 100))})` : ''}
         </span>
       )}
       {permitType.requires_as_built && (
-        <span className="badge as-built">
+        <span className="badge warn gap-left">
           As-Built Required
         </span>
       )}

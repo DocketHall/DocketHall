@@ -27,13 +27,13 @@ export default function PermitInstructions({ settings: s }) {
           {s.general_instructions && (
             <>
               <h2 className="flush-top">General Instructions</h2>
-              <pre className="prm-prose">{s.general_instructions}</pre>
+              <p className="keep-lines">{s.general_instructions}</p>
             </>
           )}
           {s.required_documents_note && (
             <>
               <h3>Required Documents</h3>
-              <pre className="prm-prose">{s.required_documents_note}</pre>
+              <p className="keep-lines">{s.required_documents_note}</p>
             </>
           )}
           {(s.fee_schedule_url || s.payment_instructions || s.payment_url) && (

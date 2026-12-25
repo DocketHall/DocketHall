@@ -12,7 +12,7 @@ export default function Welcome({ onAsk: sendPrompt }) {
   return (
     <div className="stack">
       <div
-        className="svc-ai-intro"
+        className="panel box-pad muted-small"
       >
         Ask about published municipal code, upcoming public meetings, city notices, calendar events, forms, or staff directory info.
       </div>
@@ -25,7 +25,7 @@ export default function Welcome({ onAsk: sendPrompt }) {
             key={q}
             type="button"
             onClick={() => sendPrompt(q)}
-            className="svc-ai-suggestion"
+            className="btn sm"
           >
             {q}
           </button>

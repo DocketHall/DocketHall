@@ -44,7 +44,7 @@ export default function HomeOverview({
 }) {
   const blog = { branding, enabledModules, publicFeatures, selectTab };
   return (
-    <div className="cod-overview">
+    <div className="stack-lg">
       {!branding.has_hero_image && (
         <StoreHero
           branding={branding}

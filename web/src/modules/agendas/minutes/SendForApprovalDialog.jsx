@@ -30,18 +30,18 @@ export default function SendForApprovalDialog({ approval }) {
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)}>
       <div className="modal-card modal-medium">
-        <div className="between agd-group">
+        <div className="between gap-below">
           <h2 className="card-title">Send Minutes to Agenda for Approval</h2>
           <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
         </div>
-        <p className="muted agd-intro small-text">
+        <p className="muted flush-top small-text">
           Creates an agenda item on the selected meeting and attaches the current minutes PDF for council/board approval.
         </p>
         <form onSubmit={handleSendForApproval}>
-          <div className="field agd-group">
+          <div className="field gap-below">
             <label htmlFor="send-minutes-target">Target Agenda (required)</label>
             {targetAgendas.length === 0 ? (
-              <p className="muted small-text agd-lead">
+              <p className="muted small-text flush-top gap-below-sm">
                 No other agendas found. Create a subsequent agenda first.
               </p>
             ) : (
@@ -59,7 +59,7 @@ export default function SendForApprovalDialog({ approval }) {
               </select>
             )}
           </div>
-          <div className="field agd-group">
+          <div className="field gap-below">
             <label htmlFor="send-minutes-section">Agenda Section</label>
             <input
               id="send-minutes-section"
@@ -73,7 +73,7 @@ export default function SendForApprovalDialog({ approval }) {
               </datalist>
             )}
           </div>
-          <div className="field agd-group">
+          <div className="field gap-below">
             <label htmlFor="send-minutes-title">Agenda Item Title (required)</label>
             <input
               id="send-minutes-title"
@@ -82,7 +82,7 @@ export default function SendForApprovalDialog({ approval }) {
               onChange={(e) => setSendTitle(e.target.value)}
             />
           </div>
-          <div className="field agd-group">
+          <div className="field gap-below">
             <label htmlFor="send-minutes-motion">Recommended Motion</label>
             <input
               id="send-minutes-motion"

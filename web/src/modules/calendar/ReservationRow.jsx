@@ -77,7 +77,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
           title="Saves when changed"
           data-focus-key={`res-pay-${r.id}`}
           value={r.payment_status}
-          className="inline-select svc-row-select"
+          className="inline-select"
           aria-disabled={busyResId === r.id || undefined}
           onChange={(e) => patchReservation(r, { payment_status: e.target.value }, 'Payment status updated')}
         >

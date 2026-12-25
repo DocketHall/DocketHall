@@ -70,11 +70,11 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
   return (
     <div className="card" role="group" aria-labelledby={`minutes-item-${item.id}`}>
       <div className="between wraps-head">
-        <h3 id={`minutes-item-${item.id}`} className="agd-subheading agd-flush">{item.position}. {item.title}</h3>
+        <h3 id={`minutes-item-${item.id}`} className="block-title">{item.position}. {item.title}</h3>
         <div className="icon-row">
           <label htmlFor={`agendaminutestab-ord-res-${item.id}`} className="muted small-text">Ord / Res #:</label>
           <input id={`agendaminutestab-ord-res-${item.id}`}
-            className="agd-code-input"
+            className="input-sm"
             placeholder="e.g. Ord. 2026-04"
             value={values.ordinance_number}
             onChange={(e) => setValues({ ordinance_number: e.target.value })}
@@ -82,7 +82,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
         </div>
       </div>
       <form onSubmit={handleSubmit}>
-        <div className="row agd-group">
+        <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor={`agendaminutestab-action-taken-${item.id}`}>Action Taken</label>
             <input id={`agendaminutestab-action-taken-${item.id}`} list="minutes-action-datalist" placeholder="e.g. Passed / Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
@@ -101,14 +101,14 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
           </div>
         </div>
 
-        <div className="agd-group box-pad surface">
+        <div className="gap-below box-pad surface">
           <div className="between wraps-row">
             <strong className="small-text">Roll-Call Votes</strong>
             <div className="inline-group">
               <label className="labelled-field">
                 <span>Add councilmember</span>
                 <input aria-label={`Add councilmember for item ${item.position}`}
-                  className="agd-code-input"
+                  className="input-sm"
                   placeholder="Add councilmember…"
                   value={newMember}
                   onChange={(e) => setNewMember(e.target.value)}
@@ -158,13 +158,13 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
           )}
         </div>
 
-        <div className="field agd-group">
+        <div className="field gap-below">
           <label htmlFor={`agendaminutestab-minutes-discussion-notes-${item.id}`}>Minutes / Discussion Notes</label>
           <textarea id={`agendaminutestab-minutes-discussion-notes-${item.id}`} rows={2} placeholder="Summary of discussion, public comment, or conditions..." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
         </div>
         <div className="actions">
           <BusyButton type="submit" className="btn sm primary" aria-label={`Save Item Minutes: item ${item.position}`} busy={busy}>Save Item Minutes</BusyButton>
-          {msg.text && !msg.isError && <span role="status" className="ok-msg agd-flush">{msg.text}</span>}
+          {msg.text && !msg.isError && <span role="status" className="ok-msg flush">{msg.text}</span>}
         </div>
         <div>
           <FormError

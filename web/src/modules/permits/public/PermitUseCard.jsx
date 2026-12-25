@@ -29,7 +29,7 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }) {
 
   return (
     <article
-      className="prm-use-card"
+      className="card stack flush"
     >
       <div>
         {t?.name && (
@@ -47,7 +47,7 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }) {
           <strong>Bring:</strong> {reqDocs.length ? reqDocs.join(', ') : 'Application form only'}
         </p>
       </div>
-      <div className="cluster-between prm-card-foot">
+      <div className="cluster-between divided">
         <span className="item-title">
           {u.fee_amount || 'Fee assessed on review'}
         </span>

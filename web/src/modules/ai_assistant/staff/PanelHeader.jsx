@@ -41,7 +41,7 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
   <div className="row-fixed">
     <button
       type="button"
-      className="btn sm svc-ai-tool"
+      className="btn sm"
       onClick={() => {
         setPos(null);
         setDockSide((s) => (s === 'right' ? 'left' : 'right'));
@@ -54,7 +54,7 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     {pos && (
       <button
         type="button"
-        className="btn sm svc-ai-tool"
+        className="btn sm"
         onClick={() => { setPos(null); inputRef.current?.focus(); }}
         title="Reset window position"
         aria-label="Reset Staff Assistant window position"
@@ -65,7 +65,7 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     {hasMessages && (
       <button
         type="button"
-        className="btn sm svc-ai-tool"
+        className="btn sm"
         onClick={() => { onClear(); inputRef.current?.focus(); }}
         title="Clear chat"
       >
@@ -75,7 +75,7 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     <button
       ref={minimizeBtnRef}
       type="button"
-      className="btn sm svc-ai-tool"
+      className="btn sm"
       onClick={onMinimize}
       aria-label="Minimize Staff Assistant window"
       title="Minimize"

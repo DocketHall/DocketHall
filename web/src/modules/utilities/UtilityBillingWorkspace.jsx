@@ -26,7 +26,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
   const { settingsError, loadSettings, savedSettings } = vm;
 
   return (
-    <div className="single-column svc-page">
+    <div className="single-column">
       {settingsError && (section === 'rates' || section === 'delinquency') && (
         <div className="error-msg" role="alert">
           {settingsError} <button type="button" className="btn sm" onClick={loadSettings}>Try again</button>

@@ -22,7 +22,7 @@ export default function PromptForm({ configured, inputRef, prompt, setPrompt, bu
   return (
   <form
     onSubmit={onSubmit}
-    className="svc-ai-form"
+    className="icon-row box-pad-sm"
   >
     <input
       ref={inputRef}

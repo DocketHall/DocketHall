@@ -23,11 +23,11 @@ export default function CategoriesEditor({ prefs }) {
   const { categories, setCategories, newCatName, setNewCatName, newCatWarn, setNewCatWarn } = prefs;
   return (
     <>
-      <h2 className="agd-settings-heading">Agenda Categories</h2>
-      <p className="muted agd-lead">
+      <h2 className="panel-title">Agenda Categories</h2>
+      <p className="muted flush-top gap-below-sm">
         Categories shown in Manage Agendas. Moving an agenda into a category marked &ldquo;Final&rdquo; finalizes and publishes it: its items can no longer be changed, and only an administrator can move it out again.
       </p>
-      <div className="stack-md agd-group">
+      <div className="stack-md gap-below">
         {categories.map((cat, idx) => (
           <div key={cat.name} className="between box-pad surface">
             <div className="cluster-tight">
@@ -36,7 +36,7 @@ export default function CategoriesEditor({ prefs }) {
                 <input
                   type="checkbox"
                   aria-label={`Final: ${cat.name}`}
-                  className="agd-fit"
+                  className="fit-width"
                   checked={!!cat.warn_on_leave}
                   onChange={(e) => { const { checked } = e.target; setCategories(prev => prev.map((c, i) => (i === idx ? { ...c, warn_on_leave: checked } : c))); }}
                 />
@@ -57,7 +57,7 @@ export default function CategoriesEditor({ prefs }) {
           </div>
         ))}
       </div>
-      <div className="row agd-center-row agd-block">
+      <div className="row inline-row gap-below">
         <div className="field field-lg">
           <label className="labelled-field">
             <span>Add category</span>
@@ -80,7 +80,7 @@ export default function CategoriesEditor({ prefs }) {
           </label>
         </div>
         <label className="check-option">
-          <input type="checkbox" aria-label="Final: new category" className="agd-fit" checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
+          <input type="checkbox" aria-label="Final: new category" className="fit-width" checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
           <span>Final</span>
         </label>
         <button

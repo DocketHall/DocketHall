@@ -14,7 +14,7 @@ export default function LateFeeRules({ settings, setSettings }) {
       <p className="muted flush">
         Configure how delinquent utility balances accrue late penalties and qualify for annual county property tax certification.
       </p>
-      <div className="svc-field-grid">
+      <div className="card-grid">
         <label>
           Late Fee Calculation Mode
           <select

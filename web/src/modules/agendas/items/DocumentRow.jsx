@@ -143,7 +143,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
         </BusyButton>
         {(agenda.items || []).length > 1 && (
           <select
-            className="btn sm agd-doc-action"
+            className="btn sm input-sm"
             aria-label={`Move document "${d.title}" to another agenda item`}
             defaultValue=""
             onChange={async (e) => {

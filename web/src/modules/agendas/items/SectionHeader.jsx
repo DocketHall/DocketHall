@@ -138,7 +138,7 @@ export default function SectionHeader({
         >
           <span aria-hidden="true">{isSecCollapsed ? '▸' : '▾'}</span>
         </button>
-        <span className="agd-section-label">
+        <span className="kicker text-link">
           {group.section}
         </span>
         <span className="muted small-text">

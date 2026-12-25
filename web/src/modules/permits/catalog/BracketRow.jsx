@@ -73,7 +73,7 @@ export default function BracketRow({ b, idx, setSettings }) {
           onChange={(e) => updateRow({ unit_size: Math.max(1, Number(e.target.value) || 1000) })}
         />
       </td>
-      <td className="centered">
+      <td>
         <input
           type="checkbox"
           aria-label={`Bracket ${idx + 1} round up fraction`}
