@@ -25,7 +25,7 @@ import FormError from '../core/FormError.jsx';
 import { countFound } from './useResultAnnouncement.js';
 import DataTable from '../core/DataTable.jsx';
 import { ApiError, formatApiError, formatDateOnly } from '../core/api.js';
-import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, confirmPayment, remainingCents } from '../core/billPayments.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, confirmPayment, remainingCents, billDocumentTitle, billPdfLabel } from '../core/billPayments.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { buildItemPaymentUrl } from '../core/paymentUrl.js';
 import { validationError } from '../core/http.js';
@@ -284,10 +284,10 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
                     </td>
                     <td>
                       <div className="actions">
-                        <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf${proofQuery(b)}`} target="_blank" rel="noreferrer">
+                        <a className="btn sm" aria-label={billPdfLabel(b.payment_status, b.reference_number)} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf${proofQuery(b)}`} target="_blank" rel="noreferrer">
                           PDF
                         <span className="sr-only"> (opens in new tab)</span></a>
-                        <RequestAccessibleVersionButton me={me} documentTitle={`Receipt for bill ${b.reference_number}`} documentUrl={`/pay?ref=${encodeURIComponent(b.reference_number)}`} />
+                        <RequestAccessibleVersionButton me={me} documentTitle={billDocumentTitle(b.payment_status, b.reference_number)} documentUrl={`/pay?ref=${encodeURIComponent(b.reference_number)}`} />
                         {OPEN_BILL_STATUSES.includes(b.payment_status) && (
                           <>
                             {paymentsEnabled ? (

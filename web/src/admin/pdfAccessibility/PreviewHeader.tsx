@@ -30,7 +30,7 @@ function Heading({ htmlPreview, companion, previewTarget, title }: HeaderProps) 
     <div>
       {title}
       <div className="muted small-text cluster-center">
-        <span>{htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · Text recognized from a scan' : ''}</span>
+        <span>{htmlPreview.page_count} {htmlPreview.page_count === 1 ? 'page' : 'pages'}{htmlPreview.used_ocr ? ' · Text recognized from a scan' : ''}</span>
         {companion && (
           <span className={`badge ${COMPANION_BADGES[companion.status] || 'draft'}`}>
             Web version: {WEB_VERSION_LABELS[companion.status] || companion.status}

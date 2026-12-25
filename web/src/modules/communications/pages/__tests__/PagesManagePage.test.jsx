@@ -65,7 +65,7 @@ describe('PagesManagePage', () => {
   it('says that seeded pages still have to be reviewed', async () => {
     show('pages');
     fireEvent.click(await screen.findByRole('button', { name: /Seed Legal/ }));
-    expect(await screen.findByText(/hidden draft page\(s\)\. Review each one/)).toBeInTheDocument();
+    expect(await screen.findByText(/hidden draft pages?\. Review each one/)).toBeInTheDocument();
   });
 
   it('says when pages cannot be loaded', async () => {

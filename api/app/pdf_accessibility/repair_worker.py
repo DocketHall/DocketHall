@@ -396,6 +396,17 @@ def _std_role(block: dict) -> str:
     return str(block.get("std") or block.get("raw") or "")
 
 
+def _heading_level(tagged: int, above: list[int]) -> int:
+    """The web version's level for a heading, so that no level is skipped. The page title is the only h1.
+
+    ``above`` holds the PDF levels of the headings that this one comes under, and is updated.
+    """
+    while above and above[-1] >= tagged:
+        above.pop()
+    above.append(tagged)
+    return min(6, len(above) + 1)
+
+
 def _tagged_block_html(block: dict, ctx: dict) -> str:  # noqa: C901, PLR0912, PLR0915
     """HTML for one MuPDF structure or text block, keeping the roles the PDF's tags give."""
     if block.get("type") == 0:
@@ -468,10 +479,8 @@ def _tagged_block_html(block: dict, ctx: dict) -> str:  # noqa: C901, PLR0912, P
     body = inner()
     if not body:
         return ""
-    if role in ("H", "Title"):
-        return f"<h2>{body}</h2>"
-    if re.fullmatch(r"H[1-6]", role):
-        level = min(6, int(role[1]) + 1)  # the page title is the only h1
+    if role in ("H", "Title") or re.fullmatch(r"H[1-6]", role):
+        level = _heading_level(int(role[1]) if role[1:].isdigit() else 1, ctx["headings"])
         return f"<h{level}>{body}</h{level}>"
     wrappers = {"P": "p", "THead": "thead", "TBody": "tbody", "TFoot": "tfoot", "Caption": "caption", "BlockQuote": "blockquote"}
     wrapper = wrappers.get(role)
@@ -490,6 +499,7 @@ def _tagged_body_html(pdf_bytes: bytes) -> str:
     budget = [_MAX_EMBEDDED_IMAGE_BYTES]
     by_page = _figures_by_page(structure["figures"])
     parts: list[str] = []
+    headings: list[int] = []  # carried from page to page
     flags = fitz.TEXTFLAGS_DICT | fitz.TEXT_COLLECT_STRUCTURE
     with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
         for number in range(1, len(doc) + 1):
@@ -500,6 +510,7 @@ def _tagged_body_html(pdf_bytes: bytes) -> str:
                 "alts": [(f["alt"] or "").strip() for f in by_page.get(number, [])],
                 "images": [b for b in page.get_text("dict").get("blocks", []) if b.get("type") == 1],
                 "scope": "col",
+                "headings": headings,
                 "budget": budget,
                 "in_link": False,
                 "links": [

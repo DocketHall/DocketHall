@@ -125,12 +125,25 @@ def other_format_html(conn: Conn) -> str:
     return f"<p>To get this in another format, such as large print, contact {esc(who)}.</p>"
 
 
+def _missing_contact_warning(conn: Conn, contact: dict[str, Any]) -> str:
+    """What residents get while the accessibility contact's phone number or email is missing."""
+    if contact["contact_phone"]:
+        return "Add the accessibility contact's email. Residents currently have only a phone number to reach someone."
+    if contact["contact_email"]:
+        return "Add the accessibility contact's phone number. Residents currently have only an email address to reach someone."
+    papers = "give City Hall's phone number" if load_site_settings(conn)["office_phone"].strip() else "give no way to ask"
+    return (
+        "Add the accessibility contact's phone number and email. Until then, the accessibility statement and request "
+        f"forms give no direct way to reach someone, and mailed papers {papers}."
+    )
+
+
 def setup_warnings(conn: Conn) -> list[str]:
     """What staff still have to do before the accessibility information residents see is complete."""
     contact = get_accessibility_contact(conn)
     out: list[str] = []
     if not contact["contact_phone"] or not contact["contact_email"]:
-        out.append("Add the accessibility contact's phone number and email. Residents currently see no direct way to reach someone.")
+        out.append(_missing_contact_warning(conn, contact))
     if not contact["remediation_target"]:
         out.append("Say by when older documents will be fixed. The accessibility statement currently says no date is set.")
     for mod in get_all_registered_modules():

@@ -215,7 +215,7 @@ def test_conversion_keeps_headings_lists_tables_and_images():
     out = pdf_remediate.pdf_to_accessible_html(tagged_pdf(body), "Fees")
     html = pdf_companions.sanitize_accessible_html(out["html"])
     assert out["from_tags"]
-    assert "<h3>Fees</h3>" in html and "<li>one</li>" in html
+    assert "<h2>Fees</h2>" in html and "<li>one</li>" in html
     assert '<th scope="col">Permit</th>' in html
     assert 'alt="Zoning map"' in html and "data:image/jpeg" in html
 

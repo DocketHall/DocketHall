@@ -8,7 +8,7 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
-import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents } from '../../../core/billPayments.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
 import RowActions from '../../../core/RowActions.jsx';
 import type { UtilityBill } from '../types.js';
 
@@ -68,7 +68,7 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
         )}
         <a
           className="btn sm"
-          aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`}
+          aria-label={billPdfLabel(b.payment_status, b.reference_number)}
           href={`/api/payments/bills/${b.id}/receipt.pdf`}
           target="_blank"
           rel="noreferrer"

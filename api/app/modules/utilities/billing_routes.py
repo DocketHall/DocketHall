@@ -26,6 +26,7 @@ from fastapi.responses import Response
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
+from ...pdf.file_names import named_for_title
 from . import billing
 from .common import require_utilities_staff
 from .models import GenerateBillIn
@@ -63,7 +64,7 @@ def download_utility_batch_pdf(
         content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{safe_batch}_statements.pdf"',
+            "Content-Disposition": named_for_title(pdf, f"{safe_batch}_statements", suffix=safe_batch),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

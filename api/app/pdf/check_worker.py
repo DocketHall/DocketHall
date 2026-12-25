@@ -531,7 +531,7 @@ def _text_check(pdf_bytes: bytes, page_count: int) -> dict[str, str]:
                       "which can be wrong. Compare names, amounts and dates with the picture." if recognised else
                       f"Page(s) {format_page_list(stamped)} are almost all picture, with very little text. "
                       "If a page is a scan, a screen reader cannot read its words.")
-    return _check("text", label, "pass", f"Checked all {page_count} page(s); none is an image without text.")
+    return _check("text", label, "pass", "Checked the one page; it is not an image without text." if page_count == 1 else f"Checked all {page_count} pages; none is an image without text.")
 
 
 def _tag_tree_checks(reader: PdfReader, page_count: int, pdf_bytes: bytes) -> list[dict[str, str]]:

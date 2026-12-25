@@ -588,7 +588,7 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="inspector-fee-report-{target_year}-{q_suffix}.pdf"',
+            "Content-Disposition": named_for_title(pdf_bytes, f"inspector-fee-report-{target_year}-{q_suffix}", suffix=rep["period_label"]),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

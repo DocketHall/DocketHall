@@ -90,7 +90,7 @@ export default function PdfComplianceButton({
               </span>
             </div>
             <div className="muted small-text gap-below">
-              <strong>{result.filename || title}</strong> &middot; {result.page_count} page(s)
+              <strong>{result.filename || title}</strong> &middot; {result.page_count} {result.page_count === 1 ? 'page' : 'pages'}
             </div>
             <p className="small-text gap-below-sm flush-top">
               Automatic checks cannot prove a document is accessible. A person still has to review it.

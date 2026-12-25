@@ -256,6 +256,12 @@ def render_bill_pdf(bill: dict, letterhead: str = "", other_format: str = "") ->
     return render_pdf_ua(f"{heading} — {bill['reference_number']}", body)
 
 
+def _bill_file_name(bill: dict, pdf: bytes, fallback: str) -> str:
+    # A statement's title names the account and not the bill. Every other title already has the reference.
+    statement = bill.get("statement_meta") and bill.get("bill_type") == "utility"
+    return named_for_title(pdf, fallback, suffix=str(bill.get("reference_number") or "") if statement else "")
+
+
 @router.get("/bills/{bill_id}/receipt.pdf")
 def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
@@ -275,7 +281,7 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
         content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": named_for_title(pdf, safe_ref),
+            "Content-Disposition": _bill_file_name(bill, pdf, safe_ref),
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },
@@ -297,7 +303,7 @@ def download_public_bill_pdf(reference_number: str, request: Request, verify: st
         content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": named_for_title(pdf, safe_ref),
+            "Content-Disposition": _bill_file_name(bill, pdf, safe_ref),
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },

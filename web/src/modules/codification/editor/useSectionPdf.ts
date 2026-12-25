@@ -55,8 +55,8 @@ export function useSectionPdf({ section, form, status, uploadFile, refreshAfterS
       if (res.text) {
         setBody(res.text);
         fillBlankMetadata(res);
-        if (!changeSummary.trim()) setChangeSummary(`Imported formatted text from PDF (${res.pages} page(s)${res.used_ocr ? ', OCR' : ''})`);
-        showToast(`Extracted ${res.pages} page(s)${res.used_ocr ? ' via OCR' : ''} — review and click Save Section`, 'ok');
+        if (!changeSummary.trim()) setChangeSummary(`Imported formatted text from PDF (${res.pages} ${res.pages === 1 ? 'page' : 'pages'}${res.used_ocr ? ', OCR' : ''})`);
+        showToast(`Extracted ${res.pages} ${res.pages === 1 ? 'page' : 'pages'}${res.used_ocr ? ' via OCR' : ''} — review and click Save Section`, 'ok');
       } else {
         showToast('No extractable text found in PDF', 'error');
       }

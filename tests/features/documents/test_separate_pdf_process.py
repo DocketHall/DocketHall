@@ -180,7 +180,7 @@ def test_recognised_text_is_placed_on_pages_that_have_none():
 
 def test_a_tagged_document_keeps_its_structure():
     html = repair_worker._tagged_body_html(tagged_pdf())
-    for part in ("<h3>Fees</h3>", "<li>one</li>", '<th scope="col">Permit</th>', "<td>$7</td>", 'alt="Zoning map"'):
+    for part in ("<h2>Fees</h2>", "<li>one</li>", '<th scope="col">Permit</th>', "<td>$7</td>", 'alt="Zoning map"'):
         assert part in html
     assert repair_worker._tagged_body_html(text_pdf()) == ""
     assert repair_worker.source_gaps(tagged_pdf()) == []
