@@ -88,7 +88,7 @@ VENDOR_HOST_ALLOWLIST = {
     "ai_assistant/providers.py",
     "integrations/google_cloud.py",
     "stripe_api.py",
-    "sso.py",
+    "sso_oidc.py",
     "updates.py",
 }
 
@@ -687,6 +687,7 @@ _AUDIT_REQUIRED_FILES = {
     "webhooks.py",
     "updates.py",
     "registry.py",
+    "registry_routes.py",
     "backup/archive.py",
     "backup/offsite.py",
     "backup/demo.py",

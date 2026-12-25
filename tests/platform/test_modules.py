@@ -23,6 +23,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from app import registry as registry_mod
+from app import registry_routes
 from fastapi import HTTPException
 
 
@@ -57,23 +58,23 @@ class ModulesTests(unittest.TestCase):
         self.assertIsNotNone(target_mid)
 
         with (
-            patch.object(registry_mod, "require_not_demo_mode"),
-            patch.object(registry_mod.pool, "connection", return_value=fake_cm),
-            patch.object(registry_mod, "list_modules_admin", return_value=[]),
-            patch.object(registry_mod, "record_audit") as mock_audit,
+            patch.object(registry_routes, "require_not_demo_mode"),
+            patch.object(registry_routes.pool, "connection", return_value=fake_cm),
+            patch.object(registry_routes, "list_modules_admin", return_value=[]),
+            patch.object(registry_routes, "record_audit") as mock_audit,
         ):
             # Only unknown keys -> no features_updated audit
-            registry_mod.toggle_module_admin(
+            registry_routes.toggle_module_admin(
                 target_mid,
-                registry_mod.ModuleToggleIn(features={"__bogus_key__": True}),
+                registry_routes.ModuleToggleIn(features={"__bogus_key__": True}),
                 {"username": "admin"},
             )
             mock_audit.assert_not_called()
 
             # Mixed valid and unknown keys -> only valid key appears in audit summary
-            registry_mod.toggle_module_admin(
+            registry_routes.toggle_module_admin(
                 target_mid,
-                registry_mod.ModuleToggleIn(features={valid_key: False, "__bogus_key__": True}),
+                registry_routes.ModuleToggleIn(features={valid_key: False, "__bogus_key__": True}),
                 {"username": "admin"},
             )
             mock_audit.assert_called_once()

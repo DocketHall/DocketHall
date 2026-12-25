@@ -64,7 +64,7 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/permits/test_contact_and_amounts.py", "features/permits/test_printed_papers.py"],
     ),
     "sign-in": (
-        ["auth", "sign_in", "sso.py", "users.py", "lookup_guard.py", "rate_limit.py", "confirm_pages.py"],
+        ["auth", "sign_in", "sso.py", "sso_oidc.py", "users.py", "lookup_guard.py", "rate_limit.py", "confirm_pages.py"],
         ["features/accounts", "platform/test_rate_limits.py", "platform/test_lookup_limits.py",
          "platform/test_lockout_cleanup.py", "platform/test_email_confirmation.py", "platform/test_forgetting_expired_rows.py",
          "features/payments/test_oversized_answers.py"],

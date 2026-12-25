@@ -1,4 +1,1 @@
 # Files that were longer than the limit in test_file_sizes.py. They may shrink, not grow.
-api/app/modules/gallery/routes.py 637
-api/app/registry.py 601
-api/app/sso.py 670
