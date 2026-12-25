@@ -21,8 +21,6 @@ import AgendaContentsTab from '../AgendaContentsTab.jsx';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda } from '../types.js';
 
-// PdfComplianceButton is still JavaScript, where the default of `me` makes null look like its only value.
-
 interface PacketStageProps {
   agenda: Agenda;
   me?: UserPayload | null;
@@ -43,7 +41,7 @@ export default function PacketStage({ agenda, me = null }: PacketStageProps) {
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet<span className="sr-only"> (opens in new tab)</span></a>
-            <PdfComplianceButton me={me as null | undefined} style={undefined} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
+            <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
           </div>
         </div>
       </div>

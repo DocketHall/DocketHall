@@ -2,6 +2,8 @@
 
 Functions that were already over a limit are counted per file in lint_exceptions.json. A count may go down,
 and the list is then updated to match; it may not go up, and no file may be added.
+
+The React hooks dependency rule has no list at all: nothing in web/src may be excused from it.
 """
 
 import json
@@ -15,6 +17,7 @@ _RUFF_LIMITS = ("C901", "PLR0912", "PLR0915")
 _WEB_LIMITS = ("complexity", "max-lines-per-function")
 _NOQA = re.compile(r"#\s*(?:ruff:\s*|flake8:\s*)?noqa(?P<codes>:[^#]*)?", re.IGNORECASE)
 _DISABLE = re.compile(r"eslint-disable[\w-]*(?P<rules>[^\n*]*)")
+_HOOK_DEPS = "react-hooks/exhaustive-deps"
 
 
 def _excuses_a_python_limit(line: str) -> bool:
@@ -78,3 +81,19 @@ def test_the_limits_are_not_switched_off_in_the_settings():
     ignored = [*ruff.get("ignore", []), *(code for codes in ruff.get("per-file-ignores", {}).values() for code in codes)]
     assert set(_RUFF_LIMITS) <= set(ruff["select"])
     assert not set(ignored) & {*_RUFF_LIMITS, "C90", "C9", "C", "PL", "PLR"}
+
+
+def test_nothing_is_excused_from_the_hook_dependency_rule():
+    # Any mention counts, which also catches a disable list split over lines and an inline "off" setting.
+    # A disable comment that names no rule is counted as an exception to the limits above.
+    named = [
+        path.relative_to(ROOT).as_posix()
+        for path in sorted((ROOT / "web" / "src").rglob("*"))
+        if path.suffix in {".js", ".jsx", ".ts", ".tsx"} and _HOOK_DEPS in path.read_text(encoding="utf-8")
+    ]
+    suppressed = json.loads((ROOT / "web" / "eslint-suppressions.json").read_text(encoding="utf-8"))
+    named += [f"web/eslint-suppressions.json: {path}" for path, rules in suppressed.items() if _HOOK_DEPS in rules]
+    assert not named, f"Fix the dependencies; do not excuse them from {_HOOK_DEPS}:\n" + "\n".join(named)
+
+    settings = (ROOT / "web" / "eslint.config.js").read_text(encoding="utf-8")
+    assert re.findall(rf"'{_HOOK_DEPS}':\s*([^,\n]+)", settings) == ["'error'"]

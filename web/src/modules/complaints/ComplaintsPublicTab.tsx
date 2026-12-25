@@ -100,7 +100,6 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           onRetry={retryAttachments}
           onReplace={(list) => setPending((p) => ({ ...p!, files: list.length ? list : p!.failed.map((x) => x.file) }))}
           onFinish={() => finishFiling(pending.complaint)}
-          headingRef={undefined}
         />
       ) : subView === 'file' ? (
         <ComplaintForm me={me} onRequireAuth={onRequireAuth} filing={filing} presets={presets} />

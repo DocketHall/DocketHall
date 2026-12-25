@@ -189,3 +189,17 @@ class Frontend2Tests(unittest.TestCase):
             src = source_file(name).read_text(encoding="utf-8")
             self.assertIn("/%5c/i.test(s)", src)
             self.assertIn("s.includes('\\\\')", src)
+
+
+class TypeScriptOnlyTests(unittest.TestCase):
+    def test_no_javascript_in_the_web_app_outside_its_tests(self):
+        """Only TypeScript is type-checked, so a JavaScript file would go unchecked. Tests may be either."""
+        javascript = [
+            path.relative_to(WEB_SRC).as_posix()
+            for path in source_files(Path(WEB_SRC), (".js", ".jsx", ".mjs", ".cjs"))
+        ]
+        found = [
+            name for name in javascript
+            if not (name.startswith("test/") or "__tests__/" in name or ".test." in name)
+        ]
+        self.assertEqual(found, [], "Write these in TypeScript (docs/TYPESCRIPT.md)")

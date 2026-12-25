@@ -100,7 +100,7 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
         try {
           await api(`/api/permits/${permit.id}`, { method: 'DELETE' });
           showToast(`Deleted ${permit.permit_number}`, 'ok');
-          onDeleted!(permit); // the entry is hidden without it
+          onDeleted?.(permit); // the entry is hidden without it
         } catch (err) {
           showToast((err as Error).message, 'error');
         }

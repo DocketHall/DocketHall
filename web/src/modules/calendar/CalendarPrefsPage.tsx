@@ -24,7 +24,7 @@ import { useLoad } from '../../core/useLoad.js';
 import FacilityAddForm from './prefs/FacilityAddForm.jsx';
 import FacilityTable from './prefs/FacilityTable.jsx';
 import useFacilityFees from './prefs/useFacilityFees.jsx';
-import type { ComponentType, FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import type { Facility } from './types.js';
 
 const CALENDAR_NOTIFICATION_EVENTS = [
@@ -39,11 +39,6 @@ const CALENDAR_NOTIFICATION_EVENTS = [
     description: 'Triggered when a resident registers for a recreation program or activity.',
   },
 ];
-
-// TypeScript reads the card's `events = []` default as a list that holds nothing, so say what it takes.
-const NotificationsCard = ModuleNotificationsCard as ComponentType<{
-  moduleId: string; title: string; events: typeof CALENDAR_NOTIFICATION_EVENTS;
-}>;
 
 const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', deposit_amount: '', capacity: '', description: '', rules: '' };
 
@@ -119,7 +114,7 @@ export default function CalendarPrefsPage() {
       )}
 
       {events.length > 0 ? (
-      <NotificationsCard
+      <ModuleNotificationsCard
         moduleId="calendar"
         title={rentalsOn ? 'Reservation Email Notifications' : 'Program Email Notifications'}
         events={events}

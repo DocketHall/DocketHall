@@ -37,7 +37,7 @@ export default function FeeSummaryCards({ fs }: { fs: FeeSummary }) {
         <strong>{fmt(fs.balance_due_cents)}</strong>
       </div>
       <div className="box-info box-pad-sm grow min-xs">
-        <div className="muted"><TermTip term="Escrow" tip={undefined}>{undefined}</TermTip> Held</div>
+        <div className="muted"><TermTip term="Escrow" /> Held</div>
         <strong>{fmt(fs.escrow_held_cents)}</strong>
         {(fs.escrow_due_cents || 0) > 0 && (
           <div className="help-text text-warn">{fmt(fs.escrow_due_cents)} still due before issuance</div>

@@ -263,7 +263,6 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}
           onBack={() => guardNavigation(() => openPermit(null))}
-          onDeleted={undefined}
         />
       </section>
     );

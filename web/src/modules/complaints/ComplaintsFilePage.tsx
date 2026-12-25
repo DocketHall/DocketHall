@@ -97,7 +97,7 @@ export default function ComplaintsFilePage({ me, onNavigate }: { me?: Resident |
           onFinish={() => finishFiling(pending.complaint)}
         />
       ) : !submittedRec && (
-        <ComplaintForm me={me} onRequireAuth={undefined} filing={filing} presets={presets} heading="" />
+        <ComplaintForm me={me} filing={filing} presets={presets} heading="" />
       )}
     </div>
   );

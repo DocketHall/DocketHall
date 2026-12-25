@@ -21,7 +21,7 @@ import type { JsonAnswer } from './types.js';
 /**
  * The staff pages of each feature a city can turn off, found by looking in src/modules.
  *
- * A folder is loaded when the server lists a module with the folder's name. Its index.jsx exports:
+ * A folder is loaded when the server lists a module with the folder's name. Its index.tsx exports:
  *   - id: string (matches backend CivicModule.id)
  *   - routes: Array<{ match: (hash) => object | null, permission?: string, component: React.LazyExoticComponent }>
  *   - prefNavItems: Array<{ section: string, label: string, permission?: string }>
@@ -39,7 +39,7 @@ export interface ModuleBadge {
   count: () => Promise<number>;
 }
 
-/** What a module's index.jsx exports, as listed above. */
+/** What a module's index.tsx exports, as listed above. */
 export interface FrontendModule {
   id: string;
   routes?: { match: (hash: string) => object | null; permission?: string; component: ComponentType<JsonAnswer> }[];

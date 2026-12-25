@@ -20,12 +20,8 @@ import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import FileCheckNote from '../../core/FileCheckNote.jsx';
 import { isOfficeFile } from '../../core/fileProblems.js';
 import { formatDate, formatSize } from '../../core/api.js';
-import type { ComponentType, CSSProperties } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { RepositoryRecord } from './types.js';
-
-// The button is JavaScript, and strict mode reads its default `me = null` as the only value it takes.
-const ComplianceButton = PdfComplianceButton as ComponentType<{ me?: UserPayload | null; url: string; title: string; label: string; style?: CSSProperties }>;
 
 /** Files attached to the open record: drop zone and list. */
 export default function RecordFiles({ me, selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }: {
@@ -106,7 +102,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
               </div>
               <div className="row-fixed">
                 {(f.content_type === 'application/pdf' || /\.pdf$/i.test(f.filename || '')) && (
-                  <ComplianceButton me={me} url={`/api/records/files/${f.id}/compliance`} title={f.filename} label="Check PDF" style={undefined} />
+                  <PdfComplianceButton me={me} url={`/api/records/files/${f.id}/compliance`} title={f.filename} label="Check PDF" />
                 )}
                 {canManage && (
                   <button

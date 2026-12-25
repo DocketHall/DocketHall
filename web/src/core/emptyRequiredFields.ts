@@ -16,7 +16,7 @@
  */
 
 // Safari tells VoiceOver that an empty required field is wrong ("invalid data") before anybody has typed in it,
-// unless the page says it is not. So say so, until a form marks the field itself (FormError.jsx does).
+// unless the page says it is not. So say so, until a form marks the field itself (FormError.tsx does).
 const UNMARKED = ':is(input, select, textarea):required:not([aria-invalid])';
 
 const unmark = (el: Element) => el.setAttribute('aria-invalid', 'false');
