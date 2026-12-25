@@ -17,6 +17,8 @@ DocketHall puts meeting agendas, permits, city code, public records, service req
 
 ## Search
 
+The home page opens on **All Services**. Select another button above the list to see one kind of service.
+
 The search on the home page looks through services, city pages, permits, the city code and meetings. It also tries everyday words for the same thing, so **Search** for "garbage" finds a page about trash. Services and pages are listed before the city code and meetings.
 
 ## Your account

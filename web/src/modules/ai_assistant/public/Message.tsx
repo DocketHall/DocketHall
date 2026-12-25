@@ -6,6 +6,7 @@ const MarkdownMessage = lazy(() => import('../../../core/MarkdownMessage.jsx'));
 export default function Message({ message: m, outsideSites }: { message: ChatTurn; outsideSites: string[] }) {
   return (
     <div
+      data-asked={m.role === 'user' || undefined}
       style={{
         display: 'flex',
         justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start',

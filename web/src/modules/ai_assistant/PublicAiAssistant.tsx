@@ -114,14 +114,15 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
     }
   }, [open, embedded]);
 
+  // The last question goes to the top, so its answer is read from the beginning. Following the end of the
+  // conversation instead would scroll a long answer out of sight as it arrives.
   useEffect(() => {
+    if (!open && !embedded) return;
+    const asked = panelRef.current?.querySelectorAll('[data-asked]');
     const behavior = loading ? 'auto' : scrollBehavior();
-    if (open && !embedded) {
-      endRef.current?.scrollIntoView?.({ behavior });
-    } else if (embedded && (messages.length > 0 || loading)) {
-      endRef.current?.scrollIntoView?.({ behavior });
-    }
-  }, [messages, loading, open, embedded]);
+    if (error) endRef.current?.scrollIntoView?.({ behavior, block: 'nearest' });
+    else asked?.[asked.length - 1]?.scrollIntoView?.({ behavior, block: 'start' });
+  }, [messages, loading, error, open, embedded]);
 
   useEffect(() => {
     if (embedded) return undefined;

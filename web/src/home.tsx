@@ -36,7 +36,7 @@ import HomeOverview from './public/home/HomeOverview.jsx';
 import { CatalogEmpty, CatalogLoading, PageNotFound } from './public/home/HomeStates.jsx';
 import HomeTextDialog from './public/home/HomeTextDialog.jsx';
 import PublicTabContent from './public/home/PublicTabContent.jsx';
-import { buildVisibleTabs, cardOf, categoryOf, isPublicTabAllowed, isTabOn, publicPath } from './public/home/tabs.js';
+import { buildVisibleTabs, cardOf, isPublicTabAllowed, isTabOn, publicPath } from './public/home/tabs.js';
 import useEmailVerification from './public/home/useEmailVerification.js';
 import useHomeData from './public/home/useHomeData.js';
 import useHomeTextEditor from './public/home/useHomeTextEditor.js';
@@ -259,9 +259,7 @@ function PublicHomePage() {
     [enabledModules, hiddenCards, switches, modulePages],
   );
 
-  // A city with no City Info services would otherwise open on an empty grid.
-  const serviceCategory = pickedCategory
-    ?? (visibleTabs.some((vt) => categoryOf(vt) === 'city_info') ? 'city_info' : 'all');
+  const serviceCategory = pickedCategory ?? 'all';
 
   const canEditHomeText = Boolean(
     me && Array.isArray(me.permissions) && ['*', 'settings.manage', 'pages.manage', 'blog.manage'].some((p) => me.permissions?.includes(p))

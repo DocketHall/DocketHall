@@ -87,12 +87,13 @@ export function parsePublicLocation(pathname: string, rawHash: string) {
 /** The filter that shows a card. */
 export const categoryOf = (tile: { category: string }) => tile.category;
 
+// All Services is first: it is what the home page opens on, so that no service starts hidden.
 export const SERVICE_CATEGORIES = [
+  { id: 'all', label: 'All Services' },
   { id: 'city_info', label: 'City Info' },
   { id: 'services', label: 'Permits & Reservations' },
   { id: 'meetings', label: 'Meetings & Code' },
   { id: 'pay_report', label: 'Pay & Report' },
-  { id: 'all', label: 'All Services' },
 ];
 
 /** The service cards the city has switched on and not hidden. */

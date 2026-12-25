@@ -109,4 +109,20 @@ describe('PublicAiAssistant answers', () => {
     await waitFor(() => expect(input).toHaveFocus());
     expect(screen.getByTestId('public-ai-panel').querySelector('[aria-live]')).toBeNull();
   });
+
+  it('scrolls to the question, so that a long answer is read from its start', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function scrollIntoView(options) { scrolled(this.textContent, options.block); };
+    stubFetch({
+      '/api/ai/public/status': { enabled: true, configured: true },
+      '/api/ai/public/command/stream': () => new Response(`event: done\ndata: ${JSON.stringify({ reply: 'A long answer.' })}\n\n`),
+    });
+    render(<PublicAiAssistant embedded />);
+    const input = await screen.findByLabelText('Ask a question about city services');
+    fireEvent.change(input, { target: { value: 'Where do I pay?' } });
+    fireEvent.submit(input.closest('form'));
+    await waitFor(() => expect(screen.getByTestId('public-ai-status')).toHaveTextContent('A long answer.'));
+    expect(scrolled).toHaveBeenLastCalledWith('Where do I pay?', 'start');
+    delete Element.prototype.scrollIntoView;
+  });
 });
