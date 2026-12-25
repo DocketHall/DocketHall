@@ -9,7 +9,7 @@ import pytest
 
 from app.civic_time import is_business_day, is_federal_holiday
 from app.pdf.ua import render_pdf_ua
-from app.pdf_accessibility import remediate
+from app.pdf_accessibility import remediate, web_version_routes
 from tests.support.payments import ok, sql
 
 CHECKLIST = {"numbers_dates_checked": True, "headings_tables_order_checked": True, "alt_text_checked": True}
@@ -84,8 +84,41 @@ def test_saving_a_new_draft_keeps_the_review_notes_unless_it_sends_its_own(admin
     reviewed = publish(admin_client, notice)["review_notes"]
     assert reviewed
     assert save()["review_notes"] == reviewed
-    assert save(review_notes=["Check the totals"])["review_notes"] == ["Check the totals"]
+    assert save(review_notes=reviewed)["review_notes"] == reviewed
     assert save(review_notes=[])["review_notes"] == []
+
+
+def test_each_new_note_is_dated_once(admin_client, notice, monkeypatch):
+    def on(day):
+        monkeypatch.setattr(web_version_routes, "city_today", lambda conn=None: day)
+
+    def save(*notes):
+        body = {"title": "Water rates", "html_content": "<p>Newer rates.</p>", "review_notes": list(notes)}
+        return admin_client.put(web_version(notice), json=body)
+
+    on(date(2026, 1, 5))
+    assert ok(save("Check the totals"))["review_notes"] == ["January 5, 2026: Check the totals"]
+    on(date(2026, 2, 9))
+    long_note = "x" * 500
+    approved = ok(admin_client.post(f"{web_version(notice)}/approve", json={**CHECKLIST, "publication": "web_only", "review_note": long_note}))
+    kept = approved["review_notes"]
+    assert kept[0] == "January 5, 2026: Check the totals"
+    assert kept[1].startswith("February 9, 2026: Checklist verified")
+    assert kept[-1] == f"February 9, 2026: Reviewer note: {long_note}"
+
+    on(date(2026, 3, 2))
+    assert ok(save(*kept, "Ask the clerk"))["review_notes"] == [*kept, "March 2, 2026: Ask the clerk"]
+    assert blamed(save("y" * 501)) == ["review_notes"]
+
+    sql("UPDATE accessible_html_companions SET review_notes = '[\"No date\"]' WHERE source_type = 'notice' AND source_id = %s", notice)
+    assert ok(save("No date"))["review_notes"] == ["No date"]
+
+    for _ in range(2):
+        notes = ok(admin_client.post(f"{web_version(notice)}/approve", json={**CHECKLIST, "publication": "web_only"}))["review_notes"]
+        ok(save(*notes, *[f"Note {n}" for n in range(50 - len(notes))]))
+    capped = ok(admin_client.post(f"{web_version(notice)}/approve", json={**CHECKLIST, "publication": "web_only"}))["review_notes"]
+    assert len(capped) == 50
+    assert capped[-1].startswith("March 2, 2026: Checklist verified")
 
 
 # ------------------------------------------------------------------ requests from residents

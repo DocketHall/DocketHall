@@ -89,7 +89,7 @@ function VersionNotes({ htmlPreview, companion, previewTarget }: PreviewProps) {
   return (
     <section className="gap-above small-text" aria-labelledby="pdf-version-notes-title">
       <h3 id="pdf-version-notes-title" className="subheading flush-top">Notes kept with this web version</h3>
-      <p className="muted flush">Oldest first. Some may be about earlier text. Residents do not see these notes.</p>
+      <p className="muted flush">Oldest first, each starting with the date it was added. Some may be about earlier text. Residents do not see these notes.</p>
       <ul className="note-list">{notes.map((note, i) => <li key={i}>{note}</li>)}</ul>
     </section>
   );

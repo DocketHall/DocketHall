@@ -16,6 +16,7 @@
 """The routes by which staff write, review, publish and delete the web version of a PDF."""
 from __future__ import annotations
 
+from collections import Counter
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -26,12 +27,14 @@ from ..rows import Conn, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
+from ..civic_time import city_today
 from ..db import pool
 from ..field_errors import field_error
 from ..storage import document_bucket
 from ..pdf.access import require_document_staff
 from . import stored_files
 from .companions import NO_WEB_VERSION, can_be_web_only
+from .exemptions import long_date
 from .remediate import source_gaps
 from .safe_html import html_to_plain_text, sanitize_accessible_html
 from .status import require_source_permission
@@ -44,6 +47,9 @@ router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 _VALID_METHODS = ("ocr_deterministic", "ai_draft", "manual")
 _VALID_PUBLICATIONS = ("alongside", "web_only")
 _MAX_HTML_BYTES = 1024 * 1024  # 1 MiB per companion
+_MAX_NOTES = 50
+_MAX_NEW_NOTE = 500
+_MAX_KEPT_NOTE = 600  # a stored note also carries its date, and a reviewer's note its label
 _REQUIRED_CHECKLIST_KEYS = (
     "numbers_dates_checked",
     "headings_tables_order_checked",
@@ -122,7 +128,32 @@ class CompanionUpsertIn(BaseModel):
     used_ocr: bool = False
     ai_model: str = Field("", max_length=120)
     # Left out, the notes already kept with the version stay; an empty list clears them
-    review_notes: list[Annotated[str, Field(max_length=500)]] | None = Field(None, max_length=50)
+    review_notes: list[Annotated[str, Field(max_length=_MAX_KEPT_NOTE)]] | None = Field(None, max_length=_MAX_NOTES)
+
+
+def _dated(conn: Conn, notes: list[str]) -> list[str]:
+    """New notes, each led by the city's date."""
+    today = long_date(city_today(conn))
+    return [f"{today}: {note}" for note in notes]
+
+
+def _notes_to_store(conn: Conn, source_type: str, source_id: int, sent: list[str]) -> list[str]:
+    """The notes sent with a draft. One already kept with the version stays as it is; a new one is dated."""
+    row = conn.execute(
+        "SELECT review_notes FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
+        (source_type, source_id),
+    ).fetchone()
+    kept = Counter(row["review_notes"] if row else [])
+    notes = []
+    for note in filter(None, (n.strip() for n in sent)):
+        if kept[note]:
+            kept[note] -= 1
+        elif len(note) > _MAX_NEW_NOTE:
+            raise field_error(f"Keep each new note to {_MAX_NEW_NOTE} characters or fewer.", "review_notes")
+        else:
+            [note] = _dated(conn, [note])
+        notes.append(note)
+    return notes
 
 
 @router.get("/companions/{source_type}/{source_id}")
@@ -177,7 +208,6 @@ def upsert_companion_draft(
     if len(safe_html.encode("utf-8")) > _MAX_HTML_BYTES:
         raise HTTPException(status_code=413, detail="The web version is larger than 1 MB")
     plain = html_to_plain_text(safe_html)
-    notes = None if body.review_notes is None else [str(n).strip()[:500] for n in body.review_notes if str(n).strip()][:50]
     source_key, source_hash = current_source(st, source_id)
     if body.source_sha256.strip() not in ("", source_hash):
         raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
@@ -186,6 +216,7 @@ def upsert_companion_draft(
     with pool.connection() as conn:
         if stored_source_key(conn, st, source_id, lock=True) != source_key:
             raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
+        notes = None if body.review_notes is None else _notes_to_store(conn, st, source_id, body.review_notes)
         converted_with_ocr = conn.execute(
             "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND source_sha256 = ANY(%s) AND used_ocr",
             (st, source_id, _same_document(conn, st, source_id, source_hash)),
@@ -354,8 +385,8 @@ def approve_companion(
         if existing["gaps"]:
             checklist_notes.append(f"Confirmed {len(existing['gaps'])} item(s) that did not convert were handled")
         merged_notes = list(existing["review_notes"]) if isinstance(existing["review_notes"], list) else []
-        merged_notes.extend(checklist_notes)
-        merged_notes = merged_notes[-50:]
+        merged_notes.extend(_dated(conn, checklist_notes))
+        merged_notes = merged_notes[-_MAX_NOTES:]
         row = returned_row(conn.execute(
             "UPDATE accessible_html_companions "
             "SET status = 'approved', review_notes = %s, reviewed_by = %s, reviewed_at = now(), "

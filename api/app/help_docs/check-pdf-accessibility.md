@@ -64,7 +64,7 @@ Permit documents, property surveys, contractor documents and records-request res
    - **Keep both public**: write why the PDF cannot be fixed or retired.
 6. Select **Approve & Publish**.
 
-When a saved web version has notes, they are listed under **Notes kept with this web version**, oldest first: notes from an AI draft, the checks confirmed at each approval, and each **Optional reviewer note**. Some may be about earlier text. Residents do not see them.
+When a saved web version has notes, they are listed under **Notes kept with this web version**, oldest first: notes saved with a draft, the checks confirmed at each approval, and each **Optional reviewer note**. Each note starts with the date it was added, in the city's time zone. Some may be about earlier text. Residents do not see them.
 
 ### Sort files
 
