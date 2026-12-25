@@ -64,6 +64,8 @@ Permit documents, property surveys, contractor documents and records-request res
    - **Keep both public**: write why the PDF cannot be fixed or retired.
 6. Select **Approve & Publish**.
 
+When a saved web version has notes, they are listed under **Notes kept with this web version**, oldest first: notes from an AI draft, the checks confirmed at each approval, and each **Optional reviewer note**. Some may be about earlier text. Residents do not see them.
+
 ### Sort files
 
 1. Under **Triage**, choose **Active**, **Archive candidate** or **Exempt**, and then select **Save**. **Exempt** asks which exemption applies, as described below.
