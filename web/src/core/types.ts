@@ -229,11 +229,11 @@ export interface ComplaintPayload {
   ordinance_section: string;
 }
 
-/** What every route that answers a permit sends (_PERMIT_COLS in api/app/modules/permits/loading.py). */
+/** The columns that every route answering with one of these sends, listed server-side as _PERMIT_COLS. */
 export interface PermitPayload {
   id: number;
   permit_number: string;
-  /** draft, submitted, under_review and the other states of the permits table */
+  /** draft, submitted, under_review and the other states the table allows */
   status: string;
   /** unpaid, paid, waived or refunded */
   payment_status: string;
