@@ -112,7 +112,7 @@ describe('fees, profile and forms', () => {
     user: { id: 1, username: 'pat', role: 'applicant', email: 'pat@example.com', first_name: 'Pat', last_name: 'Lee' },
     enabled_modules: ['permits', 'calendar', 'reservations', 'communications'],
     counts: {},
-    permits: [{ id: 1, permit_number: 'P-1', status: 'closed', payment_status: 'unpaid', fee_amount: '$10' }],
+    permits: [{ id: 1, permit_number: 'P-1', status: 'revoked', payment_status: 'unpaid', fee_amount: '$10' }],
     reservations: [
       { id: 1, reservation_number: 'R-1', status: 'pending', payment_status: 'unpaid', fee_amount: '$20', event_date: '2026-12-24' },
       { id: 2, reservation_number: 'R-2', status: 'approved', payment_status: 'waived', fee_amount: '$20', event_date: '2026-12-24' },
