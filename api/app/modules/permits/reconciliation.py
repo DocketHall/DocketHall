@@ -53,13 +53,13 @@ def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str, to
             "WITH permit_paid AS ("
             "  SELECT p.id, p.permit_number, COALESCE(u.gl_account_code, '') AS gl_code, p.parcel_id, "
             "  p.applicant_name, p.property_address, p.permit_type_name || ' - ' || p.permit_use_name AS descr, "
-            "  p.fee_amount, p.payment_status, p.created_at, p.updated_at, "
+            "  p.fee_amount, p.payment_status, p.created_at, "
             "  (SELECT COALESCE(SUM(CASE WHEN e.entry_type = 'payment' THEN e.amount_cents WHEN e.entry_type = 'refund' THEN -e.amount_cents ELSE 0 END), 0) "
             "   FROM permit_fee_entries e WHERE e.permit_id = p.id) AS ledger_paid_cents, "
             "  (SELECT MAX(e.paid_at) FROM permit_fee_entries e WHERE e.permit_id = p.id AND e.paid_at IS NOT NULL) AS ledger_paid_at "
             "  FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id"
             "), normalized AS ("
-            "  SELECT *, CASE WHEN ledger_paid_at IS NOT NULL THEN ledger_paid_at WHEN payment_status = 'paid' THEN updated_at ELSE NULL END AS paid_ts "
+            "  SELECT *, ledger_paid_at AS paid_ts "
             "  FROM permit_paid"
             ") "
             "SELECT {select} FROM normalized p WHERE {where} {tail}"
@@ -68,7 +68,7 @@ def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str, to
     ).fetchall()
     for r in prows:
         ledger_c = int(r["ledger_paid_cents"] or 0)
-        paid_val = f"${ledger_c / 100:.2f}" if ledger_c > 0 else (r["fee_amount"] if r["payment_status"] == "paid" else "")
+        paid_val = f"${ledger_c / 100:.2f}" if ledger_c > 0 else ""
         items.append({
             "reference_number": r["permit_number"],
             "bill_type": "permit",

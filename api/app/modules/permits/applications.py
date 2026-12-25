@@ -35,7 +35,7 @@ from . import application_queries as queries
 from .sold_permits import refuse_if_sold_by_module
 from .loading import get_permit_or_404, link_counter_applications
 from .notices import applicant_notice_allowed, build_payment_context, resolve_applicant_email, escrow_notice
-from .fees import carry_draft_payment, sync_permit_fee_totals, quoted_fee_for_submission
+from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
 from .contractors import check_contractor_compliance, resolve_contractor_link
 from .workflow import seed_permit_workflow_steps
 from .custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
@@ -104,8 +104,8 @@ def _charge_submission_fees(conn: Conn, permit_id: int, t_row: Row, u_row: Row, 
     base_fee_cents = t_row["base_fee_cents"] if use_fee_cents is None else use_fee_cents
     surcharge_cents = int(t_row["state_surcharge_cents"] or 0)
     has_base_fee = (use_fee_cents is not None or pricing_mode in ("fixed_instant", "base_plus_review")) and (base_fee_cents or 0) > 0
-    carry_draft_payment(conn, permit_id, username, replaces_quote=has_base_fee)
     if has_base_fee:
+        remove_quoted_fee_entry(conn, permit_id)
         queries.insert_unpaid_fee(conn, permit_id, "base_permit", f"{t_row['name']} Base Fee", int(base_fee_cents), username)
         if surcharge_cents > 0:
             queries.insert_unpaid_fee(conn, permit_id, "state_surcharge", "State Building Permit Surcharge", surcharge_cents, username)

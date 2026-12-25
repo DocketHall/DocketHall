@@ -87,12 +87,13 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
-          <select id="permitdetailworkspace-payment-status" name="payment_status" value={payStatus} onChange={setReview('payment_status')}>
+          <select id="permitdetailworkspace-payment-status" name="payment_status" value={payStatus} onChange={setReview('payment_status')} aria-describedby="permitdetailworkspace-payment-status-hint">
             <option value="unpaid">Unpaid</option>
-            <option value="paid">Paid</option>
+            {savedPayStatus === 'paid' && <option value="paid">Paid</option>}
             <option value="waived">Waived</option>
             {savedPayStatus === 'refunded' && <option value="refunded">Refunded</option>}
           </select>
+          <span id="permitdetailworkspace-payment-status-hint" className="muted fine-print">A permit shows as paid once payments under Fees &amp; Escrow cover the fee.</span>
         </div>
       </div>
       <div className="row form-row">

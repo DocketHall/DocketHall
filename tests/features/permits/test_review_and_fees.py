@@ -121,9 +121,9 @@ def test_paying_the_quoted_fee_in_full_marks_the_permit_paid(admin_client):
     assert (out["fee_amount"], out["payment_status"], out["fee_summary"]["balance_due_cents"]) == ("$50.00", "paid", 0)
 
 
-def test_quoted_fee_already_marked_paid_stays_paid_after_an_escrow_entry(admin_client):
+def test_a_paid_quoted_fee_stays_paid_after_an_escrow_entry(admin_client):
     p = _permit(admin_client, fee="$50.00")
-    _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"payment_status": "paid"}))
+    _ok(admin_client.post(f"/api/permits/{p['id']}/fees", json={"entry_type": "payment", "description": "Check", "amount_dollars": 50}), 201)
     out = _ok(admin_client.post(f"/api/permits/{p['id']}/fees", json={"entry_type": "escrow_deposit", "description": "Escrow", "amount_dollars": 500}), 201)
     assert (out["payment_status"], out["fee_summary"]["payments_cents"], out["fee_summary"]["balance_due_cents"]) == ("paid", 5000, 0)
 

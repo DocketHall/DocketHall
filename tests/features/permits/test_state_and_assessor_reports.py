@@ -21,6 +21,16 @@ import pytest
 from app.civic_time import city_now
 
 
+def _charge_collect_and_issue(admin, pid, fee):
+    priced = admin.patch(f"/api/permits/{pid}", json={"fee_amount": fee})
+    assert priced.status_code == 200, priced.text
+    body = {"entry_type": "payment", "description": "Check", "amount_dollars": float(fee)}
+    paid = admin.post(f"/api/permits/{pid}/fees", json=body)
+    assert paid.status_code == 201, paid.text
+    issued = admin.patch(f"/api/permits/{pid}", json={"status": "issued"})
+    assert issued.status_code == 200, issued.text
+
+
 @pytest.mark.usefixtures("sample_city")
 def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client):
     yr = city_now().year
@@ -53,11 +63,7 @@ def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client)
     assert app.status_code == 201, app.text
     pid = app.json()["id"]
 
-    upd = admin_client.patch(
-        f"/api/permits/{pid}",
-        json={"status": "issued", "fee_amount": "153.25", "payment_status": "paid"},
-    )
-    assert upd.status_code == 200, upd.text
+    _charge_collect_and_issue(admin_client, pid, "153.25")
 
     # Annual JSON
     ann = admin_client.get(f"/api/permits/reports/doli?year={yr}")

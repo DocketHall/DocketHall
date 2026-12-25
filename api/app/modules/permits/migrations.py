@@ -56,4 +56,13 @@ MIGRATIONS = (
         ALTER TABLE recurring_compliance_programs ADD COLUMN certificate_override_at TIMESTAMPTZ;
         """,
     ),
+    Migration(
+        "0004",
+        "fee_line_payments",
+        # paid_fee_id: on a payment, the fee line it was recorded against. No reference is enforced: the money
+        # stays on the ledger when a new calculation removes the line.
+        """
+        ALTER TABLE permit_fee_entries ADD COLUMN paid_fee_id BIGINT;
+        """,
+    ),
 )

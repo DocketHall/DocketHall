@@ -484,6 +484,8 @@ class FeeEntryIn(BaseModel):
     payment_method: str = Field(default="", max_length=1000)
     reference_number: str = Field(default="", max_length=500)
     notes: str = Field(default="", max_length=20000)
+    # Required with status "paid" on a fee: what was paid toward it.
+    amount_paid_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
 
 
 class FeeEntryPatch(BaseModel):
@@ -493,6 +495,10 @@ class FeeEntryPatch(BaseModel):
     status: str | None = Field(default=None, max_length=120)
     invoice_ref: str | None = Field(default=None, max_length=1000)
     notes: str | None = Field(default=None, max_length=20000)
+    # Required with status "paid" on a fee; the method and reference go on the payment it records.
+    amount_paid_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
+    payment_method: str = Field(default="", max_length=1000)
+    reference_number: str = Field(default="", max_length=500)
 
 
 COMPLIANCE_PROGRAM_STATUSES = ("active", "non_compliant", "suspended", "inactive")

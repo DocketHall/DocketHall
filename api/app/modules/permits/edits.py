@@ -72,6 +72,22 @@ def _expiry_assignment(expires_at: str | None) -> tuple[sql.Composable, tuple]:
     return sql.SQL(", expires_at = %s"), (exp_val,)
 
 
+def without_paid_status(body: PermitPatchIn, cur: dict) -> PermitPatchIn:
+    """Refuse to set a permit paid by hand: only recorded payments do that.
+
+    A permit that is already paid may send the word back. It is dropped, so that a fee raised in the same save
+    can leave the permit unpaid.
+    """
+    if body.payment_status != "paid":
+        return body
+    if cur["payment_status"] != "paid":
+        raise field_error(
+            "A permit is paid once its recorded payments cover the fee. Record the payment under Fees & Escrow.",
+            "payment_status",
+        )
+    return body.model_copy(update={"payment_status": None})
+
+
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
     check_changed_details(body, cur)
