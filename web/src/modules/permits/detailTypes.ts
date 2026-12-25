@@ -65,28 +65,35 @@ export interface CustomField {
 
 export interface TemplateStep {
   step_name: string;
-  department?: string;
-  assigned_to?: string;
+  department: string;
+  assigned_to: string;
 }
+
+export type PermitKind = 'construction' | 'annual_license';
 
 export interface PermitType {
   id: number;
   name: string;
-  description?: string | null;
-  kind?: string;
-  expiration_rule?: string;
-  required_fields?: string[];
-  custom_fields?: CustomField[];
+  description: string;
+  sort_order: number;
+  is_active: boolean;
+  kind: PermitKind;
+  expiration_rule: 'none' | 'calendar_year' | 'one_year';
+  required_fields: string[];
+  custom_fields: CustomField[];
+  /** Left out of the catalog that applicants and the public get. */
   workflow_template?: TemplateStep[];
-  pricing_mode?: string;
-  base_fee_cents?: number | null;
-  state_surcharge_cents?: number;
-  auto_issue_on_payment?: boolean;
-  requires_as_built?: boolean;
-  as_built_requirements_text?: string;
-  as_built_approver_role?: string;
-  comes_with_purchase?: boolean;
+  pricing_mode: 'fixed_instant' | 'base_plus_review' | 'quote_required';
+  base_fee_cents: number | null;
+  state_surcharge_cents: number;
+  auto_issue_on_payment: boolean;
+  requires_as_built: boolean;
+  as_built_requirements_text: string;
+  as_built_approver_role: AsBuiltRole;
+  comes_with_purchase: boolean;
 }
+
+export type AsBuiltRole = 'building_inspector' | 'city_engineer' | 'zoning_admin' | 'clerk';
 
 export interface ChecklistDocument {
   name: string;
@@ -104,18 +111,22 @@ export interface PermitUse {
   id: number;
   permit_type_id: number;
   name: string;
-  description?: string | null;
-  fee_amount?: string | null;
-  requires_plans?: boolean;
-  requires_coi?: boolean;
-  requires_survey?: boolean;
-  extra_documents?: ChecklistDocument[];
+  description: string;
+  fee_amount: string;
+  requires_plans: boolean;
+  requires_coi: boolean;
+  requires_survey: boolean;
+  extra_documents: ChecklistDocument[];
+  sort_order: number;
+  is_active: boolean;
+  /** Left out of the catalog that applicants and the public get. */
   gl_account_code?: string;
-  upfront_fee_cents?: number | null;
-  escrow_cents?: number;
+  upfront_fee_cents: number | null;
+  escrow_cents: number;
 }
 
 export interface Catalog {
+  /** Complete from the server; empty in what a screen holds until it arrives. */
   settings: Partial<PortalSettings>;
   types: PermitType[];
   uses: PermitUse[];
@@ -123,32 +134,41 @@ export interface Catalog {
 
 export interface PermitDocument {
   id: number;
+  permit_id: number;
   doc_category: string;
   title: string;
   filename: string;
+  content_type: string;
   size_bytes: number;
   uploaded_by: string;
+  created_at: string;
   inspection_id: number | null;
-  checklist_item?: string;
+  checklist_item: string;
   revision_round: number;
   is_superseded: boolean;
 }
 
+export type WorkflowStatus = 'pending' | 'in_progress' | 'approved' | 'revisions_required' | 'na';
+
 export interface WorkflowStep {
   id: number;
+  permit_id: number;
   step_name: string;
   department: string;
   assigned_to: string;
-  status: string;
+  status: WorkflowStatus;
   notes: string;
+  completed_at: string | null;
+  created_at: string;
 }
 
 export interface ChecklistEntry {
-  item?: string;
-  label?: string;
-  status?: string;
-  note?: string;
+  item: string;
+  status: 'pending' | 'pass' | 'fail' | 'na';
+  note: string;
 }
+
+export type InspectionResult = 'scheduled' | 'passed' | 'failed' | 'partial' | 'cancelled';
 
 export interface Inspection {
   id: number;
@@ -157,20 +177,37 @@ export interface Inspection {
   scheduled_date: string;
   requested_window: string;
   inspector: string;
-  result: string;
+  result: InspectionResult;
   notes: string;
   checklist: ChecklistEntry[];
   signature_data: string;
   signed_by: string;
+  completed_at: string | null;
+  created_at: string;
+}
+
+/** What PATCH /inspections/{id} accepts from these screens. The server turns an unknown status into pending. */
+export interface InspectionChanges {
+  result?: string;
+  notes?: string;
+  checklist?: (Omit<ChecklistEntry, 'status'> & { status: string })[];
+}
+
+/** An inspection as GET /inspections/queue lists it. */
+export interface QueueInspection extends Inspection {
+  permit_number: string;
+  property_address: string;
+  permit_type_name: string;
 }
 
 export interface PermitMessage {
   id: number;
+  permit_id: number;
   sender_username: string;
   sender_role: string;
   is_internal: boolean;
   body: string;
-  created_at: string | null;
+  created_at: string;
 }
 
 export interface ActivityEntry {
@@ -178,28 +215,38 @@ export interface ActivityEntry {
   action: string;
   actor: string;
   note: string;
-  created_at: string | null;
+  created_at: string;
 }
 
 export interface FeeEntry {
   id: number;
-  entry_type: string;
-  category: string;
+  permit_id: number;
+  entry_type: 'fee' | 'payment' | 'refund' | 'waiver' | 'escrow_deposit' | 'escrow_refund' | 'adjustment';
+  category: 'base_permit' | 'state_surcharge' | 'admin' | 'planner' | 'engineer' | 'consultant' | 'other';
   description: string;
   amount_cents: number;
   payment_method: string;
   reference_number: string;
-  status: string;
-  created_at: string | null;
+  /** Blank for someone who does not manage permits, as are the notes. */
+  recorded_by: string;
+  notes: string;
+  status: 'unpaid' | 'paid' | 'waived';
+  invoice_ref: string;
+  paid_at: string | null;
+  created_at: string;
 }
 
 export interface FeeSummary {
-  fees_assessed_cents?: number;
-  payments_cents?: number;
-  waivers_cents?: number;
-  balance_due_cents?: number;
-  escrow_held_cents?: number;
-  escrow_due_cents?: number;
+  fees_assessed_cents: number;
+  payments_cents: number;
+  waivers_cents: number;
+  refunds_cents: number;
+  balance_due_cents: number;
+  escrow_deposited_cents: number;
+  escrow_refunded_cents: number;
+  escrow_held_cents: number;
+  escrow_required_cents: number;
+  escrow_due_cents: number;
 }
 
 /** Another permit this one depends on, enables or goes with. */
@@ -209,10 +256,12 @@ export interface LinkedPermit {
   permit_number: string;
   permit_type_name: string;
   permit_use_name: string;
-  status: string;
+  status: PermitStatus;
   property_address: string;
   project_name: string;
-  direction: string;
+  direction: 'prerequisite' | 'enables' | 'related';
+  link_type: 'related' | 'enables';
+  notes: string;
 }
 
 export interface AbuttingOwner {
@@ -239,19 +288,26 @@ export interface PlanningData {
 }
 
 export interface StatutoryClockData {
-  started?: boolean;
-  statutory_days?: number;
-  deadline_date?: string;
-  days_remaining?: number | null;
-  urgency?: string;
+  started: boolean;
+  /** Sent, with the extension, once the application is complete. */
+  complete_date?: string;
+  extended_60_days?: boolean;
+  statutory_days: number;
+  deadline_date: string;
+  days_remaining: number | null;
+  urgency: 'not_started' | 'completed' | 'overdue' | 'warning' | 'ok';
 }
 
 export type CustomData = Record<string, unknown>;
+
+export type PermitStatus = 'draft' | 'submitted' | 'under_review' | 'needs_info' | 'approved' | 'issued' | 'denied'
+  | 'closed' | 'revoked' | 'withdrawn' | 'expired' | 'cancelled';
 
 /** A permit with everything recorded on it. */
 export interface PermitDetail {
   id: number;
   permit_number: string;
+  applicant_user_id: number | null;
   applicant_username: string;
   permit_type_id: number | null;
   permit_use_id: number | null;
@@ -272,23 +328,29 @@ export interface PermitDetail {
   project_name: string;
   estimated_value: string;
   accepted_terms: boolean;
-  status: string;
+  status: PermitStatus;
   fee_amount: string;
-  payment_status: string;
+  payment_status: 'unpaid' | 'paid' | 'waived' | 'refunded';
   review_notes: string;
+  /** Blank for someone who does not manage permits, as is who it is assigned to. */
+  reviewed_by: string;
   assigned_to: string;
-  created_at: string | null;
+  created_at: string;
+  updated_at: string;
   issued_at: string | null;
   closed_at: string | null;
+  /** A date, as YYYY-MM-DD. */
   expires_at: string | null;
   assessment_final_date: string | null;
-  permit_kind: string;
+  permit_kind: PermitKind;
+  renewed_from_id: number | null;
   custom_data: CustomData;
   planning_data: PlanningData;
-  as_built_status: string;
+  as_built_status: 'not_required' | 'pending_submission' | 'under_review' | 'approved' | 'revision_requested';
   as_built_approved_by: string;
   as_built_approved_at: string | null;
   as_built_requirements_text: string;
+  as_built_approver_role: AsBuiltRole;
   requires_as_built: boolean;
   parcel_verified: boolean;
   certificate_override_at: string | null;
@@ -306,128 +368,189 @@ export interface PermitDetail {
   activity_log: ActivityEntry[];
   fee_entries: FeeEntry[];
   fee_summary: FeeSummary;
-  watchers: { user_id: number }[];
+  watchers: { user_id: number; username: string; role: string; email: string }[];
 }
 
 export interface StaffUser {
   id: number;
   username: string;
-  role?: string;
-  title?: string;
-  email?: string;
-  can_manage_permits?: boolean;
+  role: string;
+  title: string;
+  email: string;
+  can_manage_permits: boolean;
 }
 
 export interface ContractorDocument {
   id: number;
-  doc_category?: string;
-  title?: string;
+  contractor_id: number;
+  doc_category: string;
+  title: string;
   filename: string;
-  revision_round?: number;
-  is_superseded?: boolean;
+  content_type: string;
+  size_bytes: number;
+  uploaded_by: string;
+  revision_round: number;
+  is_superseded: boolean;
+  created_at: string;
 }
 
+/** A whole registration, as staff and its own holder get it. */
 export interface Contractor {
   id: number;
   license_number: string;
   business_name: string;
-  license_type?: string;
-  contact_name?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
-  license_expires_at?: string;
-  insurance_carrier?: string;
-  insurance_policy_no?: string;
-  insurance_expires_at?: string;
-  bond_amount?: string;
-  bond_expires_at?: string;
-  status?: string;
-  notes?: string;
-  coi_on_file?: boolean;
-  coi_filename?: string;
-  documents?: ContractorDocument[];
-  compliant?: boolean;
-  expiring_soon?: boolean;
+  license_type: string;
+  contact_name: string;
+  email: string;
+  phone: string;
+  address: string;
+  /** Dates are YYYY-MM-DD, or blank. */
+  license_expires_at: string;
+  insurance_carrier: string;
+  insurance_policy_no: string;
+  insurance_expires_at: string;
+  bond_amount: string;
+  bond_expires_at: string;
+  status: 'active' | 'pending' | 'suspended' | 'expired' | 'revoked';
+  notes: string;
+  coi_on_file: boolean;
+  coi_filename: string;
+  coi_content_type: string;
+  coi_size_bytes: number;
+  documents: ContractorDocument[];
+  compliant: boolean;
+  expiring_soon: boolean;
   compliance_issues: string[];
+  created_at: string;
+  updated_at: string;
 }
+
+/** One line of GET /contractors/registered, the list an applicant picks from. */
+export type RegisteredContractor = Pick<
+  Contractor, 'id' | 'license_number' | 'business_name' | 'license_type' | 'coi_on_file' | 'compliant'
+>;
 
 /** What a license lookup says about a contractor. */
 export interface ContractorCheck {
   matched: boolean;
   compliant: boolean;
   issues: string[];
-  contractor: {
-    id: number;
-    coi_on_file?: boolean;
-    coi_filename?: string;
-    insurance_expires_at?: string;
-  } | null;
+  /** Why nothing matched a license or id. */
+  message?: string;
+  /** Someone who does not manage permits gets only the fields that are always there. */
+  contractor: (Pick<
+    Contractor,
+    'id' | 'license_number' | 'business_name' | 'license_type' | 'status' | 'coi_on_file' | 'compliant'
+    | 'expiring_soon' | 'compliance_issues'
+  > & Partial<Contractor>) | null;
 }
 
 export interface Parcel {
   id: number;
   parcel_id: string;
   address: string;
-  building_name?: string;
-  suite_name?: string;
-  owner_name?: string;
-  lot?: string;
-  block?: string;
-  section?: string;
-  notes?: string;
-  zoning_district?: string;
+  building_name: string;
+  suite_name: string;
+  owner_name: string;
+  lot: string;
+  block: string;
+  section: string;
+  notes: string;
+  zoning_district: string;
   latitude: number | null;
   longitude: number | null;
 }
 
-/** A parcel as the map lists it, with what is open on it. */
-export interface MapParcel extends Parcel {
+/** What both parcel lists send, enough to find and open one. */
+export type ListedParcel = Pick<Parcel, 'id' | 'parcel_id' | 'address' | 'owner_name'>;
+
+/** A parcel as GET /parcels/map lists it, with what is open on it. */
+export interface MapParcel extends Pick<
+  Parcel, 'id' | 'parcel_id' | 'address' | 'owner_name' | 'zoning_district' | 'latitude' | 'longitude'
+> {
   active_permits: number;
   open_code_cases: number;
 }
 
-export interface Survey {
+/** A survey as GET /surveys/lookup names the latest one. */
+export interface SurveyLookup {
   id: number;
   survey_type: string;
   survey_date: string | null;
+  year: number | null;
   surveyor_name: string;
   filename: string;
   permit_number: string;
-  created_at?: string | null;
-  year?: number | null;
+}
+
+/** A survey on a property's profile. */
+export interface Survey extends Omit<SurveyLookup, 'year'> {
+  property_id: number;
+  permit_id: number | null;
+  notes: string;
+  uploaded_by: string;
+  created_at: string;
 }
 
 export interface ComplianceProgram {
   id: number;
   program_type: string;
+  property_address: string;
+  parcel_id: string;
   unit_count: number;
   owner_name: string;
   local_agent_name: string;
+  local_agent_phone: string;
+  local_agent_email: string;
+  cycle_months: number;
+  /** Dates are YYYY-MM-DD, or blank. */
+  last_inspected_date: string;
   next_inspection_date: string;
-  last_result: string;
-  due_status: string;
+  last_result: 'pending' | 'passed' | 'failed' | 'conditional';
+  inspector: string;
+  certificate_number: string;
+  status: ComplianceStatus;
+  notes: string;
+  /** The status itself when the program is not active. */
+  due_status: Exclude<ComplianceStatus, 'active'> | 'unscheduled' | 'overdue' | 'due_soon' | 'ok';
+  days_until_due: number | null;
+  certificate_override_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
+
+export type ComplianceStatus = 'active' | 'non_compliant' | 'suspended' | 'inactive';
 
 export interface CodeCase {
   id: number;
   complaint_number: string;
+  subject_property_address: string;
   ordinance_section: string;
   status: string;
   enforcement_stage: string;
-  nov_compliance_deadline: string | null;
-  reinspection_date: string | null;
+  nov_compliance_deadline: string;
+  reinspection_date: string;
+  citation_amount: string;
+  conduct_description: string;
+  created_at: string;
 }
 
 /** Everything recorded at one property. `parcel.id` is null when the property is not registered. */
 export interface PropertyProfile {
   parcel: Omit<Parcel, 'id'> & { id: number | null };
-  permits: (Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'status' | 'created_at'>
-    & { contractor_name?: string; contractor_license?: string })[];
-  inspections: (Pick<Inspection, 'id' | 'inspection_type' | 'scheduled_date' | 'inspector' | 'result' | 'notes'> & { permit_number: string })[];
+  permits: Pick<
+    PermitDetail,
+    'id' | 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'status' | 'applicant_name' | 'contractor_name'
+    | 'contractor_license' | 'property_address' | 'parcel_id' | 'estimated_value' | 'fee_amount' | 'payment_status'
+    | 'created_at' | 'issued_at'
+  >[];
+  inspections: (Pick<
+    Inspection,
+    'id' | 'permit_id' | 'inspection_type' | 'scheduled_date' | 'inspector' | 'result' | 'notes' | 'completed_at'
+  > & { permit_number: string })[];
   compliance_programs: ComplianceProgram[];
   code_enforcement: CodeCase[];
-  surveys?: Survey[];
+  surveys: Survey[];
 }
 
 /** What `useRecordForm` hands back, for one set of values. */

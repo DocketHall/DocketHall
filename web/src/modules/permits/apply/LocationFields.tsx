@@ -19,7 +19,7 @@ import React from 'react';
 import AddressPicker from '../../../core/AddressPicker.jsx';
 import Field from '../../../core/Field.jsx';
 import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
-import type { Me, Parcel, Survey } from '../detailTypes.js';
+import type { Me, Parcel, SurveyLookup } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 import type { Labels } from './applicationLabels.js';
 
@@ -50,7 +50,7 @@ function ParcelLookup({ form }: { form: ApplicationForm }) {
 
 export default function LocationFields({ form, isReq, labels, isAnnualLicense, showParcel, surveyNotice, me = null }: {
   form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; isAnnualLicense: boolean; showParcel?: boolean;
-  surveyNotice?: Survey | null; me?: Me | null;
+  surveyNotice?: SurveyLookup | null; me?: Me | null;
 }) {
   const {
     propertyAddress, buildingName, suiteName, parcelId,

@@ -24,10 +24,13 @@ interface AccountPermit {
   id: number;
   permit_number: string;
   permit_type_name: string;
+  permit_use_name: string;
   status: string;
   payment_status: string;
-  property_address?: string | null;
-  fee_amount?: string | null;
+  property_address: string;
+  fee_amount: string;
+  created_at: string;
+  updated_at: string;
 }
 
 interface AccountData {

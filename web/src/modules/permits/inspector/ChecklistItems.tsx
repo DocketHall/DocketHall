@@ -18,7 +18,7 @@
 import type { ChecklistEntry } from '../detailTypes.js';
 
 export default function ChecklistItems({ checklist, setChecklistStatus }: {
-  checklist: ChecklistEntry[]; setChecklistStatus: (idx: number, status: string) => void;
+  checklist: ChecklistEntry[]; setChecklistStatus: (idx: number, status: ChecklistEntry['status']) => void;
 }) {
   return (
     <div>
@@ -32,13 +32,13 @@ export default function ChecklistItems({ checklist, setChecklistStatus }: {
               key={idx}
               className="surface cluster-between box-pad"
             >
-              <span className="grow">{item.item || item.label}</span>
+              <span className="grow">{item.item}</span>
               <div className="inline-group">
-                {[
+                {([
                   ['pass', 'Pass', 'var(--cd-green-700)'],
                   ['fail', 'Fail', 'var(--cd-red-700)'],
                   ['na', 'N/A', 'var(--cd-slate-600)'],
-                ].map(([st, lbl, color]) => {
+                ] as const).map(([st, lbl, color]) => {
                   const active = item.status === st;
                   return (
                     <button
@@ -46,7 +46,7 @@ export default function ChecklistItems({ checklist, setChecklistStatus }: {
                       type="button"
                       className="btn sm"
                       aria-pressed={active}
-                      aria-label={`${lbl}: ${item.item || item.label}`}
+                      aria-label={`${lbl}: ${item.item}`}
                       onClick={() => setChecklistStatus(idx, st)}
                       style={{
                         minWidth: 56,

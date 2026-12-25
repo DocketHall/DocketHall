@@ -25,7 +25,7 @@ import { onHashChange } from '../../../core/router.js';
 import type { FormEvent } from 'react';
 import type { PermitDetail } from '../detailTypes.js';
 
-type PublicStatus = Pick<PermitDetail, 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'property_address' | 'status'>;
+type PublicStatus = Pick<PermitDetail, 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'property_address' | 'status' | 'created_at' | 'issued_at'>;
 
 export default function PermitLookupCard() {
   const [q, setQ] = useState('');

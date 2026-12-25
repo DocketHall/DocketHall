@@ -18,11 +18,11 @@
 import React, { useMemo, useState } from 'react';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import SavedParcelsTable from './SavedParcelsTable.jsx';
-import type { Parcel } from '../detailTypes.js';
+import type { ListedParcel } from '../detailTypes.js';
 
 /** The collapsible list of saved parcels. Stays mounted, so its filter and page are kept. */
 export default function SavedParcels({ allParcels, parcelId, address, openParcel }: {
-  allParcels: Parcel[]; parcelId: string; address: string; openParcel: (parcelId: string, address: string) => void;
+  allParcels: ListedParcel[]; parcelId: string; address: string; openParcel: (parcelId: string, address: string) => void;
 }) {
   const [showSavedList, setShowSavedList] = useState(false);
   const [parcelFilter, setParcelFilter] = useState('');

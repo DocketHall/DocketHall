@@ -22,7 +22,7 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import InspectionScheduling from './InspectionScheduling.jsx';
 import InspectionChecklist from './InspectionChecklist.jsx';
-import type { Inspection, PermitDetail } from '../detailTypes.js';
+import type { Inspection, InspectionChanges, PermitDetail } from '../detailTypes.js';
 
 export default function PermitInspectionsTab({ permit, isManager, onUpdated }: {
   permit: PermitDetail; isManager?: boolean; onUpdated: (permit: PermitDetail) => void;
@@ -34,7 +34,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }: {
   const inspections = permit.inspections || [];
   const docs = permit.documents || [];
 
-  async function patchInspection(ins: Inspection, body: Partial<Inspection>) {
+  async function patchInspection(ins: Inspection, body: InspectionChanges) {
     onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),

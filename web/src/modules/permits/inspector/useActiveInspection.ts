@@ -21,6 +21,7 @@ import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { formValues } from './storage.js';
 import type { SyncedQueue } from './useInspectionSync.js';
 import type { QueuedInspection } from './storage.js';
+import type { ChecklistEntry } from '../detailTypes.js';
 
 export type ActiveInspection = ReturnType<typeof useActiveInspection>;
 
@@ -85,7 +86,7 @@ export function useActiveInspection(state: SyncedQueue) {
     setSelectedId(ins.id);
   }
 
-  function setChecklistStatus(idx: number, nextStatus: string) {
+  function setChecklistStatus(idx: number, nextStatus: ChecklistEntry['status']) {
     setChecklist((prev) => prev.map((item, i) => (i === idx ? { ...item, status: nextStatus } : item)));
   }
 

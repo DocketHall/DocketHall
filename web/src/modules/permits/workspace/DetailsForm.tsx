@@ -21,7 +21,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 import type { Dispatch, SetStateAction } from 'react';
-import type { Contractor, PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
+import type { PermitDetail, RecordForm, ShowToast, RegisteredContractor } from '../detailTypes.js';
 import type { DetailsValues } from './usePermitForms.js';
 
 const FIELD_IDS = { applicant_name: 'permitdetailworkspace-applicant-name', applicant_email: 'permitdetailworkspace-email', applicant_phone: 'permitdetailworkspace-phone', property_address: 'permitdetailworkspace-permit-permit-kind-annual-li', building_name: 'permitdetailworkspace-permit-permit-kind-annual-li-2', suite_name: 'permitdetailworkspace-permit-permit-kind-annual-li-3', parcel_id: 'permitdetailworkspace-parcel-id', owner_name: 'permitdetailworkspace-owner-name', contractor_id: 'permitdetailworkspace-registered-contractor', contractor_name: 'permitdetailworkspace-contractor-name', contractor_license: 'permitdetailworkspace-contractor-license', estimated_value: 'permitdetailworkspace-estimated-value', project_name: 'permitdetailworkspace-project-name', project_description: 'permitdetailworkspace-permit-permit-kind-annual-li-4' };
@@ -65,7 +65,7 @@ function ApplicantFields({ permit, details, setDetails }: Values & { permit: Per
   );
 }
 
-function ContractorSelect({ registeredContractors, details, setDetails }: Values & { registeredContractors: Contractor[] }) {
+function ContractorSelect({ registeredContractors, details, setDetails }: Values & { registeredContractors: RegisteredContractor[] }) {
   return (
     <div className="field">
       <label htmlFor="permitdetailworkspace-registered-contractor">Registered Contractor</label>
@@ -93,7 +93,7 @@ function ContractorSelect({ registeredContractors, details, setDetails }: Values
   );
 }
 
-function PropertyFields({ details, setDetails, registeredContractors }: Values & { registeredContractors: Contractor[] }) {
+function PropertyFields({ details, setDetails, registeredContractors }: Values & { registeredContractors: RegisteredContractor[] }) {
   return (
     <>
       <div className="row">
@@ -133,7 +133,7 @@ interface Details {
   detailsError: unknown;
   setDetailsError: (error: unknown) => void;
   setEditingDetails: (editing: boolean) => void;
-  registeredContractors: Contractor[];
+  registeredContractors: RegisteredContractor[];
   busy: boolean;
   setBusy: (busy: boolean) => void;
   onUpdated: (permit: PermitDetail) => void;

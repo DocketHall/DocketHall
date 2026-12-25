@@ -19,8 +19,9 @@
  * read belong in core/types.ts.
  */
 
-import type { PermitPayload } from '../../core/types.js';
-import type { WorkflowStep } from './detailTypes.js';
+import type {
+  Catalog, ComplianceProgram, Contractor, Parcel, PermitDetail, PermitType, PermitUse, QueueInspection, WorkflowStep,
+} from './detailTypes.js';
 
 export type { WorkflowStep };
 
@@ -32,74 +33,19 @@ export interface ReviewTag {
   assignedTo?: string | null;
 }
 
-export interface PermitFeeSummary {
-  fees_assessed_cents?: number;
-  payments_cents?: number;
-  balance_due_cents?: number;
-  escrow_due_cents?: number;
-}
+/** A permit as the review queue and the permit screens read it: the same answer as PermitDetail. */
+export type PermitRecord = PermitDetail;
 
-/** A permit as the review queue and the permit screens read it. */
-export interface PermitRecord extends PermitPayload {
-  permit_type_name?: string;
-  permit_use_name?: string | null;
-  permit_kind?: string;
-  applicant_name?: string;
-  parcel_id?: string | null;
-  assigned_to?: string | null;
-  expires_at?: string | null;
-  created_at?: string | null;
-  review_notes?: string | null;
-  missing_documents?: string[];
-  workflow_steps?: WorkflowStep[];
-  fee_summary?: PermitFeeSummary | null;
-  statutory_clock?: { started?: boolean | string | null } | null;
-}
+export type ScheduledInspection = QueueInspection;
 
-export interface ScheduledInspection {
-  id: number;
-  permit_id: number;
-  permit_number: string;
-  property_address?: string | null;
-  inspection_type: string;
-  inspector?: string | null;
-  scheduled_date?: string | null;
-  requested_window?: string | null;
-  checklist?: { status?: string }[] | null;
-}
+/** A permit type, as the public catalog sends it. */
+export type CatalogType = Omit<PermitType, 'workflow_template'>;
 
-/** A permit type, as the catalog sends it. */
-export interface CatalogType {
-  id: number;
-  name: string;
-  description?: string | null;
-  kind?: string;
-  pricing_mode?: string;
-  base_fee_cents?: number | null;
-  state_surcharge_cents?: number;
-  required_fields?: string[];
-  comes_with_purchase?: boolean;
-}
+/** One use of a permit type, as the public catalog sends it. */
+export type CatalogUse = Omit<PermitUse, 'gl_account_code'>;
 
-/** One use of a permit type, as the catalog sends it. */
-export interface CatalogUse {
-  id: number;
-  permit_type_id: number;
-  name: string;
-  description?: string | null;
-  fee_amount?: string | null;
-  upfront_fee_cents?: number | null;
-  escrow_cents?: number;
-}
-
-export interface PortalSettings {
-  general_instructions?: string | null;
-  required_documents_note?: string | null;
-  fee_schedule_url?: string | null;
-  fee_schedule_label?: string | null;
-  payment_instructions?: string | null;
-  payment_url?: string | null;
-}
+/** The settings of the public catalog. */
+export type PortalSettings = Catalog['settings'];
 
 export interface PublicCatalog {
   settings: PortalSettings;
@@ -107,17 +53,7 @@ export interface PublicCatalog {
   uses: CatalogUse[];
 }
 
-export interface Parcel {
-  id: number;
-  parcel_id: string;
-  address?: string | null;
-  building_name?: string | null;
-  suite_name?: string | null;
-  owner_name?: string | null;
-  zoning_district?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-}
+export type { ComplianceProgram, Parcel };
 
 /** The new-parcel form: every input holds text. */
 export interface ParcelDraft {
@@ -129,29 +65,6 @@ export interface ParcelDraft {
   zoning_district: string;
   latitude: string;
   longitude: string;
-}
-
-export interface ComplianceProgram {
-  id: number;
-  program_type: string;
-  property_address: string;
-  parcel_id?: string | null;
-  unit_count: number;
-  owner_name?: string | null;
-  local_agent_name?: string | null;
-  local_agent_phone?: string | null;
-  local_agent_email?: string | null;
-  cycle_months: number;
-  last_inspected_date?: string;
-  next_inspection_date?: string;
-  last_result: string;
-  inspector?: string | null;
-  certificate_number?: string | null;
-  status: string;
-  notes?: string | null;
-  due_status: string;
-  days_until_due: number | null;
-  certificate_override_at?: string | null;
 }
 
 /** The compliance program form. Its numbers are text while they are being typed. */
@@ -175,26 +88,7 @@ export interface ComplianceForm {
 }
 
 /** The signed-in user's own contractor registration. */
-export interface ContractorRegistration {
-  id: number;
-  status: string;
-  license_number: string;
-  business_name: string;
-  license_type?: string | null;
-  contact_name?: string | null;
-  email?: string | null;
-  phone?: string | null;
-  address?: string | null;
-  license_expires_at?: string;
-  insurance_carrier?: string | null;
-  insurance_policy_no?: string | null;
-  insurance_expires_at?: string;
-  bond_amount?: string | null;
-  bond_expires_at?: string;
-  coi_on_file?: boolean;
-  coi_filename?: string;
-  compliance_issues?: string[];
-}
+export type ContractorRegistration = Contractor;
 
 export interface ContractorProfileForm {
   license_number: string;
@@ -213,19 +107,27 @@ export interface ContractorProfileForm {
 }
 
 export interface RenewalItem {
+  category: 'business_license' | 'compliance_program' | 'contractor';
   category_label: string;
+  source_id: number;
   reference: string;
   bill_reference: string;
+  bill_type: 'license' | 'misc';
   entity_name: string;
-  email?: string;
-  address?: string;
-  expires_at?: string;
+  email: string;
+  address: string;
+  description: string;
+  suggested_fee: string;
+  expires_at: string;
   days_remaining: number;
-  bill_exists?: boolean;
-  payment_status?: string | null;
+  /** The bill's status and amount are blank without one, or for someone who may not read it. */
+  bill_exists: boolean;
+  payment_status: string;
+  bill_amount: string;
 }
 
 export interface UpcomingRenewals {
+  days_ahead: number;
   summary: { total: number; business_licenses: number; compliance_programs: number; contractors: number };
   items: RenewalItem[];
 }

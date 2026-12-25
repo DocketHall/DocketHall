@@ -21,7 +21,7 @@ import type { StatutoryClockData } from '../detailTypes.js';
 
 /** Where the case stands against the deadline state law gives the city to decide it. */
 export default function StatutoryClock({ clock, isManager }: { clock?: StatutoryClockData; isManager?: boolean }) {
-  const sc: StatutoryClockData = clock || {};
+  const sc: Partial<StatutoryClockData> = clock || {};
   const badgeBg = sc.urgency === 'overdue' ? 'var(--cd-red-50)' : (sc.urgency === 'warning' ? 'var(--cd-amber-50)' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? 'var(--cd-green-50)' : 'var(--cd-slate-50)'));
   const badgeBorder = sc.urgency === 'overdue' ? 'var(--cd-red-300)' : (sc.urgency === 'warning' ? 'var(--cd-amber-300)' : 'var(--cd-slate-300)');
 
