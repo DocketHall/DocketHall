@@ -62,7 +62,7 @@ export default function InspectionScheduling({ permit, isManager, busy, setBusy,
               setInspDate('');
               setInspWindow('');
               setInspNotes('');
-              showToast('Inspection scheduled with field checklist', 'ok');
+              showToast(isManager ? 'Inspection scheduled with field checklist' : 'Inspection requested. City staff will confirm it.', 'ok');
               onUpdated(updated);
             } catch (err) {
               setScheduleError(err);
@@ -92,7 +92,8 @@ export default function InspectionScheduling({ permit, isManager, busy, setBusy,
           </div>
           <div className="field">
             <label htmlFor="permitinspectionstab-requested-scheduled-date">Requested / Scheduled Date</label>
-            <input id="permitinspectionstab-requested-scheduled-date" type="date" name="scheduled_date" value={inspDate} onChange={(e) => setInspDate(e.target.value)} />
+            <input id="permitinspectionstab-requested-scheduled-date" type="date" name="scheduled_date" value={inspDate} onChange={(e) => setInspDate(e.target.value)} aria-describedby={isManager ? undefined : 'inspection-date-hint'} />
+            {!isManager && <p id="inspection-date-hint" className="field-hint">A weekday that is not a federal holiday. Staff confirm it.</p>}
           </div>
           <div className="field">
             <label htmlFor="permitinspectionstab-preferred-window">Preferred Window</label>

@@ -20,9 +20,9 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 
 ## Steps
 
-1. To schedule, open the permit from [**Permit Review Queue**](/app/permits-review), open **Inspections**, enter the **Inspection Type**, date, **Preferred Window** and **Inspector** (use their username), and select **Schedule Inspection**.
+1. To schedule, open the permit from [**Permit Review Queue**](/app/permits-review), open **Inspections**, enter the **Inspection Type**, date, **Preferred Window** and **Inspector** (use their username), and select **Schedule Inspection**. An applicant's request has no inspector: it waits in Action Items as **Inspection Request** until you type a name under **Inspector** on the permit's **Inspections** tab.
 2. In the office, open [**Field Inspector Mode**](/app/field-inspector) while connected. Leave the page open.
-3. Choose **Today's Queue**, **Assigned to Me**, **All Scheduled** or **Route Map**, and select **Inspect**.
+3. Choose **Today's Queue**, **Assigned to Me**, **All Scheduled** or **Route Map**, and select **Inspect**. A visit whose date has passed with no result is marked **Overdue**.
 4. Mark each checklist item **Pass**, **Fail** or **N/A**.
 5. Add photos with the photo control. Online, they upload right away. Offline, they wait on the device.
 6. Write in **Field Notes & Corrections**. Fill in **Signed By (Inspector / Representative)**, then draw the signature, or type a name and select **Apply Typed Signature**.

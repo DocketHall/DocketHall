@@ -216,6 +216,35 @@ def submitted_permit_items(cur: Cursor) -> list[dict]:
     return items
 
 
+def unassigned_inspection_items(cur: Cursor) -> list[dict]:
+    """Inspections asked for or scheduled that nobody has been given."""
+    cur.execute(
+        """
+        SELECT i.id, i.permit_id, i.inspection_type, i.scheduled_date, i.created_at,
+               p.permit_number, p.property_address, p.permit_type_name
+        FROM permit_inspections i
+        JOIN permits p ON p.id = i.permit_id
+        WHERE i.result = 'scheduled' AND i.inspector = ''
+        ORDER BY (i.scheduled_date = ''), i.scheduled_date, i.id
+        LIMIT 20
+        """
+    )
+    items: list[dict] = []
+    for row in cur.fetchall():
+        when = f" for {row['scheduled_date']}" if row["scheduled_date"] else ""
+        items.append({
+            "key": f"permit-inspection-{row['id']}",
+            "category": "permits",
+            "badge": "Inspection Request",
+            "severity": "action",
+            "title": permit_label(row["permit_number"], row["property_address"], row["permit_type_name"]),
+            "detail": f"{row['inspection_type']}{when} — no inspector yet.",
+            "route": f"#permits-review/{row['permit_id']}",
+            "created_at": row["created_at"].isoformat() if row["created_at"] else "",
+        })
+    return items
+
+
 def as_built_items(cur: Cursor) -> list[dict]:
     """As-built drawings waiting for sign-off."""
     items: list[dict] = []

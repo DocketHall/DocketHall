@@ -90,7 +90,8 @@ describe('scheduling an inspection', () => {
 describe('inspection results', () => {
   it('shows the appointment and the progress of its checklist', async () => {
     await show({}, { ...permit, inspections: [{ ...framing, checklist: [...checklist, { item: 'Straps', status: 'fail' }] }] });
-    expect(screen.getAllByRole('row')[1]).toHaveTextContent('FramingApr 2, 2026AM (8am–12pm)PatChecklist (1/3, 1 fail)');
+    expect(screen.getAllByRole('row')[1]).toHaveTextContent('FramingApr 2, 2026AM (8am–12pm)Checklist (1/3, 1 fail)');
+    expect(screen.getByLabelText('Inspector of Framing')).toHaveValue('Pat');
   });
 
   it('saves a result at once', async () => {
@@ -98,6 +99,21 @@ describe('inspection results', () => {
     type('Result of Framing', 'passed');
     await waitFor(() => expect(screen.getByLabelText('Result of Framing')).toHaveValue('passed'));
     expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ result: 'passed' }]);
+  });
+
+  it('gives a request to an inspector when the box is left', async () => {
+    await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, { ...permit, inspections: [{ ...framing, inspector: '' }] });
+    const box = screen.getByLabelText('Inspector of Framing');
+    fireEvent.blur(box);
+    fireEvent.change(box, { target: { value: ' Lee ' } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(screen.getByLabelText('Inspector of Framing')).toHaveValue('Lee'));
+    expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ inspector: 'Lee' }]);
+  });
+
+  it('tells an applicant that a request still waits for staff', async () => {
+    await show({}, { ...permit, inspections: [{ ...framing, inspector: '' }] }, false);
+    expect(screen.getByText('Requested — awaiting staff')).toBeInTheDocument();
   });
 
   it('removes an inspection only after confirmation', async () => {

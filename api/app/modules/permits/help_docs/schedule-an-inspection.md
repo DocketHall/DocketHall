@@ -23,7 +23,7 @@ Your permit must be **Approved** or **Issued** before you can ask for an inspect
 1. Open [**My Permits**](/app/my-permits) and select **Open** on the permit.
 2. Select **Inspections**.
 3. Enter the **Inspection Type (required)**, such as Final Inspection.
-4. Choose a date under **Requested / Scheduled Date**.
+4. Choose a date under **Requested / Scheduled Date**, or leave it empty for staff to choose. It must be a weekday that is not a federal holiday.
 5. Choose a **Preferred Window**.
 6. Add access instructions under **Notes**.
 7. Select **Request Inspection**.
@@ -32,7 +32,7 @@ The list on the same tab shows each visit, its date, inspector and result. Selec
 
 ## What happens next
 
-The inspection is added to your permit. The date and time window are a request. City staff may change them.
+The request is added to your permit and shows **Requested — awaiting staff** until staff name an inspector. You are then emailed. The date and time window are a request. City staff may change them.
 
 ## How to undo it
 

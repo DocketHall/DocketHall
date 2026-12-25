@@ -22,6 +22,8 @@ from psycopg import sql
 
 from ...env import settings as env_settings
 from ...audit import record_audit
+from ...civic_time import city_today, is_business_day
+from ...dates import parse_optional_date
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -98,6 +100,26 @@ def _withdraw_certificate_override(conn: Conn, permit_id: int) -> None:
     conn.execute("UPDATE permits SET certificate_override_at = NULL WHERE id = %s", (permit_id,))
 
 
+def _require_visit_day(conn: Conn, asked: str) -> None:
+    """An applicant may leave the day to staff, or ask for a working day that has not passed."""
+    day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
+    if day is None:
+        return
+    if day < city_today(conn):
+        raise HTTPException(status_code=400, detail="Choose today or a later date for the inspection.")
+    if not is_business_day(day):
+        raise HTTPException(
+            status_code=400, detail="Inspections are not made on weekends or federal holidays. Choose another date.",
+        )
+
+
+def _added(result: str, by_staff: bool) -> str:
+    """What the history says of a new inspection. An applicant only asks for one."""
+    if not by_staff:
+        return "Inspection Requested"
+    return "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}"
+
+
 def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, request: Request | None = None) -> dict:
     """Add an inspection. An applicant may only ask for one on their own approved or issued permit."""
     require_inspections_enabled()
@@ -130,6 +152,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     status_code=429,
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
+            _require_visit_day(conn, body.scheduled_date)
         applicant_email = resolve_applicant_email(conn, permit)
         notes = body.notes.strip()
         if notes and not is_mgr:
@@ -153,17 +176,18 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         )
         if result in ("failed", "partial"):
             _withdraw_certificate_override(conn, permit_id)
+        happened = _added(result, is_mgr)
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, %s, %s, %s)",
-            (permit_id, "Inspection Scheduled" if result == "scheduled" else f"Inspection {result}", user["username"], body.inspection_type.strip()),
+            (permit_id, happened, user["username"], body.inspection_type.strip()),
         )
         record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type.strip()} ({result})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
             "permits_activity",
             updated,
-            "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}",
+            happened,
             f"Type: {body.inspection_type.strip()}" + (f" ({body.scheduled_date.strip()})" if body.scheduled_date.strip() else ""),
             user["username"],
             request=request,
@@ -204,7 +228,7 @@ def edit_inspection(
     with pool.connection() as conn, conn.transaction():
         permit = get_permit_or_404(conn, permit_id)
         before = conn.execute(
-            "SELECT result, scheduled_date, requested_window FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
+            "SELECT result, scheduled_date, requested_window, inspector FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
             (insp_id, permit_id),
         ).fetchone()
         applicant_email = resolve_applicant_email(conn, permit)
@@ -224,7 +248,7 @@ def edit_inspection(
                 "checklist = COALESCE(%s::jsonb, checklist), "
                 "signature_data = COALESCE(%s, signature_data), "
                 "signed_by = COALESCE(%s, signed_by){} "
-                "WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, requested_window"
+                "WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, requested_window, inspector"
             ).format(comp_clause),
             (
                 body.scheduled_date.strip() if body.scheduled_date is not None else None,
@@ -261,8 +285,12 @@ def edit_inspection(
             request=request,
             conn=conn,
         )
-        # Checklist ticks and notes are saved many times per visit; email only when the outcome or time changes.
-        if applicant_email and before and any(before[k] != row[k] for k in ("result", "scheduled_date", "requested_window")):
+        # Checklist ticks and notes are saved many times per visit; email only when the outcome or time changes, or a
+        # request is first given an inspector.
+        confirmed = before is not None and not before["inspector"] and row["inspector"] and row["result"] == "scheduled"
+        if applicant_email and before and (
+            confirmed or any(before[k] != row[k] for k in ("result", "scheduled_date", "requested_window"))
+        ):
             send_direct_email(
                 [applicant_email],
                 f"[DocketHall] Inspection Updated ({row['result'].title()}) — Permit {permit['permit_number']}",

@@ -15,12 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { formatDateOnly } from '../../../core/api.js';
+import { formatDateOnly, todayIso } from '../../../core/api.js';
 import type { QueuedInspection } from './storage.js';
 
 export default function QueueCard({ ins, hasDraft, openInspection }: {
   ins: QueuedInspection; hasDraft?: boolean; openInspection: (ins: QueuedInspection) => void;
 }) {
+  const overdue = ins.result === 'scheduled' && Boolean(ins.scheduled_date) && ins.scheduled_date! < todayIso();
   return (
     <div
       key={ins.id}
@@ -45,10 +46,11 @@ export default function QueueCard({ ins, hasDraft, openInspection }: {
         <div className="muted small-text gap-above-sm">
           Permit {ins.permit_number} · {formatDateOnly(ins.scheduled_date, 'Unscheduled')}
           {ins.requested_window ? ` (${ins.requested_window})` : ''}
-          {ins.inspector ? ` · Inspector: ${ins.inspector}` : ''}
+          {ins.inspector ? ` · Inspector: ${ins.inspector}` : ' · No inspector assigned'}
         </div>
       </div>
       <div className="actions">
+        {overdue && <span className="badge disabled">Overdue</span>}
         {hasDraft && <span className="badge draft">Offline Draft</span>}
         <span className={`badge ${ins.result === 'passed' ? 'final' : ins.result === 'failed' ? 'disabled' : ''}`}>
           {ins.result}
