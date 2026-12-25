@@ -116,6 +116,9 @@ export default function CalendarCard({ calendar, features }) {
         </div>
       </div>
 
+      {/* Stays put while a month loads: redrawn, its coloured chips would look like new messages. */}
+      <CalendarLegend showReservations={features.reservations !== false} />
+
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading calendar…" />
       ) : loadError ? (
@@ -125,7 +128,6 @@ export default function CalendarCard({ calendar, features }) {
         </div>
       ) : (
         <>
-          <CalendarLegend showReservations={features.reservations !== false} />
           <MonthGrid calendar={calendar} />
           <DayDetails calendar={calendar} />
         </>
