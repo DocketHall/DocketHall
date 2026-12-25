@@ -218,7 +218,7 @@ def test_issuance_blocked_by_unmet_prerequisite_unless_overridden(admin_client, 
 
     overridden = admin_client.patch(
         f"/api/permits/{child_id}",
-        json={"status": "issued", "override_gates": True},
+        json={"status": "issued", "override_gates": True, "override_reason": "Variance heard last week"},
     )
     assert overridden.status_code == 200
     assert overridden.json()["status"] == "issued"

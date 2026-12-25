@@ -70,7 +70,7 @@ def test_the_top_of_a_bracket_belongs_to_it():
 def test_the_shares_in_the_state_report_are_rounded_up_too(admin_client, permit):
     ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"estimated_value": "$3,250"}))
     calculate(admin_client, permit, square_feet=90, plan_review_pct=100, add_to_ledger=True)  # $22.50 each
-    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "issued", "override_compliance": True}))
+    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "issued", "override_compliance": True, "override_reason": "Test"}))
     row, = [r for r in ok(admin_client.get("/api/permits/reports/doli"))["rows"] if r["permit_number"] == permit["permit_number"]]
     assert (row["city_fee"], row["city_fee_75"]) == (22.5, 16.88)
     assert (row["plan_check_fee"], row["plan_check_fee_75"]) == (22.5, 16.88)

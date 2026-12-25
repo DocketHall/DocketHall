@@ -58,7 +58,7 @@ Set **Status** back and select **Save Review**. Email already sent cannot be rec
 
 ## If something goes wrong
 
-- **Issuance Readiness Check** lists what is in the way: a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to.
+- **Issuance Readiness Check** lists what is in the way: a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to. When a prerequisite permit, contractor compliance or escrow holds the permit, you must also fill in **Reason for Override**. Staff can read it in the permit's activity log and the audit log. Applicants cannot.
 - "Balance due of $… remains unpaid": record the payment, or check **Override unpaid balance and close permit anyway**.
 - "Waiting on approved As-Built drawing.": it must be approved before closing.
 - A colleague cannot open the permit: the **Missing Permit Permission** warning means an administrator must give them access.

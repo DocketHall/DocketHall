@@ -21,6 +21,7 @@ from typing import Any
 
 from ...audit import record_audit
 from ...civic_time import city_today
+from ...field_errors import field_error
 from ...mail import send_direct_email
 from .contractors import check_contractor_compliance
 from .loading import get_permit_or_404
@@ -120,6 +121,38 @@ def _enforce_status_gates(
     return gates + _compliance_overrides(conn, permit, override_compliance)
 
 
+def _reason_for_override(new_status: str, overridden: list[tuple[str, str]], override_reason: str | None) -> str:
+    """Why staff issued past what held the permit. "" when nothing held it, or when it is being closed."""
+    if new_status != "issued" or not overridden:
+        return ""
+    reason = (override_reason or "").strip()
+    if not reason:
+        raise field_error("Enter a reason for overriding the issuance checks.", "override_reason")
+    return reason
+
+
+def _record_overrides(
+    conn: Conn, permit: dict, new_status: str, overridden: list[tuple[str, str]], reason: str, username: str
+) -> None:
+    """The audit log says what was overridden. The permit's activity log, which only staff see, says why."""
+    done = "Closed" if new_status == "closed" else "Issued"
+    because = f". Reason: {reason}" if reason else ""
+    for action, what in overridden:
+        record_audit(
+            username,
+            action,
+            "permits",
+            str(permit["id"]),
+            f"{done} {permit['permit_number']} although {what}{because}",
+            conn=conn,
+        )
+    if reason:
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
+            (permit["id"], "Issued With Override", username, f"{reason} (Overrode: {'; '.join(what for _, what in overridden)})"),
+        )
+
+
 def apply_permit_status_change(
     conn: Conn,
     permit_id: int,
@@ -130,11 +163,13 @@ def apply_permit_status_change(
     override_compliance: bool = False,
     override_gates: bool = False,
     override_unpaid_balance: bool = False,
+    override_reason: str | None = None,
     set_expiration: bool = True,
     log_activity: bool = True,
 ) -> dict:
     """Change a permit's status under the same rules everywhere.
 
+    Issuing past anything that holds the permit needs `override_reason`.
     Run inside a transaction. Raises HTTPException (400 or 404) when the change is not allowed.
     Nothing is emailed here: pass the returned dict to `notify_permit_status_change` after commit.
     """
@@ -156,6 +191,7 @@ def apply_permit_status_change(
             override_gates=override_gates,
             override_unpaid_balance=override_unpaid_balance,
         )
+    reason = _reason_for_override(new_status, overridden, override_reason)
     new_exp = None
     if changed and new_status == "issued" and set_expiration and not permit.get("expires_at"):
         new_exp = _expiration_for_rule(conn, permit.get("permit_type_id"))
@@ -193,16 +229,7 @@ def apply_permit_status_change(
             f"{permit['permit_number']}: {previous} -> {new_status}",
             conn=conn,
         )
-    for action, what in overridden:
-        done = "Closed" if new_status == "closed" else "Issued"
-        record_audit(
-            user["username"],
-            action,
-            "permits",
-            str(permit_id),
-            f"{done} {permit['permit_number']} although {what}",
-            conn=conn,
-        )
+    _record_overrides(conn, permit, new_status, overridden, reason, user["username"])
     return _describe_status_change(
         conn,
         permit,

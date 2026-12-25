@@ -113,19 +113,24 @@ function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch
 function useDecisionState(permit: PermitDetail) {
   const [overrideChecks, setOverrideChecks] = useState(false);
   const [overrideUnpaidBalance, setOverrideUnpaidBalance] = useState(false);
+  const [overrideReason, setOverrideReason] = useState('');
   const [editingDetails, setEditingDetails] = useState(false);
 
   // Overrides are a decision about one status change, so they never carry over to the next.
   useEffect(() => {
     setOverrideChecks(false);
     setOverrideUnpaidBalance(false);
+    setOverrideReason('');
   }, [permit.id, permit.status]);
 
   useEffect(() => {
     setEditingDetails(false);
   }, [permit.id]);
 
-  return { overrideChecks, setOverrideChecks, overrideUnpaidBalance, setOverrideUnpaidBalance, editingDetails, setEditingDetails };
+  return {
+    overrideChecks, setOverrideChecks, overrideUnpaidBalance, setOverrideUnpaidBalance,
+    overrideReason, setOverrideReason, editingDetails, setEditingDetails,
+  };
 }
 
 /** The linked contractor's standing, and the contractors a manager can choose from. */

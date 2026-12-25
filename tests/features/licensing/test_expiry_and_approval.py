@@ -56,7 +56,9 @@ def test_a_permit_is_not_issued_to_a_contractor_whose_insurance_ended(admin_clie
     res = issue(permits[1])
     assert res.status_code == 400 and "Liability insurance expired on 2026-07-10" in res.json()["detail"]
     assert sql("SELECT status FROM permits WHERE id = %s", permits[1]["id"])[0] != "issued"
-    ok(issue(permits[1], override_compliance=True))
+    unexplained = issue(permits[1], override_compliance=True)
+    assert unexplained.status_code == 400 and unexplained.json()["detail"][0]["loc"] == ["body", "override_reason"]
+    ok(issue(permits[1], override_compliance=True, override_reason="Renewal certificate is on its way"))
 
 
 def test_a_contractor_with_no_insurance_is_warned_about_and_not_issued_a_permit(admin_client, applicant_client):
@@ -74,17 +76,19 @@ def test_a_contractor_with_no_insurance_is_warned_about_and_not_issued_a_permit(
     url = f"/api/permits/{permit['id']}"
     res = admin_client.patch(url, json={"status": "issued"})
     assert res.status_code == 400 and reason in res.json()["detail"]
-    ok(admin_client.patch(url, json={"status": "issued", "override_compliance": True}))
+    ok(admin_client.patch(url, json={"status": "issued", "override_compliance": True, "override_reason": "Self-insured"}))
 
 
 def test_the_audit_log_names_who_overrode_contractor_compliance_and_why(admin_client, applicant_client):
     contractor = make_contractor(admin_client, insurance_expires_at="")
     permit = make_permit(admin_client, applicant_client, fee="", contractor_id=contractor["id"])
-    ok(clerk("permits.manage").patch(f"/api/permits/{permit['id']}", json={"status": "issued", "override_compliance": True}))
+    body = {"status": "issued", "override_compliance": True, "override_reason": "Emergency repair"}
+    ok(clerk("permits.manage").patch(f"/api/permits/{permit['id']}", json=body))
     (who, *what), = audits("permits.compliance_override")
     assert who.startswith("clerk_") and what == ["permits.compliance_override", "permits", str(permit["id"])]
     summary = sql("SELECT summary FROM core_audit_log WHERE action = 'permits.compliance_override'")[0]
     assert permit["permit_number"] in summary and "No liability insurance on record" in summary
+    assert summary.endswith(". Reason: Emergency repair")
 
 
 def test_an_override_that_overrode_nothing_is_not_recorded(admin_client, applicant_client):
