@@ -174,10 +174,10 @@ def verify_url(conn: Conn, table: str, record_id: int, base_url: str) -> str:
     return f"{base_url}/api/permits/public/verify?code={row['verify_code']}" if row else ""
 
 
-def qr_verification_html(label: str, verify_url: str, *, alt: str = "") -> str:
+def qr_verification_html(label: str, verify_url: str, *, alt: str) -> str:
     """Box with a QR code that opens the public page about this record. Flex, not a table, so it is not announced as a data table."""
 
-    qr_img = qr_img_html(verify_url, alt or f"QR code: verify {label} at {verify_url}")
+    qr_img = qr_img_html(verify_url, alt)  # the address is printed beside it, so the description leaves it out
     return (
         '<div style="margin:16pt 0 8pt;background:#f8fafc;border:0.5pt solid #cbd5e1;padding:6pt 8pt;'
         'display:flex;justify-content:space-between;align-items:center;gap:12pt;">'
