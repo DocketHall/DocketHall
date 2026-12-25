@@ -273,11 +273,19 @@ def test_a_paid_fee_is_unpaid_again_only_when_it_is_raised(admin_client):
     first, _ = _fees(_get(admin_client, pid))
     _mark(admin_client, pid, first, 100)
     url = f"/api/permits/{pid}/fees/{first['id']}"
-    for change in ({"notes": "x"}, {"amount_dollars": 90}):
+    for change in ({"notes": "x"}, {"amount_dollars": 100}, {"amount_dollars": 90}):
         assert _fees(ok(admin_client.patch(url, json=change)))[0]["status"] == "paid", change
     raised = ok(admin_client.patch(url, json={"amount_dollars": 130, "status": "paid"}))
     assert (_fees(raised)[0]["status"], _fees(raised)[0]["owed_cents"]) == ("unpaid", 3000)
     assert _payments(raised) == [10000]
+
+
+def test_the_log_names_the_fee_that_was_paid(admin_client):
+    pid = _permit(admin_client)
+    _add(admin_client, pid, "fee", 50)
+    _, second = _fees(_get(admin_client, pid))
+    log = _mark(admin_client, pid, second, 50)["activity_log"]
+    assert [e["note"] for e in log if e["action"] == "Ledger Entry Updated"] == ["Fee ($50.00, paid)"]
 
 
 def test_a_raised_waived_fee_stays_waived(admin_client):

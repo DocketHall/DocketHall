@@ -366,6 +366,5 @@ def test_a_long_decision_is_saved_whole_under_the_residents_reason(admin_client)
 
 def test_a_zero_fine_makes_no_bill_where_there_was_none():
     number = f"CMP-{_uid()}"
-    with pool.connection() as conn:
-        bill_fine(conn, number, 0, "12 Elm St", "8.04")
+    _save_fine(number, 0)
     assert sql("SELECT count(*) FROM municipal_bills WHERE account_number = %s", number)[0] == 0
