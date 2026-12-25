@@ -78,6 +78,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       <div data-unsaved-within={within}>
       <WorkspaceHeader
         permit={permit}
+        me={me}
         inspections={inspections}
         inspectionsEnabled={inspectionsEnabled}
         isManager={isManager}

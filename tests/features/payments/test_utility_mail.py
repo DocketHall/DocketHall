@@ -180,6 +180,7 @@ class UtilityMailTests(unittest.TestCase):
             patch.object(utility_mailing, "row_to_bill", return_value={"id": 1, "reference_number": "UTIL-0001"}),
             patch.object(utility_mailing, "_resolve_bill_mailing_address", return_value=({"name": "A"}, "")),
             patch.object(utility_mailing, "render_utility_statement_pdf", return_value=b"%PDF-1.4"),
+            patch.object(utility_mailing, "other_format_html", return_value=""),
             patch.object(utility_mailing, "_send_letter_to_print_mail_api", side_effect=_fake_http),
             patch.object(utility_mailing, "record_audit"),
         ):

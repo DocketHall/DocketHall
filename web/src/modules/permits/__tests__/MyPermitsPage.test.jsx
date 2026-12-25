@@ -52,4 +52,10 @@ describe('MyPermitsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Server error');
     expect(screen.queryByText(/not submitted any permit/)).toBeNull();
   });
+
+  it('offers an accessible version beside the permit PDF', async () => {
+    serve({ 'GET /api/permits/mine': [permit] });
+    render(<MyPermitsPage onNavigate={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Request an accessible version of Permit PRM-2026-0042' })).toBeInTheDocument();
+  });
 });

@@ -34,6 +34,7 @@ from .loading import get_permit_or_404
 from .printed import clock_text, day_text
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, esc_lines, render_pdf_ua
+from ...pdf_accessibility.status import other_format_html
 from ...site_settings.queries import load_site_settings
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,7 @@ _LETTER_PAGES = (
 )
 
 
-def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str, *, first: bool) -> str:
+def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str, other_format: str, *, first: bool) -> str:
     pd = permit["planning_data"]
     parcel = f" (Parcel: {esc(owner['parcel_id'])})" if owner.get("parcel_id") else ""
     when = f"{day_text(pd['public_hearing_date'])} at {clock_text(time.fromisoformat(pd['hearing_time']))}"
@@ -72,6 +73,7 @@ def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str
         "or to send written comments before the hearing.</p>"
         f"<p><strong>Send written comments to:</strong><br/>{esc_lines(comments_to)}</p>"
         "<p>Sincerely,<br/><strong>Planning &amp; Zoning Administration</strong></p>"
+        f"{other_format}"
         "</section>"
     )
 
@@ -86,6 +88,7 @@ def get_neighbor_notices_pdf(
     with pool.connection() as conn:
         permit = get_permit_or_404(conn, permit_id)
         letterhead = letterhead_html(conn)
+        other_format = other_format_html(conn)
         office_address = load_site_settings(conn)["office_address"]
     pd = permit.get("planning_data") or {}
     owners = pd.get("abutting_owners") or []
@@ -107,7 +110,7 @@ def get_neighbor_notices_pdf(
             status_code=400,
             detail="Enter and save where to send written comments in Planning & Zoning, or have an administrator enter the city's Office Address.",
         )
-    letters = [_hearing_letter(permit, owner, letterhead, comments_to, first=idx == 0) for idx, owner in enumerate(owners)]
+    letters = [_hearing_letter(permit, owner, letterhead, comments_to, other_format, first=idx == 0) for idx, owner in enumerate(owners)]
 
     r_rows = [[ow.get("name") or "—", ow.get("address") or "—", ow.get("parcel_id") or "—"] for ow in owners]
     roster = (

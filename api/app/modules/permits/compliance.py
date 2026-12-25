@@ -58,6 +58,7 @@ from .certificates import verify_url
 from .printed import day_text
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import esc, kv_table_html, qr_img_html, render_pdf_ua
+from ...pdf_accessibility.status import other_format_html
 from ... import rate_limit, tenancy
 
 router = APIRouter()
@@ -303,9 +304,8 @@ def _has_passed(p: dict | Row) -> bool:
     return p["last_result"] == "passed" and p["status"] != "non_compliant"
 
 
-def _render_certificate_pdf(p: dict, letterhead: str, check_url: str) -> bytes:
+def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, other_format: str = "") -> bytes:
     """Build the tagged PDF certificate for one compliance program row."""
-
     cert_num = p["certificate_number"] or f"PROG-{p['id']}"
     tbl_rows = [
         ("Program Type", p["program_type"]),
@@ -324,7 +324,7 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str) -> bytes:
         f'<p class="meta">Certificate Number: <strong>{esc(cert_num)}</strong></p>'
         f"{'' if _has_passed(p) else f'<p>{esc(_NOT_PASSED_TEXT)}</p>'}"
         f"{kv_table_html(tbl_rows, caption='Compliance Program Details')}"
-        f"{qr_verification_html(verify_label, check_url) if check_url else ''}"
+        f"{qr_verification_html(verify_label, check_url) if check_url else ''}{other_format}"
     )
     return render_pdf_ua(f"Compliance Certificate {cert_num}", body)
 
@@ -376,9 +376,9 @@ def get_compliance_certificate_pdf(
                 status_code=400,
                 detail="The property must pass its inspection before it gets a Certificate of Compliance. An administrator can issue one with a reason.",
             )
-        letterhead = letterhead_html(conn)
+        letterhead, other_format = letterhead_html(conn), other_format_html(conn)
         check_url = verify_url(conn, "recurring_compliance_programs", prog_id, tenancy.resolve_tenant_base_url())
-    pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row, city_today()), letterhead, check_url)
+    pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row, city_today()), letterhead, check_url, other_format)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

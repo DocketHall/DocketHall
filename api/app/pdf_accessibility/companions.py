@@ -47,6 +47,7 @@ from .status import (
     DEFAULT_COMPLIANCE_DATE,
     _CONTACT_KEYS,
     compliance_date,
+    contact_line,
     get_accessibility_contact,
     mark_companion_stale_if_changed,  # noqa: F401
     require_source_permission,
@@ -897,13 +898,6 @@ def _is_reachable(contact: dict[str, Any]) -> bool:
     return bool(contact["contact_phone"] or contact["contact_email"])
 
 
-def _contact_line(contact: dict[str, Any]) -> str:
-    parts = [p for p in (contact["contact_name"], contact["contact_title"]) if p]
-    who = ", ".join(parts) or "City Hall"
-    reach = [p for p in (contact["contact_phone"], contact["contact_email"]) if p]
-    return f"{who}: {' or '.join(reach)}" if reach else who
-
-
 def _request_link(title: str, document_url: str, source_type: str, source_id: int) -> str:
     """Where a resident asks for an accessible version of this document, for a page made here. Not escaped."""
     return "/pages/accessibility-statement?" + urlencode({
@@ -977,7 +971,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
                 f"We received your accessibility request #{row['id']}",
                 f"We received your request for an accessible version of a document. Request number: {row['id']}.\n\n"
                 f"We aim to answer by {due_text} ({days_text}, not counting federal holidays)."
-                + (f"\n\nQuestions: {_contact_line(contact)}" if _is_reachable(contact) else ""),
+                + (f"\n\nQuestions: {contact_line(contact)}" if _is_reachable(contact) else ""),
                 conn=conn,
             )
 
@@ -1063,7 +1057,7 @@ def update_remediation_request(
             if result["resolution_note"]:
                 lines.append(result["resolution_note"])
             if _is_reachable(contact):
-                lines.append(f"Questions: {_contact_line(contact)}")
+                lines.append(f"Questions: {contact_line(contact)}")
             result["result_emailed"] = _send_request_email(
                 result["requester_email"], f"Your accessibility request #{request_id}", "\n\n".join(lines),
                 conn=conn,
@@ -1472,7 +1466,7 @@ def public_document_archive(
             listing += f'<p><a href="?format=html&amp;offset={offset + limit}&amp;limit={limit}">More archived documents</a></p>'
         how_to_ask = "use the request link beside it"
         if _is_reachable(contact):
-            how_to_ask += f", or contact {html.escape(_contact_line(contact))}"
+            how_to_ask += f", or contact {html.escape(contact_line(contact))}"
         page = _plain_public_page(
             "Document archive",
             "<p>These older documents are kept only for reference and have not been made accessible. "
@@ -1586,7 +1580,7 @@ def get_public_companion(
         ask = html.escape(_request_link(row["title"], document_url, st, source_id), quote=True)
         now = f'<a href="{ask}">request an accessible version</a>'
         if _is_reachable(contact):
-            now += f", or contact {html.escape(_contact_line(contact))}"
+            now += f", or contact {html.escape(contact_line(contact))}"
         return _plain_public_page(
             "Accessible version being updated",
             f"<p>The document changed, so its accessible version is being checked again.</p><p>If you need it now, {now}.</p>",
