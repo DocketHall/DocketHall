@@ -103,6 +103,15 @@ def test_once_every_inspection_passes_the_certificate_says_so(admin_client, appl
     assert admin_client.post(url, json={"reason": "Again"}).status_code == 409
 
 
+def test_the_certificate_lists_the_inspections_that_passed(admin_client, applicant_client):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    for result, notes in (("failed", "Roofleaks"), ("passed", "Roofrepaired")):
+        ok(admin_client.post(f"/api/permits/{permit['id']}/inspections",
+                             json={"inspection_type": "Final", "result": result, "notes": notes}), 201)
+    text = words(applicant_client, permit, "certificate-of-occupancy")
+    assert "Roofrepaired" in text and "Roofleaks" not in text
+
+
 @pytest.mark.parametrize("inspections, state", [
     ([], "needs_reason"),
     ([("Final", "passed")], "passed"),
@@ -270,6 +279,7 @@ def test_a_compliance_certificate_can_be_checked_too(admin_client, anon_client):
 
 def test_a_draft_or_an_unknown_code_is_not_found(admin_client, applicant_client, anon_client):
     draft = permit_with_status(admin_client, applicant_client, "draft")
+    permit_with_status(admin_client, applicant_client, "issued")  # a wrong code must not find this one
     code = sql("SELECT verify_code FROM permits WHERE id = %s", draft["id"])[0]
     for wrong in (code, uid(), "", draft["permit_number"]):
         assert anon_client.get("/api/permits/public/verify", params={"code": wrong}).status_code == 404

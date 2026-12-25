@@ -20,7 +20,12 @@ from __future__ import annotations
 import sys
 import unittest
 
+import pytest
+
+from tests.support.agendas import make_agenda
+from tests.support.complaints import staff
 from tests.support.paths import REPO
+from tests.support.payments import ok, sql
 
 REPO_ROOT = REPO
 
@@ -61,3 +66,58 @@ class CouncilSubmissionsTests(unittest.TestCase):
         q_str2, params2 = conn_mgr.calls[0]
         self.assertNotIn("submitted_by = %s", q_str2)
         self.assertNotIn(1, params2)
+
+
+URL = "/api/agendas/council/submissions"
+
+
+@pytest.fixture()
+def member(api_app):
+    return staff(api_app, "agendas.submit", role="council_member")
+
+
+def propose(client, title="Crosswalk", **fields):
+    return ok(client.post(URL, json={"title": title, **fields}), 201)["id"]
+
+
+def saved(sub_id, column):
+    return sql(f"SELECT {column} FROM council_submissions WHERE id = %s", sub_id)[0]
+
+
+def test_a_page_of_proposals_holds_as_many_as_asked_for(admin_client, member):
+    propose(member)
+    propose(member, "Bench")
+    for reader in (member, admin_client):
+        page = reader.get(URL, params={"limit": 2})
+        assert (len(ok(page)), page.headers["x-has-more"]) == (2, "false")
+
+
+def test_a_proposal_cannot_have_a_blank_title(member):
+    assert member.post(URL, json={"title": "   "}).status_code == 400
+    sub = propose(member)
+    assert member.patch(f"{URL}/{sub}", json={"title": "   "}).status_code == 400
+    assert saved(sub, "title") == "Crosswalk"
+
+
+def test_a_proposals_meeting_can_be_taken_off(admin_client, member):
+    sub = propose(member, target_agenda_id=make_agenda(admin_client)["id"])
+    ok(member.patch(f"{URL}/{sub}", json={"target_agenda_id": None}))
+    assert saved(sub, "target_agenda_id") is None
+
+
+def test_a_member_cannot_delete_another_members_proposal(api_app, member):
+    propose(member)
+    other = staff(api_app, "agendas.submit", role="council_member")
+    theirs = propose(other, "Bench")
+    assert member.delete(f"{URL}/{theirs}").status_code == 403
+    assert saved(theirs, "title") == "Bench"
+
+
+def test_a_member_without_an_email_address_gets_nobody_elses_receipt(member, monkeypatch):
+    me = ok(member.get("/api/me"))["id"]
+    sql("UPDATE users SET email = 'person' || id || '@example.com' WHERE id <> %s", me)
+    sql("UPDATE users SET email = '' WHERE id = %s", me)
+    sent = []
+    monkeypatch.setattr("app.modules.agendas.council_submissions.send_direct_email", lambda to, *_, **__: sent.append(to))
+    propose(member)
+    assert sent == []

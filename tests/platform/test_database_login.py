@@ -17,6 +17,8 @@
 """The app's limited database login belongs to the whole server, so sites with their own database can prepare it together."""
 
 import threading
+import uuid
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import psycopg
@@ -151,3 +153,46 @@ def test_a_lock_is_held_by_one_process_at_a_time(api_client):
         assert (first, second) == (True, False)
     with advisory_lock(987654) as later:
         assert later is True
+
+
+@pytest.mark.parametrize("row", [(False,), None])
+def test_a_login_that_is_not_a_superuser_is_used_as_it_is(monkeypatch, row):
+    from app import db
+
+    ran = []
+
+    @contextmanager
+    def connect(_info):
+        def execute(query, params=None):
+            ran.append(query)
+            return SimpleNamespace(fetchone=lambda: row)
+
+        yield SimpleNamespace(execute=execute)
+
+    monkeypatch.setenv("POSTGRES_USE_APP_ROLE", "true")
+    monkeypatch.setattr(db, "_use_app_role", True)
+    monkeypatch.setattr(db.psycopg, "connect", connect)
+    db._prepare_app_role_once()
+    assert len(ran) == 1 and db._use_app_role is False
+
+
+def test_the_login_is_made_on_a_server_that_has_none(api_client, monkeypatch):
+    from app import db
+
+    role = f"dockethall_test_{uuid.uuid4().hex[:8]}"
+    connect, made = psycopg.connect, []
+
+    @contextmanager
+    def then_undone(info):
+        with connect(info) as conn:
+            yield conn
+            made.extend(conn.execute("SELECT rolcanlogin, rolsuper FROM pg_roles WHERE rolname = %s", (role,)).fetchall())
+            conn.rollback()
+
+    monkeypatch.setenv("POSTGRES_USE_APP_ROLE", "true")
+    monkeypatch.setattr(db, "_use_app_role", True)
+    monkeypatch.setattr(db, "APP_ROLE", role)
+    monkeypatch.setattr(db, "_OWNERSHIP_SQL", "SELECT %(role)s WHERE FALSE")
+    monkeypatch.setattr(db.psycopg, "connect", then_undone)
+    db._prepare_app_role_once()
+    assert made == [(True, False)]

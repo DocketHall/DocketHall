@@ -24,6 +24,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
 from app import storage as storage_mod
 from app import tenancy as tenancy_mod
 from app.auth.sessions import require_infra_admin
@@ -392,3 +393,72 @@ class Storage2Tests(unittest.TestCase):
 def test_asking_an_s3_file_for_no_bytes_gives_none():
     stored_file = storage_mod.S3ObjectResponse(io.BytesIO(b"abc"))
     assert (stored_file.read(0), stored_file.read()) == (b"", b"abc")
+
+
+def test_an_s3_file_is_read_in_the_amounts_asked_for():
+    stored_file = storage_mod.S3ObjectResponse(io.BytesIO(b"abc"))
+    assert (stored_file.read(2), stored_file.read(None)) == (b"ab", b"c")
+
+
+@pytest.mark.parametrize("manager", [None, SimpleNamespace()])
+def test_a_client_that_cannot_be_held_to_a_checked_address_is_not_used(manager):
+    from app.storage.s3 import _pin_botocore_client_to_ip
+
+    client = SimpleNamespace(_endpoint=SimpleNamespace(http_session=SimpleNamespace(_manager=manager)))
+    with pytest.raises(RuntimeError, match="checked address"):
+        _pin_botocore_client_to_ip(client, "203.0.113.5")
+
+
+class _UnsizedObject:
+    """Storage that does not say how large a file is."""
+
+    def read(self, amt):
+        return b"a" * 4
+
+    def stream(self, amt):
+        yield b"b" * 4
+
+
+@pytest.mark.parametrize("limit", [8, None])
+def test_a_file_of_unsaid_size_is_sent_up_to_its_limit(limit):
+    stored_file = storage_mod.StoredFile(_UnsizedObject(), limit, "too large")
+    assert b"".join(stored_file.chunks()) == b"aaaabbbb"
+
+
+def test_a_file_of_unsaid_size_is_cut_off_past_its_limit():
+    stored_file = storage_mod.StoredFile(_UnsizedObject(), 7, "too large")
+    with pytest.raises(RuntimeError):
+        list(stored_file.chunks())
+
+
+class _NoSuchKey(Exception):
+    response = {"Error": {"Code": "NoSuchKey"}}
+
+
+@pytest.mark.parametrize(("fault", "not_found"), [
+    (_NoSuchKey("gone"), True), (RuntimeError("storage is down"), False),
+])
+def test_only_a_missing_file_is_reported_as_not_found(monkeypatch, fault, not_found):
+    def fail(*_):
+        raise fault
+
+    monkeypatch.setattr(storage_mod, "get_storage_client", lambda: SimpleNamespace(get_object=fail))
+    with pytest.raises(HTTPException if not_found else RuntimeError):
+        storage_mod.get_object_or_404("records", "a.pdf")
+
+
+def test_names_with_spaces_are_stored(tmp_path):
+    local = LocalStorageClient(str(tmp_path))
+    local.put_object("city records", "water bill.txt", io.BytesIO(b"abc"))
+    assert local.get_object("city records", "water bill.txt").read() == b"abc"
+
+
+def test_an_upload_of_no_length_stores_an_empty_file(tmp_path):
+    local = LocalStorageClient(str(tmp_path))
+    local.put_object("records", "a.txt", io.BytesIO(b"abc"), length=0)
+    assert local.get_object("records", "a.txt").read() == b""
+
+
+def test_a_file_needs_a_name():
+    with pytest.raises(ValueError, match="required"):
+        TenantStorage._scope_key("")

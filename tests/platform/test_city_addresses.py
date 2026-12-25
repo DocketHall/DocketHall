@@ -18,8 +18,8 @@
 
 import pytest
 
-from tests.support.payments import sql
-from tests.support.platform import another_city
+from tests.support.payments import ok, sql
+from tests.support.platform import another_city, browser
 
 
 @pytest.mark.parametrize("key", ["records\\1.pdf", "records/\x1f.pdf", "records/\x7f.pdf"])
@@ -89,3 +89,67 @@ def test_only_a_citys_own_tables_can_be_chosen(name):
     with pytest.raises(ValueError), tenant_context("oak", name):
         pass
     assert get_current_tenant_schema() == "public"
+
+
+def test_an_address_the_server_does_not_know_is_no_city(api_client, monkeypatch):
+    from app.tenancy import resolve_tenant_for_request
+
+    with another_city(monkeypatch):
+        assert resolve_tenant_for_request("unknown.example.org") is None
+        assert resolve_tenant_for_request("localhost:8080") == ("default", "public")
+        monkeypatch.setenv("MANAGED_HOSTING", "true")
+        assert resolve_tenant_for_request("localhost:8080") is None
+
+
+def test_the_default_city_is_found_by_name_and_a_suspended_city_is_not(api_client, monkeypatch):
+    from app.tenancy import list_active_tenants, resolve_active_tenant_by_slug
+
+    with another_city(monkeypatch) as city:
+        assert resolve_active_tenant_by_slug("default") == ("default", "public")
+        assert city in list_active_tenants()
+        sql("UPDATE public.platform_tenants SET status = 'suspended' WHERE slug = 'oakridge'")
+        assert resolve_active_tenant_by_slug("oakridge") is None
+        assert city not in list_active_tenants()
+
+
+def test_a_web_address_may_be_as_long_as_the_internet_allows():
+    from app.tenancy import _validate_custom_domain
+
+    longest = ".".join(["a" * 63] * 3 + ["b" * 61])
+    assert len(longest) == 253 and _validate_custom_domain(longest) == longest
+
+
+def platform(method, path="", **body):
+    return browser().request(method, f"/api/platform/tenants{path}", headers={"X-Platform-Token": "token"}, json=body)
+
+
+def test_a_new_city_is_named_and_its_web_address_is_its_alone(api_client, monkeypatch):
+    with another_city(monkeypatch):
+        ok(platform("POST", slug="elmwood", display_name="City of Elmwood", custom_domain="elm.example.gov"), 201)
+        branding = browser(**{"X-Tenant-Slug": "elmwood"}).get("/api/branding")
+        assert ok(branding)["city_title"] == "City of Elmwood"
+        again = platform("POST", slug="ashford", custom_domain="elm.example.gov")
+        assert (again.status_code, again.json()["detail"]) == (409, "Domain 'elm.example.gov' is already assigned")
+
+
+def test_a_city_that_fails_to_start_takes_no_other_with_it(api_client, monkeypatch):
+    from app import tenancy
+
+    def fail(_conn):
+        raise RuntimeError("no password")
+
+    with another_city(monkeypatch):
+        sql("INSERT INTO public.platform_tenants (slug, schema_name, display_name, status) "
+            "VALUES ('ashford', 'tenant_ashford', 'Ashford', 'provisioning')")
+        monkeypatch.setattr(tenancy, "_first_password_cb", fail)
+        with pytest.raises(RuntimeError, match="no password"):
+            platform("POST", slug="elmwood")
+        left = [sql("SELECT count(*) FROM public.platform_tenants WHERE slug = %s", slug)[0] for slug in ("ashford", "elmwood")]
+        assert left == [1, 0]
+
+
+def test_only_the_default_city_cannot_be_suspended(api_client, monkeypatch):
+    with another_city(monkeypatch):
+        assert platform("PATCH", "/default", status="suspended").status_code == 400
+        ok(platform("PATCH", "/default", display_name="Town Hall"))
+        ok(platform("PATCH", "/oakridge", status="suspended"))

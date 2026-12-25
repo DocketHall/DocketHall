@@ -24,9 +24,12 @@ import pytest
 from tests.support.accounts import make_user, sign_in
 from tests.support.backup import download_archive, rebuild, restore, rows
 from tests.support.payments import make_bill, ok, sql
+from tests.support.permits import limit_rates
 from tests.support.platform import another_city, browser, sign_up
 
 PROFILE = "/api/my-account/profile"
+SUMMARY = "/api/my-account/summary"
+VERIFY = "/api/my-account/verify-email/request"
 ADDRESSES = "/api/my-account/addresses"
 HOME = {"label": "Home", "line1": "12 Oak St", "city": "Oakridge", "state": "MN", "zip_code": "55000", "connection": "owner"}
 CABIN = {**HOME, "label": "Lake cabin", "line1": "4 Shore Rd", "city": "Elsewhere", "state": "WI", "zip_code": "54000-1234"}
@@ -288,3 +291,88 @@ def test_two_addresses_saved_at_once_leave_one_mailing_address(resident):
 def test_saving_a_profile_with_your_own_email_address_is_not_refused(api_client):
     client = sign_in(make_user(email="pat.lee@example.com")["username"])
     ok(client.put(PROFILE, json={"email": "pat.lee@example.com", "first_name": "Sam"}))
+
+
+def test_the_hosts_support_account_has_no_profile_to_change(api_client, support_account):
+    support = browser()
+    ok(support.post("/api/login", json=support_account))
+    for refused in (support.put(PROFILE, json={"first_name": "Sam"}), support.post(ADDRESSES, json=HOME)):
+        assert (refused.status_code, refused.json()["detail"]) == (400, "Platform support sessions do not have a local profile")
+    refused = support.post(VERIFY)
+    assert (refused.status_code, refused.json()["detail"]) == (400, "Platform support sessions do not have a local profile email")
+
+
+def test_a_profile_change_with_nothing_in_it_is_refused(resident):
+    assert resident.put(PROFILE, json={}).status_code == 400
+
+
+def test_only_a_new_email_address_has_to_be_verified_again(api_client):
+    make_user(email="taken@example.com")
+    client = sign_in(make_user(email="pat.lee@example.com", email_verified=True)["username"])
+
+    def change(**fields):
+        now = ok(client.put(PROFILE, json=fields))
+        return now["email"], now["email_verified"]
+
+    assert change(first_name="Sam") == ("pat.lee@example.com", True)
+    assert change(email="Pat.Lee@example.com")[1] is True
+    assert client.put(PROFILE, json={"email": "taken@example.com"}).status_code == 409
+    assert change(email="sam.lee@example.com") == ("sam.lee@example.com", False)
+
+
+def test_there_is_nothing_to_verify_without_an_email_address(api_client):
+    refused = sign_in(make_user(email="")["username"]).post(VERIFY)
+    assert (refused.status_code, refused.json()["detail"]) == (400, "Save an email address on your profile before requesting verification")
+
+
+def test_no_verification_link_is_made_without_the_sites_address(resident, monkeypatch):
+    monkeypatch.setattr("app.my_account.get_app_base_url", lambda *_, **__: "")
+    refused = resident.post(VERIFY)
+    assert refused.status_code == 400 and "APP_BASE_URL" in refused.json()["detail"]
+
+
+def test_only_three_verification_emails_an_hour(resident, monkeypatch):
+    limit_rates(monkeypatch)
+    assert [resident.post(VERIFY).status_code for _ in range(4)] == [200, 200, 200, 429]
+
+
+@pytest.fixture()
+def proven(api_client):
+    user = make_user(email="pat.lee@example.com", email_verified=True)
+    return sign_in(user["username"])
+
+
+def subscribe(topic, email="pat.lee@example.com", active=True):
+    sql("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES (%s, %s, %s, %s)",
+        email, topic, f"{topic}-{email}", active)
+
+
+def test_the_account_page_lists_only_your_own_active_subscriptions(proven):
+    subscribe("news")
+    subscribe("agendas", active=False)
+    subscribe("alerts", email="someone.else@example.com")
+    summary = ok(proven.get(SUMMARY))
+    assert [s["topic"] for s in summary["subscriptions"]] == ["news"]
+    assert summary["unavailable"] == []
+
+
+def test_the_account_page_gives_as_many_as_asked_for_and_says_if_there_are_more(proven):
+    for topic in ("agendas", "alerts", "news"):
+        subscribe(topic)
+    page = proven.get(SUMMARY, params={"limit": 2})
+    assert (len(ok(page)["subscriptions"]), page.headers["x-has-more"]) == (2, "true")
+
+
+def test_a_bill_with_nothing_left_to_pay_is_not_counted_as_unpaid(proven, admin_client):
+    make_bill(admin_client, payer_email="pat.lee@example.com")
+    assert ok(proven.get(SUMMARY))["counts"]["unpaid_items"] == 1
+    sql("UPDATE municipal_bills SET amount_paid_cents = amount_due_cents, payment_status = 'partial'")
+    assert ok(proven.get(SUMMARY))["counts"]["unpaid_items"] == 0
+
+
+def test_another_services_key_does_not_turn_on_card_payments(resident):
+    from app.crypto import encrypt_secret
+
+    sql("DELETE FROM core_integrations")
+    sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('openai', TRUE, %s)", encrypt_secret("sk-test"))
+    assert ok(resident.get(SUMMARY))["stripe_enabled"] is False

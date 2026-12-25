@@ -19,9 +19,10 @@ import json
 
 import pytest
 
+from tests.support.accounts import make_user
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_permit, ok, sql, uid
-from tests.support.permits import make_contractor, sign_up
+from tests.support.permits import attach, make_contractor, set_status, sign_up
 
 URL = "/api/permits"
 
@@ -360,3 +361,85 @@ def test_nothing_is_saved_if_the_mail_cannot_be(admin_client, applicant_client, 
     with pytest.raises(RuntimeError):
         applicant_client.post(URL, json=application(chosen))
     assert permits() == 0 and mail() == {}
+
+
+# ------------------------------------------------------------------ what a permit and the catalog show
+
+
+def test_a_retired_type_or_use_leaves_the_catalog(admin_client):
+    kept, old_type, old_use = (choice(admin_client) for _ in range(3))
+    sql("UPDATE permit_types SET is_active = FALSE WHERE id = %s", old_type["permit_type_id"])
+    sql("UPDATE permit_uses SET is_active = FALSE WHERE id = %s", old_use["permit_use_id"])
+    catalog = ok(admin_client.get(f"{URL}/catalog"))
+    types, uses = ({item["id"] for item in catalog[part]} for part in ("types", "uses"))
+    assert kept["permit_type_id"] in types and old_type["permit_type_id"] not in types
+    assert kept["permit_use_id"] in uses and old_use["permit_use_id"] not in uses
+
+
+def test_the_catalog_marks_only_the_types_that_come_with_a_purchase(admin_client, monkeypatch):
+    sold, other = (choice(admin_client)["permit_type_id"] for _ in range(2))
+    monkeypatch.setattr("app.modules.permits.loading.permit_types_sold_by_modules", lambda conn: {sold})
+    marked = {t["id"]: t["comes_with_purchase"] for t in ok(admin_client.get(f"{URL}/admin/catalog"))["types"]}
+    assert (marked[sold], marked[other]) == (True, False)
+
+
+def test_a_permit_lists_what_it_is_asked_for_and_still_misses(admin_client, applicant_client):
+    extras = [{"name": "Site Sketch", "required": False}, {"name": "Owner Letter", "required": True}]
+    chosen = choice(admin_client, use={"requires_coi": True, "extra_documents": extras})
+    plain = ok(applicant_client.post(URL, json=application(chosen)), 201)
+    assert plain["missing_documents"] == ["Certificate of Insurance", "Owner Letter"]
+    assert [item["done"] for item in plain["document_checklist"]] == [False, False, False]
+
+    ok(attach(applicant_client, plain, "Other", checklist_item="Owner Letter"), 201)
+    now = ok(applicant_client.get(f"{URL}/{plain['id']}"))
+    assert {item["name"]: item["done"] for item in now["document_checklist"]} == {
+        "Certificate of Insurance": False, "Site Sketch": False, "Owner Letter": True}
+    assert now["missing_documents"] == ["Certificate of Insurance"]
+
+    contractor = make_contractor(admin_client)
+    insured = ok(applicant_client.post(URL, json=application(chosen, contractor_id=contractor["id"])), 201)
+    assert insured["missing_documents"] == ["Owner Letter"]
+
+
+def test_a_permit_takes_its_settings_from_its_type(admin_client, applicant_client):
+    made = ok(applicant_client.post(URL, json=application(choice(admin_client, requires_as_built=True))), 201)
+    assert made["requires_as_built"] is True
+
+
+def test_only_unfinished_earlier_permits_hold_a_permit_back(admin_client, applicant_client):
+    first, done, later, permit = (make_permit(admin_client, applicant_client) for _ in range(4))
+    set_status(done, "approved")
+    for source, target in ((first, permit), (done, permit), (permit, later)):
+        sql("INSERT INTO permit_links (source_permit_id, target_permit_id, link_type) VALUES (%s, %s, 'enables')",
+            source["id"], target["id"])
+    seen = ok(applicant_client.get(f"{URL}/{permit['id']}"))
+    assert [link["permit_id"] for link in seen["unmet_prerequisites"]] == [first["id"]]
+    # Their own linked permits are named to them.
+    assert {link["permit_number"] for link in seen["linked_permits"]} == {p["permit_number"] for p in (first, done, later)}
+
+
+# ------------------------------------------------------------------ permits entered at the counter
+
+
+@pytest.mark.parametrize(("permit_change", "account", "given"), [
+    ("", {}, True),
+    ("applicant_email_set_by = ''", {}, False),
+    ("status = 'draft'", {}, False),
+    ("", {"is_active": False}, False),
+    ("", {"email_verified": False}, False),
+    ("", {"role": "non_admin_staff"}, False),
+    ("", {"email": "someone.else@example.com"}, False),
+])
+def test_a_counter_permit_goes_only_to_the_verified_resident_it_names(admin_client, permit_change, account, given):
+    from app.db import pool
+    from app.modules.permits.loading import link_counter_applications
+
+    body = application(choice(admin_client), applicant_email="resident@example.com")
+    permit = ok(admin_client.post(URL, json=body), 201)
+    if permit_change:
+        sql(f"UPDATE permits SET {permit_change} WHERE id = %s", permit["id"])
+    user = make_user(**{"email": "resident@example.com", "email_verified": True, **account})
+    with pool.connection() as conn:
+        link_counter_applications(conn, permit_id=permit["id"])
+    owner = sql("SELECT applicant_user_id FROM permits WHERE id = %s", permit["id"])[0]
+    assert (owner == user["id"]) is given
