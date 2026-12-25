@@ -31,6 +31,10 @@ updates:
         versions: [">=10.0.0"]
       - dependency-name: "@eslint/js"
         versions: [">=10.0.0"]
+      # `typescript` is the 6.0 API for the linter's parser; the checker is @typescript/native. See docs/TYPESCRIPT.md.
+      # typescript-eslint@8.77.0 supports up to typescript <6.1
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
 
   - package-ecosystem: "npm"
     directory: "/e2e"

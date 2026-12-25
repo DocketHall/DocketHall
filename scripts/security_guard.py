@@ -791,6 +791,14 @@ _LOC_CALL_RE = re.compile(r"\b(?:window\.)?location\.(?:replace|assign)\s*\(\s*(
 _SAFE_LOC_RHS_RE = re.compile(r"^(?:['\"`]/|safeHttpUrl\s*\(|safe[A-Za-z0-9_]*\b|candidate\.includes\b|dest\b)")
 
 
+WEB_SUFFIXES = (".js", ".jsx", ".ts", ".tsx")
+
+
+def _is_module(rel: str, name: str) -> bool:
+    """Whether ``rel`` is the web file ``name``, in JavaScript or TypeScript."""
+    return rel.endswith(tuple(f"{name}{suffix}" for suffix in WEB_SUFFIXES))
+
+
 # 10. Raw http(s) regex test
 def check_raw_http_test(rel: str, line: str) -> str | None:  # noqa: ARG001
     if _RAW_HTTP_TEST_RE.search(line):
@@ -800,7 +808,7 @@ def check_raw_http_test(rel: str, line: str) -> str | None:  # noqa: ARG001
 
 # 10b. Inline relative-path check
 def check_inline_slash_url(rel: str, line: str) -> str | None:
-    if not rel.endswith("RichTextContent.jsx") and _INLINE_SLASH_URL_RE.search(line):
+    if not _is_module(rel, "RichTextContent") and _INLINE_SLASH_URL_RE.search(line):
         return "inline startsWith('/') URL check; use safeHttpUrl() from safeUrl.js"
     return None
 
@@ -826,7 +834,7 @@ def check_location_call(rel: str, line: str) -> str | None:
     if not match:
         return None
     arg = match.group(1).strip()
-    if _SAFE_LOC_RHS_RE.match(arg) or (rel.endswith("home.jsx") and arg.startswith("raw.includes(")):
+    if _SAFE_LOC_RHS_RE.match(arg) or (_is_module(rel, "home") and arg.startswith("raw.includes(")):
         return None
     return f"unvalidated location.replace/assign ({arg}); validate via safeHttpUrl() or use a static '/' path"
 
@@ -842,7 +850,7 @@ LINE_RULES = (
 
 def check_frontend_file(path: Path) -> list[str]:
     rel = path.relative_to(ROOT).as_posix()
-    if rel.endswith("safeUrl.js") or ".test." in path.name or "__tests__" in path.parts:
+    if _is_module(rel, "safeUrl") or ".test." in path.name or "__tests__" in path.parts:
         return []
     findings: list[str] = []
     for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
@@ -1074,8 +1082,8 @@ def main() -> int:
     for source in sources:
         all_findings.extend(check_source(source))
     all_findings.extend(check_sql_text([Parsed(source.rel, source.tree) for source in sources]))
-    for ext in ("*.js", "*.jsx"):
-        for path in sorted(WEB_SRC.rglob(ext)):
+    for suffix in WEB_SUFFIXES:
+        for path in sorted(WEB_SRC.rglob(f"*{suffix}")):
             all_findings.extend(check_frontend_file(path))
 
     if all_findings:

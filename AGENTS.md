@@ -21,7 +21,7 @@ Read `tests/README.md` before adding a test.
 ## Key Conventions
 
 - **Backend (`api/app/`):** FastAPI + `psycopg` (PostgreSQL). New modules or database tables must be registered in `api/app/modules/` with `*_BACKUP_TABLES` kept in sync with SQL schemas (validated by `tests/rules/test_database.py`).
-- **Frontend (`web/src/`):** React + Vite. Relative imports and JSX component references are checked by `tests/rules/test_frontend.py`.
+- **Frontend (`web/src/`):** React + Vite. Relative imports and JSX component references are checked by `tests/rules/test_frontend.py`. The move to TypeScript is described in [`docs/TYPESCRIPT.md`](docs/TYPESCRIPT.md).
 - **AI Assistant (`api/app/ai_assistant/`):** Update/publish actions must use `list_*` / `update_*` tools rather than creating duplicate records.
 - **Python types:** `mypy` checks the files listed under `[tool.mypy]` in `pyproject.toml`. Add to that list; never remove from it.
 - **Help guides (`api/app/help_docs/`):** A change to a screen updates its guide in the same pull request. Bold is only for on-screen names (checked by `tests/rules/test_help_guides.py`).
