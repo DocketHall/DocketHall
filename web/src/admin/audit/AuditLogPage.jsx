@@ -21,6 +21,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
+import LoadError from '../../core/LoadError.jsx';
 
 // Categories whose stored name would not mean much to staff.
 const CATEGORY_LABELS = {
@@ -135,9 +136,7 @@ export default function AuditLogPage() {
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading audit log…" />
         ) : loadError ? (
-          <div className="error-msg" role="alert">
-            {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
-          </div>
+          <LoadError message={loadError} onRetry={load} />
         ) : !items.length ? (
           <p className="muted">{q.trim() || targetType ? 'No audit events match this search.' : 'No audit events recorded yet.'}</p>
         ) : (

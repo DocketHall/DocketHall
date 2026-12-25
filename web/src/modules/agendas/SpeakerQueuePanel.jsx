@@ -92,7 +92,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   return (
     <div className="divided">
       <div className="between gap-below">
-        <strong className="small-text">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
+        <div className="small-text"><h3 className="plain-heading">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</h3></div>
         <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
       </div>
 
@@ -158,18 +158,20 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
             onChange={(e) => setWalkinName(e.target.value)}
           />
         </label>
-        <select
-          value={walkinItemId}
-          onChange={(e) => setWalkinItemId(e.target.value)}
-          aria-label="Walk-in agenda item"
-          data-field="agenda_item_id"
-          className="fit-width excerpt"
-        >
-          <option value="">General Comment</option>
-          {items.map((it) => (
-            <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
-          ))}
-        </select>
+        <label className="labelled-field">
+          <span>Walk-in agenda item</span>
+          <select
+            value={walkinItemId}
+            onChange={(e) => setWalkinItemId(e.target.value)}
+            data-field="agenda_item_id"
+            className="fit-width excerpt"
+          >
+            <option value="">General Comment</option>
+            {items.map((it) => (
+              <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
+            ))}
+          </select>
+        </label>
         <BusyButton type="submit" className="btn sm" busy={adding || !walkinName.trim()}>
           Add
         </BusyButton>

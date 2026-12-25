@@ -20,15 +20,14 @@ import DataTable from '../DataTable.jsx';
 import LoadingSkeleton from '../LoadingSkeleton.jsx';
 import Pagination from '../Pagination.jsx';
 import BillRow from './BillRow.jsx';
+import LoadError from '../LoadError.jsx';
 
 export default function BillTable({ ledger, ledgerState, pg, rowActions }) {
   const { bills, loading, loadError, hasMore, loadingMore, statusFilter, q, loadBills, loadOlderBills } = ledgerState;
   if (loading) return <LoadingSkeleton variant="table" label="Loading bills…" />;
   if (loadError) {
     return (
-      <div className="error-msg" role="alert">
-        {loadError} <button type="button" className="btn sm" onClick={loadBills}>Try again</button>
-      </div>
+      <LoadError message={loadError} onRetry={loadBills} />
     );
   }
   if (bills.length === 0) {

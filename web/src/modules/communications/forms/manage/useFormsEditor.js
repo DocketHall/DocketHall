@@ -20,6 +20,7 @@ import { api } from '../../../../core/api.js';
 import { changedFields } from '../../../../core/formFields.js';
 import { announce } from '../../../../core/announce.js';
 import { onLocationChange } from '../../../../core/router.js';
+import { guardNavigation } from '../../../../core/unsavedChanges.js';
 import { EMPTY_FORM, formToDraft, draftPayload, otherDates } from './constants.js';
 
 export function useFormsEditor(state, loadSubmissions, openedRef, initialFormId, initialView) {
@@ -171,7 +172,9 @@ export function useFormsEditor(state, loadSubmissions, openedRef, initialFormId,
   };
 
   /** A blank builder, leaving any form that was being edited. */
-  const openNewForm = () => {
+  const cancelEditing = () => guardNavigation(closeEditor);
+
+  const openNewForm = () => guardNavigation(() => {
     if (editingId) {
       setEditingId(null);
       setEditingForm(null);
@@ -180,7 +183,7 @@ export function useFormsEditor(state, loadSubmissions, openedRef, initialFormId,
     }
     setSelectedForm(null);
     setTab('create');
-  };
+  });
 
-  return { updateSubmission, syncFromUrl, buildDraftField, commitDraftField, startEditField, removeField, closeEditor, saveForm, openNewForm };
+  return { updateSubmission, syncFromUrl, buildDraftField, commitDraftField, startEditField, removeField, cancelEditing, saveForm, openNewForm };
 }

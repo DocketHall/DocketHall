@@ -26,14 +26,14 @@ import React from 'react';
 export default function EmptyState({ icon, title, description, action, className = '', style, role, children }) {
   return (
     <div className={`empty-state${className ? ` ${className}` : ''}`} style={style} role={role}>
-      {children && <p className="empty-state-desc">{children}</p>}
+      {children && <p className="muted">{children}</p>}
       {icon && (
-        <div aria-hidden="true" className="cor-empty-icon">
+        <div aria-hidden="true" className="gap-below-sm">
           {icon}
         </div>
       )}
-      {title && <p className="empty-state-title">{title}</p>}
-      {description && <p className="empty-state-desc">{description}</p>}
+      {title && <p className="block-title">{title}</p>}
+      {description && <p className="muted">{description}</p>}
       {action && <div className="gap-above-sm">{action}</div>}
     </div>
   );

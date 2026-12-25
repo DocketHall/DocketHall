@@ -52,7 +52,7 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
             placeholder={features.resources !== false ? 'Search contacts, businesses, resources, or FAQs…' : 'Search contacts or FAQs…'}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="com-search-wide"
+            className="field-lg"
           />
         </div>
 
@@ -82,7 +82,7 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
 
         {directory.error ? (
           <LoadError message={directory.error} onRetry={directory.reload} />
-        ) : directory.loading ? (
+        ) : directory.loading && !directory.data ? (  // while filtering, the list stays, and the pressed button with it
           <LoadingSkeleton variant="table" label="Loading directory, resources & FAQs…" />
         ) : (
           <DirectoryListings data={data} features={features} subTab={subTab} resourceCat={resourceCat} setResourceCat={setResourceCat} />

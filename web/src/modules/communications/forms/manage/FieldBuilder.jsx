@@ -23,15 +23,18 @@ export default function FieldBuilder({ vm }) {
   const { fSection, setFSection, fType, setFType, fLabel, setFLabel, fOptionList, setFOptionList, fReq, setFReq, fNotBefore, setFNotBefore, formDraft, editingFieldIdx, resetFieldBuilder, commitDraftField } = vm;
   const dates = otherDates(formDraft.fields, editingFieldIdx);
   return (
-    <div className="com-builder">
+    <div className="card-grid gap-above-sm">
       <label className="labelled-field">
         <span>Section</span>
         <input aria-label="Section name" placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
       </label>
-      <select aria-label="Field format" value={fType} onChange={(e) => setFType(e.target.value)}>
-        {options(FIELD_TYPES)}
-        <optgroup label="About the person sending the form">{options(CONTACT_TYPES)}</optgroup>
-      </select>
+      <label className="labelled-field">
+        <span>Field format</span>
+        <select value={fType} onChange={(e) => setFType(e.target.value)}>
+          {options(FIELD_TYPES)}
+          <optgroup label="About the person sending the form">{options(CONTACT_TYPES)}</optgroup>
+        </select>
+      </label>
       <label className="labelled-field">
         <span>Question / Field Label</span>
         <input aria-label="Question / Field Label"
@@ -100,7 +103,7 @@ export default function FieldBuilder({ vm }) {
         <input type="checkbox" className="keep-size" checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
         Required
       </label>
-      <div className="com-end-actions">
+      <div className="actions actions-end">
         {editingFieldIdx !== null && (
           <button type="button" className="btn sm" onClick={resetFieldBuilder}>Cancel Edit</button>
         )}

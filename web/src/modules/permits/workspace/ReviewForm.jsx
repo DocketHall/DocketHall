@@ -39,8 +39,8 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
         </select>
       </div>
       <div className="field field-grow">
-        <span className="field-label">Active Reviewers</span>
-        <div className="assigned-reviewers">
+        <div className="field-label"><h2 className="plain-heading">Active Reviewers</h2></div>
+        <div className="cluster-center">
           {outstandingTags.length > 0 ? outstandingTags.map((t) => (
             <span key={t.id} className="badge review-tag">
               {t.label}
@@ -105,7 +105,7 @@ function ReadinessCheck({ issues, overrideChecks, setOverrideChecks }) {
   return (
     <div role="alert" className="notice warning">
       <strong>Issuance Readiness Check:</strong>
-      <ul className="issue-list">
+      <ul className="indented-list">
         {issues.map((iss, idx) => <li key={idx}>{iss}</li>)}
       </ul>
       <label className="check-label">
@@ -121,7 +121,7 @@ function UnpaidBalanceWarning({ balanceCents, overrideUnpaidBalance, setOverride
     <div role="alert" className="notice warning">
       <strong>Unpaid Balance Warning:</strong>{' '}
       Balance due of {formatMoney(balanceCents / 100)} remains unpaid.
-      <div className="override-choice">
+      <div className="gap-above-sm">
         <label className="check-label">
           <input type="checkbox" checked={overrideUnpaidBalance} onChange={(e) => setOverrideUnpaidBalance(e.target.checked)} />
           <span>Override unpaid balance and close permit anyway</span>

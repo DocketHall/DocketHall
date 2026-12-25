@@ -29,10 +29,10 @@ export default function ActivityTiles({ parts, data, onNavigate, setTab }) {
   ];
   return (
     <div
-      className="cor-tiles"
+      className="cluster gap-below"
     >
       {tiles.map(({ label, value, detail, to, tab }) => (
-        <button key={label} type="button" className="card flush-bottom cor-tile" onClick={() => (to ? onNavigate(to) : setTab(tab))}>
+        <button key={label} type="button" className="card flush-bottom field-sm clickable align-start" onClick={() => (to ? onNavigate(to) : setTab(tab))}>
           <div className="muted small-text">{label}</div>
           <div className="stat-value-lg">{value ?? 0}</div>
           <div className="muted small-text">{detail}</div>

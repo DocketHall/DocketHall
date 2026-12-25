@@ -23,7 +23,7 @@ export default function ImportErrors({ errors }) {
   return (
     <div role="alert">
       <strong>{errors.length} row{errors.length === 1 ? ' was' : 's were'} not imported.</strong> Correct them and upload only those rows.
-      <ul className="note-list cor-import-errors">
+      <ul className="note-list scroll-y">
         {errors.map((e) => (
           <li key={`${e.row}-${e.error}`}>
             Row {e.row}{(e.reference_number || e.account_number) ? ` (${e.reference_number || e.account_number})` : ''}: {e.error}

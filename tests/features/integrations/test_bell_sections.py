@@ -8,7 +8,7 @@ from tests.support.platform import sign_up
 
 # Urgent first, then newest first.
 STAFF = [
-    ("accessibility", "Overdue a11y request", "urgent", "Code book", "Requested from Mo (due 2020-01-02) · status: open", "#pdf-accessibility?tab=requests"),
+    ("accessibility", "Overdue a11y request", "urgent", "Accessible version of Code book", "Requested from Mo (due 2020-01-02) · status: open", "#pdf-accessibility?tab=requests"),
     ("accessibility", "Web version out of date", "urgent", "Budget", "The PDF changed, so its web version is offline. Review it again and approve it.", "#pdf-accessibility"),
     ("billing", "Payment Not Credited", "urgent", "$12.50 · T-9", "Already paid", "#citations-manage"),
     ("citations", "Citation Contested", "urgent", "T-1 · Parking", "Not mine", "#citations-manage"),

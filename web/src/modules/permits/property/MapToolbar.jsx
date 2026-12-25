@@ -45,7 +45,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
                 placeholder="City, ST ZIP (e.g. Oakridge, MN 55110)"
                 value={mapRegion}
                 onChange={(e) => setMapRegion(e.target.value)}
-                className="prm-compact-input col-actions"
+                className="col-actions"
               />
             </label>
             <a className="btn sm" href={googleOpenUrl} target="_blank" rel="noreferrer">

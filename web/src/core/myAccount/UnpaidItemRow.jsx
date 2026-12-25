@@ -29,10 +29,10 @@ function ViewItem({ item, onNavigate, setTab }) {
 export default function UnpaidItemRow({ item, data, user, displayName, payingKey, handlePayOnline, onNavigate, setTab }) {
   return (
 <div
-  className="cluster-between cor-unpaid-row"
+  className="cluster-between box-pad-sm panel"
 >
   <div>
-    <strong>{item.label}</strong> &middot; <span className="muted">{item.detail}</span>
+    <h3 className="plain-heading cor-inline">{item.label}</h3> &middot; <span className="muted">{item.detail}</span>
   </div>
       <div className="cluster-center">
         <strong>{item.fee_amount}</strong>

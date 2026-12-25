@@ -27,7 +27,7 @@ export default function HelpFeedback({ slug }) {
   useEffect(() => { if (answered) focusElement(statusRef.current); }, [answered]);
   const answer = (kind) => { setAnswered(true); sendHelpFeedback(kind, slug); };
   return (
-    <div className="help-feedback help-no-print">
+    <div className="cluster-center divided help-no-print">
       <span ref={statusRef} role="status">{answered ? 'Thank you for telling us.' : 'Was this helpful?'}</span>
       {!answered && (
         <>

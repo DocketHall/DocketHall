@@ -24,6 +24,7 @@ import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
 import { useLoad } from './useLoad.js';
+import LoadError from './LoadError.jsx';
 
 const KIND_LABELS = { dispute: 'Disputed', refund: 'Refunded in Stripe' };
 
@@ -60,9 +61,7 @@ export default function PaymentReversalsCard() {
 
   if (loadError) {
     return (
-      <div className="error-msg" role="alert">
-        {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
-      </div>
+      <LoadError message={loadError} onRetry={load} />
     );
   }
   if (!reversals.length) return null;
@@ -95,7 +94,7 @@ export default function PaymentReversalsCard() {
                 <td>{paidItemLabel(r)}</td>
                 <td><strong>{r.amount}</strong>{r.currency && r.currency !== 'usd' ? ` ${r.currency.toUpperCase()}` : ''}</td>
                 <td>{r.reason}</td>
-                <td className="break-anywhere"><code>{r.stripe_id}</code></td>
+                <td className="wrap-anywhere"><code>{r.stripe_id}</code></td>
                 <td>
                   <button
                     type="button"
@@ -112,8 +111,8 @@ export default function PaymentReversalsCard() {
         </DataTable>
       </div>
       {handling && (
-        <form onSubmit={submit} className="needs-attention-form">
-          <h3>{paidItemLabel(handling)}: {handling.amount}</h3>
+        <form onSubmit={submit} className="stack gap-above column-narrow">
+          <h3 className="flush">{paidItemLabel(handling)}: {handling.amount}</h3>
           <FormError error={error} fields={{ note: 'reversal-note' }} />
           <div className="field">
             <label htmlFor="reversal-note">What was done?<RequiredMark /></label>

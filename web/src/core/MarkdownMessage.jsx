@@ -17,7 +17,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-p-${k++}`}
           href="/app/permits-review"
-          className="cor-md-ref"
+          className="text-link strong"
           title="Open Permit Review Queue"
         >
           {raw}
@@ -28,7 +28,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-cmp-${k++}`}
           href="/app/complaints-manage"
-          className="cor-md-ref"
+          className="text-link strong"
           title="Open Complaints Management"
         >
           {raw}
@@ -45,7 +45,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
           href={`/code?sec=${encodeURIComponent(sec)}`}
           target="_blank"
           rel="noreferrer"
-          className="cor-md-ref"
+          className="text-link strong"
           title={`Open City Code § ${sec}`}
         >
           {raw}
@@ -203,29 +203,27 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       img: ({ src, alt }) => {
         const safeSrc = sameSiteImageSrc(src);
         if (!safeSrc) return <span>{alt || ''}</span>;
-        return <img src={safeSrc} alt={alt || ''} className="cor-md-img" />;
+        return <img src={safeSrc} alt={alt || ''} />;
       },
       blockquote: ({ children }) => (
-        <blockquote
-          className="cor-md-quote"
-        >
+        <blockquote>
           {children}
         </blockquote>
       ),
       hr: () => (
-        <hr className="cor-md-rule" />
+        <hr />
       ),
       pre: ({ children }) => (
         <pre
           tabIndex={0}
-          className="scroll-x cor-md-pre"
+          className="scroll-x"
         >
           {children}
         </pre>
       ),
       code: ({ className, children }) => (
         <code
-          className={`${className} cor-md-code`}
+          className={className}
         >
           {children}
         </code>
@@ -247,14 +245,12 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       ),
       th: ({ children }) => (
         <th scope="col"
-          className="cor-md-th"
         >
           {linkifyChildren(children, allowStaffLinks, 'th')}
         </th>
       ),
       td: ({ children }) => (
         <td
-          className="cor-md-td"
         >
           {linkifyChildren(children, allowStaffLinks, 'td')}
         </td>
@@ -269,7 +265,6 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
             href={safeHref}
             target={newTab ? '_blank' : undefined}
             rel={newTab ? 'noreferrer' : undefined}
-            className="cor-md-link"
           >
             {children}{host && ` (${host})`}
             {newTab && <span className="sr-only"> (opens in new tab)</span>}
@@ -281,7 +276,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
   );
 
   return (
-    <div className="cor-md">
+    <div className="rich-content">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {normalized}
       </ReactMarkdown>

@@ -27,7 +27,7 @@ export default function ItemRow({ u, vm }) {
       <td>{u.name}</td>
       <td>
         {u.fee_amount || '—'}
-        <div className="muted submission-charge">
+        <div className="muted help-text">
           Charged on submission: {upfrontFeeCents(permitType, u) == null ? 'nothing; staff set the fee' : formatMoney(upfrontFeeCents(permitType, u) / 100)}
           {u.escrow_cents > 0 && ` · Escrow: ${formatMoney(u.escrow_cents / 100)}`}
         </div>

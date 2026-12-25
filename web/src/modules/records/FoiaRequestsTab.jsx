@@ -98,7 +98,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                       )}
                       {canManage && (
                         <label className="btn sm">
-                          {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}
+                          {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}<span className="sr-only"> for {fr.request_number}</span>
                           <input
                             type="file"
                             className="sr-only"

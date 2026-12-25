@@ -18,7 +18,6 @@ test('every phrase is captured when a heading and a status message come together
       document.querySelector('[role=status]').textContent = `Saved item ${n}`;
     }, round));
     heard.push(said);
-    console.log(round, JSON.stringify(said));
   }
   const lost = heard.flatMap((said, i) => [`Results ${i + 1}`, `Saved item ${i + 1}`]
     .filter((words) => !said.some((phrase) => phrase.toLowerCase().includes(words.toLowerCase()))));

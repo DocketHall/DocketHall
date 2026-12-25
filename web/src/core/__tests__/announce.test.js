@@ -102,7 +102,7 @@ it('waits until the focus has rested, as after a confirmation closes', () => {
   announce('Request received');
   vi.advanceTimersByTime(20);
   button.focus();
-  vi.advanceTimersByTime(300);
+  vi.advanceTimersByTime(1100);
   expect(lines()).toEqual([]);
   vi.advanceTimersByTime(100);
   expect(lines()).toEqual(['Request received']);

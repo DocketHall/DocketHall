@@ -29,7 +29,7 @@ function RateCard({ title, intro = null, prefix = '', rates, onChange, headingRe
 
       <div>
         <div className="between gap-below-sm">
-          <strong>Fixed Charges & Surcharges</strong>
+          <h3 className="plain-heading">Fixed Charges &amp; Surcharges</h3>
           <button
             type="button"
             className="btn sm"

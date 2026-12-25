@@ -1,23 +1,23 @@
 import { test, expect } from '@playwright/test';
-import { CHECKS, prepare, runChecks } from '../a11y/checks.js';
+import { CHECKS, runChecks, USE_CHECKS, useChecks } from '../a11y/checks.js';
 import { saveEvidence } from '../a11y/evidence.js';
+import { openState } from '../a11y/open.js';
 import { STATES } from '../a11y/states.js';
 import { loginAsAdmin } from '../fixtures/auth.js';
 
-const criteria = [...new Set(CHECKS.flatMap((check) => check.criteria))];
+const criteriaOf = (checks) => [...new Set(checks.flatMap((check) => check.criteria))];
 
 test.describe('WCAG checks on every page', () => {
   for (const state of STATES) {
-    test(state.id, async ({ page }) => {
-      test.setTimeout(90_000);
-      await prepare(page.context());
-      if (state.as === 'staff') await loginAsAdmin(page);
-      await page.goto(state.url, { waitUntil: 'networkidle' });
-      await state.open?.(page);
-      const problems = await runChecks(page);
-      saveEvidence('state', state.id, { state: state.id, criteria, problems });
+    const check = (name, kind, checks, find) => test(name, async ({ page }) => {
+      test.setTimeout(240_000);
+      await openState(page, state);
+      const problems = await find(page);
+      saveEvidence('state', `${state.id}${kind}`, { state: name, criteria: criteriaOf(checks), problems });
       expect(problems).toEqual([]);
     });
+    check(state.id, '', CHECKS, runChecks);
+    if (!state.open) check(`${state.id} in use`, '-use', USE_CHECKS, useChecks);
   }
 
   test('every page in the menus is on the list', async ({ page }) => {
@@ -28,6 +28,8 @@ test.describe('WCAG checks on every page', () => {
     await loginAsAdmin(page);
     const full = page.getByRole('button', { name: /full/i }).first();
     if (await full.isVisible()) await full.click();
+    const all = page.getByRole('button', { name: 'Expand all' });
+    if (await all.isVisible()) await all.click();
     found.push(...await linked('nav a[href]'));
     expect([...new Set(found)].filter((address) => address !== '/app' && !address.startsWith('/api/') && !known.has(address)), 'add these to e2e/a11y/states.js').toEqual([]);
   });

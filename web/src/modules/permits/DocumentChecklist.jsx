@@ -30,7 +30,7 @@ export default function DocumentChecklist({ items, onFiles, disabled = false }) 
             <span className={`badge ${item.done ? 'neutral' : 'draft'}`}>
               {item.done ? '✓ Added' : 'Not added'}
             </span>{' '}
-            <span className="document-title">{item.name}</span>{' '}
+            <span>{item.name}</span>{' '}
             <span className="muted">({item.required ? 'Required' : 'Optional'})</span>
             {item.note && <span className="muted"> {item.note}</span>}
           </span>

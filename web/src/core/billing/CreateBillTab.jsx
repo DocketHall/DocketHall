@@ -28,7 +28,7 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }) {
   useEffect(() => { if (takeFocus()) headingRef.current?.focus(); });
   return (
       <div className="card">
-        <h2 ref={headingRef} tabIndex={-1} className="cor-flush-top">{ledger.create}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="flush-top">{ledger.create}</h2>
         {payerFrom && <p>The payer&rsquo;s details are copied from {payerFrom}. Check them, then enter the amount.</p>}
         <form onSubmit={handleCreate}>
           <FormError error={createError} fields={{ bill_type: 'bill-type', reference_number: 'bill-ref', account_number: 'bill-acct', gl_account_code: 'bill-gl', amount_due: 'bill-amt', due_date: 'bill-due', description: 'bill-desc', payer_name: 'bill-name', payer_email: 'bill-email', service_address: 'bill-addr', line_items: 'bill-lines', label: 'bill-lines', amount: 'bill-lines' }} />

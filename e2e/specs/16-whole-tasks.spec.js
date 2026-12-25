@@ -134,6 +134,7 @@ test.describe('Whole tasks by clicking', () => {
     await button(staff, 'Add Item').click();
     await expect(staff.locator('main')).toContainText('Repair the bridge');
     await staff.getByLabel('Agenda Category').selectOption({ label: 'Finalized Agendas' });
+    await staff.getByRole('button', { name: 'Save: Agenda Category' }).click();
     await staff.getByRole('dialog', { name: 'Finalize agenda' }).getByRole('button', { name: 'Finalize' }).click();
     await expect(staff.getByText(/^Posted \/ Finalized:/)).toBeVisible();
 

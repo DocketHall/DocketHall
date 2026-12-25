@@ -19,15 +19,7 @@ import React from 'react';
 
 export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
   return (
-    <div
-      className="card"
-      style={{
-        background: liveEdit ? 'var(--cd-orange-50)' : 'var(--cd-slate-50)',
-        borderColor: liveEdit ? 'var(--cd-orange-400)' : 'var(--cd-slate-300)',
-        padding: '.75rem 1rem',
-        marginBottom: 0,
-      }}
-    >
+    <div className={`${liveEdit ? 'box-warn' : 'surface'} box-pad`}>
       <div className="between">
         <div className="cluster-tight">
           <button

@@ -69,7 +69,6 @@ export function useComplaintFiling(me, onFiled, send = sendPublic) {
       isError: false,
       number: created.complaint_number,
     });
-    announce(`Complaint ${created.complaint_number} filed.`);
     setConduct('');
     setSubjectProperty('');
     setSubjectPerson('');
