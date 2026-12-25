@@ -6,7 +6,7 @@
 import { changingFields, dragging, emptyForms, holdBack, hoverContent, movement, pointerCancel, pressEverything } from './actions.js';
 import { inputPurpose, reading, textContrast } from './content.js';
 
-const TEXT_SPACING = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }';
+export const TEXT_SPACING = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }';
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 const MAX_STOPS = 400;
