@@ -66,6 +66,22 @@ function ContractorLine({ permit, isManager, contractorCheck }: Pick<Filed, 'per
   );
 }
 
+/** Only staff who manage permits can open the certificate, so no one else is offered a link to it. */
+function CertificateBadge({ contractor, isManager }: { contractor: NonNullable<ContractorCheck['contractor']>; isManager?: boolean }) {
+  if (!isManager) return <span className="badge info gap-left">COI on File</span>;
+  return (
+    <a
+      className="badge info gap-left"
+      href={`/api/permits/contractors/${contractor.id}/coi/download`}
+      target="_blank"
+      rel="noreferrer"
+      title="View Certificate of Insurance linked from contractor registration"
+    >
+      COI on File ({contractor.coi_filename || 'View'})
+    <span className="sr-only"> (opens in new tab)</span></a>
+  );
+}
+
 function ContractorStanding({ check: contractorCheck, isManager }: { check: ContractorCheck; isManager?: boolean }) {
   return (
     <>
@@ -75,17 +91,7 @@ function ContractorStanding({ check: contractorCheck, isManager }: { check: Cont
       >
         {contractorCheck.compliant ? 'Licensed & Insured' : `Compliance Blocked: ${contractorCheck.issues.join('; ')}`}
       </span>
-      {contractorCheck.contractor?.coi_on_file && (
-        <a
-          className="badge info gap-left"
-          href={`/api/permits/contractors/${contractorCheck.contractor.id}/coi/download`}
-          target="_blank"
-          rel="noreferrer"
-          title="View Certificate of Insurance linked from contractor registration"
-        >
-          COI on File ({contractorCheck.contractor.coi_filename || 'View'})
-        <span className="sr-only"> (opens in new tab)</span></a>
-      )}
+      {contractorCheck.contractor?.coi_on_file && <CertificateBadge contractor={contractorCheck.contractor} isManager={isManager} />}
       {isManager && (
         <a
           href="/app/contractors"
