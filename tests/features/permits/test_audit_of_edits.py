@@ -16,6 +16,8 @@
 """The audit log says which stored permit fields changed, and every change of status."""
 import pytest
 
+from app.db import pool
+from app.modules.permits.sold_permits import revoke_sold_permit
 from app import stripe_api
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_permit, ok, sql, uid
 from tests.support.permits import make_contractor
@@ -97,3 +99,25 @@ def test_issuing_on_an_online_payment_names_the_payment_service(admin_client, ap
     ok(deliver(anon_client, event("permit", permit["id"], 4000)))
     assert len(summaries("permit.status_changed")) == 1
     assert actors("permit.status_changed") == ["stripe"]
+
+
+def test_review_requests_revisions_and_replies_record_the_status(admin_client, applicant_client, permit):
+    number = permit["permit_number"]
+    reviewer = sql("SELECT id FROM users WHERE username = 'admin'")[0]
+    routed = ok(admin_client.post(f"/api/permits/{permit['id']}/send-for-review", json={"user_ids": [reviewer]}))
+    step = next(s for s in routed["workflow_steps"] if s["status"] == "in_progress")
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{step['id']}", json={"status": "revisions_required"}))
+    ok(applicant_client.post(f"/api/permits/{permit['id']}/messages", json={"body": "Fixed."}))
+    assert summaries("permit.status_changed") == [
+        f"{number}: submitted -> under_review",
+        f"{number}: under_review -> needs_info",
+        f"{number}: needs_info -> under_review (applicant responded)",
+    ]
+
+
+def test_revoking_a_sold_permit_records_the_status(permit):
+    for _ in range(2):
+        with pool.connection() as conn, conn.transaction():
+            revoke_sold_permit(conn, permit["id"], actor="pat", refund_cents=0, method="", reference="", source="Spot")
+    assert summaries("permit.status_changed") == [f"{permit['permit_number']}: submitted -> revoked"]
+    assert actors("permit.status_changed") == ["pat"]
