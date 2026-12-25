@@ -29,6 +29,9 @@
 .spot-question { display: grid; gap: .6rem; }
 .spot-group-actions { display: flex; gap: .2rem; margin-top: .35rem; }
 .spot-list-item { display: inline-flex; min-height: 24px; gap: .35rem; align-items: center; margin: 0 1rem .5rem 0; }
+/* A rack keeps its own width, so one column of spots does not stretch to match
+   a wider rack above or below it. */
+.spot-group.rack { justify-self: start; }
 /* A rack: uprights between the columns, an arm under every spot, and a boat
    hull on each spot that is in use. The posts and arms are only decoration. */
 .spot-group.rack .spot-grid {
