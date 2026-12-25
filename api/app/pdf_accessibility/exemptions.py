@@ -36,7 +36,7 @@ ARCHIVE_PATH = "/api/pdf/public/archive"
 # What must each be confirmed before an exemption is recorded.
 CONDITIONS: dict[str, tuple[str, ...]] = {
     "archived_web": ("kept_for_reference", "unchanged_since_archiving"),
-    "preexisting_document": ("posted_before_compliance_date", "not_in_current_use"),
+    "preexisting_document": ("posted_before_compliance_date", "not_used_and_not_instructions"),
 }
 
 # For a module whose documents can stop being exempt. Its trigger passes the kind, and runs only for rows that did.

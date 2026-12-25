@@ -465,7 +465,7 @@ describe('PDF accessibility staff actions', () => {
     it('sends the exemption, and marks what the server refused', async () => {
       await openPage({
         [`GET ${AUDIT}`]: { ...audit([row()]), compliance_date: '2027-04-26' },
-        [TRIAGE]: refuse([{ loc: ['body', 'not_in_current_use'], msg: 'Confirm every condition. If one is not true, the document is not exempt.' }]),
+        [TRIAGE]: refuse([{ loc: ['body', 'not_used_and_not_instructions'], msg: 'Confirm every condition. If one is not true, the document is not exempt.' }]),
       });
       choose('archived_exempt');
       save();
@@ -484,7 +484,7 @@ describe('PDF accessibility staff actions', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(sent('PUT', '/api/pdf/triage/record/1')).toEqual({
         triage_status: 'archived_exempt', exempt_reason: 'Kept for history', exemption_type: 'preexisting_document', document_date: '2015-06-01',
-        conditions: { posted_before_compliance_date: true, not_in_current_use: true },
+        conditions: { posted_before_compliance_date: true, not_used_and_not_instructions: true },
       });
       await settle();
     });

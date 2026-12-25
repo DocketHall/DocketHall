@@ -32,7 +32,7 @@ export const EXEMPTION_CONDITIONS: Record<ExemptionType, [string, string][]> = {
   ],
   preexisting_document: [
     ['posted_before_compliance_date', 'It was posted on the site before the compliance date'],
-    ['not_in_current_use', 'Nobody currently uses it to apply, gain access, pay, comment, follow a rule or take part, and it is not instructions or a guide for doing any of these.'],
+    ['not_used_and_not_instructions', 'Nobody currently uses it to apply, gain access, pay, comment, follow a rule or take part, and it is not instructions or a guide for doing any of these.'],
   ],
 };
 

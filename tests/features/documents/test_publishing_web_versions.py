@@ -214,7 +214,7 @@ def test_replacing_a_file_forgets_the_kept_original(admin_client, notice):
 def test_a_preexisting_document_must_have_been_posted_in_time(admin_client, notice):
     preexisting = {
         "exemption_type": "preexisting_document",
-        "conditions": {"posted_before_compliance_date": True, "not_in_current_use": True},
+        "conditions": {"posted_before_compliance_date": True, "not_used_and_not_instructions": True},
     }
     sql("UPDATE city_notices SET created_at = '2030-01-02 12:00+00', attachment_stored_at = NULL WHERE id = %s", notice)
     refused = exempt(admin_client, notice, **preexisting)
@@ -231,7 +231,7 @@ def test_a_file_replaced_after_the_compliance_date_is_not_preexisting(admin_clie
     sql("UPDATE pdf_accessibility_settings SET compliance_date = %s WHERE id = 1", stored_on - timedelta(days=1))
     refused = exempt(
         admin_client, notice, exemption_type="preexisting_document",
-        conditions={"posted_before_compliance_date": True, "not_in_current_use": True},
+        conditions={"posted_before_compliance_date": True, "not_used_and_not_instructions": True},
     )
     assert refused.status_code == 400 and "not replaced on or after" in refused.json()["detail"]
 

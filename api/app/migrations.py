@@ -255,6 +255,28 @@ MIGRATIONS: tuple[Migration, ...] = (
         ALTER TABLE site_settings ADD COLUMN office_phone TEXT NOT NULL DEFAULT '';
         """,
     ),
+    Migration(
+        "0009",
+        "reconfirm_preexisting_document_exemptions",
+        # What must be confirmed for a preexisting document became wider. An answer to the narrower question does not
+        # answer this one, so each such exemption ends. The audit log keeps what was confirmed, and by whom. Those
+        # confirmed since are told apart by the name of the condition.
+        """
+        INSERT INTO core_audit_log (actor_username, action, target_type, target_id, summary)
+        SELECT 'system', 'pdf.exemption_withdrawn', source_type, source_id::text,
+               format('Removed the preexisting document exemption of %s #%s because its conditions changed. Staff must '
+                      'decide again. It was last saved by %s, with the reason: %s', source_type, source_id, updated_by, exempt_reason)
+        FROM pdf_triage_status
+        WHERE triage_status = 'archived_exempt' AND exemption_type = 'preexisting_document'
+          AND NOT conditions ? 'not_used_and_not_instructions'
+        ORDER BY source_type, source_id;
+        UPDATE pdf_triage_status
+        SET triage_status = 'archive_candidate', exempt_reason = '', updated_by = 'system:confirm-again', updated_at = now()
+        WHERE triage_status = 'archived_exempt' AND exemption_type = 'preexisting_document'
+          AND NOT conditions ? 'not_used_and_not_instructions';
+        """,
+        repeat_on_restore=True,
+    ),
 )
 
 

@@ -78,6 +78,16 @@ An exemption needs a date, every condition and a reason. The date must be before
 
 A section of the current city code cannot get either exemption, because it is law in use. Repealed text can. The title of a repealed section says so, for example "Dog licenses (repealed)". If the title changes so that it no longer says so, the exemption is removed.
 
+### Decide again on files that lost an exemption
+
+The conditions for **Preexisting document, not in current use** now cover more uses, such as gaining access, and instructions or guides. An update removed each exemption of this kind that was confirmed under the earlier conditions. The files are still public, but they are no longer exempt, and the **Document archive** no longer lists them as older documents. They are now marked **Archive candidate**, and staff must decide again for each one. If you restore an older backup, any of these earlier exemptions in it are removed again. The files stay. **Archived web content** exemptions did not change.
+
+1. On the **Stored Files** tab, open the menu that shows **All triage states** and choose **Archive candidate**. The files shown can include some that staff marked themselves.
+2. Open each file and check how people use it now.
+3. If every condition is true, choose **Exempt** under **Triage**, fill in the form again and select **Save**. If not, choose **Active** and make the file accessible.
+
+An administrator can see which files lost the exemption, who last saved each exemption and the reason they gave. Open [**Audit Log**](/app/audit) and type preexisting in **Search Actor, Action, or Summary**.
+
 ### Other tasks
 
 1. To check a new PDF before you post it, use the **Check a File** tab.
