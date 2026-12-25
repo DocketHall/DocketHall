@@ -1,0 +1,60 @@
+##### Preview
+=== full read-through ===
+[open] Preview attachment underscore pptx underscore chart.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.7 Water report
+[prev] heading level 1 1.7 Water report
+--- from the top ---
+[next] Presentation: water.pptx
+[next] heading level 2 Slide 1: Water use
+[next] Bar chart: water use rose from 40 to 55 million gallons between 2025 and 2026
+[next] Chart shown as a table: Water use by year. Values: Million gallons table No selection.
+[in] In Chart shown as a table: Water use by year. Values: Million gallons table No selection. Year column 1, row 1
+[next] Water pumped column 2, row 1
+[next] Year2025
+[next] Water pumped40
+[next] Year2026
+[next] Water pumped55
+[next] 55 column 2, row 3
+[out] Out of Chart shown as a table: Water use by year. Values: Million gallons table
+[next] Chart shown as a table: Water use by year. Values: Million gallons table No selection.
+=== title: window chooser ===
+[open] Preview attachment underscore pptx underscore chart.pdf – 1 page window document group has keyboard focus
+[windows] attachment underscore pptx underscore chart.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview attachment underscore pptx underscore chart.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.7 Water report
+[rotor] Heading menu / On item 1: 1.7 Water report
+[adown] 2: Slide 1: Water use
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: 1.7 Water report
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 1.7 Water report
+=== table moves ===
+[open] Preview attachment underscore pptx underscore chart.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Chart shown as a table: Water use by year. Values: Million gallons table
+[in] In Chart shown as a table: Water use by year. Values: Million gallons table No selection. Year column 1, row 1
+[down] 2025
+[down] 2026
+[down] 2026 column 1, row 3
+[next] Water pumped55
+[moveUp] 202540
+[moveUp] Water pumped
+[moveUp] Water pumped column 2, row 1
+[next] Year2025
+[down] 2026
+[down] 2026 column 1, row 3
+[prev] Water pumped40
+[prev] Year2025
+[prev] Water pumped column 2, row 1
+[moveUp] Water pumped column 2, row 1
+[out] Out of Chart shown as a table: Water use by year. Values: Million gallons table
+--- table 2 ---
+[t] Last table Chart shown as a table: Water use by year. Values: Million gallons table
+(no further table found)
+=== end ===

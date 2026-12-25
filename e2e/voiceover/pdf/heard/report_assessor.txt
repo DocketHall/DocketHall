@@ -1,0 +1,117 @@
+##### Preview
+=== full read-through ===
+[open] Preview report underscore assessor.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 City of Oakridge Permit Log for All Dates
+[prev] heading level 1 City of Oakridge Permit Log for All Dates
+--- from the top ---
+[next] Filter: issued date (start to present) · Status: all · Total Permits: 3 · Total Project Value: $12,000.00
+[next] table No selection.
+[in] In table No selection. Permit Number column 1, row 1
+[next] File Date column 2, row 1
+[next] Status column 3, row 1
+[next] Closed Date column 4, row 1
+[next] Permit Type column 5, row 1
+[next] Permit Date column 6, row 1
+[next] Owner Name column 7, row 1
+[next] Owner Address column 8, row 1
+[next] Project Value column 9, row 1
+[next] Current Use Proposed Changes column 10, row 1
+[next] Assessment Final Date column 11, row 1
+[next] Permit NumberPRM-2026-0004
+[next] File Date12 slash 25 slash 2026
+[next] Statusissued
+[next] Closed DateNot closed
+[next] Permit TypeType C9B8144E
+[next] Permit Date12 slash 25 slash 2026
+[next] Owner NameNot recorded
+[next] Owner Address63200 Pay St
+[next] Project Value$12,000.00
+[next] Current Use Proposed ChangesNot given
+[next] Assessment Final DateNo date recorded
+[next] Permit NumberPRM-2026-0002
+[next] File Date12 slash 25 slash 2026
+[next] Statusissued
+[next] Closed DateNot closed
+[next] Permit TypeType 1BB21FAD
+[next] Permit DateNot issued
+[next] Owner NameNot recorded
+[next] Owner Address81011 Pay St
+[next] Project Value$0.00
+[next] Current Use Proposed ChangesNot given
+[next] Assessment Final DateNo date recorded
+[next] Permit NumberPRM-2026-0001
+[next] File Date12 slash 25 slash 2026
+[next] Statusissued
+[next] Closed DateNot closed
+[next] Permit TypeType A2AE55C8
+[next] Permit DateNot issued
+[next] Owner NameNot recorded
+[next] Owner Address85487 Pay St
+[next] Project Value$0.00
+[next] Current Use Proposed ChangesA new porch. Built of cedar.
+[next] Assessment Final DateNo date recorded
+[next] Permit NumberTotal
+[next] File Dateempty cell
+[next] Statusempty cell
+[next] Closed Dateempty cell
+[next] Permit Typeempty cell
+[next] Permit Dateempty cell
+[next] Owner Nameempty cell
+[next] Owner Addressempty cell
+[next] Project Value$12,000.00
+[next] Current Use Proposed Changesempty cell
+[next] Assessment Final Dateempty cell
+[next] empty cell column 11, row 5
+[out] Out of table
+[next] table No selection.
+=== title: window chooser ===
+[open] Preview report underscore assessor.pdf – 1 page window document group has keyboard focus
+[windows] report underscore assessor.pdf – 1 page window 1 window
+=== rotor lists ===
+[open] Preview report underscore assessor.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 City of Oakridge Permit Log for All Dates
+[rotor] Heading menu
+[adown] 1: City of Oakridge Permit Log for All Dates
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 City of Oakridge Permit Log for All Dates
+=== table moves ===
+[open] Preview report underscore assessor.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] table
+[in] In table No selection. Permit Number column 1, row 1
+[down] PRM-2026-0004
+[down] PRM-2026-0002
+[down] PRM-2026-0001
+[down] Total
+[down] Total column 1, row 5
+[next] File Dateempty cell
+[moveUp] PRM-2026-000112 slash 25 slash 2026
+[moveUp] PRM-2026-000212 slash 25 slash 2026
+[moveUp] PRM-2026-000412 slash 25 slash 2026
+[moveUp] File Date
+[moveUp] File Date column 2, row 1
+[next] Status column 3, row 1
+[down] PRM-2026-0004issued
+[down] PRM-2026-0002issued
+[down] PRM-2026-0001issued
+[down] Totalempty cell
+[down] empty cell column 3, row 5
+[prev] File Dateempty cell
+[prev] Permit NumberTotal
+[prev] Assessment Final DateNo date recorded
+[moveUp] PRM-2026-0002No date recorded
+[moveUp] PRM-2026-0004No date recorded
+[moveUp] Assessment Final Date
+[moveUp] Assessment Final Date column 11, row 1
+[out] Out of table
+--- table 2 ---
+[t] Last table table
+(no further table found)
+=== end ===

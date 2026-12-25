@@ -1,0 +1,33 @@
+##### Preview
+=== full read-through ===
+[h] Preview ordinance.pdf – 1 page window document group has keyboard focus / heading level 1 ORDINANCE NO. 2027-02 Snow removal contract
+[prev] CITY OF OAKRIDGE
+--- from the top ---
+[next] heading level 1 ORDINANCE NO. 2027-02 Snow removal contract
+[next] Meeting Date: 2027-03-01
+[next] WHEREAS the city plows its streets;
+[next] NOW, THEREFORE, the contract is approved.
+[next] Mayor
+[next] Attest: City Clerk
+=== title: window chooser ===
+[open] Preview ordinance.pdf – 1 page window document group has keyboard focus
+[windows] ordinance.pdf – 1 page window 1 window
+=== rotor lists ===
+[open] Preview ordinance.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 ORDINANCE NO. 2027-02 Snow removal contract
+[rotor] Heading menu
+[adown] 1: ORDINANCE NO. 2027-02 Snow removal contract
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / No items in Table menu
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 ORDINANCE NO. 2027-02 Snow removal contract
+=== table moves ===
+[open] Preview ordinance.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===

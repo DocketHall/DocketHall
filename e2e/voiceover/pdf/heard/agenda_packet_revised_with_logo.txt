@@ -1,0 +1,67 @@
+##### Preview
+=== full read-through ===
+[open] Preview agenda underscore packet underscore revised underscore with underscore logo.pdf – Page 1 of 3 window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[prev] Exampleville — City Council
+[prev] Logo of Exampleville image
+--- from the top ---
+[next] Exampleville — City Council
+[next] heading level 1 City Council Regular Meeting
+[next] Date:
+[next] 2027-03-01
+[next] Time:
+[next] 6:30 PM
+[next] Finalized:
+[next] 2027-02-20
+[next] heading level 2 Table of Contents
+[next] heading level 3 NEW BUSINESS
+[next] level 1 link 1. Variance request [ REVISED]
+[next] (page 2)
+[next] level 1 link 2. Snow removal contract [ ADDENDUM]
+[next] (page 3)
+[next] Page 2 Exampleville — City Council — New Business — AGENDA ITEM 1
+[next] heading level 2 1. Variance request [ REVISED]
+[next] Lake Street variance.
+[next] Presenter:
+[next] Planner
+[next] Recommended Motion:
+[next] Approve.
+[next] Fiscal Impact:
+[next] None
+[next] Page 3 Exampleville — City Council — New Business — AGENDA ITEM 2
+[next] heading level 2 2. Snow removal contract [ ADDENDUM]
+[next] Lake Street variance.
+[next] Presenter:
+[next] Planner
+[next] Recommended Motion:
+[next] Approve.
+[next] Fiscal Impact:
+[next] None
+=== title: window chooser ===
+[open] Preview agenda underscore packet underscore revised underscore with underscore logo.pdf – Page 1 of 3 window document group has keyboard focus
+[windows] agenda underscore packet underscore revised underscore with underscore logo.pdf – Page 1 of 3 window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview agenda underscore packet underscore revised underscore with underscore logo.pdf – Page 1 of 3 window document group has keyboard focus
+[h] heading level 1 City Council Regular Meeting
+[rotor] Heading menu / On item 1: City Council Regular Meeting
+[adown] 2: Table of Contents
+[adown] 3: NEW BUSINESS
+[adown] 2: 1. Variance request [ REVISED]
+[adown] 2: 2. Snow removal contract [ ADDENDUM]
+[aright] Link menu / On item 1. Variance request [ REVISED]
+[adown] 2. Snow removal contract [ ADDENDUM]
+[aright] Image menu
+[adown] Logo of Exampleville
+[aright] Table menu / No items in Table menu
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Content Chooser menu / No items in Content Chooser menu
+[aright] Heading menu / On item 1: City Council Regular Meeting
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu, Content Chooser menu)
+[esc] Closing Heading menu / heading level 1 City Council Regular Meeting
+=== table moves ===
+[open] Preview agenda underscore packet underscore revised underscore with underscore logo.pdf – Page 1 of 3 window document group has keyboard focus
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===

@@ -1,0 +1,65 @@
+##### Preview
+=== full read-through ===
+[open] Preview form underscore submission.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Park survey
+[prev] heading level 1 Park survey
+--- from the top ---
+[next] Submission number 1 · Status:
+[next] new
+[next] Submission Details table No selection.
+[in] In Submission Details table No selection.column 1 of 2Submitter
+[next] column 2 of 2Pat
+[next] column 1 of 2Email
+[next] column 2 of 2Not given
+[next] column 1 of 2Submitted
+[next] column 2 of 2December 25, 2026 at 9:04 AM
+[next] December 25, 2026 at 9:04 AM column 2, row 3
+[out] Out of Submission Details table
+[next] heading level 2 Submitted Responses
+[next] table No selection.
+[in] In table No selection.column 1 of 2Name
+[next] column 2 of 2Pat
+[next] column 1 of 2Story
+[next] column 2 of 2We walk there. Every day.
+[next] We walk there. Every day. column 2, row 2
+[out] Out of table
+[next] table No selection.
+=== title: window chooser ===
+[open] Preview form underscore submission.pdf – 1 page window document group has keyboard focus
+[windows] form underscore submission.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview form underscore submission.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Park survey
+[rotor] Heading menu / On item 1: Park survey
+[adown] 2: Submitted Responses
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: Park survey
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Park survey
+=== table moves ===
+[open] Preview form underscore submission.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Submission Details table
+[in] In Submission Details table No selection.column 1 of 2Submitter
+[down] Email column 1, row 2
+[down] Submitted column 1, row 3
+[next] column 2 of 2December 25, 2026 at 9:04 AM
+[moveUp] EmailNot given
+[moveUp] SubmitterPat
+[moveUp] Pat column 2, row 1
+[next] column 1 of 2Email
+[down] Submitted column 1, row 3
+[prev] column 2 of 2Not given
+[prev] column 1 of 2Email
+[prev] column 2 of 2Pat
+[moveUp] Pat column 2, row 1
+[out] Out of Submission Details table
+--- table 2 ---
+[t] Last table Submission Details table
+(no further table found)
+=== end ===

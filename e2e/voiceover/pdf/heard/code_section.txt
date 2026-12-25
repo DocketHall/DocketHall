@@ -1,0 +1,146 @@
+##### Preview
+=== full read-through ===
+[open] Preview code underscore section.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Section 9 — Signs
+[prev] E8D93BD1 Streets
+--- from the top ---
+[next] heading level 1 Section 9 — Signs
+[next] content list 1 item
+[next] 1. Signs need a permit.
+[next] content list 1 item
+[next] a. Temporary signs too. group (1 of 1)
+[next] end of content list sublevel
+[next] end of content list
+[next] heading level 2 Sec. 9.1 — Size
+[next] A sign may be this big.
+[next] Sign 4 feet wide and 2 feet high image
+=== title: window chooser ===
+[open] Preview code underscore section.pdf – 1 page window document group has keyboard focus
+[windows] code underscore section.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview code underscore section.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Section 9 — Signs
+[rotor] Heading menu / On item 1: Section 9 — Signs
+[adown] 2: Sec. 9.1 — Size
+[aright] Link menu / No items in Link menu
+[aright] Image menu / On item Sign 4 feet wide and 2 feet high
+[adown] Sign 4 feet wide and 2 feet high
+[aright] Table menu / No items in Table menu
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: Section 9 — Signs
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Section 9 — Signs
+=== table moves ===
+[open] Preview code underscore section.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===
+
+##### Safari
+=== full read-through ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing E8D93BD1 Streets
+[in] In Page 1 containing E8D93BD1 Streets 6 items E8D93BD1 Streets
+[next] heading level 1 Section 9 — Signs
+[next] content list
+[in] In content list group (1 of 1)
+[in] In group (1 of 1) 2 items 1. Signs need a permit.
+[next] content list
+[in] In content list group (1 of 1)
+[in] In text a. Temporary signs too.
+[next] a.
+[next] Temporary
+[next] signs
+[next] too.
+[next] heading level 2 Sec. 9.1 — Size
+[next] A sign may be this big.
+[next] Sign 4 feet wide and 2 feet high image
+[out] Out of Page 1 containing E8D93BD1 Streets
+[next] Page 1 containing E8D93BD1 Streets
+=== title: window chooser ===
+[open] Safari Untitled window image / web content
+[windows] code underscore section.pdf window 1 window 1 system dialog
+=== rotor lists ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing E8D93BD1 Streets
+[in] In Page 1 containing E8D93BD1 Streets 6 items E8D93BD1 Streets
+[h] heading level 1 Section 9 — Signs
+[rotor] Window Spots menu
+(rotor menus offered: Window Spots menu)
+[esc] Closing Window Spots menu / heading level 1 Section 9 — Signs
+--- Item Chooser, typed: heading ---
+[chooser] Item Chooser menu
+[type] Section 9 — Signs heading level 1 / Section 9 — Signs heading level 1 / Section 9 — Signs heading level 1 / Section 9 — Signs heading level 1 / Section 9 — Signs heading level 1 / Section 9 — Signs heading level 1 / Section 9 — Signs heading level 1
+[adown] Sec. 9.1 — Size heading level 2
+[esc] Closing Item Chooser menu / heading level 1 Section 9 — Signs
+--- Item Chooser, typed: link ---
+[chooser] Item Chooser menu
+[type] Section 9 — Signs heading level 1 / content list / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 Section 9 — Signs
+--- Item Chooser, typed: table ---
+[chooser] Item Chooser menu
+[type] E8D93BD1 Streets / Tab Group picker menu button / Tab Group picker menu button / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 Section 9 — Signs
+--- Item Chooser, typed: image ---
+[chooser] Item Chooser menu
+[type] Section 9 — Signs heading level 1 / Sign 4 feet wide and 2 feet high image / Sign 4 feet wide and 2 feet high image / Sign 4 feet wide and 2 feet high image / Sign 4 feet wide and 2 feet high image
+[adown] image
+[esc] Closing Item Chooser menu / heading level 1 Section 9 — Signs
+(next heading, next link and next picture: not pressed)
+=== table moves ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing E8D93BD1 Streets
+[in] In Page 1 containing E8D93BD1 Streets 6 items E8D93BD1 Streets
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===
+
+##### Chrome
+=== full read-through ===
+[open] Google Chrome for Testing code underscore section.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] Heading not found
+[prev] frame
+--- from the top ---
+[next] frame
+=== title: window chooser ===
+[open] Google Chrome for Testing code underscore section.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[windows] Section 9 — Signs - Google Chrome for Testing window 1 window 1 system dialog
+=== rotor lists ===
+[open] Google Chrome for Testing code underscore section.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] Heading not found
+[rotor] Form Controls menu / On item Toggle sidebar expanded button
+[aright] Landmarks menu / On item banner
+[adown] Page 1 region
+[aright] Frames menu / On item frame
+[aright] Window Spots menu
+[aright] Form Controls menu / On item Toggle sidebar expanded button
+(rotor menus offered: Form Controls menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Form Controls menu / web content
+=== end ===
+
+##### Chrome, a second try
+=== steps ===
+[open] Google Chrome for Testing code underscore section.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] Heading not found
+[l] Link not found
+[g] Sign 4 feet wide and 2 feet high image
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+[in] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] E8D93BD1 Streets Section 9 — Signs 1. Signs need a permit. a. Temporary signs too. Sec. 9.1 — Size A sign may be this big.
+[in] In text E8D93BD1 Streets Section 9 — Signs 1. / Signs need a permit. a. / Temporary signs too. / Sec. / 9.1 — Size A sign may be this big.
+[next] E8D93BD1
+[next] Streets
+[next] Section
+=== end ===

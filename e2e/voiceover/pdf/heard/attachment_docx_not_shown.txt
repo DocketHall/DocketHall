@@ -1,0 +1,33 @@
+##### Preview
+=== full read-through ===
+[open] Preview attachment underscore docx underscore not underscore shown.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.7 Water report
+[prev] heading level 1 1.7 Water report
+--- from the top ---
+[next] Source file: water.docx
+[next] Not shown here: 1 image(s) and 1 chart(s) or diagram(s). Ask the City Clerk for the original file.
+[next] Not shown: Bar chart: water use rose from 40 to 55 million gallons between 2025 and 2026
+[next] Water use is below.
+[next] [ Image not shown: Drawing of the new pump house]
+=== title: window chooser ===
+[open] Preview attachment underscore docx underscore not underscore shown.pdf – 1 page window document group has keyboard focus
+[windows] attachment underscore docx underscore not underscore shown.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview attachment underscore docx underscore not underscore shown.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 1.7 Water report
+[rotor] Heading menu
+[adown] 1: 1.7 Water report
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / No items in Table menu
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 1.7 Water report
+=== table moves ===
+[open] Preview attachment underscore docx underscore not underscore shown.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] Table not found
+(no further table found)
+=== end ===

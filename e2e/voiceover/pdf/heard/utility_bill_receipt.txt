@@ -1,0 +1,511 @@
+##### Preview
+=== full read-through ===
+[open] Preview utility underscore bill underscore receipt.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Utility Statement
+[prev] Municipal Utility Billing
+--- from the top ---
+[next] heading level 1 Utility Statement
+[next] heading level 2 Account & Billing Information
+[next] Customer:
+[next] Pat Payer
+[next] 1 Main St
+[next] Oakridge, MN 55000
+[next] table No selection.
+[in] In table No selection.column 1 of 2Account Number
+[next] column 2 of 2B-487E8FDF
+[next] column 1 of 2Reference Number
+[next] column 2 of 2UTIL-C8718C01
+[next] column 1 of 2Billing Cycle
+[next] column 2 of 21
+[next] column 1 of 2Service Address
+[next] column 2 of 21 Main St
+[next] 1 Main St column 2, row 4
+[out] Out of table
+[next] heading level 2 Account Balance Summary
+[next] table No selection.
+[in] In table No selection. Description column 1, row 1
+[next] Amount column 2, row 1
+[next] DescriptionPrevious Balance
+[next] Amount$10.00
+[next] DescriptionPayments
+[next] Amount$0.00
+[next] DescriptionAdjustments
+[next] AmountNone
+[next] None column 2, row 4
+[out] Out of table
+[next] heading level 2 Meter Reading Details
+[next] Total consumption: 0. No meter readings are listed.
+[next] heading level 2 Current Charges
+[next] table No selection.
+[in] In table No selection. Charge Description column 1, row 1
+[next] Amount column 2, row 1
+[next] Charge DescriptionUtility Statement
+[next] Amount$10.00
+[next] Charge DescriptionTotal Due
+[next] Amount$10.00
+[next] $10.00 column 2, row 3
+[out] Out of table
+[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
+[next] heading level 2 Payment Remittance Stub — Return This Portion With Payment
+[next] Customer:
+[next] Pat Payer ·
+[next] Account number :
+[next] B-487E8FDF ·
+[next] Total Due:
+[next] $10.00
+=== title: window chooser ===
+[open] Preview utility underscore bill underscore receipt.pdf – 1 page window document group has keyboard focus
+[windows] utility underscore bill underscore receipt.pdf – 1 page window 1 window 1 system dialog
+=== rotor lists ===
+[open] Preview utility underscore bill underscore receipt.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Utility Statement
+[rotor] Heading menu / On item 1: Utility Statement
+[adown] 2: Account & Billing Information
+[adown] 2: Account Balance Summary
+[adown] 2: Meter Reading Details
+[adown] 2: Current Charges
+[adown] 2: Payment Remittance Stub — Return This Portion With Payment
+[aright] Link menu / No items in Link menu
+[aright] Image menu / No items in Image menu
+[aright] Table menu / On item on page 0
+[adown] on page 0
+[aright] Text Field menu / No items in Text Field menu
+[aright] Window Spots menu
+[aright] Heading menu / On item 1: Utility Statement
+(rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
+[esc] Closing Heading menu / heading level 1 Utility Statement
+=== table moves ===
+[open] Preview utility underscore bill underscore receipt.pdf – 1 page window document group has keyboard focus
+--- table 1 ---
+[t] table
+[in] In table No selection.column 1 of 2Account Number
+[down] Reference Number column 1, row 2
+[down] Billing Cycle column 1, row 3
+[down] Service Address column 1, row 4
+[next] column 2 of 21 Main St
+[moveUp] Billing Cycle1
+[moveUp] Reference NumberUTIL-C8718C01
+[moveUp] Account NumberB-487E8FDF
+[moveUp] B-487E8FDF column 2, row 1
+[next] column 1 of 2Reference Number
+[down] Billing Cycle column 1, row 3
+[down] Service Address column 1, row 4
+[prev] column 2 of 21
+[prev] column 1 of 2Billing Cycle
+[prev] column 2 of 2UTIL-C8718C01
+[moveUp] Account NumberB-487E8FDF
+[moveUp] B-487E8FDF column 2, row 1
+[out] Out of table
+--- table 2 ---
+[t] table No selection.
+[in] In table No selection. Description column 1, row 1
+[down] Previous Balance
+[down] Payments
+[down] Adjustments
+[down] Adjustments column 1, row 4
+[next] AmountNone
+[moveUp] Payments$0.00
+[moveUp] Previous Balance$10.00
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] DescriptionPrevious Balance
+[down] Payments
+[down] Adjustments
+[down] Adjustments column 1, row 4
+[prev] Amount$0.00
+[prev] DescriptionPayments
+[prev] Amount$10.00
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[out] Out of table
+--- table 3 ---
+[t] table No selection.
+[in] In table No selection. Charge Description column 1, row 1
+[down] Utility Statement
+[down] Total Due
+[down] Total Due column 1, row 3
+[next] Amount$10.00
+[moveUp] Utility Statement$10.00
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] Charge DescriptionUtility Statement
+[down] Total Due
+[down] Total Due column 1, row 3
+[prev] Amount$10.00
+[prev] Charge DescriptionUtility Statement
+[prev] Amount column 2, row 1
+[moveUp] Amount column 2, row 1
+[out] Out of table
+--- table 4 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Safari
+=== full read-through ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing Municipal Utility Billing
+[in] In Page 1 containing Municipal Utility Billing 22 items Municipal Utility Billing
+[next] heading level 1 Utility Statement
+[next] heading level 2 Account & Billing Information
+[next] Customer:
+[next] Pat Payer
+[next] 1 Main St
+[next] Oakridge, MN 55000
+[next] table No selection.
+[in] In table No selection.column 1 of 2Account Number
+[next] column 2 of 2B-487E8FDF
+[next] column 1 of 2Reference Number
+[next] column 2 of 2UTIL-C8718C01
+[next] column 1 of 2Billing Cycle
+[next] column 2 of 21
+[next] column 1 of 2Service Address
+[next] column 2 of 21 Main St
+[next] 1 Main St column 2, row 4
+[out] Out of table
+[next] heading level 2 Account Balance Summary
+[next] table No selection.
+[in] In table No selection. Description column 1, row 1
+[next] Amount column 2, row 1
+[next] DescriptionPrevious Balance
+[next] Amount$10.00
+[next] DescriptionPayments
+[next] Amount$0.00
+[next] DescriptionAdjustments
+[next] AmountNone
+[next] None column 2, row 4
+[out] Out of table
+[next] heading level 2 Meter Reading Details
+[next] Total consumption: 0. No meter readings are listed.
+[next] heading level 2 Current Charges
+[next] table No selection.
+[in] In table No selection. Charge Description column 1, row 1
+[next] Amount column 2, row 1
+[next] Charge DescriptionUtility Statement
+[next] Amount$10.00
+[next] Charge DescriptionTotal Due
+[next] Amount$10.00
+[next] $10.00 column 2, row 3
+[out] Out of table
+[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
+[next] heading level 2 Payment Remittance Stub — Return This Portion With Payment
+[next] Customer:
+[next] Pat Payer ·
+[next] Account number :
+[next] B-487E8FDF ·
+[next] Total Due:
+[next] $10.00
+[out] Out of Page 1 containing Municipal Utility Billing
+[next] Page 1 containing Municipal Utility Billing
+=== title: window chooser ===
+[open] Safari Untitled window image
+[windows] utility underscore bill underscore receipt.pdf window 1 window 1 system dialog / web content
+=== rotor lists ===
+[open] Safari Untitled window image / web content
+[next] toolbar
+[next] Page 1 containing Municipal Utility Billing
+[in] In Page 1 containing Municipal Utility Billing 22 items Municipal Utility Billing
+[h] heading level 1 Utility Statement
+[rotor] Window Spots menu
+(rotor menus offered: Window Spots menu)
+[esc] Closing Window Spots menu / heading level 1 Utility Statement
+--- Item Chooser, typed: heading ---
+[chooser] Item Chooser menu
+[type] Utility Statement heading level 1 / Utility Statement heading level 1 / Utility Statement heading level 1 / Utility Statement heading level 1 / Utility Statement heading level 1 / Utility Statement heading level 1 / Utility Statement heading level 1
+[adown] Account & Billing Information heading level 2
+[adown] Account Balance Summary heading level 2
+[adown] Meter Reading Details heading level 2
+[adown] Current Charges heading level 2
+[adown] Payment Remittance Stub — Return This Portion With Payment heading level 2
+[esc] Closing Item Chooser menu / heading level 1 Utility Statement
+--- Item Chooser, typed: link ---
+[chooser] Item Chooser menu
+[type] Municipal Utility Billing / Municipal Utility Billing / Municipal Utility Billing / Loading more items… / No items in Item Chooser menu
+[adown] No items in Item Chooser menu
+[esc] Closing Item Chooser menu / heading level 1 Utility Statement
+--- Item Chooser, typed: table ---
+[chooser] Item Chooser menu
+[type] Municipal Utility Billing / Utility Statement heading level 1 / table / table / table
+[adown] table
+[esc] Closing Item Chooser menu / heading level 1 Utility Statement
+--- Item Chooser, typed: image ---
+[chooser] Item Chooser menu
+[type] Municipal Utility Billing / image / image / image / image
+[adown] image
+[esc] Closing Item Chooser menu / heading level 1 Utility Statement
+(next heading, next link and next picture: not pressed)
+=== table moves ===
+[open] Safari Untitled window image
+[next] toolbar / web content
+[next] Page 1 containing Municipal Utility Billing
+[in] In Page 1 containing Municipal Utility Billing 22 items Municipal Utility Billing
+--- table 1 ---
+[t] table
+[in] In table No selection.column 1 of 2Account Number
+[down] Reference Number column 1, row 2
+[down] Billing Cycle column 1, row 3
+[down] Service Address column 1, row 4
+[next] column 2 of 21 Main St
+[moveUp] Billing Cycle1
+[moveUp] Reference NumberUTIL-C8718C01
+[moveUp] Account NumberB-487E8FDF
+[moveUp] B-487E8FDF column 2, row 1
+[next] column 1 of 2Reference Number
+[down] Billing Cycle column 1, row 3
+[down] Service Address column 1, row 4
+[prev] column 2 of 21
+[prev] column 1 of 2Billing Cycle
+[prev] column 2 of 2UTIL-C8718C01
+[moveUp] Account NumberB-487E8FDF
+[moveUp] B-487E8FDF column 2, row 1
+[out] Out of table
+--- table 2 ---
+[t] table
+[in] In table No selection. Description column 1, row 1
+[down] Previous Balance
+[down] Payments
+[down] Adjustments
+[down] Adjustments column 1, row 4
+[next] AmountNone
+[moveUp] Payments$0.00
+[moveUp] Previous Balance$10.00
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] DescriptionPrevious Balance
+[down] Payments
+[down] Adjustments
+[down] Adjustments column 1, row 4
+[prev] Amount$0.00
+[prev] DescriptionPayments
+[prev] Amount$10.00
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[out] Out of table
+--- table 3 ---
+[t] table
+[in] In table No selection. Charge Description column 1, row 1
+[down] Utility Statement
+[down] Total Due
+[down] Total Due column 1, row 3
+[next] Amount$10.00
+[moveUp] Utility Statement$10.00
+[moveUp] Amount
+[moveUp] Amount column 2, row 1
+[next] Charge DescriptionUtility Statement
+[down] Total Due
+[down] Total Due column 1, row 3
+[prev] Amount$10.00
+[prev] Charge DescriptionUtility Statement
+[prev] Amount column 2, row 1
+[moveUp] Amount column 2, row 1
+[out] Out of table
+--- table 4 ---
+[t] Last table table
+(no further table found)
+=== end ===
+
+##### Chrome
+=== full read-through ===
+[wait] Google Chrome for Testing utility underscore bill underscore receipt.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 2 Municipal Utility Billing
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+--- from the top ---
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 2 Municipal Utility Billing
+[next] heading level 3 Utility Statement
+[next] heading level 2 Account & Billing Information
+[next] heading level 4 Customer:
+[next] Pat Payer 1 Main St Oakridge, MN 55000
+[next] table 2 columns, 4 rows
+[next] Account Number column 1 of 2
+[next] B-487E8FDF column 2 of 2
+[next] row 2 of 4 Reference Number column 1 of 2
+[next] UTIL-C8718C01 column 2 of 2
+[next] row 3 of 4 Billing Cycle column 1 of 2
+[next] 1 column 2 of 2
+[next] row 4 of 4 Service Address column 1 of 2
+[next] 1 Main St column 2 of 2
+[next] end of table
+[next] heading level 2 Account Balance Summary
+[next] table 2 columns, 4 rows
+[next] Description column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 4 Previous Balance column 1 of 2
+[next] $10.00 column 2 of 2
+[next] row 3 of 4 Payments column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 4 of 4 Adjustments column 1 of 2
+[next] None column 2 of 2
+[next] end of table
+[next] heading level 2 Meter Reading Details
+[next] Total consumption: 0. No meter readings are listed.
+[next] heading level 2 Current Charges
+[next] table 2 columns, 3 rows
+[next] Charge Description column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 3 Utility Statement column 1 of 2
+[next] $10.00 column 2 of 2
+[next] row 3 of 3 Total Due column 1 of 2
+[next] $10.00 column 2 of 2
+[next] end of table
+[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or
+[next] link access@oakridge.example.gov
+[next] .
+[next] heading level 3 Payment Remittance Stub — Return This Portion With Payment
+[next] Customer: Pat Payer · Account number : B-487E8FDF · Total Due: $10.00
+[next] Page 1 of 1
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== title: window chooser ===
+[open] Finder desktop Calendar widget
+[windows] desktop Calendar widget 1 system dialog
+[esc] Google Chrome for Testing utility underscore bill underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
+=== rotor lists ===
+[wait] Google Chrome for Testing utility underscore bill underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
+[h] heading level 2 Municipal Utility Billing
+[rotor] Links menu / On item access@oakridge.example.gov
+[adown] access@oakridge.example.gov
+[aright] Headings menu / On item 3: Utility Statement
+[adown] 2: Account & Billing Information
+[adown] 4: Customer:
+[adown] 2: Account Balance Summary
+[adown] 2: Meter Reading Details
+[adown] 2: Current Charges
+[adown] 3: Payment Remittance Stub — Return This Portion With Payment
+[aright] Form Controls menu / No items in Form Controls menu
+[aright] Tables menu / On item 2 columns, 4 rows
+[adown] 2 columns, 4 rows
+[adown] 2 columns, 3 rows
+[aright] Landmarks menu
+[adown] banner
+[adown] Page 1 region
+[aright] Frames menu
+[aright] Window Spots menu
+[aright] Links menu / On item access@oakridge.example.gov
+(rotor menus offered: Links menu, Headings menu, Form Controls menu, Tables menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Links menu / heading level 2 Municipal Utility Billing
+=== end ===
+
+##### Chrome, table moves
+=== table moves ===
+[open] Google Chrome for Testing utility underscore bill underscore receipt.pdf - Google Chrome for Testing window web content has keyboard focus
+[h] heading level 2 Municipal Utility Billing
+[prev] Page 1 region
+[prev] end of banner
+[prev] Finished loading PDF empty status
+[prev] banner
+[prev] PDF document containing 1 page group
+[next] banner
+[next] Finished loading PDF empty status
+[next] end of banner
+[next] Page 1 region
+[next] heading level 2 Municipal Utility Billing
+[next] heading level 3 Utility Statement
+[next] heading level 2 Account & Billing Information
+[next] heading level 4 Customer:
+[next] Pat Payer 1 Main St Oakridge, MN 55000
+[next] table 2 columns, 4 rows
+--- table 1 ---
+[in] In table column 1 of 2Account Number row 1 of 4 column 1 of 2
+[down] row 2 of 4 Reference Number
+[down] row 3 of 4 Billing Cycle
+[down] row 4 of 4 Service Address
+[down] row 1 of 4 B-487E8FDF
+[down] row 2 of 4 UTIL-C8718C01
+[down] row 3 of 4 1
+[down] row 4 of 4 1 Main St
+[down] end of table
+[prev] row 4 of 4 1 Main St column 2 of 2
+[prev] Service Address column 1 of 2
+[prev] row 3 of 4 1 column 2 of 2
+[moveUp] row 2 of 4 UTIL-C8718C01
+[moveUp] row 1 of 4 B-487E8FDF
+[moveUp] row 4 of 4 Service Address
+[moveUp] row 3 of 4 Billing Cycle
+[moveUp] row 2 of 4 Reference Number
+[moveUp] row 1 of 4 Account Number
+[moveUp] table 2 columns, 4 rows
+[next] Account Number column 1 of 2
+[next] B-487E8FDF column 2 of 2
+[next] row 2 of 4 Reference Number column 1 of 2
+[next] UTIL-C8718C01 column 2 of 2
+[next] row 3 of 4 Billing Cycle column 1 of 2
+[next] 1 column 2 of 2
+[next] row 4 of 4 Service Address column 1 of 2
+[next] 1 Main St column 2 of 2
+[next] end of table
+[next] heading level 2 Account Balance Summary
+[next] table 2 columns, 4 rows
+--- table 2 ---
+[in] In table column 1 of 2Description row 1 of 4 column 1 of 2
+[down] row 2 of 4 Previous Balance
+[down] row 3 of 4 Payments
+[down] row 4 of 4 Adjustments
+[down] row 1 of 4 Amount
+[down] row 2 of 4 $10.00
+[down] row 3 of 4 $0.00
+[down] row 4 of 4 None
+[down] end of table
+[prev] row 4 of 4 None column 2 of 2
+[prev] Adjustments column 1 of 2
+[prev] row 3 of 4 $0.00 column 2 of 2
+[moveUp] row 2 of 4 $10.00
+[moveUp] row 1 of 4 Amount
+[moveUp] row 4 of 4 Adjustments
+[moveUp] row 3 of 4 Payments
+[moveUp] row 2 of 4 Previous Balance
+[moveUp] row 1 of 4 Description
+[moveUp] table 2 columns, 4 rows
+[next] Description column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 4 Previous Balance column 1 of 2
+[next] $10.00 column 2 of 2
+[next] row 3 of 4 Payments column 1 of 2
+[next] $0.00 column 2 of 2
+[next] row 4 of 4 Adjustments column 1 of 2
+[next] None column 2 of 2
+[next] end of table
+[next] heading level 2 Meter Reading Details
+[next] Total consumption: 0. No meter readings are listed.
+[next] heading level 2 Current Charges
+[next] table 2 columns, 3 rows
+--- table 3 ---
+[in] In table column 1 of 2Charge Description row 1 of 3 column 1 of 2
+[down] row 2 of 3 Utility Statement
+[down] row 3 of 3 Total Due
+[down] row 1 of 3 Amount
+[down] row 2 of 3 $10.00
+[down] row 3 of 3 $10.00
+[down] end of table
+[prev] row 3 of 3 $10.00 column 2 of 2
+[prev] Total Due column 1 of 2
+[prev] row 2 of 3 $10.00 column 2 of 2
+[moveUp] row 1 of 3 Amount
+[moveUp] row 3 of 3 Total Due
+[moveUp] row 2 of 3 Utility Statement
+[moveUp] row 1 of 3 Charge Description
+[moveUp] table 2 columns, 3 rows
+[next] Charge Description column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 3 Utility Statement column 1 of 2
+[next] $10.00 column 2 of 2
+[next] row 3 of 3 Total Due column 1 of 2
+[next] $10.00 column 2 of 2
+[next] end of table
+[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or
+[next] link access@oakridge.example.gov
+[next] .
+[next] heading level 3 Payment Remittance Stub — Return This Portion With Payment
+[next] Customer: Pat Payer · Account number : B-487E8FDF · Total Due: $10.00
+[next] Page 1 of 1
+[next] end of Page 1 region
+[next] end of PDF document containing 1 page group
+=== end ===

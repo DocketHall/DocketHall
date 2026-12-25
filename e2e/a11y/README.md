@@ -36,17 +36,9 @@ A criterion passes only when every page is clean and every fault planted for it 
 
 ## PDFs
 
-`pdf_criteria.json` says how each criterion is tested for the PDFs DocketHall makes, or why it does not apply, and which
-samples are of which kind. A criterion passes for a kind only when every way it `needs` was used. Only the scripts run
-here, so one that also needs a reader, VoiceOver or a person is "Not tested". Publish before a release:
-
-```bash
-mkdir -p artifacts
-./scripts/test-docker.sh tests/features/documents/test_every_kind_of_generated_pdf.py -n 0 --basetemp=artifacts/pdftmp
-python3 scripts/generate_a11y_evidence.py --pdf-samples artifacts/pdftmp/test_every_form_of_every_pdf_i0 --publish
-```
-
-The last command needs the API's requirements installed. A new kind of PDF needs a line in `pdf_criteria.json`.
+`pdf_criteria.json` says how each criterion is tested for the PDFs DocketHall makes, or why it does not apply. They are
+tested by scripts, by an AI judge that reads their pages and tags, and by the same judge reading what VoiceOver said.
+[`PDF_TESTING.md`](PDF_TESTING.md) has every step and command.
 
 ## VoiceOver
 
