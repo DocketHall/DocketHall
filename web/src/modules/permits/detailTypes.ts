@@ -83,7 +83,7 @@ export interface PermitType {
   custom_fields: CustomField[];
   /** Left out of the catalog that applicants and the public get. */
   workflow_template?: TemplateStep[];
-  pricing_mode: 'fixed_instant' | 'base_plus_review' | 'quote_required';
+  pricing_mode: 'fixed_instant' | 'base_plus_review' | 'quote_required' | 'valuation';
   base_fee_cents: number | null;
   state_surcharge_cents: number;
   auto_issue_on_payment: boolean;

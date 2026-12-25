@@ -35,8 +35,8 @@ export default function CategoryBadges({ permitType, uses }: { permitType: Permi
       )}
       {permitType.pricing_mode && permitType.pricing_mode !== 'quote_required' && (
         <span className="badge ok gap-left">
-          {permitType.pricing_mode === 'fixed_instant' ? 'Fixed Instant' : 'Base + Review'}
-          {permitType.base_fee_cents != null ? ` (${formatMoney((permitType.base_fee_cents / 100))})` : ''}
+          {{ fixed_instant: 'Fixed Instant', base_plus_review: 'Base + Review', valuation: 'By Project Value' }[permitType.pricing_mode]}
+          {permitType.pricing_mode !== 'valuation' && permitType.base_fee_cents != null ? ` (${formatMoney((permitType.base_fee_cents / 100))})` : ''}
         </span>
       )}
       {permitType.requires_as_built && (

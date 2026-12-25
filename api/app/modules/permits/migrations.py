@@ -82,4 +82,14 @@ MIGRATIONS = (
         ALTER TABLE contractor_licenses ADD COLUMN license_checked BOOLEAN NOT NULL DEFAULT TRUE;
         """,
     ),
+    Migration(
+        "0007",
+        "priced_by_project_value",
+        # "valuation": the fee is worked out from the project's value and the city's bracket table on applying.
+        """
+        ALTER TABLE permit_types DROP CONSTRAINT permit_types_pricing_mode_allowed;
+        ALTER TABLE permit_types ADD CONSTRAINT permit_types_pricing_mode_allowed
+            CHECK (pricing_mode IN ('fixed_instant', 'base_plus_review', 'quote_required', 'valuation'));
+        """,
+    ),
 )

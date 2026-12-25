@@ -36,6 +36,7 @@ from .sold_permits import refuse_if_sold_by_module
 from .loading import get_permit_or_404, link_counter_applications
 from .notices import applicant_notice_allowed, build_payment_context, resolve_applicant_email, escrow_notice
 from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
+from .value_fees import VALUATION_MODE, charge_by_value
 from .contractors import check_contractor_compliance, resolve_contractor_link
 from .workflow import seed_permit_workflow_steps
 from .custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
@@ -83,6 +84,8 @@ def validate_submission_fields(t_row: Row, payload: dict) -> dict:
     """Validate required fields and custom_data for submitting a permit."""
     _require_terms_and_name(bool(payload.get("accepted_terms")), str(payload.get("applicant_name") or ""))
     req_fields = list(t_row["required_fields"]) if isinstance(t_row["required_fields"], list) else ["property_address"]
+    if t_row["pricing_mode"] == VALUATION_MODE and "estimated_value" not in req_fields:
+        req_fields.append("estimated_value")  # the fee is worked out from it
     for fld in req_fields:
         val = str(payload.get(fld, "") or "").strip()
         if not val:
@@ -104,9 +107,17 @@ def _charge_submission_fees(conn: Conn, permit_id: int, t_row: Row, u_row: Row, 
     base_fee_cents = t_row["base_fee_cents"] if use_fee_cents is None else use_fee_cents
     surcharge_cents = int(t_row["state_surcharge_cents"] or 0)
     has_base_fee = (use_fee_cents is not None or pricing_mode in ("fixed_instant", "base_plus_review")) and (base_fee_cents or 0) > 0
-    if has_base_fee:
-        remove_quoted_fee_entry(conn, permit_id)
-        queries.insert_unpaid_fee(conn, permit_id, "base_permit", f"{t_row['name']} Base Fee", int(base_fee_cents), username)
+    # A use with its own amount, charged now or listed, is not priced by value.
+    by_value = (
+        pricing_mode == VALUATION_MODE
+        and use_fee_cents is None
+        and not quoted_fee_for_submission(u_row["fee_amount"])
+        and charge_by_value(conn, permit_id, username)
+    )
+    if has_base_fee or by_value:
+        if has_base_fee:
+            remove_quoted_fee_entry(conn, permit_id)
+            queries.insert_unpaid_fee(conn, permit_id, "base_permit", f"{t_row['name']} Base Fee", int(base_fee_cents), username)
         if surcharge_cents > 0:
             queries.insert_unpaid_fee(conn, permit_id, "state_surcharge", "State Building Permit Surcharge", surcharge_cents, username)
         sync_permit_fee_totals(conn, permit_id)

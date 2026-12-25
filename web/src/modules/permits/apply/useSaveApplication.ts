@@ -18,7 +18,7 @@
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { saveKnownContact } from '../../../core/contactPrefill.js';
 import { errorFields } from '../../../core/FormError.jsx';
-import { missingDocuments } from './missingDocuments.js';
+import { formMissingDocuments } from './missingDocuments.js';
 import { saveApplication } from './saveApplication.js';
 import { unfinished } from './useAnswerCheck.js';
 import type { PermitUse, ShowToast } from '../detailTypes.js';
@@ -37,7 +37,7 @@ export function useSaveApplication({ form, selectedUse, forSomeoneElse, showToas
 }) {
   return async (asDraft: boolean) => {
     const {
-      draftDocs, queuedDocs, performedBy, contractorCheck, submittedPermit, submitting,
+      submittedPermit, submitting,
       applicantName, applicantEmail, applicantPhone, setErr, setSubmitting, setChecking,
     } = form;
     if (submitting) return;
@@ -46,12 +46,7 @@ export function useSaveApplication({ form, selectedUse, forSomeoneElse, showToas
       setErr(unchosen);
       return;
     }
-    const missing = missingDocuments(
-      selectedUse,
-      [...draftDocs.map((d) => d.category), ...queuedDocs.map((q) => q.category)],
-      performedBy === 'contractor' && contractorCheck?.contractor?.coi_on_file,
-      [...draftDocs, ...queuedDocs].map((d) => d.item),
-    );
+    const missing = formMissingDocuments(form, selectedUse);
     if (!asDraft && !submittedPermit && missing.length > 0 && !(await confirmWithout(missing))) return;
     setErr(null);
     setSubmitting(true);

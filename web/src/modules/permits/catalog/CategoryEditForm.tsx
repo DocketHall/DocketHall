@@ -56,6 +56,7 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
             <option value="quote_required">Quote Required ($0 at submission)</option>
             <option value="fixed_instant">Fixed Instant (seeded upfront)</option>
             <option value="base_plus_review">Base + Review (base upfront, extras later)</option>
+            <option value="valuation">By Project Value (valuation brackets)</option>
           </select>
         </div>
         <div className="field field-short">

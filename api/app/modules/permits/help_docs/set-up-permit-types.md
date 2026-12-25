@@ -22,14 +22,14 @@ Have your fee schedule, the documents you require and your review order ready. U
 
 1. Open [**Permit Preferences**](/app/preferences-permits) and stay on **Permit Catalog & Fees**.
 2. To add a category, fill in **New Permit Category**, choose **Form Style** and **Auto-Expiration on Issue**, and select **+ Add Category**.
-3. On the category, select **Edit Category & Form**. Choose **Pricing Mode**: **Quote Required**, **Fixed Instant** or **Base + Review**. Enter **Base Fee ($)** and **State Surcharge ($)** if they apply.
+3. On the category, select **Edit Category & Form**. Choose **Pricing Mode**: **Quote Required**, **Fixed Instant**, **Base + Review** or **By Project Value**. Enter **Base Fee ($)** and **State Surcharge ($)** if they apply. **By Project Value** takes no base fee.
 4. In the same form, check what you need under **Required Standard Fields**. Turn on **Require approved As-Built drawing before closing** if a drawing is needed, and pick the **Approver Role**. Select **Save Category Settings**.
 5. Under **Custom Form Questions**, add your own questions with **+ Add Question**. These save as soon as you add them.
 6. Under **Review Workflow Template**, add the review steps in order with **+ Add Step**. These also save at once. Removing a step asks first; permits already submitted keep theirs.
 7. Select **Expand** on the category. Add each kind of work with **Add Item**: its name, fee, GL code, and whether it needs **COI**, **Plans** or **Survey**.
 8. To ask for other documents, select **Edit** on an item. Under **Other documents**, select **Add Document**, enter its name and a note for applicants, and clear **Required** if not every project needs it. Then save the item. Applicants and staff see which documents have been added. If you rename a document, files added under the old name no longer count toward it.
 9. To take money at submission or hold a deposit, select **Edit** on an item and fill in **Charged on submission ($)** or **Refundable escrow ($)**.
-10. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets** and select **Save Valuation Brackets**.
+10. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets** and select **Save Valuation Brackets**. Then set **Pricing Mode** to **By Project Value** on each category charged that way. Text such as "Valuation-based" in an item's fee does not do this by itself.
 11. Open **Portal Instructions & Links** for the applicant instructions, fee schedule link and payment instructions. Select **Save Portal Settings**.
 12. Open **Email Notifications** to choose who is told about new applications, changes, documents and activity.
 
@@ -37,6 +37,7 @@ Have your fee schedule, the documents you require and your review order ready. U
 
 - Active categories and items appear to applicants.
 - New submissions get the review steps and any upfront fee you set up.
+- With **By Project Value**, the applicant must give a project value. They are billed the bracket fee for it, the state surcharge and, when the item needs **Plans**, a 65% plan review fee. An item with its own plain amount, or **Charged on submission ($)**, is billed that instead. Correcting the value before approval works the fee out again, unless staff have adjusted or waived it.
 - With **Fixed Instant** and **Auto-issue on payment**, a paid application can be issued with no one touching it. It is held for staff when something else blocks issuance, such as an unfinished review step you set up or a required document that is missing. The payment is recorded, the applicant is emailed about missing documents, and staff issue the permit once they arrive.
 
 ## How to undo it

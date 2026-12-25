@@ -29,6 +29,7 @@ from .sold_permits import refuse_if_sold_by_module
 from .loading import get_permit_or_404
 from .notices import build_payment_context, notify_permit_staff, resolve_applicant_email
 from .fees import permit_payment_received
+from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link
 from .workflow import reopen_on_applicant_resubmission
 from .edits import changed_fields, check_changed_details, describe_form_changes, field_names
@@ -215,6 +216,8 @@ def update_draft_permit(
                 raise HTTPException(status_code=409, detail="The prerequisite permit cannot be changed after submission. Contact the city to correct it.")
             change_draft_prerequisite(conn, permit_id, body.prerequisite_permit_id, user, is_mgr)
         if correcting:
+            if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
+                recharge_after_value_change(conn, permit_id, user["username"])
             record_application_corrections(conn, cur, get_permit_or_404(conn, permit_id), user["username"])
         if is_mgr:
             after = get_permit_or_404(conn, permit_id)
@@ -240,7 +243,7 @@ def resubmit_corrected_permit(
         if cur["status"] != "needs_info":
             raise HTTPException(status_code=400, detail="The city has not asked for changes to this application")
         t_row = conn.execute(
-            "SELECT id, name, kind, required_fields, custom_fields FROM permit_types WHERE id = %s",
+            "SELECT id, name, kind, required_fields, custom_fields, pricing_mode FROM permit_types WHERE id = %s",
             (cur.get("permit_type_id"),),
         ).fetchone()
         if t_row:

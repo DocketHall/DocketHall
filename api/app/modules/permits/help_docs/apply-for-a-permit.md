@@ -30,7 +30,7 @@ Have these ready:
 3. Sign in, or create an account.
 4. Check the permit type and use. If you are not sure, describe your project and select **Find Right Permit**.
 5. Fill in your details and the property address. Fields marked "required" must be filled in. The city needs an email or a phone number to reply to you; the email of your account is enough.
-6. Describe the work.
+6. Describe the work. The estimated cost is one amount, such as $15,000, not words. Some permits are priced from it, so they require it.
 7. If the city lists documents for this kind of work, each one shows **Required** or **Optional**. Select **Add File** beside it, and it changes from **Not added** to **✓ Added**. For anything not listed, choose the **Document category**, then add the files with **Select Files**.
 8. Read the certification and check the box.
 9. Select **Check Your Answers**. This page lists every answer and file. Nothing has been sent yet.
@@ -54,7 +54,7 @@ A draft can be deleted under [**My Permits**](/app/my-permits). After you submit
 
 - Something is refused when you submit: you are taken back to the field to correct, with the reason. Then check your answers again.
 - A file will not upload: your application is kept as a draft. Remove the file or try another copy, then submit again.
-- "This application is missing": you can select **Submit Without Documents** and add them later, but the city cannot finish its review without them.
+- "This application is missing": you can select **Submit Without Documents** and add them later, but the city cannot approve or issue the permit without them. **Documents missing** shows on the documents step until they are added.
 - You cannot find your permit type: contact city hall before applying under a different one.
 
 ## Related
