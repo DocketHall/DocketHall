@@ -5,6 +5,9 @@ Usage:
     python scripts/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts
 
 With --publish it also saves the results that DocketHall and docs/ACCESSIBILITY_STATEMENT.md show.
+
+With --pdf-samples it reports on the PDFs that DocketHall makes instead, and leaves the web results alone.
+See scripts/pdf_a11y_results.py.
 """
 from __future__ import annotations
 
@@ -221,10 +224,16 @@ def main() -> int:
     parser.add_argument("--voiceover", default=str(VOICEOVER), help="The saved results of the VoiceOver tests")
     parser.add_argument("--out", default="artifacts", help="Output directory")
     parser.add_argument("--publish", action="store_true", help="Also save the results that DocketHall and its accessibility statement show")
+    parser.add_argument("--pdf-samples", help="Report on the sample PDFs in this directory, not on the web tests")
     args = parser.parse_args()
 
     sha = _git_sha()
     now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    if args.pdf_samples:
+        import pdf_a11y_results  # needs the API's requirements, which the web report does not
+
+        pdf_a11y_results.run(pathlib.Path(args.pdf_samples), pathlib.Path(args.out), sha, now_iso, args.publish)
+        return 0
     voiceover = load_voiceover(pathlib.Path(args.voiceover))
     evidence = {**_load_json_dir(pathlib.Path(args.input)), **(voiceover["evidence"] if voiceover else {})}
     out_dir = pathlib.Path(args.out)

@@ -33,7 +33,7 @@ You can use DocketHall with a keyboard. It has no special shortcuts to memorize.
 
 ## How it was tested
 
-The city's accessibility statement may list how DocketHall did on each accessibility rule. Look for **Accessibility Statement** at the bottom of any public page.
+The city's accessibility statement may list how DocketHall did on each accessibility rule, for its screens and for the PDF files it makes. Look for **Accessibility Statement** at the bottom of any public page.
 
 ## If a document is hard to use
 

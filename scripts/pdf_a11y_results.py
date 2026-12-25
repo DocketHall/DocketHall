@@ -1,0 +1,241 @@
+"""A result for each WCAG criterion and each kind of PDF that DocketHall makes.
+
+Run it through scripts/generate_a11y_evidence.py, after making the samples:
+    PDF_SAMPLES_DIR=... pytest tests/features/documents/test_every_kind_of_generated_pdf.py
+    python scripts/generate_a11y_evidence.py --pdf-samples ... --publish
+
+A criterion passes only when every way of testing it that e2e/a11y/pdf_criteria.json lists was used and found
+nothing. A script is the only way used here, so a criterion that also needs a reader, a screen reader or a
+person stays "Not tested", however clean the script's part was.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Callable
+from fnmatch import fnmatchcase
+import io
+import json
+import pathlib
+import sys
+import tempfile
+from typing import Any
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CRITERIA = ROOT / "e2e/a11y/criteria.json"
+PDF_CRITERIA = ROOT / "e2e/a11y/pdf_criteria.json"
+PUBLISHED = ROOT / "api/app/modules/communications/pages/pdf_accessibility_results.json"
+STATEMENT = ROOT / "docs/ACCESSIBILITY_STATEMENT.md"
+TABLE_START = "<!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->"
+TABLE_END = "<!-- end of PDF test results -->"
+RESULTS = ("Passed", "Did not pass", "Does not apply", "Not tested")
+STILL = {"script": "a script", "judge": "a reading of it", "voiceover": "VoiceOver", "person": "a check by a person"}
+# What each script check shows when it finds nothing
+FOUND_NOTHING = {
+    "contrast": "A script measured the contrast of the text. Words inside pictures were not measured.",
+    "descriptions": "A script found a description on each tagged picture.",
+    "tables": "A script found header cells in the tables.",
+    "headings": "A script found no skipped heading level.",
+    "order": "A script compared the reading order with the page.",
+    "title": "A script found a title on each file.",
+    "links": "A script found no bare or unclear link.",
+    "language": "A script found a language set on each file.",
+}
+
+
+def load_criteria() -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+    """The kinds of PDF, and every criterion with how it is tested for them."""
+    rules = json.loads(PDF_CRITERIA.read_text(encoding="utf-8"))
+    web = {c["id"]: c for c in json.loads(CRITERIA.read_text(encoding="utf-8"))}
+    untold = sorted(set(web) - set(rules["criteria"]))
+    if untold:
+        raise ValueError(f"{PDF_CRITERIA.name} says nothing about {', '.join(untold)}")
+    criteria = [
+        {"id": number, "title": rule.get("title") or web[number]["title"], "level": rule.get("level") or web[number]["level"],
+         "new_in_2_2": web.get(number, {}).get("newIn") == "2.2", **{k: v for k, v in rule.items() if k not in ("title", "level")}}
+        for number, rule in rules["criteria"].items()
+    ]
+    return rules["kinds"], sorted(criteria, key=lambda c: [int(part) for part in c["id"].split(".")])
+
+
+def kind_of(name: str, kinds: list[dict[str, Any]]) -> str:
+    found = [k["id"] for k in kinds if any(fnmatchcase(name, pattern) for pattern in k["samples"])]
+    if len(found) != 1:
+        raise ValueError(f"The sample {name} belongs to {len(found)} kinds in {PDF_CRITERIA.name}, and must belong to one")
+    return found[0]
+
+
+def script_checks() -> dict[str, Callable[[bytes], list[str]]]:
+    """Each check by the name pdf_criteria.json uses. The checks are the ones CI runs on the samples."""
+    for folder in (ROOT, ROOT / "scripts", ROOT / "api"):
+        if str(folder) not in sys.path:
+            sys.path.append(str(folder))
+    from app.pdf import check as _load_first  # noqa: F401
+    from app.pdf.check_worker import is_placeholder_title
+    from pypdf import PdfReader
+    from tests.support import pdf_structure as structure
+    from validate_pdf_ua_tree import validate_pdf
+
+    def tree(data: bytes) -> dict[str, Any]:
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as file:
+            file.write(data)
+            file.flush()
+            return validate_pdf(pathlib.Path(file.name), use_verapdf=False)
+
+    def said(wrong: object, what: str) -> list[str]:
+        return [what] if wrong else []
+
+    def of_title(data: bytes) -> list[str]:
+        title = tree(data)["title"]
+        return said(not title or is_placeholder_title(title), "no true title")
+
+    return {
+        "contrast": structure.contrast_problems,
+        "links": structure.link_problems,
+        "order": lambda data: structure.order_problems(PdfReader(io.BytesIO(data))),
+        "fields": lambda data: structure.field_problems(PdfReader(io.BytesIO(data))),
+        "tables": lambda data: structure.header_problems(PdfReader(io.BytesIO(data)))
+        + said(tree(data)["structure"]["tables_without_th"], "a table has no header cells"),
+        "headings": lambda data: tree(data)["skipped_headings"],
+        "descriptions": lambda data: said(tree(data)["structure"]["figures_without_alt"], "a picture has no description"),
+        "title": of_title,
+        "language": lambda data: said(not tree(data)["lang"], "no language is set"),
+    }
+
+
+def planted_faults() -> dict[str, bytes]:
+    """A small PDF with one fault for each check. A check that misses its fault proves nothing."""
+    import pymupdf
+    from app.pdf.ua import render_pdf_ua
+    from weasyprint import HTML
+
+    def printed(body: str) -> bytes:
+        return render_pdf_ua("Sample", body)
+
+    def bare(head: str, body: str, lang: str = ' lang="en"') -> bytes:
+        return HTML(string=f"<html{lang}><head>{head}</head><body>{body}</body></html>").write_pdf(pdf_variant="pdf/ua-1")
+
+    with pymupdf.open(stream=printed("<p>Name</p>"), filetype="pdf") as pdf:
+        field = pymupdf.Widget()
+        field.field_type, field.field_name, field.rect = pymupdf.PDF_WIDGET_TYPE_TEXT, "name", pymupdf.Rect(50, 50, 200, 70)
+        pdf[0].add_widget(field)
+        with_field = pdf.tobytes()
+    dot = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5IiBoZWlnaHQ9IjkiLz4="
+    return {
+        "contrast": printed('<p style="color:#999999">Pale words</p>'),
+        "links": printed('<p><a href="https://example.gov/fees">here</a></p>'),
+        "order": printed('<p style="position:relative;top:40pt">Lower on the page</p><p>Higher on the page</p>'),
+        "fields": with_field,
+        "tables": bare("<title>Sample</title>", "<table><tr><th>Fee</th><td>1</td></tr></table>"),
+        "headings": printed("<h1>One</h1><h3>Three</h3>"),
+        "descriptions": printed(f'<img src="{dot}" alt="image"/>'),
+        "title": bare("<title>untitled</title>", "<p>Words</p>"),
+        "language": bare("<title>Sample</title>", "<p>Words</p>", lang=""),
+    }
+
+
+def check_samples(folder: pathlib.Path, kinds: list[dict[str, Any]]) -> dict[str, dict[str, list[str]]]:
+    """For each kind with a sample, what each check found in its samples."""
+    checks = script_checks()
+    missed = [name for name, pdf in planted_faults().items() if not checks[name](pdf)]
+    if missed:
+        raise ValueError(f"These checks did not find the fault planted for them: {', '.join(missed)}")
+    found: dict[str, dict[str, list[str]]] = {}
+    for path in sorted(folder.glob("*.pdf")):
+        kind = found.setdefault(kind_of(path.name, kinds), {name: [] for name in checks})
+        data = path.read_bytes()
+        for name, check in checks.items():
+            kind[name] += [f"{path.name}: {problem}" for problem in check(data)]
+    return found
+
+
+def result_for(criterion: dict[str, Any], found: dict[str, list[str]] | None) -> str:
+    """One criterion for one kind. ``found`` is what the checks found in its samples, or None if it has none."""
+    checks = criterion.get("checks", [])
+    wrong = [problem for name in checks for problem in (found or {}).get(name, [])]
+    if "doesNotApply" in criterion:
+        if wrong:
+            raise ValueError(f"{criterion['id']} is listed as not applying, but: {wrong[0]}")
+        return "Does not apply"
+    if wrong:
+        return "Did not pass"
+    ran = bool(checks) and found is not None and all(name in found for name in checks)
+    return "Passed" if ran and criterion["needs"] == ["script"] else "Not tested"
+
+
+def note_for(criterion: dict[str, Any], results: set[str]) -> str:
+    if "doesNotApply" in criterion:
+        return criterion["doesNotApply"]
+    if results == {"Passed"}:
+        return " ".join(FOUND_NOTHING[name] for name in criterion["checks"])
+    if results != {"Not tested"} or not criterion.get("checks"):
+        return ""
+    done = " ".join(FOUND_NOTHING[name] for name in criterion["checks"])
+    missing = [STILL[way] for way in criterion["needs"] if way != "script"]
+    return f"{done} Still needed: {' and '.join(missing)}." if missing else done
+
+
+def to_publish(found: dict[str, dict[str, list[str]]], sha: str, now_iso: str) -> dict[str, Any]:
+    kinds, criteria = load_criteria()
+    rows = []
+    for c in criteria:
+        results = {k["id"]: result_for(c, found.get(k["id"])) for k in kinds}
+        rows.append({
+            **{key: c[key] for key in ("id", "title", "level", "new_in_2_2")},
+            "results": results, "note": note_for(c, set(results.values())),
+        })
+    return {
+        "tested_at": now_iso, "version": sha,
+        "kinds": [{"id": k["id"], "name": k["name"]} for k in kinds], "criteria": rows,
+    }
+
+
+def overall(row: dict[str, Any]) -> str:
+    """One result across every kind: the worst, and "Passed" only when every kind passed."""
+    results = set(row["results"].values())
+    for name in ("Did not pass", "Not tested", "Passed"):
+        if name in results:
+            return name
+    return "Does not apply"
+
+
+def published_table(saved: dict[str, Any]) -> str:
+    rows = saved["criteria"]
+    counts = {
+        name: Counter(overall(r) for r in group)
+        for name, group in (("2.1", [r for r in rows if not r["new_in_2_2"]]), ("2.2 additions", [r for r in rows if r["new_in_2_2"]]))
+    }
+    names = {k["id"]: k["name"] for k in saved["kinds"]}
+    lines = [
+        f"Tested on {saved['tested_at'][:10]} (UTC), at commit `{saved['version']}`, on made-up sample data. "
+        "No person has checked these PDFs, no screen reader was used, and no AI model judged them.",
+        "",
+        f"Kinds of PDF ({len(names)}): {'; '.join(names.values())}.",
+        "",
+        "| Level A and AA criteria | " + " | ".join(RESULTS) + " | Total |",
+        "|---|" + "---|" * (len(RESULTS) + 1),
+        *(f"| WCAG {name} | {' | '.join(str(c[kind]) for kind in RESULTS)} | {sum(c.values())} |" for name, c in counts.items()),
+        "",
+        "| Criterion | Level | Result | Notes |",
+        "|---|---|---|---|",
+    ]
+    for r in rows:
+        each = Counter(r["results"].values())
+        result = overall(r) if len(each) == 1 else "; ".join(
+            f"{name} for {', '.join(names[k] for k, v in r['results'].items() if v == name)}" for name in each)
+        new = " (new in 2.2)" if r["new_in_2_2"] else ""
+        lines.append(f"| {r['id']} {r['title']}{new} | {r['level']} | {result} | {r['note']} |")
+    return "\n".join(lines)
+
+
+def run(samples: pathlib.Path, out: pathlib.Path, sha: str, now_iso: str, publish: bool) -> None:
+    kinds, _ = load_criteria()
+    saved = to_publish(check_samples(samples, kinds), sha, now_iso)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "PDF_WCAG_RESULTS.md").write_text(published_table(saved) + "\n", encoding="utf-8")
+    print(f"Wrote {out / 'PDF_WCAG_RESULTS.md'}")
+    if publish:
+        PUBLISHED.write_text(json.dumps(saved, indent=1) + "\n", encoding="utf-8")
+        before, rest = STATEMENT.read_text(encoding="utf-8").split(TABLE_START)
+        _, after = rest.split(TABLE_END)
+        STATEMENT.write_text(f"{before}{TABLE_START}\n{published_table(saved)}\n{TABLE_END}{after}", encoding="utf-8")
+        print(f"Wrote {PUBLISHED}\nWrote {STATEMENT}")

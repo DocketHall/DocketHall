@@ -66,12 +66,12 @@ An exemption needs the document's date, every condition and a reason. The docume
 
 ### Show the accessibility test results
 
-Your public accessibility statement can show how DocketHall did on each WCAG criterion, and when it was tested. The results change by themselves when DocketHall is updated.
+Your public accessibility statement can show how DocketHall did on each WCAG criterion, and when it was tested. The PDF files DocketHall makes have their own results, in a second table. A result of **Not tested** there often means that a person still has to check it. The results change by themselves when DocketHall is updated.
 
-1. To keep your own text, open [**City Pages & Quick Links**](/app/pages-manage) and edit the accessibility statement. Type `{{accessibility_results}}` on a line of its own, where the summary should appear, and save the page. The full table appears at the end of the statement.
+1. To keep your own text, open [**City Pages & Quick Links**](/app/pages-manage) and edit the accessibility statement. Type `{{accessibility_results}}` on a line of its own, where the summary should appear, and save the page. The full tables appear at the end of the statement.
 2. To start over with the current text instead, select **Use the current accessibility statement template** on the **Policy & SLA** tab. This replaces everything on the page.
 
-The tests cover DocketHall itself. They do not cover your documents, photos, page text or colors, so do not write that your site fully conforms.
+The tests cover DocketHall itself, and its PDF files support English only. They do not cover your documents, photos, page text or colors, so do not write that your site fully conforms.
 
 ## What happens next
 

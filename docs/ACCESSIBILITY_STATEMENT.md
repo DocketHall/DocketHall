@@ -22,10 +22,11 @@ DocketHall's core application UI (Public Portal `/`, `/permits`, `/code`, and Au
 - **Color Contrast & Motion (WCAG 1.4.3 / 1.4.11):** Default theme and built-in presets are unit-tested against WCAG 2.2 AA contrast thresholds; `GeneralPrefsPage` displays live WCAG 2.1 AA contrast warnings for custom municipal colors; `prefers-reduced-motion` and `forced-colors: active` are respected in CSS and JS.
 - **Form Semantics & Live Regions (WCAG 1.3.5 / 3.3.1 / 4.1.2 / 4.1.3):** Explicit `<label>` associations, `autoComplete` tokens on personal-data inputs, `aria-invalid` + `aria-describedby` error linkage, assertive error alerts (`role="alert"`), and polite status announcements (`role="status"`).
 - **Automated Regression Guards:** CI and pre-commit hooks run `eslint`, `tsc --noEmit`, `vitest`, static WCAG invariant checks (`web/src/test/rules/`), and `axe-core` WCAG 2.1/2.2 AA checks (`web/src/core/__tests__/axeAudit.test.jsx`). After each merge, CI tests every Level A and AA criterion in a real browser; see [Test Results](#3-test-results-for-each-criterion).
-- **Built-in PDF Accessibility Tooling:** Platform-generated PDFs use tagged WeasyPrint PDF/UA-1 output (including inline XLSX/PPTX attachments and representative `veraPDF --flavour ua1` validation samples in CI). A **strict-by-default publish gate** blocks untagged or failing PDF uploads unless remediated, paired with an approved web version, justified `archived_exempt`, or given an audited admin override reason. `/app/pdf-accessibility` lets municipal staff audit PDFs, manage web versions, triage archived documents, and track remediation requests.
+- **Built-in PDF Accessibility Tooling:** Platform-generated PDFs use tagged WeasyPrint PDF/UA-1 output (including inline XLSX/PPTX attachments and a made-up sample of every kind checked with `veraPDF --flavour ua1` in CI). Files staff add to meeting packets, city notices, the city code and public records are checked. Under the **strict** publishing rule, the default, a failing file is refused unless it has an approved web version, a justified `archived_exempt` mark or an administrator's audited reason; a city can choose to accept failing files instead. Permit, complaint, contractor, property survey and records-request files get warnings for staff and are never refused. Pictures, ZIP files, proof-of-address files and parking or spot order attachments are not checked. `/app/pdf-accessibility` lets municipal staff audit PDFs, manage web versions, triage archived documents, and track remediation requests.
 
 ### Known Limitations
-- **Third-Party Uploaded PDFs:** Externally produced PDFs merged into packets or uploaded directly do not automatically become PDF/UA-1; they rely on upstream accessible exports or approved web versions.
+- **Uploaded PDFs:** A PDF that someone uploads does not become PDF/UA-1. A packet or the code book links to it and does not copy it in. It relies on an accessible export from the program that made it, or on an approved web version. DocketHall's test results do not cover it.
+- **English only:** DocketHall's PDFs support English only. Text in another language is not marked as such.
 - **Third-Party Embeds & External Services:** Optional payment portals, maps, and external video platforms are governed by their respective providers' accessibility statements.
 - **Independent Audit Pending:** Automated tests and internal checks do not replace an independent third-party assistive-technology audit and VPAT 2.5 (ACR).
 
@@ -125,6 +126,15 @@ Tested on 2026-12-25 (UTC), at commit `0b197bd8`.
 | 4.1.2 Name, Role, Value | A | Passed | in a browser, with VoiceOver | 240 |  |
 | 4.1.3 Status Messages | AA | Passed | in a browser, with VoiceOver | 121 |  |
 <!-- end of test results -->
+
+### PDF Files That DocketHall Makes
+
+These are the results for the PDFs DocketHall makes itself, such as agendas, bills and permits. They do not cover files that the city or anyone else uploads, or what is in them, even where DocketHall turns such a file into a PDF. DocketHall's PDFs support English only.
+
+A criterion passes only when every way of testing it was used. Where only a script's part is done, the result is "Not tested". How each is tested is in `e2e/a11y/pdf_criteria.json`. Do not edit the tables by hand.
+
+<!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->
+<!-- end of PDF test results -->
 
 ---
 
