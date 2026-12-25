@@ -30,12 +30,9 @@ _API = pathlib.Path(__file__).resolve().parent.parent / "api"
 # In the API image this script is alone, and the application is in the folder it is started from
 sys.path.insert(0, str(_API) if _API.is_dir() else os.getcwd())
 
-from app.pdf.check_worker import (  # noqa: E402
-    analyze_structure,
-    inspect_pdf,
-    is_placeholder_alt,
-    is_placeholder_title,
-)
+from app.pdf.check_report import is_placeholder_alt, is_placeholder_title  # noqa: E402
+from app.pdf.check_tags import analyze_structure  # noqa: E402
+from app.pdf.check_worker import inspect_pdf  # noqa: E402
 from app.pdf.verapdf import parse_verapdf_json  # noqa: E402
 
 IMAGE_VERAPDF = "/opt/verapdf/verapdf"

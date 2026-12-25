@@ -5,7 +5,8 @@ import io
 import pytest
 from pypdf import PdfReader
 
-from app.pdf.check_worker import analyze_structure, is_placeholder_alt
+from app.pdf.check_report import is_placeholder_alt
+from app.pdf.check_tags import analyze_structure
 from app.pdf.ua import render_pdf_ua
 from tests.support.payments import import_batch, make_bill, make_permit, ok, sql
 from tests.support.permits import pdf_text

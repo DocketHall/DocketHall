@@ -27,17 +27,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from .access import require_document_staff
-# The checks that other modules also use on their own; see check_worker.py.
-from .check_worker import (  # noqa: F401
-    NEEDS_REVIEW,
-    OFFICE_EXTENSIONS,
-    analyze_structure,
-    image_only_pages,
-    is_placeholder_alt,
-    is_placeholder_title,
-    table_needs_headers,
-    titles_disagree,
-)
+# The checks that other modules also use on their own; check_worker.py runs them.
+from .check_office import OFFICE_EXTENSIONS
+from .check_report import NEEDS_REVIEW, is_placeholder_alt, is_placeholder_title  # noqa: F401
+from .check_tags import analyze_structure, table_needs_headers  # noqa: F401
+from .check_worker import image_only_pages, titles_disagree  # noqa: F401
 from .limits import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
 from ..tenancy import get_current_tenant_slug
 from ..untrusted_text import storable

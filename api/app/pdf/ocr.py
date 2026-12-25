@@ -33,7 +33,7 @@ from .. import tenancy
 from ..env import settings as env_settings
 from ..tenancy import get_current_tenant_schema, tenant_context
 from ..untrusted_text import storable_text
-from .check_worker import format_page_list
+from .check_report import format_page_list
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from .separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
 from .typesetting import normalize_pdf_text
