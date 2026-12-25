@@ -16,6 +16,7 @@
 """Sending printed statements through a print-and-mail service."""
 
 import base64
+from collections.abc import Mapping
 import hashlib
 import hmac
 import json
@@ -355,10 +356,8 @@ class MailWebhookOut(PublicAnswer):
     mail_status: str | None = None
 
 
-@router.post("/mail-webhook", response_model=MailWebhookOut, response_model_exclude_unset=True)
-async def print_mail_webhook(request: Request):  # noqa: C901, PLR0915
-    """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob)."""
-
+async def _read_webhook_body(request: Request) -> bytes:
+    """The body of a webhook call, refused when it is too large."""
     content_len = request.headers.get("content-length")
     if content_len:
         try:
@@ -374,93 +373,120 @@ async def print_mail_webhook(request: Request):  # noqa: C901, PLR0915
         if total_bytes > MAX_MAIL_WEBHOOK_BYTES:
             raise HTTPException(status_code=413, detail="Webhook payload too large")
         chunks.append(chunk)
-    raw_body = b"".join(chunks)
+    return b"".join(chunks)
 
-    def _process_webhook() -> dict:  # noqa: C901, PLR0912, PLR0915
-        with pool.connection() as conn:
-            enabled, vendor, _, cfg = _load_print_mail_runtime(conn)
-        if not enabled:
-            raise HTTPException(status_code=403, detail="Print & Mail integration is disabled")
-        tenant_secret = (cfg.get("webhook_secret") or "").strip()
-        secret = tenant_secret if is_multi_tenant() else tenant_secret or read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
-        if not secret:
-            raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
-        provided_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
-        sig_hdr = (
-            (request.headers.get("Lob-Signature") or "").strip()
-            or (request.headers.get("X-Webhook-Signature") or "").strip()
-        )
-        ts_hdr = (
-            (request.headers.get("Lob-Signature-Timestamp") or "").strip()
-            or (request.headers.get("X-Webhook-Timestamp") or "").strip()
-        )
-        verified = False
-        if sig_hdr:
-            ts = ts_hdr
-            v1_sigs: list[str] = []
-            has_kv = False
-            for item in sig_hdr.split(","):
-                if "=" in item:
-                    has_kv = True
-                    k, v = item.split("=", 1)
-                    k = k.strip()
-                    v = v.strip()
-                    if k == "t" and not ts:
-                        ts = v
-                    elif k == "v1" and v:
-                        v1_sigs.append(v)
-            if not has_kv and sig_hdr:
-                v1_sigs.append(sig_hdr)
-            if ts and v1_sigs:
-                try:
-                    if abs(time.time() - int(ts)) <= 300:
-                        signed_payload = f"{ts}.".encode() + raw_body
-                        expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
-                        verified = any(hmac.compare_digest(v1, expected) for v1 in v1_sigs)
-                except ValueError:
-                    verified = False
-        if (
-            not verified
-            and vendor == "custom_webhook"
-            and bool(cfg.get("allow_static_webhook_secret", False))
-            and provided_secret
-            and hmac.compare_digest(provided_secret, secret)
-        ):
-            verified = True
-        if not verified:
-            raise HTTPException(status_code=401, detail="Invalid webhook signature")
+def _signature_parts(sig_hdr: str, ts: str) -> tuple[str, list[str]]:
+    """The time and the v1 signatures of a signature header, which may be a bare signature."""
+    v1_sigs: list[str] = []
+    has_kv = False
+    for item in sig_hdr.split(","):
+        if "=" in item:
+            has_kv = True
+            k, v = item.split("=", 1)
+            k = k.strip()
+            v = v.strip()
+            if k == "t" and not ts:
+                ts = v
+            elif k == "v1" and v:
+                v1_sigs.append(v)
+    if not has_kv and sig_hdr:
+        v1_sigs.append(sig_hdr)
+    return ts, v1_sigs
 
-        try:
-            payload = json.loads(raw_body)
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
-        if not isinstance(payload, dict):
-            raise HTTPException(status_code=400, detail="Invalid webhook payload")
 
-        nested = payload.get("body")
-        body_obj = nested if isinstance(nested, dict) else payload
-        job_id = str(body_obj.get("id") or payload.get("job_id") or "").strip()
-        ev_type = str(
-            (payload.get("event_type") or {}).get("id")
-            if isinstance(payload.get("event_type"), dict)
-            else payload.get("status") or payload.get("event_type") or ""
-        ).strip().lower()
-        if not job_id:
-            return {"ok": True, "ignored": True}
+def _signature_matches(secret: str, headers: Mapping[str, str], raw_body: bytes) -> bool:
+    """Whether the body carries a recent signature made with the secret."""
+    sig_hdr = (headers.get("Lob-Signature") or "").strip() or (headers.get("X-Webhook-Signature") or "").strip()
+    if not sig_hdr:
+        return False
+    ts_hdr = (
+        (headers.get("Lob-Signature-Timestamp") or "").strip()
+        or (headers.get("X-Webhook-Timestamp") or "").strip()
+    )
+    ts, v1_sigs = _signature_parts(sig_hdr, ts_hdr)
+    if not (ts and v1_sigs):
+        return False
+    try:
+        if abs(time.time() - int(ts)) > 300:
+            return False
+        signed_payload = f"{ts}.".encode() + raw_body
+        expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
+        return any(hmac.compare_digest(v1, expected) for v1 in v1_sigs)
+    except ValueError:
+        return False
 
-        new_status = "mailed"
-        if "deliver" in ev_type:
-            new_status = "delivered"
-        elif "return" in ev_type:
-            new_status = "returned"
-        elif "transit" in ev_type or "processed_for_delivery" in ev_type:
-            new_status = "in_transit"
-        elif "fail" in ev_type or "reject" in ev_type:
-            new_status = "failed"
 
-        with pool.connection() as conn:
-            updated = record_mail_progress(conn, job_id, new_status)
-        return {"ok": True, "updated": updated, "mail_status": new_status}
+def _require_verified_webhook(headers: Mapping[str, str], raw_body: bytes) -> None:
+    with pool.connection() as conn:
+        enabled, vendor, _, cfg = _load_print_mail_runtime(conn)
+    if not enabled:
+        raise HTTPException(status_code=403, detail="Print & Mail integration is disabled")
+    tenant_secret = (cfg.get("webhook_secret") or "").strip()
+    secret = tenant_secret if is_multi_tenant() else tenant_secret or read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
+    if not secret:
+        raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
-    return await run_in_threadpool(_process_webhook)
+    provided_secret = (headers.get("X-Webhook-Secret") or "").strip()
+    verified = _signature_matches(secret, headers, raw_body)
+    if (
+        not verified
+        and vendor == "custom_webhook"
+        and bool(cfg.get("allow_static_webhook_secret", False))
+        and provided_secret
+        and hmac.compare_digest(provided_secret, secret)
+    ):
+        verified = True
+    if not verified:
+        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+
+
+def _mail_event(raw_body: bytes) -> tuple[str, str]:
+    """The job a webhook call is about, and what happened to it."""
+    try:
+        payload = json.loads(raw_body)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid webhook payload")
+
+    nested = payload.get("body")
+    body_obj = nested if isinstance(nested, dict) else payload
+    job_id = str(body_obj.get("id") or payload.get("job_id") or "").strip()
+    ev_type = str(
+        (payload.get("event_type") or {}).get("id")
+        if isinstance(payload.get("event_type"), dict)
+        else payload.get("status") or payload.get("event_type") or ""
+    ).strip().lower()
+    return job_id, ev_type
+
+
+def _mail_status(ev_type: str) -> str:
+    if "deliver" in ev_type:
+        return "delivered"
+    if "return" in ev_type:
+        return "returned"
+    if "transit" in ev_type or "processed_for_delivery" in ev_type:
+        return "in_transit"
+    if "fail" in ev_type or "reject" in ev_type:
+        return "failed"
+    return "mailed"
+
+
+def _process_webhook(headers: Mapping[str, str], raw_body: bytes) -> dict:
+    _require_verified_webhook(headers, raw_body)
+    job_id, ev_type = _mail_event(raw_body)
+    if not job_id:
+        return {"ok": True, "ignored": True}
+
+    new_status = _mail_status(ev_type)
+    with pool.connection() as conn:
+        updated = record_mail_progress(conn, job_id, new_status)
+    return {"ok": True, "updated": updated, "mail_status": new_status}
+
+
+@router.post("/mail-webhook", response_model=MailWebhookOut, response_model_exclude_unset=True)
+async def print_mail_webhook(request: Request):
+    """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob)."""
+    raw_body = await _read_webhook_body(request)
+    return await run_in_threadpool(_process_webhook, request.headers, raw_body)
