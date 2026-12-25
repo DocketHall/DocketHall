@@ -52,6 +52,8 @@ AUTH_DEP_NAMES = {
     "require_infra_admin",
     "require_recent_reauth",
     "require_permission",
+    "require_all_permissions",
+    "require_licensing_staff",
     "get_staff_user",
     "get_agenda_viewer_user",
     "get_council_or_staff_user",
