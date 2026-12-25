@@ -31,10 +31,11 @@ export interface ResidencyRecord {
   proof_kind: ProofKind;
   has_file: boolean;
   file_name: string;
-  requested_at: string;
+  /** The city's day, YYYY-MM-DD, as are the two dates below. */
+  requested_on: string;
   /** This and the two dates are "" until staff have decided. */
   decided_by: string;
-  decided_at: string;
+  decided_on: string;
   expires_on: string;
 }
 

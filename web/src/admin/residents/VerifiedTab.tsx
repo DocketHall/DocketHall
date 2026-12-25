@@ -68,7 +68,7 @@ export default function VerifiedTab() {
                 <strong>{person.name}</strong>
                 <div>{person.address}</div>
                 <div className="muted">
-                  Until {formatDateOnly(person.expires_on)} · {PROOF[person.proof_kind] || person.proof_kind}, seen by {person.decided_by} on {formatDateOnly(person.decided_at.slice(0, 10))}
+                  Until {formatDateOnly(person.expires_on)} · {PROOF[person.proof_kind] || person.proof_kind}, seen by {person.decided_by} on {formatDateOnly(person.decided_on)}
                 </div>
               </div>
               {ending === person.id ? (

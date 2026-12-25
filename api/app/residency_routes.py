@@ -20,6 +20,7 @@ import os
 from typing import Annotated, Literal
 import urllib.parse
 import uuid
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from pydantic import BaseModel, Field
@@ -28,6 +29,7 @@ from . import residency, saved_contact, tenancy
 from .audit import record_audit
 from .auth.config import require_not_demo_mode
 from .auth.sessions import require_authenticated, require_permission
+from .civic_time import city_timezone
 from .db import pool
 from .field_errors import field_error
 from .mail import send_direct_email
@@ -195,7 +197,8 @@ def _hints(conn: Conn, rows: list[Row]) -> dict[int, list[str]]:
     return hints
 
 
-def _for_staff(row: Row) -> dict:
+def _for_staff(row: Row, zone: ZoneInfo) -> dict:
+    """`requested_on` and `decided_on` are the city's days: the database keeps times in UTC."""
     return {
         "id": row["id"],
         "name": _name(row),
@@ -207,9 +210,9 @@ def _for_staff(row: Row) -> dict:
         "proof_kind": row["proof_kind"],
         "has_file": bool(row["proof_file_key"]),
         "file_name": row["proof_file_name"],
-        "requested_at": row["requested_at"].isoformat(),
+        "requested_on": row["requested_at"].astimezone(zone).date().isoformat(),
         "decided_by": row["decided_by"],
-        "decided_at": row["decided_at"].isoformat() if row["decided_at"] else "",
+        "decided_on": row["decided_at"].astimezone(zone).date().isoformat() if row["decided_at"] else "",
         "expires_on": row["expires_on"].isoformat() if row["expires_on"] else "",
     }
 
@@ -222,7 +225,8 @@ def list_requests(
     with pool.connection() as conn:
         rows = residency.requests_waiting(conn, limit + 1, offset)
         hints = _hints(conn, rows)
-    return cut_pages(response, {"requests": [{**_for_staff(row), "hints": hints[row["id"]]} for row in rows]}, limit, offset)
+        zone = city_timezone(conn)
+    return cut_pages(response, {"requests": [{**_for_staff(row, zone), "hints": hints[row["id"]]} for row in rows]}, limit, offset)
 
 
 @router.get("/verified")
@@ -232,7 +236,8 @@ def list_verified(
 ):
     with pool.connection() as conn:
         rows = residency.verified_people(conn, search, limit + 1, offset)
-    return cut_pages(response, {"people": [_for_staff(row) for row in rows]}, limit, offset)
+        zone = city_timezone(conn)
+    return cut_pages(response, {"people": [_for_staff(row, zone) for row in rows]}, limit, offset)
 
 
 @router.get("/requests/{request_id}/proof")

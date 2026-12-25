@@ -94,7 +94,7 @@ function Request({ request, onDone }: RequestProps) {
         <h3>{request.name}</h3>
         <div><strong>{request.address}</strong></div>
         <div>{connection}. {request.lives_there ? 'Says they live there.' : 'Does not say they live there.'}</div>
-        <div className="muted">Asked {formatDateOnly(request.requested_at.slice(0, 10))} · {[request.email, request.phone].filter(Boolean).join(' · ')}</div>
+        <div className="muted">Asked {formatDateOnly(request.requested_on)} · {[request.email, request.phone].filter(Boolean).join(' · ')}</div>
         {request.has_file
           ? <div><a href={`${BASE}/${request.id}/proof`} download>Download the proof<span className="sr-only"> from {request.name}</span></a> ({request.file_name})</div>
           : <div>Will show proof at City Hall. Approve once you have seen it.</div>}

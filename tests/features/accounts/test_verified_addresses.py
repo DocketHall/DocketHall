@@ -119,8 +119,24 @@ def test_staff_approve_an_address_from_its_proof(resident, clerk):
     assert not is_stored(key) and proof_key(resident) == "", "The proof is not kept"
     assert clerk.get(f"{RESIDENCY}/requests/{request['id']}/proof").status_code == 404
     [kept] = ok(clerk.get(f"{RESIDENCY}/verified"))["people"]
-    assert kept["proof_kind"] == "photo_id" and kept["decided_by"] and kept["decided_at"], "What staff saw, who and when are kept"
+    assert kept["proof_kind"] == "photo_id" and kept["decided_by"] and kept["decided_on"], "What staff saw, who and when are kept"
     assert now["until"] == kept["expires_on"] != "", "The resident sees how long it lasts"
+
+
+def test_staff_see_the_citys_day_not_the_utc_day(resident, clerk):
+    sql("UPDATE site_settings SET city_timezone = 'America/Chicago' WHERE id = 1")
+    try:
+        ask(resident, add(resident))
+        # 9 PM on January 10 in Chicago is already January 11 in UTC.
+        sql("UPDATE address_verifications SET requested_at = '2030-01-11 03:00+00' WHERE user_id = %s", resident.user["id"])
+        [request] = waiting(clerk)
+        assert request["requested_on"] == "2030-01-10"
+        approve(clerk)
+        sql("UPDATE address_verifications SET decided_at = '2030-01-12 03:00+00' WHERE user_id = %s", resident.user["id"])
+        [kept] = ok(clerk.get(f"{RESIDENCY}/verified"))["people"]
+        assert (kept["requested_on"], kept["decided_on"]) == ("2030-01-10", "2030-01-11")
+    finally:
+        sql("UPDATE site_settings SET city_timezone = '' WHERE id = 1")
 
 
 def test_a_declined_request_says_why_and_can_be_sent_again(resident, clerk):
