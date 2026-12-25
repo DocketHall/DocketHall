@@ -259,9 +259,15 @@ script on the small file, moved among Preview's toolbar buttons and Safari's tab
 **not tried**: in the virtual machine it is greyed out in the Accessibility Shortcuts panel, the keyboard skips its
 switch in System Settings, and writing its setting or clicking by script left it off. Scrolling keys worked.
 
+**Tried by a person, not by these scripts** (2026-12-25, a real Mac with Full Keyboard Access on, one 3-page agenda
+packet from an earlier DocketHall version): in Google Chrome, Tab reached a link in the contents and Space went to its
+page. In Preview, Tab highlighted each page as a whole, then started over, and reached no link in well over 20 presses.
+Safari has not been tried with this setting. This is one file, and it counts toward no criterion.
+
 | What happens | What to do |
 |---|---|
-| "Chromium did not show" a file, or keys seem lost | The Mac is busy. Run again with less else going on |
+| "Chromium did not show" a file | The Mac is busy. Run again with less else going on |
+| Shift+Tab is off by one link in one viewer | A lost key press. The script waits to see each Tab land, and never sends one again; check that this still works |
 | A run takes far longer than usual | Check that the container has no network: Firefox otherwise downloads at each start |
 
 ## 6. Publish the results and update the statement
@@ -295,7 +301,7 @@ to layout or color, even though the fingerprint may not change.
 The tests do not cover these, and the statement must not claim them:
 
 - Orientation (1.3.4) on a real phone or tablet, and reflow (1.4.10) in a real viewer's reflow view.
-- The keyboard in Adobe Acrobat, Edge or a phone viewer, and on a Mac with Full Keyboard Access on.
+- The keyboard in Adobe Acrobat, Edge or a phone viewer, and Safari on a Mac with Full Keyboard Access on.
 - A person who uses a screen reader, listening. Nobody has.
 - Windows screen readers, Adobe Acrobat, Firefox, and Google Chrome itself (Chrome for Testing was used).
 - Printing and mailing: whether text is large enough on paper, and addresses fit an envelope window.

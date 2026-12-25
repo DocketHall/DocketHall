@@ -130,6 +130,21 @@ def scrolled_to(name: str) -> object:
     return settled(limit=3, pause=0.3)
 
 
+def scroll_on(viewer, screen, look, missing: dict, limit: int):
+    """Page Down from this screen until it stops moving the document. Returns the last screen."""
+    still = presses = 0
+    while missing and still < 2 and presses < limit:
+        now = scrolled_to("Page_Down")
+        presses += 1
+        if viewers.same(now.crop(viewer.area), screen.crop(viewer.area)):
+            still += 1
+        else:
+            look(now)
+            still = 0
+        screen = now
+    return screen
+
+
 def scroll_check(viewer, name: str, pages: int) -> list[str]:
     """Whether the scrolling keys bring the top and the foot of every page into view."""
     screen = viewer.open(f"{name}.pages.pdf")
@@ -145,24 +160,17 @@ def scroll_check(viewer, name: str, pages: int) -> list[str]:
         return not viewers.same(one.crop(viewer.area), other.crop(viewer.area))
 
     look(screen)
-    # A viewer may scroll only once the keyboard is in the document: Tab until Page Down moves it
+    # The scrolling keys move whatever has the keyboard: nothing at first, or the list of small pages beside the
+    # document. Tab on until Page Down, from the start, has shown everything.
     for _ in range(30):
         if not missing:
-            return []
-        now = scrolled_to("Page_Down")
-        if moved(now, screen):
             break
-        key("Tab")
-        screen = settled(limit=2, pause=0.3)
-    still = presses = 0
-    screen = now
-    look(screen)
-    while missing and still < 2 and presses < 8 * pages:
-        now = scrolled_to("Page_Down")
-        look(now)
-        presses += 1
-        still = 0 if moved(now, screen) else still + 1
-        screen = now
+        screen = scroll_on(viewer, screen, look, missing, 8 * pages)
+        if missing:
+            key("Tab")
+            settled(limit=2, pause=0.3)
+            screen = scrolled_to("Home")
+            look(screen)
     problems = [f"Page Down never brought the {part} into view" for part in missing]
     if not problems and pages > 1 and not moved(scrolled_to("Home"), screen):
         problems.append("Home did not go back toward the start")
