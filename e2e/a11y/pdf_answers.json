@@ -71,6 +71,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "6dce7a4c697ebd37": {
@@ -139,10 +144,88 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
+   }
+  },
+  "606ac7a56d30482c": {
+   "sample": "agenda_packet_revised_with_logo.pdf",
+   "judge": {
+    "1.1.1": {
+     "pass": true
+    },
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "1.3.3": {
+     "pass": true
+    },
+    "1.4.1": {
+     "pass": true
+    },
+    "1.4.4": {
+     "pass": true
+    },
+    "1.4.5": {
+     "pass": true
+    },
+    "1.4.11": {
+     "pass": true
+    },
+    "2.4.2": {
+     "pass": true
+    },
+    "2.4.4": {
+     "pass": true
+    },
+    "2.4.6": {
+     "pass": true
+    },
+    "2.5.8": {
+     "pass": true
+    },
+    "3.1.1": {
+     "pass": true
+    },
+    "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "orientation": {
+    "1.3.4": {
+     "pass": true
+    }
+   },
+   "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "bf4e8e472cb0775b": {
-   "sample": "agenda_packet.pdf",
+   "sample": "agenda_packet_without_cover_sheets.pdf",
    "judge": {
     "1.1.1": {
      "pass": true
@@ -212,71 +295,8 @@
     "1.4.10": {
      "pass": true
     }
-   }
-  },
-  "606ac7a56d30482c": {
-   "sample": "agenda_packet_revised_with_logo.pdf",
-   "judge": {
-    "1.1.1": {
-     "pass": true
-    },
-    "1.3.1": {
-     "pass": true
-    },
-    "1.3.2": {
-     "pass": true
-    },
-    "1.3.3": {
-     "pass": true
-    },
-    "1.4.1": {
-     "pass": true
-    },
-    "1.4.4": {
-     "pass": true
-    },
-    "1.4.5": {
-     "pass": true
-    },
-    "1.4.11": {
-     "pass": true
-    },
-    "2.4.2": {
-     "pass": true
-    },
-    "2.4.4": {
-     "pass": true
-    },
-    "2.4.6": {
-     "pass": true
-    },
-    "2.5.8": {
-     "pass": true
-    },
-    "3.1.1": {
-     "pass": true
-    },
-    "3.1.2": {
-     "pass": true
-    }
    },
-   "voiceover": {
-    "1.3.1": {
-     "pass": true
-    },
-    "1.3.2": {
-     "pass": true
-    },
-    "4.1.2": {
-     "pass": true
-    }
-   },
-   "orientation": {
-    "1.3.4": {
-     "pass": true
-    }
-   },
-   "reflow": {
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -352,6 +372,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "82609f7ee5947dc5": {
@@ -417,6 +442,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -488,6 +518,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "434f8e8e3f3d3fcc": {
@@ -542,6 +577,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -627,6 +667,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "e6245fc97ebf0c5d": {
@@ -692,6 +737,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -763,6 +813,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "00af0c0b0cc02ca5": {
@@ -828,6 +883,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -899,6 +959,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "e44e6cea4f7ac6a2": {
@@ -967,6 +1032,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -1042,6 +1112,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "e25f5862ee7aa7f4": {
@@ -1110,6 +1185,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "03bf1bd3eb93ef23": {
@@ -1175,6 +1255,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -1251,6 +1336,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "bfaec5289ca44196": {
@@ -1320,6 +1410,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -1396,6 +1491,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "bf01f8c399a8225f": {
@@ -1461,6 +1561,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -1535,6 +1640,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "abee3defa731560a": {
@@ -1600,6 +1710,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -1671,6 +1786,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "4fd7ca7b7f336cbe": {
@@ -1736,6 +1856,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -1807,6 +1932,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "8fb82ccdf5361285": {
@@ -1875,6 +2005,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -1951,6 +2086,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "018b64d1b05bde13": {
@@ -2016,6 +2156,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -2087,6 +2232,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "afe3060dd2c5a3aa": {
@@ -2155,6 +2305,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "710a421bb9edc7b5": {
@@ -2220,6 +2375,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -2295,6 +2455,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "258e3254733f1645": {
@@ -2363,6 +2528,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "185bba6cf91ae284": {
@@ -2428,6 +2598,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -2503,6 +2678,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "5d352f73e72c04b5": {
@@ -2574,6 +2754,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "4c0492f133a1632d": {
@@ -2639,6 +2824,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -2710,6 +2900,11 @@
     "1.4.10": {
      "pass": true
     }
+   },
+   "reflow_judge": {
+    "1.4.10": {
+     "pass": true
+    }
    }
   },
   "f2247f34a124d033": {
@@ -2775,6 +2970,11 @@
     }
    },
    "reflow": {
+    "1.4.10": {
+     "pass": true
+    }
+   },
+   "reflow_judge": {
     "1.4.10": {
      "pass": true
     }
@@ -3279,6 +3479,39 @@
      "faulty": 3,
      "missed": [],
      "good": 0,
+     "good_refused": [],
+     "counts": true
+    }
+   ]
+  },
+  "reflow_judge": {
+   "judge": "Claude Opus 5.6",
+   "date": "2026-12-25",
+   "exam": [
+    {
+     "batch": "batch1",
+     "criterion": "1.4.10",
+     "faulty": 3,
+     "missed": [],
+     "good": 2,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch2",
+     "criterion": "1.4.10",
+     "faulty": 3,
+     "missed": [],
+     "good": 2,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch3",
+     "criterion": "1.4.10",
+     "faulty": 3,
+     "missed": [],
+     "good": 2,
      "good_refused": [],
      "counts": true
     }
