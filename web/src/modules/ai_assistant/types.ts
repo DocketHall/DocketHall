@@ -23,15 +23,16 @@ export interface ActionDetail {
   value: string;
 }
 
-/** A change the assistant proposes, and what became of it once it was decided. */
+/** A change the assistant proposes, as the server sends it, and what became of it once it was decided here. */
 export interface PendingAction {
-  tool?: string;
-  args?: Record<string, unknown>;
-  summary?: string;
-  title?: string;
-  visibility?: string;
-  details?: ActionDetail[];
-  confirm_token?: string;
+  tool: string;
+  args: Record<string, unknown>;
+  summary: string;
+  title: string;
+  visibility: string;
+  details: ActionDetail[];
+  confirm_token: string;
+  /** This and the rest are added on screen. */
   state?: 'confirmed' | 'failed' | 'cancelled';
   outcome?: string;
   route?: string;
@@ -45,17 +46,25 @@ export interface DoneAction {
   route?: string;
 }
 
-/** The answer to a command or a confirmation. */
-export interface CommandReply {
-  reply?: string;
-  actions?: DoneAction[];
-  pending_actions?: PendingAction[];
+/** The answer to a confirmation. */
+export interface ConfirmReply {
+  reply: string;
+  actions: DoneAction[];
 }
 
-/** What a server-sent event carries. The last one, "done", carries the whole reply. */
-export interface StreamPayload extends CommandReply {
+/** The answer to a command. Residents are sent both lists empty. */
+export interface CommandReply extends ConfirmReply {
+  pending_actions: PendingAction[];
+}
+
+/**
+ * What a server-sent event carries: "status" and "delta" text, "error" a reason and a status, "reset" nothing,
+ * and "done", the last one, the whole reply.
+ */
+export interface StreamPayload extends Partial<CommandReply> {
   text?: string;
   detail?: string;
+  status_code?: number;
 }
 
 /** One turn of a conversation. */

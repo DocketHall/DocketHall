@@ -3,7 +3,7 @@ import { aiHistoryPayload } from '../aiHistory.js';
 import { formatApiError } from '../../../core/api.js';
 import { readCommandStream } from '../staff/readCommandStream.js';
 import { publicRequest } from '../../../core/publicRequest.js';
-import type { ChatTurn } from '../types.js';
+import type { ChatTurn, CommandReply } from '../types.js';
 
 /** The answer as it should be read aloud: no Markdown punctuation or link addresses. */
 function speakable(markdown: string) {
@@ -62,7 +62,7 @@ async function streamAnswer({ text, history, embedded, activeTab, signal }: Ques
     if (streamErr) {
       throw new Error(streamErr);
     }
-    const data = finalPayload || {};
+    const data: Partial<CommandReply> = finalPayload || {};
     const answer = data.reply || streamed || 'No response returned.';
   return answer;
 }

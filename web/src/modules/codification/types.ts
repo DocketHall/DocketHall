@@ -17,11 +17,13 @@
 
 /** What the City Code routes send. See api/app/modules/codification/models.py and schema.py. */
 
+export type NodeType = 'article' | 'division' | 'series' | 'section';
+
 export interface CodeSection {
   id: number;
   chapter_id: number;
   parent_id: number | null;
-  node_type: string;
+  node_type: NodeType;
   section_number: string;
   article: string;
   title: string;
@@ -33,7 +35,7 @@ export interface CodeSection {
   has_uploaded_pdf: boolean;
   sort_order: number;
   is_published: boolean;
-  updated_at: string | null;
+  updated_at: string;
   parent_pdf_section_id: number | null;
   descendant_count: number;
   children: CodeSection[];
@@ -58,7 +60,7 @@ export interface SectionAncestor {
   id: number;
   section_number: string;
   title: string;
-  node_type: string;
+  node_type: NodeType;
 }
 
 /** A section with its chapter, and the sections above it when it came from flattenTreeSections. */
@@ -129,10 +131,12 @@ export interface CrossRefProps {
 
 /** Something an import or bulk action could not do. */
 export interface ImportFailure {
+  /** A section: its id and number. A file: its name, and its address if it was fetched. */
+  id?: number;
   section_number?: string;
   filename?: string;
   url?: string;
-  error?: string;
+  error: string;
 }
 
 /** The counts of one or more linked-PDF imports, added together. */
@@ -147,6 +151,12 @@ export interface SyncResult {
   warnings: string[];
 }
 
+/** What one request to POST /api/codification/import-linked-pdfs answers. */
+export interface SyncPage extends SyncResult {
+  total: number;
+  next_offset: number | null;
+}
+
 export interface CodeRevision {
   id: number;
   ordinance_number: string;
@@ -155,7 +165,7 @@ export interface CodeRevision {
   previous_body: string;
   new_body: string;
   edited_by: string;
-  created_at: string | null;
+  created_at: string;
 }
 
 /** A section as the editor's form holds it and sends it. */
@@ -192,7 +202,7 @@ export interface AdminView {
 /** A section as an import preview shows it. See api/app/modules/codification/import_reading.py. */
 export interface PreviewNode {
   section_number: string;
-  node_type: string;
+  node_type: NodeType;
   article: string;
   title: string;
   summary: string;

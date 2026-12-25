@@ -43,7 +43,7 @@ interface PdfTestResults {
 /** What GET /api/pages/public/accessibility-results sends. */
 interface Results {
   criteria: Criterion[];
-  pdf?: PdfTestResults;
+  pdf: PdfTestResults;
 }
 
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);

@@ -23,7 +23,7 @@ import { validationError } from '../../../core/http.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
-import type { FoiaRequest, Thrown } from '../types.js';
+import type { RecordsRequestReceipt, RecordsRequestStatus, Thrown } from '../types.js';
 
 export const NO_REPLY = 'With no email or phone number, we cannot reply to you. You will get a request number, which is all you need to check on this request and download the records.';
 
@@ -42,13 +42,13 @@ export function useFoiaRequest(me?: UserPayload | null) {
       setFoiaForm((f) => (f.requester_email ? f : { ...f, requester_email: me.email!.trim() }));
     }
   }, [me?.email]);
-  const [foiaResult, setFoiaResult] = useState<(FoiaRequest & { noReply: boolean }) | null>(null);
+  const [foiaResult, setFoiaResult] = useState<(RecordsRequestReceipt & { noReply: boolean }) | null>(null);
   const [foiaErr, setFoiaErr] = useState<unknown>(null);
   const [foiaSubmitting, setFoiaSubmitting] = useState(false);
   // Set before the confirmation opens, when a second press must do nothing yet.
   const sendingRef = useRef(false);
   const [foiaLookupNum, setFoiaLookupNum] = useState('');
-  const [foiaLookupRes, setFoiaLookupRes] = useState<FoiaRequest | null>(null);
+  const [foiaLookupRes, setFoiaLookupRes] = useState<RecordsRequestStatus | null>(null);
   const [foiaLookupErr, setFoiaLookupErr] = useState<unknown>(null);
   const [foiaLookupBusy, setFoiaLookupBusy] = useState(false);
 

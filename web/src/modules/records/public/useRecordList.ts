@@ -29,7 +29,7 @@ export function useRecordList({ q, category, year }: { q: string; category: stri
 
   useEffect(() => {
     publicData('/api/pdf/public/companions?source_type=record', null)
-      .then((d: { updating?: { source_id: number | string }[] } | null) => setUpdatingIds(new Set((d?.updating || []).map((c) => Number(c.source_id)))))
+      .then((d: { updating?: { source_id: number }[] } | null) => setUpdatingIds(new Set((d?.updating || []).map((c) => Number(c.source_id)))))
       .catch(() => {});
   }, []);
 

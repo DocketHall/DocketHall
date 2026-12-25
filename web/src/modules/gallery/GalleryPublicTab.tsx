@@ -28,7 +28,7 @@ import GalleryAlbumList from './GalleryAlbumList.jsx';
 import { publicRequest } from '../../core/publicRequest.js';
 import GallerySlideshow from './GallerySlideshow.jsx';
 import type { UserPayload } from '../../core/types.js';
-import type { Album, AlbumDetail, Photo } from './types.js';
+import type { Album, AlbumDetail, Photo, PhotoLikes } from './types.js';
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await publicRequest(url);
@@ -148,7 +148,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     try {
       const res = await publicRequest(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST' });
       if (!res.ok) return;
-      const updated = await res.json();
+      const updated: PhotoLikes = await res.json();
       setLikedIds((prev) => new Set([...prev, photo.id]));
       setSelectedAlbum((alb) => {
         if (!alb) return alb;

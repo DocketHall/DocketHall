@@ -23,7 +23,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { readCommandStream } from './readCommandStream.js';
 import { reportActions } from './reportActions.js';
 import { sendCommand } from './sendCommand.js';
-import type { ChatTurn, CommandReply, PendingAction, StreamPayload } from '../types.js';
+import type { ChatTurn, CommandReply, ConfirmReply, PendingAction, StreamPayload } from '../types.js';
 
 type UpdateReply = (change: (m: ChatTurn) => ChatTurn) => void;
 
@@ -42,8 +42,8 @@ const applyProgress = (evName: string, payload: StreamPayload, update: UpdateRep
 };
 
 /** The finished answer: its text, what it did, and what it wants confirmed. */
-const readReply = (finalPayload: CommandReply | null) => {
-  const res: CommandReply = finalPayload || {};
+const readReply = (finalPayload: Partial<CommandReply> | null) => {
+  const res: Partial<CommandReply> = finalPayload || {};
   const actions = Array.isArray(res?.actions) ? res.actions : [];
   const pendingActions = Array.isArray(res?.pending_actions) ? res.pending_actions : [];
   return { res, actions, pendingActions };
@@ -145,7 +145,7 @@ export function useAssistantChat({ onNavigate, currentRoute, inputRef }: {
     // Confirm and Cancel are replaced by a status line, so focus moves to the input.
     if (!othersWait) inputRef.current?.focus();
     try {
-      const res: CommandReply = await api('/api/ai/confirm', {
+      const res: ConfirmReply = await api('/api/ai/confirm', {
         method: 'POST',
         body: JSON.stringify({
           pending_actions: [{ tool: proposed.tool, args: proposed.args || {}, confirm_token: proposed.confirm_token || '' }],

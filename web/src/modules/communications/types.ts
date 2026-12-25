@@ -28,12 +28,19 @@ export interface FormField {
   required?: boolean;
   options?: string[];
   not_before?: string;
+  help_text?: string;
+  /** The rows of an impervious-surface table. */
+  rows?: string[];
 }
 
+export type FormKind = 'form' | 'poll';
+
+/** A form as GET /api/forms sends it to staff. */
 export interface CityForm {
   id: number;
+  slug: string;
   title: string;
-  form_kind: string;
+  form_kind: FormKind;
   description: string;
   fields: FormField[];
   allow_anonymous: boolean;
@@ -42,7 +49,11 @@ export interface CityForm {
   is_public: boolean;
   sort_order: number;
   forward_emails: string;
-  submission_count?: number;
+  submission_count: number;
+  poll_results: PollResults | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
 }
 
 /** A form as the editor holds it. */
@@ -61,23 +72,28 @@ export interface FormDraft {
 
 export type FormAnswer = string | number | boolean | null | { answer?: string; explanation?: string };
 
+export type SubmissionStatus = 'new' | 'reviewed' | 'archived';
+
 export interface FormSubmission {
   id: number;
+  form_id: number;
   submitter_name: string;
   submitter_email: string;
   responses: Record<string, FormAnswer>;
-  status: string;
+  status: SubmissionStatus;
   staff_notes: string;
   created_at: string;
-  forward_status: string;
+  /** Empty when the answer is not to be forwarded. */
+  forward_status: '' | 'waiting' | 'sent' | 'not_sent';
 }
 
 /** A submission as its sender sees it in My Account. */
 export interface OwnSubmission {
   id: number;
+  form_id: number;
   form_title: string;
-  form_kind: string;
-  status: string;
+  form_kind: FormKind;
+  status: SubmissionStatus;
   created_at: string;
 }
 
@@ -151,33 +167,42 @@ export interface CityLocation {
   is_public: boolean;
 }
 
+/** The public directory leaves out staff notes, and the email addresses of board members. */
+export type PublicContact = Omit<DirectoryContact, 'notes'>;
+export type PublicBoardSeat = Omit<BoardSeat, 'email' | 'notes'>;
+
 /** What GET /api/directory/public sends. */
 export interface PublicDirectory {
-  contacts: DirectoryContact[];
+  contacts: PublicContact[];
   faqs: Faq[];
   resources: CommunityResource[];
-  boards: BoardSeat[];
+  boards: PublicBoardSeat[];
   locations: CityLocation[];
 }
+
+export type NoticeCategory = 'news' | 'public_notice' | 'bid' | 'job';
 
 export interface Notice {
   id: number;
   title: string;
-  category: string;
+  category: NoticeCategory;
   summary: string;
   body: string;
   department: string;
   contact_info: string;
   attachment_url: string;
   attachment_alt: string;
-  attachment_filename?: string;
-  attachment_size_bytes?: number;
-  updated_at?: string | null;
+  attachment_filename: string;
+  attachment_size_bytes: number;
+  created_at: string;
+  updated_at: string;
   deadline_at: string | null;
   expires_at: string | null;
   publish_at: string;
   is_pinned: boolean;
   is_published: boolean;
+  /** Staff routes only. */
+  created_by?: string;
 }
 
 /** A post as the editor holds it. */
@@ -199,6 +224,8 @@ export interface NoticeDraft {
 /** A job application or a bidder's registration. */
 export interface NoticeResponse {
   id: number;
+  notice_id: number;
+  response_type: 'job_application' | 'bid_planholder';
   applicant_name: string;
   applicant_email: string;
   applicant_phone: string;
@@ -209,6 +236,7 @@ export interface NoticeResponse {
 
 export interface CityPage {
   id: number;
+  slug: string;
   title: string;
   category: string;
   summary: string;
@@ -228,19 +256,19 @@ export interface QuickLink {
 
 /** An info page as the public site reads it. */
 export interface PublicPage extends CityPage {
-  slug?: string | null;
+  /** Only there on a page that shows the accessibility test results. */
   shows_test_results?: boolean;
 }
 
 export interface PollResults {
   total_votes: number;
   /** Both are keyed by the form's own field keys. */
-  tallies?: Record<string, Record<string, number>>;
-  labels?: Record<string, string>;
+  tallies: Record<string, Record<string, number>>;
+  labels: Record<string, string>;
 }
 
 /** A form or poll as the public site reads it. */
-export interface PublicForm extends Pick<CityForm, 'id' | 'title' | 'form_kind' | 'description' | 'allow_anonymous' | 'show_poll_results'> {
+export interface PublicForm extends Pick<CityForm, 'id' | 'slug' | 'title' | 'form_kind' | 'description' | 'allow_anonymous' | 'show_poll_results' | 'closes_at' | 'poll_results'> {
+  /** The public route leaves out each question's "not_before". */
   fields: CustomQuestion[];
-  poll_results?: PollResults | null;
 }
