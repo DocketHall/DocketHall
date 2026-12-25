@@ -55,6 +55,12 @@ from .doc_renderers import (
 )
 from .... import tenancy
 
+def _meeting_title(agenda: dict, kind: str, untitled: str = "Meeting Agenda") -> str:
+    """For the title bar, with the date: every regular meeting of a body has the same name."""
+    date = agenda.get("meeting_date")
+    return f"{agenda.get('title') or untitled} — {kind}" + (f" ({date})" if date else "")
+
+
 def _page_of(anchor: str) -> str:
     """Where the contents list prints a page number: beside the link, or a screen reader meets it as a second link."""
     return f'<span class="toc-page" data-to="{anchor}"></span>'
@@ -113,7 +119,7 @@ def _render_agenda_summary(  # noqa: C901, PLR0912
         parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
         parts.append(f'<p class="notes">{esc_multiline(prefs["footer_disclosures"])}</p>')
 
-    sum_title = f"{agenda.get('title') or 'Meeting Agenda'} — Summary"
+    sum_title = _meeting_title(agenda, "Summary")
     return html_to_pdf_bytes("\n".join(parts), title=sum_title, include_page_numbers=include_page_numbers)
 
 
@@ -200,7 +206,8 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
             parts.append('<ul class="toc">')
             for item in sec_items:
                 docs = item.get("documents", [])
-                label = f'{item["position"]}. {escape_html(item["title"])}'
+                changed = {"revised": " [REVISED]", "addendum": " [ADDENDUM]"}.get(item.get("revision_status"), "")
+                label = f'{item["position"]}. {escape_html(item["title"])}{changed}'
                 if include_item_cover_sheets or docs:
                     label = f'<a href="#item-{item["position"]}">{label}</a>{_page_of(f"#item-{item["position"]}")}'
                 parts.append(f"<li>{label}")
@@ -268,7 +275,7 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
                 parts.append(f'<p class="meta">Could not embed {escape_html(doc["doc_type"])} ({escape_html(doc["filename"])})</p>')
             parts.append("</section>")
 
-    pkt_title = f"{agenda.get('title') or 'Meeting Agenda'} — Packet"
+    pkt_title = _meeting_title(agenda, "Packet")
     return html_to_pdf_bytes("\n".join(parts), title=pkt_title, include_page_numbers=include_page_numbers)
 
 
@@ -405,7 +412,7 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
         )
 
     # The title bar is where a listener learns that these minutes are a draft
-    min_title = f"{agenda.get('title') or 'Meeting'} — {'Draft Minutes' if watermark_draft else 'Minutes'}"
+    min_title = _meeting_title(agenda, "Draft Minutes" if watermark_draft else "Minutes", "Meeting")
     return html_to_pdf_bytes(
         "\n".join(parts),
         title=min_title,
