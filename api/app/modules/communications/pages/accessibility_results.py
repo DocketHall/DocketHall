@@ -81,9 +81,14 @@ def _pdf_judged(saved: dict[str, Any]) -> str:
     if not saved.get("judge"):
         return "- No person has checked these PDFs. These results come from the script alone, with no screen reader or AI model."
     heard = f", and what was recorded from {saved['voiceover']}" if saved.get("voiceover") else ". No screen reader was used"
+    viewers = (
+        "\n- What a screen reader says also depends on the program that shows the file. In our recordings Chrome, above "
+        "all, did not say table headers with table cells and got headings and lists wrong, where other viewers read the "
+        "same files right."
+    ) if saved.get("voiceover") else ""
     return (
         f"- No person has checked these PDFs. Scripts checked them, and an AI model, {saved['judge']}, judged their "
-        f"pages and tags{heard}. No person has checked its answers."
+        f"pages and tags{heard}. No person has checked its answers.{viewers}"
     )
 
 
