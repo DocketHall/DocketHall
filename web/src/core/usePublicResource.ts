@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { publicFetch } from './publicFetch.js';
 import type { JsonAnswer } from './types.js';
 
@@ -38,11 +38,12 @@ export function usePublicResource<T = JsonAnswer>(url: string, { delay = 0, fall
     }
   }, [url, fallback]);
 
+  // `delay` only debounces typing; it must not trigger a load by itself.
+  const schedule = useEffectEvent((load: () => void) => setTimeout(load, delay));
+
   useEffect(() => {
-    const t = setTimeout(reload, delay);
+    const t = schedule(reload);
     return () => clearTimeout(t);
-    // `delay` only debounces typing; it must not trigger a load by itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload]);
 
   return { ...state, reload };

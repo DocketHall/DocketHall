@@ -16,7 +16,9 @@
  */
 
 import React, { useId, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { api } from './api.js';
+import type { loadKnownContact } from './contactPrefill.js';
 import BusyButton from './BusyButton.jsx';
 import ModalDialog from './ModalDialog.jsx';
 import PdfExportChecklist from './PdfExportChecklist.jsx';
@@ -24,14 +26,31 @@ import PersonChecks from './PersonChecks.jsx';
 import RequestAccessibleVersionButton from './RequestAccessibleVersionButton.jsx';
 import { useToast } from './toast.jsx';
 
-function statusBadge(status) {
+/** The answer of an accessibility check (api/app/pdf_accessibility/). */
+interface PdfReport {
+  filename?: string;
+  page_count: number;
+  summary: string;
+  checks?: { id: string; label: string; status: string; detail: string }[];
+}
+
+interface PdfComplianceButtonProps {
+  url: string;
+  title?: string;
+  label?: string;
+  className?: string;
+  style?: CSSProperties;
+  me?: Parameters<typeof loadKnownContact>[0];
+}
+
+function statusBadge(status: string) {
   if (status === 'pass') return <span className="badge active">PASS</span>;
   if (status === 'warn') return <span className="badge draft">WARN</span>;
   return <span className="badge disabled">FAIL</span>;
 }
 
 /** The address of the document itself, given the address of its accessibility check. */
-function documentUrlFor(checkUrl) {
+function documentUrlFor(checkUrl: string) {
   const [path, query] = String(checkUrl || '').split('?');
   const base = path.replace(/\/compliance$/, '');
   const full = base.endsWith('.pdf') ? base : `${base}/download`;
@@ -45,19 +64,19 @@ export default function PdfComplianceButton({
   className = 'btn sm',
   style = undefined,
   me = null,
-}) {
+}: PdfComplianceButtonProps) {
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState<PdfReport | null>(null);
   const titleId = useId();
 
   const runCheck = async () => {
     setBusy(true);
     try {
-      const data = await api(url);
+      const data = await api<PdfReport>(url);
       setResult(data);
     } catch (err) {
-      showToast(err.message || 'Failed to check PDF compliance', 'error');
+      showToast((err as Error).message || 'Failed to check PDF compliance', 'error');
     } finally {
       setBusy(false);
     }

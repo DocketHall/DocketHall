@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { JsonAnswer } from './types.js';
 
 const IDLE = { loading: false, error: '', hasMore: false, loaded: false };
@@ -57,12 +57,13 @@ export function usePagedList<Row extends { id?: unknown } = JsonAnswer>(
   const reload = useCallback(() => run(0), [run]);
   const loadMore = useCallback(() => run(countRef.current), [run]);
 
+  // `delay` only debounces typing; it must not trigger a load by itself.
+  const schedule = useEffectEvent((load: () => void) => setTimeout(load, delay));
+
   useEffect(() => {
     if (!enabled) return undefined;
-    const t = setTimeout(reload, delay);
+    const t = schedule(reload);
     return () => clearTimeout(t);
-    // `delay` only debounces typing; it must not trigger a load by itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload, enabled]);
 
   const loading = state.loading || (enabled && !state.loaded && !state.error);

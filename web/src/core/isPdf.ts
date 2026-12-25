@@ -16,6 +16,6 @@
  */
 
 /** Whether an uploaded file is a PDF, by its type or its name. */
-export function isPdf(file) {
+export function isPdf(file: { content_type?: string | null; filename?: string | null }) {
   return file.content_type === 'application/pdf' || /\.pdf$/i.test(file.filename || '');
 }

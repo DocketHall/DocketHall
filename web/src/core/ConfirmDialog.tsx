@@ -190,6 +190,25 @@ export function ConfirmDialogHost() {
   return confirmDialog;
 }
 
+/** The dialog for a yes-or-no question, worded from its message where the caller gave no words. */
+function questionOptions(opts: ConfirmOptions, msg: string) {
+  const isDestructive = opts.danger ?? /\b(delete|remove|permanently|restore|replace|disable)\b/i.test(msg);
+  // "Delete permit 12?" gets a Delete button, "Remove this step?" a Remove button.
+  const found = msg.match(/\b(permanently delete|delete|remove|restore|replace|disable)\b/i)?.[1] || '';
+  const verb = found && found[0].toUpperCase() + found.slice(1).toLowerCase();
+  // A short question makes the best heading: "Delete permit PRM-12?", then the consequence.
+  const question = msg.match(/^([^?]{1,110}\?)\s*([\s\S]*)$/);
+  const consequence = question?.[2] || (/^(permanently )?delete$/i.test(verb) ? 'This cannot be undone.' : '');
+  return {
+    title: opts.title || question?.[1] || (verb ? `${verb}?` : 'Please confirm'),
+    message: opts.title || !question ? msg : consequence,
+    confirmLabel: opts.confirmLabel || verb || 'Confirm',
+    cancelLabel: opts.cancelLabel || 'Cancel',
+    extraLabel: opts.extraLabel,
+    danger: isDestructive,
+  };
+}
+
 /**
  * Promise-based accessible replacement for window.confirm(). With `extraLabel` the dialog
  * has a third button, which resolves to 'extra'.
@@ -201,23 +220,7 @@ export function confirmAction(messageOrOptions?: string | (ConfirmOptions & { pr
     ? { message: messageOrOptions }
     : (messageOrOptions || {});
   const msg = String(opts.message || '');
-  const isDestructive = opts.danger ?? /\b(delete|remove|permanently|restore|replace|disable)\b/i.test(msg);
-  // "Delete permit 12?" gets a Delete button, "Remove this step?" a Remove button.
-  const found = msg.match(/\b(permanently delete|delete|remove|restore|replace|disable)\b/i)?.[1] || '';
-  const verb = found && found[0].toUpperCase() + found.slice(1).toLowerCase();
-  // A short question makes the best heading: "Delete permit PRM-12?", then the consequence.
-  const question = msg.match(/^([^?]{1,110}\?)\s*([\s\S]*)$/);
-  const consequence = question?.[2] || (/^(permanently )?delete$/i.test(verb) ? 'This cannot be undone.' : '');
-  if (_hostHandler) {
-    return _hostHandler({
-      title: opts.title || question?.[1] || (verb ? `${verb}?` : 'Please confirm'),
-      message: opts.title || !question ? msg : consequence,
-      confirmLabel: opts.confirmLabel || verb || 'Confirm',
-      cancelLabel: opts.cancelLabel || 'Cancel',
-      extraLabel: opts.extraLabel,
-      danger: isDestructive,
-    });
-  }
+  if (_hostHandler) return _hostHandler(questionOptions(opts, msg));
   if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
     return Promise.resolve(Boolean(window.confirm(msg)));
   }

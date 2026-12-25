@@ -16,21 +16,43 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, ElementType, KeyboardEvent, SyntheticEvent } from 'react';
 import { useToast } from './toast.jsx';
 
 /** The open field's accessible name, worked out from the control's `title`. */
-function editorLabel(title, ariaLabel, placeholder) {
+function editorLabel(title: string, ariaLabel: string, placeholder: string) {
   const named = String(title || '').replace(/^click to (edit|add)\s+/i, '');
   return ariaLabel || named.charAt(0).toUpperCase() + named.slice(1) || placeholder || 'Edit value';
 }
 
-const editableClass = (empty, className) => `editable${empty ? ' editable-empty' : ''}${className ? ` ${className}` : ''}`;
+const editableClass = (empty: unknown, className: string) => `editable${empty ? ' editable-empty' : ''}${className ? ` ${className}` : ''}`;
+
+interface EditorActions {
+  multiline: boolean;
+  commit: () => void;
+  cancel: () => void;
+}
 
 /** Escape cancels; Enter saves, or Ctrl/Cmd+Enter in a multiline field. */
-function handleEditorKey(e, { multiline, commit, cancel }) {
+function handleEditorKey(e: KeyboardEvent, { multiline, commit, cancel }: EditorActions) {
   if (e.key === 'Escape') { e.preventDefault(); cancel(); }
   if (!multiline && e.key === 'Enter') { e.preventDefault(); commit(); }
   if (multiline && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); commit(); }
+}
+
+interface InlineEditableProps {
+  value?: string | null;
+  placeholder?: string;
+  required?: boolean;
+  multiline?: boolean;
+  listId?: string;
+  title: string;
+  ariaLabel?: string;
+  className?: string;
+  /** Any element name. */
+  as?: ElementType;
+  style?: CSSProperties;
+  onSave: (next: string) => unknown;
 }
 
 /**
@@ -46,14 +68,15 @@ export function InlineEditable({
   title,
   ariaLabel = '',
   className = '',
-  as: Tag = /** @type {any} */ ('span'), // any element name; `any` keeps the ref assignable
+  as: Tag = 'span',
   style = {},
   onSave,
-}) {
+}: InlineEditableProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value || '');
-  const inputRef = useRef(null);
-  const triggerRef = useRef(null);
+  // The one ref serves the input and the textarea.
+  const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const triggerRef = useRef<HTMLElement>(null);
   const doneRef = useRef(false);
   const takeFocusRef = useRef(true);
   const [refused, setRefused] = useState(false);
@@ -70,7 +93,7 @@ export function InlineEditable({
     requestAnimationFrame(() => triggerRef.current?.focus?.());
   };
 
-  const startEdit = (e) => {
+  const startEdit = (e?: SyntheticEvent) => {
     e?.stopPropagation?.();
     doneRef.current = false;
     takeFocusRef.current = true;
@@ -80,7 +103,7 @@ export function InlineEditable({
   };
 
   /** Open again with what was typed. Someone who has moved on to another control is left there. */
-  const reopen = (text) => {
+  const reopen = (text: string) => {
     const at = document.activeElement;
     takeFocusRef.current = !at || at === document.body || at === triggerRef.current;
     doneRef.current = false;
@@ -107,7 +130,7 @@ export function InlineEditable({
     try {
       await onSave(next);
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast((err as Error).message, 'error');
       reopen(next);
     }
   };
@@ -119,10 +142,10 @@ export function InlineEditable({
       value: draft,
       'aria-label': labelText,
       'aria-invalid': refused || undefined,
-      onChange: (e) => setDraft(e.target.value),
+      onChange: (e: SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.currentTarget.value),
       onBlur: commit,
-      onClick: (e) => e.stopPropagation(),
-      onKeyDown: (e) => handleEditorKey(e, { multiline, commit, cancel }),
+      onClick: (e: SyntheticEvent) => e.stopPropagation(),
+      onKeyDown: (e: KeyboardEvent) => handleEditorKey(e, { multiline, commit, cancel }),
       style: { font: 'inherit', width: '100%', minWidth: '220px', padding: '.25rem .45rem' },
     };
     return multiline
@@ -142,7 +165,7 @@ export function InlineEditable({
       title={title}
       style={style}
       onClick={startEdit}
-      onKeyDown={(e) => {
+      onKeyDown={(e: KeyboardEvent) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           startEdit(e);

@@ -16,6 +16,7 @@
  */
 
 import { useLayoutEffect } from 'react';
+import type { RefObject } from 'react';
 import { focusElement } from './useViewFocus.js';
 
 /**
@@ -25,13 +26,16 @@ import { focusElement } from './useViewFocus.js';
  * or previous row (`data-focus-group`, or `sameActions` when given), else the nearest
  * heading (WCAG 2.4.3).
  */
-export function holdFocus(control = document.activeElement, sameActions = []) {
+export function holdFocus(
+  control: Element | null = document.activeElement,
+  sameActions: (Element | null | undefined)[] = [],
+) {
   const key = control?.getAttribute?.('data-focus-key');
   const group = control?.getAttribute?.('data-focus-group');
   const peers = group && !sameActions.length ? [...document.querySelectorAll(`[data-focus-group="${group}"]`)] : sameActions;
   const at = peers.indexOf(control);
   const near = at >= 0 ? [peers[at + 1], peers[at - 1]] : [];
-  const ancestors = [];
+  const ancestors: HTMLElement[] = [];
   for (let node = control?.parentElement; node; node = node.parentElement) ancestors.push(node);
 
   return () => setTimeout(() => {
@@ -41,9 +45,10 @@ export function holdFocus(control = document.activeElement, sameActions = []) {
       ? [...document.querySelectorAll('[data-focus-key]')].find((n) => n.getAttribute('data-focus-key') === key)
       : null;
     const target = [keyed, control, ...near].find((el) => el?.isConnected && el !== document.body);
-    if (target && focusElement(target)) return;
+    // Elements of this page are HTML or SVG, and both can be focused.
+    if (target && focusElement(target as HTMLElement)) return;
     for (const node of ancestors) {
-      const heading = node.isConnected && node.querySelector('h1, h2, h3');
+      const heading = node.isConnected && node.querySelector<HTMLElement>('h1, h2, h3');
       if (heading && focusElement(heading)) return;
     }
   }, 0);
@@ -54,17 +59,17 @@ const CONTROLS = 'button, a[href]';
 /**
  * For the actions of a list row: when the row is removed while one of them has focus, such
  * as after a delete, focus the same action in the next or previous row, else the heading.
- * @param {import('react').RefObject<HTMLElement | null>} ref the element around the row's actions
- * @param {string} selector finds that element in every row
+ * @param ref the element around the row's actions
+ * @param selector finds that element in every row
  */
-export function useRowFocus(ref, selector) {
+export function useRowFocus(ref: RefObject<HTMLElement | null>, selector: string) {
   // A layout effect ends while the row is still in the page, so its neighbours can be found.
   useLayoutEffect(() => {
     const root = ref.current;
     return () => {
       const control = document.activeElement;
       if (!root?.contains(control)) return;
-      const at = [...root.querySelectorAll(CONTROLS)].indexOf(/** @type {HTMLElement} */ (control));
+      const at = [...root.querySelectorAll(CONTROLS)].indexOf(control as HTMLElement); // contains() was true
       const rows = root.closest('table, ul, ol, [role="list"]')?.querySelectorAll(selector) || [root];
       const sameActions = [...rows].map((row) => {
         if (row === root) return control;

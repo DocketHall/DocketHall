@@ -1,14 +1,4 @@
 {
-  "src/core/ConfirmDialog.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/core/RequestAccessibleVersionButton.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/modules/communications/PagesAndFormsPublicTabs.jsx": {
     "complexity": {
       "count": 1
