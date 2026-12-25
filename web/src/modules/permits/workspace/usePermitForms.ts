@@ -62,7 +62,7 @@ function projectValues(permit: PermitDetail) {
  */
 export function usePermitForms(permit: PermitDetail, within?: string) {
   const kept = { within };
-  const review: RecordForm<ReviewValues> = useRecordForm(permit.id, {
+  const review: RecordForm<ReviewValues> = useRecordForm<ReviewValues>(permit.id, {
     status: permit.status,
     fee_amount: permit.fee_amount || '',
     payment_status: permit.payment_status || 'unpaid',

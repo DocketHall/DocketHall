@@ -17,9 +17,9 @@
 
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
-import type { Parcel } from '../detailTypes.js';
+import type { ListedParcel } from '../detailTypes.js';
 
-export default function SavedParcelsTable({ rows, openParcel }: { rows: Parcel[]; openParcel: (parcelId: string, address: string) => void }) {
+export default function SavedParcelsTable({ rows, openParcel }: { rows: ListedParcel[]; openParcel: (parcelId: string, address: string) => void }) {
   return (
     <div role="region" tabIndex={0} aria-label="Saved parcels" className="scroll-x">
       <DataTable aria-label="Saved parcels" className="flush">

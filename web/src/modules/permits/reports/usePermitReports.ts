@@ -26,6 +26,7 @@ export interface LedgerRowData {
   permit_number: string;
   permit_type: string;
   name: string;
+  contractor_name: string;
   contractor_license: string;
   project_address: string;
   date_issued: string;
@@ -35,13 +36,18 @@ export interface LedgerRowData {
   plan_check_fee: number;
   plan_check_fee_75: number;
   surcharge: number;
+  paid: number;
+  is_paid: boolean;
   paid_mark: string;
   date_finaled: string;
 }
 
 export interface LedgerReport {
+  city_title: string;
+  year: number;
+  quarter: number | null;
   period_label: string;
-  config?: LedgerConfig;
+  config: LedgerConfig;
   rows: LedgerRowData[];
   totals: {
     valuation: number;
@@ -51,7 +57,7 @@ export interface LedgerReport {
     plan_check_fee_75: number;
     surcharge: number;
     paid: number;
-    total_inspector_fees?: number;
+    total_inspector_fees: number;
   };
 }
 
@@ -70,6 +76,8 @@ export interface AssessorRow {
   project_value: number;
   project_description: string;
   assessment_final_date: string;
+  parcel_id: string;
+  estimated_value: string;
 }
 
 export interface InspectionRow {
@@ -78,8 +86,11 @@ export interface InspectionRow {
   contact: string;
   permit_type: string;
   issued_date: string;
+  scope_summary: string;
   pending_inspections: string;
   as_built_status: string;
+  latest_note: string;
+  status: string;
 }
 
 export interface ReportSummary {
@@ -89,18 +100,25 @@ export interface ReportSummary {
     issued: number;
     avg_turnaround_days: number | null;
     total_estimated_value: number;
+    by_status: { status: string; count: number }[];
     by_type: { type: string; count: number }[];
-    by_month: { month: string; count: number }[];
+    by_month: { month: string; count: number; estimated_value: number }[];
+    statutory_overdue: number;
+    statutory_warning: number;
   };
   revenue: {
     payments_cents: number;
     fees_assessed_cents: number;
+    waivers_cents: number;
+    refunds_cents: number;
     balance_due_cents: number;
+    escrow_deposited_cents: number;
+    escrow_refunded_cents: number;
     escrow_held_cents: number;
   };
   inspections: { scheduled: number; passed: number; failed: number; partial: number };
-  contractors: { compliant: number; blocked: number; expiring_soon: number };
-  compliance_programs: { ok: number; due_soon: number; overdue: number };
+  contractors: { total: number; compliant: number; blocked: number; expiring_soon: number };
+  compliance_programs: { total: number; ok: number; due_soon: number; overdue: number };
   code_enforcement: { total: number; open: number; overdue: number };
 }
 

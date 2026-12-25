@@ -18,14 +18,14 @@
 import React from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
-import type { ChecklistEntry, Inspection, PermitDetail, PermitDocument } from '../detailTypes.js';
+import type { ChecklistEntry, Inspection, InspectionChanges, PermitDetail, PermitDocument } from '../detailTypes.js';
 
 /** The row under an inspection with its field checklist and attached photos. */
 export default function InspectionChecklist({
   permit, ins, cl, docs, isManager, patchInspection, newCheckItem, setNewCheckItem, busy, setBusy, onUpdated,
 }: {
   permit: PermitDetail; ins: Inspection; cl: ChecklistEntry[]; docs: PermitDocument[]; isManager?: boolean;
-  patchInspection: (ins: Inspection, body: Partial<Inspection>) => Promise<void>;
+  patchInspection: (ins: Inspection, body: InspectionChanges) => Promise<void>;
   newCheckItem: string; setNewCheckItem: (item: string) => void; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
 }) {
   const showToast = useToast();

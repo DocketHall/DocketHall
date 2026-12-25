@@ -102,7 +102,7 @@ export default function CitationsContestsTab() {
     setAdjustedAmount(centsToAmount(amountToCents(c.amount_due)));
   }
 
-  async function resolveContest(outcome: string) {
+  async function resolveContest(outcome: CitationBill['dispute_status']) {
     if (!reviewing) return;
     if (outcome === 'dismissed' && !(await confirmAction({
       title: `Dismiss citation ${reviewing.reference_number}?`,

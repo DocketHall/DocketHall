@@ -17,11 +17,11 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
-import type { Survey } from '../detailTypes.js';
+import type { SurveyLookup } from '../detailTypes.js';
 
 /** The latest survey the city has on file for the address or parcel, or null. */
 export function useSurveyNotice(propertyAddress: string, parcelId: string) {
-  const [surveyNotice, setSurveyNotice] = useState<Survey | null>(null);
+  const [surveyNotice, setSurveyNotice] = useState<SurveyLookup | null>(null);
   useEffect(() => {
     const addr = propertyAddress.trim();
     const pid = parcelId.trim();
@@ -34,7 +34,7 @@ export function useSurveyNotice(propertyAddress: string, parcelId: string) {
       const qs = new URLSearchParams();
       if (addr) qs.set('address', addr);
       if (pid) qs.set('parcel_id', pid);
-      api<{ count: number; latest: Survey | null }>(`/api/permits/surveys/lookup?${qs.toString()}`)
+      api<{ count: number; latest: SurveyLookup | null }>(`/api/permits/surveys/lookup?${qs.toString()}`)
         .then((res) => { if (active) setSurveyNotice(res?.count > 0 ? res.latest : null); })
         .catch(() => { if (active) setSurveyNotice(null); });
     }, 300);

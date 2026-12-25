@@ -44,7 +44,7 @@ export default function CitationHearingReview({
   resolutionNotes: string;
   setResolutionNotes: (notes: string) => void;
   saving: boolean;
-  resolveContest: (outcome: string) => void;
+  resolveContest: (outcome: CitationBill['dispute_status']) => void;
 }) {
   return (
     <div className="card stack box-info">

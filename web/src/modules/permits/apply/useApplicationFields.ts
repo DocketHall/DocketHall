@@ -16,13 +16,13 @@
  */
 
 import { useState } from 'react';
-import type { Contractor, ContractorCheck, CustomData, LinkedPermit, PermitDetail } from '../detailTypes.js';
+import type { ContractorCheck, CustomData, LinkedPermit, PermitDetail, RegisteredContractor } from '../detailTypes.js';
 
 export interface Contact { name: string; email: string; phone: string }
 export interface QueuedDoc { file: File; category: string; item?: string }
 export interface DraftDoc { category: string; name: string; item?: string }
 /** A permit this application can depend on. */
-export type LinkCandidate = Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'status' | 'project_name'>;
+export type LinkCandidate = Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'property_address' | 'status' | 'project_name'>;
 export type SavedPrerequisite = LinkedPermit & { id?: number };
 export type ApplicationForm = ReturnType<typeof useApplicationFields>['form'];
 export type ApplicationSetters = ReturnType<typeof useApplicationFields>['setters'];
@@ -73,7 +73,7 @@ function useContractorFields() {
   const [contractorLicense, setContractorLicense] = useState('');
   const [contractorCheck, setContractorCheck] = useState<ContractorCheck | null>(null);
   const [manualContractor, setManualContractor] = useState(false);
-  const [registeredContractors, setRegisteredContractors] = useState<Contractor[]>([]);
+  const [registeredContractors, setRegisteredContractors] = useState<RegisteredContractor[]>([]);
   const [setters] = useState(() => ({
     setPerformedBy, setContractorId, setContractorName, setContractorLicense, setContractorCheck,
     setManualContractor, setRegisteredContractors,

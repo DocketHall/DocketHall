@@ -50,10 +50,10 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
   const [editingCat, setEditingCat] = useState(false);
   const [catName, setCatName] = useState(permitType.name || '');
   const [catDesc, setCatDesc] = useState(permitType.description || '');
-  const [catKind, setCatKind] = useState(permitType.kind || 'construction');
-  const [catExp, setCatExp] = useState(permitType.expiration_rule || 'none');
+  const [catKind, setCatKind] = useState<string>(permitType.kind || 'construction');
+  const [catExp, setCatExp] = useState<string>(permitType.expiration_rule || 'none');
   const [catReqFields, setCatReqFields] = useState(Array.isArray(permitType.required_fields) ? permitType.required_fields : []);
-  const [catPricingMode, setCatPricingMode] = useState(permitType.pricing_mode || 'quote_required');
+  const [catPricingMode, setCatPricingMode] = useState<string>(permitType.pricing_mode || 'quote_required');
   const [catBaseFee, setCatBaseFee] = useState(
     permitType.base_fee_cents != null ? (Number(permitType.base_fee_cents) / 100).toFixed(2) : '',
   );
@@ -63,7 +63,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
   const [catAutoIssue, setCatAutoIssue] = useState(Boolean(permitType.auto_issue_on_payment));
   const [catRequiresAsBuilt, setCatRequiresAsBuilt] = useState(Boolean(permitType.requires_as_built));
   const [catAsBuiltReqText, setCatAsBuiltReqText] = useState(permitType.as_built_requirements_text || '');
-  const [catAsBuiltRole, setCatAsBuiltRole] = useState(permitType.as_built_approver_role || 'city_engineer');
+  const [catAsBuiltRole, setCatAsBuiltRole] = useState<string>(permitType.as_built_approver_role || 'city_engineer');
 
   const [editingUseId, setEditingUseId] = useState<number | null>(null);
   const [useDraft, setUseDraft] = useState<ItemDraft | null>(null);

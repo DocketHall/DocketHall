@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import type { Contractor, ContractorCheck, CustomField, PermitDetail, PermitType, StaffUser } from '../detailTypes.js';
+import type { ContractorCheck, CustomField, PermitDetail, PermitType, RegisteredContractor, StaffUser } from '../detailTypes.js';
 
 export type CheckType = 'completeness' | 'code_check';
 
@@ -29,7 +29,9 @@ export interface AiReview {
   model: string;
   report: string;
   created_by: string;
-  created_at: string | null;
+  created_at: string;
+  /** Whether the permit has not changed since. A report just written comes without it. */
+  is_current?: boolean;
 }
 
 export interface AiState {
@@ -42,7 +44,7 @@ export interface AiState {
 
 export type PermitData = ReturnType<typeof usePermitData>;
 type Watch = (name: string, request: Promise<unknown>) => void;
-type LinkCandidate = Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'property_address' | 'status'>;
+type LinkCandidate = Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'property_address' | 'status' | 'project_name'>;
 
 const AI_OFF: AiState = { enabled: false, configured: false, checks: { completeness: true, code_check: true }, reviews: [], up_to_date: { completeness: false, code_check: false } };
 
@@ -62,7 +64,7 @@ function useLookupFailures(): [string[], Watch] {
   return [failures, watch];
 }
 
-interface PaymentConfig { enabled?: boolean; external_payment_url?: string }
+interface PaymentConfig { enabled: boolean; currency: string; external_payment_url: string }
 
 /** Staff list and AI reviews for managers; how to pay for applicants. */
 function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch: Watch) {
@@ -129,7 +131,7 @@ function useDecisionState(permit: PermitDetail) {
 /** The linked contractor's standing, and the contractors a manager can choose from. */
 function useContractorData(permit: PermitDetail, isManager: boolean | undefined, contractorsOn: boolean, watch: Watch) {
   const [contractorCheck, setContractorCheck] = useState<ContractorCheck | null>(null);
-  const [registeredContractors, setRegisteredContractors] = useState<Contractor[]>([]);
+  const [registeredContractors, setRegisteredContractors] = useState<RegisteredContractor[]>([]);
 
   useEffect(() => {
     const license = (permit.contractor_license || '').trim();

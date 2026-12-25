@@ -28,7 +28,7 @@ import type { FormEvent } from 'react';
 import type { Contractor, PermitDetail } from '../detailTypes.js';
 
 /** A permit filed with this contractor. */
-export type ContractorPermit = Pick<PermitDetail, 'id' | 'permit_number' | 'property_address' | 'permit_type_name' | 'status'>;
+export type ContractorPermit = Pick<PermitDetail, 'id' | 'permit_number' | 'property_address' | 'permit_type_name' | 'status' | 'created_at'>;
 export type Contractors = ReturnType<typeof useContractors>;
 
 export function useContractors(initialTab?: string) {

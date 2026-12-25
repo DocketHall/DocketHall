@@ -19,13 +19,13 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
 import SavedParcels from './SavedParcels.jsx';
-import type { Parcel } from '../detailTypes.js';
+import type { ListedParcel } from '../detailTypes.js';
 
 export default function PropertySearchCard({
   parcelId, setParcelId, address, setAddress, allParcels, loading, parcelsError, loadParcels, loadProfile, openParcel, onAdd,
 }: {
   parcelId: string; setParcelId: (value: string) => void; address: string; setAddress: (value: string) => void;
-  allParcels: Parcel[]; loading?: boolean; parcelsError?: string; loadParcels: () => void;
+  allParcels: ListedParcel[]; loading?: boolean; parcelsError?: string; loadParcels: () => void;
   loadProfile: (parcelId: string, address: string) => void; openParcel: (parcelId: string, address: string) => void;
   onAdd: () => void;
 }) {
