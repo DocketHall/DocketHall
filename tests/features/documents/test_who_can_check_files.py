@@ -35,7 +35,7 @@ def test_everyone_whose_uploads_are_checked_can_check_a_file_first(applicant_cli
 
 
 @pytest.mark.parametrize("permission", ["codification.manage", "notices.manage", "records.manage"])
-def test_checking_files_does_not_open_the_requests_from_residents(permission):
+def test_checking_files_does_not_open_the_requests_from_residents(api_client, permission):
     assert sign_up("non_admin_staff", permission).get("/api/pdf/remediation-requests").status_code == 403
 
 
