@@ -88,11 +88,9 @@ def test_a_message_is_retried_later_after_a_failure(mail):
 
 
 def test_a_message_that_keeps_failing_is_shown_to_staff_and_can_be_sent_again(admin_client, mail):
-    from app import outbox
-
     mail.down = True
     queue()
-    for _ in range(outbox.MAX_ATTEMPTS):
+    for _ in range(6):
         make_due()
         assert deliver() == 1
     make_due()
@@ -100,7 +98,7 @@ def test_a_message_that_keeps_failing_is_shown_to_staff_and_can_be_sent_again(ad
     listed = ok(admin_client.get(URL))
     assert (listed["waiting"], listed["failed"]) == (0, 1)
     message, = listed["messages"]
-    assert (message["status"], message["attempts"], message["can_retry"]) == ("failed", outbox.MAX_ATTEMPTS, True)
+    assert (message["status"], message["attempts"], message["can_retry"]) == ("failed", 6, True)
     assert message["recipient"] == "pat@example.com" and "secret-token" not in str(listed)
 
     mail.down = False
@@ -148,12 +146,14 @@ def test_the_reason_is_kept_when_email_was_turned_off_while_a_message_waited(mai
 def test_a_waiting_alert_is_not_sent_to_someone_who_has_unsubscribed(mail):
     from app import subscriptions
 
-    sql("INSERT INTO public_subscriptions (email, topic, token) VALUES ('pat@example.com', 'agendas', 't')")
+    sql("INSERT INTO public_subscriptions (email, topic, token) VALUES "
+        "('pat@example.com', 'agendas', 't'), ('sam@example.com', 'agendas', 's')")
     subscriptions.notify_topic_subscribers("agendas", "Meeting", "Tonight")
-    assert rows() == 1
-    sql("UPDATE public_subscriptions SET is_active = FALSE")
-    assert deliver() == 1
-    assert (mail, rows()) == ([], 0)
+    assert rows() == 2
+    sql("UPDATE public_subscriptions SET is_active = FALSE WHERE email = 'pat@example.com'")
+    assert deliver() == 2
+    (to, _, _), = mail
+    assert "sam@example.com" in to and rows() == 0
 
 
 def test_a_text_message_is_dropped_when_there_is_no_longer_a_service_to_take_it(api_client, monkeypatch):
@@ -244,6 +244,7 @@ def test_a_demo_site_saves_and_sends_nothing(mail, monkeypatch):
     queue()
     monkeypatch.setenv("DEMO_MODE", "true")
     queue()
+    assert rows() == 1  # the second was not saved
     assert deliver() == 0
     assert rows() == 0 and mail == []
 
@@ -284,3 +285,87 @@ def test_the_background_dispatcher_sends_what_is_saved(mail):
     finally:
         outbox.stop_dispatcher()
     assert len(mail) == 1
+
+
+def test_a_message_that_expires_while_another_is_sent_is_not_sent(mail, monkeypatch):
+    from app import mail_server
+
+    sent = []
+
+    def send(*args, **_):
+        sent.append(args[5])
+        sql("UPDATE core_outbox SET expires_at = now() WHERE subject = 'two'")
+
+    monkeypatch.setattr(mail_server, "send_smtp_mail", send)
+    queue("one")
+    queue("two")
+    assert deliver() == 1
+    assert sent == ["one"]
+
+
+def test_a_message_that_cannot_be_read_says_so(mail):
+    queue()
+    sql("UPDATE core_outbox SET payload = 'enc:v1:unreadable'")
+    assert deliver() == 1
+    assert sql("SELECT last_error FROM core_outbox")[0] == "The saved message cannot be decrypted"
+
+
+def test_sending_one_message_leaves_the_others_alone(mail, monkeypatch):
+    from app import mail_server
+
+    failures = {"one": OSError, "two": TimeoutError}
+
+    def send(*args, **_):
+        if error := failures.get(args[5]):
+            raise error("no")
+
+    monkeypatch.setattr(mail_server, "send_smtp_mail", send)
+    for subject in ("one", "two", "three"):
+        queue(subject)
+    assert deliver() == 3
+    assert sql("SELECT array_agg(subject || ': ' || last_error ORDER BY id) FROM core_outbox")[0] == [
+        "one: Could not send the email (OSError)", "two: Could not send the email (TimeoutError)"]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_dispatcher_does_not_touch_a_message_another_has_taken_over(mail, monkeypatch, fails):
+    from app import mail_server
+
+    def send(*_args, **_):
+        sql("UPDATE core_outbox SET attempts = attempts + 1")  # as the other dispatcher's claim does
+        if fails:
+            raise OSError("no")
+
+    monkeypatch.setattr(mail_server, "send_smtp_mail", send)
+    queue()
+    assert deliver() == 1
+    assert sql("SELECT status, attempts, last_error FROM core_outbox") == ("pending", 2, "")
+
+
+def test_a_webhook_that_was_switched_off_while_a_message_waited_gets_nothing(api_client, monkeypatch):
+    from app import webhook_delivery, webhooks
+
+    calls = []
+    monkeypatch.setattr(webhook_delivery, "send_delivery", lambda *a: calls.append(a) or {"success": True})
+    sql("INSERT INTO outbound_webhooks (name, target_url, events) VALUES ('Hook', 'https://hooks.example.com/a', '[\"*\"]'::jsonb)")
+    webhooks.dispatch_webhook_event("permit.created", {"id": 1})
+    sql("UPDATE outbound_webhooks SET enabled = FALSE")
+    assert deliver() == 1
+    assert (calls, rows()) == ([], 0)
+
+
+def test_staff_see_and_retry_one_problem_at_a_time(admin_client, mail):
+    for subject in ("gave up", "gave up too", "will retry", "not tried yet"):
+        queue(subject)
+    sql("UPDATE core_outbox SET status = 'failed', last_error = 'no' WHERE subject LIKE 'gave up%%'")
+    sql("UPDATE core_outbox SET last_error = 'no' WHERE subject = 'will retry'")
+    listed = ok(admin_client.get(URL))
+    assert (listed["waiting"], listed["failed"]) == (2, 2)
+    assert [(m["subject"], m["next_attempt_at"] is not None) for m in listed["messages"]] == [
+        ("will retry", True), ("gave up too", False), ("gave up", False)]
+
+    page = admin_client.get(URL, params={"limit": 2})
+    assert (len(ok(page)["messages"]), page.headers["X-Has-More"]) == (2, "true")
+
+    ok(admin_client.post(f"{URL}/{listed['messages'][2]['id']}/retry"))
+    assert sql("SELECT status FROM core_outbox WHERE subject = 'gave up too'")[0] == "failed"

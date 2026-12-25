@@ -2,6 +2,7 @@
 
 import io
 import zipfile
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from app.backup import offsite
@@ -62,3 +63,19 @@ def test_only_the_oldest_backups_of_this_city_are_removed(storage):
 def test_the_next_backup_waits_until_it_is_due(storage):
     assert offsite.run_scheduled_offsite_backup()["ran"]
     assert offsite.run_scheduled_offsite_backup() == {"ran": False, "reason": "not_due"}
+
+
+@pytest.mark.parametrize(("how_often", "days_since", "ran"), [("daily", 2, True), ("weekly", 2, False), ("weekly", 8, True)])
+def test_a_backup_is_due_as_often_as_was_chosen(storage, how_often, days_since, ran):
+    last = (datetime.now(UTC) - timedelta(days=days_since)).isoformat()
+    with pool.connection() as conn:
+        conn.execute(
+            "UPDATE core_integrations SET config = config || jsonb_build_object('schedule_frequency', %s::text, "
+            "'last_offsite_backup_at', %s::text) WHERE provider = 'offsite_backup_policy'", (how_often, last))
+    assert offsite.run_scheduled_offsite_backup()["ran"] is ran
+
+
+def test_a_demo_site_copies_nothing(storage, monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "true")
+    assert offsite.run_scheduled_offsite_backup(force=True) == {"ran": False, "reason": "demo_mode"}
+    assert storage.names() == set()
