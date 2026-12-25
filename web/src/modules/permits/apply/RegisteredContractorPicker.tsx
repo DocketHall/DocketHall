@@ -27,6 +27,10 @@ function SelectedContractor({ id, name, license, check }: {
   id: string; name: string; license: string; check: ContractorCheck | null;
 }) {
   if (!id) return null;
+  // Only staff are sent the expiry date, so a missing one says nothing about a certificate.
+  const expires = formatDateOnly(check?.contractor?.insurance_expires_at);
+  const certificate = [expires && `COI Exp: ${expires}`, check?.contractor?.coi_on_file && 'COI on File']
+    .filter(Boolean).join(' · ');
   return (
     <div
       className="surface small-text box-pad-sm gap-above-sm"
@@ -36,8 +40,7 @@ function SelectedContractor({ id, name, license, check }: {
       </div>
       {check?.matched && check.compliant && (
         <div className="help-text text-success">
-          Verified Active (COI Exp: {formatDateOnly(check.contractor?.insurance_expires_at, 'On file')}
-          {check.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
+          Verified Active{certificate && ` (${certificate})`}
         </div>
       )}
       {check?.matched && !check.compliant && (
