@@ -29,7 +29,7 @@ from app import render_limits
 from app.pdf import check as pdf_check
 from app.pdf_accessibility import companions as pdf_companions
 from app.modules.agendas.agenda_pdf import doc_renderers
-from app.modules.codification.parser import clean_pdf_pages, ocr_and_clean, split_section_body_into_children, tree_parser
+from app.modules.codification.parser import book_builder, clean_pdf_pages, ocr_and_clean, split_section_body_into_children
 from fastapi import HTTPException
 
 from tests.support.waiting import wait_until
@@ -79,9 +79,9 @@ def test_longest_section_text_is_cleaned_and_split_in_bounded_time(text):
     try:
         cleaned = clean_pdf_pages([text])
         split_section_body_into_children(cleaned, "1")
-        tree_parser._detect_multi_section_book([p for p in cleaned.split("\n\n") if p], "", [])
-        tree_parser._is_toc_block(text)
-        for module in (ocr_and_clean, tree_parser):
+        book_builder._detect_multi_section_book([p for p in cleaned.split("\n\n") if p], "", [])
+        book_builder._is_toc_block(text)
+        for module in (ocr_and_clean, book_builder):
             module._CHAPTER_LINE_RE.match(text)
     finally:
         signal.alarm(0)
@@ -93,7 +93,7 @@ def test_faster_patterns_match_what_the_earlier_ones_did():
     for _ in range(20_000):
         line = rng.choice(["CHAPTER ", "Title  ", "chapter"]) + "".join(rng.choice("1IVXa.-: –b") for _ in range(rng.randint(0, 9)))
         want = old_chapter.match(line)
-        for module in (ocr_and_clean, tree_parser):
+        for module in (ocr_and_clean, book_builder):
             got = module._CHAPTER_LINE_RE.match(line)
             assert (got and got.groups()) == (want and want.groups()), line
 

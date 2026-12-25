@@ -49,18 +49,22 @@ _CODE_PAREN_ROMAN_RE = re.compile(r"^\((i{1,3}|iv|vi{0,3}|ix|x)\)\s+", re.IGNORE
 _CODE_BULLET_RE = re.compile(r"^[•\-\*]\s+")
 
 
-def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:  # noqa: C901
+def _is_nested_roman(marker: str, state: dict[str, str | int]) -> bool:
+    """A roman numeral, not the letter that looks like it (e.g. "i." after "h.")."""
+    roman_num = marker.lower()
+    return len(roman_num) > 1 or (
+        roman_num == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1
+    )
+
+
+def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:
     """Return hanging-indent level (0-3) for municipal code outline paragraphs."""
     # Check multi-character roman numerals before single-letter alpha (e.g. 'ii.' vs 'a.')
     m_roman = _CODE_ROMAN_RE.match(line)
-    if m_roman:
-        roman_num = m_roman.group(1).lower()
-        if len(roman_num) > 1:
-            state["last_level"] = 2
-            return 2
-        if roman_num == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1:
-            state["last_level"] = 2
-            return 2
+    if m_roman and _is_nested_roman(m_roman.group(1), state):
+        state["last_level"] = 2
+        return 2
+
 
     if _CODE_TOP_NUM_RE.match(line):
         state["last_level"] = 0
@@ -78,11 +82,10 @@ def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:
         lvl = 0 if int(state.get("last_level", 0)) == 0 else 2
         state["last_level"] = lvl
         return lvl
-    if roman := _CODE_PAREN_ROMAN_RE.match(line):
-        roman_num = roman.group(1).lower()
-        if len(roman_num) > 1 or (roman_num == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1):
-            state["last_level"] = 2
-            return 2
+    roman = _CODE_PAREN_ROMAN_RE.match(line)
+    if roman and _is_nested_roman(roman.group(1), state):
+        state["last_level"] = 2
+        return 2
     m_pa = _CODE_PAREN_ALPHA_RE.match(line)
     if m_pa:
         state["last_alpha"] = m_pa.group(1)

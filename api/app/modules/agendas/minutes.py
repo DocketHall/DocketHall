@@ -55,8 +55,45 @@ def _notes_outside_draft(notes: str) -> str:
     return "\n".join(part for part in kept if part)
 
 
+def _draft_item_lines(it: dict) -> list[str]:
+    """What the draft records for one item, followed by a blank line."""
+    ord_tag = f" [{it['ordinance_number']}]" if it.get("ordinance_number") else ""
+    lines = [f"{it['position']}. {it['title']}{ord_tag}"]
+    if it.get("minutes_motion_by") or it.get("minutes_second_by"):
+        lines.append(
+            f"   Motion: {it.get('minutes_motion_by') or '—'} | Second: {it.get('minutes_second_by') or '—'}"
+        )
+    rc = it.get("minutes_roll_call") or []
+    if rc:
+        tally = ", ".join(f"{e.get('member')}: {str(e.get('vote') or '').upper()}" for e in rc)
+        lines.append(f"   Roll Call ({it.get('minutes_vote') or ''}): {tally}")
+    elif it.get("minutes_vote"):
+        lines.append(f"   Vote: {it['minutes_vote']}")
+    if it.get("minutes_action"):
+        lines.append(f"   Action: {it['minutes_action']}")
+    if it.get("minutes_notes"):
+        lines.append(f"   Notes: {it['minutes_notes']}")
+    lines.append("")
+    return lines
+
+
+def _draft_text(ag: dict, items: list[dict]) -> str:
+    lines = [
+        f"DRAFT MINUTES — {ag['title']} ({ag.get('body') or 'Governing Body'})",
+        f"Meeting Date: {ag.get('meeting_date') or 'TBD'}  Time: {ag.get('meeting_time') or 'TBD'}",
+    ]
+    if ag.get("minutes_attendance"):
+        lines.append(f"Attendance: {ag['minutes_attendance']}")
+    lines.append("")
+    for it in items:
+        lines.extend(_draft_item_lines(it))
+    draft_text = "\n".join(lines).strip() + f"\n\n{MINUTES_DRAFT_END}"
+    kept_notes = _notes_outside_draft(ag.get("minutes_notes") or "")
+    return f"{kept_notes}\n\n{draft_text}" if kept_notes else draft_text
+
+
 @router.post("/{agenda_id}/generate-minutes-draft")
-def generate_minutes_draft(  # noqa: C901
+def generate_minutes_draft(
     agenda_id: int,
     user: dict = Depends(get_staff_user),
 ):
@@ -69,35 +106,7 @@ def generate_minutes_draft(  # noqa: C901
             raise HTTPException(status_code=404, detail="Agenda not found")
         if ag.get("minutes_status") == "approved":
             raise HTTPException(status_code=409, detail="Approved minutes cannot be overwritten with an auto-generated draft")
-        lines = [
-            f"DRAFT MINUTES — {ag['title']} ({ag.get('body') or 'Governing Body'})",
-            f"Meeting Date: {ag.get('meeting_date') or 'TBD'}  Time: {ag.get('meeting_time') or 'TBD'}",
-        ]
-        if ag.get("minutes_attendance"):
-            lines.append(f"Attendance: {ag['minutes_attendance']}")
-        lines.append("")
-        for it in with_public_names(conn, ag.get("items") or []):
-            ord_tag = f" [{it['ordinance_number']}]" if it.get("ordinance_number") else ""
-            lines.append(f"{it['position']}. {it['title']}{ord_tag}")
-            if it.get("minutes_motion_by") or it.get("minutes_second_by"):
-                lines.append(
-                    f"   Motion: {it.get('minutes_motion_by') or '—'} | Second: {it.get('minutes_second_by') or '—'}"
-                )
-            rc = it.get("minutes_roll_call") or []
-            if rc:
-                tally = ", ".join(f"{e.get('member')}: {str(e.get('vote') or '').upper()}" for e in rc)
-                lines.append(f"   Roll Call ({it.get('minutes_vote') or ''}): {tally}")
-            elif it.get("minutes_vote"):
-                lines.append(f"   Vote: {it['minutes_vote']}")
-            if it.get("minutes_action"):
-                lines.append(f"   Action: {it['minutes_action']}")
-            if it.get("minutes_notes"):
-                lines.append(f"   Notes: {it['minutes_notes']}")
-            lines.append("")
-        draft_text = "\n".join(lines).strip() + f"\n\n{MINUTES_DRAFT_END}"
-        kept_notes = _notes_outside_draft(ag.get("minutes_notes") or "")
-        if kept_notes:
-            draft_text = f"{kept_notes}\n\n{draft_text}"
+        draft_text = _draft_text(ag, with_public_names(conn, ag.get("items") or []))
         conn.execute(
             "UPDATE agendas SET minutes_notes = %s, minutes_status = 'draft', updated_at = now() WHERE id = %s",
             (draft_text, agenda_id),

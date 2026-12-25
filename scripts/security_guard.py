@@ -635,7 +635,7 @@ def check_response_iteration(source: Source) -> list[str]:
 _PUT_OBJECT_ALLOWLIST = {
     ("modules/agendas/packets.py", "_get_or_render_packet_bytes"),
     ("modules/agendas/packets.py", "get_or_render_minutes_bytes"),
-    ("modules/agendas/item_documents.py", "update_document"),
+    ("modules/agendas/document_edits.py", "update_document"),
 }
 
 

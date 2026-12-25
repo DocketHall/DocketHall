@@ -24,7 +24,7 @@ import zipfile
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app.modules.codification import bulk_import, bulk_workers, url_discovery
+from app.modules.codification import bulk_actions, bulk_import, bulk_workers, url_discovery
 from fastapi import HTTPException
 from pydantic import ValidationError
 from tests.support.rows import row
@@ -235,13 +235,13 @@ class BulkImport2Tests(unittest.TestCase):
 
         removed = []
         with (
-            patch.object(bulk_workers, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
-            patch.object(bulk_workers, "record_audit"),
-            patch.object(bulk_workers, "remove_storage_objects", side_effect=removed.extend),
-            patch.object(bulk_workers, "collect_section_image_keys", return_value=["codification/images/11/abc.png"]) as col_mock,
+            patch.object(bulk_actions, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
+            patch.object(bulk_actions, "record_audit"),
+            patch.object(bulk_actions, "remove_storage_objects", side_effect=removed.extend),
+            patch.object(bulk_actions, "collect_section_image_keys", return_value=["codification/images/11/abc.png"]) as col_mock,
         ):
-            res = bulk_workers._bulk_section_action_worker(
-                bulk_workers.BulkSectionActionIn(section_ids=[10], action="delete"),
+            res = bulk_actions._bulk_section_action_worker(
+                bulk_actions.BulkSectionActionIn(section_ids=[10], action="delete"),
                 {"username": "admin"},
             )
         col_mock.assert_called_once_with([10, 11])

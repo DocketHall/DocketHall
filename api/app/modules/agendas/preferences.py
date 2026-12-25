@@ -31,7 +31,7 @@ from .models import (
     DocTemplateIn,
     DocTemplatePatch,
 )
-from ...rows import returned_row
+from ...rows import Conn, returned_row
 
 router = APIRouter()
 
@@ -41,29 +41,54 @@ def get_preferences(_: dict = Depends(get_staff_user)):
         return load_preferences(conn)
 
 
+def _clean_names(field: str, value: list[str]) -> list[str]:
+    names = list(dict.fromkeys(v.strip() for v in value if v.strip()))
+    if field == "bodies" and not names:
+        raise HTTPException(status_code=400, detail="At least one governing body is required")
+    return names
+
+
+def _clean_categories(value: list) -> list[dict]:
+    clean_categories: list[dict] = []
+    seen_cat: set[str] = set()
+    for c in value:
+        cname = c.name.strip()
+        if cname and cname not in seen_cat:
+            clean_categories.append({"name": cname, "warn_on_leave": bool(c.warn_on_leave)})
+            seen_cat.add(cname)
+    if not clean_categories:
+        raise HTTPException(status_code=400, detail="At least one agenda category is required")
+    return clean_categories
+
+
+def _require_categories_in_use(conn: Conn, kept: set[str]) -> None:
+    """Refuse to remove a category that agendas are still in."""
+    in_use = conn.execute(
+        "SELECT status, COUNT(*) AS agendas FROM agendas WHERE status <> '' GROUP BY status"
+    ).fetchall()
+    for r in in_use:
+        cat_name, count = r["status"], r["agendas"]
+        if cat_name not in kept:
+            raise HTTPException(
+                status_code=400,
+                detail=f'Cannot remove category "{cat_name}" while {count} agenda(s) are assigned to it',
+            )
+
+
 @router.put("/preferences")
-def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff_user)):  # noqa: C901, PLR0912
+def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff_user)):
     """Change only the agenda settings that were sent."""
     require_not_demo_mode("Updating agenda preferences")
     updates: dict = {}
-    seen_cat: set[str] = set()
+    category_names: set[str] = set()
     for field in body.model_fields_set:
         value = getattr(body, field)
         if field in ("bodies", "sections"):
-            names = list(dict.fromkeys(v.strip() for v in value if v.strip()))
-            if field == "bodies" and not names:
-                raise HTTPException(status_code=400, detail="At least one governing body is required")
-            updates[field] = Jsonb(names)
+            updates[field] = Jsonb(_clean_names(field, value))
         elif field == "categories":
-            clean_categories: list[dict] = []
-            for c in value:
-                cname = c.name.strip()
-                if cname and cname not in seen_cat:
-                    clean_categories.append({"name": cname, "warn_on_leave": bool(c.warn_on_leave)})
-                    seen_cat.add(cname)
-            if not clean_categories:
-                raise HTTPException(status_code=400, detail="At least one agenda category is required")
-            updates[field] = Jsonb(clean_categories)
+            categories = _clean_categories(value)
+            category_names = {c["name"] for c in categories}
+            updates[field] = Jsonb(categories)
         elif field == "posting_notice_hours":
             updates[field] = max(0, int(value))
         else:
@@ -71,16 +96,7 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
 
     with pool.connection() as conn:
         if "categories" in updates:
-            in_use = conn.execute(
-                "SELECT status, COUNT(*) AS agendas FROM agendas WHERE status <> '' GROUP BY status"
-            ).fetchall()
-            for r in in_use:
-                cat_name, count = r["status"], r["agendas"]
-                if cat_name not in seen_cat:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f'Cannot remove category "{cat_name}" while {count} agenda(s) are assigned to it',
-                    )
+            _require_categories_in_use(conn, category_names)
         if "city_name" in updates:
             save_preference_columns(conn, {"city_name": updates.pop("city_name")})
         save_agenda_settings(conn, updates)

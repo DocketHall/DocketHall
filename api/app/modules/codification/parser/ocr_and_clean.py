@@ -165,44 +165,47 @@ def _is_boundary_line(line: str, prev_line: str = "") -> bool:
     return False
 
 
-def _strip_page_edges(pages: list[str]) -> list[str]:  # noqa: C901, PLR0912
-    cleaned_pages: list[list[str]] = []
+def _repeated_edge_templates(pages: list[list[str]]) -> set[str]:
+    """Running headers and footers: lines that open or close half of the pages or more, page numbers aside."""
+    if len(pages) < 3:
+        return set()
     edge_counts: Counter[str] = Counter()
+    for lines in pages:
+        non_empty = [ln for ln in lines if ln]
+        seen_on_page: set[str] = set()
+        for candidate in non_empty[:2] + non_empty[-2:]:
+            if len(candidate) < 100 and not _is_structural_line(candidate):
+                seen_on_page.add(_edge_template(candidate))
+        for tpl in seen_on_page:
+            edge_counts[tpl] += 1
+    min_repeat = max(2, (len(pages) + 1) // 2)
+    return {tpl for tpl, cnt in edge_counts.items() if cnt >= min_repeat and tpl}
 
-    for page in pages:
-        lines = [normalize_raw_text(ln).strip() for ln in normalize_raw_text(page).splitlines()]
-        cleaned_pages.append(lines)
 
-    if len(cleaned_pages) >= 3:
-        for lines in cleaned_pages:
-            non_empty = [ln for ln in lines if ln]
-            seen_on_page: set[str] = set()
-            for candidate in non_empty[:2] + non_empty[-2:]:
-                if len(candidate) < 100 and not _is_structural_line(candidate):
-                    seen_on_page.add(_edge_template(candidate))
-            for tpl in seen_on_page:
-                edge_counts[tpl] += 1
+def _is_page_furniture(line: str, at_edge: bool, repeated_edges: set[str]) -> bool:
+    if any(rx.match(line) for rx in _PAGE_HDR_PATTERNS[:2]):
+        return True
+    if not at_edge:
+        return False
+    if any(rx.match(line) for rx in _PAGE_HDR_PATTERNS[2:]):
+        return True
+    return len(line) < 100 and not _is_structural_line(line) and _edge_template(line) in repeated_edges
 
-    min_repeat = max(2, (len(cleaned_pages) + 1) // 2) if len(cleaned_pages) >= 3 else len(cleaned_pages) + 1
-    repeated_edges = {tpl for tpl, cnt in edge_counts.items() if cnt >= min_repeat and tpl}
+
+def _strip_page_edges(pages: list[str]) -> list[str]:
+    cleaned_pages = [
+        [normalize_raw_text(ln).strip() for ln in normalize_raw_text(page).splitlines()] for page in pages
+    ]
+    repeated_edges = _repeated_edge_templates(cleaned_pages)
 
     result_pages: list[str] = []
     for lines in cleaned_pages:
         non_empty_indices = [i for i, ln in enumerate(lines) if ln]
         edge_idx_set = set(non_empty_indices[:2] + non_empty_indices[-2:])
-        kept: list[str] = []
-        for idx, ln in enumerate(lines):
-            if not ln:
-                kept.append("")
-                continue
-            if any(rx.match(ln) for rx in _PAGE_HDR_PATTERNS[:2]):
-                continue
-            if idx in edge_idx_set:
-                if any(rx.match(ln) for rx in _PAGE_HDR_PATTERNS[2:]):
-                    continue
-                if len(ln) < 100 and not _is_structural_line(ln) and _edge_template(ln) in repeated_edges:
-                    continue
-            kept.append(ln)
+        kept = [
+            ln for idx, ln in enumerate(lines)
+            if not ln or not _is_page_furniture(ln, idx in edge_idx_set, repeated_edges)
+        ]
         result_pages.append("\n".join(kept))
     return result_pages
 
@@ -254,7 +257,70 @@ def _repair_ocr_section_numbers(text: str) -> str:
     return repaired
 
 
-def clean_pdf_pages(pages_text: list[str]) -> str:  # noqa: C901, PLR0912, PLR0915
+class _Reflow:
+    """Joins the lines of the cleaned pages back into paragraphs."""
+
+    def __init__(self) -> None:
+        self.paragraphs: list[str | list[str]] = []  # a list holds the rows of one table
+        self.cur_parts: list[str] = []
+        self.prev_non_empty = ""
+        self.had_blank_line = False
+
+    def flush(self) -> None:
+        if self.cur_parts:
+            text = re.sub(r"[ \t]{2,}", " ", " ".join(self.cur_parts)).strip()
+            if text:
+                self.paragraphs.append(text)
+            self.cur_parts = []
+
+    def add_line(self, line: str) -> None:
+        if not line:
+            self.had_blank_line = True
+            return
+        if _TABLE_ROW_RE.match(line):
+            self._add_table_row(line)
+            self.had_blank_line = False
+        elif line.startswith("![") and "](" in line and line.endswith(")"):
+            self.flush()
+            self.paragraphs.append(line)
+            self.had_blank_line = True
+        else:
+            self._add_text(line)
+            self.had_blank_line = False
+        self.prev_non_empty = line
+
+    def _add_table_row(self, line: str) -> None:
+        """Keep a Markdown table's rows on their own lines, together as one block."""
+        if (
+            self.prev_non_empty and _TABLE_ROW_RE.match(self.prev_non_empty) and not self.had_blank_line
+            and self.paragraphs and isinstance(table := self.paragraphs[-1], list)
+        ):
+            table.append(line)
+        else:
+            self.flush()
+            self.paragraphs.append([line])
+
+    def _add_text(self, line: str) -> None:
+        if self._starts_paragraph(line):
+            self.flush()
+        self.cur_parts.append(line)
+
+    def _starts_paragraph(self, line: str) -> bool:
+        # Only a short run of lines can be a heading, so longer paragraphs need not be joined for every line
+        cur_joined = " ".join(self.cur_parts) if len(self.cur_parts) <= _MAX_HEADING_CHARS else ""
+        if _is_boundary_line(line, self.prev_non_empty):
+            return True
+        if cur_joined and _is_standalone_heading_text(cur_joined):
+            # Keep multi-line ALL-CAPS heading together, otherwise flush before mixed-case body
+            return not (line.isupper() and not line.endswith("."))
+        return bool(self.had_blank_line and self.cur_parts and self.prev_non_empty.endswith((".", ":", ";", "?", "!", '"')))
+
+    def text(self) -> str:
+        self.flush()
+        return "\n\n".join(p if isinstance(p, str) else "\n".join(p) for p in self.paragraphs)
+
+
+def clean_pdf_pages(pages_text: list[str]) -> str:
     """Clean extracted PDF pages: strip headers/footers, de-hyphenate, repair OCR numbers, and reflow."""
     if not pages_text:
         return ""
@@ -269,72 +335,37 @@ def clean_pdf_pages(pages_text: list[str]) -> str:  # noqa: C901, PLR0912, PLR09
     joined = re.sub(r"(?<![a-z])([a-z]{2,})-\n([a-z]{2,})", r"\1\2", joined)
     joined = _repair_ocr_section_numbers(joined)
 
-    paragraphs: list[str | list[str]] = []  # a list holds the rows of one table
-    cur_parts: list[str] = []
-    prev_non_empty = ""
-    had_blank_line = False
-
-    def flush() -> None:
-        nonlocal cur_parts
-        if cur_parts:
-            text = re.sub(r"[ \t]{2,}", " ", " ".join(cur_parts)).strip()
-            if text:
-                paragraphs.append(text)
-            cur_parts = []
-
+    reflow = _Reflow()
     for raw_line in joined.splitlines():
-        line = re.sub(r"[ \t]{2,}", " ", raw_line).strip()
-        if not line:
-            had_blank_line = True
-            continue
-
-        if _TABLE_ROW_RE.match(line):
-            # Keep a Markdown table's rows on their own lines, together as one block
-            if (
-                prev_non_empty and _TABLE_ROW_RE.match(prev_non_empty) and not had_blank_line
-                and paragraphs and isinstance(table := paragraphs[-1], list)
-            ):
-                table.append(line)
-            else:
-                flush()
-                paragraphs.append([line])
-            prev_non_empty = line
-            had_blank_line = False
-            continue
-
-        if line.startswith("![") and "](" in line and line.endswith(")"):
-            flush()
-            paragraphs.append(line)
-            prev_non_empty = line
-            had_blank_line = True
-            continue
-
-        # Only a short run of lines can be a heading, so longer paragraphs need not be joined for every line
-        cur_joined = " ".join(cur_parts) if len(cur_parts) <= _MAX_HEADING_CHARS else ""
-        if _is_boundary_line(line, prev_non_empty):
-            flush()
-            cur_parts.append(line)
-        elif cur_joined and _is_standalone_heading_text(cur_joined):
-            # Keep multi-line ALL-CAPS heading together, otherwise flush before mixed-case body
-            if line.isupper() and not line.endswith(".") and not _is_boundary_line(line, prev_non_empty):
-                cur_parts.append(line)
-            else:
-                flush()
-                cur_parts.append(line)
-        elif had_blank_line and cur_parts and prev_non_empty.endswith((".", ":", ";", "?", "!", '"')):
-            flush()
-            cur_parts.append(line)
-        else:
-            cur_parts.append(line)
-
-        prev_non_empty = line
-        had_blank_line = False
-
-    flush()
-    return "\n\n".join(p if isinstance(p, str) else "\n".join(p) for p in paragraphs)
+        reflow.add_line(re.sub(r"[ \t]{2,}", " ", raw_line).strip())
+    return reflow.text()
 
 
-def extract_ordinance_metadata(text: str, filename: str = "") -> dict[str, str]:  # noqa: C901
+def _last_month_date(text: str) -> str:
+    """The last date written with its month's name, or "" if there is none or it does not exist."""
+    month_matches = list(_DATE_MONTH_RE.finditer(text))
+    if not month_matches:
+        return ""
+    m = month_matches[-1]
+    try:
+        dt = datetime.strptime(f"{m.group(1)} {int(m.group(2))} {m.group(3)}", "%B %d %Y")
+    except ValueError:
+        return ""
+    return dt.date().isoformat()
+
+
+def _first_numeric_date(text: str) -> str:
+    for m in _DATE_NUM_RE.finditer(text):
+        token = m.group(1).replace(".", "-").replace("/", "-")
+        for fmt in ("%Y-%m-%d", "%m-%d-%Y", "%m-%d-%y"):
+            try:
+                return datetime.strptime(token, fmt).date().isoformat()
+            except ValueError:
+                continue
+    return ""
+
+
+def extract_ordinance_metadata(text: str, filename: str = "") -> dict[str, str]:
     """Extract the most recent ordinance reference and ISO effective date from code text or filename."""
     ord_ref = ""
     matches = _ORD_NUM_RE.findall(text or "")
@@ -342,31 +373,11 @@ def extract_ordinance_metadata(text: str, filename: str = "") -> dict[str, str]:
         num = matches[-1].replace("–", "-").strip()
         ord_ref = f"Ord. {num}"
 
-    eff_date = ""
-    month_matches = list(_DATE_MONTH_RE.finditer(text or ""))
-    if month_matches:
-        m = month_matches[-1]
-        try:
-            dt = datetime.strptime(f"{m.group(1)} {int(m.group(2))} {m.group(3)}", "%B %d %Y")
-            eff_date = dt.date().isoformat()
-        except ValueError:
-            pass
-
-    if not eff_date:
-        for src in (text or "", filename or ""):
-            for m in _DATE_NUM_RE.finditer(src):
-                token = m.group(1).replace(".", "-").replace("/", "-")
-                for fmt in ("%Y-%m-%d", "%m-%d-%Y", "%m-%d-%y"):
-                    try:
-                        eff_date = datetime.strptime(token, fmt).date().isoformat()
-                        break
-                    except ValueError:
-                        continue
-                if eff_date:
-                    break
-            if eff_date:
-                break
-
+    eff_date = (
+        _last_month_date(text or "")
+        or _first_numeric_date(text or "")
+        or _first_numeric_date(filename or "")
+    )
     return {"ordinance_ref": ord_ref, "effective_date": eff_date}
 
 
