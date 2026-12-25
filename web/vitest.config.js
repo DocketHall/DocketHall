@@ -1,9 +1,11 @@
 import { defineConfig } from 'vitest/config';
-import react from '@vitejs/plugin-react';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
 import resolveRenamedToTypeScript from './build-tools/resolveRenamedToTypeScript.js';
 
 export default defineConfig({
-  plugins: [resolveRenamedToTypeScript(), react()],
+  // The compiler runs here too, so tests exercise what ships.
+  plugins: [resolveRenamedToTypeScript(), react(), babel({ presets: [reactCompilerPreset()] })],
   test: {
     environment: 'jsdom',
     globals: true,

@@ -98,7 +98,7 @@ export default function WebhookList({
                       >
                         {testingId === h.id ? 'Testing…' : 'Send Test'}
                       </BusyButton>
-                      <button type="button" className="btn sm danger" aria-label={`Delete webhook ${h.name || h.url}`} onClick={() => deleteHook(h)}>Delete</button>
+                      <button type="button" className="btn sm danger" aria-label={`Delete webhook ${h.name || h.target_url}`} onClick={() => deleteHook(h)}>Delete</button>
                     </RowActions>
                   </td>
                 </tr>
