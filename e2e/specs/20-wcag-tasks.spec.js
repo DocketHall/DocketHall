@@ -13,7 +13,7 @@ test.describe('WCAG checks on whole tasks', () => {
 
   for (const { id, as, criteria, run, faults } of TASKS) {
     test(id, async ({ page }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(300_000);  // one of them opens every staff page in turn, which takes a busy computer minutes
       await start(page, as);
       const problems = await run(page);
       saveEvidence('state', `task-${id}`, { state: `task: ${id}`, criteria, problems });
