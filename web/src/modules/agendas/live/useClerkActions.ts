@@ -1,0 +1,98 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useState } from 'react';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { api } from '../../../core/api.js';
+import { holdFocus } from '../../../core/holdFocus.js';
+import { useToast } from '../../../core/toast.jsx';
+import { discardUnsavedChanges } from '../../../core/unsavedChanges.js';
+import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
+import type { LiveBoardPatch } from './useBroadcast.js';
+
+interface ClerkOptions {
+  agenda: Agenda;
+  items: AgendaItem[];
+  dirtyIds: string[];
+  activeItemId: number | null;
+  broadcasting: boolean;
+  syncLiveBoard: (patch: LiveBoardPatch) => Promise<boolean>;
+  onAgendaUpdated?: UpdateAgenda;
+  onSwitchTab?: (tab: string) => void;
+}
+
+/** Meeting times, the broadcast switch and the minutes draft, one at a time. */
+export default function useClerkActions({
+  agenda, items, dirtyIds, activeItemId, broadcasting, syncLiveBoard, onAgendaUpdated, onSwitchTab,
+}: ClerkOptions) {
+  const [working, setWorking] = useState(false);
+  const showToast = useToast();
+
+  const stampMeetingEvent = async (label: string) => {
+    const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const line = `${label} at ${stamp}.`;
+    const cur = (agenda.minutes_notes || '').trim();
+    setWorking(true);
+    try {
+      const updated = await api(`/api/agendas/${agenda.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ minutes_notes: cur ? `${cur}\n${line}` : line }),
+      });
+      onAgendaUpdated?.(updated);
+      showToast(line, 'ok');
+    } catch (err) {
+      // What a failed request or upload throws is an Error.
+      showToast((err as Error).message || 'Failed to record timestamp', 'error');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const toggleBroadcast = async () => {
+    const next = !broadcasting;
+    setWorking(true);
+    if (await syncLiveBoard({ live_item_id: activeItemId, live_board_active: next })) {
+      showToast(next ? 'Live Voting Board is broadcasting' : 'Live Voting Board paused', 'ok');
+    }
+    setWorking(false);
+  };
+
+  const compileDraft = async () => {
+    const unsaved = items.filter((it) => dirtyIds.includes(String(it.id))).map((it) => it.position);
+    if (unsaved.length && !(await confirmAction({
+      message: `Item(s) ${unsaved.join(', ')} have unsaved votes or notes that will not be in the draft and will be lost when you leave this page. Continue?`,
+      confirmLabel: 'Continue Without Saving',
+    }))) return;
+    const restore = holdFocus();
+    setWorking(true);
+    try {
+      const updated = await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
+      onAgendaUpdated?.(updated);
+      showToast('Generated draft minutes from live votes', 'ok');
+      // The question above already covered the unsaved items.
+      if (unsaved.length) discardUnsavedChanges(`/app/agendas/${agenda.id}/minutes`);
+      onSwitchTab?.('minutes');
+      restore();
+    } catch (err) {
+      showToast((err as Error).message || 'Could not generate the draft minutes', 'error');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return { working, stampMeetingEvent, toggleBroadcast, compileDraft };
+}
