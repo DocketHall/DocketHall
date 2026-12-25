@@ -20,7 +20,6 @@ from functools import lru_cache
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 import hashlib
 import html
-from html.parser import HTMLParser
 import logging
 import re
 from typing import Annotated, Any
@@ -65,6 +64,14 @@ from .remediate import (
     stored_pdf_kind,
 )
 from .safe_html import TAG_STRIP_RE, html_to_plain_text, sanitize_accessible_html
+from .web_versions import (
+    LANGUAGE_RE,
+    TableHeaderCheck,
+    is_unedited_conversion,
+    own_headings_and_links,
+    require_edited,
+    scrollable_tables,
+)
 from ..storage import document_bucket
 from .. import mail, registry
 from ..pdf import check as pdf_check
@@ -411,7 +418,7 @@ def _companion_view(conn: Conn, row: Row) -> dict[str, Any]:
     return {
         **_row_to_companion(row),
         "conversion_warnings": list(latest["warnings"]) if latest else [],
-        "is_unedited_conversion": _is_unedited_conversion(conn, st, sid, row["html_content"]),
+        "is_unedited_conversion": is_unedited_conversion(conn, st, sid, row["html_content"]),
         # Set by get_companion for a version that is out of date only because its PDF was repaired
         "repaired_source_sha256": "",
     }
@@ -420,25 +427,6 @@ def _companion_view(conn: Conn, row: Row) -> dict[str, Any]:
 def _same_document(conn: Conn, source_type: str, source_id: int, sha256: str) -> list[str]:
     """The hashes of this file and of those it was repaired from."""
     return [sha256, *(r["sha256"] for r in repaired_from(conn, source_type, source_id, sha256))]
-
-
-def _is_unedited_conversion(conn: Conn, source_type: str, source_id: int, html_content: str) -> bool:
-    """Whether this is, byte for byte, what the automatic conversion produced."""
-    return conn.execute(
-        "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND html_sha256 = %s",
-        (source_type, source_id, hashlib.sha256(html_content.encode("utf-8")).hexdigest()),
-    ).fetchone() is not None
-
-
-def _require_edited(conn: Conn, companion: Row, source_type: str, source_id: int) -> None:
-    if _is_unedited_conversion(conn, source_type, source_id, companion["html_content"]):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "This web version is exactly what the automatic conversion produced. "
-                "Compare it with the PDF, correct it and save it before you approve it."
-            ),
-        )
 
 
 class CompanionUpsertIn(BaseModel):
@@ -498,11 +486,12 @@ def upsert_companion_draft(
     require_not_demo_mode("Saving web versions")
     st = _validate_source_type(source_type)
     require_source_permission(user, st)
-    if not body.language.strip():
+    language = body.language.strip().replace("_", "-")
+    if not LANGUAGE_RE.fullmatch(language):
         raise field_error("Enter the language of the document, for example en or es.", "language")
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
-    if not safe_html:
+    if not safe_html or not (html_to_plain_text(safe_html) or "<img " in safe_html):
         raise HTTPException(status_code=400, detail="The web version is empty once unsafe HTML is removed")
     if len(safe_html.encode("utf-8")) > _MAX_HTML_BYTES:
         raise HTTPException(status_code=413, detail="The web version is larger than 1 MB")
@@ -544,7 +533,7 @@ def upsert_companion_draft(
             f"RETURNING {_COMPANION_COLS}",
             (
                 st, source_id, source_key, source_hash,
-                int(body.source_page_count), body.title.strip(), body.language.strip(),
+                int(body.source_page_count), body.title.strip(), language,
                 safe_html, plain, method, bool(body.used_ocr or converted_with_ocr), body.ai_model.strip(),
                 Jsonb(notes), user["username"], Jsonb(gaps),
             ),
@@ -558,30 +547,6 @@ def _stored_gaps(source_type: str, source_id: int, object_key: str, sha256: str)
     """What did not convert. Read from the file as received: a repaired scan no longer looks like one."""
     original = original_bytes(source_type, source_id, sha256)
     return source_gaps(original or pdf_remediate.read_bounded_storage_pdf(document_bucket(), object_key))
-
-
-class _TableHeaderCheck(HTMLParser):
-    """Finds data tables (2 rows by 2 columns or more) with no header cell."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.tables: list[dict[str, Any]] = []
-        self.missing = 0
-
-    def handle_starttag(self, tag, attrs):  # noqa: ARG002
-        if tag == "table":
-            self.tables.append({"rows": [], "th": False})
-        elif self.tables and tag == "tr":
-            self.tables[-1]["rows"].append(0)
-        elif self.tables and tag in ("td", "th") and self.tables[-1]["rows"]:
-            self.tables[-1]["rows"][-1] += 1
-            self.tables[-1]["th"] = self.tables[-1]["th"] or tag == "th"
-
-    def handle_endtag(self, tag):
-        if tag == "table" and self.tables:
-            table = self.tables.pop()
-            if not table["th"] and len(table["rows"]) >= 2 and max(table["rows"]) >= 2:
-                self.missing += 1
 
 
 class CompanionApproveIn(BaseModel):
@@ -647,7 +612,7 @@ def approve_companion(  # noqa: C901, PLR0912
     with pool.connection() as conn:
         unchanged = _stored_source_key(conn, st, source_id, lock=True) == source_key
         existing = conn.execute(
-            "SELECT review_notes, source_sha256, updated_at, gaps, html_content FROM accessible_html_companions "
+            "SELECT title, review_notes, source_sha256, updated_at, gaps, html_content FROM accessible_html_companions "
             "WHERE source_type = %s AND source_id = %s FOR UPDATE",
             (st, source_id),
         ).fetchone()
@@ -666,7 +631,7 @@ def approve_companion(  # noqa: C901, PLR0912
                 status_code=409,
                 detail="Someone saved a newer version while you were reviewing. Open it again and review the new text.",
             )
-        _require_edited(conn, existing, st, source_id)
+        require_edited(conn, existing, st, source_id)
         open_gaps = [g for g in (existing["gaps"] or []) if g.get("id") not in set(body.resolved_gaps)]
         if open_gaps:
             raise HTTPException(
@@ -675,7 +640,7 @@ def approve_companion(  # noqa: C901, PLR0912
                 + " ".join(g.get("message", "") for g in open_gaps[:5])
                 + (f" (and {len(open_gaps) - 5} more)" if len(open_gaps) > 5 else ""),
             )
-        tables = _TableHeaderCheck()
+        tables = TableHeaderCheck()
         tables.feed(existing["html_content"] or "")
         if tables.missing:
             raise HTTPException(
@@ -1376,7 +1341,7 @@ def _clean_companion_body_html(raw_body: str, page_title: str) -> str:
     m_h1 = _LEADING_H1_RE.match(body)
     if m_h1 and _norm_text(m_h1.group(1)) == _norm_text(page_title):
         body = body[m_h1.end():].strip()
-    return _rewrite_paragraphs(body)
+    return scrollable_tables(_rewrite_paragraphs(own_headings_and_links(body)))
 
 
 def _render_companion_html_page(payload: dict[str, Any]) -> str:
@@ -1398,32 +1363,33 @@ def _render_companion_html_page(payload: dict[str, Any]) -> str:
     archived_banner = ""
     if payload.get("is_archived_exempt"):
         label = html.escape(str(payload.get("archived_label") or "Archived reference document"))
-        archived_banner = f'<p class="banner" role="note"><strong>{label}</strong></p>'
+        archived_banner = f'<p class="banner" role="note" lang="en"><strong>{label}</strong></p>'
     return (
         f'<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>{title}</title>'
         '<style>'
-        'body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6;color:#0f172a;background:#f1f5f9;margin:0;padding:1.5rem 1rem;}'
-        'main{max-width:74ch;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:1.75rem 2rem;box-shadow:0 1px 3px rgba(15,23,42,.06);}'
+        'body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6;color:#0f172a;background:#f1f5f9;margin:0;padding:1.5rem 1rem;overflow-wrap:anywhere;}'
+        'main{max-width:74ch;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:1.75rem clamp(.75rem,5vw,2rem);box-shadow:0 1px 3px rgba(15,23,42,.06);}'
         '.skip{position:absolute;left:-9999px;}.skip:focus{position:static;display:inline-block;margin-bottom:.75rem;}'
         '.meta{color:#475569;font-size:.88rem;margin:.25rem 0 1.25rem;padding-bottom:.85rem;border-bottom:2px solid #e2e8f0;}'
         '.banner{background:#fffbeb;border-left:4px solid #d97706;padding:.6rem .85rem;border-radius:6px;margin:0 0 1rem;}'
         'section{margin:1rem 0;padding:1rem 1.25rem;border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;}'
         'section>h2:first-child,section>h3:first-child{margin-top:0;font-size:1.05rem;color:#334155;border-bottom:1px solid #e2e8f0;padding-bottom:.35rem;margin-bottom:.75rem;}'
+        '.table-scroll{overflow-x:auto;}pre{white-space:pre-wrap;}'
         'p{margin:.65rem 0;}'
         'ul,ol{margin:.5rem 0 .85rem 1.35rem;padding:0;}'
         'li{margin:.25rem 0;}'
         'ul ul{margin:.25rem 0 .35rem 1.25rem;}'
-        'table{border-collapse:collapse;width:100%;margin:1rem 0;}th,td{border:1px solid #cbd5e1;padding:.45rem .6rem;text-align:left;vertical-align:top;}'
+        'table{border-collapse:collapse;width:100%;margin:1rem 0;overflow-wrap:normal;}th,td{border:1px solid #cbd5e1;padding:.45rem .6rem;text-align:left;vertical-align:top;}'
         'th{background:#f1f5f9;}'
         'img{max-width:100%;height:auto;}figure{margin:1rem 0;}'
         'h1{margin:0;font-size:1.55rem;line-height:1.25;}h2{margin-top:1.35rem;}h3{margin-top:1.1rem;}'
         '@media print{body{background:#fff;padding:0;}main{border:0;box-shadow:none;padding:0;}}'
         '</style></head><body>'
-        '<a class="skip" href="#companion-content">Skip to main content</a>'
+        '<a class="skip" href="#companion-content" lang="en">Skip to main content</a>'
         f'<main id="companion-content"><h1>{title}</h1>'
-        f'<p class="meta">{kind} &middot; {meta_line}</p>'
+        f'<p class="meta" lang="en">{kind} &middot; {meta_line}</p>'
         f'{archived_banner}'
         f'<article>{safe_body}</article></main></body></html>'
     )
@@ -1444,7 +1410,7 @@ def _plain_public_page(title: str, body_html: str, language: str = "en-US") -> H
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             f"<title>{safe_title}</title>"
             "<style>body{font-family:system-ui,sans-serif;line-height:1.6;color:#0f172a;background:#fff;margin:0;padding:1.5rem 1rem;}"
-            "main{max-width:74ch;margin:0 auto;}</style></head>"
+            "main{max-width:74ch;margin:0 auto;overflow-wrap:anywhere;}</style></head>"
             f"<body><main><h1>{safe_title}</h1>{body_html}</main></body></html>"
         ),
         headers=_PUBLIC_PAGE_HEADERS,

@@ -54,6 +54,8 @@ def _resolve(obj: Any) -> Any:
 NEEDS_REVIEW = "Needs human review"
 _NEEDS_REVIEW_DETAIL = "No problems found by automatic checks, needs human review."
 _MAX_CONTENT_SCAN_BYTES = 40 * 1024 * 1024
+_MAX_FORM_FIELDS = 5000
+_FULL_PAGE = 0.85  # how much of a page a scanned sheet covers
 _HEADING_ROLES = frozenset({"H", "H1", "H2", "H3", "H4", "H5", "H6", "Title"})
 # Warnings that the strict publishing policy treats as failures
 _STRICT_WARNINGS = frozenset({"alt_text", "title_match", "tag_content", "headings"})
@@ -105,9 +107,7 @@ def _title_dates(value: str) -> tuple[set[tuple[int, int, int]], str]:
     """The full dates in a title, and the title without them."""
     dates = set()
     for match in _TITLE_DATE_RE.finditer(value):
-        year, month, day = next(
-            (match[f"y{n}"], match[f"m{n}"], match[f"d{n}"]) for n in "1234" if match[f"y{n}"]
-        )
+        year, month, day = next((match[f"y{n}"], match[f"m{n}"], match[f"d{n}"]) for n in "1234" if match[f"y{n}"])
         number = int(month) if month.isdigit() else [m[:3] for m in _MONTHS].index(month[:3].lower()) + 1
         dates.add((int(year), number, int(day)))
     return dates, _TITLE_DATE_RE.sub(" ", value)
@@ -377,9 +377,9 @@ def untagged_pages(reader: PdfReader, structure: dict[str, Any], pdf_bytes: byte
     return found, complete
 
 
-def _is_mostly_picture(page: Any) -> bool:
+def _is_mostly_picture(page: Any, share: float = 0.4) -> bool:
     area = abs(page.rect.width * page.rect.height) or 1
-    return sum(abs(fitz.Rect(i["bbox"]).get_area()) for i in page.get_image_info()) / area > 0.4
+    return sum(abs(fitz.Rect(i["bbox"]).get_area()) for i in page.get_image_info()) / area > share
 
 
 def image_only_pages(pdf_bytes: bytes) -> tuple[list[int], int]:
@@ -394,6 +394,13 @@ def image_only_pages(pdf_bytes: bytes) -> tuple[list[int], int]:
             if len(text) < 20 and (_is_mostly_picture(page) or len(page.get_drawings()) > 200):
                 pictures.append(number)
     return pictures, with_text
+
+
+def barely_typed_pages(pdf_bytes: bytes) -> list[int]:
+    """1-based pages that are almost all picture with only a line or so of text, as a stamped scan is."""
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+        return [n for n, page in enumerate(doc, 1)
+                if _is_mostly_picture(page, _FULL_PAGE) and 20 <= len((page.get_text("text") or "").strip()) < 100]
 
 
 def recognised_pages(pdf_bytes: bytes) -> list[int]:
@@ -430,27 +437,23 @@ def _check(check_id: str, label: str, status: str, detail: str) -> dict[str, str
     return {"id": check_id, "label": label, "status": status, "detail": detail}
 
 
-def _encrypted_report(filename: str) -> dict[str, Any]:
+def _encrypted_report(filename: str, opens_without_password: bool) -> dict[str, Any]:
+    detail = (
+        "This PDF is locked against some changes, so it was not checked. A screen reader may still read it. "
+        "Save a copy without the lock and check that." if opens_without_password else
+        "PDF is encrypted/password-protected and cannot be inspected or read reliably by screen readers."
+    )
     return _with_strict_result({
-        "filename": filename or "document.pdf",
-        "page_count": 0,
-        "compliant": False,
-        "summary": "Non-Compliant",
-        "score": 0,
-        "checks": [
-            _check(
-                "encryption",
-                "Unencrypted / Assistive-Technology Access",
-                "fail",
-                "PDF is encrypted/password-protected and cannot be inspected or read reliably by screen readers.",
-            )
-        ],
+        "filename": filename or "document.pdf", "page_count": 0, "compliant": False,
+        "summary": "Non-Compliant", "score": 0,
+        "checks": [_check("encryption", "Unencrypted / Assistive-Technology Access", "fail", detail)],
     })
 
 
 def _title_checks(root: Any, meta: Any, filename: str, expected_title: str) -> list[dict[str, str]]:
     """Document Title + DisplayDocTitle (WCAG 2.4.2)."""
-    title = str(meta.get("/Title") or "").strip()
+    raw_title = getattr(meta, "title", None)
+    title = raw_title.strip() if isinstance(raw_title, str) else ""  # not a null or a number
     vp = _resolve(root.get("/ViewerPreferences"))
     display_title = bool(isinstance(vp, dict) and vp.get("/DisplayDocTitle"))
     stem = os.path.splitext(os.path.basename(filename or ""))[0].strip().lower()
@@ -511,9 +514,10 @@ def _text_check(pdf_bytes: bytes, page_count: int) -> dict[str, str]:
     try:
         pictures, with_text = image_only_pages(pdf_bytes)
         recognised = recognised_pages(pdf_bytes)
+        stamped = [n for n in barely_typed_pages(pdf_bytes) if n not in recognised]
     except Exception:
         logger.warning("Unable to read PDF page text", exc_info=True)
-        pictures, with_text, recognised = [], -1, []
+        pictures, with_text, recognised, stamped = [], -1, [], []
     if page_count == 0:
         return _check("text", label, "fail", "PDF contains 0 pages.")
     if with_text < 0:
@@ -522,12 +526,11 @@ def _text_check(pdf_bytes: bytes, page_count: int) -> dict[str, str]:
         return _check("text", label, "fail", f"Page(s) {format_page_list(pictures)} are pictures with no selectable text.")
     if not with_text:
         return _check("text", label, "fail", "No selectable text found on any page.")
-    if recognised:
-        return _check(
-            "text", label, "warn",
-            f"Page(s) {format_page_list(recognised)} are pictures with text added by OCR, which can be wrong. "
-            "Compare names, amounts and dates with the picture.",
-        )
+    if recognised or stamped:
+        return _check("text", label, "warn", f"Page(s) {format_page_list(recognised)} are pictures with text added by OCR, "
+                      "which can be wrong. Compare names, amounts and dates with the picture." if recognised else
+                      f"Page(s) {format_page_list(stamped)} are almost all picture, with very little text. "
+                      "If a page is a scan, a screen reader cannot read its words.")
     return _check("text", label, "pass", f"Checked all {page_count} page(s); none is an image without text.")
 
 
@@ -612,15 +615,23 @@ def _bookmarks_check(root: Any, page_count: int) -> dict[str, str]:
 
 
 def _form_label_checks(root: Any) -> list[dict[str, str]]:
-    """Form Field Labels if AcroForm present (WCAG 4.1.2)."""
+    """Form Field Labels if AcroForm present (WCAG 4.1.2), however deep in groups the fields are."""
     acro = _resolve(root.get("/AcroForm"))
     if not (isinstance(acro, dict) and acro.get("/Fields")):
         return []
-    fields = _resolve(acro.get("/Fields")) or []
     missing_tu = 0
-    for fref in fields[:2000]:
-        fobj = _resolve(fref)
-        if isinstance(fobj, dict) and not str(fobj.get("/TU") or "").strip():
+    seen: set[int] = set()
+    stack = list(_resolve(acro.get("/Fields")) or [])
+    while stack and len(seen) < _MAX_FORM_FIELDS:
+        ref = stack.pop()
+        key, field = getattr(ref, "idnum", None) or id(ref), _resolve(ref)
+        if key in seen or not isinstance(field, dict):
+            continue
+        seen.add(key)
+        # Named fields under it make it a group. Unnamed boxes are places where this one field is drawn.
+        if kids := [k for k in _resolve(field.get("/Kids")) or [] if "/T" in (_resolve(k) or {})]:
+            stack.extend(kids)
+        elif not str(field.get("/TU") or "").strip():
             missing_tu += 1
     label = "Interactive Form Field Tooltips (WCAG 4.1.2)"
     if missing_tu == 0:
@@ -668,7 +679,10 @@ def inspect_pdf(
         raise UnreadablePdfError(str(exc)) from exc
 
     if reader.is_encrypted:
-        return _encrypted_report(filename)
+        opens = False
+        with contextlib.suppress(Exception):  # an unknown kind of lock counts as closed
+            opens = bool(reader.decrypt(""))
+        return _encrypted_report(filename, opens)
 
     root = _resolve(reader.trailer.get("/Root")) or {}
     meta: dict = reader.metadata or {}
@@ -845,9 +859,7 @@ def _slide_checks(slides: list) -> list[dict[str, str]]:
     checks: list[dict[str, str]] = []
     untitled = 0
     for slide in slides:
-        if not any(
-            ph.get("type") in ("title", "ctrTitle") for ph in slide.iter(f"{_P}ph")
-        ):
+        if not any(ph.get("type") in ("title", "ctrTitle") for ph in slide.iter(f"{_P}ph")):
             untitled += 1
     if untitled:
         checks.append(_check("headings", "Slide Titles (WCAG 1.3.1)", "fail", f"{untitled} slide(s) have no title."))
@@ -899,21 +911,8 @@ def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
         logger.warning("Unable to inspect Office document", exc_info=True)
         checks = [_check("read", "File Read", "fail", "The file could not be read and checked.")]
 
-    fails = sum(1 for c in checks if c["status"] == "fail")
-    warns = sum(1 for c in checks if c["status"] == "warn")
-    points = sum(1.0 if c["status"] == "pass" else 0.5 if c["status"] == "warn" else 0.0 for c in checks)
-    summary = NEEDS_REVIEW if not fails and not warns else ("Needs Attention" if not fails else "Non-Compliant")
-    return _with_strict_result({
-        "filename": filename,
-        "page_count": 0,
-        "is_tagged": not fails,
-        "compliant": not fails,
-        "summary": summary,
-        "detail": _NEEDS_REVIEW_DETAIL if summary == NEEDS_REVIEW else "Automatic checks found problems.",
-        "needs_human_review": True,
-        "score": int(round(points / len(checks) * 100)) if checks else 0,
-        "checks": checks,
-    })
+    fails = any(c["status"] == "fail" for c in checks)
+    return {**_score_report(filename, 0, not fails, checks), "filename": filename}
 
 
 def _limit_resources(cpu_seconds: int, memory_bytes: int) -> None:

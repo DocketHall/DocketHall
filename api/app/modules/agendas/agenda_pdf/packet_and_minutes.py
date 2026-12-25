@@ -27,7 +27,7 @@ from ....pdf.ua import qr_img_html
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 7
+PDF_RENDERER_VERSION = 8
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -162,6 +162,8 @@ def _pdf_attachment_html(agenda: dict, doc: dict, data: bytes, base_url: str) ->
     accessible = doc.get("accessible_url")
     if accessible and base_url:
         out.append(f'<p><a href="{escape_html(base_url + accessible)}">Read the accessible web version of {title}</a></p>')
+    elif accessible:
+        out.append(f'<p class="meta">Accessible web version on the city website: {escape_html(accessible)}</p>')
     return "".join(out)
 
 

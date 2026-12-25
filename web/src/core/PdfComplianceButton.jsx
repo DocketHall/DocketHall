@@ -20,6 +20,7 @@ import { api } from './api.js';
 import BusyButton from './BusyButton.jsx';
 import ModalDialog from './ModalDialog.jsx';
 import PdfExportChecklist from './PdfExportChecklist.jsx';
+import PersonChecks from './PersonChecks.jsx';
 import RequestAccessibleVersionButton from './RequestAccessibleVersionButton.jsx';
 import { useToast } from './toast.jsx';
 
@@ -94,6 +95,7 @@ export default function PdfComplianceButton({
             <p className="small-text gap-below-sm flush-top">
               Automatic checks cannot prove a document is accessible. A person still has to review it.
             </p>
+            <PersonChecks />
             <div role="region" aria-label="Check results" tabIndex={0} className="stack-md scroll-y">
               {(result.checks || []).map((c) => {
                 const borderLeft = c.status === 'fail' ? '4px solid var(--cd-red-600)' : (c.status === 'warn' ? '4px solid var(--cd-amber-600)' : '4px solid var(--cd-green-600)');

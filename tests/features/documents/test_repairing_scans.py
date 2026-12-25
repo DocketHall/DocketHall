@@ -1,0 +1,172 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+
+"""What repairing a scan says and writes: mixed, turned, columned, other-language and locked files."""
+
+import io
+import shutil
+
+import pymupdf
+import pytest
+from fastapi import HTTPException
+from PIL import Image, ImageDraw, ImageFont
+
+from app.pdf import ocr
+from app.pdf_accessibility import remediate
+
+needs_tesseract = pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract is not installed")
+
+NOTICE = [
+    "Notice of water main flushing", "Crews will flush water mains on Alder Street",
+    "from eight in the morning until three.", "Residents may see cloudy water for a while.",
+]
+
+
+def sheet(*blocks: tuple[int, int, list[str]]) -> Image.Image:
+    """A white page at 200 dots per inch with lines of text at the places given."""
+    image = Image.new("L", (1700, 2200), 255)
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=40)
+    for x, y, lines in blocks:
+        for number, line in enumerate(lines):
+            draw.text((x, y + number * 70), line, fill=0, font=font)
+    return image
+
+
+def add_scan(doc, image: Image.Image, rotate: int = 0):
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    page = doc.new_page(width=image.width * 72 / 200, height=image.height * 72 / 200)
+    page.insert_image(page.rect, stream=out.getvalue())
+    page.set_rotation(rotate)
+    return page
+
+
+def scan(image: Image.Image, rotate: int = 0, language: str = "") -> bytes:
+    with pymupdf.open() as doc:
+        add_scan(doc, image, rotate)
+        if language:
+            doc.set_language(language)
+        return doc.tobytes()
+
+
+def repair(raw: bytes) -> tuple[list[str], list[str]]:
+    """The text of each page afterwards, and what the repair says it did."""
+    out, _, _, actions = remediate.remediate_pdf_bytes(raw, title="Sample")
+    with pymupdf.open(stream=out, filetype="pdf") as doc:
+        return [" ".join(page.get_text().split()) for page in doc], actions
+
+
+def said(actions: list[str], words: str) -> bool:
+    return any(words in action for action in actions)
+
+
+@needs_tesseract
+def test_only_the_scanned_page_of_a_mixed_file_gains_text():
+    with pymupdf.open() as doc:
+        doc.new_page().insert_text((60, 80), "Typed cover page of the flushing notice")
+        add_scan(doc, sheet((150, 200, NOTICE)))
+        doc.new_page().insert_text((60, 80), "Typed closing page of the flushing notice")
+        raw = doc.tobytes()
+    pages, actions = repair(raw)
+    assert pages[0] == "Typed cover page of the flushing notice"
+    assert "flush water mains on Alder Street" in pages[1]
+    assert pages[2] == "Typed closing page of the flushing notice"
+    assert said(actions, "OCR text layer to page(s) 2.")
+
+
+@needs_tesseract
+@pytest.mark.parametrize("turn", [90, 180, 270])
+def test_a_scan_lying_the_wrong_way_is_left_alone_and_said_to_be(turn):
+    pages, actions = repair(scan(sheet((150, 200, NOTICE)).rotate(turn, expand=True)))
+    assert pages == [""]
+    assert said(actions, "page(s) 1 is sideways or upside down")
+    assert said(actions, "Page(s) 1 still have no readable text")
+    assert not said(actions, "Added searchable")
+
+
+@needs_tesseract
+def test_a_page_turned_back_by_the_file_gets_its_text_where_the_picture_shows_it():
+    raw = scan(sheet((150, 200, NOTICE)).rotate(90, expand=True), rotate=90)
+    out = remediate.remediate_pdf_bytes(raw, title="Sample")[0]
+    with pymupdf.open(stream=out, filetype="pdf") as doc:
+        page = doc[0]
+        first = pymupdf.Rect(page.get_text("words")[0][:4]) * page.rotation_matrix
+    assert abs(first.x0 - 150 * 72 / 200) < 10 and abs(first.y0 - 200 * 72 / 200) < 10
+
+
+@needs_tesseract
+def test_two_columns_are_read_one_after_the_other():
+    left = ["The library will open a new", "reading room next spring.", "Volunteers are welcome to", "help move the shelves."]
+    right = ["The parks crew will plant", "forty maple trees along the", "river path in early May.", "Neighbors can adopt a tree."]
+    [text], _ = repair(scan(sheet((120, 300, left), (950, 300, right))))
+    assert " ".join(left + right) == text
+
+
+@needs_tesseract
+def test_a_table_is_read_row_by_row():
+    cells = [(150, 300, ["Permit", "Fence", "Deck"]), (700, 300, ["Fee", "45.00", "120.00"]), (1250, 300, ["Days", "10", "15"])]
+    [text], _ = repair(scan(sheet(*cells)))
+    assert text == "Permit Fee Days Fence 45.00 10 Deck 120.00 15"
+
+
+@needs_tesseract
+@pytest.mark.parametrize(("language", "warned"), [("es-US", False), ("en-US", False), ("", False), ("vi", True)])
+def test_a_language_that_ocr_cannot_read_is_named(language, warned):
+    _, actions = repair(scan(sheet((150, 200, NOTICE)), language=language))
+    assert said(actions, 'OCR cannot read the language "vi"') is warned
+    assert said(actions, "cannot read the language") is warned
+
+
+@needs_tesseract
+@pytest.mark.parametrize(("noise", "warned"), [(1, False), (4, True)])
+def test_words_left_out_as_unreadable_are_mentioned(monkeypatch, noise, warned):
+    def words(_tsv):
+        box = {"y0": 100, "y1": 140}
+        return [{"text": f"word{n}", "conf": 10.0 if n < noise else 96.0, "x0": 100 + n * 130, "x1": 200 + n * 130, **box} for n in range(10)]
+
+    monkeypatch.setattr(ocr, "_parse_tsv", words)
+    _, actions = repair(scan(sheet((150, 200, NOTICE))))
+    assert said(actions, "Some words on page(s) 1 could not be read and were left out.") is warned
+
+
+def test_a_page_number_is_not_written_twice_and_called_searchable_text(monkeypatch):
+    """OCR that reads nothing leaves the page's own short text, which is no new text layer."""
+    with pymupdf.open() as doc:
+        add_scan(doc, sheet()).insert_text((300, 700), "Page 3")
+        raw = doc.tobytes()
+    monkeypatch.setattr(remediate, "extract_pdf_document", lambda *_, **__: {"pages_text": ["Page 3"], "unread_pages": [1]})
+    pages, actions = repair(raw)
+    assert pages == ["Page 3"]
+    assert said(actions, "Page(s) 1 still have no readable text") and not said(actions, "Added searchable")
+
+
+@pytest.mark.parametrize("password", [{"user_pw": "open-me", "owner_pw": "owner"}, {"owner_pw": "owner"}], ids=["to-open", "to-edit"])
+def test_a_locked_file_is_refused_with_what_to_do(password):
+    with pymupdf.open() as doc:
+        doc.new_page().insert_text((60, 80), "A made-up agreement about a fence.")
+        raw = doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, **password)
+    with pytest.raises(HTTPException) as refused:
+        remediate.remediate_pdf_bytes(raw)
+    assert refused.value.status_code == 400 and "without a password or restrictions" in refused.value.detail
+
+
+def test_a_file_with_too_many_pages_is_refused():
+    with pymupdf.open() as doc:
+        for _ in range(501):
+            doc.new_page()
+        raw = doc.tobytes()
+    with pytest.raises(HTTPException) as refused:
+        remediate.remediate_pdf_bytes(raw)
+    assert refused.value.status_code == 413 and "500 pages" in refused.value.detail

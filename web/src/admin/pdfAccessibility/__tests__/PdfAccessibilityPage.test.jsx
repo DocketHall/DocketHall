@@ -592,6 +592,17 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.queryByRole('button', { name: /Approve & Publish/ })).not.toBeInTheDocument();
     });
 
+    it('asks about each unconverted item again after a new save', async () => {
+      const gaps = [{ id: 'images-1', message: 'Page 1: an image was not converted.' }];
+      await openPage({ [`GET ${SAVED}`]: saved({ gaps }), [`PUT ${SAVED}`]: saved({ gaps }) });
+      await open();
+      fireEvent.click(screen.getByLabelText(gaps[0].message));
+      press('Edit');
+      type('Web page content (HTML)', '<p>Fee is $30.00</p>');
+      press('Replace Saved Version');
+      expect(await screen.findByLabelText(gaps[0].message)).not.toBeChecked();
+    });
+
     it('asks before the PDF is retired', async () => {
       await openPage({ [`GET ${SAVED}`]: saved(), [`POST ${SAVED}/approve`]: saved({ status: 'approved', publication: 'web_only' }) });
       await open();

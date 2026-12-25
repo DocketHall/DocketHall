@@ -239,6 +239,8 @@ class SectionText(NamedTuple):
     row: Row
     below: list[tuple]
     is_public: bool
+    files: dict[int, str]  # stored PDFs, by section
+    base_url: str
 
 
 def find_section(section_id: int, may_see_drafts: Callable[[], bool]) -> SectionText:
@@ -251,7 +253,9 @@ def find_section(section_id: int, may_see_drafts: Callable[[], bool]) -> Section
         if not is_public and not may_see_drafts():
             raise HTTPException(status_code=404, detail="Code section not found")
         below = descendants_in_reading_order(conn, section_id, include_drafts=not is_public)
-    return SectionText(section_id, row, below, is_public)
+        files = queries.stored_pdf_keys(conn) if below else {}
+    files = {sec[-1]: files[sec[-1]] for sec in below if sec[-1] in files}
+    return SectionText(section_id, row, below, is_public, files, resolve_tenant_base_url())
 
 
 def open_uploaded_pdf(object_key: str) -> StoredFile:
@@ -276,6 +280,13 @@ def trusted_link(section: SectionText, request: Request) -> str | None:
 def _build_section_pdf(section: SectionText) -> bytes:
     row = section.row
     size = PrintedSize()
+    # A subsection with no text of its own is there only as a PDF, which is linked.
+    files = {sec_id: section.files[sec_id] for *_, body, _o, _e, _d, sec_id in section.below
+             if sec_id in section.files and not (body or "").strip()}
+    read_pdf = _reader_of_stored_pdfs(_MAX_LINKED_PDF_BYTES)
+    pages = _linked_page_counts(
+        [{"sections": [{"id": sec_id} for sec_id in files]}], files, read_pdf
+    )
     parts = [
         f'<p class="meta">{esc(row["code_prefix"] or "")} {esc(row["chapter_title"] or "")}</p>',
         f"<h1>Section {esc(row['section_number'] or '')} — {esc(row['title'] or '')}</h1>",
@@ -287,20 +298,23 @@ def _build_section_pdf(section: SectionText) -> bytes:
     elif not section.below:
         parts.append("<p><em>No body text recorded.</em></p>")
 
-    for c_num, c_title, c_body, c_ord, c_eff, c_depth in section.below:
+    for c_num, c_title, c_body, c_ord, c_eff, c_depth, c_id in section.below:
         htag = f"h{min(6, c_depth + 1)}"
         parts.append(f"<{htag}>Sec. {esc(c_num)} — {esc(c_title)}</{htag}>")
         if c_ord or c_eff:
             parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
         if (c_body or "").strip():
             parts.extend(code_body_html(c_body, size))
+        elif c_id in files:
+            parts.append(_attached_pdf_html(c_id, f"Sec. {c_num} — {c_title}", pages.get(files[c_id]), section.base_url))
 
     return render_pdf_ua(f"Section {row['section_number'] or ''} — {row['title'] or ''}", "".join(parts))
 
 
 def section_pdf(section: SectionText) -> bytes:
     """The section and what is under it, made into a PDF."""
-    content_hash = hashlib.sha256(json.dumps([section.row, section.below], default=str).encode("utf-8")).hexdigest()
+    made_from = [section.row, section.below, sorted(section.files.items()), section.base_url]
+    content_hash = hashlib.sha256(json.dumps(made_from, default=str).encode("utf-8")).hexdigest()
     tenant_slug = get_current_tenant_slug() or "default"
     return render_gate.run(
         f"{tenant_slug}:section:{section.section_id}:{content_hash}",

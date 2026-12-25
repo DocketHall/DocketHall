@@ -47,6 +47,16 @@ afterEach(() => {
 const bodyOf = (method, part) => JSON.parse(calls.find((c) => c.method === method && c.url.includes(part)).body);
 
 describe('PdfComplianceButton', () => {
+  it('names what a person must judge, however clean the results are', async () => {
+    routes.push(['GET', '/compliance', () => jsonResponse({ summary: 'Needs human review', score: 100, page_count: 1, checks: [] })]);
+    render(<PdfComplianceButton url="/api/records/files/3/compliance" title="Budget" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Check PDF: Budget' }));
+    await screen.findByText('A person must judge these:');
+    for (const name of ['Reading order:', 'Headings:', 'Picture descriptions:', 'Links:', 'Color and contrast:']) {
+      expect(screen.getByText(name)).toBeInTheDocument();
+    }
+  });
+
   it.each([
     ['/api/records/files/3/compliance', '/api/records/files/3/download'],
     ['/api/agendas/4/documents/9/compliance', '/api/agendas/4/documents/9/download'],
