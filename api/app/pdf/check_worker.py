@@ -58,9 +58,8 @@ _HEADING_ROLES = frozenset({"H", "H1", "H2", "H3", "H4", "H5", "H6", "Title"})
 # Warnings that the strict publishing policy treats as failures
 _STRICT_WARNINGS = frozenset({"alt_text", "title_match", "tag_content", "headings"})
 _PLACEHOLDER_ALT = frozenset({"alternative text", "alt text", "alt", "image", "picture", "photo", "graphic", "figure", "logo"})
-_STAND_IN_ALT_RE = re.compile(
-    r"image; the original file gives no description|.*\(no description provided\)", re.IGNORECASE | re.DOTALL,
-)
+# What the app itself writes for a picture that came with no description
+_STAND_IN_ALT_RE = re.compile(r"(?is)\s*(image; the original file gives no description|.*\(no description provided\))\s*")
 _PLACEHOLDER_TITLE_RE = re.compile(
     r"^(untitled.*|document\s*\d*|binder\s*\d*|presentation\s*\d*|book\s*\d*|scan(ned)?[\s_-]*\d*|request|"
     r"microsoft (word|excel|powerpoint) - .*|.*\btemplate\b.*|.*\.(pdf|docx?|xlsx?|pptx?|indd|pub))$",
@@ -92,15 +91,10 @@ def is_placeholder_title(title: str) -> bool:
     return bool(_PLACEHOLDER_TITLE_RE.match((title or "").strip()))
 
 
-def is_stand_in_alt(alt: str) -> bool:
-    """What the app itself writes for a picture that came with no description."""
-    return bool(_STAND_IN_ALT_RE.fullmatch((alt or "").strip()))
-
-
 def is_placeholder_alt(alt: str) -> bool:
     text = (alt or "").strip().lower()
     return (
-        is_stand_in_alt(text)
+        bool(_STAND_IN_ALT_RE.fullmatch(text))
         or not text.strip(".\u2026 ")
         or text in _PLACEHOLDER_ALT
         or bool(re.fullmatch(r"[\w -]+\.(png|jpe?g|gif|webp|tiff?|bmp|svg)", text))
@@ -570,7 +564,7 @@ def _tag_content_check(structure: dict[str, Any], loose: list[int], complete: bo
 
 def _alt_text_checks(figures: list[dict[str, Any]]) -> list[dict[str, str]]:
     """No check at all for a document without figures."""
-    missing = [f for f in figures if f["alt"] is None or not f["alt"].strip(".\u2026 ") or is_stand_in_alt(f["alt"])]
+    missing = [f for f in figures if f["alt"] is None or not f["alt"].strip(".\u2026 ") or _STAND_IN_ALT_RE.fullmatch(f["alt"])]
     vague = [f for f in figures if f not in missing and is_placeholder_alt(f["alt"])]
     label = "Image Descriptions (WCAG 1.1.1)"
     if missing:
@@ -581,9 +575,8 @@ def _alt_text_checks(figures: list[dict[str, Any]]) -> list[dict[str, str]]:
     if vague:
         return [_check("alt_text", label, "warn",
             f'{len(vague)} image description(s) are placeholders such as "{vague[0]["alt"][:40]}".')]
-    if figures:
-        return [_check("alt_text", label, "pass", f"All {len(figures)} tagged image(s) have a description. Check that each is accurate.")]
-    return []
+    passed = f"All {len(figures)} tagged image(s) have a description. Check that each is accurate."
+    return [_check("alt_text", label, "pass", passed)] if figures else []
 
 
 def _table_header_checks(tables: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -812,9 +805,7 @@ def _office_alt_text_checks(described: list[str]) -> list[dict[str, str]]:
     missing = [d for d in described if is_placeholder_alt(d)]
     if missing:
         return [_check("alt_text", label, "fail", f"{len(missing)} of {len(described)} image(s) have no description.")]
-    if described:
-        return [_check("alt_text", label, "pass", f"All {len(described)} image(s) have a description.")]
-    return []
+    return [_check("alt_text", label, "pass", f"All {len(described)} image(s) have a description.")] if described else []
 
 
 def _word_heading_check(styles, body) -> dict[str, str]:
