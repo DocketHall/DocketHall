@@ -203,6 +203,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     from app.crypto import encrypt_secret
 
     made: dict[str, object] = {"users": add("users", email="clerk@example.com")}
+    made["staff"] = add("users", email="staff@example.com", role="admin")
 
     def new(table, **given):
         made.setdefault(table, add(table, **given))
@@ -260,12 +261,15 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     season = new("spot_periods", price_cents=500, sales_open_at="2020-01-01", ends_at="2040-07-01", is_active=False)
     add("spot_period_maps", _id="period_id", period_id=season, map_id=marina)
     spot = new("spots", map_id=marina, group_id=new("spot_groups", map_id=marina))
+    for other in ("other_spot", "third_spot"):
+        made[other] = add("spots", map_id=marina, group_id=made["spot_groups"])
     order = numbered("spot_orders", "order_number", f"S-{uid()}", period_id=season, buyer_email=owner["email"], attachment_key=_file(),
                      attachment_name="plan.pdf", hold_expires_at="2040-01-01", status="awaiting_payment")
     new("spot_bookings", order_id=order, spot_id=spot, ends_at="2040-07-01")
 
     # city code
     new("code_revisions", section_id=(section := new("code_sections", chapter_id=new("code_chapters", is_published=False), is_published=False, body="Text.", object_key=_file())))
+    made["other_section"] = add("code_sections", chapter_id=made["code_chapters"], is_published=False)
     made["code_pictures"] = _picture(section)
 
     # complaints
@@ -281,14 +285,14 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     use = new("permit_uses", permit_type_id=kind)
     permit = new("permits", permit_number=f"P-{uid()}", applicant_user_id=owner["id"], applicant_username=owner["username"],
                  applicant_email=owner["email"], permit_type_id=kind, permit_use_id=use, status="draft")
-    linked = add("permits", permit_number=f"P-{uid()}", applicant_user_id=owner["id"], applicant_username=owner["username"], permit_type_id=kind)
+    linked = made["other_permit"] = add("permits", permit_number=f"P-{uid()}", applicant_user_id=owner["id"], applicant_username=owner["username"], permit_type_id=kind)
     paper("permit_documents", permit_id=permit, uploaded_by=owner["username"])
     new("permit_fee_entries", permit_id=permit, amount_cents=1000)
     new("permit_inspections", permit_id=permit)
     new("permit_links", source_permit_id=permit, target_permit_id=linked)
     new("permit_workflow_steps", permit_id=permit)
     new("permit_ai_reviews", permit_id=permit, check_type="completeness")
-    new("property_surveys", property_id=new("permit_parcels"), object_key=_file(), filename="plan.pdf")
+    new("property_surveys", property_id=numbered("permit_parcels", "parcel_id", f"PID-{uid()}"), object_key=_file(), filename="plan.pdf")
     paper("contractor_documents", contractor_id=new("contractor_licenses", coi_object_key=_file(), coi_filename="plan.pdf"))
     new("recurring_compliance_programs")
 
@@ -299,7 +303,8 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     new("pdf_remediation_requests")
 
     # money
-    sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('print_mail', TRUE, %s)", encrypt_secret("key"))
+    sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('print_mail', TRUE, %s), ('stripe', TRUE, %s) "
+        "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key", encrypt_secret("key"), encrypt_secret("sk_test_key"))
     batch = made["municipal_bills.batch_id"] = f"batch-{uid()}"
     numbered("municipal_bills", "reference_number", f"UTIL-{uid()}", bill_type="utility", payer_email=owner["email"], amount_due_cents=5000,
              statement_meta=json.dumps({"batch_id": batch}))

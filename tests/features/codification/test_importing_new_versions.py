@@ -67,6 +67,33 @@ def only_section(client, name, data):
     return section, out["warnings"]
 
 
+@pytest.mark.parametrize("name, wrong", [("scan0001.pdf", "001"), ("Section-404-Lots.pdf", "404")])
+def test_the_number_in_the_heading_comes_before_the_one_in_the_file_name(admin_client, name, wrong):
+    out = ok(import_files(admin_client, (name, tagged("Section 1205. Lots", TEN)), commit="false"))
+    [chapter] = out["chapters"]
+    [section] = chapter["sections"]
+    assert (section["section_number"], section["title"]) == ("1205", "Lots")
+    by_name = ok(import_files(admin_client, ("Section-1205-Lots.pdf", tagged("Section 1205. Lots", TEN)), commit="false"))
+    assert chapter["code_prefix"] == by_name["chapters"][0]["code_prefix"]
+    assert out["warnings"] == [f"{name}: numbered 1205 from its heading, not {wrong} from the file name. Check the number."]
+
+
+@pytest.mark.parametrize("paragraphs", [
+    ("Section 403.02. Trucks", TEN), ("Section 12 of the charter applies here.", TEN), ("", TEN),
+    ("Section 12. Purpose", TEN, "Section 13. Scope", NINE),
+], ids=["a part of the section", "a sentence", "no heading", "two headings"])
+def test_the_file_name_gives_the_number_when_no_heading_clearly_does(admin_client, paragraphs):
+    out = ok(import_files(admin_client, ("Section-403-Lots.pdf", tagged(*paragraphs)), commit="false"))
+    assert not [w for w in out["warnings"] if "from its heading" in w]
+    assert out["chapters"][0]["sections"][0]["section_number"] in ("403", "12")
+
+
+def test_two_files_whose_headings_have_the_same_number_are_not_saved(admin_client):
+    files = [("scan0001.pdf", tagged("Section 305. Fences", TEN)), ("scan0002.pdf", tagged("Section 305. Sheds", NINE))]
+    res = import_files(admin_client, *files)
+    assert res.status_code == 409 and "305 is there 2 times (scan0001.pdf, scan0002.pdf)" in res.json()["detail"]
+
+
 @pytest.fixture()
 def strict(admin_client):
     """The city refuses PDFs that are not accessible."""

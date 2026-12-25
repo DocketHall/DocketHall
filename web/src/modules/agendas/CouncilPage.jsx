@@ -414,6 +414,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
                             <span className={d.approval_status === 'approved' ? 'badge active' : (d.approval_status === 'declined' ? 'badge disabled' : 'badge draft')}>
                               {d.approval_status === 'pending' ? 'Pending staff approval' : d.approval_status}
                             </span>
+                            {d.approval_status === 'declined' && d.review_note && ` Reason: ${d.review_note}`}
                             {s.status === 'pending' && (
                               <>
                                 {' '}

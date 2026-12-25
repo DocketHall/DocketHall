@@ -77,4 +77,8 @@ MIGRATIONS = (
             PRIMARY KEY (agenda_id, kind)
         );
     """),
+    Migration(
+        "0005", "why_a_file_was_declined",
+        "ALTER TABLE council_submission_documents ADD COLUMN review_note TEXT NOT NULL DEFAULT ''",
+    ),
 )

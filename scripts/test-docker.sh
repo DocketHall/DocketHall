@@ -18,7 +18,7 @@ docker run -d --rm --name "$PG_NAME" --network "$NET_NAME" \
   -e POSTGRES_DB=civicdesk_test \
   -e POSTGRES_USER=civicdesk \
   -e POSTGRES_PASSWORD=testpassword \
-  postgres:16-alpine >/dev/null
+  postgres:16-alpine -c max_locks_per_transaction=256 >/dev/null  # each test city takes thousands of locks to make or drop
 
 pg_ready=0
 for _ in $(seq 1 20); do

@@ -726,6 +726,10 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
     # Single-section / single-series PDF
     info = infer_section_info_from_filename(filename)
     sec_num, sec_title, paragraphs = read_first_heading(paragraphs, info["section_number"], info["title"], pages_text)
+    file_number = info["section_number"]
+    renumbered = bool(file_number) and sec_num.lower() != file_number.lower()
+    if renumbered:
+        warnings.append(f"{label}: numbered {sec_num} from its heading, not {file_number} from the file name. Check the number.")
     article = ""
 
     if paragraphs and (am := _ARTICLE_LINE_RE.match(paragraphs[0])):
@@ -738,7 +742,7 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
         sec_title = sec_title or "Untitled Section"
         warnings.append(no_number_warning)
     sec_title = sec_title or f"Section {sec_num}"
-    ch_prefix = info["chapter_prefix"] if info["chapter_prefix"] != "General" else chapter_prefix_for_section(sec_num)
+    ch_prefix = info["chapter_prefix"] if info["chapter_prefix"] != "General" and not renumbered else chapter_prefix_for_section(sec_num)
 
     children: list[dict] = []
     detected_scheme = ""

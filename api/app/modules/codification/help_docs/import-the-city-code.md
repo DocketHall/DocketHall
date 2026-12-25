@@ -39,7 +39,7 @@ Staff with permission to manage the city code.
 - New sections are saved as drafts, unless you chose to publish immediately.
 - Check **Overwrite existing** only when you mean to replace sections you already have. Sections that are already public are left unchanged when you import drafts, and the result lists them.
 
-- The title comes from the heading in the PDF. The file name is used only when the PDF has no heading.
+- The number and title come from the heading in the PDF. The file name is used only when the PDF has no clear section heading.
 - When new text replaces old text and the new PDF cannot be attached, the old PDF is removed. Residents then download a PDF made from the new text. If the text is the same, the old PDF stays.
 
 ## How to undo it
@@ -52,6 +52,7 @@ There is no undo for an import. Select the imported sections on **Code Tree & Ed
 - A list headed "Please check": open the named sections and compare them with the PDF.
 - "only PDF files can be imported": the named files were skipped. Save them as PDFs, then import those.
 - "no text was found under the heading": the section would be empty. Compare it with the PDF and add the text.
+- "numbered 403 from its heading, not 001 from the file name": the two disagree. Check the number against the PDF.
 - "sections have the same number": nothing was saved. Use **Analyze & Preview Tree** or **Analyze Selected**, then renumber or remove one.
 - Garbled or empty text: import again with **OCR fallback**, or use **Import Text from PDF (OCR fallback)** inside the section.
 - Too many files or too large: import in smaller groups.

@@ -116,6 +116,16 @@ def _section_heading(paragraph: str, number: str) -> tuple[str, int] | None:
     return None
 
 
+def _number_in_document(paragraphs: list[str], file_number: str) -> str:
+    """The number of the document's one clear section heading, where the file name gives another. Otherwise ``file_number``."""
+    m = _PREFIXED_SEC_LINE_RE.match(paragraphs[0]) if paragraphs else None
+    if not m or not m.group(2)[:1].isupper():
+        return file_number  # no heading, or a sentence that mentions a section
+    number = m.group(1).strip()
+    part_of_file = number.lower().startswith((f"{file_number.lower()}.", f"{file_number.lower()}-"))
+    return file_number if part_of_file or _has_other_sections(paragraphs[1:], number) else number
+
+
 def _has_other_sections(paragraphs: list[str], number: str) -> bool:
     """True when a later heading is not for a part of section ``number``, so the first title is not the document's."""
     for paragraph in paragraphs:
@@ -130,8 +140,8 @@ def read_first_heading(
 ) -> tuple[str, str, list[str]]:
     """The section's number and title, and the paragraphs without the heading they came from.
 
-    The title in the document comes before the one in the file name. The number in the file name comes first, because
-    a document can open with the heading of one of its parts.
+    What the document says comes before the file name. Its number does only when it has one clear section heading,
+    because a document can open with the heading of one of its parts.
     """
     if not paragraphs:
         return file_number, file_title, paragraphs
@@ -145,6 +155,8 @@ def read_first_heading(
         if not file_number:
             return chapter.group(1).strip(), chapter_title or file_title, paragraphs
     fallback = file_title or chapter_title
+    if file_number:
+        file_number = _number_in_document(paragraphs, file_number)
     heading = _section_heading(paragraphs[0], file_number) if paragraphs else None
     if not heading:
         return file_number, fallback, paragraphs

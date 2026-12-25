@@ -109,6 +109,14 @@ describe('council submissions', () => {
     expect(screen.queryByText('Awaiting staff review')).not.toBeInTheDocument();
   });
 
+  it('shows why a late file was declined', async () => {
+    const file = { id: 3, title: 'Map', filename: 'map.pdf', approval_status: 'declined', review_note: 'Too blurry to read.' };
+    withFile({ status: 'accepted', documents: [file, { ...file, id: 4, filename: 'plan.pdf', review_note: '' }] });
+    render(<CouncilPage />);
+    expect(await screen.findAllByText(/Reason:/)).toHaveLength(1);
+    expect(screen.getByText(/Reason: Too blurry to read\./)).toHaveTextContent('map.pdf');
+  });
+
   it('says that the agenda item was removed, and takes no more files', async () => {
     withFile({ status: 'accepted', accepted_agenda_title: 'April Meeting', item_removed: true });
     render(<CouncilPage />);
