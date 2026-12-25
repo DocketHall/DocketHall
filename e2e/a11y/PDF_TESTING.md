@@ -146,7 +146,7 @@ from [`pdf_heard_prompt.md`](pdf_heard_prompt.md). Then:
 
 ```bash
 scripts/pdf-in-docker.sh "$WORK" pdf_judge.py score /work/heard-bundle --judge "Claude Opus 5.6" --date "$(date +%F)" \
-  --heard "VoiceOver on macOS 26.6.2 (Preview for every sample, and Safari and Chrome for the public ones)"
+  --heard "VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too)"
 ```
 
 The pass rule is the same as in step 3. A criterion fails when the file is at fault. When one app misreads what the
