@@ -11,6 +11,8 @@ from security_guard import read_nginx_config
 from app import docs, main  # noqa: F401  (importing the app registers every module)
 from app.registry import get_all_registered_modules
 
+from tests.support.web_source import source_file, source_files
+
 ROOT = Path(__file__).resolve().parents[2]
 GUIDES = docs.builtin_guides()
 UNCOVERED_FILE = Path(__file__).with_name("help_uncovered.txt")
@@ -37,7 +39,7 @@ def _screens() -> set[str]:
         for group in module.nav_groups
         for item in group.get("items", [])
     }
-    route_meta = (ROOT / "web/src/core/routeMeta.js").read_text(encoding="utf-8")
+    route_meta = source_file("core/routeMeta").read_text(encoding="utf-8")
     fallback = route_meta[route_meta.index("const FALLBACK") : route_meta.index("};")]
     return screens | set(re.findall(r"^\s+'?([a-z-]+)'?: \[", fallback, re.M))
 
@@ -46,7 +48,7 @@ def _ui_text() -> str:
     """The source of everything a reader sees, where the names in guides must appear."""
     files = [
         path
-        for path in (ROOT / "web/src").rglob("*.js*")
+        for path in source_files()
         if "__tests__" not in path.parts and "test" not in path.parts and not path.name.startswith("HelpDocs")
     ]
     files += (ROOT / "api/app/modules").rglob("*.py")

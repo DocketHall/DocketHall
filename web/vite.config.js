@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
+import resolveRenamedToTypeScript from './build-tools/resolveRenamedToTypeScript.js';
 
-const PUBLIC_ENTRIES = new Set([
-  resolve(__dirname, 'src/home.jsx'),
-  resolve(__dirname, 'src/modules/codification/reader.jsx'),
-]);
+const PUBLIC_ENTRY_STEMS = ['src/home', 'src/modules/codification/reader'];
+// Either extension, so that converting an entry to TypeScript keeps it public.
+const PUBLIC_ENTRIES = new Set(
+  PUBLIC_ENTRY_STEMS.flatMap((stem) => ['.jsx', '.tsx'].map((extension) => resolve(__dirname, stem + extension))),
+);
 
 const publicReachable = new Set();
 
@@ -46,6 +48,7 @@ function trackPublicChunksPlugin() {
 
 export default defineConfig({
   plugins: [
+    resolveRenamedToTypeScript(),
     react({
       babel: {
         plugins: ['babel-plugin-react-compiler'],
@@ -92,8 +95,7 @@ export default defineConfig({
             (id) =>
               publicReachable.has(id) ||
               id.includes('preload-helper') ||
-              id.includes('/src/home.jsx') ||
-              id.includes('/src/modules/codification/reader.jsx') ||
+              PUBLIC_ENTRY_STEMS.some((stem) => id.includes(`/${stem}.jsx`) || id.includes(`/${stem}.tsx`)) ||
               id.includes('/src/public/') ||
               id.includes('node_modules')
           );

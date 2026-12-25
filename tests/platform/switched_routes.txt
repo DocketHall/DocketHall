@@ -101,6 +101,7 @@ DELETE /api/permits/contractors/{contractor_id}
 POST /api/permits/contractors/{contractor_id}/coi
 DELETE /api/permits/contractors/{contractor_id}/coi
 POST /api/permits/contractors/{contractor_id}/documents
+GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/accessibility
 GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/download
 PATCH /api/permits/contractors/{contractor_id}/documents/{doc_id}/supersede
 DELETE /api/permits/contractors/{contractor_id}/documents/{doc_id}

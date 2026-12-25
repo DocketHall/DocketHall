@@ -295,7 +295,7 @@ def _collect_audit_targets(
             targets.append({
                 "source_type": source_type,
                 "source_id": sid,
-                "module": kind.label,
+                "module": kind.label, "check_only": kind.check_only,
                 "object_key": clean_key,
                 "title": label,
                 "filename": fname or os.path.basename(clean_key),

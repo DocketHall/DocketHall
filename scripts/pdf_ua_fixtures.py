@@ -111,6 +111,64 @@ def pptx_bytes() -> bytes:
     })
 
 
+_C = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+CHART_DESCRIPTION = "Bar chart: water use rose from 40 to 55 million gallons between 2025 and 2026"
+
+
+def _chart_xml() -> str:
+    def text(value: str) -> str:
+        return f"<c:title><c:tx><c:rich><a:p><a:r><a:t>{value}</a:t></a:r></a:p></c:rich></c:tx></c:title>"
+
+    def cache(tag: str, *values: str) -> str:
+        points = "".join(f'<c:pt idx="{i}"><c:v>{v}</c:v></c:pt>' for i, v in enumerate(values))
+        return f"<c:{tag}>{points}</c:{tag}>"
+
+    return (
+        f'<c:chartSpace xmlns:c="{_C}" xmlns:a="{_A}"><c:chart>{text("Water use by year")}<c:plotArea><c:barChart><c:ser>'
+        f"<c:tx><c:v>Water pumped</c:v></c:tx><c:cat>{cache('strLit', '2025', '2026')}</c:cat>"
+        f"<c:val>{cache('numLit', '40', '55')}</c:val></c:ser></c:barChart>"
+        f"<c:catAx>{text('Year')}</c:catAx><c:valAx>{text('Million gallons')}</c:valAx></c:plotArea></c:chart></c:chartSpace>"
+    )
+
+
+def pptx_chart_bytes() -> bytes:
+    """A slide with a chart, whose numbers are shown as a table."""
+    slide = (
+        f'<p:sld xmlns:p="{_P}" xmlns:a="{_A}" xmlns:r="{_R}"><p:cSld><p:spTree>'
+        f'<p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Water use</a:t></a:r></a:p></p:txBody></p:sp>'
+        f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="4" name="Chart 3" descr="{CHART_DESCRIPTION}"/></p:nvGraphicFramePr>'
+        f'<a:graphic><a:graphicData uri="{_C}"><c:chart xmlns:c="{_C}" r:id="rId1"/></a:graphicData></a:graphic></p:graphicFrame>'
+        "</p:spTree></p:cSld></p:sld>"
+    )
+    return _zip({
+        "ppt/slides/slide1.xml": slide,
+        "ppt/slides/_rels/slide1.xml.rels": _rels(("rId1", "../charts/chart1.xml")),
+        "ppt/charts/chart1.xml": _chart_xml(),
+    })
+
+
+def docx_chart_bytes() -> bytes:
+    """A Word file with a chart, which is not shown, and a picture that cannot be drawn."""
+    def drawing(description: str, inside: str) -> str:
+        return (
+            f'<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="Object 1" descr="{description}"/>'
+            f"<a:graphic><a:graphicData>{inside}</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"
+        )
+
+    body = (
+        "<w:p><w:r><w:t>Water use is below.</w:t></w:r></w:p>"
+        + drawing(CHART_DESCRIPTION, f'<c:chart xmlns:c="{_C}" r:id="rId1"/>')
+        + drawing("Drawing of the new pump house", '<a:blip r:embed="rId2"/>')
+    )
+    document = f'<w:document xmlns:w="{_W}" xmlns:r="{_R}" xmlns:a="{_A}" xmlns:wp="{_WP}"><w:body>{body}</w:body></w:document>'
+    return _zip({
+        "word/document.xml": document,
+        "word/_rels/document.xml.rels": _rels(("rId1", "charts/chart1.xml"), ("rId2", "media/image1.emf")),
+        "word/charts/chart1.xml": _chart_xml(),
+        "word/media/image1.emf": b"not a picture that can be drawn",
+    })
+
+
 def xlsx_bytes(columns: int = 14) -> bytes:
     """A report title above the real header row, and more columns than fit across one page."""
     wb = Workbook()

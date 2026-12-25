@@ -795,7 +795,7 @@ def export_assessor_report_pdf(
             r["owner_name"],
             r["owner_address"],
             f"${r['project_value']:,.2f}",
-            r["project_description"][:140],
+            r["project_description"],
             _fmt_mdy(r["assessment_final_date"]),
         ]
         for r in rows
@@ -985,8 +985,8 @@ def export_inspector_report_pdf(
         [
             [
                 r["permit_number"], r["property_address"], r["contact"], r["permit_type"],
-                r["scope_summary"][:100], r["issued_date"], r["pending_inspections"],
-                r["as_built_status"], r["latest_note"][:100],
+                r["scope_summary"], r["issued_date"], r["pending_inspections"],
+                r["as_built_status"], r["latest_note"],
             ]
             for r in rows
         ],

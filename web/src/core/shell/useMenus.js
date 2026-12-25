@@ -19,7 +19,7 @@ import { useMemo } from 'react';
 import { hasPermission } from '../api.js';
 
 // The staff whose uploads are checked (each module's `StoredPdfKind` on the server)
-const PDF_PERMISSIONS = ['agendas.manage', 'codification.manage', 'notices.manage', 'records.manage'];
+const PDF_PERMISSIONS = ['agendas.manage', 'codification.manage', 'complaints.manage', 'notices.manage', 'permits.manage', 'records.manage'];
 
 /** The menus this person sees, and which of the two is showing. */
 export function useMenus({ me, modulesMeta, navView, openSubmenus }) {

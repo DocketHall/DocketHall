@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from fastapi.concurrency import run_in_threadpool
 
 from ...audit import record_audit
+from ...pdf_accessibility.file_problems import stored_file_problems
 from ...storage import StoredFileResponse
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user, require_permission
@@ -81,6 +82,13 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
             "Cache-Control": "private, no-store",
         },
     )
+
+
+@router.get("/documents/{doc_id}/accessibility")
+def check_complaint_document(doc_id: int, user: dict = Depends(require_permission("complaints.manage"))):
+    """What a screen reader would have trouble with. Staff are warned; no upload is refused for it."""
+    doc = documents.stored_document(doc_id, user)
+    return stored_file_problems(doc["object_key"], doc["filename"])
 
 
 @router.patch("/{complaint_id}/documents/{doc_id}")

@@ -58,6 +58,17 @@ class SecurityGuardTests(unittest.TestCase):
         self.assertTrue(any("DemoIn.name" in f for f in findings))
         self.assertTrue(any("DemoIn.tags" in f for f in findings))
 
+    def test_security_guard_reads_typescript(self) -> None:
+        sinks = "export function show(el: HTMLElement, url: string) {\n  el.innerHTML = url;\n  window.location.href = url;\n}\n"
+        with tempfile.TemporaryDirectory(dir=ROOT / "web" / "src") as tmp:
+            for name in ("Bad.ts", "Bad.tsx"):
+                bad = pathlib.Path(tmp) / name
+                bad.write_text(sinks, encoding="utf-8")
+                self.assertEqual(len(security_guard.check_frontend_file(bad)), 2)
+            allowed = pathlib.Path(tmp) / "safeUrl.ts"
+            allowed.write_text(sinks, encoding="utf-8")
+            self.assertEqual(security_guard.check_frontend_file(allowed), [])
+
     def test_security_guard_detects_unvalidated_location_href(self) -> None:
         bad_jsx = "export function pay(res) {\n  window.location.href = res.checkout_url;\n}\n"
         good_jsx = (

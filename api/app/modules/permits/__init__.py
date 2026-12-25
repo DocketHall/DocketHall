@@ -16,6 +16,7 @@
 """City Permitting module definition."""
 from ...module_parts import (
     Account, AccountList, Alerts, BackupTable, BellItems, Billing, Files, Jobs, PublicCard, PublicSite, StoredFiles,
+    StoredPdfKind, StoredPdfTable,
 )
 from ...registry import CivicModule
 from . import ai_review_routes, all_routes, pages, schema, tools
@@ -291,6 +292,50 @@ MODULE = CivicModule(
             StoredFiles("contractor_documents", "object_key", "Contractor {label}", "'#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
         ),
         folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors", "contractors": "Permits & Contractors"},
+        pdfs=(
+            StoredPdfKind(
+                "permit_document", "permits", "permits.manage", "Permits", position=50,
+                stored_in=StoredPdfTable(
+                    "permit_documents", "object_key",
+                    title_sql="'Permit ' || (SELECT permit_number FROM permits p WHERE p.id = permit_id) || ': ' || COALESCE(NULLIF(title, ''), filename)",
+                    filename_sql="filename",
+                    listed_sql="LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+                ),
+                public_url=lambda _conn, _file_id: "/app#permits-review",
+                is_public=lambda _conn, _file_id: False,
+                resident_facing=False,
+                has_typed_title=False,
+                check_only=True,
+            ),
+            StoredPdfKind(
+                "property_survey", "permits", "permits.manage", "Permits", position=50,
+                stored_in=StoredPdfTable(
+                    "property_surveys", "object_key",
+                    title_sql="'Property survey: ' || filename",
+                    filename_sql="filename",
+                    listed_sql="LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$' AND NOT EXISTS (SELECT 1 FROM permit_documents d WHERE d.object_key = property_surveys.object_key)",
+                ),
+                public_url=lambda _conn, file_id: f"/api/permits/surveys/{file_id}/download",
+                is_public=lambda _conn, _file_id: False,
+                resident_facing=False,
+                has_typed_title=False,
+                check_only=True,
+            ),
+            StoredPdfKind(
+                "contractor_document", "permits", "permits.manage", "Permits", position=50,
+                stored_in=StoredPdfTable(
+                    "contractor_documents", "object_key",
+                    title_sql="(SELECT business_name FROM contractor_licenses c WHERE c.id = contractor_id) || ': ' || doc_category",
+                    filename_sql="filename",
+                    listed_sql="LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+                ),
+                public_url=lambda _conn, _file_id: "/app#contractors",
+                is_public=lambda _conn, _file_id: False,
+                resident_facing=False,
+                has_typed_title=False,
+                check_only=True,
+            ),
+        ),
     ),
     jobs=Jobs(
         daily={

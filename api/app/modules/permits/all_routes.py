@@ -23,6 +23,7 @@ from .compliance import router as compliance_router
 from .contractor_routes import router as contractors_router
 from .documents import router as documents_router
 from .fee_routes import router as fees_router
+from .file_check_routes import router as file_checks_router
 from .inspections import router as inspections_router
 from .link_routes import router as links_router
 from .messages import router as messages_router
@@ -54,6 +55,7 @@ for _part in (
     compliance_router,
     reports_router,
     documents_router,
+    file_checks_router,
     certificates_router,
 ):
     router.include_router(_part, prefix="/api/permits", tags=["permits"])

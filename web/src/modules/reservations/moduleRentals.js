@@ -30,7 +30,7 @@ import { publicJson } from '../../public/publicJson.js';
 
 /** @type {Record<string, () => Promise<{ default: ModuleRental }>>} */
 const LOADERS = Object.fromEntries(
-  Object.entries(import.meta.glob('../*/reserve.jsx')).map(([path, load]) => [path.split('/').at(-2), /** @type {any} */ (load)]),
+  Object.entries(import.meta.glob('../*/reserve.{jsx,tsx}')).map(([path, load]) => [path.split('/').at(-2), /** @type {any} */ (load)]),
 );
 
 export const addsRentals = (id) => Object.hasOwn(LOADERS, id);

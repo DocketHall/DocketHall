@@ -105,7 +105,7 @@ def _append_pdf_toc_and_html(
     for sec in nodes:
         label_prefix = "Article" if sec.get("node_type") == "article" else "Sec."
         label = f"{label_prefix} {sec['section_number']} — {sec['title']}"
-        toc_parts.append(f'<li><a href="#sec-{sec["id"]}">{esc(label)}</a>')
+        toc_parts.append(f'<li><a href="#sec-{sec["id"]}">{esc(label)}</a><span class="toc-page" data-to="#sec-{sec["id"]}"></span>')
         if sec.get("article") and depth == 0:
             body_parts.append(f'<p class="meta"><em>{esc(sec["article"])}</em></p>')
         body_parts.append(f'<{htag} id="sec-{sec["id"]}">{esc(label)}</{htag}>')
@@ -153,7 +153,7 @@ def build_full_code_pdf(
         toc_parts.append('<ul class="toc">')
         for ch in chapters:
             label = f"{ch['code_prefix']} — {ch['title']}"
-            toc_parts.append(f'<li><a href="#ch-{ch["id"]}">{esc(label)}</a>')
+            toc_parts.append(f'<li><a href="#ch-{ch["id"]}">{esc(label)}</a><span class="toc-page" data-to="#ch-{ch["id"]}"></span>')
             body_parts.append(f'<section class="page-break"><h1 id="ch-{ch["id"]}">{esc(label)}</h1>')
             if ch.get("description"):
                 body_parts.append(f"<p>{esc(ch['description'])}</p>")
@@ -168,7 +168,7 @@ def build_full_code_pdf(
     return render_pdf_ua(
         heading_title,
         "".join(toc_parts) + "".join(body_parts),
-        extra_css='.toc a::after { content: " (page " target-counter(attr(href url), page) ")"; }',
+        extra_css='.toc-page::after { content: " (page " target-counter(attr(data-to url), page) ")"; }',
     )
 
 
@@ -294,7 +294,7 @@ def _build_section_pdf(section: SectionText) -> bytes:
     if (row["body"] or "").strip():
         parts.extend(code_body_html(row["body"], size))
     elif not section.below:
-        parts.append("<p>Full text available in the official City Code PDF.</p>")
+        parts.append("<p><em>No body text recorded.</em></p>")
 
     for c_num, c_title, c_body, c_ord, c_eff, c_depth, c_id in section.below:
         htag = f"h{min(6, c_depth + 1)}"

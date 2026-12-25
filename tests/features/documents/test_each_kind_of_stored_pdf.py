@@ -145,7 +145,7 @@ def test_each_kind_needs_its_own_permission(documents, kind):
     other = clerk(next(p for p in MANAGE.values() if p != MANAGE[kind])).get(path)
     assert other.status_code == 403
     assert other.json()["detail"] == f"Permission '{MANAGE[kind]}' is required for {kind} documents"
-    assert clerk("permits.manage").get(path).json()["detail"] == "Insufficient permissions"
+    assert clerk("gallery.manage").get(path).json()["detail"] == "Insufficient permissions"
 
 
 @pytest.mark.parametrize("kind", KINDS)

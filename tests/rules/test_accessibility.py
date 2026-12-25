@@ -25,6 +25,7 @@ from app.field_errors import field_error
 from security_guard import read_nginx_config
 
 from tests.support.paths import REPO, stylesheet
+from tests.support.web_source import MARKUP, source_file, source_files
 
 REPO_ROOT = REPO
 
@@ -62,10 +63,10 @@ class AccessibilityTests(unittest.TestCase):
 
     def _find_unlabeled_form_controls(self, root_dir: Path, *, allow_prop_wrappers: tuple[str, ...] = ()) -> list[str]:  # noqa: C901
         unlabeled = []
-        for path in sorted(root_dir.rglob("*.jsx")):
+        for path in source_files(root_dir, MARKUP):
             if ".test." in path.name or "__tests__" in path.parts:
                 continue
-            if path.name in allow_prop_wrappers:
+            if path.stem in allow_prop_wrappers:
                 continue
             src = path.read_text(encoding="utf-8")
             lines = src.splitlines()
@@ -112,7 +113,7 @@ class AccessibilityTests(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
 
     def test_public_ai_assistant_accessibility_attributes(self):
-        src = (SRC_DIR / "modules" / "ai_assistant" / "PublicAiAssistant.jsx").read_text(encoding="utf-8")
+        src = source_file("modules/ai_assistant/PublicAiAssistant").read_text(encoding="utf-8")
         self.assertIn("attachDialogA11y", src)
         self.assertIn('aria-label="Ask a question about city services"', src)
         self.assertIn('role="alert"', src)
@@ -125,7 +126,7 @@ class AccessibilityTests(unittest.TestCase):
 
     def test_core_and_module_form_controls_have_accessible_labels(self):
         """Every <input>, <select>, and <textarea> in web/src/core/, admin/ and modules/ must be labeled."""
-        wrappers = ("InlineEditable.jsx", "ParcelAutocompleteInput.jsx", "TimezoneSelect.jsx")  # labeled where they are used
+        wrappers = ("InlineEditable", "ParcelAutocompleteInput", "TimezoneSelect")  # labeled where they are used
         unlabeled = (
             self._find_unlabeled_form_controls(SRC_DIR / "core", allow_prop_wrappers=wrappers)
             + self._find_unlabeled_form_controls(SRC_DIR / "admin", allow_prop_wrappers=wrappers)
@@ -136,7 +137,7 @@ class AccessibilityTests(unittest.TestCase):
     def test_custom_dialogs_have_label_and_escape_handling(self):
         """Every custom role='dialog' in web/src/ must have an accessible name and Escape handling."""
         missing = []
-        for path in sorted(SRC_DIR.rglob("*.jsx")):
+        for path in source_files(SRC_DIR, MARKUP):
             if ".test." in path.name or "__tests__" in path.parts:
                 continue
             src = path.read_text(encoding="utf-8")

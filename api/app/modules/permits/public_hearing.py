@@ -112,7 +112,7 @@ def get_neighbor_notices_pdf(
     r_rows = [[ow.get("name") or "—", ow.get("address") or "—", ow.get("parcel_id") or "—"] for ow in owners]
     roster = (
         '<section class="page-break new-numbering">'
-        "<h2>Abutting Property Owners Mailing Roster</h2>"
+        "<h1>Abutting Property Owners Mailing Roster</h1>"
         + data_table_html(["Owner Name", "Mailing / Property Address", "Parcel ID"], r_rows)
         + "</section>"
     )

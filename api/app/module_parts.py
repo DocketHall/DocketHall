@@ -215,6 +215,8 @@ class StoredPdfKind:
     # Whether its permission also opens the requests from residents and the settings of the PDF tools.
     # Anyone who manages a kind of stored PDF may check a file.
     opens_pdf_tools: bool = False
+    # A private file, listed with what the checks find and nothing more: no repair, web version, exemption or sign-off.
+    check_only: bool = False
 
 
 @dataclass(frozen=True)

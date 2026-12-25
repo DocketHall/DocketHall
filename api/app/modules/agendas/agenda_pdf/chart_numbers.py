@@ -112,6 +112,13 @@ def chart_title(root) -> str:
     return _title_text(root.find(f"{_C}chart"))
 
 
+def value_title(root) -> str:
+    """What the numbers are, from the titles of the value axes: often the only place that gives the unit."""
+    plot = root.find(f"{_C}chart/{_C}plotArea")
+    axes = [] if plot is None else plot.findall(f"{_C}valAx")
+    return ", ".join(dict.fromkeys(t for t in map(_title_text, axes) if t))
+
+
 def _series_columns(series, number: int, epoch) -> list[tuple[str, dict[int, str]]]:
     tx = series.find(f"{_C}tx")
     name = " ".join(_points(tx, epoch).values()) or ((tx.findtext(f"{_C}v") or "") if tx is not None else "")

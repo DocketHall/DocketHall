@@ -22,10 +22,10 @@ import glob
 import os
 import re
 import unittest
+from pathlib import Path
 
 from tests.support.paths import REPO
-
-HOME_JSX = REPO / "web" / "src" / "home.jsx"
+from tests.support.web_source import MARKUP, SOURCE, source_file, source_files
 
 ROOT = REPO
 
@@ -51,12 +51,12 @@ _DECL_RE = re.compile(r"(?:function|class|const|let|var)\s+([A-Z][A-Za-z0-9_]*)\
 
 class FrontendTests(unittest.TestCase):
     def test_all_portal_languages_share_same_keys(self):
-        src = HOME_JSX.read_text(encoding="utf-8")
+        src = source_file("home").read_text(encoding="utf-8")
         langs = ("es", "fr", "so", "hmn")
         key_sets = {}
         for lang in langs:
             m = re.search(rf"\b{lang}:\s*\{{(.*?)\n  \}}", src, re.DOTALL)
-            self.assertIsNotNone(m, f"Missing translation block for '{lang}' in home.jsx")
+            self.assertIsNotNone(m, f"Missing translation block for '{lang}' in home")
             keys = set(re.findall(r"^\s*'([^']+)':\s*'", m.group(1), re.MULTILINE))
             self.assertGreater(len(keys), 10, f"Too few translation keys for '{lang}'")
             key_sets[lang] = keys
@@ -67,13 +67,13 @@ class FrontendTests(unittest.TestCase):
             self.assertEqual(missing, set(), f"Missing keys in '{lang}': {sorted(missing)}")
 
     def test_frontend_uses_safe_http_url(self):
-        chrome = (ROOT / "web" / "src" / "core" / "PublicChrome.jsx").read_text(encoding="utf-8")
+        chrome = source_file("core/PublicChrome").read_text(encoding="utf-8")
         self.assertIn("safeHttpUrl", chrome)
         self.assertNotIn("/^https?:\\/\\//i.test", chrome)
 
     def test_auth_modal_and_home_use_safe_app_redirect_and_allowlisted_sso_errors(self) -> None:
-        auth_modal = (ROOT / "web" / "src" / "public" / "AuthModal.jsx").read_text(encoding="utf-8")
-        home = (ROOT / "web" / "src" / "home.jsx").read_text(encoding="utf-8")
+        auth_modal = source_file("public/AuthModal").read_text(encoding="utf-8")
+        home = source_file("home").read_text(encoding="utf-8")
 
         self.assertIn("safeAppRedirectPath", auth_modal)
         self.assertNotIn("nextUrl.startsWith('/app')", auth_modal)
@@ -84,16 +84,14 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("SSO_ERROR_MESSAGES", home)
 
     def test_theme_validates_hex_colors_before_set_property(self):
-        src = _read("web/src/core/theme.js")
+        src = source_file("core/theme").read_text(encoding="utf-8")
         self.assertIn("export function sanitizeHexColor", src)
         self.assertIn("sanitizeHexColor(theme.theme_primary", src)
         self.assertIn("sanitizeHexColor(theme.theme_secondary", src)
         self.assertIn("sanitizeHexColor(theme.theme_header_bg", src)
 
     def test_web_relative_imports_exist(self):
-        files = glob.glob(os.path.join(WEB_SRC, "**", "*.jsx"), recursive=True) + glob.glob(
-            os.path.join(WEB_SRC, "**", "*.js"), recursive=True
-        )
+        files = [str(path) for path in source_files()]
         self.assertGreater(len(files), 0)
         broken = []
         for path in sorted(files):
@@ -102,15 +100,16 @@ class FrontendTests(unittest.TestCase):
             for m in _REL_IMPORT_RE.finditer(txt):
                 rel = m.group(1) or m.group(2)
                 target = os.path.normpath(os.path.join(os.path.dirname(path), rel))
-                if not (
-                    os.path.isfile(target)
-                    or os.path.isfile(target + ".js")
-                    or os.path.isfile(target + ".jsx")
-                ):
+                # A converted file keeps the name its importers use: ./x.js or ./x.jsx finds x.ts or x.tsx.
+                stem, extension = os.path.splitext(target)
+                if extension not in (".js", ".jsx"):
+                    stem = target
+                if not (os.path.isfile(target) or any(os.path.isfile(stem + s) for s in SOURCE)):
                     broken.append((os.path.relpath(path, WEB_SRC), rel))
         self.assertEqual(broken, [], f"Broken relative imports found: {broken}")
 
     def test_jsx_components_are_imported_or_declared(self):
+        # .tsx is left to tsc and ESLint's react/jsx-no-undef: this text search would take <User> in a type for a tag.
         files = glob.glob(os.path.join(WEB_SRC, "**", "*.jsx"), recursive=True)
         missing = []
         for path in sorted(files):
@@ -140,7 +139,7 @@ class FrontendTests(unittest.TestCase):
 
     def test_detail_pages_with_initial_id_sync_url(self):
         """Pages accepting an initial item ID prop must update the URL when opening/closing items."""
-        files = glob.glob(os.path.join(WEB_SRC, "modules", "**", "*Page.jsx"), recursive=True)
+        files = [str(p) for p in source_files(Path(WEB_SRC) / "modules", MARKUP) if p.stem.endswith("Page")]
         unsynced = []
         id_prop_re = re.compile(r"\binitial(?:Id|FormId|NoticeId|SectionId|ItemId)\b")
         sync_re = re.compile(r"\b(?:useUrlItemId|pushAppUrl|history\.pushState|onNavigate)\b")
@@ -160,7 +159,7 @@ class FrontendTests(unittest.TestCase):
         lazy = re.compile(r"\bset[A-Z]\w*\(\(?\w+\)? =>[^\n]*\b(?:e|ev|evt|event)\.target\.(?:value|checked)\b")
         self.assertRegex("setForm((f) => ({ ...f, on: e.target.checked }))", lazy)
         found = []
-        for path in glob.glob(os.path.join(WEB_SRC, "**", "*.jsx"), recursive=True):
+        for path in map(str, source_files(suffixes=MARKUP)):
             if "__tests__" in path:
                 continue
             with open(path, encoding="utf-8") as fh:
@@ -186,7 +185,7 @@ class Frontend2Tests(unittest.TestCase):
     def test_rich_text_url_validators_block_backslashes(self):
         """The link and picture URL validators must reject backslash and percent-encoded backslash URLs."""
         # Links are checked in RichTextContent, pictures by the shared isSafeImageUrl in safeUrl.js.
-        for path in ("web/src/core/RichTextContent.jsx", "web/src/core/safeUrl.js"):
-            src = self._read(path)
+        for name in ("core/RichTextContent", "core/safeUrl"):
+            src = source_file(name).read_text(encoding="utf-8")
             self.assertIn("/%5c/i.test(s)", src)
             self.assertIn("s.includes('\\\\')", src)

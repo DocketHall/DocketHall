@@ -47,7 +47,7 @@
  * @property {{ order: number, label: string, href?: string }} [launcher] Its place in the services menu.
  * @property {{ order: number, label: string, primary?: boolean }} [hero] Its button at the top of the home page.
  */
-const PARTS = Object.entries(import.meta.glob('../modules/*/site.jsx', { eager: true, import: 'default' }))
+const PARTS = Object.entries(import.meta.glob('../modules/*/site.{jsx,tsx}', { eager: true, import: 'default' }))
   .map(([path, part]) => ({ moduleId: path.split('/').at(-2), .../** @type {any} */ (part) }));
 
 const inOrder = (key) => PARTS

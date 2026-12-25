@@ -26,6 +26,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 4. Fill in **Assigned Staff**, **Assisting Agency** and **Status**, such as **Investigating**. Keep private remarks in **Internal Staff Notes**. Select **Save Case**.
 5. Add files under **Attachments**. Check **Confidential (exclude from public log)** before choosing a private file. Without it, the file is public as soon as it uploads.
 6. For files a resident sent, open the file, then choose **Make Public** or **Make Confidential**.
+   - **Accessibility warning** beside a file means that some people could not read it. Open it to see why. No file is refused for this. **Make Public** repeats the warning before you decide.
 7. Under **Messages & Resident Updates**, write to the person, or check **Internal note (hidden from resident & public)**, and select **Send Message**.
 8. To record a visit, open **Field Inspections & Reinspections**, pick the date and outcome, and select **Log**.
 9. To finish, write the **Final Resolution**, set **Status** to **Resolved** or **Dismissed / No Violation** and select **Save Case**.
