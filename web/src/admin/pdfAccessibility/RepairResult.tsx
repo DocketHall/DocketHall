@@ -16,8 +16,9 @@
  */
 
 import React from 'react';
+import type { RepairReport } from './types.js';
 
-function List({ title, lines }) {
+function List({ title, lines }: { title: string; lines: string[] }) {
   return (
     <>
       <strong>{title}</strong>
@@ -26,7 +27,7 @@ function List({ title, lines }) {
   );
 }
 
-function Unchanged({ lines }) {
+function Unchanged({ lines }: { lines: string[] }) {
   if (lines.length === 0) return <p>The file already has a title, and no page needed text recognition. It was not saved again.</p>;
   return (
     <>
@@ -36,8 +37,13 @@ function Unchanged({ lines }) {
   );
 }
 
+interface RepairResultProps {
+  repairResult: RepairReport | null;
+  setRepairResult: (result: null) => void;
+}
+
 /** What the last fix changed and what is still wrong. It stays until dismissed. */
-export default function RepairResult({ repairResult, setRepairResult }) {
+export default function RepairResult({ repairResult, setRepairResult }: RepairResultProps) {
   const left = repairResult?.remaining_problems || [];
   return (
     <div role="status">

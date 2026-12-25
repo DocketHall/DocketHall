@@ -21,9 +21,18 @@ import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import PersonChecks from '../../core/PersonChecks.jsx';
+import type { AuditItem } from './types.js';
+
+interface ReviewDialogProps {
+  reviewItem: AuditItem; // the dialog is open only while there is one
+  setReviewItem: (item: null) => void;
+  reviewBusy: boolean;
+  reviewError: unknown;
+  markReviewed: (item: AuditItem, note: string) => unknown;
+}
 
 /** Record that a person checked a file, and how. */
-export default function ReviewDialog({ reviewItem, setReviewItem, reviewBusy, reviewError, markReviewed }) {
+export default function ReviewDialog({ reviewItem, setReviewItem, reviewBusy, reviewError, markReviewed }: ReviewDialogProps) {
   const [note, setNote] = useState('');
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="pdf-review-title" onClose={() => setReviewItem(null)}>

@@ -23,8 +23,13 @@ import FormError from '../../core/FormError.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { SETTINGS_TEXT_FIELDS } from './constants.js';
 import LoadError from '../../core/LoadError.jsx';
+import type { usePolicySettings } from './usePolicySettings.js';
 
-function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
+type SettingsProps = ReturnType<typeof usePolicySettings>;
+
+type PolicyFieldsProps = Pick<SettingsProps, 'setPolicy' | 'slaDays' | 'setSlaDays'> & { policy: string };
+
+function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }: PolicyFieldsProps) {
   return (
     <>
       <div>
@@ -54,7 +59,7 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
   );
 }
 
-function ContactFields({ settings, setSettings }) {
+function ContactFields({ settings, setSettings }: Pick<SettingsProps, 'settings' | 'setSettings'>) {
   return (
     <>
       {SETTINGS_TEXT_FIELDS.map(([key, label, type, hint]) => (
@@ -65,7 +70,7 @@ function ContactFields({ settings, setSettings }) {
             name={key}
             type={type}
             aria-describedby={hint ? `pdf-${key}-hint` : undefined}
-            value={settings[key] || ''}
+            value={(settings[key] as string | undefined) || ''}
             onChange={(e) => { const { value } = e.target; setSettings((prev) => ({ ...prev, [key]: value })); }}
           />
           {hint && <p className="field-hint" id={`pdf-${key}-hint`}>{hint}</p>}
@@ -85,7 +90,7 @@ function ContactFields({ settings, setSettings }) {
   );
 }
 
-export default function SettingsTab(props) {
+export default function SettingsTab(props: SettingsProps) {
   const { settingsErr, loadSettings, policy, saveSettings, saveError, settingsBusy, useCurrentStatement } = props;
   return (
     <div className="card">
@@ -96,7 +101,7 @@ export default function SettingsTab(props) {
       {!settingsErr && policy === null && <LoadingSkeleton variant="table" label="Loading policy settings…" />}
       {policy !== null && <form onSubmit={saveSettings} className="single-column column-narrow">
         <FormError error={saveError} fields={{ publish_policy: 'pdf-publish-policy', remediation_sla_days: 'pdf-sla-days', compliance_date: 'pdf-compliance-date' }} />
-        <PolicyFields {...props} />
+        <PolicyFields {...props} policy={policy} />
         <ContactFields {...props} />
           <div className="cluster">
             <BusyButton type="submit" className="btn sm primary" busy={settingsBusy}>
