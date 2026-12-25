@@ -206,7 +206,7 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
             parts.append('<ul class="toc">')
             for item in sec_items:
                 docs = item.get("documents", [])
-                changed = {"revised": " [REVISED]", "addendum": " [ADDENDUM]"}.get(item.get("revision_status"), "")
+                changed = {"revised": " [REVISED]", "addendum": " [ADDENDUM]"}.get(str(item.get("revision_status")), "")
                 label = f'{item["position"]}. {escape_html(item["title"])}{changed}'
                 if include_item_cover_sheets or docs:
                     label = f'<a href="#item-{item["position"]}">{label}</a>{_page_of(f"#item-{item["position"]}")}'
