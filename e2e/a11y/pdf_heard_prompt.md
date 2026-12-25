@@ -24,6 +24,8 @@ Read every file in full. Use only this folder.
 
 How to read the record:
 
+- The read-through marked `from the top` started at the first item of the file. When it begins partway through the
+  file and comes round to the start later, the file was said out of order: fail 1.3.2.
 - A line said two or three times means the key could not go further. That is how an end is found.
 - A header is often said joined to its cell, as in `PaidYes`: column "Paid", cell "Yes".
 - Safari has no rotor lists for a PDF. Its Item Chooser lists are matched by typed words, so they also hold

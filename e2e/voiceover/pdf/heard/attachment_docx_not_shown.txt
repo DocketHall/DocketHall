@@ -6,8 +6,9 @@
 --- from the top ---
 [next] Source file: water.docx
 [next] Not shown here: 1 image(s) and 1 chart(s) or diagram(s). Ask the City Clerk for the original file.
-[next] Not shown: Bar chart: water use rose from 40 to 55 million gallons between 2025 and 2026
 [next] Water use is below.
+[next] [ Chart or diagram not shown: Bar chart: water use rose from 40 to 55 million gallons between 2025 and
+[next] 2026]
 [next] [ Image not shown: Drawing of the new pump house]
 === title: window chooser ===
 [open] Preview attachment underscore docx underscore not underscore shown.pdf – 1 page window document group has keyboard focus

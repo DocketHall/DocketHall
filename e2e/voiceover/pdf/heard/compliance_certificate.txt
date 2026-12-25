@@ -34,7 +34,7 @@
 [next] Compliance Certificate CMP-2027-0003 — 100 Main St
 [next] Authorized Official:
 [next] Verify: https://city.example.gov/api/permits/public/verify?code=sample
-[next] QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample image
+[next] QR code to verify this certificate online image
 === title: window chooser ===
 [open] Preview compliance underscore certificate.pdf – 1 page window document group has keyboard focus
 [windows] compliance underscore certificate.pdf – 1 page window 1 window 1 system dialog
@@ -44,8 +44,8 @@
 [rotor] Heading menu / On item 1: Certificate of Compliance — RENTAL
 [adown] 2: Official Verification
 [aright] Link menu / No items in Link menu
-[aright] Image menu / On item QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample
-[adown] QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample
+[aright] Image menu / On item QR code to verify this certificate online
+[adown] QR code to verify this certificate online
 [aright] Table menu / On item on page 0
 [adown] on page 0
 [aright] Text Field menu / No items in Text Field menu
@@ -135,15 +135,15 @@
 [next] Compliance Certificate CMP-2027-0003 — 100 Main St
 [next] Authorized Official:
 [next] Verify: https://city.example.gov/api/permits/public/verify?code=sample
-[next] QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample image
+[next] QR code to verify this certificate online image
 [out] Out of Page 1 containing City of Oakridge
 [next] Page 1 containing City of Oakridge
 === title: window chooser ===
 [open] Safari Untitled window image
 [windows] compliance underscore certificate.pdf window 1 window 1 system dialog / web content
 === rotor lists ===
-[open] Safari Untitled window image / web content
-[next] toolbar
+[next] Weather widget
+[next] Safari Untitled window image / toolbar
 [next] Page 1 containing City of Oakridge
 [in] In Page 1 containing City of Oakridge 11 items City of Oakridge
 [h] heading level 1 Certificate of Compliance — RENTAL
@@ -157,7 +157,7 @@
 [esc] Closing Item Chooser menu / heading level 1 Certificate of Compliance — RENTAL
 --- Item Chooser, typed: link ---
 [chooser] Item Chooser menu
-[type] Certificate of Compliance — RENTAL heading level 1 / Certificate of Compliance — RENTAL heading level 1 / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
+[type] Certificate of Compliance — RENTAL heading level 1 / Certificate of Compliance — RENTAL heading level 1 / QR code to verify this certificate online image / Loading more items… / No items in Item Chooser menu
 [adown] No items in Item Chooser menu
 [esc] Closing Item Chooser menu / heading level 1 Certificate of Compliance — RENTAL
 --- Item Chooser, typed: table ---
@@ -167,7 +167,7 @@
 [esc] Closing Item Chooser menu / heading level 1 Certificate of Compliance — RENTAL
 --- Item Chooser, typed: image ---
 [chooser] Item Chooser menu
-[type] City of Oakridge / QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample image / QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample image / QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample image / QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample image
+[type] City of Oakridge / QR code to verify this certificate online image / QR code to verify this certificate online image / QR code to verify this certificate online image / QR code to verify this certificate online image
 [adown] image
 [esc] Closing Item Chooser menu / heading level 1 Certificate of Compliance — RENTAL
 (next heading, next link and next picture: not pressed)
@@ -223,7 +223,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 2 City of Oakridge
 [prev] Page 1 region
 [prev] end of banner
@@ -263,16 +263,18 @@
 [next] Compliance Certificate CMP-2027-0003 — 100 Main St Authorized Official: Verify:
 [next] link https://city.example.gov/api/permits/public/verify?code=sample
 [next] Page 1 of 1
-[next] QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample image
+[next] QR code to verify this certificate online image
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus
+[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
 [windows] Compliance Certificate CMP-2027-0003 - Google Chrome for Testing window 1 window 1 system dialog
 === rotor lists ===
-[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
+[open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 2 City of Oakridge
-[rotor] Headings menu / On item 3: 1 Town Sq · 651-555-0100
+[rotor] Links menu / On item https://city.example.gov/api/permits/public/verify?code=sample
+[adown] https://city.example.gov/api/permits/public/verify?code=sample
+[aright] Headings menu / On item 3: 1 Town Sq · 651-555-0100
 [adown] 1: Certificate of Compliance — RENTAL
 [adown] 3: Official Verification
 [aright] Form Controls menu / No items in Form Controls menu
@@ -284,16 +286,15 @@
 [aright] Frames menu
 [aright] Window Spots menu
 [aright] Links menu / On item https://city.example.gov/api/permits/public/verify?code=sample
-[adown] https://city.example.gov/api/permits/public/verify?code=sample
-[aright] Headings menu / On item 3: 1 Town Sq · 651-555-0100
-(rotor menus offered: Headings menu, Form Controls menu, Tables menu, Landmarks menu, Frames menu, Window Spots menu, Links menu)
-[esc] Closing Headings menu / heading level 2 City of Oakridge
+(rotor menus offered: Links menu, Headings menu, Form Controls menu, Tables menu, Landmarks menu, Frames menu, Window Spots menu)
+[esc] Closing Links menu / heading level 2 City of Oakridge
 === end ===
 
 ##### Chrome, table moves
 === table moves ===
 [open] Google Chrome for Testing compliance underscore certificate.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
-[prev] heading level 2 City of Oakridge / Page 1 region
+[h] heading level 2 City of Oakridge
+[prev] Page 1 region
 [prev] end of banner
 [prev] Finished loading PDF empty status
 [prev] banner
@@ -370,7 +371,7 @@
 [next] Compliance Certificate CMP-2027-0003 — 100 Main St Authorized Official: Verify:
 [next] link https://city.example.gov/api/permits/public/verify?code=sample
 [next] Page 1 of 1
-[next] QR code: verify Compliance Certificate CMP-2027-0003 — 100 Main St at https://city.example.gov/api/permits/public/verify?code=sample image
+[next] QR code to verify this certificate online image
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === end ===
