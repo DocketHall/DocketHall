@@ -29,7 +29,5 @@ from .ocr_and_clean import (
     extract_ordinance_metadata,
     infer_section_info_from_filename,
 )
-from .tree_parser import (
-    parse_code_pdf,
-    split_section_body_into_children,
-)
+from .section_splitter import split_section_body_into_children
+from .tree_parser import parse_code_pdf

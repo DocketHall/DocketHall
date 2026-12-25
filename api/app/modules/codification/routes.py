@@ -16,7 +16,7 @@
 """City Code endpoints: reading the code and its PDFs, and changing chapters, sections and pictures.
 
 Each checks the request and the permission. The rules are in ``tree``, ``code_pdfs``, ``pictures`` and
-``services``, and the SQL in ``queries``. Importing is in ``bulk_import``, ``bulk_workers`` and
+``services``, and the SQL in ``queries``. Importing is in ``bulk_import``, ``bulk_workers``, ``bulk_actions`` and
 ``url_discovery``, and what is done with the text of one section in ``section_text``.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ from ...auth.sessions import current_user, require_permission
 from ...db import pool
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from ...storage import StoredFileResponse, safe_inline_media_type
-from . import bulk_import, bulk_workers, code_pdfs, pictures, queries, section_text, services, url_discovery
+from . import bulk_actions, bulk_import, bulk_workers, code_pdfs, pictures, queries, section_text, services, url_discovery
 from .models import ChapterIn, ChapterPatch, CodeOut, SectionIn, SectionPatch
 from .published import ancestors_published
 from .schema import _SAFE_FILENAME_RE
@@ -190,3 +190,4 @@ router.include_router(url_discovery.router)
 router.include_router(section_text.router)
 router.include_router(bulk_import.router)
 router.include_router(bulk_workers.router)
+router.include_router(bulk_actions.router)

@@ -27,7 +27,6 @@ from fastapi.responses import StreamingResponse
 from psycopg import sql
 
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
-from ...dates import add_months
 from ...auth.config import require_not_demo_mode
 from ...audit import record_audit
 from ...civic_time import city_today
@@ -45,6 +44,7 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from ...writes import NOW
 from . import queries
+from .backlog_due import Meeting, is_due, is_first_in_month
 from .queries import update_item
 from .services import add_backlog_item, unused_files
 from .items import copy_sources_in_storage, fetch_copy_sources, insert_copied_item
@@ -146,7 +146,7 @@ def list_backlog(
 
 
 @router.get("/backlog/for-agenda/{agenda_id}")
-def backlog_for_agenda(  # noqa: C901
+def backlog_for_agenda(
     agenda_id: int, response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0,
     _: dict = Depends(get_staff_user),
 ):
@@ -157,7 +157,6 @@ def backlog_for_agenda(  # noqa: C901
         ).fetchone()
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        ag_body = ag["body"] or ""
         ag_date: date = ag["meeting_date"] or city_today(conn)
         linked_ids = {
             r["backlog_item_id"]
@@ -166,39 +165,13 @@ def backlog_for_agenda(  # noqa: C901
                 (agenda_id,),
             ).fetchall()
         }
-        is_first_in_month = False
-        if ag["meeting_date"]:
-            month_start = date(ag_date.year, ag_date.month, 1)
-            month_end = add_months(month_start, 1)
-            earlier = conn.execute(
-                "SELECT 1 FROM agendas "
-                "WHERE body = %s AND meeting_date >= %s AND meeting_date < %s "
-                "  AND (meeting_date < %s OR (meeting_date = %s AND id < %s)) "
-                "LIMIT 1",
-                (ag_body, month_start, month_end, ag_date, ag_date, agenda_id),
-            ).fetchone()
-            is_first_in_month = earlier is None
-
-        matching: list[dict] = []
-        for it in _load_backlog(conn):
-            if it["todo_status"] == "done":
-                continue
-            if it["id"] in linked_ids:
-                continue
-            if it["target_body"] and ag_body and it["target_body"] != ag_body:
-                continue
-            if it["target_body"] and not ag_body:
-                continue
-
-            rec = it["recurrence"]
-            if rec == "every_agenda":
-                matching.append(it)
-            elif rec == "first_agenda_month":
-                rm = it["recurrence_month"]
-                if rm and ag["meeting_date"] and ag_date.month == rm and is_first_in_month:
-                    matching.append(it)
-            elif it["target_date"] and date.fromisoformat(it["target_date"]) <= ag_date:
-                matching.append(it)
+        meeting = Meeting(
+            body=ag["body"] or "",
+            date=ag_date,
+            has_date=bool(ag["meeting_date"]),
+            first_in_month=is_first_in_month(conn, agenda_id, ag["body"] or "", ag["meeting_date"]),
+        )
+        matching = [it for it in _load_backlog(conn) if it["id"] not in linked_ids and is_due(it, meeting)]
         return cut_page(response, matching[offset:offset + limit + 1], limit, offset)
 
 

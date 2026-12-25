@@ -170,7 +170,37 @@ def _fetch_public_html(url: str) -> tuple[str, str]:
 _MAX_NAMES_LISTED = 200
 
 
-def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple[str, bytes]]:  # noqa: C901
+def _entry_name(info: zipfile.ZipInfo) -> str | None:
+    """The file's own name, or None for a folder, a hidden file or what macOS adds."""
+    if info.is_dir():
+        return None
+    parts = [p for p in info.filename.replace("\\", "/").split("/") if p]
+    if not parts or any(p == "__MACOSX" or p.startswith(".") for p in parts):
+        return None
+    return parts[-1]
+
+
+def _read_zip_pdf(zf: zipfile.ZipFile, info: zipfile.ZipInfo, label: str, total_bytes: int, warnings: list[str]) -> bytes | None:
+    """One PDF from the archive, or None with a warning when it cannot be used."""
+    if info.file_size > MAX_CODE_PDF_BYTES or total_bytes + info.file_size > MAX_ZIP_UNCOMPRESSED_BYTES:
+        warnings.append(f"{label}: skipped (exceeds zip extraction size limit)")
+        return None
+    try:
+        with zf.open(info, "r") as fh:
+            data = fh.read(MAX_CODE_PDF_BYTES + 1)
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError):
+        warnings.append(f"{label}: skipped (damaged, encrypted, or unsupported entry)")
+        return None
+    if len(data) > MAX_CODE_PDF_BYTES or total_bytes + len(data) > MAX_ZIP_UNCOMPRESSED_BYTES:
+        warnings.append(f"{label}: skipped (exceeds size limit)")
+        return None
+    if not data.startswith(b"%PDF-"):
+        warnings.append(f"{label}: skipped (not a valid PDF)")
+        return None
+    return data
+
+
+def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple[str, bytes]]:
     """Safely extract valid PDF entries from an uploaded .zip archive."""
     out: list[tuple[str, bytes]] = []
     try:
@@ -183,32 +213,17 @@ def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple
     not_pdfs: list[str] = []
     with zf:
         for info in sorted(zf.infolist(), key=lambda i: i.filename.lower()):
-            if info.is_dir():
+            base = _entry_name(info)
+            if base is None:
                 continue
-            parts = [p for p in info.filename.replace("\\", "/").split("/") if p]
-            if not parts or any(p == "__MACOSX" or p.startswith(".") for p in parts):
-                continue
-            base = parts[-1]
             if not base.lower().endswith(".pdf"):
                 not_pdfs.append(base)
                 continue
             if len(out) >= MAX_ZIP_FILES:
                 warnings.append(f"{zip_name}: capped at {MAX_ZIP_FILES} PDFs per archive")
                 break
-            if info.file_size > MAX_CODE_PDF_BYTES or total_bytes + info.file_size > MAX_ZIP_UNCOMPRESSED_BYTES:
-                warnings.append(f"{zip_name}/{base}: skipped (exceeds zip extraction size limit)")
-                continue
-            try:
-                with zf.open(info, "r") as fh:
-                    data = fh.read(MAX_CODE_PDF_BYTES + 1)
-            except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError):
-                warnings.append(f"{zip_name}/{base}: skipped (damaged, encrypted, or unsupported entry)")
-                continue
-            if len(data) > MAX_CODE_PDF_BYTES or total_bytes + len(data) > MAX_ZIP_UNCOMPRESSED_BYTES:
-                warnings.append(f"{zip_name}/{base}: skipped (exceeds size limit)")
-                continue
-            if not data.startswith(b"%PDF-"):
-                warnings.append(f"{zip_name}/{base}: skipped (not a valid PDF)")
+            data = _read_zip_pdf(zf, info, f"{zip_name}/{base}", total_bytes, warnings)
+            if data is None:
                 continue
             total_bytes += len(data)
             out.append((base, data))
@@ -217,8 +232,6 @@ def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple
         more = f" and {len(not_pdfs) - _MAX_NAMES_LISTED} more" if len(not_pdfs) > _MAX_NAMES_LISTED else ""
         warnings.append(f"{zip_name}: {len(not_pdfs)} file(s) skipped (only PDF files can be imported): {names}{more}")
     return out
-
-
 
 
 _MAX_DISCOVER_URL_LINES = 200

@@ -38,7 +38,13 @@ def _slug(text: str) -> str:
     return _SLUG_RE.sub("_", (text or "").strip()).strip("._") or "untitled"
 
 
-def _render_agenda_md(agenda: dict, items: list[dict], docs_by_item: dict[int, list[dict]], logs: list[dict]) -> str:  # noqa: C901, PLR0912
+_ITEM_FIELDS = (
+    ("Section", "section"), ("Presenter", "presenter"), ("Revision Status", "revision_status"),
+    ("Recommended Motion", "recommended_motion"), ("Fiscal Impact", "fiscal_impact"),
+)
+
+
+def _agenda_header_lines(agenda: dict) -> list[str]:
     lines = [
         f"# {agenda['title']}",
         "",
@@ -52,45 +58,54 @@ def _render_agenda_md(agenda: dict, items: list[dict], docs_by_item: dict[int, l
         lines.append(f"- **Attendance:** {agenda['minutes_attendance']}")
     if agenda.get("minutes_notes"):
         lines.extend(["", "## Minutes Notes", "", agenda["minutes_notes"]])
+    return lines
 
+
+def _item_minutes_lines(it: dict) -> list[str]:
+    if not any(it.get(k) for k in ("minutes_action", "minutes_motion_by", "minutes_second_by", "minutes_vote", "minutes_notes")):
+        return []
+    lines = [
+        f"- **Minutes:** Action={it.get('minutes_action') or '—'}, "
+        f"Motion={it.get('minutes_motion_by') or '—'}, "
+        f"Second={it.get('minutes_second_by') or '—'}, "
+        f"Vote={it.get('minutes_vote') or '—'}"
+    ]
+    if it.get("minutes_notes"):
+        lines.append(f"  - Notes: {it['minutes_notes']}")
+    return lines
+
+
+def _item_lines(it: dict, docs: list[dict]) -> list[str]:
+    lines = [f"### {it['position']}. {it['title']}"]
+    lines.extend(f"- **{label}:** {it[key]}" for label, key in _ITEM_FIELDS if it.get(key))
+    if it.get("description"):
+        lines.extend(["", it["description"], ""])
+    lines.extend(_item_minutes_lines(it))
+    if docs:
+        lines.append("- **Attachments:**")
+        lines.extend(f"  - `{d['title']}` (`files/{d['object_key']}`, {d['filename']})" for d in docs)
+    lines.append("")
+    return lines
+
+
+def _status_log_lines(logs: list[dict]) -> list[str]:
+    if not logs:
+        return []
+    lines = ["## Status Log", ""]
+    for lg in logs:
+        note = f" — {lg['note']}" if lg.get("note") else ""
+        lines.append(f"- `{lg['created_at']}` **{lg['actor_username'] or 'system'}**: {lg['action']}{note}")
+    return lines
+
+
+def _render_agenda_md(agenda: dict, items: list[dict], docs_by_item: dict[int, list[dict]], logs: list[dict]) -> str:
+    lines = _agenda_header_lines(agenda)
     lines.extend(["", "## Agenda Items", ""])
     if not items:
         lines.append("_No items._")
     for it in items:
-        lines.append(f"### {it['position']}. {it['title']}")
-        if it.get("section"):
-            lines.append(f"- **Section:** {it['section']}")
-        if it.get("presenter"):
-            lines.append(f"- **Presenter:** {it['presenter']}")
-        if it.get("revision_status"):
-            lines.append(f"- **Revision Status:** {it['revision_status']}")
-        if it.get("recommended_motion"):
-            lines.append(f"- **Recommended Motion:** {it['recommended_motion']}")
-        if it.get("fiscal_impact"):
-            lines.append(f"- **Fiscal Impact:** {it['fiscal_impact']}")
-        if it.get("description"):
-            lines.extend(["", it["description"], ""])
-        if any(it.get(k) for k in ("minutes_action", "minutes_motion_by", "minutes_second_by", "minutes_vote", "minutes_notes")):
-            lines.append(
-                f"- **Minutes:** Action={it.get('minutes_action') or '—'}, "
-                f"Motion={it.get('minutes_motion_by') or '—'}, "
-                f"Second={it.get('minutes_second_by') or '—'}, "
-                f"Vote={it.get('minutes_vote') or '—'}"
-            )
-            if it.get("minutes_notes"):
-                lines.append(f"  - Notes: {it['minutes_notes']}")
-        docs = docs_by_item.get(it["id"], [])
-        if docs:
-            lines.append("- **Attachments:**")
-            for d in docs:
-                lines.append(f"  - `{d['title']}` (`files/{d['object_key']}`, {d['filename']})")
-        lines.append("")
-
-    if logs:
-        lines.extend(["## Status Log", ""])
-        for lg in logs:
-            note = f" — {lg['note']}" if lg.get("note") else ""
-            lines.append(f"- `{lg['created_at']}` **{lg['actor_username'] or 'system'}**: {lg['action']}{note}")
+        lines.extend(_item_lines(it, docs_by_item.get(it["id"], [])))
+    lines.extend(_status_log_lines(logs))
     return "\n".join(lines) + "\n"
 
 

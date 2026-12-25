@@ -13,8 +13,10 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
-"""Municipal Codification bulk import: URL/HTML/ZIP/PDF scraping, preview, and commit."""
+"""Importing the PDFs that City Code sections link to, and tidying or splitting their text.
+
+The actions on selected sections, in ``bulk_actions``, use the same two steps.
+"""
 
 import logging
 
@@ -23,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from ...storage import document_bucket, document_storage, remove_storage_objects
+from ...storage import document_bucket, document_storage
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -43,9 +45,7 @@ logger = logging.getLogger(__name__)
 
 from .url_discovery import fetch_public_pdf_bytes
 from .import_saving import upsert_section_tree
-from .published import publicly_visible_ids
-from .services import announce_published_sections, require_printable
-from .pictures import collect_section_image_keys
+from .services import require_printable
 from ...rows import Row
 
 def _reextract_single_section(
@@ -298,256 +298,3 @@ async def bulk_import_linked_pdfs(
     # audit-exempt: _run_bulk_linked_worker calls record_audit()
     require_not_demo_mode("Bulk external PDF import")
     return await run_in_threadpool(_run_bulk_linked_worker, body, user)
-
-
-class BulkSectionActionIn(BaseModel):
-    section_ids: list[int] = Field(..., max_length=500)
-    action: str = Field(..., max_length=120)
-    include_descendants: bool = True
-    target_chapter_id: int | None = None
-    enable_ocr: bool = True
-    split_children: bool = True
-
-
-_ALLOWED_BULK_ACTIONS = {"publish", "unpublish", "reformat", "split", "reextract", "move_chapter", "delete"}
-MAX_BULK_REEXTRACT_SECTIONS = 50
-
-
-def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:  # noqa: C901, PLR0912, PLR0915
-    action = (body.action or "").strip().lower()
-    raw_ids = sorted({int(x) for x in body.section_ids if int(x) > 0})
-    if not raw_ids:
-        return {"action": action, "affected": 0, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
-
-    obj_keys_to_remove: list[str] = []
-    deleted_count = 0
-    with pool.connection() as conn:
-        if body.include_descendants:
-            target_ids = [
-                r[0]
-                for r in conn.execute(
-                    "WITH RECURSIVE sub AS ("
-                    "  SELECT id FROM code_sections WHERE id = ANY(%s) "
-                    "  UNION "
-                    "  SELECT cs.id FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
-                    ") SELECT id FROM sub",
-                    (raw_ids,),
-                ).fetchall()
-            ]
-        else:
-            target_ids = raw_ids
-
-        if not target_ids:
-            return {"action": action, "affected": 0, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
-
-        if action in ("publish", "unpublish"):
-            pub_val = action == "publish"
-            visible_before = publicly_visible_ids(conn, target_ids) if pub_val else set()
-            res = conn.execute(
-                "UPDATE code_sections SET is_published = %s, updated_at = now() WHERE id = ANY(%s)",
-                (pub_val, target_ids),
-            )
-            affected = res.rowcount or 0
-            if pub_val:
-                announce_published_sections(conn, publicly_visible_ids(conn, target_ids) - visible_before)
-            record_audit(
-                user["username"],
-                f"codification.bulk_{action}",
-                "code_sections",
-                f"{len(raw_ids)}_selected",
-                f"Bulk {action}: {affected} section(s) affected",
-                conn=conn,
-            )
-            return {"action": action, "affected": affected, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
-
-        if action == "delete":
-            del_rows = conn.execute(
-                "WITH RECURSIVE sub AS ("
-                "  SELECT id, object_key FROM code_sections WHERE id = ANY(%s) "
-                "  UNION "
-                "  SELECT cs.id, cs.object_key FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
-                ") SELECT id, object_key FROM sub",
-                (raw_ids,),
-            ).fetchall()
-            deleted_section_ids = [r["id"] for r in del_rows]
-            obj_keys_to_remove = [r["object_key"] for r in del_rows if r["object_key"]]
-            if deleted_section_ids:
-                obj_keys_to_remove.extend(collect_section_image_keys(deleted_section_ids))
-            # Deleting selected top/chosen IDs cascades to their descendants
-            res = conn.execute("DELETE FROM code_sections WHERE id = ANY(%s)", (raw_ids,))
-            deleted_count = res.rowcount or 0
-            record_audit(
-                user["username"],
-                "codification.bulk_delete",
-                "code_sections",
-                f"{len(raw_ids)}_selected",
-                f"Bulk delete: {deleted_count} root section(s) deleted ({len(obj_keys_to_remove)} stored object(s))",
-                conn=conn,
-            )
-
-        if action == "move_chapter":
-            if body.target_chapter_id is None:
-                raise ValueError("target_chapter_id is required for move_chapter")
-            crow = conn.execute("SELECT id FROM code_chapters WHERE id = %s", (body.target_chapter_id,)).fetchone()
-            if not crow:
-                raise ValueError("Target chapter not found")
-            sel_set = set(raw_ids)
-            sel_rows = conn.execute(
-                "SELECT id, chapter_id, parent_id, section_number FROM code_sections WHERE id = ANY(%s) ORDER BY sort_order ASC, id ASC",
-                (raw_ids,),
-            ).fetchall()
-            # Process roots of the selected subset (nodes whose parent isn't also selected)
-            roots = [r for r in sel_rows if r["parent_id"] not in sel_set]
-            affected = 0
-            skipped = 0
-            failed: list[dict] = []
-            for root in roots:
-                sid, old_cid = root["id"], root["chapter_id"]
-                old_pid, snum = root["parent_id"], root["section_number"]
-                if old_cid == body.target_chapter_id:
-                    skipped += 1
-                    continue
-                subtree_ids = [
-                    r[0]
-                    for r in conn.execute(
-                        "WITH RECURSIVE sub AS ("
-                        "  SELECT id FROM code_sections WHERE id = %s "
-                        "  UNION "
-                        "  SELECT cs.id FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
-                        ") SELECT id FROM sub",
-                        (sid,),
-                    ).fetchall()
-                ]
-                try:
-                    with conn.transaction():
-                        if old_pid is not None:
-                            conn.execute("UPDATE code_sections SET parent_id = NULL WHERE id = %s", (sid,))
-                        res = conn.execute(
-                            "UPDATE code_sections SET chapter_id = %s, updated_at = now() WHERE id = ANY(%s)",
-                            (body.target_chapter_id, subtree_ids),
-                        )
-                        affected += res.rowcount or 0
-                except Exception:
-                    logger.warning("Failed moving code section %s to chapter %s", sid, body.target_chapter_id, exc_info=True)
-                    failed.append({"id": sid, "section_number": snum, "error": f"Conflict moving section {snum} to target chapter"})
-            record_audit(
-                user["username"],
-                "codification.bulk_move_chapter",
-                "code_chapters",
-                body.target_chapter_id,
-                f"Bulk move_chapter to chapter #{body.target_chapter_id}: {affected} section(s) moved, {skipped} skipped, {len(failed)} failed",
-                conn=conn,
-            )
-            return {"action": action, "affected": affected, "skipped": skipped, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": failed}
-
-        if action != "delete":
-            rows = conn.execute(
-                "SELECT id, chapter_id, section_number, article, body, ordinance_ref, effective_date, source_pdf_url, object_key, "
-                "       (SELECT COUNT(*) FROM code_sections c WHERE c.parent_id = code_sections.id) AS child_count "
-                "FROM code_sections WHERE id = ANY(%s) ORDER BY sort_order ASC, id ASC",
-                (target_ids,),
-            ).fetchall()
-
-    if action == "delete":
-        if obj_keys_to_remove:
-            remove_storage_objects(obj_keys_to_remove)
-        return {"action": action, "affected": deleted_count, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
-
-    if action == "reextract":
-        extractable_count = sum(
-            1 for r in rows
-            if r["object_key"] or (r["source_pdf_url"] or "").strip().startswith(("http://", "https://"))
-        )
-        if extractable_count > MAX_BULK_REEXTRACT_SECTIONS:
-            raise ValueError(
-                f"Bulk reextract is limited to at most {MAX_BULK_REEXTRACT_SECTIONS} PDF sections per request"
-            )
-
-    affected = 0
-    skipped = 0
-    ocr_used_count = 0
-    failed = []
-    tree_stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
-
-    for row in rows:
-        sec_id, chap_id, sec_num = row["id"], row["chapter_id"], row["section_number"]
-        cur_body, cur_ord, cur_eff = row["body"], row["ordinance_ref"], row["effective_date"]
-        src_url, obj_key, child_count = row["source_pdf_url"], row["object_key"], row["child_count"]
-        has_children = int(child_count or 0) > 0
-        src = (src_url or "").strip()
-        if action == "reextract":
-            if not (obj_key or src.startswith(("http://", "https://"))):
-                skipped += 1
-                continue
-            try:
-                did_imp, used_ocr = _reextract_single_section(row, body.split_children, body.enable_ocr, user, tree_stats)
-                if used_ocr:
-                    ocr_used_count += 1
-                if did_imp:
-                    affected += 1
-                else:
-                    skipped += 1
-            except ValueError as exc:
-                failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc)})
-            except HTTPException as exc:
-                failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc.detail)})
-            except Exception:
-                logger.warning("Failed bulk reextract for section %s", sec_id, exc_info=True)
-                failed.append({"id": sec_id, "section_number": sec_num, "error": "Failed to re-extract PDF"})
-        else:
-            try:
-                outcome = _split_or_reformat_row(
-                    sec_id,
-                    chap_id,
-                    sec_num,
-                    cur_body or "",
-                    cur_ord or "",
-                    cur_eff or "",
-                    src,
-                    has_children,
-                    allow_split=(action == "split"),
-                    allow_reformat=(action == "reformat"),
-                    user=user,
-                    tree_stats=tree_stats,
-                )
-            except HTTPException as exc:
-                failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc.detail)})
-                continue
-            if outcome == action or (action == "split" and outcome == "split") or (action == "reformat" and outcome == "reformatted"):
-                affected += 1
-            else:
-                skipped += 1
-
-    record_audit(
-        user["username"],
-        f"codification.bulk_{action}",
-        "code_sections",
-        f"{len(raw_ids)}_selected",
-        f"Bulk {action}: {affected} affected, {skipped} skipped, {len(failed)} failed",
-    )
-    return {
-        "action": action,
-        "affected": affected,
-        "skipped": skipped,
-        "children_created": tree_stats["children_created"],
-        "children_updated": tree_stats["children_updated"],
-        "ocr_used_count": ocr_used_count,
-        "failed": failed,
-        "warnings": tree_stats["warnings"],
-    }
-
-
-@router.post("/sections/bulk-action")
-async def bulk_section_action(
-    body: BulkSectionActionIn,
-    user: dict = Depends(require_permission("codification.manage")),
-):
-    # audit-exempt: _bulk_section_action_worker calls record_audit()
-    action = (body.action or "").strip().lower()
-    if action not in _ALLOWED_BULK_ACTIONS:
-        raise HTTPException(status_code=400, detail=f"Unsupported bulk action: {body.action}")
-    require_not_demo_mode("Bulk code section modification")
-    try:
-        return await run_in_threadpool(_bulk_section_action_worker, body, user)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc

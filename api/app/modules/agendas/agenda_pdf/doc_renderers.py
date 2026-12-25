@@ -30,7 +30,8 @@ from PIL import Image as PILImage
 from ....pdf.check_worker import slide_parts
 from ....pdf.typesetting import typeset
 from ..office_files import MAX_PART_BYTES, check_unpacked_size
-from .office_html import Budget, docx_html, pptx_slide_html
+from .office_html import Budget, docx_html
+from .pptx_html import pptx_slide_html
 
 logger = logging.getLogger(__name__)
 
