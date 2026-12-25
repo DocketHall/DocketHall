@@ -26,6 +26,7 @@ function holds(outer, inner) {
 async function drawnBoxes(page) {
   const { fnArray, argsArray } = await page.getOperatorList();
   const boxes = {};
+  const pictures = []; // the marks around each image that is drawn
   const marks = [];
   const stack = [];
   let ctm = [1, 0, 0, 1, 0, 0];
@@ -49,10 +50,10 @@ async function drawnBoxes(page) {
     else if (fn === OPS.beginMarkedContentProps) marks.push(typeof args[1] === 'number' ? args[1] : null);
     else if (fn === OPS.beginMarkedContent) marks.push(null);
     else if (fn === OPS.endMarkedContent) marks.pop();
-    else if ([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject].includes(fn)) add(0, 0, 1, 1);
+    else if ([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject].includes(fn)) { add(0, 0, 1, 1); pictures.push(marks.filter((m) => m !== null)); }
     else if (fn === OPS.constructPath && args[2]) add(args[2][0], args[2][1], args[2][2], args[2][3]);
   });
-  return boxes;
+  return { boxes, pictures };
 }
 
 /** The words of each piece of marked content, and each run of words that no mark with an id holds. */
@@ -112,7 +113,8 @@ export async function derive(url, into) {
     const text = await words(page);
     const links = Object.fromEntries((await page.getAnnotations()).map((a) => [`pdfjs_internal_id_${a.id}`, a.url ?? '#']));
     loose.push(...text.loose.map((words_) => ({ page: number, words: words_ })));
-    let drawn;
+    const drawn = await drawnBoxes(page);
+    const figures = new Set();
     let picture;
     const used = new Set();
     const idsUnder = (node) => (node.type === 'content' ? [node.id] : (node.children ?? []).flatMap(idsUnder));
@@ -134,10 +136,10 @@ export async function derive(url, into) {
       if (node.rowSpan > 1) element.rowSpan = node.rowSpan;
       if (node.lang) element.lang = node.lang;
       if (node.role === 'Figure') {
-        drawn ??= await drawnBoxes(page);
         picture ??= await canvasOf(page, 3);
         const mcids = idsUnder(node).map((id) => Number(id.split('_mc')[1]));
-        const boxes = mcids.map((m) => drawn[m]).filter(Boolean);
+        mcids.forEach((m) => figures.add(m));
+        const boxes = mcids.map((m) => drawn.boxes[m]).filter(Boolean);
         const box = node.bbox ?? (boxes.length && boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]));
         // A viewer that reflows takes the picture from the box the tag declares, so the box must hold what is drawn.
         const drawnAt = boxes.length && boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
@@ -160,6 +162,9 @@ export async function derive(url, into) {
       } else parent.append(element, /^(SPAN|A|Q)$/.test(element.tagName) ? '' : '\n');
     };
     if (tree) await build(tree, into);
+    // An image outside every figure tag is on the page and not in the tags.
+    const untagged = drawn.pictures.filter((around) => !around.some((m) => figures.has(m))).length;
+    loose.push(...Array.from({ length: untagged }, () => ({ page: number, words: 'an image outside every figure tag', picture: true })));
     loose.push(...Object.entries(text.marked).filter(([id]) => !used.has(id)).map(([, said]) => ({ page: number, words: said })));
   }
   await task.destroy();
