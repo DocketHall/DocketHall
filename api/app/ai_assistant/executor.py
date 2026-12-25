@@ -49,6 +49,7 @@ _ENTITY_ID_KEYS = (
     ("todo_id", "agenda_items"),
     ("comment_id", "blog_comments"),
     ("entry_id", "directory_entries"),
+    ("faq_id", "city_faqs"),
     ("photo_id", "photo_items"),
     ("album_id", "photo_albums"),
     ("id", "ai_tool"),

@@ -32,7 +32,13 @@ from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import returned_row
 from ...storage import remove_storage_objects
 from . import contractor_document_routes, contractor_self_routes, queries
-from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, check_contractor_compliance, row_to_contractor
+from .contractors import (
+    _CONTRACTOR_COLS,
+    attach_contractor_documents,
+    check_contractor_compliance,
+    refuse_blank_names,
+    row_to_contractor,
+)
 from .models import CONTRACTOR_STATUSES, ContractorIn, ContractorPatch
 
 router = APIRouter()
@@ -210,6 +216,7 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
     """Change a contractor license. Fields left as None stay."""
     if body.status is not None and body.status.strip().lower() not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
+    refuse_blank_names(body.license_number, body.business_name)
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s FOR UPDATE").format(sql.SQL(_CONTRACTOR_COLS)),
