@@ -38,7 +38,7 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }) {
               placeholder="Search blog posts…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className="com-search"
+              className="min-lg"
             />
           </SearchForm>
           <a href={rssUrl} target="_blank" rel="noreferrer" className="btn sm">

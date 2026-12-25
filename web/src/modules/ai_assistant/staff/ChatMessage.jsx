@@ -38,7 +38,7 @@ export default function ChatMessage({ message: m, index: i, busy, handleConfirm,
       {m.role === 'user' || m.isError ? (
         <div className="wrap-anywhere keep-lines">{m.text}</div>
       ) : m.streaming && !m.text ? (
-        <div className="muted svc-pending">{m.statusText || 'Thinking…'}</div>
+        <div className="muted">{m.statusText || 'Thinking…'}</div>
       ) : (
         <MarkdownMessage text={m.text} allowStaffLinks />
       )}
@@ -52,7 +52,7 @@ export default function ChatMessage({ message: m, index: i, busy, handleConfirm,
               <button
                 key={j}
                 type="button"
-                className="btn sm svc-ai-tool"
+                className="btn sm"
                 onClick={() => onNavigate?.(act.route)}
               >
                 Open &rarr;

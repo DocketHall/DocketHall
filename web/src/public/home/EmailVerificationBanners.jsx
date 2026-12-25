@@ -25,7 +25,7 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
       {verifyToken && me !== undefined && (
         <section
           aria-label="Confirm your email address"
-          className="cod-verify-banner"
+          className="banner show tone-info box-info wraps gap-around"
         >
           <span>
             {me
@@ -59,19 +59,7 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
       {verifyBanner && (
         <div
           role={verifyBanner.ok ? 'status' : 'alert'}
-          style={{
-            maxWidth: 'var(--cd-container-max, 1200px)',
-            margin: '1rem auto 0',
-            padding: '.75rem 1rem',
-            borderRadius: 8,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '.75rem',
-            background: verifyBanner.ok ? 'var(--cd-green-100)' : 'var(--cd-red-100)',
-            color: verifyBanner.ok ? 'var(--cd-green-800)' : 'var(--cd-red-800)',
-            border: `1px solid ${verifyBanner.ok ? 'var(--cd-green-300)' : 'var(--cd-red-300)'}`,
-          }}
+          className={`banner show wraps gap-around ${verifyBanner.ok ? 'box-success text-success' : 'box-error text-error'}`}
         >
           <span>{verifyBanner.text}</span>
           <button type="button" className="btn sm" onClick={() => setVerifyBanner(null)}>

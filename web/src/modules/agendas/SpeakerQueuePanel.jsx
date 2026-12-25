@@ -91,14 +91,14 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
 
   return (
     <div className="divided">
-      <div className="between agd-group">
+      <div className="between gap-below">
         <strong className="small-text">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
         <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
       </div>
 
       {loadErr && <LoadError message={`Speaker queue: ${loadErr}`} onRetry={loadSpeakers} />}
       {speakers.length > 0 && (
-        <div className="stack-sm agd-queue-list agd-group">
+        <div className="stack-sm scroll-y gap-below">
           {speakers.map((s) => (
             <div
               key={s.id}
@@ -163,7 +163,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
           onChange={(e) => setWalkinItemId(e.target.value)}
           aria-label="Walk-in agenda item"
           data-field="agenda_item_id"
-          className="agd-fit agd-picker"
+          className="fit-width excerpt"
         >
           <option value="">General Comment</option>
           {items.map((it) => (

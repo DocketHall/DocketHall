@@ -27,7 +27,7 @@ export default function MeetingTemplatesCard({ templates, tplLoading, tplErr, lo
   return (
     <div className="card">
       <h2>Meeting Templates</h2>
-      <p className="muted agd-intro">
+      <p className="muted flush-top">
         Reusable templates available when creating a new agenda. You can also save any agenda as a template from its detail page.
       </p>
       {tplLoading && !templates.length ? (

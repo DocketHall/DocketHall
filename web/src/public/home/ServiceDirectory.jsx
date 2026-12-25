@@ -22,15 +22,15 @@ import { SERVICE_CATEGORIES, categoryOf } from './tabs.js';
 function ServiceTile({ t, selectTab }) {
   return (
     <div
-      className="card service-tile cod-tile"
+      className="card service-tile stack flush-bottom clickable"
     >
       <div>
-        <div className="cod-tile-head">
+        <div className="icon-row gap-below-sm">
           <ServiceIcon id={t.icon || t.id} size={20} badge />
           <h3 className="card-title">
             <button
               type="button"
-              className="link-btn stretched-card-trigger cod-cover-link"
+              className="link-btn stretched-card-trigger"
               onClick={() => selectTab(t.id)}
             >
               {t.label}
@@ -41,7 +41,7 @@ function ServiceTile({ t, selectTab }) {
           {t.description}
         </p>
       </div>
-      <div className="text-accent small-strong" aria-hidden="true">
+      <div className="card-actions text-accent small-strong" aria-hidden="true">
         {t.actionLabel}
       </div>
     </div>
@@ -68,7 +68,7 @@ export default function ServiceDirectory({ visibleTabs, serviceCategory, setServ
         </div>
       </div>
       <div
-        className="cod-tile-grid"
+        className="card-grid"
       >
         {(serviceCategory !== 'all'
           ? visibleTabs.filter((t) => categoryOf(t) === serviceCategory)

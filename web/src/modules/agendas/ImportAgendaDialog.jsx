@@ -116,7 +116,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         <h2 id="import-agenda-dialog-title">Import Items from Another Agenda</h2>
         <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
-      <p className="muted agd-intro">
+      <p className="muted flush-top">
         Move or copy individual items or whole sections from another agenda into this one.
       </p>
       <div className="field">
@@ -135,7 +135,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         </select>
       </div>
 
-      <div className="stack agd-import-list">
+      <div className="stack scroll-y gap-below">
         {listErr && <LoadError message={listErr} onRetry={loadList} />}
         {!listErr && !others.length && <p className="muted">Create another agenda first to import items from it.</p>}
         {loading && <LoadingSkeleton variant="table" label="Loading…" />}
@@ -144,7 +144,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         {sections.map(({ secName, secItems }) => (
           <div key={secName || '__none__'} className="surface box-pad">
             {secName && (
-              <div className="between agd-group">
+              <div className="between gap-below">
                 <strong>Section: {secName} ({secItems.length})</strong>
                 <div className="actions">
                   {[false, true].map(copy => (
@@ -164,7 +164,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
               </div>
             )}
             {secItems.map(it => (
-              <div key={it.id} className="between panel agd-line-item">
+              <div key={it.id} className="between box-pad-sm panel">
                 <span>{it.position}. {it.title}</span>
                 <div className="actions">
                   {[false, true].map(copy => (

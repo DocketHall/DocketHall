@@ -23,8 +23,8 @@ export default function RecordFilters({ q, setQ, category, setCategory, year, se
       <p className="muted flush">Publicly published municipal contracts, resolutions, ordinances, and agreements.{' '}
         <a href="/api/pdf/public/archive?format=html">Document archive</a>
       </p>
-      <div className="svc-filters">
-        <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} className="svc-search" />
+      <div className="cluster full-basis">
+        <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} className="field-md" />
         <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} className="inline-select">
           <option value="">All Categories</option>
           {['Contract', 'Resolution', 'Ordinance', 'Agreement', 'Easement', 'Policy', 'Other'].map((c) => (

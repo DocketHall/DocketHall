@@ -55,7 +55,7 @@ export default function FacilityAvailability({ calendar, facility }) {
 
   return (
     <div className="availability">
-      <div className="availability-bar">
+      <div className="cluster-between">
         <button type="button" className="btn sm" aria-label="Previous month" aria-disabled={atStart || undefined} onClick={() => { if (!atStart) shiftMonth(-1); }}>&larr; Previous</button>
         <strong role="status">{monthLabel}</strong>
         <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>

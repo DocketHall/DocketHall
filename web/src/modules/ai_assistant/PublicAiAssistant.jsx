@@ -47,7 +47,7 @@ function Launcher({ buttonRef, onOpen }) {
       <button
         ref={buttonRef}
         type="button"
-        className="btn primary ai-launcher svc-ai-launcher"
+        className="btn primary icon-label ai-launcher"
         onClick={onOpen}
         aria-haspopup="dialog"
         aria-expanded={false}
@@ -67,7 +67,7 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
         e.preventDefault();
         sendPrompt();
       }}
-      className="svc-ai-form"
+      className="icon-row box-pad-sm"
     >
       <input
         ref={inputRef}
@@ -82,7 +82,7 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
       />
       <BusyButton
         type="submit"
-        className="btn primary svc-ai-send"
+        className="btn primary"
         busy={loading}
         unavailable={!input.trim()}
       >
@@ -160,7 +160,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       <PanelHeader embedded={embedded} hasMessages={messages.length > 0} onClear={clear} onClose={() => setOpen(false)} />
 
       <div
-        className="svc-ai-log"
+        className="stack-md box-pad surface svc-ai-log"
       >
         {messages.length === 0 ? (
           <Welcome onAsk={sendPrompt} />
@@ -170,7 +170,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         {error && (
           <div
             role="alert"
-            className="box-error svc-ai-error"
+            className="box-error box-pad-sm text-error small-text"
           >
             {error}
           </div>
@@ -181,7 +181,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
 
       <AskForm inputRef={inputRef} input={input} setInput={setInput} loading={loading} sendPrompt={sendPrompt} />
       <div
-        className="svc-ai-note"
+        className="muted hint-label box-pad-sm"
       >
         Responses are AI-generated from published city records for convenience only. Verify official rules, fees, and deadlines in the City Code or with City Hall.
       </div>

@@ -16,19 +16,11 @@
  */
 
 import React from 'react';
-import LiveStatus from '../../core/LiveStatus.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 
 export function CatalogLoading() {
   return (
-    <div className="stack-lg">
-      <LiveStatus className="sr-only">Loading public services…</LiveStatus>
-      <div className="skeleton cod-skeleton-hero" />
-      <div className="card-grid-auto">
-        <div className="skeleton cod-skeleton-tile" />
-        <div className="skeleton cod-skeleton-tile" />
-        <div className="skeleton cod-skeleton-tile" />
-      </div>
-    </div>
+    <LoadingSkeleton label="Loading public services…" />
   );
 }
 
@@ -47,7 +39,7 @@ export function CatalogEmpty({ catalogState }) {
 export function PageNotFound({ selectTab, setSearchOpen }) {
   return (
     <div className="card">
-      <h1 className="cod-first">Page not found</h1>
+      <h1 className="flush-top">Page not found</h1>
       <p>The page you asked for does not exist, or this service is not offered here. Check the address, or start from the list of city services.</p>
       <div className="actions">
         <button type="button" className="btn primary" onClick={() => selectTab('overview')}>All Public Services</button>

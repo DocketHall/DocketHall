@@ -27,8 +27,8 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }) {
   } = form;
   return (
     <div className="card">
-      <div className="between agd-group">
-        <h2 className="agd-flush">New Agenda</h2>
+      <div className="between gap-below">
+        <h2 className="flush">New Agenda</h2>
         <button type="button" className="link-btn small-text" onClick={() => onNavigate('#preferences-agenda')}>
           Manage Boards &amp; Templates <span aria-hidden="true">&rarr;</span>
         </button>

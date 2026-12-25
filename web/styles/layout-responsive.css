@@ -64,5 +64,5 @@
   .tabs button { flex-shrink: 0; white-space: nowrap; }
   .row > *, .field { min-width: 0 !important; max-width: 100%; }
   input, select, textarea { min-width: 0; max-width: 100%; }
-  .item-header, .doc-list li { flex-wrap: wrap; gap: .5rem; }
+  .doc-list li { flex-wrap: wrap; gap: .5rem; }
 }

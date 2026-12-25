@@ -83,7 +83,7 @@ export default function ParcelAutocompleteInput({
     : undefined;
 
   return (
-    <div className="prm-lookup">
+    <div className="anchor">
       <input
         id={id}
         type={type}
@@ -95,7 +95,7 @@ export default function ParcelAutocompleteInput({
         aria-autocomplete="list"
         placeholder={placeholder}
         value={value}
-        className="prm-lookup-input"
+        className="input"
         onFocus={() => {
           if (q.length >= minChars) setOpen(true);
         }}
@@ -132,7 +132,7 @@ export default function ParcelAutocompleteInput({
           id={listboxId}
           role="listbox"
           aria-label={listboxLabel}
-          className="prm-suggestions"
+          className="prm-suggestions panel scroll-y"
         >
           {matches.map((pr, idx) => (
             <div
@@ -166,7 +166,7 @@ export default function ParcelAutocompleteInput({
                   <span className="muted small-text">{pr.owner_name}</span>
                 )}
               </span>
-              <code className="prm-suggestion-id">{pr.parcel_id}</code>
+              <code className="nowrap">{pr.parcel_id}</code>
             </div>
           ))}
         </div>

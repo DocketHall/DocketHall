@@ -23,9 +23,9 @@ import { toEmbedUrl, VIDEO_FILE_RE } from './media.js';
 function AudioPlayer({ url }) {
   const safeAudioUrl = safeHttpUrl(url);
   return safeAudioUrl ? (
-    <audio controls className="agd-media" src={safeAudioUrl} />
+    <audio controls className="w-full" src={safeAudioUrl} />
   ) : (
-    <p className="muted agd-flush">
+    <p className="muted flush">
       Unsupported audio recording URL.
     </p>
   );
@@ -37,7 +37,7 @@ function VideoPlayer({ media: activeMedia, startSec: mediaStartSec }) {
   if (!embed && videoFile && VIDEO_FILE_RE.test(videoFile)) {
     const src = mediaStartSec ? `${videoFile}#t=${mediaStartSec}` : videoFile;
     return (
-      <video key={src} controls preload="metadata" className="agd-media" src={src}>
+      <video key={src} controls preload="metadata" className="w-full" src={src}>
         {activeMedia.has_captions && (
           <track default kind="captions" srcLang="en" label="English captions" src={`/api/agendas/public/${activeMedia.id}/captions.vtt`} />
         )}
@@ -45,20 +45,18 @@ function VideoPlayer({ media: activeMedia, startSec: mediaStartSec }) {
     );
   }
   return embed ? (
-    <div className="agd-video-frame">
-      <iframe
-        key={embed}
-        title={activeMedia.title}
-        src={embed}
-        className="agd-video-embed"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        referrerPolicy="strict-origin-when-cross-origin"
-        sandbox="allow-scripts allow-same-origin allow-presentation"
-        allowFullScreen
-      />
-    </div>
+    <iframe
+      key={embed}
+      title={activeMedia.title}
+      src={embed}
+      className="agd-video"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      referrerPolicy="strict-origin-when-cross-origin"
+      sandbox="allow-scripts allow-same-origin allow-presentation"
+      allowFullScreen
+    />
   ) : (
-    <p className="muted agd-flush">
+    <p className="muted flush">
       External recording link: <a href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">{activeMedia.media_url}<span className="sr-only"> (opens in new tab)</span></a>
     </p>
   );
@@ -66,9 +64,9 @@ function VideoPlayer({ media: activeMedia, startSec: mediaStartSec }) {
 
 export default function MeetingRecording({ media: activeMedia, startSec: mediaStartSec, headingRef: mediaHeadingRef, onClose }) {
   return (
-    <div className="agd-section box-pad surface">
+    <div className="gap-above box-pad surface">
       <div className="between wraps-row">
-        <h2 ref={mediaHeadingRef} tabIndex={-1} className="agd-subheading agd-flush">{activeMedia.title} — Meeting Recording</h2>
+        <h2 ref={mediaHeadingRef} tabIndex={-1} className="block-title">{activeMedia.title} — Meeting Recording</h2>
         <div className="actions">
           <a className="btn sm" href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">Open in New Tab<span className="sr-only"> (opens in new tab)</span></a>
           <button type="button" className="btn sm" onClick={onClose}>Close</button>
@@ -76,7 +74,7 @@ export default function MeetingRecording({ media: activeMedia, startSec: mediaSt
       </div>
       {activeMedia.media_type === 'audio' ? <AudioPlayer url={activeMedia.media_url} /> : <VideoPlayer media={activeMedia} startSec={mediaStartSec} />}
       {activeMedia.has_captions && (
-        <p className="agd-follow">
+        <p className="flush-bottom gap-above-sm">
           <a href={`/api/agendas/public/${activeMedia.id}/captions.vtt`} download={`meeting-${activeMedia.id}-captions.vtt`}>Download caption file</a>
         </p>
       )}

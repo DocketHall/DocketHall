@@ -31,7 +31,7 @@ export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDo
         id={`${inputPrefix}-category-${c.id}`}
         value={docCategory}
         onChange={(e) => setDocCategory(e.target.value)}
-        className="prm-compact-input"
+        className="keep-size"
       >
         <option value="Certificate of Insurance">Certificate of Insurance</option>
         <option value="State License">State License</option>

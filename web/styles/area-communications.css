@@ -17,46 +17,6 @@
 
 /* Styles for the communications screens. */
 
-/* Page and card headings. */
-h2.com-item-title, h3.com-item-title { display: inline; margin: 0; font-size: 1rem; }
-h2.com-article-title { margin: 0 0 .5rem; font-size: 1.5rem; }
-
-/* Text. */
-.com-lead { margin: 0 0 .75rem; color: var(--ui-text-muted); font-size: 1rem; line-height: 1.5; }
-.com-prose { margin: 0 0 .5rem; white-space: pre-wrap; font-family: inherit; }
-.com-answer { margin: .5rem 0 .25rem; color: var(--ui-text-muted); font-size: .9rem; white-space: pre-wrap; }
-.com-comment-cell { max-width: 340px; font-size: .9rem; white-space: pre-wrap; }
-
-/* Spacing between blocks. */
-.com-badge-line { display: inline-block; margin-bottom: .25rem; }
-.com-card-foot { gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--ui-line); }
-.com-faq { padding: .5rem 0; border-top: 1px solid var(--ui-line); }
-
-/* Rows. */
-.com-tag-filter { align-items: center; padding-top: .25rem; }
-.com-end-actions { display: flex; justify-content: flex-end; gap: .5rem; text-align: right; }
-
-/* Cards, tiles and lists. */
-.com-category-head { margin-bottom: 0; border-left: 4px solid var(--cd-primary); }
-.com-post-card { display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 0; }
-.com-plain-list { margin: 0; padding: 0; list-style: none; }
-.com-page-entry { scroll-margin-top: 1rem; }
-.com-link-tile { display: block; padding: .75rem; background: var(--ui-bg-muted); border: 1px solid var(--ui-line-strong); border-radius: 6px; color: inherit; text-decoration: none; }
-.com-question-row { display: flex; justify-content: space-between; align-items: center; padding: .25rem .5rem; border-radius: 6px; font-size: .85rem; }
-
-/* Forms and tables. */
-.com-fieldset { margin: .5rem 0 0; padding: 0; border: none; }
-.com-builder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: .5rem; margin-top: .5rem; }
-.com-reply-field { flex: 1; min-width: min(100%, 180px); }
-.com-search { width: min(100%, 240px); min-width: min(100%, 200px); }
-.com-search-wide { width: min(100%, 370px); }
-.com-mini, button.btn.sm.com-mini { padding: .25rem .5rem; font-size: .8rem; }
-.com-honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; }
-
-/* Pictures and poll bars. */
-.com-thumb { flex-shrink: 0; width: 46px; height: 36px; object-fit: cover; border-radius: 6px; }
-.com-preview { width: 72px; height: 48px; object-fit: cover; border: 1px solid var(--ui-line); }
-.com-cover, .com-banner { width: 100%; margin-bottom: .75rem; object-fit: cover; border-radius: 6px; }
-.com-cover { height: 180px; }
-.com-banner { max-height: 240px; }
+.com-thumb { flex-shrink: 0; width: 72px; height: 48px; object-fit: cover; border-radius: 6px; }
+.com-cover { width: 100%; max-height: 240px; margin-bottom: .75rem; object-fit: cover; border-radius: 6px; }
 .com-poll-track { height: 8px; overflow: hidden; background: var(--ui-line); border-radius: 6px; }

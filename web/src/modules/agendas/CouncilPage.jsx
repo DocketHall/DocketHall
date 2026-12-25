@@ -220,7 +220,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
   return (
     <section id="section-council">
       <div className="between wraps-head">
-        <h1 className="agd-flush">Propose Agenda Item</h1>
+        <h1 className="flush">Propose Agenda Item</h1>
         <div className="actions">
           {onNavigate && (
             <button type="button" className="btn sm" onClick={() => onNavigate('#finalized-agendas')}>
@@ -237,11 +237,11 @@ export default function CouncilPage({ me = null, onNavigate }) {
 
       <div className="card">
         <h2 ref={formHeadingRef} tabIndex={-1}>{editingId !== null ? 'Edit Proposed Agenda Item' : 'Submit an Agenda Item'}</h2>
-        <p className="muted agd-intro">
+        <p className="muted flush-top">
           Propose an item for an upcoming agenda. Staff will review and assign it to an agenda.
         </p>
         <form id="council-submit-form" onSubmit={handleSubmit}>
-          <div className="row agd-group">
+          <div className="row gap-below">
             <div className="field field-main">
               <label htmlFor="cs-title">Item Title (required)</label>
               <input id="cs-title" required placeholder="e.g. Resolution Supporting Park Trail Grant" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -251,7 +251,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
               <input id="cs-section" placeholder="e.g. New Business" value={section} onChange={(e) => setSection(e.target.value)} />
             </div>
           </div>
-          <div className="row agd-group">
+          <div className="row gap-below">
             <div className="field field-md">
               <label htmlFor="cs-target-agenda">Requested Agenda (optional)</label>
               <select id="cs-target-agenda" value={targetAgendaId} onChange={(e) => setTargetAgendaId(e.target.value)}>
@@ -273,7 +273,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
               <input id="cs-target-note" placeholder="e.g. Next City Council meeting" value={targetNote} onChange={(e) => setTargetNote(e.target.value)} />
             </div>
           </div>
-          <div className="row agd-group">
+          <div className="row gap-below">
             <div className="field field-md">
               <label htmlFor="cs-motion">Recommended Motion (optional)</label>
               <input id="cs-motion" placeholder="e.g. Move to approve..." value={motion} onChange={(e) => setMotion(e.target.value)} />
@@ -283,11 +283,11 @@ export default function CouncilPage({ me = null, onNavigate }) {
               <input id="cs-fiscal" placeholder="e.g. None / $5,000" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
             </div>
           </div>
-          <div className="field agd-group">
+          <div className="field gap-below">
             <label htmlFor="cs-desc">Description / Background</label>
             <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          <div className="field agd-group">
+          <div className="field gap-below">
             <label id="cs-files-label" htmlFor="cs-files">Attachments (optional &mdash; PDF, Word, Excel, PowerPoint, Image, Text)</label>
             <div
               id="cs-drop-zone"
@@ -322,7 +322,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
               }}
             />
             {queuedFiles.length > 0 && (
-              <div id="cs-file-list" className="cluster agd-follow">
+              <div id="cs-file-list" className="cluster gap-above-sm">
                 {queuedFiles.map((f, idx) => (
                   <span key={`${f.name}-${idx}`} className="badge neutral icon-label">
                     <span>{f.name} ({formatSize(f.size)})</span>
@@ -406,7 +406,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
                       {decisionText(s)}
                     </div>
                     {docs.length > 0 && (
-                      <ul className="agd-list agd-group">
+                      <ul className="indented-list small-text">
                         {docs.map(d => (
                           <li key={d.id}>
                             <SubmissionFileLink submissionId={s.id} file={d} />

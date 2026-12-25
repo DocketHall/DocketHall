@@ -48,7 +48,7 @@ export default function ContractorRow({ c, vm }) {
         ) : (
           <div>
             <span className="badge disabled">Blocked</span>
-            <div className="prm-status-error">
+            <div className="help-text text-error">
               {c.compliance_issues.join('; ')}
             </div>
           </div>

@@ -137,7 +137,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       <PermitTabList permit={permit} tab={tab} setTab={setTab} isManager={isManager} inspectionsEnabled={inspectionsEnabled} />
 
       <div className="permit-apply-layout">
-      <div className="permit-main">
+      <div className="shrinkable">
       <PermitTabPanel
         tab={tab}
         permit={permit}

@@ -40,7 +40,7 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
       <div className="stack small-text">
         <div className="surface box-pad">
           <strong className="text-link">1. City Clerk / Staff Workflow</strong>
-          <ul className="agd-list">
+          <ul className="indented-list small-text">
             <li>
               <strong>Set Up Once:</strong> Configure your governing bodies, standard sections, 72-hour posting notice window, and email routing under{' '}
               {onNavigate ? (
@@ -60,7 +60,7 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
 
         <div className="surface box-pad">
           <strong className="text-link">2. Councilmember Workflow</strong>
-          <ul className="agd-list">
+          <ul className="indented-list small-text">
             <li><strong>Review Packets:</strong> View finalized <strong>Summary</strong>, <strong>Full Packet</strong>, <strong>Minutes</strong>, and meeting recordings under <strong>Finalized Agendas</strong>.</li>
             <li><strong>Propose New Items:</strong> Submit a proposed agenda item (with optional supporting files) for an upcoming meeting; staff can accept it directly onto the target agenda.</li>
           </ul>
@@ -68,7 +68,7 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
 
         <div className="surface box-pad">
           <strong className="text-link">3. Public Access</strong>
-          <p className="agd-follow">
+          <p className="flush-bottom gap-above-sm">
             Residents can filter published agendas by <strong>Board</strong> and <strong>Year</strong> on the Public Portal, download Summary/Full Packet/Minutes PDFs, watch meeting recordings, and subscribe to automatic <strong>Public Email Alerts</strong>.
           </p>
         </div>

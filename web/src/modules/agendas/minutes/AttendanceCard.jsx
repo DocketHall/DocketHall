@@ -29,8 +29,8 @@ export default function AttendanceCard({
   const { uploadingMinutes, handleUploadMinutesPdf, handleRevertMinutesPdf } = pdf;
   return (
     <div className="card">
-      <div className="between agd-group">
-        <h2 className="agd-flush">Meeting Attendance &amp; Summary</h2>
+      <div className="between gap-below">
+        <h2 className="flush">Meeting Attendance &amp; Summary</h2>
         <div className="cluster-center">
           {agenda.has_uploaded_minutes && (
             <span className="badge active" title={`Serving uploaded minutes PDF: ${agenda.uploaded_minutes_name || 'minutes.pdf'}`}>
@@ -43,18 +43,18 @@ export default function AttendanceCard({
         </div>
       </div>
       <form onSubmit={handleMetaSave}>
-        <div className="field agd-group agd-short-field">
+        <div className="field gap-below excerpt">
           <label htmlFor="minutes-status">Minutes Approval Status</label>
           <select id="minutes-status" value={values.minutes_status} onChange={(e) => setValues({ minutes_status: e.target.value })}>
             <option value="draft">Draft (adds diagonal DRAFT watermark to PDF)</option>
             <option value="approved">Approved (final public minutes, no watermark)</option>
           </select>
         </div>
-        <div className="field agd-group">
+        <div className="field gap-below">
           <label htmlFor="minutes-attendance">Attendance / Roll Call</label>
           <textarea id="minutes-attendance" rows={2} placeholder="Present: Mayor, Councilmembers... Absent: ..." value={values.minutes_attendance} onChange={(e) => setValues({ minutes_attendance: e.target.value })} />
         </div>
-        <div className="field agd-group">
+        <div className="field gap-below">
           <label htmlFor="minutes-notes">General Meeting Notes / Call to Order &amp; Adjournment</label>
           <textarea id="minutes-notes" rows={2} placeholder="Called to order at 6:30 PM; adjourned at 8:15 PM." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
         </div>
@@ -95,7 +95,7 @@ export default function AttendanceCard({
             </BusyButton>
           )}
           {msg.text && !msg.isError && (
-            <span role="status" className="ok-msg agd-flush">
+            <span role="status" className="ok-msg flush">
               {msg.text}
               {sentTargetInfo?.target_agenda_id && (
                 <>

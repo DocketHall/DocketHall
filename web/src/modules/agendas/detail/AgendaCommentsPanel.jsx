@@ -80,8 +80,8 @@ export default function AgendaCommentsPanel({ agendaId }) {
   }
 
   return (
-    <div className="card agd-section">
-      <div className="between agd-group">
+    <div className="card">
+      <div className="between gap-below">
         <h2 className="card-title">Online Public Comments ({comments.length})</h2>
         <button type="button" className="btn sm" onClick={loadComments}>Refresh</button>
       </div>
@@ -94,8 +94,8 @@ export default function AgendaCommentsPanel({ agendaId }) {
       ) : (
         <div className="stack-md">
           {comments.map((c) => (
-            <div key={c.id} className="box-pad agd-outlined">
-              <div className="between agd-line">
+            <div key={c.id} className="box-pad panel">
+              <div className="between">
                 <div>
                   <strong>{c.author_name || c.author_email || 'Resident'}</strong>
                   {c.author_username && c.author_username !== c.author_name && (

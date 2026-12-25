@@ -27,10 +27,10 @@ export default function AgendaDetailHeader({
   activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }) {
   return (
-    <div className="between agd-group">
+    <div className="between gap-below">
       <div className="cluster-tight">
         <button type="button" className="btn sm" onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
-        <h1 ref={headingRef} tabIndex={-1} className="agd-flush">
+        <h1 ref={headingRef} tabIndex={-1} className="flush">
           <InlineEditable
             value={agenda.title}
             required
@@ -50,7 +50,7 @@ export default function AgendaDetailHeader({
       <div className="actions">
         <span id="agenda-category-hint" className="muted small-text">Category saves when changed</span>
         <select
-          className="btn agd-fit"
+          className="btn fit-width"
           aria-describedby="agenda-category-hint"
           aria-label="Agenda Category"
           title="Saves when changed"

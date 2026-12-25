@@ -115,13 +115,13 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
     <div className="divided">
       <h3 className="panel-title">Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
-        <p role="alert" className="text-error small-text agd-lead">
+        <p role="alert" className="text-error small-text flush-top gap-below-sm">
           The speaker list could not be loaded.{' '}
           <button type="button" className="btn sm" onClick={loadSpeakers}>Try Again</button>
         </p>
       )}
       {speakers.length > 0 && (
-        <div className="stack-sm agd-group">
+        <div className="stack-sm gap-below">
           {speakers.map((s) => (
             <div
               key={s.id}

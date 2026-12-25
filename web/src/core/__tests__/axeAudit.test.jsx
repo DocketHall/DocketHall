@@ -256,7 +256,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
   it('GlobalSearchBar passes axe-core including short-query live status', async () => {
     const { container } = render(
       <main>
-        <GlobalSearchBar heroMode onSelectTab={() => {}} />
+        <GlobalSearchBar onSelectTab={() => {}} />
       </main>,
     );
     fireEvent.click(screen.getByRole('button', { name: /Search/i }));
