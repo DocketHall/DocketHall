@@ -15,6 +15,7 @@
 
 """Changing a permit's status: the gates, expiry and automatic issue."""
 from datetime import date, timedelta
+import logging
 from fastapi import HTTPException, Request
 from typing import Any
 
@@ -28,6 +29,8 @@ from .schema import PERMIT_STATUSES
 from .workflow import maybe_trigger_as_built_pending
 from ... import webhooks
 from ...rows import Conn
+
+logger = logging.getLogger(__name__)
 
 def _expiration_for_rule(conn: Conn, permit_type_id: int | None) -> date | None:
     """Default expiration date for a newly issued permit of this type, or None."""
@@ -203,14 +206,27 @@ def apply_permit_status_change(
             f"{done} {permit['permit_number']} although {what}",
             conn=conn,
         )
+    return _describe_status_change(
+        conn,
+        permit,
+        new_status,
+        notes=notes,
+        balance_overridden=any(action == "permits.balance_override" for action, _ in overridden),
+    )
+
+
+def _describe_status_change(
+    conn: Conn, permit: dict, new_status: str, *, notes: str | None = None, balance_overridden: bool = False
+) -> dict:
+    """What `notify_permit_status_change` needs. `permit` is as it was before the change."""
     return {
-        "id": permit_id,
+        "id": permit["id"],
         "permit_number": permit["permit_number"],
         "property_address": permit["property_address"],
-        "previous_status": previous,
+        "previous_status": permit["status"],
         "status": new_status,
-        "changed": changed,
-        "balance_overridden": any(action == "permits.balance_override" for action, _ in overridden),
+        "changed": permit["status"] != new_status,
+        "balance_overridden": balance_overridden,
         "applicant_email": resolve_applicant_email(conn, permit),
         # Applicants see the review notes on the permit; the email carries them when they need to act on them.
         "applicant_note": notes or (permit["review_notes"] if new_status in ("needs_info", "denied") else "") or "",
@@ -288,6 +304,19 @@ def _tell_applicant_about_missing_documents(conn: Conn, permit: dict) -> None:
     )
 
 
+def _announce_auto_issue(conn: Conn, permit: dict) -> None:
+    """Send what a staff status change sends, without letting a failure undo the payment.
+
+    The messages are saved with the payment, so they leave only once it is committed, and are dropped with it
+    when it is rolled back (an online payment reported twice, for one).
+    """
+    try:
+        with conn.transaction():  # a savepoint
+            notify_permit_status_change(_describe_status_change(conn, permit, "issued"), conn=conn)
+    except Exception:
+        logger.warning("Could not send the notices that permit %s was issued", permit["id"], exc_info=True)
+
+
 def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> bool:
     row = conn.execute(
         "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment, pt.workflow_template "
@@ -348,5 +377,6 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
             conn=conn,
         )
         maybe_trigger_as_built_pending(conn, permit_id)
+        _announce_auto_issue(conn, permit)
         return True
     return False
