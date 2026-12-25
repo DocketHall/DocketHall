@@ -224,7 +224,7 @@ def fetch_messages(
 
 
 def batch_fetch_reinspections(conn: Conn, complaint_ids: list[int]) -> dict[int, list[dict]]:
-    if not complaint_ids:
+    if not complaint_ids:  # harmless: with no cases the query below finds no rows and the answer is the same
         return {}
     out: dict[int, list[dict]] = {}
     for r in queries.reinspection_rows(conn, complaint_ids):
