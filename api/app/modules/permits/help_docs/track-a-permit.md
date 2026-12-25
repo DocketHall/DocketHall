@@ -26,7 +26,7 @@ Know your permit number, if you have more than one application.
 4. Select **Status & Messages** to read messages.
 5. To ask a question, type it and select **Send Message**.
 
-To get a permit's PDF in another form, select **Request an accessible version**. It is beside **PDF** in [**My Permits**](/app/my-permits) and beside **Permit PDF** on an open permit. On an open permit you also choose which document: the summary, the receipt or fee statement, or the certificate of occupancy.
+To get a permit's PDF in another form, select **Request an accessible version**. It is beside **PDF** in [**My Permits**](/app/my-permits) and beside **Permit PDF** on an open permit. On an open permit you also choose which document: the summary, the receipt or fee statement, or, once there is one, the certificate of occupancy.
 
 Without signing in, go to [Check Permit Status](/permits#permit-status) and search by permit number or property address.
 

@@ -36,7 +36,6 @@ import PermitTabList from './workspace/PermitTabList.jsx';
 import PermitTabPanel from './workspace/PermitTabPanel.jsx';
 import SendForReviewForm from './workspace/SendForReviewForm.jsx';
 import WorkspaceHeader from './workspace/WorkspaceHeader.jsx';
-import { allInspectionsPassed } from './workspace/inspectionResults.js';
 import { usePermitActions } from './workspace/usePermitActions.js';
 import { usePermitData } from './workspace/usePermitData.js';
 import { usePermitForms } from './workspace/usePermitForms.js';
@@ -65,12 +64,11 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
 
   // A draft's fee is payable once the application is submitted.
   const amountDue = permit.status === 'draft' ? '' : payableAmount(permit);
-  const inspections = permit.inspections || [];
   const outstandingTags = outstandingReviewTags(permit);
   const readyForCloseout = (
     isManager
     && permit.status === 'issued'
-    && allInspectionsPassed(inspections)
+    && permit.certificate_of_occupancy === 'passed'
   );
 
   return (
@@ -79,7 +77,6 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       <WorkspaceHeader
         permit={permit}
         me={me}
-        inspections={inspections}
         inspectionsEnabled={inspectionsEnabled}
         isManager={isManager}
         outstandingTags={outstandingTags}

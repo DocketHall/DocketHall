@@ -19,13 +19,11 @@
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
-import { allInspectionsPassed } from './inspectionResults.js';
-import type { Inspection, PermitDetail, ShowToast } from '../detailTypes.js';
+import type { PermitDetail, ShowToast } from '../detailTypes.js';
 
 /** The entries of "More permit actions". */
-export function permitMenuItems({ permit, inspections, inspectionsEnabled = true, isManager, askConfirm, onUpdated, onDeleted, showToast }: {
+export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, askConfirm, onUpdated, onDeleted, showToast }: {
   permit: PermitDetail;
-  inspections: Inspection[];
   inspectionsEnabled?: boolean;
   isManager?: boolean;
   askConfirm: (options: { title: string; message: string; promptLabel: string; confirmLabel: string; danger: boolean }) => Promise<unknown>;
@@ -61,9 +59,10 @@ export function permitMenuItems({ permit, inspections, inspectionsEnabled = true
     {
       key: 'co',
       label: 'Certificate of Occupancy PDF',
-      hidden: !inspectionsEnabled || !(permit.status === 'issued' || permit.status === 'closed'),
+      // Without a pass or a reason given, only a manager can get it, by giving the reason.
+      hidden: !inspectionsEnabled || !permit.certificate_of_occupancy || (!isManager && permit.certificate_of_occupancy === 'needs_reason'),
       onClick: async () => {
-        if (isManager && !permit.certificate_override_at && !allInspectionsPassed(inspections)) {
+        if (permit.certificate_of_occupancy === 'needs_reason') {
           const reason = await askConfirm({
             title: 'Issue the certificate anyway?',
             message: 'Not every inspection on this permit has passed. The certificate will say so, and your name and reason are kept in the audit log.',

@@ -103,8 +103,36 @@ def test_once_every_inspection_passes_the_certificate_says_so(admin_client, appl
     assert admin_client.post(url, json={"reason": "Again"}).status_code == 409
 
 
+@pytest.mark.parametrize("inspections, state", [
+    ([], "needs_reason"),
+    ([("Final", "passed")], "passed"),
+    ([("Final", "failed"), ("final ", "passed"), ("Framing", "cancelled")], "passed"),
+    ([("Final", "passed"), ("Final", "failed")], "needs_reason"),
+    ([("Framing", "passed"), ("Final", "scheduled")], "needs_reason"),
+])
+def test_the_permit_tells_the_screens_whether_there_is_a_certificate(admin_client, applicant_client, inspections, state):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    for kind, result in inspections:
+        inspect(admin_client, permit, result, kind)
+    url = f"/api/permits/{permit['id']}"
+
+    def told():
+        return [c.get(url).json()["certificate_of_occupancy"] for c in (admin_client, applicant_client)]
+
+    assert told() == [state, state]
+    assert applicant_client.get(f"{url}/certificate-of-occupancy").status_code == (200 if state == "passed" else 400)
+    if state == "needs_reason":
+        ok(admin_client.post(f"{url}/certificate-of-occupancy", json={"reason": "Temporary use agreed"}))
+        assert told() == ["override", "override"]
+        assert applicant_client.get(f"{url}/certificate-of-occupancy").status_code == 200
+
+    ok(admin_client.patch("/api/modules/admin/permits", json={"enabled": True, "features": {"inspections": False}}))
+    assert told() == ["", ""]
+
+
 def test_a_permit_that_is_not_issued_gets_no_certificate(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
+    assert permit["certificate_of_occupancy"] == ""
     assert admin_client.post(f"/api/permits/{permit['id']}/certificate-of-occupancy", json={"reason": "Hurry"}).status_code == 400
 
 

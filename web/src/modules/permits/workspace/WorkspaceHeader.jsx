@@ -21,16 +21,14 @@ import ActionMenu from '../../../core/ActionMenu.jsx';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
-import { allInspectionsPassed } from './inspectionResults.js';
 import { permitMenuItems } from './permitMenuItems.js';
 
 /** The permit's PDFs this person can open from the header and its menu. */
-function permitPapers(permit, inspections, inspectionsEnabled) {
+function permitPapers(permit, inspectionsEnabled) {
   const paper = (label, path) => ({
     label, title: `${label} for permit ${permit.permit_number}`, url: `/api/permits/${permit.id}/${path}`, sourceType: '', sourceId: null,
   });
-  const certified = inspectionsEnabled && (permit.status === 'issued' || permit.status === 'closed')
-    && (Boolean(permit.certificate_override_at) || allInspectionsPassed(inspections));
+  const certified = inspectionsEnabled && ['passed', 'override'].includes(permit.certificate_of_occupancy);
   return [
     paper('Permit summary', 'pdf'),
     paper('Receipt or fee statement', 'receipt'),
@@ -39,7 +37,7 @@ function permitPapers(permit, inspections, inspectionsEnabled) {
 }
 
 export default function WorkspaceHeader({
-  permit, me = null, inspections, inspectionsEnabled, isManager, outstandingTags, headingRef, sendReviewOpen, setSendReviewOpen, onBack, onUpdated, onDeleted, showToast,
+  permit, me = null, inspectionsEnabled, isManager, outstandingTags, headingRef, sendReviewOpen, setSendReviewOpen, onBack, onUpdated, onDeleted, showToast,
 }) {
   const { askConfirm, confirmDialog } = useConfirmDialog();
   return (
@@ -71,11 +69,11 @@ export default function WorkspaceHeader({
         )}
         <a className="btn sm primary" href={`/api/permits/${permit.id}/pdf`} target="_blank" rel="noreferrer">Permit PDF<span className="sr-only"> (opens in new tab)</span></a>
         {!isManager && (
-          <RequestAccessibleVersionButton documentTitle={`permit ${permit.permit_number} PDFs`} documents={permitPapers(permit, inspections, inspectionsEnabled)} me={me} />
+          <RequestAccessibleVersionButton documentTitle={`permit ${permit.permit_number} PDFs`} documents={permitPapers(permit, inspectionsEnabled)} me={me} />
         )}
         <ActionMenu
           label="More permit actions"
-          items={permitMenuItems({ permit, inspections, inspectionsEnabled, isManager, askConfirm, onUpdated, onDeleted, showToast })}
+          items={permitMenuItems({ permit, inspectionsEnabled, isManager, askConfirm, onUpdated, onDeleted, showToast })}
         />
       </div>
       {confirmDialog}
