@@ -22,11 +22,11 @@ from fastapi import HTTPException, Request
 
 from ..env import constant_time_equal
 from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
-from ..registry import find_payable_kind, is_module_enabled, is_public_card_enabled
+from ..registry import find_payable_kind, is_module_enabled
 from ..rows import Conn, Row
 from .account_balances import follow_bill, lock_utility_accounts
 from .bill_access import require_bill_number
-from .bill_kinds import find_bill_kind
+from .bill_kinds import find_bill_kind, public_bill_types
 from .bills import bill_types_allowed_for, load_verified_public_bill
 
 
@@ -100,10 +100,7 @@ def _require_bill_payer(user: dict | None, row: Row, reference_number: str) -> N
     """Staff for this type of bill and the verified owner may pay; anyone else needs a public bill type and its number."""
     if _is_staff_or_owner(user, row):
         return
-    kind = find_bill_kind(row["bill_type"])
-    if kind and not kind.public_card:
-        raise HTTPException(status_code=403 if user else 401, detail="Authentication required to pay this bill")
-    if not kind or not is_public_card_enabled(kind.public_card):
+    if row["bill_type"] not in public_bill_types():
         raise HTTPException(status_code=404, detail="Public payment for this bill type is disabled")
     provided_ref = reference_number.strip().upper()
     expected_ref = str(row["reference_number"] or "").strip().upper()

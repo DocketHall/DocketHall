@@ -146,7 +146,7 @@ def _lock_open_facility(conn: Conn, facility_id: int, rental_mode: str) -> Row:
 
 
 def _refuse_too_many_mails(email: str) -> None:
-    if not check_public_confirm_email_rate_limit(email):
+    if not check_public_confirm_email_rate_limit(email, "reservation"):
         raise HTTPException(
             status_code=429,
             detail=f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
@@ -203,7 +203,7 @@ def request_reservation(body: PublicReservationIn, request: Request) -> dict:
             handed_over = queries.stop_waiting_for_link(conn, res["id"])
             res = reservation_dict(handed_over) if handed_over else res
         tell_staff(res, request, conn=conn)
-        if sender.known and email and check_public_confirm_email_rate_limit(email):
+        if sender.known and email and check_public_confirm_email_rate_limit(email, "reservation"):
             say_received(res, request, conn=conn)
     return {**res, "needs_email_confirmation": False}
 

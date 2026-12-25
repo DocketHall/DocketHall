@@ -24,8 +24,8 @@ import FeeLedgerTable from './FeeLedgerTable.jsx';
 import { formatLedgerCents as fmt } from './feeLedgerFormat.js';
 import type { FeeSummary, Me, PermitDetail } from '../detailTypes.js';
 
-export default function PermitFeesTab({ permit, me = null, isManager, onUpdated }: {
-  permit: PermitDetail; me?: Me | null; isManager?: boolean; onUpdated: (permit: PermitDetail) => void;
+export default function PermitFeesTab({ permit, me = null, isManager, paymentAsked = 0, onUpdated }: {
+  permit: PermitDetail; me?: Me | null; isManager?: boolean; paymentAsked?: number; onUpdated: (permit: PermitDetail) => void;
 }) {
   const [busy, setBusy] = useState(false);
 
@@ -51,7 +51,7 @@ export default function PermitFeesTab({ permit, me = null, isManager, onUpdated 
       {isManager && (
         <>
           <FeeCalculator permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
-          <FeeEntryForm permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
+          <FeeEntryForm permit={permit} paymentAsked={paymentAsked} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
           {!entries.length && Number(fs.fees_assessed_cents) > 0 && (
             <p className="muted flush-top">
               This permit has a quoted fee of {fmt(fs.fees_assessed_cents)}. Itemized fees you add here replace the quote;

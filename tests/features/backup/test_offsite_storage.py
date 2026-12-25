@@ -16,6 +16,7 @@
 """Scheduled backups to storage outside the city: which address is called, and how its key is kept."""
 
 import ipaddress
+import re
 import socket
 
 import pytest
@@ -206,3 +207,60 @@ def test_a_failed_backup_gives_the_code_the_storage_service_gave(admin_client, m
     res = admin_client.post("/api/backup/run-offsite")
     assert res.status_code == 502 and "(NoSuchBucket)" in res.json()["detail"]
     assert "(NoSuchBucket)" in ok(admin_client.get("/api/backup/policy"))["policy"]["last_offsite_error"]
+
+
+class _Refused(Exception):
+    """What the storage service answers when the key may not do something."""
+
+    response = {"Error": {"Code": "AccessDenied"}}
+
+    def __init__(self, operation_name):
+        super().__init__(operation_name)
+        self.operation_name = operation_name
+
+
+def _backup_items(client):
+    return [i for i in ok(client.get("/api/notifications/pending"))["items"] if i["category"] == "backup"]
+
+
+def test_a_failing_offsite_backup_is_an_action_item_until_one_works(admin_client, applicant_client, monkeypatch):
+    from app.backup import offsite
+
+    assert _backup_items(admin_client) == []
+    real = offsite.build_backup_zip
+
+    def refused(**_):
+        raise _Refused("PutObject")
+
+    monkeypatch.setattr(offsite, "build_backup_zip", refused)
+    res = admin_client.post("/api/backup/run-offsite")
+    assert res.status_code == 502 and "(AccessDenied on PutObject)" in res.json()["detail"]
+    [item] = _backup_items(admin_client)
+    assert item["detail"] == "Offsite backup failed (AccessDenied on PutObject); check server logs."
+    assert (item["severity"], item["route"]) == ("urgent", "#preferences-backup/offsite")
+    assert re.fullmatch(r"backup-offsite-\d+", item["key"])
+    assert _backup_items(applicant_client) == []
+
+    ok(admin_client.post("/api/notifications/resolve", json={"item_key": item["key"]}))
+    assert _backup_items(admin_client) == []
+
+    monkeypatch.setattr(offsite, "build_backup_zip", real)
+    ok(admin_client.post("/api/backup/run-offsite"))
+    sql("DELETE FROM user_notification_resolutions")
+    assert _backup_items(admin_client) == []
+
+
+def test_a_copy_that_was_saved_is_not_a_failure_when_old_ones_cannot_be_deleted(admin_client, monkeypatch):
+    from app.backup import offsite
+
+    def refused(*_):
+        raise _Refused("ListObjectsV2")
+
+    monkeypatch.setattr(offsite, "_prune_snapshots", refused)
+    done = ok(admin_client.post("/api/backup/run-offsite"))
+    assert done["pruned_snapshots"] == 0
+    assert done["warning"] == "The new copy was saved, but older copies could not be deleted (AccessDenied on ListObjectsV2)."
+    policy = ok(admin_client.get("/api/backup/policy"))["policy"]
+    assert policy["last_offsite_key"] == done["object_key"] and not policy.get("last_offsite_error")
+    assert "older copies could not be deleted" in policy["last_backup_warning"]
+    assert _backup_items(admin_client) == []

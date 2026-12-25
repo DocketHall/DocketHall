@@ -109,14 +109,14 @@ def test_public_confirm_email_rate_limit_is_tenant_scoped(monkeypatch):
     email = f"resident-{uuid.uuid4().hex[:8]}@example.com"
 
     with tenant_context("alpha", "tenant_alpha"):
-        assert rate_limit.check_public_confirm_email_rate_limit(email) is True
-        assert rate_limit.check_public_confirm_email_rate_limit(email) is True
-        assert rate_limit.check_public_confirm_email_rate_limit(email) is True
-        assert rate_limit.check_public_confirm_email_rate_limit(email) is False
+        assert rate_limit.check_public_confirm_email_rate_limit(email, "form") is True
+        assert rate_limit.check_public_confirm_email_rate_limit(email, "form") is True
+        assert rate_limit.check_public_confirm_email_rate_limit(email, "form") is True
+        assert rate_limit.check_public_confirm_email_rate_limit(email, "form") is False
 
     # Same email on another tenant must retain its own quota
     with tenant_context("beta", "tenant_beta"):
-        assert rate_limit.check_public_confirm_email_rate_limit(email) is True
+        assert rate_limit.check_public_confirm_email_rate_limit(email, "form") is True
 
 
 def test_one_ipv6_network_is_one_visitor(monkeypatch):
@@ -598,7 +598,7 @@ def test_only_one_agendas_page_has_the_limit_for_it():
 # ------------------------------------------------------------- limits on outgoing email
 def test_with_limits_switched_off_email_is_never_held_back(monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
-    assert [rate_limit.check_public_confirm_email_rate_limit("pat@example.com", limit=1) for _ in range(2)] == [True, True]
+    assert [rate_limit.check_public_confirm_email_rate_limit("pat@example.com", "form", limit=1) for _ in range(2)] == [True, True]
     assert [rate_limit.check_form_forward_email_rate_limit(7, limit=1) for _ in range(2)] == [True, True]
 
 
@@ -703,3 +703,38 @@ def test_with_shared_limits_a_known_browser_is_spared_only_what_others_did(share
     # Its own mistakes still count.
     LoginAttemptTracker(max_failures=1).record_failure("sam", "198.51.100.1")
     assert tracker.is_locked("sam", "198.51.100.1", known_device=True) > 0
+
+
+def test_one_kind_of_email_does_not_use_up_another(monkeypatch):
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    rate_limit.rate_limiter.reset()
+
+    def ask(purpose, times, who="pat@example.com"):
+        return [rate_limit.check_public_confirm_email_rate_limit(who, purpose) for _ in range(times)]
+
+    try:
+        assert ask("complaint", 4) == [True, True, True, False]
+        assert ask("service_request", 1) == [True]
+        assert ask("reservation", 3) == [True] * 3
+        assert ask("program", 3) == [True] * 3
+        # Ten in all, however many kinds: a refused ask is not counted.
+        assert ask("form", 1) == [False]
+        # Paying is never stopped by the others, and has its own limit.
+        assert ask("spot", 4) == [True, True, True, False]
+        assert ask("form", 1, "sam@example.com") == [True]
+    finally:
+        rate_limit.rate_limiter.reset()
+
+
+def test_buying_spots_does_not_use_up_the_other_emails(monkeypatch):
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    rate_limit.rate_limiter.reset()
+    try:
+        for _ in range(3):
+            assert rate_limit.check_public_confirm_email_rate_limit("pat@example.com", "spot")
+        for purpose in ("complaint", "reservation", "program"):
+            assert [rate_limit.check_public_confirm_email_rate_limit("pat@example.com", purpose) for _ in range(3)] == [True] * 3
+        assert rate_limit.check_public_confirm_email_rate_limit("pat@example.com", "form")
+        assert not rate_limit.check_public_confirm_email_rate_limit("pat@example.com", "subscription")
+    finally:
+        rate_limit.rate_limiter.reset()

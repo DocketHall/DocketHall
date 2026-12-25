@@ -144,16 +144,6 @@ export default function ActionGavelPanel({
           >
             {loading ? '…' : 'Refresh'}
           </BusyButton>
-          {items.length > 0 && (
-            <BusyButton
-              type="button"
-              className="btn sm"
-              busy={busyKey === '__all__'}
-              onClick={onResolveAll}
-            >
-              {busyKey === '__all__' ? 'Clearing…' : '✓ Resolve All'}
-            </BusyButton>
-          )}
         </div>
       </div>
 
@@ -194,6 +184,13 @@ export default function ActionGavelPanel({
           ))
         )}
       </div>
+      {visibleItems.length > 0 && (
+        <div className="actions">
+          <BusyButton type="button" className="link-btn" busy={busyKey === '__all__'} onClick={onResolveAll}>
+            {busyKey === '__all__' ? 'Clearing…' : 'Resolve All'}
+          </BusyButton>
+        </div>
+      )}
     </>
   );
 }

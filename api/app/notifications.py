@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from .auth import sessions as auth_sessions, roles as auth_roles
 from . import mail, residency
+from .backup.offsite import offsite_failure_items
 from .db import pool
 from .module_answers import answer_of
 from .notification_items import Bell, snippet, table_exists
@@ -87,6 +88,11 @@ def _accessibility_items(bell: Bell) -> list[dict]:
     return items
 
 
+def _backup_items(bell: Bell) -> list[dict]:
+    """A failing offsite backup, for those who can open the backup screen's settings."""
+    return offsite_failure_items(bell.cur.connection) if auth_sessions.can_manage_infra(bell.user) else []
+
+
 def _residency_items(bell: Bell) -> list[dict]:
     """Residents waiting for their address to be verified."""
     if not auth_roles.has_permission(bell.user, "residents.verify"):
@@ -132,7 +138,7 @@ def list_pending_notifications(request: Request):
                 return mail.should_show_gavel_event(routing, event, uid, auth_roles.has_permission(user, permission))
 
             bell = Bell(cur, user, user_title, is_resident, shows)
-            items = _payment_items(bell) + _accessibility_items(bell) + _residency_items(bell)
+            items = _payment_items(bell) + _accessibility_items(bell) + _residency_items(bell) + _backup_items(bell)
             for module in get_enabled_modules():
                 if module.alerts.bell:
                     items += answer_of(conn, module.id, "action items", partial(module.alerts.bell.waiting, bell), [])
@@ -147,7 +153,7 @@ def list_pending_notifications(request: Request):
 
 _MAX_USER_RESOLUTIONS = 1000
 # Of the items above. Each module adds its own.
-_SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-")
+_SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-", "backup-")
 _NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
 
 

@@ -135,6 +135,7 @@ def create_complaint_row(
             "Keep this number: it is how you check on the complaint. We email you when its status changes.",
             f"/#complaints/{number}",
             request,
+            purpose="complaint",
         )
         webhooks.dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": number, "status": "submitted", "category": channel}, conn=conn)
     out = serialize_private(row, docs=docs, activity=activity, include_internal=False)

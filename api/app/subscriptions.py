@@ -320,7 +320,7 @@ def subscribe(body: SubscribeIn, request: Request):
 
     base = get_app_base_url(request, require_configured=True) if has_smtp else ""
     can_mail = bool(has_smtp and base)
-    allowed_email = can_mail and check_public_confirm_email_rate_limit(email)
+    allowed_email = can_mail and check_public_confirm_email_rate_limit(email, "subscription")
     email_sent = _send_confirmation(email, subs, base) if allowed_email else False
 
     return {

@@ -350,7 +350,7 @@ def test_stripe_cannot_be_enabled_without_a_webhook_secret(admin_client, monkeyp
         assert before is None
 
 
-def test_checkout_requires_auth_for_non_public_bill_types(admin_client, anon_client, monkeypatch):
+def test_the_public_needs_the_second_detail_to_pay_a_license_bill(admin_client, anon_client, monkeypatch):
 
     monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_123", "pk_test_123", "usd"))
     ref = f"LIC-SEC-{uuid.uuid4().hex[:6].upper()}"
@@ -371,7 +371,14 @@ def test_checkout_requires_auth_for_non_public_bill_types(admin_client, anon_cli
         "/api/payments/checkout",
         json={"item_type": "bill", "item_id": bill_id, "reference_number": ref},
     )
-    assert res.status_code == 401
+    assert res.status_code == 404
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *a, **k: {"id": "cs_test_1", "url": "https://checkout.stripe.com/c/1"})
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    res = anon_client.post(
+        "/api/payments/checkout",
+        json={"item_type": "bill", "item_id": bill_id, "reference_number": ref, "verify": "LIC-1"},
+    )
+    assert res.status_code == 200, res.text
 
 
 def test_stripe_checkout_rejects_spoofed_host_when_app_base_url_unset(anon_client, monkeypatch):

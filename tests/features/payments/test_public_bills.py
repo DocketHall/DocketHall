@@ -31,11 +31,42 @@ def receipt(client, bill, verify="payer"):
     return client.get(f"/api/payments/public/bills/{bill['reference_number']}/receipt.pdf", params={"verify": verify})
 
 
-@pytest.mark.parametrize(("bill_type", "public"), [("utility", True), ("citation", True), ("license", False), ("misc", False)])
-def test_only_utility_bills_and_citations_are_public(admin_client, anon_client, bill_type, public):
+@pytest.mark.parametrize("bill_type", ["utility", "citation", "license", "misc"])
+def test_every_kind_of_bill_the_pay_page_names_can_be_looked_up(admin_client, anon_client, bill_type):
     bill = make_bill(admin_client, bill_type=bill_type)
+    assert [b["id"] for b in lookup(anon_client, bill)] == [bill["id"]]
+    assert receipt(anon_client, bill).status_code == 200
+    assert lookup(anon_client, bill, verify="somebody") == []
+    assert lookup(anon_client, bill, verify="") == []
+
+
+@pytest.mark.parametrize(("bill_type", "public"), [("license", False), ("misc", True)])
+def test_license_bills_close_with_their_module(admin_client, anon_client, bill_type, public):
+    bill = make_bill(admin_client, bill_type=bill_type)
+    turn_off("licensing")
     assert len(lookup(anon_client, bill)) == int(public)
-    assert receipt(anon_client, bill).status_code == (200 if public else 404)
+
+
+@pytest.mark.parametrize("bill_type", ["license", "misc"])
+def test_other_fees_close_when_no_bill_service_is_shown(admin_client, anon_client, bill_type):
+    bill = make_bill(admin_client, bill_type=bill_type)
+    make_bill(admin_client, bill_type="utility")
+    sql("UPDATE site_settings SET home_hidden_cards = to_jsonb(ARRAY['utilities', 'citations']) WHERE id = 1")
+    assert anon_client.get(LOOKUP, params={"q": bill["reference_number"], "verify": "payer"}).status_code == 404
+    assert receipt(anon_client, bill).status_code == 404
+
+
+def test_an_inspection_renewal_is_opened_by_its_number_and_a_detail_not_in_it(admin_client, anon_client):
+    bill = make_bill(
+        admin_client, bill_type="misc", reference_number="REN-COMP-4-2026", account_number="COMP-4",
+        payer_name="Morgan Lee", service_address="312 Cedar Lane", amount_due="$75.00",
+    )
+    for detail in ("Lee", "312"):
+        assert [b["id"] for b in lookup(anon_client, bill, verify=detail)] == [bill["id"]]
+    # The account number is part of the bill's number, so it shows nothing more; nor does a standard fee.
+    for detail in ("COMP-4", "$75.00"):
+        assert lookup(anon_client, bill, verify=detail) == []
+    assert ok(anon_client.get(LOOKUP, params={"q": "COMP-4", "verify": "REN-COMP-4-2026"})) == []
 
 
 @pytest.mark.parametrize(("hidden", "bill_type"), [("utilities", "utility"), ("citations", "citation")])

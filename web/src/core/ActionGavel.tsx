@@ -23,6 +23,7 @@ import { resolveActionItems } from './actionItemsUtils.js';
 import ActionGavelPanel from './ActionGavelPanel.jsx';
 import { announce } from './announce.js';
 import { focusNextAfterRemoval } from './focusNext.js';
+import { confirmAction } from './ConfirmDialog.jsx';
 
 function GavelIcon({ active }: { active: boolean }) {
   return (
@@ -159,14 +160,15 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
   const handleResolveAll = async () => {
     const keys = visibleItems.map((it) => it.key);
     if (!keys.length) return;
+    if (!(await confirmAction({ message: `Mark ${keys.length} action item(s) shown here as resolved?`, confirmLabel: 'Resolve' }))) return;
     setBusyKey('__all__');
     try {
       await resolveActionItems(keys);
       setItems((prev) => prev.filter((it) => !keys.includes(it.key)));
       setFilter('all');
       announce(`${keys.length} action item(s) resolved.`);
-      // The Resolve All button is removed once nothing is left.
-      popoverRef.current?.focus?.();
+      // The Resolve All button is removed once nothing is left, and the question may have closed the list.
+      (popoverRef.current ?? triggerRef.current)?.focus();
     } catch (err) {
       showToast((err as Error).message || 'Could not resolve these items', 'error');
       loadPending();

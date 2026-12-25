@@ -162,16 +162,6 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
             >
               {loading ? 'Refreshing…' : 'Refresh'}
             </BusyButton>
-            {items.length > 0 && (
-              <BusyButton
-                type="button"
-                className="btn primary"
-                busy={busyKey === '__all__'}
-                onClick={handleResolveAll}
-              >
-                {busyKey === '__all__' ? 'Clearing…' : '✓ Resolve All'}
-              </BusyButton>
-            )}
           </>
         )}
       />
@@ -226,6 +216,14 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
               onResolve={handleResolveOne}
             />
           ))}
+        </div>
+      )}
+      {/* After the work, and plain: it clears the list without doing any of it. */}
+      {visibleItems.length > 0 && (
+        <div className="actions">
+          <BusyButton type="button" className="link-btn" busy={busyKey === '__all__'} onClick={handleResolveAll}>
+            {busyKey === '__all__' ? 'Clearing…' : 'Resolve All'}
+          </BusyButton>
         </div>
       )}
       </div>

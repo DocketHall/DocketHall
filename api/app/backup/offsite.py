@@ -403,6 +403,32 @@ def _error_code(exc: Exception) -> str:
     return ""
 
 
+def _refusal(exc: Exception) -> str:
+    """ " (AccessDenied on PutObject)": the storage service's code and what was being done, or "" without a code."""
+    code = _error_code(exc)
+    step = getattr(exc, "operation_name", "")
+    return f" ({code}{f' on {step}' if step else ''})" if code else ""
+
+
+def offsite_failure_items(conn: Conn) -> list[dict]:
+    """The action item for the latest offsite backup having failed. A later copy that works clears it."""
+    cfg, _ = load_backup_policy(conn)
+    if not cfg.get("last_offsite_error"):
+        return []
+    failed_at = cfg["last_offsite_error_at"]
+    return [{
+        # Named for the attempt, so that resolving it does not hide the next failure.
+        "key": f"backup-offsite-{int(datetime.fromisoformat(failed_at).timestamp())}",
+        "category": "backup",
+        "badge": "Backup failed",
+        "severity": "urgent",
+        "title": "The offsite backup is failing",
+        "detail": cfg["last_offsite_error"],
+        "route": "#preferences-backup/offsite",
+        "created_at": failed_at,
+    }]
+
+
 def _upload_snapshot(cfg: dict, secret: str, archive_password: str, actor_username: str) -> tuple[dict, list[str]]:
     """Make an archive, upload it and delete the oldest copies. Returns what was done and what is wrong with it."""
     tmp_path = ""
@@ -422,10 +448,15 @@ def _upload_snapshot(cfg: dict, secret: str, archive_password: str, actor_userna
         size_bytes = os.path.getsize(tmp_path)
         with open(tmp_path, "rb") as fh:
             client.put_object(bucket, obj_key, fh, length=size_bytes, content_type="application/octet-stream" if archive_password else "application/zip")
-        pruned = _prune_snapshots(client, bucket, full_prefix, cfg)
+        pruned = 0
+        try:
+            pruned = _prune_snapshots(client, bucket, full_prefix, cfg)
+        except Exception as exc:
+            # The new copy is stored, so this is not a failed backup: a key may be allowed to add files and not to delete them.
+            logger.warning("Could not delete old offsite backups", exc_info=True)
+            problems.append(f"The new copy was saved, but older copies could not be deleted{_refusal(exc)}.")
     except Exception as exc:
-        err_code = _error_code(exc)
-        safe_msg = f"Offsite backup failed ({err_code}); check server logs." if err_code else "Offsite backup failed; check server logs."
+        safe_msg = f"Offsite backup failed{_refusal(exc)}; check server logs."
         _record_offsite_error(actor_username=actor_username, error_msg=safe_msg)
         raise
     finally:
@@ -527,11 +558,9 @@ def trigger_offsite_backup(
         raise
     except Exception as exc:
         logging.getLogger(__name__).exception("Offsite backup failed")
-        err_code = _error_code(exc)
-        hint = f" ({err_code})" if err_code else ""
         raise HTTPException(
             status_code=502,
-            detail=f"Offsite backup failed{hint}; check bucket name, credentials, and API logs.",
+            detail=f"Offsite backup failed{_refusal(exc)}; check bucket name, credentials, and API logs.",
         ) from exc
     record_audit(user["username"], "backup.run_offsite", "backup", str(res.get("object_key") or ""), f"Uploaded {res.get('object_key')}")
     return res

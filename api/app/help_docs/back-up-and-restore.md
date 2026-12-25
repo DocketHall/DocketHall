@@ -54,6 +54,8 @@ The **Record Retention** tab can delete old closed records for good. Check your 
 - "Archive users.json must contain at least one active admin user": the backup has no working administrator. Use another backup.
 - "This archive was made by an earlier version of DocketHall that this version cannot restore": nothing was changed. Use a backup made by this version.
 - "Wrong archive password, or the file is damaged": use the password that was set when the snapshot was made.
+- An offsite backup fails: administrators see **The offsite backup is failing** in [**Action Items**](/app/action-items) until a later copy works. "AccessDenied" means the storage key may not do what is named after it, such as PutObject (adding a file) or ListObjectsV2 (listing files). Give the key that permission in your storage service.
+- "Older copies could not be deleted": the new copy is saved. Let the key list and delete files, or delete old copies in your storage service.
 - "Offsite backups are set to be encrypted, but no archive password is saved": a restore does not bring the password back. Enter it on the **Scheduled Offsite (S3)** tab.
 - "Backup archive exceeds maximum upload size": use the server backup scripts.
 - "Could not be deleted and are still in storage", after **Purge Orphaned** on the **Storage & Files** tab: the other files were deleted. Select **Purge Orphaned** again. If it fails again, have your server administrator check the server log.

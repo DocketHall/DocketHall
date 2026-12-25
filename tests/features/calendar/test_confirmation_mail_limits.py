@@ -84,8 +84,8 @@ def test_plus_addresses_share_one_mailboxs_limit(monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()
     try:
-        asked = [rate_limit.check_public_confirm_email_rate_limit(a) for a in ("pat@example.com", "pat+1@example.com", "Pat+2@example.com", "pat+3@example.com")]
+        asked = [rate_limit.check_public_confirm_email_rate_limit(a, "program") for a in ("pat@example.com", "pat+1@example.com", "Pat+2@example.com", "pat+3@example.com")]
         assert asked == [True, True, True, False]
-        assert rate_limit.check_public_confirm_email_rate_limit("sam@example.com")
+        assert rate_limit.check_public_confirm_email_rate_limit("sam@example.com", "program")
     finally:
         rate_limit.rate_limiter.reset()

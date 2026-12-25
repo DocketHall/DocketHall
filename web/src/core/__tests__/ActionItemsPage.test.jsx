@@ -119,3 +119,25 @@ describe('ActionItemsPage focus', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Resolve Item 2' })));
   });
 });
+
+describe('ActionItemsPage Resolve All', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    mockApi.mockReset();
+  });
+
+  it('is a plain button after the items, and asks first', async () => {
+    const items = [{ key: 'a:1', category: 'agendas', severity: 'normal', badge: 'Agenda', title: 'Trail grant', route: '#x' }];
+    mockApi.mockImplementation((path) => Promise.resolve(path === '/api/notifications/pending' ? { items } : {}));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<ToastProvider><ActionItemsPage me={{ id: 1, username: 'clerk' }} /></ToastProvider>);
+
+    const item = await screen.findByText('Trail grant');
+    const resolveAll = screen.getByRole('button', { name: 'Resolve All' });
+    expect(resolveAll).not.toHaveClass('primary');
+    expect(item.compareDocumentPosition(resolveAll)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(resolveAll);
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith('Mark 1 action item(s) shown here as resolved?'));
+    expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve-all', expect.anything());
+  });
+});
