@@ -76,3 +76,11 @@ def test_the_current_password_is_required(api_client, current):
     client = sign_in(make_user()["username"])
     assert change(client, current=current).status_code == 400
     ok(change(client))
+
+
+def test_a_visitor_to_the_public_demo_cannot_change_its_password(api_client, monkeypatch):
+    user = make_user()
+    client = sign_in(user["username"])
+    monkeypatch.setenv("DEMO_MODE", "true")
+    assert change(client).status_code == 403
+    sign_in(user["username"], PASSWORD)

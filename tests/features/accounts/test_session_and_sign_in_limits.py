@@ -120,6 +120,20 @@ def test_email_link_only_works_for_the_account_it_was_sent_for(api_app, anon_cli
     assert owner.get("/api/me").json()["email_verified"] is True
 
 
+def test_an_email_link_never_confirms_somebody_elses_address(api_app, outbox):
+    """Both have a link waiting, so each could be mistaken for the other's."""
+    people = []
+    for _ in range(2):
+        client, _body = _register(api_app)
+        people.append((client, _token(outbox[-1])))
+    (first, firsts), (second, seconds) = people
+    for client, others in ((first, seconds), (second, firsts)):
+        assert client.post("/api/email-verification/confirm", json={"token": others}).status_code == 403
+        assert client.get("/api/me").json()["email_verified"] is False
+    for client, own in people:
+        assert client.post("/api/email-verification/confirm", json={"token": own}).status_code == 200
+
+
 def test_changing_email_cancels_reset_links(api_app, outbox):
     from app.db import pool
 

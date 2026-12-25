@@ -344,6 +344,13 @@ def test_a_token_meant_for_something_else_is_refused(linking, anon_client, claim
     refused(anon_client, linking.sign_in(anon_client, email=user["email"], **claims), 401, "verification failed")
 
 
+def test_a_token_from_something_that_is_not_an_organization_is_refused(admin_client, microsoft, anon_client):
+    """Any organization may sign in here, so there is no particular one to compare it with."""
+    turn_on(admin_client, tenant_id="common", auto_provision=True)
+    res = microsoft.sign_in(anon_client, email="pat@example.com", tid="oakridge", iss="https://login.microsoftonline.com/oakridge/v2.0")
+    refused(anon_client, res, 401, "verification failed")
+
+
 @pytest.mark.parametrize("claims", [{}, {"email": "pat"}, {"email": "pat@example.com", "oid": ""}])
 def test_a_token_without_an_email_and_subject_is_refused(linking, anon_client, claims):
     refused(anon_client, linking.sign_in(anon_client, **claims), 401, "missing email, subject, or tenant")

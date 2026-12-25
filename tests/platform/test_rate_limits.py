@@ -23,6 +23,7 @@ import re
 import sys
 import unittest
 import uuid
+from types import SimpleNamespace
 
 from app import rate_limit
 from app.rate_limit import LoginAttemptTracker, match_rate_limit_rule
@@ -180,6 +181,69 @@ def test_shared_postgres_rate_limiter_and_lockout(monkeypatch):
     assert tr1.is_locked("alice", "198.51.100.2") > 0
     tr2.clear("alice", "198.51.100.2")
     assert tr1.is_locked("alice", "198.51.100.2") == 0
+
+
+@pytest.fixture()
+def shared_clock(api_client, monkeypatch):
+    """Limits kept in the database, as for several API processes, and the time they go by."""
+    clock = SimpleNamespace(now=10_000.0, time=lambda: clock.now, monotonic=lambda: clock.now)
+    monkeypatch.setattr(rate_limit, "time", clock)
+    monkeypatch.setenv("SHARED_RATE_LIMIT", "true")
+    rate_limit.ensure_shared_schema()
+    rate_limit.rate_limiter.reset()
+    rate_limit.login_tracker.reset()
+    yield clock
+    rate_limit.rate_limiter.reset()
+    rate_limit.login_tracker.reset()
+
+
+def test_with_shared_limits_one_visitor_does_not_use_up_anothers(shared_clock):
+    def ask(visitor):
+        return rate_limit.rate_limiter.check("lookups", visitor, 2, 60)[0]
+
+    assert [ask("198.51.100.1") for _ in range(3)] == [True, True, False]
+    assert ask("198.51.100.2") is True
+
+
+def test_with_shared_limits_waiting_as_long_as_told_is_enough(shared_clock):
+    def ask():
+        return rate_limit.rate_limiter.check("lookups", "198.51.100.1", 1, 60)
+
+    assert ask()[0] is True
+    shared_clock.now += 20
+    allowed, _, wait = ask()
+    assert allowed is False
+    shared_clock.now += wait
+    assert ask()[0] is True
+
+
+def test_with_shared_limits_a_locked_account_is_told_the_time_that_is_left(shared_clock):
+    tracker = LoginAttemptTracker(max_failures=1, lockout_sec=300)
+    tracker.record_failure("pat", "198.51.100.1")
+    shared_clock.now += 100
+    wait = tracker.is_locked("pat", "198.51.100.1")
+    assert 200 <= wait <= 201
+    shared_clock.now += wait
+    assert tracker.is_locked("pat", "198.51.100.1") == 0
+
+
+@pytest.mark.parametrize(("peer", "counted_as"), [("web.internal", "198.51.100.7"), ("other.internal", "other.internal")])
+def test_only_a_proxy_listed_by_name_may_say_who_the_visitor_is(monkeypatch, peer, counted_as):
+    monkeypatch.setenv("TRUSTED_PROXIES", "10.0.0.1, web.internal")
+    request = SimpleNamespace(client=SimpleNamespace(host=peer), headers={"x-forwarded-for": "198.51.100.7"})
+    assert rate_limit.get_client_ip(request) == counted_as
+
+
+@pytest.mark.parametrize(("method", "path", "rule"), [
+    ("GET", "/api/notices/public/7/attachment", ("/api/notices/public/attachment", 30, 60)),
+    ("GET", "/api/notices/public/7", ("/api/notices/public", 60, 60)),
+    ("GET", "/api/agendas/public/7/packet.pdf", ("/api/agendas/public/pdf", 20, 60)),
+    ("GET", "/api/agendas/public/7/minutes.pdf", ("/api/agendas/public/pdf", 20, 60)),
+    ("GET", "/api/agendas/public/7/live-board", ("/api/agendas/public/live-board", 60, 60)),
+    ("POST", "/api/permits/7/links", ("/api/permits/links", 20, 60)),
+])
+def test_files_and_links_have_limits_of_their_own(method, path, rule):
+    assert match_rate_limit_rule(method, path) == rule
 
 
 class RateLimitsTests(unittest.TestCase):

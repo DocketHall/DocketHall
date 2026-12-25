@@ -149,3 +149,17 @@ def test_two_factor_setup_offers_a_qr_code_and_the_list_shows_who_uses_it(admin_
     assert res.status_code == 200, res.text
     assert "<svg" in res.json()["qr_svg"] and res.json()["secret"]
     assert all(u["totp_enabled"] is False for u in admin_client.get("/api/users").json())
+
+
+def test_on_a_shared_server_only_the_main_citys_administrators_may_manage_infrastructure(monkeypatch):
+    from app.auth.sessions import can_manage_infra
+    from app.tenancy import tenant_context
+
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    monkeypatch.delenv("MANAGED_HOSTING", raising=False)
+    admin = {"role": "admin"}
+    with tenant_context("default", "public"):
+        assert can_manage_infra(admin) is True
+    with tenant_context("oakridge", "tenant_oakridge"):
+        assert can_manage_infra(admin) is False
+        assert can_manage_infra({**admin, "is_platform_support": True}) is True
