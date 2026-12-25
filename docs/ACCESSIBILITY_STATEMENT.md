@@ -139,13 +139,13 @@ A result here is about the file, not the viewer. Where the file's tags were righ
 
 <!-- Do not edit the tables below by hand. -->
 <!-- PDF test results: written by scripts/generate_a11y_evidence.py --pdf-samples ... --publish -->
-Results put together on 2026-12-25 (UTC), on made-up sample data. Scripts checked the PDFs at commit `eabeb6f9`. An AI model, Claude Opus 5.6, judged their pages and tags, and read a written record of what VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too) said. The model's answers, and any recording, may have been made with earlier versions of the software. They count only for samples whose words, tags and colors have not changed since, and a change in layout alone may not be noticed. No person has checked these PDFs or the model's answers.
+Results put together on 2026-12-25 (UTC), on made-up sample data. Scripts checked the PDFs at commit `4460d993`. An AI model, Claude Opus 5.6, judged their pages and tags, and read a written record of what VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too) said. The model's answers, and any recording, may have been made with earlier versions of the software. They count only for samples whose words, tags and colors have not changed since, and a change in layout alone may not be noticed. No person has checked these PDFs or the model's answers.
 
 Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachments that DocketHall turns into PDFs; Resolutions, ordinances, proclamations and memos; The full city code; Single sections of the city code; Permit summaries; Permit receipts and fee statements; Certificates of occupancy; Certificates of compliance; Violation notices; Hearing letters to neighbors; Bill receipts; Utility statements; Inspector permit and fee reports; Assessor permit logs; Building inspection summaries; Delinquent utility tax rolls; Form submissions.
 
 | Level A and AA criteria | Passed | Did not pass | Does not apply | Not tested | Total |
 |---|---|---|---|---|---|
-| WCAG 2.1 | 12 | 0 | 28 | 10 | 50 |
+| WCAG 2.1 | 15 | 0 | 28 | 7 | 50 |
 | WCAG 2.2 additions | 1 | 0 | 4 | 1 | 6 |
 
 | Criterion | Level | Result | Notes |
@@ -156,8 +156,8 @@ Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachment
 | 1.2.3 Audio Description or Media Alternative (Prerecorded) | A | Does not apply | These PDFs have no audio or video. |
 | 1.2.4 Captions (Live) | AA | Does not apply | These PDFs have no audio or video. |
 | 1.2.5 Audio Description (Prerecorded) | AA | Does not apply | These PDFs have no audio or video. |
-| 1.3.1 Info and Relationships | A | Passed for Agenda packets, Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, The full city code, Single sections of the city code, Permit summaries, Permit receipts and fee statements, Certificates of occupancy, Certificates of compliance, Violation notices, Hearing letters to neighbors, Bill receipts, Utility statements, Inspector permit and fee reports, Assessor permit logs, Building inspection summaries, Delinquent utility tax rolls, Form submissions; Not tested for Attachments that DocketHall turns into PDFs | Where it is not tested, a sample has changed since it was judged or recorded. |
-| 1.3.2 Meaningful Sequence | A | Passed for Agenda packets, Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, The full city code, Single sections of the city code, Permit summaries, Permit receipts and fee statements, Certificates of occupancy, Certificates of compliance, Violation notices, Hearing letters to neighbors, Bill receipts, Utility statements, Inspector permit and fee reports, Assessor permit logs, Building inspection summaries, Delinquent utility tax rolls, Form submissions; Not tested for Attachments that DocketHall turns into PDFs | Where it is not tested, a sample has changed since it was judged or recorded. |
+| 1.3.1 Info and Relationships | A | Passed | A script found that the tables have marked headings. A script found no skipped heading level. An AI model read each sample and found no fault. An AI model read what VoiceOver said for each sample and found no fault. |
+| 1.3.2 Meaningful Sequence | A | Passed | A script compared the order a screen reader follows with the order on the page, and found no step backward. An AI model read each sample and found no fault. An AI model read what VoiceOver said for each sample and found no fault. |
 | 1.3.3 Sensory Characteristics | A | Passed | An AI model read each sample and found no fault. |
 | 1.3.4 Orientation | AA | Not tested | Still needed: a try in a viewer or on a device that the tests do not have. |
 | 1.3.5 Identify Input Purpose | AA | Does not apply | These PDFs have no form fields or blanks for typing. |
@@ -204,7 +204,7 @@ Kinds of PDF (20): Agenda packets; Agenda summaries; Meeting minutes; Attachment
 | 3.3.7 Redundant Entry (new in 2.2) | A | Does not apply | These PDFs have no form fields or blanks for typing. |
 | 3.3.8 Accessible Authentication (Minimum) (new in 2.2) | AA | Does not apply | These PDFs ask nobody to sign in. |
 | 4.1.1 Parsing | A | Does not apply | W3C's guide to documents (WCAG2ICT) treats this criterion, about errors in markup code, as always met by PDF files. |
-| 4.1.2 Name, Role, Value | A | Passed for Agenda packets, Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, The full city code, Single sections of the city code, Permit summaries, Permit receipts and fee statements, Certificates of occupancy, Certificates of compliance, Violation notices, Hearing letters to neighbors, Bill receipts, Utility statements, Inspector permit and fee reports, Assessor permit logs, Building inspection summaries, Delinquent utility tax rolls, Form submissions; Not tested for Attachments that DocketHall turns into PDFs | Where it is not tested, a sample has changed since it was judged or recorded. |
+| 4.1.2 Name, Role, Value | A | Passed | An AI model read what VoiceOver said for each sample and found no fault. |
 | 4.1.3 Status Messages | AA | Does not apply | These PDFs show no status messages. |
 <!-- end of PDF test results -->
 
