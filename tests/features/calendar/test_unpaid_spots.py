@@ -489,3 +489,43 @@ def test_a_buyer_is_given_the_payment_page_filled_in_on_screen_and_by_email(anon
     assert [query[k] for k in ("op", "Amount", "FirstName", "Comments", "Email")] == [["abc"], ["40.00"], ["Pat"], [number], [email]]
     assert listed["emails_payment_link"] is True
     assert any(to == email and url in body for to, _, body in mail())
+
+
+# ------------------------------------------------------------------ email limits
+
+
+def use_up(email, *purposes):
+    for purpose in purposes:
+        for _ in range(3):
+            rate_limit.check_public_confirm_email_rate_limit(email, purpose)
+
+
+def test_reports_sent_in_earlier_do_not_stop_paying_later(anon_client, rack, mail, limited):
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]], "pat@example.com")
+    use_up("pat@example.com", "complaint", "service_request", "reservation", "form")
+    ok(pay_later(anon_client, order))
+    assert [to for to, _, _ in mail()] == ["pat@example.com"]
+
+
+def test_only_so_many_links_are_sent_to_keep_spots(anon_client, rack, mail, limited):
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]], "pat@example.com")
+    use_up("pat@example.com", "spot")
+    refused = pay_later(anon_client, order)
+    assert (refused.status_code, "several emails" in refused.json()["detail"], mail()) == (429, True, [])
+
+
+@pytest.mark.parametrize("used_up", [False, True])
+def test_the_date_to_pay_by_is_emailed_within_the_limit(anon_client, rack, limited, monkeypatch, used_up):
+    from app.modules.spots import buying
+
+    sent = []
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    monkeypatch.setattr(buying, "send_direct_email", lambda to, *_, **__: sent.extend(to))
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]], "pat@example.com")
+    if used_up:
+        use_up("pat@example.com", "spot")
+    ok(pay_later(anon_client, order))  # the city sends no mail, so nobody is asked to confirm
+    assert sent == ([] if used_up else ["pat@example.com"])

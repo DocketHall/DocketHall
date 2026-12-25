@@ -377,3 +377,16 @@ def test_an_answer_is_marked_and_a_deleted_form_takes_its_answers_along(admin_cl
     assert (listed["responses"], listed["status"], listed["staff_notes"]) == ({"name": "Pat"}, "reviewed", "Called")
     assert ok(admin_client.delete(f"/api/forms/{form}")) == {"deleted": True, "id": form}
     assert saved() == []
+
+
+def test_a_sender_who_has_had_enough_confirmations_gets_no_more(admin_client, anon_client, mail, monkeypatch):
+    from app import rate_limit
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    rate_limit.rate_limiter.reset()
+    for _ in range(3):
+        rate_limit.check_public_confirm_email_rate_limit("pat@example.com", "form")
+    form = make_form(admin_client, *FIELDS)
+    ok(answer(anon_client, form, ANSWERS, submitter_name="Pat", submitter_email="pat@example.com"), 201)
+    assert [to for to, _, _ in mail()] == ["desk@example.com"]
+    rate_limit.rate_limiter.reset()
