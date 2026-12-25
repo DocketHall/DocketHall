@@ -243,14 +243,17 @@ def overall(row: dict[str, Any]) -> str:
 
 
 def how_judged(saved: dict[str, Any]) -> str:
-    """Who and what judged, in words for the statement."""
+    """When the scripts ran, and who and what judged, in words for the statement."""
+    day, version = saved["tested_at"][:10], saved["version"]
+    start = f"Results put together on {day} (UTC), on made-up sample data. Scripts checked the PDFs at commit `{version}`."
     if not saved.get("judge"):
-        return "No person has checked these PDFs. These results come from scripts alone, with no screen reader or AI model."
-    heard = f" from what {saved['voiceover']} said, which was recorded" if saved.get("voiceover") else ""
-    screen_reader = f" and{heard}" if heard else ". No screen reader was used"
+        return f"{start} No person has checked these PDFs. These results come from scripts alone, with no screen reader or AI model."
+    heard = f", and read a written record of what {saved['voiceover']} said" if saved.get("voiceover") else ""
     return (
-        f"No person has checked these PDFs. Scripts checked them, and an AI model, {saved['judge']}, judged them "
-        f"from their pages and tags{screen_reader}. No person has checked the model's answers."
+        f"{start} An AI model, {saved['judge']}, judged their pages and tags{heard}. The model's answers, and any "
+        "recording, may have been made with earlier versions of the software. They count only for samples whose words, "
+        "tags and colors have not changed since, and a change in layout alone may not be noticed. No person has checked "
+        "these PDFs or the model's answers."
     )
 
 
@@ -262,8 +265,7 @@ def published_table(saved: dict[str, Any]) -> str:
     }
     names = {k["id"]: k["name"] for k in saved["kinds"]}
     lines = [
-        f"Tested on {saved['tested_at'][:10]} (UTC), at commit `{saved['version']}`, on made-up sample data. "
-        f"{how_judged(saved)}",
+        how_judged(saved),
         "",
         f"Kinds of PDF ({len(names)}): {'; '.join(names.values())}.",
         "",
