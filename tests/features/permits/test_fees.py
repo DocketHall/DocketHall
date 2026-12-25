@@ -24,6 +24,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from tests.support.paths import REPO
+from tests.support.payments import make_permit, sql
 from tests.support.rows import row
 
 REPO_ROOT = REPO
@@ -227,3 +228,145 @@ def test_calculator_replaces_the_base_fee_and_earlier_calculations(admin_client)
     summary = updated["fee_summary"]
     assert summary["fees_assessed_cents"] == sum(lines.values())
     assert summary["balance_due_cents"] == sum(lines.values()) - round(paid["amount_dollars"] * 100)
+
+
+def _ledger_permit(admin, applicant, *entries, **columns):
+    """A permit quoted at $100.00 with these (type, cents, status, description, category) ledger entries."""
+    permit = make_permit(admin, applicant)
+    for kind, cents, *rest in entries:
+        status, description, category = [*rest, *("unpaid", "Fee", "other")[len(rest):]]
+        sql("INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, 'clerk')", permit["id"], kind, category, description, cents, status)
+    for name, value in columns.items():
+        sql(f"UPDATE permits SET {name} = %s WHERE id = %s", value, permit["id"])
+    return permit
+
+
+def _entries(permit):
+    return sql("SELECT json_agg(json_build_array(entry_type, description, amount_cents, status) ORDER BY id) "
+               "FROM permit_fee_entries WHERE permit_id = %s", permit["id"])[0] or []
+
+
+def _totals(permit):
+    return tuple(sql("SELECT fee_amount, payment_status FROM permits WHERE id = %s", permit["id"]))
+
+
+def _on_ledger(function, *args, **kwargs):
+    from app.db import pool
+
+    with pool.connection() as conn:
+        return function(conn, *args, **kwargs)
+
+
+def test_brackets_that_are_not_brackets_give_the_default_ones():
+    from app.modules.permits.fees import DEFAULT_VALUATION_BRACKETS, normalize_valuation_brackets
+
+    assert normalize_valuation_brackets(["nonsense"]) == DEFAULT_VALUATION_BRACKETS
+
+
+def test_a_permit_with_nothing_left_on_its_ledger_has_nothing_to_pay():
+    from app.modules.permits.fees import has_payable_fee
+
+    settled = {"fees_assessed_cents": 10000, "balance_due_cents": 0}
+    assert not has_payable_fee({"payment_status": "unpaid", "fee_amount": "$100.00", "fee_summary": settled})
+
+
+@pytest.mark.parametrize(("permit_status", "entry_status"), [("paid", "paid"), ("waived", "waived"), ("unpaid", "unpaid"), ("odd", "unpaid")])
+def test_a_quoted_fee_keeps_whether_it_was_paid_or_waived(permit_status, entry_status):
+    from app.modules.permits.fees import with_quoted_fee
+
+    assert with_quoted_fee([], "$10.00", permit_status)[0]["status"] == entry_status
+
+
+def test_money_on_one_permit_is_not_counted_for_another(admin_client, applicant_client):
+    from app.modules.permits.fees import permit_payment_received
+
+    _ledger_permit(admin_client, applicant_client, ("payment", 10000, "paid"))
+    mine = _ledger_permit(admin_client, applicant_client)
+    assert not _on_ledger(permit_payment_received, {"id": mine["id"]})
+
+
+def test_replacing_a_quote_removes_only_that_permits_quoted_fee(admin_client, applicant_client):
+    from app.modules.permits.fees import QUOTED_FEE_DESCRIPTION as QUOTED
+    from app.modules.permits.fees import carry_draft_payment
+
+    other = _ledger_permit(admin_client, applicant_client, ("fee", 500, "unpaid", QUOTED))
+    mine = _ledger_permit(admin_client, applicant_client, ("fee", 700, "unpaid", QUOTED),
+                          ("fee", 800, "unpaid", "Extra review"), ("payment", 100, "paid", QUOTED))
+    _on_ledger(carry_draft_payment, mine["id"], "clerk", replaces_quote=True)
+    assert _entries(mine) == [["fee", "Extra review", 800, "unpaid"], ["payment", QUOTED, 100, "paid"]]
+    assert _entries(other) == [["fee", QUOTED, 500, "unpaid"]]
+
+
+def test_a_carried_payment_is_noted_on_its_own_permit_only(admin_client, applicant_client):
+    from app.modules.permits.fees import carry_draft_payment
+
+    other = _ledger_permit(admin_client, applicant_client)
+    mine = _ledger_permit(admin_client, applicant_client, payment_status="paid")
+    assert _on_ledger(carry_draft_payment, mine["id"], "clerk", replaces_quote=False)
+
+    def notes(permit):
+        return sql("SELECT count(*) FROM permit_activity_log WHERE permit_id = %s AND action = 'Payment Carried Over'", permit["id"])[0]
+
+    assert (notes(mine), notes(other)) == (1, 0)
+
+
+def test_a_quoted_fee_reaches_the_ledger_whatever_other_permits_hold(admin_client, applicant_client):
+    from app.modules.permits.fees import ensure_quoted_fee_entry
+
+    _ledger_permit(admin_client, applicant_client, ("fee", 4000), ("payment", 4000, "paid"))
+    mine = _ledger_permit(admin_client, applicant_client, payment_status="paid")
+    assert _on_ledger(ensure_quoted_fee_entry, mine["id"], "clerk")
+    assert [(kind, cents) for kind, _, cents, _ in _entries(mine)] == [("fee", 10000), ("payment", 10000)]
+
+
+def test_changing_a_fee_looks_only_at_that_permits_ledger(admin_client, applicant_client):
+    from app.modules.permits.fees import override_assessed_fee
+
+    _ledger_permit(admin_client, applicant_client, ("fee", 5000))
+    mine = _ledger_permit(admin_client, applicant_client, ("fee", 10000))
+    unlisted = _ledger_permit(admin_client, applicant_client)
+    assert not _on_ledger(override_assessed_fee, unlisted["id"], "submitted", "$120.00", "clerk")
+    assert _on_ledger(override_assessed_fee, mine["id"], "submitted", "$120.00", "clerk")
+    assert [cents for _, _, cents, _ in _entries(mine)] == [10000, 2000]
+
+
+def test_the_same_fee_written_another_way_changes_nothing_even_when_closed(admin_client, applicant_client):
+    from app.modules.permits.fees import override_assessed_fee
+
+    permit = _ledger_permit(admin_client, applicant_client, ("fee", 10000))
+    assert _on_ledger(override_assessed_fee, permit["id"], "closed", "100", "clerk")
+    assert len(_entries(permit)) == 1
+
+
+def test_a_fee_may_be_lowered_to_exactly_the_surcharge(admin_client, applicant_client):
+    from app.modules.permits.fees import override_assessed_fee
+
+    permit = _ledger_permit(admin_client, applicant_client, ("fee", 10000), ("fee", 500, "unpaid", "Surcharge", "state_surcharge"))
+    assert _on_ledger(override_assessed_fee, permit["id"], "submitted", "$5.00", "clerk")
+    assert _totals(permit)[0] == "$5.00"
+
+
+@pytest.mark.parametrize(("entries", "status"), [
+    ([("payment", 500, "paid")], "unpaid"),
+    ([("fee", 500), ("waiver", 500)], "waived"),
+    ([("fee", 500), ("payment", 500, "paid")], "paid"),
+])
+def test_the_ledger_says_whether_a_permit_was_paid_or_waived(admin_client, applicant_client, entries, status):
+    from app.modules.permits.fees import sync_permit_fee_totals
+
+    permit = _ledger_permit(admin_client, applicant_client, *entries)
+    _on_ledger(sync_permit_fee_totals, permit["id"])
+    assert _totals(permit)[1] == status
+
+
+def test_paying_off_one_permit_marks_only_its_unpaid_fees(admin_client, applicant_client):
+    from app.modules.permits.fees import sync_permit_fee_totals
+
+    other = _ledger_permit(admin_client, applicant_client, ("fee", 900))
+    mine = _ledger_permit(admin_client, applicant_client, ("fee", 10000), ("fee", 2000, "waived"), ("payment", 10000, "paid"))
+    _on_ledger(sync_permit_fee_totals, mine["id"])
+    assert [status for *_, status in _entries(mine)] == ["paid", "waived", "paid"]
+    assert _entries(other)[0][3] == "unpaid"
+    assert _totals(mine) == ("$120.00", "paid")
+    assert _totals(other) == ("$100.00", "unpaid")
