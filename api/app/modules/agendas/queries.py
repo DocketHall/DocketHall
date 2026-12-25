@@ -20,7 +20,7 @@ from datetime import date
 
 from psycopg.types.json import Jsonb
 
-from ...offers import AgendaBacklog, BacklogItem, MeetingDefaults, MeetingItem, MeetingItems, PublicMeeting, PublicMeetings
+from ...offers import CityGathering, CityGatherings, AgendaBacklog, BacklogItem, MeetingDefaults, MeetingItem, MeetingItems, PublicMeeting, PublicMeetings
 from ...tool_helpers import require_screen_limits
 from ...writes import NOW, insert_row, update_row, upsert_row
 from ...rows import Conn, Row, returned_row
@@ -453,6 +453,19 @@ def find_public_meeting(conn: Conn, meeting_id: int) -> PublicMeeting | None:
 
 
 PUBLIC_MEETINGS = PublicMeetings(between=public_meetings_between, find=find_public_meeting)
+
+
+def gatherings_on(conn: Conn, day: date) -> list[CityGathering]:
+    """Meetings that day, published or not, at the usual meeting place from the agenda preferences."""
+    rows = conn.execute(
+        "SELECT a.title, p.meeting_location, a.meeting_time FROM agendas a JOIN agenda_preferences p ON p.id = 1 "
+        "WHERE a.meeting_date = %s ORDER BY a.id",
+        (day,),
+    ).fetchall()
+    return [CityGathering(r["title"], r["meeting_location"], r["meeting_time"], "") for r in rows]
+
+
+CITY_GATHERINGS = CityGatherings(on=gatherings_on)
 
 
 def check_meeting_defaults(values: dict[str, str]) -> None:

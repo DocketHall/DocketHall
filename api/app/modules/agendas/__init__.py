@@ -18,7 +18,7 @@ from ...module_parts import (
     AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite, SavedCopies, StoredFiles,
 )
 from ...registry import CivicModule
-from .queries import AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
+from .queries import CITY_GATHERINGS, AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
 from .migrations import MIGRATIONS
 from .stored_pdfs import STORED_PDFS
 from .readable_copy import READABLE_COPY
@@ -225,5 +225,5 @@ MODULE = CivicModule(
     content_tables=("agendas",),
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,
-    offers=(AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS),
+    offers=(AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS, CITY_GATHERINGS),
 )

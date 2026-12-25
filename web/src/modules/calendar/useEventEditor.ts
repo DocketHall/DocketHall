@@ -69,15 +69,19 @@ export function useEventEditor({ form, events, loadAll, showToast }: {
     setEvErr(null);
     try {
       const payload = formPayload(EMPTY_EVENT, evForm);
+      let saved: { rental_warning?: string } | undefined;
       if (editingEvId) {
         const changes = changedFields(payload, formPayload(EMPTY_EVENT, openedEventRef.current!)); // set by openEvent
         if (Object.keys(changes).length) {
-          await api(`/api/calendar/events/${editingEvId}`, { method: 'PATCH', body: JSON.stringify(changes) });
+          saved = await api(`/api/calendar/events/${editingEvId}`, { method: 'PATCH', body: JSON.stringify(changes) });
         }
         showToast('Calendar event updated', 'ok');
       } else {
-        await api('/api/calendar/events', { method: 'POST', body: JSON.stringify(payload) });
+        saved = await api('/api/calendar/events', { method: 'POST', body: JSON.stringify(payload) });
         showToast('Calendar event added', 'ok');
+      }
+      if (saved?.rental_warning) {
+        showToast(`Saved, but ${saved.rental_warning}. Contact the renter or move the event.`, 'error');
       }
       closeEvent();
       await loadAll();

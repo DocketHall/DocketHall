@@ -23,11 +23,10 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
-from ...civic_time import city_timezone
+from ...civic_time import city_timezone, parse_clock
 from ...db import pool
 from ...rows import Conn
 from . import queries
-from .times import parse_clock
 from .meetings import meetings_are_public, published_meeting
 
 EventKind = Literal["meeting", "event"]

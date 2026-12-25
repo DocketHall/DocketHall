@@ -102,6 +102,8 @@ export interface Reservation {
   created_at: string;
   updated_at: string;
   contact_verified: boolean;
+  /** The staff list names the meeting or event that this request or booking collides with. */
+  city_conflict?: string;
 }
 
 /** The body of a change to a reservation. The server takes only the values that `Reservation` lists. */

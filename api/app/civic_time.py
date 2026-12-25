@@ -16,6 +16,7 @@
 """City-local dates. Containers run in UTC, so "today" must come from the city's time zone."""
 
 from datetime import date, datetime, timedelta
+import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .env import settings as env_settings
@@ -102,3 +103,25 @@ CITY_TIMEZONE_SQL = (
     f"'{_default_timezone()}')"
 )
 CITY_TODAY_SQL = f"(now() AT TIME ZONE {CITY_TIMEZONE_SQL})::date"
+
+
+# A time of day as staff type it.
+_CLOCK_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?\s*m\b\.?)?", re.IGNORECASE)
+
+
+def parse_clock(raw: str) -> tuple[int, int] | None:
+    """Read the first time in free text ("10:30 PM", "19:00", "7 pm") as 24-hour (hour, minute).
+
+    A bare number without minutes or AM/PM is not treated as a time.
+    """
+    m = _CLOCK_RE.match((raw or "").strip())
+    if not m or (m.group(2) is None and m.group(3) is None):
+        return None
+    hour, minute = int(m.group(1)), int(m.group(2) or 0)
+    if m.group(3):
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if m.group(3).lower() == "p" else 0)
+    if hour > 23 or minute > 59:
+        return None
+    return hour, minute

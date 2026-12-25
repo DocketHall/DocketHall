@@ -20,13 +20,12 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from ...civic_time import city_today
+from ...civic_time import city_today, parse_clock
 from ...db import pool
 from ...offers import Bookings, PublicBookings, PublicMeeting
 from ...registry import find_offer
 from ...rows import Conn, Row
 from . import queries
-from .times import parse_clock
 from .meetings import published_meetings
 
 

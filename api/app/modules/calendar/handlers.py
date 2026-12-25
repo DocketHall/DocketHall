@@ -23,6 +23,7 @@ from ... import audit
 from ...auth import config as auth_config
 from ...auth.roles import has_permission
 from ...tool_call import ToolCall, ToolResult
+from .editing import rental_warning
 from .queries import delete_event, insert_event, search_events, update_event
 
 
@@ -43,7 +44,7 @@ def create_calendar_event_tool(call: ToolCall) -> ToolResult:
         "created_by": username,
     })
     return (
-        {"ok": True, "event_id": row["id"], "title": title, "event_date": ev_date.isoformat()},
+        {"ok": True, "event_id": row["id"], "title": title, "event_date": ev_date.isoformat(), "rental_warning": rental_warning(conn, row)},
         {"tool": name, "summary": f"Created calendar event: {title} ({ev_date.isoformat()})", "route": "/app/calendar-manage"},
     )
 
@@ -98,6 +99,9 @@ def update_calendar_event_tool(call: ToolCall) -> ToolResult:
     if not row:
         return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
     return (
-        {"ok": True, "event_id": row["id"], "title": row["title"], "event_date": row["event_date"].isoformat()},
+        {
+            "ok": True, "event_id": row["id"], "title": row["title"], "event_date": row["event_date"].isoformat(),
+            "rental_warning": rental_warning(conn, row),
+        },
         {"tool": name, "summary": f"Updated calendar event '{row['title']}'", "route": "/app/calendar-manage"},
     )

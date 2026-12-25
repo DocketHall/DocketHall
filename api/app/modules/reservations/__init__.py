@@ -18,6 +18,7 @@ from ...module_parts import Account, AccountList, Alerts, BackupTable, BellItems
 from ...registry import CivicModule
 from . import pages, routes, schema, tools
 from .bookings import PUBLIC_BOOKINGS
+from .city_use import FACILITY_RENTALS
 from .migrations import MIGRATIONS
 from .online_payments import CALENDAR_PAYMENTS
 
@@ -103,5 +104,5 @@ MODULE = CivicModule(
     ),
     billing=Billing(payables=CALENDAR_PAYMENTS),
     assistant_tools=tools.TOOLS,
-    offers=(PUBLIC_BOOKINGS,),
+    offers=(PUBLIC_BOOKINGS, FACILITY_RENTALS),
 )

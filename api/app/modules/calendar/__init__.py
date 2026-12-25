@@ -17,6 +17,7 @@
 from ...module_parts import Alerts, BackupTable, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import routes, schema, search, tools
+from .gatherings import CITY_GATHERINGS
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -56,4 +57,5 @@ MODULE = CivicModule(
     public=PublicSite(cards=(PublicCard("calendar", "/calendar"),), search=search.search),
     alerts=Alerts(groups=("calendar",)),
     assistant_tools=tools.TOOLS,
+    offers=(CITY_GATHERINGS,),
 )
