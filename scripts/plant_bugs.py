@@ -110,7 +110,9 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "modules/records/request_routes.py", "modules/records/document_routes.py", "modules/records/pages.py"],
         ["features/records", "features/agendas/test_archive_to_records.py", "platform/test_other_peoples_records.py",
          "platform/test_public_privacy.py", "platform/test_stored_files.py", "platform/test_city_separation.py",
-         "platform/test_document_uploads.py"],
+         "platform/test_document_uploads.py",
+         "features/assistant/test_what_residents_can_find.py", "features/assistant/test_tools.py",
+         "features/website/test_public_visibility.py"],
     ),
     "permits": (
         ["modules/permits/documents.py", "modules/permits/surveys.py", "modules/permits/contractor_document_routes.py",
@@ -123,14 +125,19 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/permits/test_input_limits.py", "features/permits/test_links_and_renewals.py", "features/permits/test_parcel_privacy.py",
          "features/permits/test_parcels_and_exports.py", "features/permits/test_survey_for_a_deleted_parcel.py", "features/permits/test_survey_history.py",
          "features/permits/test_survey_removal.py", "platform/test_other_peoples_records.py", "platform/test_public_privacy.py",
-         "platform/test_document_uploads.py", "platform/test_city_separation.py"],
+         "platform/test_document_uploads.py", "platform/test_city_separation.py",
+         "features/licensing/test_contractor_self_service.py", "features/licensing/test_contractors.py",
+         "features/licensing/test_expiry_and_approval.py", "features/backup/test_contractor_files.py",
+         "features/permits/test_what_the_assistant_finds.py"],
     ),
     "complaints": (
         ["modules/complaints/case_view.py", "modules/complaints/casework.py", "modules/complaints/documents.py",
          "modules/complaints/filing.py", "modules/complaints/listings.py", "modules/complaints/public.py",
          "modules/complaints/queries.py", "modules/complaints/work_orders.py", "modules/complaints/work_order_queries.py"],
         ["features/complaints", "platform/test_other_peoples_records.py", "platform/test_public_privacy.py",
-         "platform/test_city_separation.py", "platform/test_document_uploads.py"],
+         "platform/test_city_separation.py", "platform/test_document_uploads.py",
+         "features/assistant/test_tools.py", "features/assistant/test_tool_permissions.py",
+         "features/assistant/test_what_the_public_assistant_tells.py"],
     ),
     "agendas": (
         ["modules/agendas/public_agenda.py", "modules/agendas/queries.py", "modules/agendas/listings.py",
@@ -139,7 +146,9 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "modules/agendas/uploaded_pdfs.py", "modules/agendas/comments.py", "modules/agendas/backlog.py",
          "modules/agendas/member_names.py"],
         ["features/agendas", "platform/test_other_peoples_records.py", "platform/test_public_privacy.py",
-         "platform/test_city_separation.py", "platform/test_agenda_and_settings_staff.py"],
+         "platform/test_city_separation.py", "platform/test_agenda_and_settings_staff.py",
+         "features/assistant/test_agenda_tools.py", "features/assistant/test_agenda_visibility.py",
+         "features/assistant/test_tools.py", "features/assistant/test_tool_permissions.py"],
     ),
 }
 
