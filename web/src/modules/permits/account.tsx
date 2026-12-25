@@ -16,9 +16,8 @@
  */
 
 import { hasPayableFee } from '../../core/money.js';
+import { FINISHED_STATUSES } from './statuses.js';
 
-// The same rules checkout applies, so everything listed as unpaid can be paid.
-const CLOSED_STATUSES = ['denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed'];
 
 interface AccountPermit {
   id: number;
@@ -48,8 +47,9 @@ export default {
   ],
   links: ({ permits = [] }: Pick<AccountData, 'permits'>) => [{ label: `My Permits (${permits.length}) →`, to: 'my-permits' }],
   manages: 'permit applications',
+  // The same rules checkout applies, so everything listed as unpaid can be paid.
   unpaid: ({ permits = [] }: Pick<AccountData, 'permits'>) => permits
-    .filter((p) => p.payment_status === 'unpaid' && !CLOSED_STATUSES.includes(p.status) && hasPayableFee(p.fee_amount))
+    .filter((p) => p.payment_status === 'unpaid' && !FINISHED_STATUSES.includes(p.status) && hasPayableFee(p.fee_amount))
     .map((p) => ({
       key: `permit-${p.id}`,
       item_type: 'permit',

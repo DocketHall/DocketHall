@@ -41,6 +41,7 @@ from .notices import (
 from .loading import check_permit_access, get_permit_or_404, load_settings
 from . import applications
 from .applications import validate_submission_fields
+from .schema import FINISHED_PERMIT_STATUSES
 from .workflow_routes import send_review_request_email
 from ...money import format_cents, parse_fee_cents
 from ...rows import Conn, returned_row
@@ -50,6 +51,9 @@ router = APIRouter()
 
 
 _RENEWABLE_PERMIT_STATUSES = frozenset({"approved", "issued", "closed", "expired"})
+# A renewal with one of these never took effect, so the permit is still due. A closed or expired renewal did;
+# and after a revoked one the city does not bill the holder for the permit it renewed.
+_FAILED_RENEWAL_STATUSES = ("denied", "withdrawn", "cancelled")
 
 
 @permit_router.post("/{permit_id}/renew", status_code=201)
@@ -72,9 +76,9 @@ def renew_permit(
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         existing_renewal = conn.execute(
             "SELECT id, permit_number FROM permits "
-            "WHERE renewed_from_id = %s AND status NOT IN ('closed', 'withdrawn', 'expired', 'denied') "
+            "WHERE renewed_from_id = %s AND status <> ALL(%s) "
             "LIMIT 1",
-            (permit_id,),
+            (permit_id, list(FINISHED_PERMIT_STATUSES)),
         ).fetchone()
         if existing_renewal:
             raise HTTPException(
@@ -247,11 +251,11 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
         "       property_address, fee_amount, expires_at "
         "FROM permits "
         "WHERE permit_kind = 'annual_license' AND expires_at BETWEEN %s AND %s AND status IN ('approved', 'issued') "
-        "AND NOT EXISTS (SELECT 1 FROM permits n WHERE n.renewed_from_id = permits.id AND n.status NOT IN ('denied', 'withdrawn')) "
+        "AND NOT EXISTS (SELECT 1 FROM permits n WHERE n.renewed_from_id = permits.id AND n.status <> ALL(%s)) "
         "AND NOT permits.id = ANY(%s) "
         "AND (permit_type_id IS NULL OR NOT permit_type_id = ANY(%s)) "
         "ORDER BY expires_at ASC, id ASC",
-        (earliest, cutoff, list(permits_sold_by_modules(conn)), list(permit_types_sold_by_modules(conn))),
+        (earliest, cutoff, list(_FAILED_RENEWAL_STATUSES), list(permits_sold_by_modules(conn)), list(permit_types_sold_by_modules(conn))),
     ).fetchall()
     for r in p_rows:
         exp_d = r["expires_at"]

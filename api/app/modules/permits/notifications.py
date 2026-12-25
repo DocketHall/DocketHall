@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from ...notification_items import permit_label, snippet
 from ...rows import Cursor
+from .schema import FINISHED_PERMIT_STATUSES
 
 
 def _escape_like(value: str) -> str:
@@ -143,7 +144,7 @@ def routed_step_items(cur: Cursor, username: str, user_title: str) -> list[dict]
         FROM permit_workflow_steps ws
         JOIN permits p ON p.id = ws.permit_id
         WHERE ws.status IN ('pending', 'in_progress')
-          AND p.status NOT IN ('denied', 'closed')
+          AND p.status <> ALL(%s)
           AND (
             LOWER(ws.assigned_to) = LOWER(%s)
             OR (
@@ -155,7 +156,7 @@ def routed_step_items(cur: Cursor, username: str, user_title: str) -> list[dict]
         ORDER BY ws.created_at DESC
         LIMIT 25
         """,
-        (username, title_pattern, title_pattern, title_pattern),
+        (list(FINISHED_PERMIT_STATUSES), username, title_pattern, title_pattern, title_pattern),
     )
     for row in cur.fetchall():
         sid = row["id"]

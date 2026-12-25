@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from ...rows import Conn, Row, returned_row
 from ...writes import insert_row
+from .schema import FINISHED_PERMIT_STATUSES
 
 # ------------------------------------------------------------------ what can be applied for
 
@@ -52,8 +53,8 @@ def count_active(conn: Conn, user_id: int) -> int:
     """The user's permits that are not finished, drafts included."""
     return returned_row(conn.execute(
         "SELECT COUNT(*) AS n FROM permits WHERE applicant_user_id = %s "
-        "AND status NOT IN ('closed', 'withdrawn', 'expired', 'denied')",
-        (user_id,),
+        "AND status <> ALL(%s)",
+        (user_id, list(FINISHED_PERMIT_STATUSES)),
     ))["n"]
 
 

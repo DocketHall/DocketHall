@@ -31,7 +31,7 @@ def unlink(client, permit):
     return client.delete(f"/api/permits/{permit['id']}/links/{link_id}")
 
 
-@pytest.mark.parametrize("status", ["denied", "withdrawn", "expired", "closed"])
+@pytest.mark.parametrize("status", ["denied", "withdrawn", "expired", "closed", "revoked", "cancelled"])
 def test_applicants_cannot_add_to_a_finished_permit(admin_client, applicant_client, status):
     permit = permit_with_status(admin_client, applicant_client, status)
     other = make_permit(admin_client, applicant_client)

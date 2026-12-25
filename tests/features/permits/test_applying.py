@@ -170,7 +170,7 @@ def test_finished_permits_do_not_count_towards_the_limit_but_drafts_do(admin_cli
     monkeypatch.setattr("app.modules.permits.applications._MAX_ACTIVE_PERMITS_PER_USER", 2)
     chosen = choice(admin_client)
     old, _ = (ok(applicant_client.post(URL, json=application(chosen, save_as_draft=draft)), 201) for draft in (False, True))
-    for status in ("closed", "withdrawn", "expired", "denied"):
+    for status in ("closed", "withdrawn", "expired", "denied", "revoked", "cancelled"):
         refused(applicant_client, application(chosen, save_as_draft=status == "denied"), 429, "Maximum number of active permits reached (2)")
         sql("UPDATE permits SET status = %s WHERE id = %s", status, old["id"])
         old = ok(applicant_client.post(URL, json=application(chosen)), 201)

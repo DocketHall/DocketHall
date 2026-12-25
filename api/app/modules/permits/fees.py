@@ -21,7 +21,7 @@ from fastapi import HTTPException
 from typing import Any
 
 from ...money import exact, parse_fee_cents, round_dollars
-from .schema import DEFAULT_VALUATION_BRACKETS
+from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES
 from ...rows import Conn
 
 def normalize_valuation_brackets(raw: Any) -> list[dict]:
@@ -226,8 +226,8 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str,
     assessed = compute_permit_ledger_cents(rows)["fees_assessed_cents"]
     if target == assessed:
         return True
-    if (status or "").strip().lower() in ("denied", "withdrawn", "expired", "closed"):
-        raise HTTPException(status_code=409, detail="Cannot change the fee on a closed, denied, withdrawn, or expired permit")
+    if (status or "").strip().lower() in FINISHED_PERMIT_STATUSES:
+        raise HTTPException(status_code=409, detail=f"Cannot change the fee on a {status} permit")
     # The state surcharge and plan check fees are reported separately, so the city's share cannot go below zero.
     fixed = sum(int(r["amount_cents"] or 0) for r in rows if r["entry_type"] == "fee" and r["category"] in ("state_surcharge", "plan_check"))
     if target <= 0 or target < fixed:

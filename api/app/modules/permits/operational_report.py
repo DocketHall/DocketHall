@@ -39,6 +39,7 @@ from .contractors import _CONTRACTOR_COLS, row_to_contractor
 from .fees import compute_permit_ledger_cents
 from .loading import compute_statutory_clock
 from .queries import _COMP_COLS
+from .schema import FINISHED_PERMIT_STATUSES
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -74,7 +75,7 @@ def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
 
     return {
         "total": len(rows),
-        "open": sum(v for k, v in by_status.items() if k not in ("issued", "denied", "closed")),
+        "open": sum(v for k, v in by_status.items() if k != "issued" and k not in FINISHED_PERMIT_STATUSES),
         "issued": by_status.get("issued", 0) + by_status.get("closed", 0),
         "avg_turnaround_days": round(sum(turnaround_days) / len(turnaround_days), 1) if turnaround_days else None,
         "total_estimated_value": round(total_est_value, 2),

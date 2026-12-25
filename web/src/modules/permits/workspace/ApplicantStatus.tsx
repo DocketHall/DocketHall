@@ -21,6 +21,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { permitExpiryInfo } from '../MyPermitsPage.jsx';
 import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
+import { FINISHED_STATUSES } from '../statuses.js';
 import type { PermitDetail } from '../detailTypes.js';
 
 function Expiry({ expiresAt }: { expiresAt: string }) {
@@ -45,6 +46,8 @@ interface Payment {
 }
 
 function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, startPermitCheckout }: Payment) {
+  // Checkout refuses a finished permit; a balance it still owes is settled with the city.
+  if (FINISHED_STATUSES.includes(permit.status)) return null;
   return (
     <>
       {paymentsEnabled && amountDue && (

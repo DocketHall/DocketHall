@@ -25,8 +25,10 @@ from ...registry import is_module_enabled
 from ...rows import Conn
 from . import status_changes
 from .fees import compute_permit_ledger_cents
+from .schema import FINISHED_PERMIT_STATUSES
 
-_TERMINAL_PERMIT_STATUSES = frozenset({"denied", "withdrawn", "expired", "cancelled", "revoked", "closed"})
+# Nothing is paid online on a draft or a finished permit.
+_NOT_PAYABLE_STATUSES = ["draft", *FINISHED_PERMIT_STATUSES]
 
 
 def permit_balance_cents(conn: Conn, permit_id: int, fallback_fee_amount: str) -> int:
@@ -49,9 +51,9 @@ def _record_full_permit_payment(
     row = conn.execute(
         "UPDATE permits SET payment_status = 'paid', updated_at = now() "
         "WHERE id = %s AND payment_status = 'unpaid' "
-        "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+        "AND status <> ALL(%s) "
         "RETURNING permit_number",
-        (item_id,),
+        (item_id, _NOT_PAYABLE_STATUSES),
     ).fetchone()
     if not row:
         return False
@@ -90,9 +92,9 @@ def _record_partial_permit_payment(
     row = conn.execute(
         "UPDATE permits SET updated_at = now() "
         "WHERE id = %s AND payment_status = 'unpaid' "
-        "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+        "AND status <> ALL(%s) "
         "RETURNING permit_number",
-        (item_id,),
+        (item_id, _NOT_PAYABLE_STATUSES),
     ).fetchone()
     if not row:
         return False
@@ -122,9 +124,9 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
     prev = conn.execute(
         "SELECT fee_amount FROM permits "
         "WHERE id = %s AND payment_status = 'unpaid' "
-        "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+        "AND status <> ALL(%s) "
         "FOR UPDATE",
-        (item_id,),
+        (item_id, _NOT_PAYABLE_STATUSES),
     ).fetchone()
     if not prev:
         return None
@@ -152,7 +154,7 @@ def _refuse_unpayable_permit(payment_status: str, status: str | None) -> None:
         raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{payment_status}'")
     if (status or "").strip().lower() == "draft":
         raise HTTPException(status_code=400, detail="Submit this permit application before paying its fee")
-    if (status or "").strip().lower() in _TERMINAL_PERMIT_STATUSES:
+    if (status or "").strip().lower() in FINISHED_PERMIT_STATUSES:
         raise HTTPException(status_code=400, detail=f"Cannot pay a {status} permit")
 
 

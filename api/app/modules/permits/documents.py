@@ -48,7 +48,7 @@ from ...tenancy import tenant_object_key
 from . import permit_pdf, queries, surveys
 from .loading import check_permit_access, get_permit_or_404
 from .notices import notify_permit_staff
-from .schema import PERMIT_DOC_CATEGORIES
+from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
 from .surveys import find_or_create_parcel_for_permit
 from .workflow import as_built_approver_filter
 
@@ -101,7 +101,7 @@ def _checklist_name(conn: Conn, use_id: int | None, given: str) -> str:
 def _check_upload_allowed(conn: Conn, permit: dict, user: dict, inspection_id: int | None) -> None:
     """Refuse an upload to a finished permit, to a full one, or for an inspection of another one."""
     permit_id = permit["id"]
-    if not has_permission(user, "permits.manage") and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
+    if not has_permission(user, "permits.manage") and permit["status"] in FINISHED_PERMIT_STATUSES:
         raise HTTPException(
             status_code=400,
             detail=f"Documents cannot be uploaded to a {permit['status']} permit",

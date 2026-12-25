@@ -139,7 +139,8 @@ class PlanningDataTests(unittest.TestCase):
                 LateFeeIn(bill_type="citation", percent_fee=bad)
 
 
-@pytest.mark.parametrize(("status", "urgency"), [("issued", "completed"), ("denied", "completed"), ("closed", "completed"), ("submitted", "ok")])
+@pytest.mark.parametrize(("status", "urgency"), [("issued", "completed"), ("denied", "completed"), ("closed", "completed"), ("revoked", "completed"),
+                                               ("withdrawn", "completed"), ("expired", "completed"), ("cancelled", "completed"), ("submitted", "ok")])
 def test_the_decision_clock_stops_once_a_permit_is_decided(status, urgency):
     from app.modules.permits.loading import compute_statutory_clock
 
