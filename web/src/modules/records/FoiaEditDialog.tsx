@@ -88,12 +88,13 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
           </div>
           <div className="field">
             <label htmlFor="foia-edit-fee">Fee Estimate</label>
-            <input id="foia-edit-fee" value={editingFoia.fee_estimate} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f!, fee_estimate: value })); }} placeholder="e.g. $25.00" />
+            <input id="foia-edit-fee" value={editingFoia.fee_estimate} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f!, fee_estimate: value })); }} placeholder="e.g. $25.00" aria-describedby="foia-edit-fee-hint" />
+            <p id="foia-edit-fee-hint" className="field-hint">One amount such as $25.00, or Free.</p>
           </div>
           <div className="field">
             <label htmlFor="foia-edit-notes">Response Notes</label>
             <textarea id="foia-edit-notes" aria-describedby="foia-edit-notes-hint" rows={3} value={editingFoia.response_notes} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f!, response_notes: value })); }} />
-            <p id="foia-edit-notes-hint" className="field-hint">The requester sees this when they check the request, and in the email about a status change. Save it before you change the status.</p>
+            <p id="foia-edit-notes-hint" className="field-hint">The requester sees this when they check the request, and in the email about a status change. Save it before you change the status. To mark a request fulfilled without a file, say here why there is none.</p>
           </div>
           <FormError error={error} fields={{ assigned_to: 'foia-edit-assigned', due_date: 'foia-edit-due', fee_estimate: 'foia-edit-fee', response_notes: 'foia-edit-notes' }} />
           <div className="actions actions-end">
