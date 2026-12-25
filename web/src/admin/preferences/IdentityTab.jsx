@@ -28,10 +28,10 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }) {
       <p className="muted gap-below flush-top">
         Site-wide city branding, logo, and public portal footer links.
       </p>
-      <div className="settings-section-row">
-        <div className="settings-section-meta">
+      <div className="stack-md ruled gap-below">
+        <div>
           <h2 className="block-title">City Title</h2>
-          <p>Appears before DocketHall in page headers and browser titles.</p>
+          <p className="muted small-text flush">Appears before DocketHall in page headers and browser titles.</p>
         </div>
         <div className="field">
           <label htmlFor="pref-city-title">City Title (appears before DocketHall at the top of each page)</label>
@@ -43,10 +43,10 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }) {
           />
         </div>
       </div>
-      <div className="settings-section-row">
-        <div className="settings-section-meta">
+      <div className="stack-md ruled gap-below">
+        <div>
           <h2 className="block-title">Time Zone</h2>
-          <p>Decides what counts as &quot;today&quot; for deadlines, due dates, and public postings.</p>
+          <p className="muted small-text flush">Decides what counts as &quot;today&quot; for deadlines, due dates, and public postings.</p>
         </div>
         <div className="field">
           <label htmlFor="pref-city-timezone">City Time Zone</label>
@@ -58,10 +58,10 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }) {
           />
         </div>
       </div>
-      <div className="settings-section-row">
-        <div className="settings-section-meta">
+      <div className="stack-md ruled gap-below">
+        <div>
           <h2 className="block-title">Office Address &amp; Phone</h2>
-          <p>Printed under the city&apos;s name on permit papers and letters.</p>
+          <p className="muted small-text flush">Printed under the city&apos;s name on permit papers and letters.</p>
         </div>
         <div>
           <div className="field">

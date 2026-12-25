@@ -58,7 +58,7 @@ export default function WebVersionEditor({ value, onChange }) {
   };
 
   return (
-    <div className="adm-stack">
+    <div className="stack-md">
       <label htmlFor={id} className="strong small-text">Web page content (HTML)</label>
       <div className="cluster">
         {SNIPPETS.map(([label, snippet]) => (
@@ -72,7 +72,7 @@ export default function WebVersionEditor({ value, onChange }) {
         value={shown}
         onChange={(e) => emit(e.target.value)}
         aria-describedby={`${id}-hint`}
-        className="adm-fill adm-mono small-text"
+        className="w-full code-text small-text"
       />
       <p id={`${id}-hint`} className="muted small-text flush">
         Use headings in order, real lists, and header cells in tables. Every image needs a description in its alt text.

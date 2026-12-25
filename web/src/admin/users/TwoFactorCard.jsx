@@ -89,10 +89,10 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }) {
               alt="QR code for your authenticator app. The same key is shown as text below."
               width={180}
               height={180}
-              className="adm-qr"
+              className="panel box-pad-sm"
             />
           )}
-          <p>Key: <code className="adm-break">{setup.secret}</code></p>
+          <p>Key: <code className="wrap-anywhere">{setup.secret}</code></p>
           <p className="muted">
             Keep a copy of this key somewhere safe. If you lose your phone, you need it to set up the app again.
           </p>

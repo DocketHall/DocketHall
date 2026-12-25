@@ -34,7 +34,7 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
                 return (
                   <span
                     key={key}
-                    className="badge tone-info adm-grant"
+                    className="badge tone-info"
                     title={p ? `${p.label} (${key})` : key}
                   >
                     {p ? p.label : key}

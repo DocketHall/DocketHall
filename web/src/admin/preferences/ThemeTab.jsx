@@ -23,7 +23,7 @@ import { COLOR_FIELDS, themeOf } from './settings.js';
 export default function ThemeTab({ form, setForm }) {
   return (
     <>
-      <h2 className="adm-section-title">Color Theme</h2>
+      <h2 className="panel-title">Color Theme</h2>
       <p className="muted gap-below flush-top">
         Customize site-wide colors for both the Public Portal and the Staff Workspace.
       </p>
@@ -45,7 +45,7 @@ export default function ThemeTab({ form, setForm }) {
         ))}
       </div>
       <div
-        className="adm-grid gap-below"
+        className="card-grid gap-below"
       >
         {COLOR_FIELDS.map(({ key, label }) => (
           <ColorField key={key} colorKey={key} label={label} form={form} setForm={setForm} />
@@ -61,7 +61,7 @@ function ContrastWarnings({ warnings }) {
   if (!warnings.length) return null;
   return (
   <div
-    className="banner show tone-warn adm-banner-stack"
+    className="banner show tone-warn stack-sm align-top"
     role="alert"
   >
     <strong>WCAG 2.1 AA Contrast Warning:</strong>

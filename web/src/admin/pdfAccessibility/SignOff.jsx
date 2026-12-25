@@ -31,7 +31,7 @@ const CHECKS = [
 
 function Checklist({ checklist, setChecklist }) {
   return (
-    <fieldset className="adm-stack small-text gap-below">
+    <fieldset className="stack-md small-text gap-below">
       <legend>What you checked (the first three are required)</legend>
       {CHECKS.map(([key, label]) => (
         <label key={key} className="icon-row">
@@ -48,7 +48,7 @@ function Gaps({ gaps, resolvedGaps, setResolvedGaps }) {
     <fieldset className="gap-below small-text">
       <legend>Not converted: confirm you handled each item</legend>
       {gaps.map((g) => (
-        <label key={g.id} className="adm-choice">
+        <label key={g.id} className="check-option align-top">
           <input
             type="checkbox"
             checked={resolvedGaps.includes(g.id)}
@@ -66,12 +66,12 @@ function Publication({ previewTarget, publication, setPublication, keepReason, s
     <fieldset className="gap-below small-text">
       <legend>What residents get</legend>
       {WEB_ONLY_TYPES.includes(previewTarget.source_type) && (
-        <label className="adm-choice">
+        <label className="check-option align-top">
           <input type="radio" name="publication" checked={publication === 'web_only'} onChange={() => setPublication('web_only')} />
           Publish as a web page and retire the PDF (recommended). Staff keep the PDF and give it on request.
         </label>
       )}
-      <label className="adm-choice">
+      <label className="check-option align-top">
         <input type="radio" name="publication" checked={publication === 'alongside'} onChange={() => setPublication('alongside')} />
         Keep both public
       </label>
@@ -92,7 +92,7 @@ export default function SignOff(props) {
     || (companion.gaps || []).some((g) => !resolvedGaps.includes(g.id))
     || (publication === 'alongside' && keepReason.trim().length < 8);
   return (
-    <div className="surface adm-box gap-above">
+    <div className="surface box-pad gap-above">
       <strong className="subheading flush-top">
         Check it yourself before publishing
       </strong>
@@ -109,7 +109,7 @@ export default function SignOff(props) {
             placeholder="Optional reviewer note"
             value={checklist.review_note}
             onChange={(e) => { const { value } = e.target; setChecklist((c) => ({ ...c, review_note: value })); }}
-            className="adm-grow small-text"
+            className="w-full small-text"
           />
         </label>
         <BusyButton

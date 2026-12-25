@@ -331,7 +331,7 @@ export default function GettingStartedCard({ section: page, onNavigate, userRole
   if (!guide || (dismissed && canDismiss)) return null;
 
   return (
-    <div className={open ? 'full-basis surface box-pad text-sm' : 'text-sm'}>
+    <div className={open ? 'full-basis surface box-pad small-text' : 'small-text'}>
       <div className={open ? 'cluster-between' : 'cluster-center actions-end'}>
         <button
           type="button"

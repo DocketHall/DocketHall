@@ -29,7 +29,7 @@ function Conditions({ exemption, setExemption }) {
     <fieldset className="gap-below small-text">
       <legend>Confirm each condition</legend>
       {EXEMPTION_CONDITIONS[exemption.exemption_type].map(([key, label]) => (
-        <label key={key} className="adm-choice">
+        <label key={key} className="check-option align-top">
           <input
             type="checkbox"
             name={key}

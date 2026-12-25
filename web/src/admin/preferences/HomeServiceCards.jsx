@@ -58,7 +58,7 @@ export default function HomeServiceCards({ form, setForm, setField }) {
     <p className="muted gap-below flush-top">
       Choose which service cards and tabs are visible on the public home page. Unchecking a card hides it from residents while keeping staff tools active.
     </p>
-    <div className="adm-grid gap-below">
+    <div className="card-grid gap-below">
       {cards.map(([id, label]) => {
         const isVisible = !form.home_hidden_cards.includes(id);
         return (

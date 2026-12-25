@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function RetentionFields({ policy, setPolicy }) {
   return (
-    <div className="adm-grid">
+    <div className="card-grid">
       <div>
         <label htmlFor="backuprestorepage-closed-311-complaints-years" className="muted hint-label">Closed 311 / Complaints (Years)</label>
         <input id="backuprestorepage-closed-311-complaints-years"
