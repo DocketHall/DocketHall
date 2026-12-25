@@ -12,7 +12,7 @@ Add late fees to overdue utility bills, and at year end certify unpaid balances 
 
 ## Who can do this
 
-Staff with the **Manage Utility Accounts & Billing Statements** permission. The utility billing module must be turned on under [**Manage Modules**](/app/modules). Late fees also need the **Automated Late-Fee Aging** feature. Without it the screen shows only the tax roll.
+Staff with the **Manage Utility Accounts & Billing Statements** permission. The utility billing module must be turned on under [**Manage Modules**](/app/modules). Late fees also need the **Utility Late Fees** feature. Without it the screen shows only the tax roll.
 
 ## Before you start
 
@@ -40,6 +40,7 @@ To certify to property taxes:
 
 ## What happens next
 
+- To have late fees added every day without this button, [charge them automatically](charge-late-fees-automatically.md).
 - A bill gets at most one late fee. Bills past the due date and grace period qualify. Customers with an email address on the bill are emailed.
 - Certifying sets those balances to zero and marks their open bills **Certified to property tax**. Customers are not emailed.
 - Accounts without a parcel ID keep their balances and their open bills. The message at the end lists them.

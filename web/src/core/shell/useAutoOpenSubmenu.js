@@ -31,7 +31,7 @@ export function useAutoOpenSubmenu(hash, moduleMenus, setOpenSubmenus) {
     if (['preferences-general', 'users', 'resident-addresses', 'modules', 'integrations'].includes(baseSec)) {
       toOpen.push('admin-site-access');
     }
-    if (['pdf-accessibility', 'sla-rules', 'audit', 'preferences-backup'].includes(baseSec)) {
+    if (['pdf-accessibility', 'sla-rules', 'automatic-late-fees', 'audit', 'preferences-backup'].includes(baseSec)) {
       toOpen.push('admin-compliance-system');
     }
     if (toOpen.length > 0) {

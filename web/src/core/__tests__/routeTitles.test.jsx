@@ -35,7 +35,7 @@ describe('route titles', () => {
 
   it('gives every route a title of its own, whichever menu view is showing', () => {
     const routes = [...STAFF, ...MEMBER].map(([section]) => section)
-      .concat(['users', 'modules', 'integrations', 'audit', 'sla-rules', 'pdf-accessibility', 'preferences-general',
+      .concat(['users', 'modules', 'integrations', 'audit', 'sla-rules', 'automatic-late-fees', 'pdf-accessibility', 'preferences-general',
         'preferences-backup', 'billing', 'action-items', 'my-account', 'help', 'something-new']);
     const titles = routes.map((routePath) => resolveNavMeta({
       routePath, activeSection: routePath === 'agendas/queue' ? 'agendas' : routePath.replace('/contractor', ''), menus,

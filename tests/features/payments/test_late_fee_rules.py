@@ -250,3 +250,54 @@ def test_bills_with_an_unreadable_due_date_are_skipped(admin_client, sent):
     payments.run_daily_late_fees_and_delinquency()
     assert due(bill) == "$100.00"
     assert sql("SELECT statement_meta FROM municipal_bills WHERE id = %s", bill["id"])[0] == {}
+
+
+@pytest.mark.parametrize(("rule", "total"), [
+    ({"late_fee_mode": "percent", "late_penalty_pct": 5}, "$105.00"),
+    ({"late_fee_mode": "both", "late_penalty_pct": 5, "late_fee_flat": 2.5}, "$107.50"),
+    ({"late_fee_mode": "flat", "late_fee_flat": 2.5, "late_fee_grace_days": 90}, "$100.00"),
+])
+def test_the_daily_run_charges_utility_bills_the_fee_printed_on_them(admin_client, sent, rule, total):
+    from app import payments
+
+    ok(admin_client.put("/api/utilities/settings", json={"late_fee_grace_days": 0, **rule}))
+    water, citation = overdue(admin_client, "utility"), overdue(admin_client)
+    automatic(admin_client)
+    payments.run_daily_late_fees_and_delinquency()
+    assert (due(water), due(citation)) == (total, "$115.00")
+
+
+def test_the_preview_is_what_the_next_daily_run_charges(admin_client, sent):
+    from app import payments
+
+    ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "percent", "late_penalty_pct": 5, "late_fee_grace_days": 0}))
+    bills = [overdue(admin_client, kind) for kind in ("utility", "citation", "misc")]
+    rule = {"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00"}
+    assert ok(admin_client.post(f"{AUTOMATIC}/preview", json=rule)) == {"dry_run": True, "applied": 3, "fee_total_cents": 3500, "emails": 3}
+    assert ([due(b) for b in bills], sent) == (["$100.00"] * 3, [])
+    assert ok(admin_client.get(AUTOMATIC))["auto_late_fees_enabled"] is False
+    automatic(admin_client)
+    assert payments.run_daily_late_fees_and_delinquency()["late_fees_applied"] == 3
+    assert [due(b) for b in bills] == ["$105.00", "$115.00", "$115.00"]
+    assert ok(admin_client.post(f"{AUTOMATIC}/preview", json=rule))["applied"] == 0
+
+
+def test_the_preview_leaves_out_what_the_daily_run_leaves_out(admin_client):
+    overdue(admin_client, "utility")
+    overdue(admin_client)
+    turn_off("utilities")
+    preview = ok(admin_client.post(f"{AUTOMATIC}/preview", json={"grace_days": 0, "flat_fee": "15"}))
+    assert (preview["applied"], preview["fee_total_cents"]) == (1, 1500)
+    assert ok(admin_client.post(f"{AUTOMATIC}/preview", json={"grace_days": 90, "flat_fee": "15"}))["applied"] == 0
+
+
+def test_the_settings_name_the_bills_that_follow_their_own_rule(admin_client):
+    assert ok(admin_client.get(AUTOMATIC))["own_rules"] == ["Utility"]
+    ok(admin_client.patch("/api/modules/admin/utilities", json={"features": {"late_fees": False}}))
+    assert ok(admin_client.get(AUTOMATIC))["own_rules"] == []
+
+
+def test_the_audit_log_says_what_the_automatic_fee_became(admin_client):
+    automatic(admin_client, grace_days=7)
+    summary = sql("SELECT summary FROM core_audit_log WHERE action = 'billing.automation_updated' ORDER BY id DESC LIMIT 1")[0]
+    assert summary.startswith("Automatic late fees on: $15.00 or 0% after 7 day(s)")

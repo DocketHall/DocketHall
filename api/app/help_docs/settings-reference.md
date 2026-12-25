@@ -5,7 +5,7 @@ category: Reference
 audience: admin
 type: overview
 sort_order: 800
-routes: [preferences-general, integrations, preferences-backup, sla-rules, pdf-accessibility, resident-addresses, preferences-agenda, preferences-permits, preferences-complaints, preferences-calendar]
+routes: [preferences-general, integrations, preferences-backup, sla-rules, pdf-accessibility, resident-addresses, automatic-late-fees, preferences-agenda, preferences-permits, preferences-complaints, preferences-calendar]
 ---
 
 Each settings screen, its fields, starting values and effect. "Blank" means empty until you fill it in.
@@ -159,6 +159,18 @@ Screen: [**311 & Code Preferences**](/app/preferences-complaints).
 ## Calendar and reservations
 
 Screen: [**Calendar & Rental Settings**](/app/preferences-calendar). Each facility has a name, daily fee, optional hourly fee, deposit and capacity, description, rules, and whether it is shown.
+
+## Automatic late fees
+
+Screen: [**Automatic Late Fees**](/app/automatic-late-fees).
+
+| Setting | Starts as | Effect |
+| --- | --- | --- |
+| Charge late fees automatically every day | Off | Charges overdue bills and sends reminders once a day |
+| Kind of Fee and amount | Flat dollar fee, $15 | For citations, licenses and other fees. Utility bills use their own rule |
+| Grace Period (Days) | 5 (0 to 90) | Days after the due date before the fee |
+| Email payers when a late fee is added, and remind them while a bill is unpaid | On | Emails payers who have an address on the bill |
+| First Reminder (Days) | 15 (1 to 180) | Days after the due date. Reminders repeat every 30 days |
 
 ## Utility billing
 

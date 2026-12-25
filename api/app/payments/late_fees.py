@@ -30,6 +30,7 @@ from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
 from ..money import format_cents, parse_fee_cents, read_cents
+from ..payable import BillKind, LateFeeRule
 from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
 from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bill_kinds import GENERAL_KINDS, find_bill_kind
@@ -189,7 +190,7 @@ def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
             "FROM billing_automation_settings WHERE id = 1"
         ).fetchone()
     if not row:
-        return BillingAutomationIn().model_dump()
+        return {**BillingAutomationIn().model_dump(), "own_rules": _kinds_with_own_rule()}
     return {
         "auto_late_fees_enabled": bool(row["auto_late_fees_enabled"]),
         "grace_days": row["grace_days"],
@@ -197,6 +198,7 @@ def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
         "percent_fee": float(row["percent_fee"] or 0.0),
         "delinquency_notice_days": row["delinquency_notice_days"],
         "send_emails": bool(row["send_emails"]),
+        "own_rules": _kinds_with_own_rule(),
     }
 
 
@@ -226,12 +228,64 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
                 body.send_emails,
             ),
         )
-    record_audit(user["username"], "billing.automation_updated", "billing_automation", "1", "Updated billing automation settings")
-    return {**body.model_dump(), "flat_fee": format_cents(read_cents(clean_flat))}
+    flat_fee = format_cents(read_cents(clean_flat))
+    record_audit(
+        user["username"], "billing.automation_updated", "billing_automation", "1",
+        f"Automatic late fees {'on' if body.auto_late_fees_enabled else 'off'}: {flat_fee} or {body.percent_fee:g}% after {body.grace_days} day(s), "
+        f"emails {'on' if body.send_emails else 'off'}, reminders after {body.delinquency_notice_days} day(s)",
+    )
+    return {**body.model_dump(), "flat_fee": flat_fee, "own_rules": _kinds_with_own_rule()}
+
+
+@router.post("/automation-settings/preview", response_model=LateFeesOut, response_model_exclude_unset=True)
+def preview_billing_automation(body: BillingAutomationIn, _: dict = Depends(require_permission("billing.manage"))):
+    """What the next daily run would charge with these settings. Changes nothing."""
+    # audit-exempt: nothing is changed
+    require_not_demo_mode("Updating billing automation settings")  # as saving does, so nobody confirms a change that is then refused
+    clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
+    rule = LateFeeRule(parse_fee_cents(clean_flat), body.percent_fee, body.grace_days)
+    totals = {"applied": 0, "fee_total_cents": 0, "emails": 0}
+    with pool.connection() as conn, conn.transaction():
+        for kinds, fee in _rules_by_kind(conn, _kinds_charged_daily(), rule):
+            found: dict = {}
+            apply_late_fees_impl(
+                conn, fee.flat_cents, fee.percent, grace_days=fee.grace_days, send_emails=False,
+                allowed_bill_types=kinds, combine=fee.combine, preview=found,
+            )
+            for key in totals:
+                totals[key] += found[key]
+    return {"dry_run": True, **totals}
 
 
 # An unpaid bill is reminded about at most this often, not on every daily run.
 DELINQUENCY_NOTICE_REPEAT_DAYS = 30
+
+
+def _kinds_charged_daily() -> list[BillKind]:
+    """The types of bills whose module, and late fees, are on."""
+    kinds = [
+        kind
+        for kind in module_bill_kinds()
+        if is_module_enabled(kind.module)
+        and (not kind.late_fee_feature or is_feature_enabled(kind.module, kind.late_fee_feature))
+    ]
+    if is_module_enabled("licensing") or is_module_enabled("permits"):
+        kinds.extend(GENERAL_KINDS)
+    return kinds
+
+
+def _kinds_with_own_rule() -> list[str]:
+    return [kind.label for kind in _kinds_charged_daily() if kind.late_fee_rule]
+
+
+def _rules_by_kind(conn: Conn, kinds: list[BillKind], rule: LateFeeRule) -> list[tuple[set[str], LateFeeRule]]:
+    """The types of bills with the late fee each gets: their module's own, or else `rule`.
+
+    Those with accounts come first, because accounts are locked before any bill.
+    """
+    own = [({kind.bill_type}, kind.late_fee_rule(conn)) for kind in sorted(kinds, key=lambda k: not k.accounts) if kind.late_fee_rule]
+    others = {kind.bill_type for kind in kinds if not kind.late_fee_rule}
+    return [*own, (others, rule)] if others else own
 
 
 def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:  # noqa: C901
@@ -239,14 +293,8 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
 
     if is_demo_mode():
         return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
-    enabled_bill_types = {
-        kind.bill_type
-        for kind in module_bill_kinds()
-        if is_module_enabled(kind.module)
-        and (not kind.late_fee_feature or is_feature_enabled(kind.module, kind.late_fee_feature))
-    }
-    if is_module_enabled("licensing") or is_module_enabled("permits"):
-        enabled_bill_types.update(kind.bill_type for kind in GENERAL_KINDS)
+    kinds = _kinds_charged_daily()
+    enabled_bill_types = {kind.bill_type for kind in kinds}
     if not enabled_bill_types:
         return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
 
@@ -259,22 +307,25 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
         ).fetchone()
         if not cfg or not cfg["auto_late_fees_enabled"]:
             return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
-        flat_cents = cfg["flat_fee_cents"] or 0
-        pct = float(cfg["percent_fee"] or 0.0)
-        grace_days = int(cfg["grace_days"] or 0)
+        rule = LateFeeRule(cfg["flat_fee_cents"] or 0, float(cfg["percent_fee"] or 0.0), int(cfg["grace_days"] or 0))
         delinq_days = int(cfg["delinquency_notice_days"] or 15)
         send_emails = bool(cfg["send_emails"])
 
-        applied, emailed = apply_late_fees_impl(
-            conn,
-            flat_cents,
-            pct,
-            grace_days=grace_days,
-            send_emails=send_emails,
-            actor="system",
-            allowed_bill_types=enabled_bill_types,
-            deferred_emails=deferred_late_fee_emails,
-        )
+        applied = emailed = 0
+        for bill_types, fee in _rules_by_kind(conn, kinds, rule):
+            charged, told = apply_late_fees_impl(
+                conn,
+                fee.flat_cents,
+                fee.percent,
+                grace_days=fee.grace_days,
+                send_emails=send_emails,
+                actor="system",
+                allowed_bill_types=bill_types,
+                deferred_emails=deferred_late_fee_emails,
+                combine=fee.combine,
+            )
+            applied += charged
+            emailed += told
 
         if send_emails:
             today = city_today(conn)

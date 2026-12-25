@@ -550,6 +550,7 @@ GET /api/records/{doc_id}
 
 [any of: billing.manage]
 PUT /api/payments/automation-settings
+POST /api/payments/automation-settings/preview
 
 [any of: billing.manage, utilities.manage]
 POST /api/payments/bills

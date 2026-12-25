@@ -33,6 +33,7 @@ const CORE_ADMIN_ROUTES = [
   '/app/preferences-general',
   '/app/resident-addresses',
   '/app/sla-rules',
+  '/app/automatic-late-fees',
   '/app/preferences-backup',
   '/app/pdf-accessibility',
   '/app/action-items',
