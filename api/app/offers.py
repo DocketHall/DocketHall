@@ -239,6 +239,34 @@ class PublicMeetings(Offer):
     find: Callable[[Conn, int], PublicMeeting | None]
 
 
+class CityGathering(NamedTuple):
+    """A meeting or event that the city holds somewhere."""
+
+    title: str
+    location: str
+    # As staff typed them; "" when not given.
+    start_time: str
+    end_time: str
+
+
+@dataclass(frozen=True)
+class CityGatherings(Offer):
+    """The city's meetings and events, so that nobody rents a room one of them is in."""
+
+    from_several: ClassVar[bool] = True
+
+    # Those on this day, public or not.
+    on: Callable[[Conn, date], list[CityGathering]]
+
+
+@dataclass(frozen=True)
+class FacilityRentals(Offer):
+    """What is rented, for whoever schedules a meeting or event."""
+
+    # One line for each approved rental of the place at that day and these typed times.
+    overlapping: Callable[[Conn, str, date, str, str], list[str]]
+
+
 @dataclass(frozen=True)
 class Bookings:
     """What the city calendar shows of the rentals in one month. ``items`` are lines of the calendar."""

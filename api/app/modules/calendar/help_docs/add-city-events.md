@@ -33,6 +33,8 @@ To change one, select **Edit** on its row, then **Save Event**.
 
 Public events appear on the [public calendar](/calendar). Nobody is emailed.
 
+To keep a facility free for an event, write the facility's name as the **Location**, such as "Town Hall" or "Town Hall (12 Oak Street)". Residents cannot then rent it for those hours. If it is already rented then, the event is saved and a message names the reservation.
+
 ## How to undo it
 
 Edit the event and clear **Public Event**, or select **Delete** in the row's ⋯ menu to remove it for good.

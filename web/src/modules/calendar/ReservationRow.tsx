@@ -66,6 +66,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         {r.event_title && <div className="muted small-text">{r.event_title}</div>}
         {r.notes && <div className="muted small-text">Note: {r.notes}</div>}
         {r.staff_notes && <div className="small-text text-link">Staff: {r.staff_notes}</div>}
+        {r.city_conflict && <div className="small-text strong text-error">{r.city_conflict}</div>}
       </td>
       <td>
         <div>{formatDateOnly(r.event_date)}</div>

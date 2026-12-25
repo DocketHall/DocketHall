@@ -30,6 +30,8 @@ Have the city's rental fees, deposit, capacity and rules.
 
 ## What happens next
 
+Nobody can rent a facility while the city uses it. A calendar event is at a facility when its **Location** is the facility's name, on its own or as one part before or after a comma or brackets, such as "Town Hall (12 Oak Street)". Council and board meetings count too, at the **Meeting Location** in the agenda preferences. An event with no start time takes the whole day. With a start but no end time, it takes three hours.
+
 - Active facilities can be requested on the [public reservation page](/reserve).
 - Without an hourly fee, a facility rents only by the full day.
 - New fees apply to new requests.

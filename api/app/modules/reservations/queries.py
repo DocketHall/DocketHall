@@ -239,3 +239,17 @@ def confirm_request(conn: Conn, reservation_id: int) -> Row | None:
         {"status": "pending", "contact_verified": True, "confirm_token_hash": "", "confirm_expires_at": None, "updated_at": NOW},
         {"id": reservation_id}, RESERVATION_COLS,
     )
+
+
+def facility_name(conn: Conn, facility_id: int) -> str:
+    row = conn.execute("SELECT name FROM reservable_facilities WHERE id = %s", (facility_id,)).fetchone()
+    return row["name"] if row else ""
+
+
+def approved_rentals_on(conn: Conn, day: date) -> list[Row]:
+    return conn.execute(
+        "SELECT r.reservation_number, r.rental_mode, r.start_time, r.end_time, f.name AS facility_name "
+        "FROM facility_reservations r JOIN reservable_facilities f ON f.id = r.facility_id "
+        "WHERE r.event_date = %s AND r.status = 'approved' ORDER BY r.id",
+        (day,),
+    ).fetchall()

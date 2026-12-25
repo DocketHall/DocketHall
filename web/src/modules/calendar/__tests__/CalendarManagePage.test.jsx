@@ -53,6 +53,23 @@ describe('events and lists', () => {
     });
   });
 
+  it('says when a saved event takes a place that is rented', async () => {
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => (opts?.method
+      ? { rental_warning: 'Hall is rented then (RES-7)' } : answer(path, opts)));
+    show('events');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit event Event 1' }));
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Hall' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Event' }));
+    expect(await screen.findByText(/Saved, but Hall is rented then \(RES-7\)/)).toBeInTheDocument();
+  });
+
+  it('marks a reservation that a meeting collides with', async () => {
+    reservations = [reservation(1, { city_conflict: 'Overlaps “Parks Committee” from 18:00 to 20:00' })];
+    show('reservations');
+    expect(await screen.findByText('Overlaps “Parks Committee” from 18:00 to 20:00')).toBeInTheDocument();
+  });
+
   it('uses time pickers and keeps an older text time that was not changed', async () => {
     show('events');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit event Event 1' }));

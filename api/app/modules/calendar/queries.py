@@ -92,3 +92,10 @@ def delete_event(conn: Conn, event_id: int) -> str | None:
     """Delete an event and return its title, or None if there is no such event."""
     row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING title", (event_id,)).fetchone()
     return row[0] if row else None
+
+
+def events_on(conn: Conn, day: date) -> list[Row]:
+    """Every event that day, staff-only ones too."""
+    return conn.execute(
+        "SELECT title, location, start_time, end_time FROM calendar_events WHERE event_date = %s ORDER BY start_time, id", (day,)
+    ).fetchall()

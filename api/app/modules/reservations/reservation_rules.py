@@ -23,6 +23,7 @@ from fastapi import HTTPException
 from ...money import format_dollars, parse_plain_cents
 from ...rows import Conn
 from . import queries
+from .city_use import gathering_during, when_text
 
 MAX_PENDING_PER_FACILITY = 25
 MAX_PENDING_PER_REQUESTER = 3
@@ -67,8 +68,9 @@ def find_reservation_conflict(
     include_pending: bool = False,
     include_number: bool = True,
 ) -> tuple[str, str] | None:
-    """Return (reservation_number, detail_suffix) if an existing reservation conflicts, else None.
+    """Return (reservation_number, detail_suffix) if the time is taken, else None. The number is "" for a city meeting.
 
+    A meeting or event of the city takes its facility; only staff (``include_number``) are told which one.
     A pending request blocks the slot only when we know who sent it (``contact_verified``).
     """
     statuses = ["approved", "pending"] if include_pending else ["approved"]
@@ -85,7 +87,18 @@ def find_reservation_conflict(
         ex_e = parse_hhmm_minutes(ex_end, "Existing end") if ex_end else 24 * 60
         if start_min < ex_e and end_min > ex_s:
             return ex_num, f"is already reserved{num_part} from {ex_start} to {ex_end} on {ev_date}"
-    return None
+    return _city_conflict(conn, facility_id, ev_date, req_mode, start_time, end_time, named=include_number)
+
+
+def _city_conflict(
+    conn: Conn, facility_id: int, ev_date: date, rental_mode: str, start_time: str, end_time: str, *, named: bool
+) -> tuple[str, str] | None:
+    name = queries.facility_name(conn, facility_id)
+    gathering = gathering_during(conn, name, ev_date, rental_mode, start_time, end_time)
+    if not gathering:
+        return None
+    what = f"“{gathering.title}”" if named else "a city meeting or event"
+    return "", f"is in use for {what}{when_text(gathering)} on {ev_date}"
 
 
 def require_slot_available(

@@ -40,7 +40,8 @@ Choose **Approve** again to restore a declined or cancelled request, if the time
 
 ## If something goes wrong
 
-- "Cannot approve": another booking takes that time. Decline this one or contact the requester.
+- "Cannot approve": another booking, or a city meeting or event, takes that time. Decline this one or contact the requester.
+- A red **Overlaps** line on a row: a meeting or event was scheduled over that request or booking. Contact the requester, or move the event.
 - "Cannot delete a paid reservation": cancel it instead.
 
 ## Related

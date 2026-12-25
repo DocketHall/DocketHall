@@ -21,7 +21,9 @@ from fastapi import HTTPException
 from ...audit import record_audit
 from ...dates import parse_date
 from ...db import pool
-from ...rows import Row
+from ...offers import FacilityRentals
+from ...registry import find_offer
+from ...rows import Conn, Row
 from . import queries
 from .models import CalendarEventIn, CalendarEventPatch
 
@@ -55,6 +57,13 @@ def list_events(limit: int, offset: int) -> list[dict]:
         return [_event_dict(r) for r in queries.all_events(conn, limit, offset)]
 
 
+def rental_warning(conn: Conn, r: Row) -> str:
+    """What to tell staff when the event takes a place that is rented then. "" when nothing is."""
+    rentals = find_offer(FacilityRentals)
+    found = rentals.overlapping(conn, r["location"], r["event_date"], r["start_time"], r["end_time"]) if rentals else []
+    return "; ".join(found)
+
+
 def create_event(body: CalendarEventIn, username: str) -> dict:
     values = {name: text.strip() for name, text in body.model_dump(include=_TEXTS).items()}
     if not values["title"]:
@@ -68,7 +77,8 @@ def create_event(body: CalendarEventIn, username: str) -> dict:
     with pool.connection() as conn:
         row = queries.insert_event(conn, values)
         record_audit(username, "calendar.event_created", "calendar_events", row["id"], f"Created event '{row['title']}'", conn=conn)
-    return _event_dict(row)
+        warning = rental_warning(conn, row)
+    return {**_event_dict(row), "rental_warning": warning}
 
 
 def _read_changes(body: CalendarEventPatch) -> dict:
@@ -93,7 +103,8 @@ def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict
         if not row:
             raise HTTPException(status_code=404, detail="Event not found")
         record_audit(username, "calendar.event_updated", "calendar_events", event_id, f"Updated event '{row['title']}'", conn=conn)
-    return _event_dict(row)
+        warning = rental_warning(conn, row)
+    return {**_event_dict(row), "rental_warning": warning}
 
 
 def delete_event(event_id: int, username: str) -> None:

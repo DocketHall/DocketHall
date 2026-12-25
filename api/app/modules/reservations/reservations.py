@@ -16,15 +16,19 @@
 """Facility reservations once they are made: looking one up, and what staff do with them."""
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import HTTPException, Request
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
+from ...civic_time import city_today
 from ...db import pool
 from ...money import require_fee
 from ...rows import Conn, Cursor, Row, require_row
 from ...writes import NOW
 from . import queries
+from .city_use import gathering_during, when_text
 from .models import ReservationPatch
 from .reservation_mail import tell_new_status
 from .reservation_rules import find_reservation_conflict
@@ -82,7 +86,18 @@ def look_up(typed: str) -> dict:
 
 def list_reservations(status: str, limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
-        return [reservation_dict(r) for r in queries.list_reservations(conn, "" if status == "all" else status, limit, offset)]
+        rows = queries.list_reservations(conn, "" if status == "all" else status, limit, offset)
+        today = city_today(conn)
+        return [{**reservation_dict(r), "city_conflict": _city_overlap(conn, r, today)} for r in rows]
+
+
+def _city_overlap(conn: Conn, row: Row, today: date) -> str:
+    """For staff: the meeting or event that a request or booking still to come collides with, as when it was added later."""
+    if row["status"] not in ("pending", "approved") or row["event_date"] < today:
+        return ""
+    name = queries.facility_name(conn, row["facility_id"])
+    gathering = gathering_during(conn, name, row["event_date"], row["rental_mode"], row["start_time"], row["end_time"])
+    return f"Overlaps “{gathering.title}”{when_text(gathering)}" if gathering else ""
 
 
 def _lock(conn: Conn, reservation_id: int, *, with_facility: bool) -> Row:
