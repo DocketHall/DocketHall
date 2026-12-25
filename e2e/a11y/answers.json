@@ -4594,6 +4594,11 @@
   "evidence": "Shown at the bottom of the Public Portal, Permits Portal, and City Code pages.",
   "pass": true
  },
+ "682f1937ed8bd409": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Pay / Contest Citation\", heading \"Pay / Contest Citation\", followed by: Look up a parking or municipal code citation by Citation # or Account #, together wi",
+  "pass": true
+ },
  "68399d77b6487a51": {
   "criterion": "1.3.1",
   "evidence": "On \"PDF Accessibility\": \"0\" (weight 700, 17.6px), followed by: Needs Attention 0",
@@ -10170,6 +10175,11 @@
  "e7d246d163fb9fe0": {
   "criterion": "2.4.6",
   "evidence": "On \"Manage Agendas\", search field labeled \"Filter navigation menu\"",
+  "pass": true
+ },
+ "e7d655feceb2e0c1": {
+  "criterion": "2.4.6",
+  "evidence": "On \"Pay / Contest Citation\", text field labeled \"Second detail from your citation\", explained by \"With a Citation #: your street number or last name (for a busi",
   "pass": true
  },
  "e7f559250a8f9528": {
