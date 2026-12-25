@@ -26,6 +26,7 @@ from ...mail import send_direct_email
 from .contractors import check_contractor_compliance
 from .loading import get_permit_or_404
 from .notices import applicant_notice_allowed, resolve_applicant_email
+from .revocation import follow_permit_status
 from .schema import PERMIT_STATUSES
 from .workflow import maybe_trigger_as_built_pending
 from ... import webhooks
@@ -221,6 +222,7 @@ def apply_permit_status_change(
     if new_status == "issued":
         maybe_trigger_as_built_pending(conn, permit_id)
     if changed:
+        follow_permit_status(conn, permit_id, new_status, actor=user["username"])
         record_audit(
             user["username"],
             "permit.status_changed",
