@@ -379,6 +379,14 @@ def test_the_public_needs_the_second_detail_to_pay_a_license_bill(admin_client, 
         json={"item_type": "bill", "item_id": bill_id, "reference_number": ref, "verify": "LIC-1"},
     )
     assert res.status_code == 200, res.text
+    # With no bill service on the home page there is no Pay Bills page, so nothing is paid from it.
+    with pool.connection() as conn:
+        conn.execute("UPDATE site_settings SET home_hidden_cards = to_jsonb(ARRAY['utilities', 'citations']) WHERE id = 1")
+    res = anon_client.post(
+        "/api/payments/checkout",
+        json={"item_type": "bill", "item_id": bill_id, "reference_number": ref, "verify": "LIC-1"},
+    )
+    assert res.status_code == 404
 
 
 def test_stripe_checkout_rejects_spoofed_host_when_app_base_url_unset(anon_client, monkeypatch):
