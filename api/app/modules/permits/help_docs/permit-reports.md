@@ -29,7 +29,7 @@ Reports use what is recorded on permits, so enter payments, issue dates and insp
 
 ## What happens next
 
-Downloads stay on your computer and may contain names and addresses, so store them with care. The screen shows only the first 25 rows of long reports. A CSV file has them all. A PDF lists the first 2,000 permits and says so when there are more. The digest goes to the people chosen for permit update notices, and is also sent once a day by itself when there is something to report.
+Downloads stay on your computer and may contain names and addresses, so store them with care. The screen shows only the first 25 rows of long reports. A CSV file has them all, up to 10,000. A PDF lists the first 2,000 permits, or fewer when their descriptions are very long, and says so when there are more. A report reads at most 10,000 permits, and its PDF says so when it reaches that limit. The digest goes to the people chosen for permit update notices, and is also sent once a day by itself when there is something to report.
 
 ## How to undo it
 

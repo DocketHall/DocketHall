@@ -26,6 +26,19 @@ import LateFeeAgingCard from './LateFeeAgingCard.jsx';
 import TaxRollRule from './TaxRollRule.jsx';
 import type { TaxRoll, Thrown, UtilitySettings } from './types.js';
 
+// The most accounts the server puts in one tax roll PDF.
+const ACCOUNTS_PER_PDF = 3000;
+
+/** The PDFs that together hold the whole roll, each named by the accounts in it. */
+function rollPdfs(year: string, which: 'pending' | 'certified', count: number) {
+  const url = `/api/utilities/tax-certification.pdf?year=${encodeURIComponent(year)}&roll=${which}`;
+  if (!(count > ACCOUNTS_PER_PDF)) return [{ href: url, range: '' }];
+  return Array.from({ length: Math.ceil(count / ACCOUNTS_PER_PDF) }, (_, at) => ({
+    href: `${url}&part=${at + 1}`,
+    range: `, accounts ${at * ACCOUNTS_PER_PDF + 1} to ${Math.min(count, (at + 1) * ACCOUNTS_PER_PDF)}`,
+  }));
+}
+
 export default function UtilityDelinquencyTab({ settings }: { settings: UtilitySettings | null }) {
   const lateFeesOn = useFeature('utilities', 'late_fees');
   const showToast = useToast();
@@ -123,9 +136,11 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
             <a className="btn sm" href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=pending`} download>
               Export CSV
             </a>
-            <a className="btn sm" href={`/api/utilities/tax-certification.pdf?year=${encodeURIComponent(year)}&roll=pending`} target="_blank" rel="noreferrer">
-              Generate Tax Roll PDF
-            <span className="sr-only"> (opens in new tab)</span></a>
+            {rollPdfs(year, 'pending', roll.count ?? 0).map(({ href, range }) => (
+              <a key={href} className="btn sm" href={href} target="_blank" rel="noreferrer">
+                Generate Tax Roll PDF{range}<span className="sr-only"> (opens in new tab)</span>
+              </a>
+            ))}
             <BusyButton type="button" className="btn sm primary" busy={certifying || roll.count === 0} onClick={handleCertify}>
               {certifying ? 'Certifying…' : `Certify ${roll.count} Account(s)`}
             </BusyButton>
@@ -136,10 +151,14 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
           <p className="flush gap-below">
             {roll.certified_count} account(s) totaling {formatMoney(Number(roll.certified_total || 0))} already certified for {year}:{' '}
             <a href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`} download>Certified roll CSV</a>
-            {' · '}
-            <a href={`/api/utilities/tax-certification.pdf?year=${encodeURIComponent(year)}&roll=certified`} target="_blank" rel="noreferrer">
-              Certified roll PDF<span className="sr-only"> (opens in new tab)</span>
-            </a>
+            {rollPdfs(year, 'certified', roll.certified_count ?? 0).map(({ href, range }) => (
+              <React.Fragment key={href}>
+                {' · '}
+                <a href={href} target="_blank" rel="noreferrer">
+                  Certified roll PDF{range}<span className="sr-only"> (opens in new tab)</span>
+                </a>
+              </React.Fragment>
+            ))}
           </p>
         )}
 

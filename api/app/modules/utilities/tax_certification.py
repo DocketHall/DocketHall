@@ -16,9 +16,9 @@
 """Certifying unpaid balances to the county tax roll."""
 
 import io
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from psycopg import sql
 
@@ -35,6 +35,9 @@ from ...pdf.file_names import named_for_title
 
 
 router = APIRouter()
+
+# A row takes about 150 KB of memory to typeset, so a longer roll is printed in parts that each fit.
+_ACCOUNTS_PER_PDF = 3000
 
 def _load_certified_roll(conn: Conn, year: int) -> list[dict]:
     """Accounts already certified for `year`, with the amounts sent to the county."""
@@ -184,8 +187,8 @@ def export_tax_certification_pdf(
     year: int | None = Query(default=None, ge=2000, le=2100),
     roll: Literal["auto", "pending", "certified"] = "auto",
     _: dict = Depends(require_utilities_staff),
+    part: Annotated[int, Query(ge=1)] = 1,
 ):
-
     with pool.connection() as conn:
         yr = year or city_today(conn).year
         settings, items, is_certified = _load_tax_roll_for_export(conn, yr, roll)
@@ -193,6 +196,19 @@ def export_tax_certification_pdf(
     util_name = str(settings.get("utility_name") or "City Municipal Utility")
     county = str(settings.get("tax_cert_county_name") or "County Auditor / Treasurer")
     total_sum = sum(it["total_certified"] for it in items)
+    parts = max(1, -(-len(items) // _ACCOUNTS_PER_PDF))
+    if part > parts:
+        raise HTTPException(status_code=404, detail="The roll has no such part")
+    start = (part - 1) * _ACCOUNTS_PER_PDF
+    listed = items[start:start + _ACCOUNTS_PER_PDF]
+    title = f"Delinquent Utility Assessment Roll ({yr})"
+    part_note = ""
+    if parts > 1:
+        title += f", part {part} of {parts}"
+        part_note = (
+            f"<p><strong>Part {part} of {parts}: accounts {start + 1:,} to {start + len(listed):,} of {len(items):,}, "
+            f"totaling ${sum(it['total_certified'] for it in listed):,.2f}. The other parts are separate files.</strong></p>"
+        )
     rows = [
         [
             it["parcel_id"] or "Not recorded",
@@ -203,13 +219,14 @@ def export_tax_certification_pdf(
             f"${it['admin_fee']:,.2f}",
             f"${it['total_certified']:,.2f}",
         ]
-        for it in items
+        for it in listed
     ]
     headers = ["Parcel ID", "Service Address", "Account #", "Customer / Owner", "Balance", "Admin Fee", "Total"]
     body = (
         f'<p style="font-size:13pt;font-weight:bold;margin:0 0 2pt;">{esc(util_name)}</p>'
         f"<h1>Year-End Delinquent Utility Assessment Roll — {'Certified to Property Taxes' if is_certified else 'Pending Certification'} ({yr})</h1>"
         f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
+        f"{part_note}"
     )
     if rows:
         body += (
@@ -220,7 +237,7 @@ def export_tax_certification_pdf(
         )
     else:
         body += "<p>No delinquent accounts meet the certification threshold, so there is nothing to certify.</p>"
-    pdf_bytes = render_pdf_ua(f"Delinquent Utility Assessment Roll ({yr})", body, margin="0.5in")
+    pdf_bytes = render_pdf_ua(title, body, margin="0.5in")
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

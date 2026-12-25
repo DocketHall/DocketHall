@@ -46,6 +46,7 @@ _MAX_TABLE_ROWS = 1000
 _MAX_CELL_CHARS = 1000
 _MAX_TABLE_COLS = 60
 _MAX_TABLE_CELLS = 10_000  # per table, and per Word or PowerPoint file
+_MAX_WORKBOOK_CELLS = 20_000  # in all its sheets: a cell takes about 20 KB of memory to typeset
 _MAX_SCANNED_ROWS = 5000  # blank rows count too
 _MAX_TEXT_CHARS = 300_000
 _MAX_TEXT_LINES = 10_000
@@ -105,7 +106,7 @@ def _row_cells(row: Iterable) -> list[str]:
     return [c if len(c) <= _MAX_CELL_CHARS else c[:_MAX_CELL_CHARS] + _CUT for c in cells]
 
 
-def _collect_table_rows(rows: Iterable[Iterable]) -> tuple[list[list[str]], bool]:
+def _collect_table_rows(rows: Iterable[Iterable], most_cells: int | None = None) -> tuple[list[list[str]], bool]:
     """Rows with content, reading a limited number of them. The flag tells whether reading stopped early."""
     kept: list[list[str]] = []
     width = 0
@@ -117,7 +118,7 @@ def _collect_table_rows(rows: Iterable[Iterable]) -> tuple[list[list[str]], bool
             if len(kept) >= _MAX_TABLE_ROWS:
                 return kept, True
             width = max(width, max(i + 1 for i, c in enumerate(cells) if c.strip()))
-            if (len(kept) + 1) * width > _MAX_TABLE_CELLS:
+            if (len(kept) + 1) * width > min(_MAX_TABLE_CELLS, most_cells or _MAX_TABLE_CELLS):
                 return kept, True
             kept.append(cells)
     return kept, False
@@ -240,6 +241,17 @@ def _image_bytes_to_png_b64(raw: bytes, max_dim: tuple[int, int] = _MAX_IMAGE_DI
         return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def _picture_uri(raw: bytes) -> str:
+    """A photo stays a JPEG: as a PNG it is several times larger, and a packet would hold far fewer."""
+    with PILImage.open(io.BytesIO(raw)) as im:
+        if im.format in ("JPEG", "MPO"):
+            im.thumbnail(_MAX_IMAGE_DIM)
+            buf = io.BytesIO()
+            im.convert("RGB").save(buf, format="JPEG", quality=85)
+            return f"data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode('ascii')}"
+    return f"data:image/png;base64,{_image_bytes_to_png_b64(raw)}"
+
+
 def _logo_html(logo_bytes: bytes | None, city: str = "") -> str:
     if not logo_bytes:
         return ""
@@ -269,7 +281,7 @@ def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> s
         meta_parts.append(f"<strong>Finalized:</strong> {escape_html(agenda.get('finalized_date') or agenda['finalized_at'][:10])}")
     parts.append(f'<p class="meta">{divider().join(meta_parts) if meta_parts else "Agenda Packet"}</p>')
     if prefs.get("other_notes"):
-        parts.append(f'<p class="notes">{esc_multiline(prefs["other_notes"])}</p>')
+        parts.append(typed_html(prefs["other_notes"], cls="notes"))
     return "\n".join(p for p in parts if p)
 
 
@@ -401,7 +413,15 @@ def render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
         try:
             sheet_names = [ws.title for ws in wb.worksheets if ws.sheet_state == "visible"]
             sheets_truncated = len(sheet_names) > _MAX_SPREADSHEET_SHEETS
-            for sheet_name in sheet_names[:_MAX_SPREADSHEET_SHEETS]:
+            cells_left = _MAX_WORKBOOK_CELLS
+            for at, sheet_name in enumerate(sheet_names[:_MAX_SPREADSHEET_SHEETS]):
+                if cells_left < _MAX_TABLE_COLS:  # not room for one row of the widest sheet
+                    left_out = ", ".join(sheet_names[at:_MAX_SPREADSHEET_SHEETS])
+                    parts.append(
+                        f"<p><strong>Not shown here, because the workbook is too large: {escape_html(left_out)}. "
+                        "Ask the City Clerk for the original file.</strong></p>"
+                    )
+                    break
                 parts.append(f"<{tag}>{escape_html(sheet_name)}</{tag}>")
                 ws = wb[sheet_name]
                 # Without these limits openpyxl fills in every missing row and column of a sparse sheet
@@ -410,7 +430,8 @@ def render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
                 rows, rows_truncated = _collect_table_rows(_visible_cells(
                     ws.iter_rows(max_row=_MAX_SCANNED_ROWS + 1, max_col=_MAX_TABLE_COLS, values_only=True),
                     hidden_rows, hidden_columns,
-                ))
+                ), cells_left)
+                cells_left -= len(rows) * max((i + 1 for r in rows for i, c in enumerate(r) if c.strip()), default=0)
                 wider = (ws.max_column or 0) > _MAX_TABLE_COLS
                 parts.append(_render_table_html(rows, "(Empty sheet)", truncated=rows_truncated, wider=wider))
             if sheets_truncated:
@@ -485,10 +506,10 @@ def render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
 
 def image_attachment_html(doc: dict, data: bytes, style: str = "max-width:100%;max-height:8in;") -> str:
     """The attached picture with the staff-written description as its alt text."""
-    b64 = _image_bytes_to_png_b64(data)
+    source = _picture_uri(data)
     description = (doc.get("alt_text") or "").strip()
     alt = description or f"{doc.get('title') or doc.get('filename') or 'Attached image'} (no description provided)"
-    out = f'<p><img src="data:image/png;base64,{b64}" alt="{escape_html(alt)}" style="{style}" /></p>'
+    out = f'<p><img src="{source}" alt="{escape_html(alt)}" style="{style}" /></p>'
     if len(description) > _LONG_DESCRIPTION_CHARS:  # maps and flyers: sighted readers benefit too
         out += typed_html(description, label="Description")
     return out

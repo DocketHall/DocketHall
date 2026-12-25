@@ -745,7 +745,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                     parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc(ans)}</p>")
                     if exp:
                         parts.append(typed_html(exp))
-                elif ftype == "impervious_table" and isinstance(val, dict):
+                elif ftype == "impervious_table" and isinstance(val, dict) and (fdef.get("rows") or val):
                     row_names = fdef.get("rows") or list(val.keys())
                     t_rows = []
                     for rname in row_names:
@@ -759,7 +759,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                         ])
                     parts.append(f"<h3>{esc(lbl)}</h3>" + data_table_html(["Surface", "Existing (sq ft)", "Proposed (sq ft)", "Change (sq ft)"], t_rows))
                 else:
-                    parts.append(typed_html(answer_text(val), label=lbl))
+                    parts.append(typed_html(answer_text(None if val == {} else val), label=lbl))
     if permit.get("linked_permits"):
         li = "".join(
             f"<li>[{'Prerequisite' if lp['direction'] == 'prerequisite' else ('Enables' if lp['direction'] == 'enables' else 'Related')}] "
