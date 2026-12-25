@@ -45,6 +45,22 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome says \"Attendance & Roll Call\" as plain text, says \"MEETING MINUTES (APPROVED)\" and the council name are headings, and gives Official Clerk Attestation level 3 instead of 2; Preview and Safari read the headings right.",
+    "1.3.2": "Chrome runs separate lines together and says the page footer before the QR code.",
+    "4.1.2": "Chrome makes the plain web address a link; the file has no links."
    }
   },
   "6dce7a4c697ebd37": {
@@ -92,6 +108,80 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   }
+  },
+  "bf4e8e472cb0775b": {
+   "sample": "agenda_packet.pdf",
+   "judge": {
+    "1.1.1": {
+     "pass": true
+    },
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "1.3.3": {
+     "pass": true
+    },
+    "1.4.1": {
+     "pass": true
+    },
+    "1.4.4": {
+     "pass": true
+    },
+    "1.4.5": {
+     "pass": true
+    },
+    "1.4.11": {
+     "pass": true
+    },
+    "2.4.2": {
+     "pass": true
+    },
+    "2.4.4": {
+     "pass": true
+    },
+    "2.4.6": {
+     "pass": true
+    },
+    "2.5.8": {
+     "pass": true
+    },
+    "3.1.1": {
+     "pass": true
+    },
+    "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Preview says \"level 1\" for every contents link, though 1.1 to 1.7 are nested one level down in the tags.",
+    "1.3.2": "Chrome says the page 4 bullet after the list text and says page footers before the pictures on pages 4, 5 and 9; in Safari the second list on page 4 is said only as \"content list\" because the recording did not go into it.",
+    "4.1.2": "Chrome also makes a link of the plain-text web address on page 3, and says both links there are headings."
    }
   },
   "606ac7a56d30482c": {
@@ -139,51 +229,15 @@
     "3.1.2": {
      "pass": true
     }
-   }
-  },
-  "bf4e8e472cb0775b": {
-   "sample": "agenda_packet_without_cover_sheets.pdf",
-   "judge": {
-    "1.1.1": {
-     "pass": true
-    },
+   },
+   "voiceover": {
     "1.3.1": {
      "pass": true
     },
     "1.3.2": {
      "pass": true
     },
-    "1.3.3": {
-     "pass": true
-    },
-    "1.4.1": {
-     "pass": true
-    },
-    "1.4.4": {
-     "pass": true
-    },
-    "1.4.5": {
-     "pass": true
-    },
-    "1.4.11": {
-     "pass": true
-    },
-    "2.4.2": {
-     "pass": true
-    },
-    "2.4.4": {
-     "pass": true
-    },
-    "2.4.6": {
-     "pass": true
-    },
-    "2.5.8": {
-     "pass": true
-    },
-    "3.1.1": {
-     "pass": true
-    },
-    "3.1.2": {
+    "4.1.2": {
      "pass": true
     }
    }
@@ -233,6 +287,21 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome says \"Exampleville — City Council\" and \"Lake Street variance.\" are headings, and says the list of attachments as one run of text, not a list.",
+    "1.3.2": "Chrome says the seven bullets together after the list text, apart from their items."
    }
   },
   "82609f7ee5947dc5": {
@@ -280,6 +349,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "c345af200245cadc": {
@@ -325,6 +405,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -376,6 +467,20 @@
     }
    }
   },
+  "319c7a17eea979f3": {
+   "sample": "attachment_docx_not_shown.pdf",
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   }
+  },
   "bca001e241b9390c": {
    "sample": "attachment_jpg.pdf",
    "judge": {
@@ -419,6 +524,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -468,6 +584,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "90d59d40ccb6aa1a": {
@@ -513,6 +640,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -562,6 +700,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "477834fe95f5ba3e": {
@@ -607,6 +756,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -656,6 +816,20 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Preview's next-table key stops at the first table, though the read-through reaches the second and says its headers."
    }
   },
   "be44321efe898b4c": {
@@ -703,6 +877,21 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome does not say the column or row header with a table cell, says the letterhead \"City of Oakridge\" is a heading, and gives wrong heading levels (the level 1 title as level 2, the level 2 heading as level 3).",
+    "4.1.2": "Chrome makes a link of the plain-text email address; the file has no links."
    }
   },
   "e25f5862ee7aa7f4": {
@@ -748,6 +937,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -797,6 +997,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "00e7735026f76596": {
@@ -844,6 +1055,22 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome gives wrong heading levels and says the headings Sec. 101.1.1 and Sec. 102 as plain text, and does not say the column header with a cell. Chrome does not say the outer list or the innermost list is a list. Preview and Safari say \"level 1\" for every table of contents entry, though the tags nest them.",
+    "1.3.2": "Safari's read-through goes from \"a. First case.\" to the table without saying \"b. Second case.\", \"(1) Detail.\" and its continuation; Preview and Chrome say them in order.",
+    "4.1.2": "Chrome makes a link of the plain-text web address on page 2, which is not a link in the file."
    }
   },
   "bfaec5289ca44196": {
@@ -891,6 +1118,21 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome finds no headings and no lists and says all the text as one run; Preview and Safari say them right.",
+    "1.3.2": "Chrome's first read-through could not get into the page; its second try said the text in order as one run."
    }
   },
   "85ebc4529419a323": {
@@ -938,6 +1180,22 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome does not say the column or row header with a table cell, says the letterhead name and address are headings, and says \"Official Verification\" is level 3, not 2.",
+    "1.3.2": "Chrome says the page footer before the QR code.",
+    "4.1.2": "Chrome makes a link of the plain-text verification address; the file has no links."
    }
   },
   "bf01f8c399a8225f": {
@@ -983,6 +1241,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -1032,6 +1301,20 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Preview's next-table key stops at the first table, though the read-through reaches the second and says its headers."
    }
   },
   "abee3defa731560a": {
@@ -1077,6 +1360,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -1126,6 +1420,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "4fd7ca7b7f336cbe": {
@@ -1171,6 +1476,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -1220,6 +1536,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "8fb82ccdf5361285": {
@@ -1267,6 +1594,20 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome does not say the column or row header with a table cell, and says the letterhead name and address are headings."
    }
   },
   "aeeaad37745a498b": {
@@ -1314,6 +1655,22 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome says the city name and address are headings, gives Official Verification level 3 instead of 2, does not join row names to values in moves down a column, and does not announce lists; Preview and Safari read these right.",
+    "1.3.2": "Chrome says each bullet after its text, and the page footer before the QR code.",
+    "4.1.2": "Chrome makes the plain web address a link; the file has no links."
    }
   },
   "018b64d1b05bde13": {
@@ -1359,6 +1716,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -1408,6 +1776,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "afe3060dd2c5a3aa": {
@@ -1453,6 +1832,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -1502,6 +1892,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "417a034ac6172383": {
@@ -1549,6 +1950,21 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome says \"CITY OF OAKRIDGE\", the meeting date and the signature labels are headings, and splits the level 1 heading into a level 2 and a level 3.",
+    "1.3.2": "Chrome runs the two signature labels together as \"Mayor Attest: City Clerk\"."
    }
   },
   "258e3254733f1645": {
@@ -1594,6 +2010,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -1643,6 +2070,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "573e2ef6de55acb8": {
@@ -1690,6 +2128,21 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome guesses headings: it says \"Municipal Utility Billing\" and \"Customer:\" are headings, and gives Utility Statement level 3 and the remittance stub level 3 in place of levels 1 and 2. Chrome does not say the column header with a cell.",
+    "4.1.2": "Chrome makes a link of the plain-text email address, which is not a link in the file."
    }
   },
   "5d352f73e72c04b5": {
@@ -1737,6 +2190,20 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
+   },
+   "viewer_limits": {
+    "1.3.1": "Chrome does not say the column or row header with a table cell, says \"City Utilities\" is a heading, and gives wrong levels for \"Utility Statement\" (3, not 1) and the remittance stub heading (3, not 2)."
    }
   },
   "4c0492f133a1632d": {
@@ -1782,6 +2249,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -1831,6 +2309,17 @@
     "3.1.2": {
      "pass": true
     }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
+     "pass": true
+    }
    }
   },
   "f2247f34a124d033": {
@@ -1876,6 +2365,17 @@
      "pass": true
     },
     "3.1.2": {
+     "pass": true
+    }
+   },
+   "voiceover": {
+    "1.3.1": {
+     "pass": true
+    },
+    "1.3.2": {
+     "pass": true
+    },
+    "4.1.2": {
      "pass": true
     }
    }
@@ -2261,6 +2761,94 @@
      "faulty": 1,
      "missed": [],
      "good": 1,
+     "good_refused": [],
+     "counts": true
+    }
+   ]
+  },
+  "voiceover": {
+   "judge": "Claude Opus 5.6",
+   "date": "2026-12-25",
+   "heard": "VoiceOver on macOS 26.6.2 (Preview for every sample, and Safari and Chrome for the public ones)",
+   "exam": [
+    {
+     "batch": "batch1",
+     "criterion": "1.3.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch1",
+     "criterion": "1.3.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch1",
+     "criterion": "4.1.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch2",
+     "criterion": "1.3.1",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch2",
+     "criterion": "1.3.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch2",
+     "criterion": "4.1.2",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch3",
+     "criterion": "1.3.1",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch3",
+     "criterion": "1.3.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "batch3",
+     "criterion": "4.1.2",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
      "good_refused": [],
      "counts": true
     }
