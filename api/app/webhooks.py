@@ -33,7 +33,7 @@ from .env import is_managed_hosting, settings as env_settings
 from .auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from .db import pool
 from . import external_search, outbox
-from .integrations.saved_secrets import mask_key
+from .key_masks import mask_key
 from .webhook_delivery import send_delivery, row_to_delivery
 from .tenancy import get_current_tenant_slug
 from .registry import module_of_event, modules_shown

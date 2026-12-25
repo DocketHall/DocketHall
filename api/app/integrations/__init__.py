@@ -18,7 +18,7 @@ from fastapi import APIRouter
 
 from ..webhooks import router as _webhooks_router
 from . import google_cloud, notification_routing, print_mail, smtp_settings
-from .saved_secrets import mask_key
+from ..key_masks import mask_key
 from .schema import TABLES
 from .smtp_settings import apply_server_mail_settings, load_email_state
 
