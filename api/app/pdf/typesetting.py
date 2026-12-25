@@ -112,6 +112,19 @@ def _add_header_scopes(elements: dict[int, dict]) -> None:
         element["A"]["Scope"] = "/Column" if heads_columns else "/Row"
 
 
+def _index_element_ids(pdf, elements: dict[int, dict]) -> None:
+    """A data cell names its header cells by their IDs, and PDF then requires a list of the IDs. WeasyPrint writes none."""
+    named = sorted((element["ID"].string, number) for number, element in elements.items() if "ID" in element)
+    if named:
+        # Imported here: slow to load.
+        import pydyf
+
+        root = pdf.objects[int(pdf.catalog["StructTreeRoot"].split()[0])]
+        root["IDTree"] = pydyf.Dictionary(
+            {"Names": pydyf.Array([item for key, number in named for item in (pydyf.String(key), pdf.objects[number].reference)])}
+        )
+
+
 def _mark_page_margins_as_decoration(pdf, elements: dict[int, dict]) -> None:
     """Page numbers are marked as content but are in no part of the tag tree. Mark them as what they are."""
     # Pairs of a page number and the elements of its marked content, in order; then other pairs for links.
@@ -200,6 +213,7 @@ def _tag_contents_lists(pdf, elements: dict[int, dict]) -> None:
 def _finish_tags(_document, pdf) -> None:
     elements = _structure_objects(pdf)
     _add_header_scopes(elements)
+    _index_element_ids(pdf, elements)
     _tag_contents_lists(pdf, elements)
     _mark_page_margins_as_decoration(pdf, elements)
 
