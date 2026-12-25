@@ -24,6 +24,7 @@ import uuid
 from datetime import date, timedelta
 
 from app.db import pool
+from tests.support.accounts import choose_own_password
 from tests.support.rows import row
 
 
@@ -218,8 +219,7 @@ def test_contractor_auto_link_requires_verified_email(admin_client, anon_client)
     with pool.connection() as conn:
         conn.execute("UPDATE users SET email_verified = FALSE WHERE username = %s", (uname,))
 
-    login = anon_client.post("/api/login", json={"username": uname, "password": pw})
-    assert login.status_code == 200, login.text
+    choose_own_password(anon_client, uname, pw)
 
     mine = anon_client.get("/api/permits/contractors/mine")
     assert mine.status_code == 200

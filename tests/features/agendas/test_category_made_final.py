@@ -20,6 +20,7 @@ import uuid
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
+from tests.support.accounts import choose_own_password
 from tests.support.agendas import make_agenda, patch_agenda
 from tests.support.payments import ok
 
@@ -35,7 +36,7 @@ def test_agendas_already_in_a_category_that_becomes_final_keep_their_packet(admi
     made = ok(admin_client.post("/api/users", json={
         "username": name, "role": "non_admin_staff", "email": f"{name}@example.com", "permissions": ["agendas.manage"]}), 201)
     clerk = TestClient(admin_client.app, headers={"X-Requested-With": "test"})
-    ok(clerk.post("/api/login", json={"username": name, "password": made["generated_password"]}))
+    choose_own_password(clerk, name, made["generated_password"])
     out, writer = io.BytesIO(), PdfWriter()
     writer.add_blank_page(width=200, height=200)
     writer.write(out)

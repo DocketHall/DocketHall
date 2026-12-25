@@ -32,6 +32,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from app.backup import archive, export, offsite, restore, tables
 from app.db import pool
+from tests.support.accounts import choose_own_password
 from tests.support.rows import row as db_row
 
 
@@ -597,7 +598,7 @@ def test_backup_export_import_requires_admin_and_redacts_secrets(admin_client):
         from fastapi.testclient import TestClient
 
         clerk = TestClient(admin_client.app, headers={"X-Requested-With": "test"})
-        assert clerk.post("/api/login", json={"username": uname, "password": pw}).status_code == 200
+        choose_own_password(clerk, uname, pw)
 
         # Non-admin staff must be rejected (403) from backup export & import
         assert clerk.get("/api/backup/export").status_code == 403

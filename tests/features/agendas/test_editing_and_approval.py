@@ -27,6 +27,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.support.accounts import choose_own_password
 from tests.support.rows import row
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.paths import REPO
@@ -475,8 +476,7 @@ def test_agenda_adopt_and_archive_require_target_module_permissions(admin_client
     item_id = it.json()["items"][0]["id"]
 
     # Sign in as agenda-only staff
-    login = anon_client.post("/api/login", json={"username": uname, "password": pw})
-    assert login.status_code == 200, login.text
+    choose_own_password(anon_client, uname, pw)
 
     # Must be denied when adopting to City Code without codification.manage
     adopt_res = anon_client.post(

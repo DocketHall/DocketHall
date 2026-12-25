@@ -80,3 +80,28 @@ def test_someone_with_a_first_password_can_sign_out(add_city, first_passwords_mu
     client, _ = log_in("oakridge", add_city("oakridge")["initial_admin_password"])
     ok(client.post("/api/logout"))
     assert client.get("/api/me").status_code == 401
+
+
+def test_a_temporary_password_opens_nothing_until_it_is_changed(admin_client):
+    """Whatever the server allows for its own built-in password, one an administrator was shown is always replaced."""
+    made = ok(admin_client.post("/api/users", json={"username": "new.hire", "role": "admin_staff"}), 201)
+    for temporary in (made["generated_password"], None):
+        if temporary is None:  # and again after an administrator resets it
+            temporary = ok(admin_client.post(f"/api/users/{made['id']}/reset-password"))["generated_password"]
+        client = browser()
+        ok(client.post("/api/login", json={"username": "new.hire", "password": temporary}))
+        assert ok(client.get("/api/me"))["must_change_password"] is True
+        refused = client.get("/api/modules")
+        assert refused.status_code == 403 and "your own password" in refused.json()["detail"]
+        ok(client.post("/api/change-password", json={"current_password": temporary, "new_password": NEW}))
+        assert ok(client.get("/api/me"))["must_change_password"] is False
+        ok(client.get("/api/modules"))
+
+
+def test_the_built_in_password_may_stay_only_where_the_server_allows_it(admin_client, monkeypatch):
+    assert ok(admin_client.get("/api/me"))["must_change_password"] is False
+    monkeypatch.delenv("CIVICDESK_TEST_PG")
+    monkeypatch.delenv("ALLOW_DEFAULT_ADMIN_PASSWORD", raising=False)
+    assert ok(admin_client.get("/api/me"))["must_change_password"] is True
+    monkeypatch.setenv("ALLOW_DEFAULT_ADMIN_PASSWORD", "true")
+    assert ok(admin_client.get("/api/me"))["must_change_password"] is False

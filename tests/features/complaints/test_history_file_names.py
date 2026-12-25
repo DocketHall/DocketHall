@@ -19,6 +19,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.support.accounts import choose_own_password
 from tests.support.payments import ok
 
 NAME = "letter_from_robin.txt"
@@ -31,7 +32,7 @@ def staff(admin_client):
         made = ok(admin_client.post("/api/users", json={
             "username": name, "role": "non_admin_staff", "email": f"{name}@example.com", "permissions": list(permissions)}), 201)
         client = TestClient(admin_client.app, headers={"X-Requested-With": "test"})
-        ok(client.post("/api/login", json={"username": name, "password": made["generated_password"]}))
+        choose_own_password(client, name, made["generated_password"])
         return client
     return sign_in
 

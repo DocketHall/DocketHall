@@ -54,15 +54,20 @@ def remember_device(response: Response, account: str) -> None:
     )
 
 
-# All that someone who still has a first password can do.
+# All that someone who still has a password somebody else chose can do.
 _BEFORE_PASSWORD_CHANGE = {"/api/me", "/api/change-password", "/api/logout"}
 
 
-def _must_change_password(is_default_password: bool) -> bool:
-    """Whether to refuse everything else until a first password is replaced, unless this server allows the built-in one."""
-    return is_default_password and not (
-        env_settings.allow_default_admin_password or is_demo_mode() or env_settings.civicdesk_test_pg.strip() == "1"
+def _must_change_password(username: str, is_default_password: bool) -> bool:
+    """Whether to refuse everything else until a first or temporary password is replaced.
+
+    A server may let the built-in `admin` account keep its password. A temporary one that an administrator was shown for
+    somebody else is always replaced.
+    """
+    may_keep = username == "admin" and (
+        env_settings.allow_default_admin_password or env_settings.civicdesk_test_pg.strip() == "1"
     )
+    return is_default_password and not (may_keep or is_demo_mode())
 
 
 def current_user(request: Request) -> dict | None:
@@ -98,7 +103,7 @@ def current_user(request: Request) -> dict | None:
         ).fetchone()
     if not row:
         return None
-    must_change = _must_change_password(bool(row["is_default_password"]))
+    must_change = _must_change_password(row["username"], bool(row["is_default_password"]))
     if must_change and request.scope["path"] not in _BEFORE_PASSWORD_CHANGE:
         raise HTTPException(status_code=403, detail="Choose your own password before you continue.")
     explicit = list(row["permissions"]) if row["permissions"] else []

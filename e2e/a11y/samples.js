@@ -24,10 +24,15 @@ export async function makeSamples(page, browser, baseURL) {
   const post = (url, data) => api('post', url, data);
 
   const accounts = {};
+  // A password an administrator was shown opens nothing until the person replaces it.
   const signIn = async (username, password) => {
     const context = await browser.newContext({ baseURL });
     const res = await context.request.post('/api/login', { headers: API_CSRF_HEADERS, data: { username, password } });
     if (!res.ok()) throw new Error(`${username} could not sign in: ${res.status()}`);
+    const changed = await context.request.post('/api/change-password', {
+      headers: API_CSRF_HEADERS, data: { current_password: password, new_password: 'Sample-Own-Passw0rd-7' },
+    });
+    if (!changed.ok()) throw new Error(`${username} could not choose a password: ${changed.status()}`);
     const cookies = await context.cookies();
     await context.close();
     return cookies;
