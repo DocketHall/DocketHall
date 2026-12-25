@@ -16,16 +16,16 @@ from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject, NameObjec
 # file for each criterion. Chromium and Firefox run different scripts, so each gets its own keyboard trap. Firefox
 # never gives the focus to a link with no size.
 PROVEN_IN = {"planted-trap": ("chromium",), "planted-held": ("firefox",), "planted-unsized": ("chromium",)}
-# The criterion each planted file must fail
+# The criteria each planted file must fail
 PLANTED = {
-    "planted-untabbed": "2.1.1",   # a link in the tags that Tab never reaches
-    "planted-dead": "2.1.1",       # a link that Enter does not open
-    "planted-cropped": "2.1.1",    # part of each page that no key can scroll to
-    "planted-trap": "2.1.2",       # a second field that hands the focus back to the first
-    "planted-held": "2.1.2",       # a field that takes the focus back each time it loses it
-    "planted-order": "2.4.3",      # Tab goes back and forth on the page
-    "planted-unsized": "2.4.7",    # a link with no size, so its focus mark cannot be seen
-    "planted-offpage": "2.4.11",   # a focused link outside the page
+    "planted-untabbed": ("2.1.1",),   # a link in the tags that Tab never reaches
+    "planted-dead": ("2.1.1",),       # a link that Enter does not open
+    "planted-cropped": ("2.1.1",),    # part of each page that no key can scroll to
+    "planted-trap": ("2.1.2",),       # a second field that hands the focus back to the first
+    "planted-held": ("2.1.2",),       # a field that takes the focus back each time it loses it
+    "planted-order": ("2.4.3",),      # Tab goes back and forth on the page
+    "planted-unsized": ("2.4.7",),    # a link with no size, so its focus mark cannot be seen
+    "planted-offpage": ("2.4.11", "2.4.7"),   # a focused link outside the page
 }
 
 
