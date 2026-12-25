@@ -241,6 +241,7 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
 def preview_billing_automation(body: BillingAutomationIn, _: dict = Depends(require_permission("billing.manage"))):
     """What the next daily run would charge with these settings. Changes nothing."""
     # audit-exempt: nothing is changed
+    require_not_demo_mode("Updating billing automation settings")  # as saving does, so nobody confirms a change that is then refused
     clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
     rule = LateFeeRule(parse_fee_cents(clean_flat), body.percent_fee, body.grace_days)
     totals = {"applied": 0, "fee_total_cents": 0, "emails": 0}
