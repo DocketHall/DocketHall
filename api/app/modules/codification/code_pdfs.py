@@ -283,7 +283,7 @@ def _build_section_pdf(section: SectionText) -> bytes:
     if (row["body"] or "").strip():
         parts.extend(code_body_html(row["body"], size))
     elif not section.below:
-        parts.append("<p>Full text available in the official City Code PDF.</p>")
+        parts.append("<p><em>No body text recorded.</em></p>")
 
     for c_num, c_title, c_body, c_ord, c_eff, c_depth in section.below:
         htag = f"h{min(6, c_depth + 1)}"
