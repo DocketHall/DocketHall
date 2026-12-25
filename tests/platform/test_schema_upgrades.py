@@ -83,6 +83,14 @@ def test_a_later_migration_changes_an_existing_city_once(city, monkeypatch):
     _start()  # adding a column twice would fail
 
 
+@pytest.mark.parametrize(("saved_by", "becomes"), [("", "2028-04-26"), ("clerk", "2027-04-26")])
+def test_only_a_compliance_date_nobody_saved_moves_to_2028(city, saved_by, becomes):
+    _query("UPDATE pdf_accessibility_settings SET compliance_date = '2027-04-26', updated_by = %s", saved_by)
+    _query("DELETE FROM schema_migrations WHERE version = '0012'")
+    _start()
+    assert _query("SELECT compliance_date::text FROM pdf_accessibility_settings") == [(becomes,)]
+
+
 def test_secrets_saved_as_they_were_typed_are_encrypted_once(city):
     done = encrypt_secret("already")
     _query("DELETE FROM core_integrations")

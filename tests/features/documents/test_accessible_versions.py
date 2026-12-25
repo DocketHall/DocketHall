@@ -385,8 +385,8 @@ def test_staff_see_the_due_day_of_the_city_not_of_the_database(admin_client, ano
     assert done["due_date"] == res["due_date"]
 
 
-def test_compliance_date_starts_as_april_2027(admin_client):
-    assert admin_client.get("/api/pdf/settings").json()["compliance_date"] == "2027-04-26"
+def test_compliance_date_starts_as_april_2028(admin_client):
+    assert admin_client.get("/api/pdf/settings").json()["compliance_date"] == "2028-04-26"
 
 
 def test_a_new_request_is_emailed_to_the_accessibility_contact(admin_client, anon_client, monkeypatch):
