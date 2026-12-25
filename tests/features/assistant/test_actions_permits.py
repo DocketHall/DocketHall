@@ -36,6 +36,7 @@ def add(client, path, **body):
 @pytest.mark.parametrize("tool,args,error", [
     ("get_permit_details", {}, "Permit 'PRM-0' not found"),
     ("schedule_inspection", {}, "Permit 'PRM-0' not found"),
+    ("update_permit_status", {"status": "closed"}, "Permit 'PRM-0' not found"),
     ("add_permit_fee", {"description": "Extra", "amount_dollars": 5}, "Permit PRM-0 not found"),
     ("send_permit_message", {"body": "Hello"}, "Permit PRM-0 not found"),
 ])
