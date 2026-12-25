@@ -34,6 +34,7 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 
 ## What happens next
 
+- A fee shows as paid once nothing is owed on it, even if a waiver covered part of it. The receipt's **Payments Received** counts only money, so a refund cannot be more than that.
 - The balance updates. A new fee emails the applicant a payment request when the city can take payment and there is a balance.
 - Staff who follow permit activity are told.
 - A payment can issue a fixed-fee permit automatically. See [Set up permit types](set-up-permit-types.md).
@@ -42,7 +43,7 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 
 ## How to undo it
 
-Unpaid fees, waivers and escrow lines can be taken out with **Remove**. A payment cannot be removed: record a **Payment Refund / Correction**. Online card payments cannot be changed here. Recording a refund does not send money back to a card or bank; do that with your payment processor or by check.
+Unpaid fees, waivers and escrow lines can be taken out with **Remove**. Removing a waiver puts the fees back to unpaid unless payments cover them. A payment cannot be removed: record a **Payment Refund / Correction**. Online card payments cannot be changed here. Recording a refund does not send money back to a card or bank; do that with your payment processor or by check.
 
 ## If something goes wrong
 
