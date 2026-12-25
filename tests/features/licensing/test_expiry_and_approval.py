@@ -58,8 +58,27 @@ def test_a_permit_is_not_issued_to_a_contractor_whose_insurance_ended(admin_clie
     ok(issue(permits[1], override_compliance=True))
 
 
+def test_a_contractor_with_no_insurance_is_warned_about_and_not_issued_a_permit(admin_client, applicant_client):
+    contractor = make_contractor(admin_client, insurance_expires_at="")
+    reason = "No liability insurance on record"
+    assert (contractor["compliant"], contractor["compliance_issues"]) == (False, [reason])
+    seen = check(applicant_client, contractor)
+    assert (seen["compliant"], seen["issues"]) == (False, [reason])
+    permit = make_permit(admin_client, applicant_client, fee="", contractor_id=contractor["id"])
+    noted = sql("SELECT note FROM permit_activity_log WHERE permit_id = %s AND action = 'Contractor Compliance Warning'", permit["id"])
+    assert noted[0] == reason
+    counts = ok(admin_client.get("/api/permits/reports/summary"))["contractors"]
+    assert (counts["compliant"], counts["blocked"]) == (0, 1)
+
+    url = f"/api/permits/{permit['id']}"
+    res = admin_client.patch(url, json={"status": "issued"})
+    assert res.status_code == 400 and reason in res.json()["detail"]
+    ok(admin_client.patch(url, json={"status": "issued", "override_compliance": True}))
+
+
 def test_a_new_registration_counts_once_staff_approve_it(admin_client, applicant_client):
-    mine = ok(applicant_client.post(f"{URL}/mine", json={"license_number": f"LIC-{uid()}", "business_name": "Oakridge Builders"}), 201)["contractor"]
+    mine = ok(applicant_client.post(f"{URL}/mine", json={"license_number": f"LIC-{uid()}", "business_name": "Oakridge Builders",
+                                                       "insurance_expires_at": "2099-12-31"}), 201)["contractor"]
 
     def offered():
         return [c["id"] for c in ok(applicant_client.get(f"{URL}/registered"))]
@@ -99,6 +118,7 @@ def test_reminders_go_to_those_whose_papers_end_within_30_days(admin_client, mon
     make_contractor(admin_client, insurance_expires_at="2026-07-09")  # has no address
     mail = catch_mail(monkeypatch)
     done = ok(admin_client.post(f"{URL}/send-reminders"))
-    assert (done["sent_count"], done["skipped_count"]) == (3, 1)
+    assert (done["sent_count"], done["skipped_count"]) == (4, 1)
     assert {to: "expired on 2026-07-09" in body for (to,), _, body in mail} == {
-        "ended@example.com": True, "today@example.com": False, "soon@example.com": False}
+        "ended@example.com": True, "today@example.com": False, "soon@example.com": False, "none@example.com": False}
+    assert [to for (to,), _, body in mail if "No liability insurance on record" in body] == ["none@example.com"]

@@ -23,7 +23,7 @@ from . import handlers
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="add_contractor_license",
-        description="Add a contractor license record.",
+        description="Add a contractor license record. It counts as non-compliant until insurance is recorded on Contractors & Licenses.",
         action=rest_action("add_contractor_license", handlers.add_contractor_license_tool),
         permissions=("licensing.manage",),
         parameters={

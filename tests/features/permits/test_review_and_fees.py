@@ -65,7 +65,8 @@ def db(api_client):
 def _contractor(admin, **fields):
     res = admin.post(
         "/api/permits/contractors",
-        json={"license_number": f"T-{uuid.uuid4().hex[:8]}", "business_name": "Test Builders", **fields},
+        json={"license_number": f"T-{uuid.uuid4().hex[:8]}", "business_name": "Test Builders",
+              "insurance_expires_at": NEXT_YEAR, **fields},
     )
     assert res.status_code == 201, res.text
     return res.json()

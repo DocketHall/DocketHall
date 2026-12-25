@@ -35,7 +35,7 @@ def send_contractor_renewal_reminders(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
-    """Send renewal reminder emails to contractors whose license, COI, or bond expires within 30 days or is expired.
+    """Send renewal reminder emails to contractors whose license, insurance or bond is expired or expires within 30 days, or who have no insurance on record.
 
     A registration that waits for review gets none: nobody at the city has looked at it yet.
     """
@@ -69,7 +69,7 @@ def send_contractor_renewal_reminders(
             [email],
             f"[DocketHall] Contractor License / COI Renewal Reminder ({c['license_number']})",
             f"Hello {c['contact_name'] or c['business_name']},\n\n"
-            f"Our municipal licensing records show an upcoming or expired credential for {c['business_name']} ({c['license_number']}):\n"
+            f"Our municipal licensing records show a missing, expired or soon to expire credential for {c['business_name']} ({c['license_number']}):\n"
             f"- Status: {issues_txt}\n"
             f"- License Expiration: {c['license_expires_at'] or '—'}\n"
             f"- Insurance Expiration: {c['insurance_expires_at'] or '—'}\n\n"

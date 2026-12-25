@@ -29,7 +29,7 @@ Have your state license number, insurance policy details, bond details if any, a
 
 ## What happens next
 
-Your registration is pending until city staff review it. Renewal reminders start after that. They go to the email address of your account, if you have verified it.
+Your registration is pending until city staff review it. It also needs an insurance expiry date that has not passed, or with no date, a certificate. Until then a permit that names you shows a warning, and the city can hold it back from being issued. Renewal reminders start after that. They go to the email address of your account, if you have verified it.
 
 ## How to undo it
 

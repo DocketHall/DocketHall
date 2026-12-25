@@ -23,10 +23,13 @@ from ...civic_time import city_today
 from ...rows import Conn
 
 def contractors_with_insurance(conn: Conn, contractor_ids: list[int]) -> set[int]:
+    """Those with a certificate on file that no passed insurance date has made stale."""
     if not contractor_ids:
         return set()
     rows = conn.execute(
-        "SELECT id FROM contractor_licenses WHERE id = ANY(%s) AND coi_object_key <> ''", (contractor_ids,)
+        "SELECT id FROM contractor_licenses WHERE id = ANY(%s) AND coi_object_key <> '' "
+        "AND (insurance_expires_at IS NULL OR insurance_expires_at >= %s)",
+        (contractor_ids, city_today(conn)),
     ).fetchall()
     return {r["id"] for r in rows}
 
@@ -65,6 +68,8 @@ def row_to_contractor(r, today: date) -> dict:
     coi_object_key = r["coi_object_key"] if r["coi_object_key"] else ""
     # A recorded date decides: once it passes, an older certificate does not make up for it.
     insured = ins_exp >= today if ins_exp is not None else bool(coi_object_key)
+    if ins_exp is None and not insured:
+        issues.append("No liability insurance on record")
     return {
         "id": r["id"],
         "license_number": r["license_number"],

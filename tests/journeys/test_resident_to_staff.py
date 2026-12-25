@@ -300,6 +300,7 @@ def test_agenda_amend_and_contractor_compliance_workflows(admin_client):
             "email": "bids@northstar.example",
             "phone": "555-2020",
             "license_expires_at": (date.today() + timedelta(days=180)).isoformat(),
+            "insurance_expires_at": (date.today() + timedelta(days=180)).isoformat(),
         },
     )
     assert con.status_code == 201, con.text
