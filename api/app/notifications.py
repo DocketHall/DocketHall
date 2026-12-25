@@ -20,7 +20,7 @@ from functools import partial
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .auth import sessions as auth_sessions, roles as auth_roles
@@ -62,9 +62,8 @@ def _require_user(request: Request) -> dict:
 
 
 @router.get("/mail-status")
-def mail_status(request: Request) -> dict[str, bool]:
+def mail_status(_: dict = Depends(auth_sessions.require_authenticated)) -> dict[str, bool]:
     """Whether outgoing email is set up, so that a screen can say beforehand that nothing will be sent."""
-    _require_user(request)
     with pool.connection() as conn:
         return {"configured": mail.is_set_up(conn)}
 

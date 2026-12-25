@@ -19,6 +19,19 @@ import React from 'react';
 import { parcelStatus } from './mapGeometry.js';
 import type { MapParcel } from '../detailTypes.js';
 
+/** What is open on a parcel. Code cases that could not be counted are not shown as none. */
+function OpenCounts({ parcel }: { parcel: MapParcel }) {
+  const permits = parcel.active_permits;
+  const cases = parcel.open_code_cases;
+  const parts = [permits > 0 ? `${permits} active permit(s)` : '', (cases ?? 0) > 0 ? `${cases} open code case(s)` : ''].filter(Boolean);
+  return (
+    <>
+      {cases === null && <div className="muted small-text">Code cases unavailable</div>}
+      {parts.length > 0 && <div className="muted small-text">{parts.join(' · ')}</div>}
+    </>
+  );
+}
+
 export default function MapParcelList({ mapParcels, selectedMp, onSelect }: {
   mapParcels: MapParcel[]; selectedMp: MapParcel | null; onSelect: (parcel: MapParcel) => void;
 }) {
@@ -61,14 +74,7 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }: {
               {mp.zoning_district ? ` · ${mp.zoning_district}` : ''}
               {mp.owner_name ? ` · ${mp.owner_name}` : ''}
             </div>
-            {mp.open_code_cases === null && <div className="muted small-text">Code cases unavailable</div>}
-            {(mp.active_permits > 0 || (mp.open_code_cases ?? 0) > 0) && (
-              <div className="muted small-text">
-                {mp.active_permits > 0 ? `${mp.active_permits} active permit(s)` : ''}
-                {mp.active_permits > 0 && (mp.open_code_cases ?? 0) > 0 ? ' · ' : ''}
-                {(mp.open_code_cases ?? 0) > 0 ? `${mp.open_code_cases} open code case(s)` : ''}
-              </div>
-            )}
+            <OpenCounts parcel={mp} />
           </button>
         );
       })}
