@@ -1,7 +1,7 @@
 name: Planted bugs
 
 # Not a check that a pull request must pass: it changes a copy of the app and reports which changes no test noticed,
-# and on main opens an issue that lists them. See "Planted bugs" in tests/README.md. Budget: four jobs of at most
+# and on main opens an issue that lists them. See "Planted bugs" in tests/README.md. Budget: eight jobs of at most
 # 45 minutes each and a short one for the issue, once a week.
 on:
   schedule:
@@ -14,6 +14,9 @@ on:
       minutes:
         description: "Start no more bugs after this many minutes"
         default: "30"
+      areas:
+        description: 'Only these areas, as a JSON list such as ["records","permits"] (blank: all). Opens no issue.'
+        default: ""
   pull_request:  # a short run, to show that a change to the tool itself works
     paths: [scripts/plant_bugs.py, .github/workflows/planted-bugs.yml]
 
@@ -32,7 +35,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        area: [money, sign-in, who sees what, deletion]
+        area: >-
+          ${{ fromJSON(inputs.areas
+          || '["money", "sign-in", "who sees what", "deletion", "records", "permits", "complaints", "agendas"]') }}
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
@@ -84,7 +89,7 @@ jobs:
   report:
     needs: plant
     if: >-
-      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && !inputs.areas
       && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

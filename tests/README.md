@@ -41,7 +41,8 @@ Tests run in random order. The seed is printed first; repeat an order with `-p r
 Coverage shows that a line ran, not that a test would notice if it were wrong. So once a week
 [`planted-bugs.yml`](../.github/workflows/planted-bugs.yml) makes small mistakes in a copy of the app, one at a time: `<` becomes `<=`,
 a refusal is skipped, a condition leaves a query. It runs the tests that use that line, and lists the mistakes that got past them.
-It covers money, sign-in, who may see what, and automatic deletion. The areas are at the top of
+It covers money, sign-in, who may see what, and automatic deletion, and the parts of records, permits, complaints and agendas where
+a gap could lose something or show it to the wrong person. The areas are at the top of
 [`plant_bugs.py`](../scripts/plant_bugs.py), which works the mistakes out from the code. Each week takes a quarter
 of them, with the files taking turns. What time does not allow is counted in the summary, and comes earlier in a later round.
 

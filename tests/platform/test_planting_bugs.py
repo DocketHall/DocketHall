@@ -106,6 +106,13 @@ def test_the_report_counts_what_no_test_noticed_and_leaves_out_what_broke():
 WORKFLOW = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/planted-bugs.yml").read_text(encoding="utf-8"))
 
 
+def test_the_weekly_run_takes_every_area_and_no_file_is_in_two():
+    matrix = WORKFLOW["jobs"]["plant"]["strategy"]["matrix"]["area"]
+    assert json.loads(matrix[matrix.index("'") + 1 : matrix.rindex("'")]) == list(plant_bugs.AREAS)
+    files = [f for area in plant_bugs.AREAS for f in plant_bugs.area_files(area)]
+    assert sorted(files) == sorted(set(files))
+
+
 def area_results(area, past=1, what="a < b", path="api/app/a.py"):
     bug = plant_bugs.Bug(path, 3, what, 0, 0, "", range(0))
     results = [plant_bugs.Result(bug, "missed")] * past + [plant_bugs.Result(bug, "noticed"), plant_bugs.Result(bug, "broke")]
@@ -117,7 +124,7 @@ def test_the_issue_counts_each_area_and_names_those_that_did_not_finish(tmp_path
     said = plant_bugs.write_issue(tmp_path, tmp_path / "issue.md", 1, "https://run")
     body = (tmp_path / "issue.md").read_text(encoding="utf-8")
     assert said == "title=Planted bugs: week 7\nopen=true"
-    assert "Did not finish: sign-in, who sees what, deletion." in body and "(https://run)" in body
+    assert "Did not finish: sign-in, who sees what, deletion, records, permits, complaints, agendas." in body and "(https://run)" in body
     assert "- money: 2 of 3 got past. Time ran out before 2 more could be tried." in body
     assert body.count("- `api/app/a.py`, line 3: `a < b`") == 2
 
@@ -149,7 +156,7 @@ def test_a_long_list_is_cut_to_fit_and_says_how_much_is_left_out():
     body = plant_bugs.issue_body(areas, "u")
     assert len(body) <= plant_bugs.MOST_ISSUE_CHARACTERS < 65_536
     listed = body.count("- `api/app/a.py`")
-    assert listed > 300 and f"{2400 - listed} more are not listed here" in body
+    assert listed > 300 and f"{len(areas) * 600 - listed} more are not listed here" in body
 
 
 def test_only_the_report_job_may_write_issues_and_only_for_main():
@@ -159,7 +166,7 @@ def test_only_the_report_job_may_write_issues_and_only_for_main():
     assert report["permissions"] == {"contents": "read", "issues": "write"}
     assert report["needs"] == "plant"
     assert " ".join(report["if"].split()) == (
-        "${{ !cancelled() && github.ref == 'refs/heads/main' "
+        "${{ !cancelled() && github.ref == 'refs/heads/main' && !inputs.areas "
         "&& (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}")
 
 

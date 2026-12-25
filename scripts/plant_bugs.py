@@ -104,6 +104,43 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/calendar", "features/integrations/test_outbox.py", "features/integrations/test_webhook_deliveries.py",
          "features/integrations/test_webhooks.py", "platform/test_worker.py", "platform/test_email_confirmation.py"],
     ),
+    # What else could lose a record or show it to the wrong person, in the four biggest programs.
+    "records": (
+        ["modules/records/documents.py", "modules/records/files.py", "modules/records/requests.py",
+         "modules/records/request_routes.py", "modules/records/document_routes.py", "modules/records/pages.py"],
+        ["features/records", "features/agendas/test_archive_to_records.py", "platform/test_other_peoples_records.py",
+         "platform/test_public_privacy.py", "platform/test_stored_files.py", "platform/test_city_separation.py",
+         "platform/test_document_uploads.py"],
+    ),
+    "permits": (
+        ["modules/permits/documents.py", "modules/permits/surveys.py", "modules/permits/contractor_document_routes.py",
+         "modules/permits/contractor_uploads.py", "modules/permits/contractor_self_routes.py", "modules/permits/application_queries.py",
+         "modules/permits/related_records.py", "modules/permits/parcel_views.py", "modules/permits/link_routes.py",
+         "modules/permits/messages.py", "modules/permits/queries.py"],
+        ["features/permits/test_applicant_limits.py", "features/permits/test_applicant_uploads_by_status.py", "features/permits/test_applying.py",
+         "features/permits/test_contractor_insurance.py", "features/permits/test_contractor_privacy.py", "features/permits/test_document_checklist.py",
+         "features/permits/test_documents_and_surveys.py", "features/permits/test_downloads.py", "features/permits/test_drafts.py",
+         "features/permits/test_input_limits.py", "features/permits/test_links_and_renewals.py", "features/permits/test_parcel_privacy.py",
+         "features/permits/test_parcels_and_exports.py", "features/permits/test_survey_for_a_deleted_parcel.py", "features/permits/test_survey_history.py",
+         "features/permits/test_survey_removal.py", "platform/test_other_peoples_records.py", "platform/test_public_privacy.py",
+         "platform/test_document_uploads.py", "platform/test_city_separation.py"],
+    ),
+    "complaints": (
+        ["modules/complaints/case_view.py", "modules/complaints/casework.py", "modules/complaints/documents.py",
+         "modules/complaints/filing.py", "modules/complaints/listings.py", "modules/complaints/public.py",
+         "modules/complaints/queries.py", "modules/complaints/work_orders.py", "modules/complaints/work_order_queries.py"],
+        ["features/complaints", "platform/test_other_peoples_records.py", "platform/test_public_privacy.py",
+         "platform/test_city_separation.py", "platform/test_document_uploads.py"],
+    ),
+    "agendas": (
+        ["modules/agendas/public_agenda.py", "modules/agendas/queries.py", "modules/agendas/listings.py",
+         "modules/agendas/text_search.py", "modules/agendas/publishing.py", "modules/agendas/deleting.py",
+         "modules/agendas/item_documents.py", "modules/agendas/submission_documents.py", "modules/agendas/submission_review.py",
+         "modules/agendas/uploaded_pdfs.py", "modules/agendas/comments.py", "modules/agendas/backlog.py",
+         "modules/agendas/member_names.py"],
+        ["features/agendas", "platform/test_other_peoples_records.py", "platform/test_public_privacy.py",
+         "platform/test_city_separation.py", "platform/test_agenda_and_settings_staff.py"],
+    ),
 }
 
 
