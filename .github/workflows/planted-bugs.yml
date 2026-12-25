@@ -1,7 +1,7 @@
 name: Planted bugs
 
 # Not a check that a pull request must pass: it changes a copy of the app and reports which changes no test noticed,
-# and on main opens an issue that lists them. See "Planted bugs" in tests/README.md. Budget: eight jobs of at most
+# and on main opens an issue that lists them. See "Planted bugs" in tests/README.md. Budget: twelve jobs of at most
 # 45 minutes each and a short one for the issue, once a week.
 on:
   schedule:
@@ -37,7 +37,8 @@ jobs:
       matrix:
         area: >-
           ${{ fromJSON(inputs.areas
-          || '["money", "sign-in", "who sees what", "deletion", "records", "permits", "complaints", "agendas"]') }}
+          || '["money", "sign-in", "who sees what", "deletion", "records", "permits", "complaints", "agendas",
+          "licensing", "citations", "assistant", "assistant actions"]') }}
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6

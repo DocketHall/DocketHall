@@ -150,6 +150,53 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/assistant/test_agenda_tools.py", "features/assistant/test_agenda_visibility.py",
          "features/assistant/test_tools.py", "features/assistant/test_tool_permissions.py"],
     ),
+    # Licensing, citations, and what the assistant may do for a person.
+    "licensing": (
+        ["modules/licensing", "modules/permits/contractors.py", "modules/permits/contractor_routes.py",
+         "modules/permits/compliance.py", "modules/permits/compliance_rows.py", "modules/permits/compliance_certificate.py",
+         "modules/permits/renewals.py", "modules/permits/licensing_records.py", "modules/permits/spreadsheet_imports.py"],
+        ["features/licensing", "features/permits/test_contractor_insurance.py", "features/permits/test_contractor_privacy.py",
+         "features/permits/test_links_and_renewals.py", "features/permits/test_renewal_visibility.py",
+         "features/permits/test_spreadsheet_imports.py", "features/permits/test_deadline_dates.py",
+         "features/permits/test_parcels_and_exports.py", "features/permits/test_printed_papers.py",
+         "features/assistant/test_contractors_and_bills.py", "features/assistant/test_tool_permissions.py",
+         "features/assistant/test_tools.py", "features/backup/test_contractor_files.py",
+         "platform/test_other_peoples_records.py", "platform/test_public_privacy.py", "platform/test_city_separation.py",
+         "platform/test_every_feature_switch.py"],
+    ),
+    "citations": (
+        ["modules/citations", "modules/complaints/violation_notices.py", "modules/complaints/enforcement.py",
+         "modules/complaints/reinspections.py"],
+        ["features/payments/test_citations.py", "features/payments/test_public_bills.py", "features/payments/test_my_bills.py",
+         "features/payments/test_late_fees.py", "features/payments/test_bill_import.py", "features/payments/test_types_of_bill.py",
+         "features/payments/test_bill_permissions.py", "features/payments/test_payment_rules.py",
+         "features/complaints", "features/licensing/test_code_case_privacy.py",
+         "features/assistant/test_contractors_and_bills.py", "features/assistant/test_bill_tools.py",
+         "features/assistant/test_tool_permissions.py", "features/assistant/test_tools.py",
+         "features/assistant/test_untrusted_text.py", "features/integrations/test_bell_sections.py",
+         "features/integrations/test_action_items.py", "platform/test_other_peoples_records.py",
+         "platform/test_public_privacy.py", "platform/test_city_separation.py", "platform/test_every_feature_switch.py"],
+    ),
+    # The assistant itself: who may use which tool, and what waits for the person to confirm it.
+    "assistant": (
+        ["ai_assistant", "modules/ai_assistant_module.py", "modules/ai_assistant_tools.py", "tool_call.py", "tool_helpers.py",
+         "untrusted_text.py"],
+        ["features/assistant", "features/payments/test_assistant_payments.py",
+         "features/permits/test_what_the_assistant_finds.py", "platform/test_city_separation.py",
+         "platform/test_demo_restrictions.py", "platform/test_demo_mode.py", "platform/test_server_secrets.py",
+         "platform/test_rate_limits.py", "platform/test_every_feature_switch.py"],
+    ),
+    # What each tool then does to the records. Licensing's and citations' are in their own areas.
+    "assistant actions": (
+        [*(f"modules/{module}/{name}.py"
+           for module in ("agendas", "calendar", "codification", "communications", "complaints", "permits", "records",
+                          "reservations")
+           for name in ("tools", "handlers")), "modules/utilities/tools.py"],
+        ["features/assistant", "features/payments/test_assistant_payments.py",
+         "features/permits/test_what_the_assistant_finds.py", "features/permits/test_ai_reviews.py",
+         "features/agendas/test_files_waiting_for_a_meeting.py", "features/codification/test_looking_up_sections.py",
+         "platform/test_city_separation.py", "platform/test_demo_restrictions.py"],
+    ),
 }
 
 
