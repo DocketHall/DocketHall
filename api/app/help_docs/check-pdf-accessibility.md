@@ -21,7 +21,7 @@ Staff who manage notices, city code, records, permits or complaints see **Check 
 ## Before you start
 
 - Keep the original files, such as the word-processor document. Fixing the original is usually best.
-- Ask your city attorney which rules and dates apply to you. DocketHall uses April 26, 2027 as the compliance date until you change it on the **Policy & SLA** tab. April 26, 2028 may apply to your city.
+- Ask your city attorney which rules and dates apply to you. DocketHall uses April 26, 2028 as the compliance date until you change it on the **Policy & SLA** tab. The ADA rule gives that date to governments with fewer than 50,000 people and to special district governments. Larger ones have April 26, 2027.
 
 ## Steps
 

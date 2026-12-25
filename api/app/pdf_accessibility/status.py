@@ -26,7 +26,8 @@ from ..rows import Conn, returned_row
 from ..site_settings.queries import load_site_settings
 
 
-DEFAULT_COMPLIANCE_DATE = date(2027, 4, 26)
+# The ADA rule's date for a government with fewer than 50,000 people. A larger one has April 26, 2027.
+DEFAULT_COMPLIANCE_DATE = date(2028, 4, 26)
 _CONTACT_KEYS = ("contact_name", "contact_title", "contact_phone", "contact_email", "remediation_target")
 
 

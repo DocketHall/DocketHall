@@ -301,6 +301,18 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
+    Migration(
+        "0012",
+        "compliance_date_of_smaller_cities",
+        # The ADA rule's date for a government with fewer than 50,000 people, which is who uses DocketHall. A date in
+        # settings that somebody has saved stays as it is.
+        """
+        ALTER TABLE pdf_accessibility_settings ALTER COLUMN compliance_date SET DEFAULT '2028-04-26';
+        UPDATE pdf_accessibility_settings SET compliance_date = '2028-04-26'
+        WHERE compliance_date = '2027-04-26' AND updated_by = '';
+        """,
+        repeat_on_restore=True,
+    ),
 )
 
 

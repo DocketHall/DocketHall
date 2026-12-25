@@ -887,7 +887,7 @@ describe('PDF accessibility staff actions', () => {
       type('Contact email', 'access@oakridge.example');
       type(/^When older documents/, 'End of 2027');
       expect(screen.getByLabelText('Compliance date')).toHaveAccessibleDescription(
-        /^April 26, 2027 is used unless you change it\. April 26, 2028 may apply/,
+        /^April 26, 2028 is used unless you change it\. .* Larger ones have April 26, 2027/,
       );
       expect(screen.getByLabelText('Contact email')).toHaveAccessibleDescription(/email about each new request/);
       type(/^Compliance date/, '2027-04-26');
