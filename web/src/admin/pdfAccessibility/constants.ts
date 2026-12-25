@@ -38,11 +38,11 @@ export const EXEMPTION_CONDITIONS: Record<ExemptionType, [string, string][]> = {
 
 export const EMPTY_EXEMPTION: Exemption = { exemption_type: 'archived_web', document_date: '', conditions: {} };
 
-export const SETTINGS_TEXT_FIELDS: [keyof PolicySettings, string, string][] = [
+export const SETTINGS_TEXT_FIELDS: [keyof PolicySettings, string, string, string?][] = [
   ['contact_name', 'Accessibility contact name', 'text'],
   ['contact_title', 'Contact job title', 'text'],
   ['contact_phone', 'Contact phone', 'tel'],
-  ['contact_email', 'Contact email', 'email'],
+  ['contact_email', 'Contact email', 'email', 'Also gets an email about each new request for an accessible version.'],
   ['remediation_target', 'When older documents will be fixed (shown to residents)', 'text'],
 ];
 

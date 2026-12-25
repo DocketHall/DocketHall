@@ -63,6 +63,7 @@ from .remediate import (
     source_gaps,
     stored_pdf_kind,
 )
+from .request_emails import is_reachable, send_receipt, send_result, tell_staff
 from .safe_html import TAG_STRIP_RE, html_to_plain_text, sanitize_accessible_html
 from .web_versions import (
     LANGUAGE_RE,
@@ -73,7 +74,7 @@ from .web_versions import (
     scrollable_tables,
 )
 from ..storage import document_bucket
-from .. import mail, registry
+from .. import registry
 from ..pdf import check as pdf_check
 from ..pdf.access import require_document_staff, require_pdf_tools
 from . import remediate as pdf_remediate
@@ -893,11 +894,6 @@ _REQ_COLS = (
 )
 
 
-def _is_reachable(contact: dict[str, Any]) -> bool:
-    """Whether the city gave a phone number or email address for accessibility questions."""
-    return bool(contact["contact_phone"] or contact["contact_email"])
-
-
 def _request_link(title: str, document_url: str, source_type: str, source_id: int) -> str:
     """Where a resident asks for an accessible version of this document, for a page made here. Not escaped."""
     return "/pages/accessibility-statement?" + urlencode({
@@ -905,8 +901,11 @@ def _request_link(title: str, document_url: str, source_type: str, source_id: in
     })
 
 
-def _send_request_email(email: str, subject: str, body: str, *, conn: Conn | None = None) -> bool:
-    return mail.send_direct_email([email], subject, body, conn=conn) > 0
+def _web_version_path(conn: Conn, source_type: str, source_id: int | None) -> str:
+    """The published web version the person who asked can open, or ''."""
+    if not source_id or not _is_parent_publicly_visible(conn, source_type, source_id):
+        return ""
+    return public_file_states(conn, source_type, [source_id])[source_id]["web_page_url"]
 
 
 @router.post("/public/remediation-requests", response_model=RemediationRequestReceiptOut, response_model_exclude_unset=True)
@@ -963,21 +962,14 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
         ))
         due_text = f"{due:%A, %B} {due.day}, {due.year}"
         days_text = f"{sla_days} business day{'' if sla_days == 1 else 's'}"
-        emailed = False
-        if email and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY:
-            # Nothing the sender typed is repeated, so the form cannot be used to send someone else a message
-            emailed = _send_request_email(
-                email,
-                f"We received your accessibility request #{row['id']}",
-                f"We received your request for an accessible version of a document. Request number: {row['id']}.\n\n"
-                f"We aim to answer by {due_text} ({days_text}, not counting federal holidays)."
-                + (f"\n\nQuestions: {contact_line(contact)}" if _is_reachable(contact) else ""),
-                conn=conn,
-            )
+        answer_by = f"{due_text} ({days_text}, not counting federal holidays)"
+        emailed = bool(email) and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY and send_receipt(conn, email, contact, row["id"], answer_by)
+        if contact["contact_email"]:
+            tell_staff(conn, contact, row["id"], answer_by)
 
     message = (
         f"Accessibility request #{row['id']} received. "
-        f"We aim to answer by {due_text} ({days_text}, not counting federal holidays)."
+        f"We aim to answer by {answer_by}."
     )
     return {
         **_row_to_req(row, tz),
@@ -1018,7 +1010,11 @@ def list_remediation_requests(
                 (limit + 1, offset),
             ).fetchall()
         tz = city_timezone(conn)
-    return {"items": [_row_to_req(r, tz) for r in cut_page(response, rows, limit, offset)]}
+        items = [
+            {**_row_to_req(r, tz), "web_version_url": _web_version_path(conn, r["source_type"], r["source_id"])}
+            for r in cut_page(response, rows, limit, offset)
+        ]
+    return {"items": items}
 
 
 @router.patch("/remediation-requests/{request_id}")
@@ -1052,16 +1048,8 @@ def update_remediation_request(
         result = _row_to_req(row, city_timezone(conn))
         result["result_emailed"] = False
         if is_done and previous and previous["status"] != new_status and result["requester_email"]:
-            outcome = "is ready" if new_status == "fulfilled" else "could not be completed as requested"
-            lines = [f"Your accessibility request #{request_id} for \"{result['document_title']}\" {outcome}."]
-            if result["resolution_note"]:
-                lines.append(result["resolution_note"])
-            if _is_reachable(contact):
-                lines.append(f"Questions: {contact_line(contact)}")
-            result["result_emailed"] = _send_request_email(
-                result["requester_email"], f"Your accessibility request #{request_id}", "\n\n".join(lines),
-                conn=conn,
-            )
+            web_version = _web_version_path(conn, result["source_type"], result["source_id"])
+            result["result_emailed"] = send_result(conn, contact, result, web_version)
     record_audit(
         user["username"],
         "pdf.remediation_request_update",
@@ -1465,7 +1453,7 @@ def public_document_archive(
         if response.headers["X-Has-More"] == "true":
             listing += f'<p><a href="?format=html&amp;offset={offset + limit}&amp;limit={limit}">More archived documents</a></p>'
         how_to_ask = "use the request link beside it"
-        if _is_reachable(contact):
+        if is_reachable(contact):
             how_to_ask += f", or contact {html.escape(contact_line(contact))}"
         page = _plain_public_page(
             "Document archive",
@@ -1579,7 +1567,7 @@ def get_public_companion(
             raise HTTPException(status_code=404, detail="Accessible version being updated")
         ask = html.escape(_request_link(row["title"], document_url, st, source_id), quote=True)
         now = f'<a href="{ask}">request an accessible version</a>'
-        if _is_reachable(contact):
+        if is_reachable(contact):
             now += f", or contact {html.escape(contact_line(contact))}"
         return _plain_public_page(
             "Accessible version being updated",

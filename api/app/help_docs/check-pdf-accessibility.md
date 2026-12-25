@@ -74,7 +74,7 @@ An exemption needs the document's date, every condition and a reason. The docume
 ### Other tasks
 
 1. To check a new file before you post it, use the **Check a File** tab.
-2. Answer residents on the **Accessibility Requests** tab: **Start**, then **Mark Fulfilled** or **Decline**. Each request shows the day it is due, in the city's time zone. The last two send an email with your resolution note, if the person gave an email address. The page tells you whether an email was sent. The email does not attach a file, so send the accessible copy yourself or say in the note where to find it. New requests appear on this tab and under the notification bell. No email goes to staff.
+2. Answer residents on the **Accessibility Requests** tab: **Start**, then **Mark Fulfilled** or **Decline**. Each request shows the day it is due, in the city's time zone. The last two send an email with your resolution note, if the person gave an email address. The page tells you whether an email was sent. When the document has a published web version, the **Mark Fulfilled** email links to it. Otherwise the email has no link and no file, so send the accessible copy yourself or say in the note where to find it. New requests appear on this tab and under the notification bell. Each one is also emailed to the **Contact email** on the **Policy & SLA** tab.
 3. On the **Policy & SLA** tab, set whether files that fail the checks can be published, and how many business days you allow for a request. Weekends and federal holidays do not count.
 
 ### Show the accessibility test results
