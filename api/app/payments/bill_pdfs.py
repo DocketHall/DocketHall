@@ -31,6 +31,7 @@ from .bills import (
     load_verified_public_bill,
     may_open_online,
 )
+from ..pdf.letterhead import letterhead_html
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 
 router = APIRouter()
@@ -156,10 +157,35 @@ def render_utility_batch_pdf(bills: list[dict]) -> bytes:
         _utility_statement_section_html(bill, page_break=(idx > 0))
         for idx, bill in enumerate(bills)
     )
-    return render_pdf_ua("Municipal Utility Statements", body, margin="0.5in")
+    return render_pdf_ua(_statements_title(bills), body, margin="0.5in")
 
 
-def render_bill_pdf(bill: dict) -> bytes:
+def _statement_period(bill: dict) -> str:
+    meta = bill.get("statement_meta") or {}
+    if meta.get("service_period"):
+        return str(meta["service_period"])
+    if meta.get("billing_date"):
+        return f"billed {_display_date(meta['billing_date'])}"
+    due = bill.get("due_date") or meta.get("due_date")
+    return f"due {_display_date(due)}" if due else ""
+
+
+def _statements_title(bills: list[dict]) -> str:
+    """The utility and the period, then which statement this is or how many there are."""
+    first = bills[0] if bills else {}
+    meta = first.get("statement_meta") or {}
+    name = meta.get("utility_name") or "Municipal Utility Billing"
+    periods = {_statement_period(bill) for bill in bills}
+    period = periods.pop() if len(periods) == 1 else ""
+    if len(bills) == 1:
+        account = first.get("account_number") or meta.get("account_number") or ""
+        parts = [f"{name} statement", period, f"account {account}" if account else ""]
+    else:
+        parts = [f"{name} statements", period, f"{len(bills)} accounts"]
+    return ", ".join(part for part in parts if part)
+
+
+def render_bill_pdf(bill: dict, letterhead: str = "") -> bytes:
     # Citations and fees also keep bookkeeping values in statement_meta.
     if bill.get("statement_meta") and bill.get("bill_type") == "utility":
         return render_utility_statement_pdf(bill)
@@ -185,7 +211,7 @@ def render_bill_pdf(bill: dict) -> bytes:
         rows.append(["Amount Paid", str(bill["amount_paid"])])
 
     body = (
-        "<h1>DocketHall Municipal Billing &amp; Receipt</h1>"
+        f"{letterhead}<h1>Billing Receipt</h1>"
         f"{kv_table_html(details, caption='Billing Details')}"
         "<h2>Itemized Charges</h2>"
         f"{data_table_html(['Description', 'Amount'], rows)}"
@@ -204,7 +230,8 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
             raise HTTPException(status_code=404, detail="Bill not found")
         require_bill_type_permission(user, r["bill_type"])
         bill = row_to_bill(r, include_private=True)
-    pdf = render_bill_pdf(bill)
+        letterhead = letterhead_html(conn)
+    pdf = render_bill_pdf(bill, letterhead)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,
@@ -221,10 +248,11 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
 def download_public_bill_pdf(reference_number: str, request: Request, verify: str = Query("", max_length=64)):
     with pool.connection() as conn:
         row = load_verified_public_bill(conn, reference_number, verify, request)
+        letterhead = letterhead_html(conn)
     if not may_open_online(current_user(request), row, public_bill_types()):
         raise HTTPException(status_code=404, detail="Bill not found")
     bill = row_to_bill(row, include_private=False)
-    pdf = render_bill_pdf(bill)
+    pdf = render_bill_pdf(bill, letterhead)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,
