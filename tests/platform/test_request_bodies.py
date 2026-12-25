@@ -205,6 +205,7 @@ def test_forms_without_a_slot_share_a_limited_amount_of_memory():
     assert _memory(guard, residents[0], False, 1) == 429
     assert _memory(guard, "another", False, 1) == 503
     assert _memory(guard, "clerk", True, each) == 200, "Residents leave some for staff"
+    guard._release_memory("clerk", each)
     guard._release_memory(residents[0], each)
     assert _memory(guard, "another", False, each) == 200
 

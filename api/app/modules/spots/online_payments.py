@@ -41,7 +41,7 @@ def _mark_spot_order_paid(conn: Conn, item_id: int, session_id: str, paid_amount
     ).fetchone()
     if not prev:
         return None
-    if paid_amount_cents is not None and paid_amount_cents < prev[0]:
+    if paid_amount_cents is not None and paid_amount_cents < prev["total_cents"]:
         raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
     # A bank payment can arrive after the hold ran out, when the household may have reserved others.
     if prev["status"] == "expired" and queries.is_over_household_limit(conn, item_id):

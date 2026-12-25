@@ -354,6 +354,7 @@ def _proof_of_address(client) -> str:
 def _buyers_file(admin) -> str:
     """Reserves a spot and sends a file with the application. Gives the name of the stored file."""
     spots = "/api/calendar/spots"
+    ok(admin.patch("/api/modules/admin/spots", json={"enabled": True}))
     made = ok(admin.post(f"{spots}/maps", json={"name": f"Harbor {uid()}"}), 201)["id"]
     [group] = ok(admin.post(f"{spots}/maps/{made}/groups", json={"rows": 1, "cols": 1}), 201)["groups"]
     period = ok(admin.post(f"{spots}/periods", json={
