@@ -44,15 +44,6 @@ export default function UpdateDetails({ info }: { info: SystemUpdateInfo }) {
         </div>
       )}
 
-      {info.upgrade_log && (
-        <details>
-          <summary className="text-link small-text">View Upgrade Log</summary>
-          <pre tabIndex={0} aria-label="Upgrade log" className="surface box-pad-sm text-xs scroll-y scroll-x">
-            {info.upgrade_log}
-          </pre>
-        </details>
-      )}
-
       {Array.isArray(info.recent_commits) && info.recent_commits.length > 0 && (
         <details>
           <summary className="text-link small-text">

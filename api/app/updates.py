@@ -51,7 +51,7 @@ def _current_commit() -> str:
 _UPGRADE_STALE_SECONDS = 3600
 
 
-def _read_upgrade_state() -> tuple[bool, dict, str]:
+def _read_upgrade_state() -> tuple[bool, dict]:
     supported = (
         os.path.isdir(UPGRADE_DIR)
         and os.access(UPGRADE_DIR, os.W_OK)
@@ -71,12 +71,12 @@ def _read_upgrade_state() -> tuple[bool, dict, str]:
             status_data = {
                 **status_data,
                 "state": "failed",
-                "message": "The last upgrade stopped before it finished. Check the server, then try again.",
+                "message": "The last upgrade stopped before it finished. Check /var/log/civicdesk/upgrade.log on the server, then try again.",
                 "interrupted": True,
             }
     except Exception:
         logger.warning("Could not read the upgrade status", exc_info=True)
-    return supported, status_data, ""
+    return supported, status_data
 
 
 def _fetch_github_commits(repo: str) -> tuple[list[dict], str]:
@@ -141,7 +141,7 @@ def get_system_updates(_: dict = Depends(require_infra_admin)):
     commits, gh_error = _cached_github_commits(GITHUB_REPO)
     latest = commits[0]["sha"] if commits else ""
     update_available = bool(latest and current != "unknown" and latest != current)
-    supported, upgrade_status, upgrade_log = _read_upgrade_state()
+    supported, upgrade_status = _read_upgrade_state()
     return {
         "repo": GITHUB_REPO,
         "current_commit": current,
@@ -153,7 +153,6 @@ def get_system_updates(_: dict = Depends(require_infra_admin)):
         "github_error": gh_error,
         "upgrade_supported": supported,
         "upgrade_status": upgrade_status,
-        "upgrade_log": upgrade_log,
     }
 
 
@@ -163,7 +162,7 @@ def trigger_system_upgrade(
     _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("System upgrade")
-    supported, cur_status, _ = _read_upgrade_state()
+    supported, cur_status = _read_upgrade_state()
     if not supported:
         raise HTTPException(
             status_code=400,
