@@ -20,7 +20,7 @@ import React from 'react';
 /** The connection settings for an external bucket. */
 export default function S3Fields({ policy, setPolicy }) {
   return (
-    <div className="adm-grid">
+    <div className="card-grid">
       <div>
         <label htmlFor="bk-s3-endpoint" className="muted hint-label">S3 Endpoint Host</label>
         <input

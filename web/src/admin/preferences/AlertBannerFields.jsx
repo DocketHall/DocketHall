@@ -20,7 +20,7 @@ import React from 'react';
 export default function AlertBannerFields({ form, setField }) {
   return (
     <>
-      <h2 className="adm-section-title adm-section-break">Urgent Public Alert Banner</h2>
+      <h2 className="panel-title divided">Urgent Public Alert Banner</h2>
       <p className="muted gap-below flush-top">
         Display an urgent notice across the top of the Public Portal (e.g. snow emergency, water shutoff, or City Hall closure).
       </p>

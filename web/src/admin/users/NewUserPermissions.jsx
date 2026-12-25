@@ -24,18 +24,17 @@ export default function NewUserPermissions({ groupedPerms, newPerms, toggleNewPe
         <div className="subheading flush-top muted">
           Additional Module Permissions (optional{newPerms.length > 0 ? ` — ${newPerms.length} selected` : ''})
         </div>
-        <div className="adm-grid adm-grid-wide">
+        <div className="card-grid">
           {groupedPerms.map(grp => (
-            <fieldset key={grp.id} className="shrinkable flush-top flush-bottom surface adm-box">
-              <legend className="adm-group-title">
+            <fieldset key={grp.id} className="shrinkable flush-top flush-bottom surface box-pad">
+              <legend className="kicker">
                 {grp.title}
               </legend>
-              <div className="adm-stack adm-clear">
+              <div className="stack-md">
                 {grp.items.map(p => (
-                  <label key={p.key} className="adm-choice small-text">
+                  <label key={p.key} className="check-option align-top small-text">
                     <input
                       type="checkbox"
-                      className="adm-choice-box"
                       checked={newPerms.includes(p.key)}
                       onChange={() => toggleNewPerm(p.key)}
                     />

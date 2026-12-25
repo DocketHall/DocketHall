@@ -32,7 +32,7 @@ export default function RepairResult({ repairResult, setRepairResult }) {
   return (
     <div role="status">
       {repairResult && (
-        <div className="adm-box gap-below small-text">
+        <div className="panel box-pad gap-below small-text">
           <h3 className="subheading flush-top">
             {repairResult.changed ? 'Fixed what could be fixed' : 'Nothing was changed'}: {repairResult.title}
           </h3>

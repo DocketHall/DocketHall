@@ -63,8 +63,9 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
 
             {tab === 'theme' && <ThemeTab form={form} setForm={setForm} />}
 
-            <hr className="adm-rule" />
-            <HomeServiceCards form={form} setForm={setForm} setField={setField} />
+            <div className="divided">
+              <HomeServiceCards form={form} setForm={setForm} setField={setField} />
+            </div>
 
             <BusyButton type="submit" className="btn primary" busy={!saved || saving}>
               {saving ? 'Saving…' : 'Save General Preferences'}

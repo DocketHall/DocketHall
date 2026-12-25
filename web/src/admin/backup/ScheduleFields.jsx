@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function ScheduleFields({ policy, setPolicy }) {
   return (
-    <div className="adm-grid">
+    <div className="card-grid">
       <div>
         <label htmlFor="bk-sched-freq" className="muted hint-label">Schedule Frequency</label>
         <select

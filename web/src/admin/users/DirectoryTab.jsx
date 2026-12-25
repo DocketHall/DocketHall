@@ -37,11 +37,11 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
     <div className="card">
       <div className="between gap-below">
         <h2 className="flush">Users ({filteredUsers.length} of {users.length})</h2>
-        <div className="adm-search">
+        <div className="cluster field-lg">
           <input
             placeholder="Search name, email, or username…"
             aria-label="Search users"
-            className="adm-grow"
+            className="grow"
             value={userSearch}
             onChange={(e) => setUserSearch(e.target.value)}
           />

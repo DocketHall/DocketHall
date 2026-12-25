@@ -59,7 +59,7 @@ function RequestActions({ r, updateRequestStatus }) {
 
 function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
   return (
-    <div className="adm-box">
+    <div className="panel box-pad">
       <div className="between wraps">
         <strong>{r.document_title}</strong>
         <span className={`badge ${BADGES[r.status] || 'draft'}`}>
@@ -84,7 +84,7 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
             placeholder="Resolution note (optional)"
             value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
             onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
-            className="adm-grow small-text"
+            className="field-md small-text"
           />
         </label>
         <RequestActions r={r} updateRequestStatus={updateRequestStatus} />

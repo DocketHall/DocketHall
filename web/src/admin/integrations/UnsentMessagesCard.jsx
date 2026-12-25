@@ -87,7 +87,7 @@ export default function UnsentMessagesCard() {
                 <tr key={m.id}>
                   <td className="nowrap small-text">{formatDate(m.created_at)}</td>
                   <td className="small-text">{KINDS[m.kind] || m.kind}: {m.subject}</td>
-                  <td className="small-text adm-break">{m.recipient}</td>
+                  <td className="small-text wrap-anywhere">{m.recipient}</td>
                   <td className="small-text">{m.last_error}</td>
                   <td>
                     <span className={`badge ${m.status === 'failed' ? 'disabled' : 'active'}`}>

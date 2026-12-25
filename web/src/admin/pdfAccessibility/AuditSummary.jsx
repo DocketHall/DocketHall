@@ -34,7 +34,7 @@ export default function AuditSummary({ auditSummary }) {
   return (
     <>
       <div
-        className="surface adm-box gap-below small-text"
+        className="surface box-pad gap-below small-text"
       >
         <strong>{auditSummary.active_needing_attention ?? 0}</strong> active files need attention &middot;{' '}
         <strong>{auditSummary.companions_approved ?? 0}</strong> web versions published &middot;{' '}
@@ -43,7 +43,7 @@ export default function AuditSummary({ auditSummary }) {
         <strong>{auditSummary.open_requests ?? 0}</strong> open requests
       </div>
       <div
-        className="adm-grid adm-grid-compact gap-below"
+        className="card-grid gap-below"
       >
         <Total label="Files checked">{auditSummary.total}</Total>
         <Total label="Average automatic score">{auditSummary.average_score == null ? '—' : `${auditSummary.average_score}%`}</Total>

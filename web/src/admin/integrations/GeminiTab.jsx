@@ -27,7 +27,7 @@ function GeminiSummary({ geminiCfg }) {
   if (!geminiCfg?.configured) return null;
   return (
     <div
-      className="surface adm-box gap-below adm-stack small-text"
+      className="surface box-pad gap-below stack-md small-text"
     >
       <div><strong>Active Model:</strong> <code>{geminiCfg.model}</code></div>
       <div><strong>Key Source:</strong> {geminiCfg.source === 'env' ? 'Environment Variable' : 'Stored in DocketHall Integrations'}</div>

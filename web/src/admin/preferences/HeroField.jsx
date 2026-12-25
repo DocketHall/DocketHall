@@ -30,7 +30,7 @@ export default function HeroField({ images }) {
           alt="Public Portal Hero Banner"
           src={`/api/branding/hero?t=${heroVer}`}
           onError={() => setHeroLoadErr(true)}
-          className="adm-image-preview adm-cover"
+          className="panel adm-image-preview"
         />
       )}
       <LiveStatus className="muted small-text">

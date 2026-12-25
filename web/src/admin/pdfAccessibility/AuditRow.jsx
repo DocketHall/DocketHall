@@ -25,7 +25,7 @@ function DocumentCell({ it }) {
   return (
     <td data-label="Document" className="narrow">
       <div className="strong">{it.title}</div>
-      <div className="muted small-text adm-mono adm-break">
+      <div className="muted small-text code-text wrap-anywhere">
         {it.filename}
       </div>
       {it.companion_status && (
@@ -58,14 +58,14 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }) {
     setChoice(stored);
   }
   return (
-    <td data-label="Triage" className="nowrap small-text">
-      <div className="adm-stack">
+    <td data-label="Triage" className="small-text">
+      <div className="stack-md">
         {triageBadge(stored)}
         <select
           aria-label={`Triage status for ${it.title} `}
           value={choice}
           onChange={(e) => setChoice(e.target.value)}
-          className="fit-width adm-compact"
+          className="fit-width text-xs"
         >
           {Object.entries(TRIAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -80,7 +80,7 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }) {
           </BusyButton>
         )}
         {it.exempt_reason && (
-          <span className="muted small-text adm-cell-note">
+          <span className="muted small-text narrow">
             {it.exempt_reason}
           </span>
         )}
@@ -93,10 +93,10 @@ function FindingsCells({ it }) {
   const issues = (it.checks || []).filter((c) => c.status !== 'pass');
   return (
     <>
-      <td data-label="Automatic checks" className="nowrap">
+      <td data-label="Automatic checks">
         {summaryBadge(it.summary)}
         {it.human_review && (
-          <div className="muted small-text adm-cell-note">
+          <div className="muted small-text narrow">
             Reviewed by {it.human_review.reviewed_by}{it.human_review.note ? `: ${it.human_review.note}` : ''}
           </div>
         )}
@@ -119,7 +119,7 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
   const fixName = `${fixLabel}: ${it.title}`;
   if (remediatingKey === rowKey) fixLabel = 'Updating…';
   if (it.is_pdf === false) {
-    return <span className="small-text adm-wrap">Fix in the original program and upload again, or publish a web page.</span>;
+    return <span className="small-text">Fix in the original program and upload again, or publish a web page.</span>;
   }
   return (
     <>
@@ -181,7 +181,7 @@ export default function AuditRow(props) {
     <tr>
       <SelectCell {...props} rowKey={rowKey} />
       <DocumentCell {...props} />
-      <td data-label="Module" className="nowrap small-text">{props.it.module}</td>
+      <td data-label="Module" className="small-text">{props.it.module}</td>
       <TriageCell {...props} rowKey={rowKey} />
       <FindingsCells {...props} />
       <ActionsCell {...props} rowKey={rowKey} />

@@ -23,7 +23,7 @@ export default function EmailServerFields({ email }) {
   const { smtpHost, setSmtpHost, smtpPort, setSmtpPort, smtpUsername, setSmtpUsername, senderEmail, setSenderEmail, emailEnabled, setEmailEnabled } = email;
   return (
     <>
-      <div className="adm-grid adm-grid-compact">
+      <div className="card-grid">
         <div className="field">
           <label htmlFor="em-host">SMTP Host<RequiredMark /></label>
           <input

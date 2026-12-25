@@ -157,11 +157,11 @@ export default function ModulesPage({ onModulesChanged }) {
           <p className="muted gap-below flush-top">
             Start simple and grow over time. Applying a preset configures modules and sub-features in one click without deleting any existing data.
           </p>
-          <div className="adm-grid">
+          <div className="card-grid">
             {presets.map(p => (
               <div
                 key={p.id}
-                className="adm-box adm-preset"
+                className="panel box-pad stack-md"
               >
                 <div>
                   <div className="strong">{p.label}</div>
@@ -172,7 +172,7 @@ export default function ModulesPage({ onModulesChanged }) {
                 </div>
                 <BusyButton
                   type="button"
-                  className="btn sm primary"
+                  className="btn sm primary card-actions"
                   busy={!!busyPreset}
                   onClick={() => handleApplyPreset(p)}
                 >
@@ -252,15 +252,15 @@ export default function ModulesPage({ onModulesChanged }) {
                   </tr>
                   {isOpen && feats.length > 0 && (
                     <tr>
-                      <td colSpan={5} className="adm-subrow">
+                      <td colSpan={5} className="surface">
                         <div className="strong small-text gap-below">
                           {m.name} Capabilities {!m.enabled && <span className="muted">(module currently disabled)</span>}
                         </div>
-                        <div className="adm-grid">
+                        <div className="card-grid">
                           {feats.map(f => (
                             <label
                               key={f.key}
-                              className="adm-choice panel adm-box"
+                              className="check-option align-top panel box-pad"
                             >
                               <input
                                 type="checkbox"

@@ -58,10 +58,10 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
       </p>
 
       {riskTokens.length > 0 && (
-        <div className="box-warn adm-box gap-below small-text">
+        <div className="box-warn box-pad gap-below small-text">
           <strong>Verify risky values (amounts/dates):</strong>{' '}
           {riskTokens.map((tok, i) => (
-            <code key={i} className="adm-token">{tok}</code>
+            <code key={i} className="badge warn gap-right">{tok}</code>
           ))}
         </div>
       )}

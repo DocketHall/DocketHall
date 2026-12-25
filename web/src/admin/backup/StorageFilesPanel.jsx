@@ -147,27 +147,27 @@ export default function StorageFilesPanel() {
 
         {summary && (
           <div
-            className="adm-grid adm-grid-compact gap-below"
+            className="card-grid gap-below"
           >
-            <div className="adm-box">
+            <div className="panel box-pad">
               <div className="muted small-text">Total Stored</div>
               <div className="stat-value">
                 {summary.total_count} files · {formatBytes(summary.total_bytes)}
               </div>
             </div>
-            <div className="adm-box">
+            <div className="panel box-pad">
               <div className="muted small-text">Referenced</div>
               <div className="stat-value text-success">
                 {summary.referenced_count} files · {formatBytes(summary.referenced_bytes)}
               </div>
             </div>
-            <div className="adm-box">
+            <div className="panel box-pad">
               <div className="muted small-text">Orphaned</div>
               <div style={{ fontWeight: 700, fontSize: '1.05rem', color: summary.orphaned_count ? 'var(--cd-red-800)' : 'inherit' }}>
                 {summary.orphaned_count} files · {formatBytes(summary.orphaned_bytes)}
               </div>
             </div>
-            <div className="adm-box">
+            <div className="panel box-pad">
               <div className="muted small-text">Recent Unreferenced</div>
               <div className="stat-value text-info">
                 {summary.recent_count} files · {formatBytes(summary.recent_bytes)}
@@ -203,7 +203,7 @@ export default function StorageFilesPanel() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter by key, module, or reference…"
-            className="adm-grow"
+            className="field-md"
           />
         </div>
 
@@ -231,7 +231,7 @@ export default function StorageFilesPanel() {
               <tbody>
                 {items.map((it) => (
                   <tr key={it.key}>
-                    <td className="adm-mono small-text adm-break narrow">
+                    <td className="code-text small-text wrap-anywhere narrow">
                       {it.key}
                     </td>
                     <td className="nowrap small-text">{it.module}</td>
@@ -240,7 +240,7 @@ export default function StorageFilesPanel() {
                       {it.last_modified ? formatDate(it.last_modified) : '—'}
                     </td>
                     <td className="small-text narrow">
-                      <div className="adm-stack adm-stack-start">
+                      <div className="link-list">
                         <FileStatus status={it.status} />
                         {it.references?.length > 0 ? (
                           <span className="muted small-text">

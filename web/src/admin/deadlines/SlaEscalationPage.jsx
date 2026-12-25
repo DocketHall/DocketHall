@@ -161,7 +161,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         </div>
       )}
 
-      <div className="adm-grid adm-grid-compact gap-below">
+      <div className="card-grid gap-below">
         <div className="card flush">
           <div className="muted small-text">Total Flagged Items</div>
           <div className="stat-value">{summary.total}</div>

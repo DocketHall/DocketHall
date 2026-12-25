@@ -89,7 +89,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
             <select
               value={u.role}
               aria-label={`User type for ${u.username}`}
-              className="adm-compact"
+              className="text-xs"
               onChange={(e) => changeRole(u, e.target.value)}
             >
               <option value="council_member">Council Member</option>

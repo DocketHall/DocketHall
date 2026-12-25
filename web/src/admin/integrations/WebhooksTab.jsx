@@ -147,7 +147,7 @@ export default function WebhooksTab() {
         {createdSecret && (
           <div
             role="alert"
-            className="adm-box adm-box-success gap-below"
+            className="box-success box-pad small-text text-success gap-below"
           >
             <strong>Signing Secret (copy now):</strong>{' '}
             <code className="adm-select-all">{createdSecret}</code>
@@ -156,7 +156,7 @@ export default function WebhooksTab() {
 
         <form onSubmit={createWebhook} className="single-column column-narrow">
           <FormError error={createError} fields={{ name: 'webhook-name', target_url: 'webhook-url', secret: 'webhook-secret' }} />
-          <div className="adm-grid">
+          <div className="card-grid">
             <div>
               <label htmlFor="webhook-name" className="muted hint-label">Endpoint Name *</label>
               <input id="webhook-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Accounting / Zapier Sync" />
@@ -226,12 +226,12 @@ export default function WebhooksTab() {
                   <tr key={h.id}>
                     <td>
                       <strong>{h.name}</strong>
-                      <div className="muted small-text adm-mono adm-break">
+                      <div className="muted small-text code-text wrap-anywhere">
                         {h.target_url}
                       </div>
                     </td>
                     <td className="small-text">{(h.events || []).join(', ')}</td>
-                    <td className="adm-mono small-text">{h.secret_preview || '—'}</td>
+                    <td className="code-text small-text">{h.secret_preview || '—'}</td>
                     <td>
                       <button
                         type="button"
@@ -285,7 +285,7 @@ export default function WebhooksTab() {
                   <tr key={d.id}>
                     <td className="nowrap small-text">{formatDate(d.delivered_at)}</td>
                     <td className="small-text">{d.webhook_name}</td>
-                    <td className="adm-mono small-text">{d.event_type}</td>
+                    <td className="code-text small-text">{d.event_type}</td>
                     <td className="small-text">
                       <span className={`badge ${d.success ? 'active' : 'disabled'}`}>
                         {d.success ? `OK (${d.status_code})` : (d.error_message || `HTTP ${d.status_code || '?'}`)}
