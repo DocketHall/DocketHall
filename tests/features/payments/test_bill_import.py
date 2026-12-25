@@ -302,3 +302,12 @@ def test_bills_can_be_imported_without_the_module_that_keeps_the_accounts(admin_
     assert [bill(f"IMP-{n}")["bill_type"] for n in (1, 2)] == ["misc", "misc"]
     # The import leaves the module's table alone.
     assert sql("SELECT previous_balance FROM utility_accounts WHERE id = %s", made["id"])[0] == 75
+
+
+def test_a_file_of_exactly_the_largest_size_is_read(admin_client, monkeypatch):
+    from app.payments import bill_import_routes
+
+    text = f"{COLUMNS}IMP-1,citation,,Pat,,35.00,2026-12-01\n"
+    monkeypatch.setattr(bill_import_routes, "MAX_BILLS_CSV_BYTES", len(text.encode()))
+    assert ok(upload(admin_client, URL, text))["created"] == 1
+    assert upload(admin_client, URL, text + "\n").status_code == 413

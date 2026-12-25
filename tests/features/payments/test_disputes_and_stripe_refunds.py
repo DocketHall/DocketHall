@@ -241,3 +241,52 @@ def test_a_dispute_is_listed_against_the_bill_that_was_paid_with_it(admin_client
     pay("bill", disputed["id"])
     ok(deliver(anon_client, dispute()))
     assert listed(admin_client)[0][1] == disputed["reference_number"]
+
+
+def test_a_refund_is_listed_when_only_another_payment_is_held(admin_client, anon_client, pay, stripe):
+    waived, paid = make_bill(admin_client), make_bill(admin_client)
+    sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", waived["id"])
+    pay("bill", waived["id"])
+    pay("bill", paid["id"])
+    stripe.refunds = [refund()]
+    ok(deliver(anon_client, REFUNDED))
+    assert [reference for _, reference, *_ in listed(admin_client)] == [paid["reference_number"]]
+
+
+def test_a_refund_is_noted_on_its_own_held_payment_only(admin_client, anon_client, pay, stripe):
+    for bill in (make_bill(admin_client), make_bill(admin_client)):
+        sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", bill["id"])
+        pay("bill", bill["id"])
+    stripe.refunds = [refund(cents=10000)]
+    ok(deliver(anon_client, REFUNDED))
+    other, refunded = ok(admin_client.get("/api/payments/unapplied"))
+    assert "refunded in Stripe" in refunded["reason"] and "refunded in Stripe" not in other["reason"]
+
+
+def test_a_dispute_goes_to_the_department_of_the_bill_disputed(admin_client, anon_client, pay):
+    make_bill(admin_client)  # an older citation
+    pay("bill", make_bill(admin_client, bill_type="utility")["id"])
+    ok(deliver(anon_client, dispute()))
+    assert len(listed(clerk("utilities.manage"))) == 1
+    assert listed(clerk("citations.manage")) == []
+
+
+def test_the_audit_log_says_whether_it_was_a_dispute_or_a_refund(admin_client, anon_client, pay, stripe):
+    pay("bill", make_bill(admin_client)["id"])
+    ok(deliver(anon_client, dispute()))
+    stripe.refunds = [refund()]
+    ok(deliver(anon_client, REFUNDED))
+    for kind, words in (("dispute", "$100.00 disputed with the card company (dp_1)"), ("refund", "$40.00 refunded in Stripe (re_1)")):
+        assert sql("SELECT summary FROM core_audit_log WHERE action = %s", f"payment.{kind}_reported") == (words,)
+
+
+def test_settling_one_reversal_leaves_the_others_waiting(admin_client, anon_client, pay):
+    pay("bill", make_bill(admin_client)["id"])
+    for dispute_id in ("dp_1", "dp_2"):
+        ok(deliver(anon_client, dispute(id=dispute_id)))
+    first, second = ok(admin_client.get(REVERSALS))
+    ok(admin_client.post(f"{REVERSALS}/{first['id']}/resolve", json={"note": "Done"}))
+    assert [r["id"] for r in ok(admin_client.get(REVERSALS))] == [second["id"]]
+    bell = [i["key"] for i in ok(admin_client.get("/api/notifications/pending"))["items"]]
+    assert [key for key in bell if key.startswith("payment-reversal")] == [f"payment-reversal-{second['id']}"]
+    ok(admin_client.post(f"{REVERSALS}/{second['id']}/resolve", json={"note": "Done"}))

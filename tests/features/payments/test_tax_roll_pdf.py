@@ -34,3 +34,34 @@ def test_names_with_markup_are_printed_as_they_were_typed(admin_client):
         text = " ".join(" ".join(page.get_text() for page in doc).split())
     for name in names.values():
         assert name in text
+
+
+def printed(monkeypatch):
+    """What each PDF of the roll is given to typeset: its title and its page."""
+    from app.modules.utilities import tax_certification
+
+    made = []
+
+    def render(title, body, **_):
+        made.append((title, body))
+        return b"%PDF-1.4\n%%EOF"
+
+    monkeypatch.setattr(tax_certification, "render_pdf_ua", render)
+    monkeypatch.setattr(tax_certification, "named_for_title", lambda _pdf, name: f'attachment; filename="{name}.pdf"')
+    return made
+
+
+def test_a_short_roll_is_one_file_with_no_parts(admin_client, monkeypatch):
+    made = printed(monkeypatch)
+    assert admin_client.get("/api/utilities/tax-certification.pdf?part=1").status_code == 200
+    assert admin_client.get("/api/utilities/tax-certification.pdf?part=2").status_code == 404
+    [(title, body)] = made
+    assert "part" not in title.lower() and "Part 1 of" not in body
+
+
+def test_a_roll_of_more_than_3000_accounts_is_printed_in_two_parts(admin_client, monkeypatch):
+    made = printed(monkeypatch)
+    sql("INSERT INTO utility_accounts (account_number, customer_name, service_address, parcel_id, previous_balance) "
+        "SELECT 'R-' || n, 'Pat', n || ' Elm St', 'PAR-' || n, 80 FROM generate_series(1, 3001) n RETURNING id")
+    assert admin_client.get("/api/utilities/tax-certification.pdf?part=2").status_code == 200
+    assert "Part 2 of 2: accounts 3,001 to 3,001 of 3,001" in made[0][1]

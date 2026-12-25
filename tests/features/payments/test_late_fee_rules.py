@@ -305,3 +305,51 @@ def test_the_audit_log_says_what_the_automatic_fee_became(admin_client):
     automatic(admin_client, grace_days=7)
     summary = sql("SELECT summary FROM core_audit_log WHERE action = 'billing.automation_updated' ORDER BY id DESC LIMIT 1")[0]
     assert summary.startswith("Automatic late fees on: $15.00 or 0% after 7 day(s)")
+
+
+def test_a_preview_counts_only_open_bills_not_yet_charged(admin_client):
+    waived, charged, _open = (overdue(admin_client) for _ in range(3))
+    sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", waived["id"])
+    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged["id"])
+    res = ok(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15", "dry_run": True}))
+    assert res["applied"] == 1
+
+
+def test_a_fine_that_names_a_water_account_adds_nothing_to_its_balance(admin_client):
+    made = make_account(admin_client)
+    fine = overdue(admin_client, account_number=made["account_number"])
+    before = account(made["id"])["previous_balance"]
+    ok(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
+    assert due(fine) == "$115.00"
+    assert account(made["id"])["previous_balance"] == before
+
+
+def test_a_run_that_charges_nothing_is_not_in_the_audit_log(admin_client):
+    make_bill(admin_client)
+    ok(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
+    assert sql("SELECT count(*) FROM core_audit_log WHERE action = 'bill.apply_late_fees'") == (0,)
+
+
+def test_emails_need_somewhere_to_wait_until_the_fees_are_saved():
+    from app.payments.late_fees import apply_late_fees_impl
+
+    with pytest.raises(ValueError, match="deferred_emails"):
+        apply_late_fees_impl(None, 1500, 0.0, send_emails=True, allowed_bill_types={"citation"})
+
+
+def test_the_settings_can_be_read_before_any_are_saved(admin_client):
+    sql("DELETE FROM billing_automation_settings WHERE id = 1 RETURNING id")
+    assert ok(admin_client.get(AUTOMATIC))["auto_late_fees_enabled"] is False
+
+
+def test_the_daily_run_is_off_when_no_billing_module_is_on(admin_client):
+    from app import payments
+
+    automatic(admin_client)
+    sql("UPDATE core_modules SET enabled = FALSE RETURNING module_id")
+    assert payments.run_daily_late_fees_and_delinquency()["enabled"] is False
+
+
+def test_the_flat_fee_can_be_left_blank(admin_client):
+    ok(admin_client.put(AUTOMATIC, json={"auto_late_fees_enabled": True, "flat_fee": "", "percent_fee": 5}))
+    assert ok(admin_client.get(AUTOMATIC))["flat_fee"] == "$0.00"

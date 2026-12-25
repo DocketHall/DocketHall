@@ -302,3 +302,17 @@ def test_a_bill_that_does_not_exist_cannot_be_changed(admin_client):
 def test_a_line_of_a_bill_needs_more_than_spaces_for_its_name():
     with pytest.raises(ValidationError, match="cannot be empty"):
         BillLineItemIn(label="   ", amount="1.00")
+
+
+def test_a_line_item_may_be_free_or_have_no_amount(admin_client):
+    items = [{"label": "Water", "amount": "$100.00"}, {"label": "Meter note", "amount": ""}, {"label": "Fee waived", "amount": "0"}]
+    res = admin_client.post("/api/payments/bills", json={
+        "bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", "line_items": items})
+    assert res.status_code == 201, res.text
+    assert [line["amount"] for line in res.json()["line_items"]] == ["$100.00", "", "$0.00"]
+
+
+def test_a_due_date_without_dashes_is_refused(admin_client):
+    res = admin_client.post("/api/payments/bills", json={
+        "bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", "due_date": "20260701"})
+    assert res.status_code == 400, res.text
