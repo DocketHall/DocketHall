@@ -431,7 +431,8 @@ class ToolRulesTests(unittest.TestCase):
         class _CsvImportConn(_FakeConnBase):
             def execute(self, q, params=()):
                 res = MagicMock()
-                res.fetchone.return_value = None
+                # Nothing is stored yet, and an insert answers with the new row.
+                res.fetchone.return_value = {"id": 1} if "RETURNING" in str(q) else None
                 return res
 
         fake_pool = MagicMock()
