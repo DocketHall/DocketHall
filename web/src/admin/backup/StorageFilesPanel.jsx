@@ -17,24 +17,12 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import DataTable from '../../core/DataTable.jsx';
-import { api, formatDate } from '../../core/api.js';
+import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-
-function formatBytes(bytes) {
-  const n = Number(bytes || 0);
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
-  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-}
-
-function FileStatus({ status }) {
-  if (status === 'referenced') return <span className="badge ok">Referenced</span>;
-  if (status === 'recent') return <span className="badge info">Recent</span>;
-  return <span className="badge danger">Orphaned</span>;
-}
+import { formatBytes } from './storageFiles.jsx';
+import StorageSummaryCards from './StorageSummaryCards.jsx';
+import StorageFilesTable from './StorageFilesTable.jsx';
 
 export default function StorageFilesPanel() {
   const showToast = useToast();
@@ -146,34 +134,7 @@ export default function StorageFilesPanel() {
         </div>
 
         {summary && (
-          <div
-            className="card-grid gap-below"
-          >
-            <div className="panel box-pad">
-              <div className="muted small-text">Total Stored</div>
-              <div className="stat-value">
-                {summary.total_count} files · {formatBytes(summary.total_bytes)}
-              </div>
-            </div>
-            <div className="panel box-pad">
-              <div className="muted small-text">Referenced</div>
-              <div className="stat-value text-success">
-                {summary.referenced_count} files · {formatBytes(summary.referenced_bytes)}
-              </div>
-            </div>
-            <div className="panel box-pad">
-              <div className="muted small-text">Orphaned</div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: summary.orphaned_count ? 'var(--cd-red-800)' : 'inherit' }}>
-                {summary.orphaned_count} files · {formatBytes(summary.orphaned_bytes)}
-              </div>
-            </div>
-            <div className="panel box-pad">
-              <div className="muted small-text">Recent Unreferenced</div>
-              <div className="stat-value text-info">
-                {summary.recent_count} files · {formatBytes(summary.recent_bytes)}
-              </div>
-            </div>
-          </div>
+          <StorageSummaryCards summary={summary} />
         )}
 
         <div className="cluster-center gap-below">
@@ -216,67 +177,7 @@ export default function StorageFilesPanel() {
         {!loading && items.length === 0 ? (
           <div className="empty-state">No storage objects match the current filter.</div>
         ) : (
-          <div role="region" aria-label="Storage files" tabIndex={0} className="scroll-x">
-            <DataTable aria-label="Storage files" className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Object Key</th>
-                  <th scope="col">Module</th>
-                  <th scope="col">Size</th>
-                  <th scope="col">Modified</th>
-                  <th scope="col">Status &amp; References</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((it) => (
-                  <tr key={it.key}>
-                    <td className="code-text small-text wrap-anywhere narrow">
-                      {it.key}
-                    </td>
-                    <td className="nowrap small-text">{it.module}</td>
-                    <td className="nowrap small-text">{formatBytes(it.size_bytes)}</td>
-                    <td className="nowrap small-text">
-                      {it.last_modified ? formatDate(it.last_modified) : '—'}
-                    </td>
-                    <td className="small-text narrow">
-                      <div className="link-list">
-                        <FileStatus status={it.status} />
-                        {it.references?.length > 0 ? (
-                          <span className="muted small-text">
-                            {it.references.join('; ')}
-                          </span>
-                        ) : (
-                          <span className="muted small-text">
-                            {it.status === 'recent'
-                              ? 'Unreferenced (within grace window)'
-                              : 'No database or markdown references'}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="nowrap">
-                      {it.status === 'referenced' ? (
-                        <span className="muted small-text" title="Delete from the source record instead">
-                          In use
-                        </span>
-                      ) : (
-                        <BusyButton
-                          type="button"
-                          className="btn sm danger"
-                          aria-label={`Delete storage object ${it.key}`}
-                          busy={deletingKey === it.key}
-                          onClick={() => handleDelete(it)}
-                        >
-                          {deletingKey === it.key ? 'Deleting…' : 'Delete'}
-                        </BusyButton>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
+          <StorageFilesTable items={items} deletingKey={deletingKey} handleDelete={handleDelete} />
         )}
       </div>
     </div>

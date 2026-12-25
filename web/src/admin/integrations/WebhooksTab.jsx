@@ -17,14 +17,12 @@
 
 import React, { useCallback, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import DataTable from '../../core/DataTable.jsx';
-import { api, formatDate } from '../../core/api.js';
+import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
-import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
 import { useLoad } from '../../core/useLoad.js';
-import RowActions from '../../core/RowActions.jsx';
-import LoadError from '../../core/LoadError.jsx';
+import WebhookCreateForm from './WebhookCreateForm.jsx';
+import WebhookList from './WebhookList.jsx';
+import WebhookDeliveries from './WebhookDeliveries.jsx';
 
 export default function WebhooksTab() {
   const showToast = useToast();
@@ -155,148 +153,34 @@ export default function WebhooksTab() {
           </div>
         )}
 
-        <form onSubmit={createWebhook} className="single-column column-narrow">
-          <FormError error={createError} fields={{ name: 'webhook-name', target_url: 'webhook-url', secret: 'webhook-secret' }} />
-          <div className="card-grid">
-            <div>
-              <label htmlFor="webhook-name" className="muted hint-label">Endpoint Name *</label>
-              <input id="webhook-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Accounting / Zapier Sync" />
-            </div>
-            <div>
-              <label htmlFor="webhook-url" className="muted hint-label">Target URL *</label>
-              <input id="webhook-url" required type="url" value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="https://hooks.example.com/dockethall" />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="webhook-secret" className="muted hint-label">Signing Secret (optional, auto-generated if blank)</label>
-            <input id="webhook-secret" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="whsec_…" />
-          </div>
-          <div>
-            <div className="muted small-text gap-below-sm flush-top">Subscribed Events</div>
-            <div className="cluster-tight">
-              <label className="check-option strong">
-                <input type="checkbox" checked={selectedEvents.includes('*')} onChange={() => toggleEvent('*')} />
-                All Events (*)
-              </label>
-              {eventsCatalog.map((ev) => (
-                <label key={ev.key} className="check-option">
-                  <input
-                    type="checkbox"
-                    checked={selectedEvents.includes('*') || selectedEvents.includes(ev.key)}
-                    disabled={selectedEvents.includes('*')}
-                    onChange={() => toggleEvent(ev.key)}
-                  />
-                  {ev.label} (<code>{ev.key}</code>)
-                </label>
-              ))}
-            </div>
-          </div>
-          <div>
-            <BusyButton type="submit" className="btn sm primary" busy={saving}>
-              {saving ? 'Adding…' : 'Add Outbound Webhook'}
-            </BusyButton>
-          </div>
-        </form>
+        <WebhookCreateForm
+          createWebhook={createWebhook}
+          createError={createError}
+          name={name}
+          setName={setName}
+          targetUrl={targetUrl}
+          setTargetUrl={setTargetUrl}
+          secret={secret}
+          setSecret={setSecret}
+          selectedEvents={selectedEvents}
+          toggleEvent={toggleEvent}
+          eventsCatalog={eventsCatalog}
+          saving={saving}
+        />
       </div>
 
-      <div className="card">
-        <div className="between gap-below">
-          <h2 className="flush">Configured Endpoints ({webhooks.length})</h2>
-          <BusyButton type="button" className="btn sm" onClick={loadWebhooks} busy={loading}>Refresh</BusyButton>
-        </div>
-        {loadError ? (
-          <LoadError message={loadError} onRetry={loadWebhooks} />
-        ) : !webhooks.length ? (
-          <div className="empty-state">No outbound webhooks configured yet.</div>
-        ) : (
-          <div role="region" aria-label="Configured Endpoints" tabIndex={0} className="scroll-x">
-            <DataTable aria-label="Configured Endpoints" className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Name &amp; URL</th>
-                  <th scope="col">Events</th>
-                  <th scope="col">Secret</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {webhooks.map((h) => (
-                  <tr key={h.id}>
-                    <td>
-                      <strong>{h.name}</strong>
-                      <div className="muted small-text code-text wrap-anywhere">
-                        {h.target_url}
-                      </div>
-                    </td>
-                    <td className="small-text">{(h.events || []).join(', ')}</td>
-                    <td className="code-text small-text">{h.secret_preview || '—'}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className={`btn sm${h.enabled ? ' primary' : ''}`}
-                        aria-pressed={Boolean(h.enabled)}
-                        aria-label={h.enabled ? `Enabled webhook ${h.name || h.target_url}, click to disable` : `Disabled webhook ${h.name || h.target_url}, click to enable`}
-                        onClick={() => toggleEnabled(h)}
-                      >
-                        {h.enabled ? 'Enabled' : 'Disabled'}
-                      </button>
-                    </td>
-                    <td className="nowrap">
-                      <RowActions label={`More actions for webhook ${h.name || h.target_url}`}>
-                        <BusyButton
-                          type="button"
-                          className="btn sm"
-                          aria-label={testingId === h.id ? `Testing webhook ${h.name || h.target_url}` : `Send Test for webhook ${h.name || h.target_url}`}
-                          busy={testingId === h.id}
-                          onClick={() => testHook(h)}
-                        >
-                          {testingId === h.id ? 'Testing…' : 'Send Test'}
-                        </BusyButton>
-                        <button type="button" className="btn sm danger" aria-label={`Delete webhook ${h.name || h.url}`} onClick={() => deleteHook(h)}>Delete</button>
-                      </RowActions>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
-      </div>
+      <WebhookList
+        webhooks={webhooks}
+        loadWebhooks={loadWebhooks}
+        loading={loading}
+        loadError={loadError}
+        toggleEnabled={toggleEnabled}
+        testingId={testingId}
+        testHook={testHook}
+        deleteHook={deleteHook}
+      />
 
-      <div className="card">
-        <h2>Recent Deliveries ({deliveries.length})</h2>
-        {!deliveries.length ? (
-          <div className="empty-state">No webhook deliveries recorded yet.</div>
-        ) : (
-          <div role="region" aria-label="Recent Deliveries" tabIndex={0} className="scroll-x">
-            <DataTable aria-label="Recent Deliveries" className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Time</th>
-                  <th scope="col">Endpoint</th>
-                  <th scope="col">Event</th>
-                  <th scope="col">Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {deliveries.map((d) => (
-                  <tr key={d.id}>
-                    <td className="nowrap small-text">{formatDate(d.delivered_at)}</td>
-                    <td className="small-text">{d.webhook_name}</td>
-                    <td className="code-text small-text">{d.event_type}</td>
-                    <td className="small-text">
-                      <span className={`badge ${d.success ? 'active' : 'disabled'}`}>
-                        {d.success ? `OK (${d.status_code})` : (d.error_message || `HTTP ${d.status_code || '?'}`)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
-      </div>
+      <WebhookDeliveries deliveries={deliveries} />
     </div>
   );
 }
