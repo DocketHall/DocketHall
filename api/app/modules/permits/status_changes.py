@@ -50,8 +50,11 @@ def _enforce_status_gates(
     override_compliance: bool = False,
     override_gates: bool = False,
     override_unpaid_balance: bool = False,
-) -> None:
-    """Raise HTTP 400 when `permit` may not move to `new_status`."""
+) -> list[str]:
+    """Raise HTTP 400 when `permit` may not move to `new_status`.
+
+    Returns the contractor compliance problems that `override_compliance` let through.
+    """
     if new_status == "closed":
         if permit.get("requires_as_built") and permit.get("as_built_status") != "approved":
             raise HTTPException(status_code=400, detail="Waiting on approved As-Built drawing.")
@@ -76,13 +79,16 @@ def _enforce_status_gates(
             )
         cid = permit.get("contractor_id")
         lic = permit.get("contractor_license") or ""
-        if (cid is not None or lic) and not override_compliance:
+        if cid is not None or lic:
             comp = check_contractor_compliance(conn, lic, contractor_id=cid)
             if comp["matched"] and not comp["compliant"]:
+                if override_compliance:
+                    return comp["issues"]
                 raise HTTPException(
                     status_code=400,
                     detail="Contractor Compliance Gate failed before issuance: " + "; ".join(comp["issues"]),
                 )
+    return []
 
 
 def apply_permit_status_change(
@@ -111,8 +117,9 @@ def apply_permit_status_change(
     previous = permit["status"]
     changed = previous != new_status
     notes = review_notes.strip() if review_notes is not None else None
+    overridden: list[str] = []
     if changed:
-        _enforce_status_gates(
+        overridden = _enforce_status_gates(
             conn,
             permit,
             new_status,
@@ -158,6 +165,15 @@ def apply_permit_status_change(
             "permits",
             permit["permit_number"],
             f"{permit['permit_number']}: {previous} -> {new_status}",
+            conn=conn,
+        )
+    if overridden:
+        record_audit(
+            user["username"],
+            "permits.compliance_override",
+            "permits",
+            str(permit_id),
+            f"Issued {permit['permit_number']} although the contractor failed the compliance check: {'; '.join(overridden)}",
             conn=conn,
         )
     return {

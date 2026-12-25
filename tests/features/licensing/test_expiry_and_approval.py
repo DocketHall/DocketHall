@@ -17,6 +17,7 @@
 import pytest
 
 from tests.support.clock import set_clock
+from tests.support.complaints import audits
 from tests.support.payments import clerk, make_permit, ok, sql, uid
 from tests.support.permits import catch_mail, make_contractor, sign_up
 
@@ -74,6 +75,29 @@ def test_a_contractor_with_no_insurance_is_warned_about_and_not_issued_a_permit(
     res = admin_client.patch(url, json={"status": "issued"})
     assert res.status_code == 400 and reason in res.json()["detail"]
     ok(admin_client.patch(url, json={"status": "issued", "override_compliance": True}))
+
+
+def test_the_audit_log_names_who_overrode_contractor_compliance_and_why(admin_client, applicant_client):
+    contractor = make_contractor(admin_client, insurance_expires_at="")
+    permit = make_permit(admin_client, applicant_client, fee="", contractor_id=contractor["id"])
+    ok(clerk("permits.manage").patch(f"/api/permits/{permit['id']}", json={"status": "issued", "override_compliance": True}))
+    (who, *what), = audits("permits.compliance_override")
+    assert who.startswith("clerk_") and what == ["permits.compliance_override", "permits", str(permit["id"])]
+    summary = sql("SELECT summary FROM core_audit_log WHERE action = 'permits.compliance_override'")[0]
+    assert permit["permit_number"] in summary and "No liability insurance on record" in summary
+
+
+def test_an_override_that_overrode_nothing_is_not_recorded(admin_client, applicant_client):
+    insured, uninsured = make_contractor(admin_client), make_contractor(admin_client, insurance_expires_at="")
+
+    def patch(status, **over):
+        permit = make_permit(admin_client, applicant_client, fee="", **over)
+        ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": status, "override_compliance": True}))
+
+    patch("issued", contractor_id=insured["id"])  # nothing wrong with the contractor
+    patch("issued")  # no contractor
+    patch("approved", contractor_id=uninsured["id"])  # the gate is on issuance only
+    assert audits("permits.compliance_override") == []
 
 
 def test_a_new_registration_counts_once_staff_approve_it(admin_client, applicant_client):
