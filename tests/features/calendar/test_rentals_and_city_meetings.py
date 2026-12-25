@@ -19,7 +19,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.civic_time import city_today
+from app.civic_time import city_today, parse_clock
 from app.modules.reservations.city_use import is_at, span
 
 from tests.support.assistant import done
@@ -35,6 +35,8 @@ def day(days=30):
 
 @pytest.fixture()
 def hall(admin_client):
+    # Another facility, so that looking up the wrong one shows.
+    ok(admin_client.post(f"{URL}/facilities", json={"name": "Pavilion", "daily_fee": "$10.00"}), 201)
     return ok(admin_client.post(f"{URL}/facilities", json={
         "name": "Town Hall", "daily_fee": "$100.00", "hourly_fee": "$25.00"}), 201)["id"]
 
@@ -73,6 +75,27 @@ def listed(admin):
 ])
 def test_which_places_are_the_facility(location, name, there):
     assert is_at(location, name) is there
+
+
+@pytest.mark.parametrize(("typed", "clock"), [
+    ("19:00", (19, 0)),
+    ("7:05", (7, 5)),
+    ("7 pm", (19, 0)),
+    ("1 PM", (13, 0)),
+    ("12 pm", (12, 0)),
+    ("12:30 a.m.", (0, 30)),
+    ("10:30 PM", (22, 30)),
+    ("23:59", (23, 59)),
+    ("7", None),
+    ("0 pm", None),
+    ("13 pm", None),
+    ("24:00", None),
+    ("10:60", None),
+    ("noon", None),
+    ("", None),
+])
+def test_times_as_staff_type_them(typed, clock):
+    assert parse_clock(typed) == clock
 
 
 @pytest.mark.parametrize(("start", "end", "minutes"), [
@@ -136,6 +159,13 @@ def test_only_requests_and_bookings_still_to_come_show_a_clash(admin_client, ano
     for n in (0, 30, -1):
         event(admin_client, event_date=day(n), start_time="", end_time="")
     assert listed(admin_client) == {today["id"]: "Overlaps “Parks Committee”", declined["id"]: "", past["id"]: ""}
+
+
+def test_the_staff_list_can_be_narrowed_by_status(admin_client, anon_client, hall):
+    waiting, agreed = (ok(ask(anon_client, hall, event_date=day(n)), 201)["id"] for n in (30, 31))
+    ok(approve(admin_client, {"id": agreed}))
+    for status, ids in (("all", {waiting, agreed}), ("pending", {waiting}), ("approved", {agreed})):
+        assert {r["id"] for r in ok(admin_client.get(f"{URL}/reservations", params={"status": status}))} == ids
 
 
 def test_a_council_meeting_takes_the_usual_meeting_place(admin_client, anon_client, hall):

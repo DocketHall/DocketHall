@@ -31,6 +31,11 @@ def meeting(admin, **fields):
     return finalize(admin, make_agenda(admin, **{"meeting_date": "2026-03-11", **fields})["id"])["id"]
 
 
+def another_meeting_far_off(admin):
+    """So that reading the wrong meeting's date shows."""
+    meeting(admin, meeting_date="2090-01-01")
+
+
 def comment(client, agenda):
     return client.post(f"/api/agendas/public/{agenda}/comments", json={"body": "Please fix the road."})
 
@@ -54,6 +59,7 @@ def shown(client, agenda):
     ("", "2026-03-12T05:00:00+00:00", False),
 ])
 def test_comments_close_when_the_meeting_starts(admin_client, applicant_client, monkeypatch, meeting_time, moment, accepted):
+    another_meeting_far_off(admin_client)
     agenda = meeting(admin_client, meeting_time=meeting_time)
     set_clock(monkeypatch, moment)
     res = comment(applicant_client, agenda)
@@ -67,6 +73,7 @@ def test_comments_close_when_the_meeting_starts(admin_client, applicant_client, 
 
 @pytest.mark.parametrize(("moment", "accepted"), [("2026-03-12T04:59:59+00:00", True), ("2026-03-12T05:00:00+00:00", False)])
 def test_speaker_sign_up_stays_open_through_the_day_of_the_meeting(admin_client, anon_client, monkeypatch, moment, accepted):
+    another_meeting_far_off(admin_client)
     agenda = meeting(admin_client, meeting_time="6:00 PM")
     set_clock(monkeypatch, moment)
     res = sign_up_to_speak(anon_client, agenda)
@@ -76,6 +83,12 @@ def test_speaker_sign_up_stays_open_through_the_day_of_the_meeting(admin_client,
         assert (res.status_code, res.json()["detail"]) == (409, OVER)
         assert sql("SELECT count(*) FROM agenda_speakers") == (0,)
     assert shown(anon_client, agenda)[1] is accepted
+
+
+def test_nobody_signs_up_for_an_agenda_that_is_not_published(admin_client, anon_client):
+    draft = make_agenda(admin_client, meeting_date="2090-01-01")["id"]
+    res = sign_up_to_speak(anon_client, draft)
+    assert (res.status_code, res.json()["detail"]) == (404, "Agenda not found")
 
 
 def test_a_meeting_with_no_date_takes_both(admin_client, anon_client, applicant_client):
