@@ -117,7 +117,7 @@ def _index_element_ids(pdf, elements: dict[int, dict]) -> None:
     named = sorted((element["ID"].string, number) for number, element in elements.items() if "ID" in element)
     if named:
         # Imported here: slow to load.
-        import pydyf
+        import pydyf  # type: ignore[import-untyped]  # ships no type information
 
         root = pdf.objects[int(pdf.catalog["StructTreeRoot"].split()[0])]
         root["IDTree"] = pydyf.Dictionary(
