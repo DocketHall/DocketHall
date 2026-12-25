@@ -191,6 +191,18 @@ describe('PDF accessibility honesty and publishing', () => {
   });
 });
 
+describe('private files', () => {
+  it('lists what is wrong with a file that is only checked, and offers no change to it', async () => {
+    const file = { ...doc(1), source_type: 'permit_document', module: 'Permits', check_only: true };
+    routes = [['GET', '/api/pdf/audit?', () => jsonResponse({ summary: summary(), items: [file] })]];
+    render(<PdfAccessibilityPage canManageSettings />);
+    expect(await screen.findByText('Checked only. Open it from its own screen.')).toBeInTheDocument();
+    for (const name of [/Web version: Doc 1/, /Fix metadata/, /Mark reviewed/]) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Select Doc 1' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /Triage status for Doc 1/ })).toBeNull();
+  });
+});
+
 describe('fixing a stored PDF', () => {
   let fetchSpy;
 

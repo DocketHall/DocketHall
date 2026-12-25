@@ -28,6 +28,9 @@ export default function AuditFilters({ moduleFilter, setModuleFilter, statusFilt
         <option value="City Notices">City Notices</option>
         <option value="City Code">City Code</option>
         <option value="Records">Records</option>
+        <option value="Permits">Permits</option>
+        <option value="Complaints">Complaints</option>
+        <option value="Records Requests">Records Requests</option>
       </select>
       <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by compliance status" className="fit-width">
         <option value="all">All statuses</option>

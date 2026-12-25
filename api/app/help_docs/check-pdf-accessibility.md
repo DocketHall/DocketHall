@@ -12,11 +12,11 @@ Find files that people using screen readers cannot read, and fix or replace them
 
 ## Who can do this
 
-Staff with permission to manage city settings can use every tab. The list shows only the documents you can already manage: agendas, notices, city code or records.
+Staff with permission to manage city settings can use every tab. The list shows only the documents you can already manage: agendas, notices, city code, records, permits, complaints or records requests.
 
 Staff who manage agendas, but not city settings, see two tabs: **Accessibility Requests** and **Check a File**.
 
-Staff who manage notices, city code or records see **Check a File**.
+Staff who manage notices, city code, records, permits or complaints see **Check a File**.
 
 ## Before you start
 
@@ -35,6 +35,10 @@ Staff who manage notices, city code or records see **Check a File**.
    - Text read from a scanned page can be wrong. Check names, amounts and dates.
    - A title that does not match the record can mean that the wrong file was attached.
 5. When you have checked a file yourself, select **Mark reviewed** and write what you checked. You cannot do this while a check fails.
+
+### Files that are only checked
+
+Permit documents, property surveys, contractor documents, complaint files and records-request responses are private. The list shows what the checks find, and you cannot change them or publish a web version there. Open each from its own screen, where an **Accessibility warning** also shows. Confidential complaint files are not listed. No upload from a resident is refused.
 
 ### Publish a web version
 

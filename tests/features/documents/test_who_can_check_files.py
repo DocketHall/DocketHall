@@ -29,8 +29,8 @@ def test_everyone_whose_uploads_are_checked_can_check_a_file_first(applicant_cli
         return client.post(f"/api/pdf/{path}", files={"file": ("a.pdf", PDF, "application/pdf")}).status_code
 
     assert (send(anon_client), send(applicant_client)) == (401, 403)
-    assert send(sign_up("non_admin_staff", "permits.manage")) == 403
-    for permission in ("agendas.manage", "codification.manage", "notices.manage", "records.manage", "settings.manage"):
+    assert send(sign_up("non_admin_staff", "gallery.manage")) == 403
+    for permission in ("agendas.manage", "codification.manage", "complaints.manage", "notices.manage", "permits.manage", "records.manage", "settings.manage"):
         assert send(sign_up("non_admin_staff", permission)) not in (401, 403), permission
 
 

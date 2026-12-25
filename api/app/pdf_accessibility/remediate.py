@@ -614,6 +614,7 @@ def _audit_item(target: dict[str, Any], rep: dict[str, Any], digest: str, ctx: _
             if (review := ctx.review_map.get(key)) and review["source_sha256"] == digest else None
         ),
         "has_original": key in ctx.original_keys,
+        "check_only": stored_pdf_kind(target["source_type"]).check_only,
     }
 
 
@@ -747,6 +748,24 @@ def check_stored_document(source_type: str, source_id: int) -> tuple[dict[str, A
     with _check_slot():
         report, _, digest = _check_audit_target(document_bucket(), target)
     return report, digest
+
+
+def stored_file_problems(object_key: str, filename: str) -> dict[str, list[str]]:
+    """What is wrong with a stored file, for a warning beside it. Files of other types have nothing to check."""
+    ext = os.path.splitext(filename.lower())[1]
+    if ext in _OLD_OFFICE_EXTENSIONS:
+        return {"problems": [f"This is an old type of file ({ext}), which cannot be checked."]}
+    if ext != ".pdf" and ext not in _OFFICE_EXTENSIONS:
+        return {"problems": []}
+    with _check_slot():
+        raw = read_bounded_storage_pdf(document_bucket(), object_key.lstrip("/"))
+        try:
+            report = pdf_check.check_any_file(raw, filename)
+        except HTTPException as exc:
+            if exc.status_code not in (400, 422):
+                raise
+            return {"problems": [str(exc.detail)]}
+    return {"problems": pdf_check.plain_problems(report)}
 
 
 @router.get("/audit")
