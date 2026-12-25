@@ -1,0 +1,41 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""One check of one stored file, for the screens where staff read it."""
+import os
+
+from fastapi import HTTPException
+
+from ..pdf import check as pdf_check
+from ..storage import document_bucket
+from .remediate import _OFFICE_EXTENSIONS, _OLD_OFFICE_EXTENSIONS, _check_slot, read_bounded_storage_pdf
+
+
+def stored_file_problems(object_key: str, filename: str) -> dict[str, list[str]]:
+    """What is wrong with a stored file, for a warning beside it. Files of other types have nothing to check."""
+    ext = os.path.splitext(filename.lower())[1]
+    if ext in _OLD_OFFICE_EXTENSIONS:
+        return {"problems": [f"This is an old type of file ({ext}), which cannot be checked."]}
+    if ext != ".pdf" and ext not in _OFFICE_EXTENSIONS:
+        return {"problems": []}
+    with _check_slot():
+        raw = read_bounded_storage_pdf(document_bucket(), object_key.lstrip("/"))
+        try:
+            report = pdf_check.check_any_file(raw, filename)
+        except HTTPException as exc:
+            if exc.status_code not in (400, 422):
+                raise
+            return {"problems": [str(exc.detail)]}
+    return {"problems": pdf_check.plain_problems(report)}
