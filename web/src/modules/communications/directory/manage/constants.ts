@@ -103,7 +103,7 @@ export const EMPTY_LOCATION: LocationDraft = {
   amenities: '',
   latitude: '',
   longitude: '',
-  ada_accessible: true,
+  ada_accessible: false,
   sort_order: 0,
   is_public: true,
 };

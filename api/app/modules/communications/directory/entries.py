@@ -113,6 +113,12 @@ def remove_contact(contact_id: int) -> str:
 # ------------------------------------------------------------------ FAQs
 
 
+def _require_answer(is_public: bool, answer: str) -> None:
+    """Refuse to show residents a question with nothing under it."""
+    if is_public and not answer.strip():
+        raise HTTPException(status_code=400, detail="Write an answer, or uncheck Visible on Public Portal")
+
+
 def faqs() -> list[dict]:
     with pool.connection() as conn:
         return [shown.faq(r) for r in queries.all_faqs(conn)]
@@ -121,6 +127,7 @@ def faqs() -> list[dict]:
 def add_faq(body: FaqIn) -> dict:
     values = _typed(body, "question", "Question is required")
     values["category"] = values["category"] or "General"
+    _require_answer(values["is_public"], values["answer"])
     with pool.connection() as conn:
         return shown.faq(queries.insert_faq(conn, values))
 
@@ -128,7 +135,10 @@ def add_faq(body: FaqIn) -> dict:
 def change_faq(faq_id: int, body: FaqPatch) -> dict:
     changes = _typed(body, "question", "Question is required")
     with pool.connection() as conn:
-        return shown.faq(_found(queries.update_faq(conn, faq_id, changes), "FAQ not found"))
+        row = _found(queries.update_faq(conn, faq_id, changes), "FAQ not found")
+        # Checked as it would be saved; refusing here undoes the change.
+        _require_answer(row["is_public"], row["answer"])
+        return shown.faq(row)
 
 
 def remove_faq(faq_id: int) -> None:

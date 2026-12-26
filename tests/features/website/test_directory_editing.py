@@ -79,3 +79,28 @@ def test_a_hidden_or_deleted_entry_is_not_shown_to_the_public(admin_client, anon
     assert made["id"] not in [e["id"] for e in ok(admin_client.get(collection))]
     assert admin_client.delete(url).status_code == admin_client.patch(url, json={"sort_order": 1}).status_code == 404
     assert audits("directory.")[-1][1].endswith("_delete")
+
+
+@pytest.mark.parametrize("kind", ["contacts", "resources", "locations"])
+def test_a_listed_phone_number_has_digits_to_dial(admin_client, kind):
+    url = f"/api/directory/{kind}"
+    for phone in ("abc", "call 12"):
+        assert admin_client.post(url, json={"name": "Desk", "phone": phone}).status_code == 422, phone
+    made = [ok(admin_client.post(url, json={"name": "Desk", "phone": phone}), 201) for phone in ("", "911", "555-FOR-HELP")]
+    assert [m["phone"] for m in made] == ["", "911", "555-FOR-HELP"]
+    assert admin_client.patch(f"{url}/{made[1]['id']}", json={"phone": "abc"}).status_code == 422
+
+
+def test_a_question_without_an_answer_is_not_shown_to_residents(admin_client):
+    url, message = "/api/directory/faqs", "Write an answer, or uncheck Visible on Public Portal"
+    res = admin_client.post(url, json={"question": "When?", "answer": "  "})
+    assert (res.status_code, res.json()["detail"]) == (400, message)
+    draft = ok(admin_client.post(url, json={"question": "When?", "is_public": False}), 201)["id"]
+    res = admin_client.patch(f"{url}/{draft}", json={"is_public": True})
+    assert (res.status_code, res.json()["detail"]) == (400, message)
+    assert [f["is_public"] for f in ok(admin_client.get(url)) if f["id"] == draft] == [False]
+    ok(admin_client.patch(f"{url}/{draft}", json={"is_public": True, "answer": "Monday"}))
+
+
+def test_a_location_is_not_called_accessible_unless_someone_says_so(admin_client):
+    assert ok(admin_client.post("/api/directory/locations", json={"name": "Old mill"}), 201)["ada_accessible"] is False

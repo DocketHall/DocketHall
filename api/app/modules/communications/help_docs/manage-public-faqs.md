@@ -23,7 +23,7 @@ Write each answer and have it checked by the department it concerns.
 1. Open [**Public FAQs**](/app/directory-manage/faqs).
 2. Select **+ Add FAQ**.
 3. Enter **Question**, **Answer** and **Category**. Use **Order** to arrange them.
-4. Leave **Visible on Public Portal** checked and select **Add FAQ**.
+4. Leave **Visible on Public Portal** checked and select **Add FAQ**. A question shown to residents needs an answer; clear the box to save one you have not answered yet.
 
 To change one, select **Edit**, then **Save FAQ**.
 

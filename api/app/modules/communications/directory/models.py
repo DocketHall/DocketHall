@@ -17,6 +17,14 @@
 from pydantic import BaseModel, Field, field_validator
 
 from ....email_addresses import validate_email_field
+from ....phone_numbers import PHONE_ERROR
+
+
+def _check_listed_phone(value: str | None) -> str | None:
+    """A listed number may be short, such as 911, or spelled, such as 555-FOR-HELP, but it has digits to dial."""
+    if value and value.strip() and sum(ch.isdigit() for ch in value) < 3:
+        raise ValueError(PHONE_ERROR)
+    return value
 
 
 class ContactIn(BaseModel):
@@ -31,6 +39,7 @@ class ContactIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
+    _check_phone = field_validator("phone")(_check_listed_phone)
     _check_email = field_validator("email")(validate_email_field)
 
 
@@ -46,6 +55,7 @@ class ContactPatch(BaseModel):
     sort_order: int | None = None
     is_public: bool | None = None
 
+    _check_phone = field_validator("phone")(_check_listed_phone)
     _check_email = field_validator("email")(validate_email_field)
 
 
@@ -78,6 +88,7 @@ class ResourceIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
+    _check_phone = field_validator("phone")(_check_listed_phone)
     _check_email = field_validator("email")(validate_email_field)
 
 
@@ -94,6 +105,7 @@ class ResourcePatch(BaseModel):
     sort_order: int | None = None
     is_public: bool | None = None
 
+    _check_phone = field_validator("phone")(_check_listed_phone)
     _check_email = field_validator("email")(validate_email_field)
 
 
@@ -137,12 +149,13 @@ class LocationIn(BaseModel):
     email: str = Field("", max_length=254)
     website_url: str = Field("", max_length=2048)
     amenities: str = Field("", max_length=2000)
-    ada_accessible: bool = True
+    ada_accessible: bool = False
     latitude: float | None = Field(None, ge=-90.0, le=90.0, allow_inf_nan=False)
     longitude: float | None = Field(None, ge=-180.0, le=180.0, allow_inf_nan=False)
     sort_order: int = 0
     is_public: bool = True
 
+    _check_phone = field_validator("phone")(_check_listed_phone)
     _check_email = field_validator("email")(validate_email_field)
 
 
@@ -162,4 +175,5 @@ class LocationPatch(BaseModel):
     sort_order: int | None = None
     is_public: bool | None = None
 
+    _check_phone = field_validator("phone")(_check_listed_phone)
     _check_email = field_validator("email")(validate_email_field)
