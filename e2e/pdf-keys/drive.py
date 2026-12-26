@@ -289,7 +289,7 @@ def opened(viewer, name: str, found: list[dict], hits: dict[int, int], save: pat
 
 
 # A planted file is tried only for what it was planted for
-PARTS = {"planted-cropped": "scroll", "planted-trap": "leave", "planted-untabbed": "links", "planted-dead": "links",
+PARTS = {"planted-cropped": "scroll", "planted-trap": "leave", "planted-held": "leave", "planted-untabbed": "links", "planted-dead": "links",
          "planted-order": "links", "planted-unsized": "links", "planted-offpage": "links"}
 
 
@@ -313,7 +313,8 @@ def check(viewer, path: pathlib.Path, work: pathlib.Path, out: pathlib.Path) -> 
     kinds = sweep(viewer, name, 30 + 2 * len(found), save)
     hits, rings = identify(viewer, name, kinds, len(found), save) if found and part != "leave" else ({}, {})
     seen |= {"stops": kinds, "hits": hits}
-    last = max(hits) if hits else next((s for s, k in enumerate(kinds, 1) if k != "viewer"), 1)
+    # With no link to stand on, leaving is tried from the first stop inside the document
+    last = max(hits) if hits else next((s for s, k in enumerate(kinds, 1) if k in ("document", "whole")), 1)
     if part in (None, "leave"):
         leaving(viewer, name, kinds, last, problems)
     if part == "leave":
