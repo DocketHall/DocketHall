@@ -21,7 +21,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { confirmAction, useConfirmDialog } from '../ConfirmDialog.jsx';
 import { ToastProvider } from '../toast.jsx';
 
-function ConfirmHarness({ onResult }) {
+function ConfirmHarness({ onResult, promptRequired }) {
   const { askConfirm, confirmDialog } = useConfirmDialog();
   return (
     <div>
@@ -32,6 +32,7 @@ function ConfirmHarness({ onResult }) {
             title: 'Save as Template',
             promptLabel: 'Template name',
             promptDefault: 'Council Template',
+            promptRequired,
             confirmLabel: 'Save Template',
           });
           onResult(val);
@@ -60,6 +61,22 @@ describe('ConfirmDialog', () => {
       expect(onResult).toHaveBeenCalledWith('Regular Meeting Template');
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps a prompt that needs an answer open while it is blank', () => {
+    const onResult = vi.fn();
+    render(<ConfirmHarness onResult={onResult} promptRequired />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Prompt' }));
+    const input = screen.getByLabelText('Template name');
+    for (const blank of ['', '   ']) {
+      fireEvent.change(input, { target: { value: blank } });
+      expect(input).toBeInvalid();
+      fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    }
+    fireEvent.change(input, { target: { value: ' Weekly ' } });
+    expect(input).toBeValid();
+    expect(onResult).not.toHaveBeenCalled();
   });
 
   it('confirmAction renders accessible modal via ConfirmDialogHost inside ToastProvider', async () => {

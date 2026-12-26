@@ -44,6 +44,7 @@ Change the setting and save again. A deleted template cannot be recovered; save 
 
 ## If something goes wrong
 
+- A template name "already exists": give each meeting and document template its own name.
 - A new agenda cannot use a board: add the board under **Governing Bodies** and save.
 - "Body must be one of the configured agenda bodies": the board was removed or renamed. Choose a listed one.
 - Settings did not save: select **Save Preferences** and look for "Preferences saved."

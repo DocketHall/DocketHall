@@ -70,3 +70,20 @@ def test_a_meeting_can_be_kept_as_a_template_and_the_template_deleted(admin_clie
     assert ok(admin_client.delete(f"/api/agendas/templates/{saved['id']}")) == {"deleted": True, "id": saved["id"]}
     assert saved["id"] not in templates()
     assert _items(ok(admin_client.get(f"/api/agendas/{new['id']}"))) == _items(new)
+
+
+def test_two_templates_cannot_have_the_same_name(admin_client):
+    url = f"/api/agendas/{_meeting(admin_client)}/save-template"
+    ok(admin_client.post(url, json={"name": "Work session"}), 201)
+    res = admin_client.post(url, json={"name": "work SESSION"})
+    assert (res.status_code, res.json()["detail"]) == (
+        409, "A meeting template named 'work SESSION' already exists. Use another name.",
+    )
+
+    documents = "/api/agendas/doc-templates"
+    first = ok(admin_client.post(documents, json={"name": "Street closing", "body_template": "A"}), 201)["id"]
+    other = ok(admin_client.post(documents, json={"name": "Proclaim", "body_template": "B"}), 201)["id"]
+    assert admin_client.post(documents, json={"name": "STREET CLOSING", "body_template": "C"}).status_code == 409
+    assert admin_client.patch(f"{documents}/{other}", json={"name": "street closing"}).status_code == 409
+    ok(admin_client.patch(f"{documents}/{first}", json={"name": "Street Closing", "body_template": "D"}))
+    ok(admin_client.patch(f"{documents}/{other}", json={"name": "Proclamation"}))

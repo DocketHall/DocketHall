@@ -184,6 +184,10 @@ def template(conn: Conn, template_id: int) -> Row | None:
     return conn.execute("SELECT name, items FROM agenda_templates WHERE id = %s", (template_id,)).fetchone()
 
 
+def template_name_in_use(conn: Conn, name: str) -> bool:
+    return conn.execute("SELECT 1 FROM agenda_templates WHERE LOWER(name) = LOWER(%s)", (name,)).fetchone() is not None
+
+
 def insert_template(conn: Conn, *, name: str, body: str, meeting_time: str, items: list[dict]) -> int:
     values = {"name": name, "body": body, "meeting_time": meeting_time, "items": Jsonb(items)}
     return insert_row(conn, "agenda_templates", values)["id"]

@@ -29,6 +29,8 @@ interface ConfirmOptions {
   promptLabel?: string | null;
   promptDefault?: string;
   promptPlaceholder?: string;
+  /** A blank answer is not accepted: the browser says so and the dialog stays open. */
+  promptRequired?: boolean;
 }
 
 /** True or false, or 'extra' for the third button. */
@@ -65,6 +67,7 @@ function ConfirmDialog({
   promptLabel,
   promptDefault = '',
   promptPlaceholder = '',
+  promptRequired = false,
   onConfirm,
   onExtra,
   onCancel,
@@ -107,6 +110,8 @@ function ConfirmDialog({
                 aria-describedby={describedBy}
                 value={value}
                 placeholder={promptPlaceholder}
+                required={promptRequired}
+                pattern={promptRequired ? '.*\\S.*' : undefined}
                 onChange={(e) => setValue(e.target.value)}
               />
             </div>
@@ -147,6 +152,7 @@ export function useConfirmDialog() {
         promptLabel: options.promptLabel || null,
         promptDefault: options.promptDefault || '',
         promptPlaceholder: options.promptPlaceholder || '',
+        promptRequired: Boolean(options.promptRequired),
       });
     });
   }, []);
