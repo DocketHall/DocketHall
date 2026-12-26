@@ -15,24 +15,30 @@
 
 """Public speaker sign-up queue and Live Electronic Voting Board endpoints."""
 
+import hashlib
+import secrets
 import threading
 import time
 from typing import Literal
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, field_validator
 
 from ...audit import record_audit
+from ...confirm_pages import email_link_page
+from ...dates import shown_date
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user
 from ...email_addresses import validate_optional_email
 from ...field_errors import field_error
 from ...db import pool
-from ...mail import send_notification_email
+from ...mail import get_app_base_url, send_direct_email, send_notification_email
 from ...phone_numbers import validate_phone_field
 from ...public_limits import client_key
 from ...public_names import comment_display_name, public_author_name
-from ...rate_limit import get_client_ip
+from ...rate_limit import check_public_confirm_email_rate_limit, get_client_ip
 from ...registry import require_public_card_enabled
 from ...tenancy import get_current_tenant_slug
 from ...rows import Conn, Row, returned_row
@@ -245,6 +251,9 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 client,
             ),
         ))
+        cancel_token = secrets.token_urlsafe(32)
+        conn.execute("UPDATE agenda_speakers SET cancel_token_hash = %s WHERE id = %s", (_hash_token(cancel_token), row["id"]))
+        _confirm_to_speaker(conn, agenda_id, body.email.strip(), cancel_token, request)
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
         if _should_send_speaker_notification(agenda_id):
             send_notification_email(
@@ -255,7 +264,75 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 request=request,
                 conn=conn,
             )
-    return _row_to_speaker(full, include_contact=False)
+    return {**_row_to_speaker(full, include_contact=False), "cancel_token": cancel_token}
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.strip().encode()).hexdigest()
+
+
+def _cancel_path(token: str) -> str:
+    return f"/api/agendas/public/speaker-signups/cancel?{urlencode({'token': token.strip()})}"
+
+
+def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str, request: Request) -> None:
+    """Confirm the sign-up, with the way to take it back.
+
+    Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
+    """
+    base = get_app_base_url(request, require_configured=True)
+    if not email or not check_public_confirm_email_rate_limit(email):
+        return
+    meeting = returned_row(conn.execute("SELECT title, meeting_date, meeting_time FROM agendas WHERE id = %s", (agenda_id,)))
+    when = " ".join(part for part in (shown_date(meeting["meeting_date"]), meeting["meeting_time"]) if part)
+    cancel = f"\n\nIf you will not speak, open this link and press Cancel My Sign-Up: {base}{_cancel_path(token)}" if base else ""
+    send_direct_email(
+        [email],
+        "[DocketHall] You are signed up to speak",
+        f"You are signed up to speak at {meeting['title']}{f' on {when}' if when else ''}.{cancel}",
+        conn=conn,
+    )
+
+
+def _signup(conn: Conn, token: str, *, lock: bool = False) -> Row | None:
+    """The sign-up this cancel link is for, while it is still waiting to be called."""
+    return conn.execute(
+        "SELECT s.id, a.title FROM agenda_speakers s JOIN agendas a ON a.id = s.agenda_id "
+        "WHERE s.cancel_token_hash = %s AND s.status = 'waiting'" + (" FOR UPDATE OF s" if lock else ""),
+        (_hash_token(token),),
+    ).fetchone()
+
+
+def _nothing_to_cancel():
+    return email_link_page(
+        "Nothing to Cancel",
+        "This sign-up was already cancelled, or the speaker has been called. Contact the clerk if this is wrong.",
+        status_code=404,
+    )
+
+
+@router.get("/public/speaker-signups/cancel", response_class=HTMLResponse)
+def cancel_signup_page(token: str = Query(..., min_length=8, max_length=128)):
+    with pool.connection() as conn:
+        found = _signup(conn, token)
+    if not found:
+        return _nothing_to_cancel()
+    return email_link_page(
+        "Cancel Speaker Sign-Up",
+        f"Cancel your sign-up to speak at {found['title']}?",
+        action=_cancel_path(token),
+        button="Cancel My Sign-Up",
+    )
+
+
+@router.post("/public/speaker-signups/cancel", response_class=HTMLResponse)
+def cancel_signup(token: str = Query(..., min_length=8, max_length=128)):
+    with pool.connection() as conn, conn.transaction():
+        found = _signup(conn, token, lock=True)
+        if not found:
+            return _nothing_to_cancel()
+        conn.execute("UPDATE agenda_speakers SET status = 'cancelled', updated_at = now() WHERE id = %s", (found["id"],))
+    return email_link_page("Sign-Up Cancelled", f"You are no longer signed up to speak at {found['title']}.")
 
 
 @router.get(

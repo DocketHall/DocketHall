@@ -180,7 +180,9 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
         answer_by = f"{due_text} ({days_text}, not counting federal holidays)"
         emailed = bool(email) and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY and send_receipt(conn, email, contact, row["id"], answer_by)
         if contact["contact_email"] and in_last_hour < _MAX_STAFF_EMAILS_PER_HOUR:
-            tell_staff(conn, contact, row["id"], answer_by)
+            tell_staff(
+                conn, contact, row["id"], answer_by, source_type=st, source_id=body.source_id, document_url=doc_url,
+            )
 
     message = (
         f"Accessibility request #{row['id']} received. "

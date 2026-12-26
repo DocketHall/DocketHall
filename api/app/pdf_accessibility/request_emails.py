@@ -14,11 +14,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The emails about a request for an accessible version of a document."""
+import re
 from typing import Any
 
-from .. import mail
+from .. import mail, registry
 from ..rows import Conn
+from .exemptions import is_public_document
 from .status import contact_line
+
+# A page of this site: one leading slash, and nothing that could make it read as more text or another address.
+_OWN_PATH_RE = re.compile(r"/(?!/)[A-Za-z0-9_./#-]*")
 
 
 def is_reachable(contact: dict[str, Any]) -> bool:
@@ -41,7 +46,25 @@ def send_receipt(conn: Conn, email: str, contact: dict[str, Any], request_id: in
     return mail.send_direct_email([email], subject, "\n\n".join(filter(None, lines)), conn=conn) > 0
 
 
-def tell_staff(conn: Conn, contact: dict[str, Any], request_id: int, answer_by: str) -> None:
+def _document_lines(conn: Conn, source_type: str, source_id: int | None, document_url: str) -> str:
+    """Which document was asked about, from the city's own records; failing that, the page of this site it named."""
+    found = registry.find_stored_pdf_kind(source_type)
+    base = mail.get_app_base_url()
+    if found and source_id and is_public_document(conn, source_type, source_id):
+        kind = found[1]
+        saved = kind.stored_in.find(conn, source_id)
+        if saved:
+            link = f"\n{base}{kind.public_url(conn, source_id)}" if base else ""
+            return f"Document: {saved['label']}{link}"
+    if base and _OWN_PATH_RE.fullmatch(document_url):
+        return f"Asked from this page of your site: {base}{document_url}"
+    return "The request itself names the document."
+
+
+def tell_staff(
+    conn: Conn, contact: dict[str, Any], request_id: int, answer_by: str, *,
+    source_type: str, source_id: int | None, document_url: str,
+) -> None:
     """Tell the city's accessibility contact about a new request.
 
     The request is from anyone on the internet, so none of what they typed goes into the email.
@@ -50,7 +73,7 @@ def tell_staff(conn: Conn, contact: dict[str, Any], request_id: int, answer_by: 
         [contact["contact_email"]],
         f"[DocketHall] New request for an accessible version #{request_id}",
         f"Someone asked for an accessible version of a document. Request number: {request_id}.\n\n"
-        f"Answer by {answer_by}.",
+        f"Answer by {answer_by}.\n\n{_document_lines(conn, source_type, source_id, document_url)}",
         link_path="/app/pdf-accessibility/requests",
         conn=conn,
     )

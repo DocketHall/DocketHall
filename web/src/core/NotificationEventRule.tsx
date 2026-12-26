@@ -35,13 +35,16 @@ interface NotificationEventRuleProps {
 export default function NotificationEventRule({ moduleId, event: ev, rule, users, onToggleChannel, onToggleUser, onExtraEmails }: NotificationEventRuleProps) {
   const gavelOn = rule.gavel_enabled !== false;
   const emailOn = rule.email_enabled !== false;
-  const channelSummary = gavelOn && emailOn
+  // Whether an email would really go to somebody.
+  const emailed = emailOn && Boolean(ev.everyone || rule.user_ids.length || rule.extra_emails.trim());
+  const unsent = emailOn && !emailed ? ' (no one chosen for email)' : '';
+  const channelSummary = gavelOn && emailed
     ? 'Gavel + Email'
     : gavelOn
-      ? 'Gavel only'
-      : emailOn
+      ? `Gavel only${unsent}`
+      : emailed
         ? 'Email only'
-        : 'Disabled (neither)';
+        : emailOn ? 'No one chosen for email' : 'Disabled (neither)';
   return (
     <div
       role="group"
@@ -86,6 +89,11 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
       <div role="group" aria-label={`Notify DocketHall Users: ${ev.label}`}>
         <div className="card-subject">
           Notify DocketHall Users
+        </div>
+        <div className="muted help-text gap-below-sm">
+          {ev.everyone
+            ? 'With no one ticked and no address entered, everyone with permission for this module is emailed.'
+            : 'Email goes only to the people ticked and the addresses entered.'}
         </div>
         {users.length === 0 ? (
           <div className="muted small-text">

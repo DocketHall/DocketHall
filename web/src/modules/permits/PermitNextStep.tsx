@@ -90,9 +90,10 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
     }
   };
   // Only offered when there is a step: a review has one, and approve() checks.
-  const approveStep = async () => onUpdated(await patch(`/workflow/${next.step!.id}`, { status: 'approved' }));
+  const approveStep = async (more: { notify_staff?: boolean } = {}) => onUpdated(await patch(`/workflow/${next.step!.id}`, { status: 'approved', ...more }));
   const approve = async () => {
-    if (next.step) await approveStep();
+    // One press, so staff get one email: the one about the application being approved.
+    if (next.step) await approveStep({ notify_staff: false });
     onUpdated(await patch('', { status: 'approved' }));
   };
   const setStatus = async (status: string) => onUpdated(await patch('', { status }));
@@ -111,7 +112,7 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
         </div>
         <div className="actions">
           {next.kind === 'review' && (
-            <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(approveStep, 'Step approved')}>Approve This Step</BusyButton>
+            <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(() => approveStep(), 'Step approved')}>Approve This Step</BusyButton>
           )}
           {next.kind === 'approve' && !held && (
             <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(approve, 'Application approved')}>

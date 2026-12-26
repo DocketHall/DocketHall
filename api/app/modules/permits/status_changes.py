@@ -21,8 +21,11 @@ from typing import Any
 
 from ...audit import record_audit
 from ...civic_time import city_today
+from ...dates import shown_date
 from ...field_errors import field_error
 from ...mail import send_direct_email
+from ...money import format_cents
+from ...registry import is_feature_enabled
 from .contractors import check_contractor_compliance
 from .loading import get_permit_or_404
 from .notices import applicant_notice_allowed, resolve_applicant_email
@@ -268,6 +271,20 @@ def apply_permit_status_change(
     )
 
 
+def _issued_lines(conn: Conn, permit_id: int) -> list[str]:
+    """What the holder of a new permit needs: what was paid, where the papers are and what comes next."""
+    permit = get_permit_or_404(conn, permit_id)
+    lines = []
+    paid = int((permit.get("fee_summary") or {}).get("payments_cents") or 0)
+    if paid > 0:
+        lines.append(f"Paid: {format_cents(paid)}. Download your receipt from the permit's page.")
+    until = f" It is valid until {shown_date(permit['expires_at'])}." if permit.get("expires_at") else ""
+    lines.append(f"Open the permit's page to print your permit.{until}")
+    if is_feature_enabled("permits", "inspections"):
+        lines.append("Next: do the work, and schedule its inspections on the Inspections tab of the permit's page.")
+    return lines
+
+
 def _describe_status_change(
     conn: Conn, permit: dict, new_status: str, *, notes: str | None = None, balance_overridden: bool = False
 ) -> dict:
@@ -281,6 +298,7 @@ def _describe_status_change(
         "changed": permit["status"] != new_status,
         "balance_overridden": balance_overridden,
         "applicant_email": resolve_applicant_email(conn, permit),
+        "issued_lines": _issued_lines(conn, permit["id"]) if new_status == "issued" else [],
         # Applicants see the review notes on the permit; the email carries them when they need to act on them.
         "applicant_note": notes or (permit["review_notes"] if new_status in ("needs_info", "denied") else "") or "",
     }
@@ -308,11 +326,13 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
             paragraphs.append("Open the application under My Permits to correct it, add documents and send it back.")
         if payment_text:
             paragraphs.append(payment_text)
+        if change["status"] == "issued":
+            paragraphs.extend(change.get("issued_lines") or [])
         send_direct_email(
             [change["applicant_email"]],
             f"[DocketHall] Permit {change['permit_number']} Status Updated: {label.title()}",
             "\n\n".join(paragraphs),
-            link_path="/app#my-permits",
+            link_path=f"/app#my-permits/{change['id']}",
             request=request,
             conn=conn,
         )

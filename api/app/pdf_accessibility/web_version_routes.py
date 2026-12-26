@@ -34,7 +34,7 @@ from ..storage import document_bucket
 from ..pdf.access import require_document_staff
 from . import stored_files
 from .companions import NO_WEB_VERSION, can_be_web_only
-from .exemptions import long_date
+from ..dates import long_date
 from .remediate import source_gaps
 from .safe_html import html_to_plain_text, sanitize_accessible_html
 from .status import require_source_permission

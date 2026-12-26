@@ -119,3 +119,20 @@ describe('public record files', () => {
     expect(screen.getByRole('link', { name: 'Document archive' })).toHaveAttribute('href', '/api/pdf/public/archive?format=html');
   });
 });
+
+describe('an emailed records link', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('checks the status of the request it names', async () => {
+    const calls = serveFetch({ 'GET /api/records/public': () => reply([]) });
+    render(<RecordsPublicTab initialItemId="PRR-2031-0004-ABCDEF123456" />);
+    await waitFor(() => expect(calls.some((c) => c.key.includes('/api/records/requests/public-lookup')
+      && c.key.includes('PRR-2031-0004-ABCDEF123456'))).toBe(true));
+  });
+
+  it('searches for the record it names', async () => {
+    const calls = serveFetch({ 'GET /api/records/public': () => reply([]) });
+    render(<RecordsPublicTab initialItemId="RES-2031-12" />);
+    await waitFor(() => expect(calls.some((c) => c.key.includes('q=RES-2031-12'))).toBe(true));
+  });
+});

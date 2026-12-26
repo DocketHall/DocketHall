@@ -18,6 +18,8 @@ GET /api/agendas/public/{agenda_id}/minutes.pdf
 GET /api/agendas/public/{agenda_id}/packet.pdf
 GET /api/agendas/public/{agenda_id}/speakers
 POST /api/agendas/public/{agenda_id}/speakers
+GET /api/agendas/public/speaker-signups/cancel
+POST /api/agendas/public/speaker-signups/cancel
 POST /api/ai/public/command/stream
 GET /api/ai/public/status
 GET /api/auth/o365/callback

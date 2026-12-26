@@ -85,6 +85,12 @@ def tell_new_status(res: dict, request: Request | None, *, conn: Conn) -> None:
         f"has been marked '{res['status']}'.\nFee: {res['fee_amount']} ({res['payment_status']})"
         + (f"\nNote: {res['staff_notes']}" if res["staff_notes"] else "")
         + (
+            "\n\nYou have paid for this reservation. Cancelling it does not return the money by itself, and this "
+            "email does not confirm a refund. Contact City Hall about your refund."
+            if res["status"] in ("cancelled", "declined") and res["payment_status"] == "paid"
+            else ""
+        )
+        + (
             "\n\nTo see whether you can pay online, enter your reservation number under "
             "'Check Existing Reservation Status' on the page linked below."
             if res["status"] == "approved" and res["payment_status"] == "unpaid"

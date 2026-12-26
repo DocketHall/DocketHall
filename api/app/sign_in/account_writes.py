@@ -16,6 +16,7 @@
 """What the sign-in screens change on an account."""
 from psycopg.types.json import Jsonb
 
+from .. import mail
 from ..rows import Conn, returned_row
 
 
@@ -82,6 +83,21 @@ def remember_totp_step(conn: Conn, user_id: int, step: int) -> None:
     conn.execute("UPDATE users SET totp_last_step = %s WHERE id = %s", (step, user_id))
 
 
+def tell_password_changed(conn: Conn, user_id: int, *, by_staff: bool = False) -> None:
+    """Warn the account's owner, at the address on file, that the password is not what it was."""
+    row = conn.execute("SELECT email, first_name FROM users WHERE id = %s", (user_id,)).fetchone()
+    if not row or not row["email"]:
+        return
+    mail.send_direct_email(
+        [row["email"]],
+        "[DocketHall] Your password was changed",
+        f"Hello{' ' + row['first_name'] if row['first_name'] else ''},\n\n"
+        f"The password of your DocketHall account was just changed{' by city staff' if by_staff else ''}.\n\n"
+        "If you did not expect this, use “Forgot password?” on the sign-in page now, and tell City Hall.",
+        conn=conn,
+    )
+
+
 def change_password_hash(conn: Conn, user_id: int, old_hash: str, new_hash: str, new_password: str) -> bool:
     """False when the account was disabled or got another password since ``old_hash`` was read."""
     changed = conn.execute(
@@ -89,6 +105,8 @@ def change_password_hash(conn: Conn, user_id: int, old_hash: str, new_hash: str,
         "WHERE id = %s AND is_active AND password_hash = %s RETURNING id",
         (new_hash, new_password == "admin", user_id, old_hash),
     ).fetchone()
+    if changed:
+        tell_password_changed(conn, user_id)
     return bool(changed)
 
 
@@ -99,3 +117,4 @@ def reset_password_hash(conn: Conn, user_id: int, new_hash: str, new_password: s
         "WHERE id = %s",
         (new_hash, new_password == "admin", verified_email, user_id),
     )
+    tell_password_changed(conn, user_id)

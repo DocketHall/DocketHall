@@ -33,6 +33,7 @@ const CITATION_NOTIFICATION_EVENTS = [
     key: 'citations_contested',
     label: 'Citation Contested / Hearing Requested',
     description: 'Triggered when a resident contests a citation or requests a hearing online.',
+    everyone: true,
   },
 ];
 

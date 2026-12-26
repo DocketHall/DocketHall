@@ -42,7 +42,11 @@ const complaintsModule = {
       component: ComplaintsFilePage,
     },
     {
-      match: (hash: string) => (hash === 'my-complaints' ? {} : null),
+      match: (hash: string) => {
+        if (hash === 'my-complaints') return {};
+        const num = hash.match(/^my-complaints\/(\d+)$/);
+        return num ? { initialId: Number(num[1]) } : null;
+      },
       permission: 'complaints.submit',
       component: MyComplaintsPage,
     },

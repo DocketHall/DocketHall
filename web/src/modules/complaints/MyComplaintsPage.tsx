@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -27,13 +27,20 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { Complaint } from './types.js';
 
-export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
+export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate: (section: string) => void; initialId?: number }) {
   const showToast = useToast();
   const loadMine = useCallback(async (): Promise<Complaint[]> => (await api<{ items?: Complaint[] }>('/api/complaints/mine')).items || [], []);
   const mine = usePagedList(loadMine, { pageSize: Infinity });
   const { loading } = mine;
   const setItems = mine.setItems;
   const items: Complaint[] = mine.items;
+  // An emailed link names one report: bring it into view once the list is there.
+  useEffect(() => {
+    if (loading || !initialId) return;
+    const heading = document.getElementById(`my-report-${initialId}`);
+    heading?.scrollIntoView?.();
+    heading?.focus();
+  }, [loading, initialId]);
   const [replyById, setReplyById] = useState<Record<number, string>>({});
   const [sendingId, setSendingId] = useState<number | null>(null);
   const [replyErr, setReplyErr] = useState<Record<number, unknown>>({});
@@ -66,7 +73,7 @@ export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section:
                 className="panel box-pad stack-md"
               >
                 <div className="between">
-                  <h2 className="plain-heading">{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</h2>
+                  <h2 id={`my-report-${c.id}`} tabIndex={-1} className="plain-heading">{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</h2>
                   <ComplaintStatusBadge status={c.status} />
                 </div>
                 <div className="muted small-text">

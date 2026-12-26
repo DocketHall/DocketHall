@@ -35,6 +35,7 @@ from .auth.passwords import hash_password
 from .auth.session_queries import drop_verification_tokens
 from .auth.platform_support import is_reserved_platform_username
 from .auth.config import require_not_demo_mode
+from .sign_in import account_writes
 from .email_addresses import checked_email
 from .db import pool
 from . import user_queries
@@ -365,6 +366,7 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
         )
         user_queries.end_sessions(conn, user_id)
         user_queries.drop_reset_tokens(conn, user_id)
+        account_writes.tell_password_changed(conn, user_id, by_staff=True)
     record_audit(admin["username"], "user.password_reset", "users", target["id"], f"Reset password for '{target['username']}'")
     return {"id": target["id"], "username": target["username"], "generated_password": password}
 
