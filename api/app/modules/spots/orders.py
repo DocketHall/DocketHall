@@ -188,6 +188,9 @@ def paid_text(conn: Conn, order_id: int) -> str:
     return f"Amount paid: {format_cents(row['total_cents'])}\nSeason: {row['name']} ({first} to {last})"
 
 
+KEEP_CONFIRMATION = "You do not need to do anything more. Keep this email as proof of your reservation."
+
+
 def send_confirmation(order_id: int, *, conn: Conn) -> None:
     """Queue mail to the buyer and staff after an order is paid online, in the payment's transaction."""
 
@@ -206,7 +209,7 @@ def send_confirmation(order_id: int, *, conn: Conn) -> None:
         mail.send_direct_email(
             [email],
             f"[DocketHall] Your reservation is confirmed: {number}",
-            f"{summary}\nReference number: {number}\n{paid_text(conn, order_id)}",
+            f"{summary}\nReference number: {number}\n{paid_text(conn, order_id)}\n\n{KEEP_CONFIRMATION}",
             link_path=page,
             conn=conn,
         )

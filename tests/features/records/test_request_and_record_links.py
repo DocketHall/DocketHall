@@ -43,7 +43,9 @@ def test_the_requester_is_told_where_the_file_is(admin_client, anon_client, sent
         return
     (mail,) = to(sent, "noor@example.com")
     assert f"{SITE}/#records/{number}" in mail["body"]
-    assert "_" not in mail["body"].split("now marked")[1].split(".")[0]
+    said = {"ready": "The city has finished your public records request", "fulfilled": "The city has answered your public records request"}
+    assert said[status] in mail["body"] and "marked" not in mail["body"]
+    assert ("contact City Hall" in mail["body"].replace("Contact", "contact")) != with_file
     assert ("A file is waiting for you" in mail["body"]) == with_file
 
 

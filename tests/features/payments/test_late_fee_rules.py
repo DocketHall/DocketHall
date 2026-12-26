@@ -377,5 +377,6 @@ def test_the_notices_name_what_is_owed(admin_client, monkeypatch, bill_type, nou
     automatic(admin_client)
     payments.run_daily_late_fees_and_delinquency()
     assert len(bodies) == 2
+    assert all("Look up and pay online with Reference #" in b and b.endswith("Or contact City Hall to pay.") for b in bodies)
     assert any(f"{noun} {bill['reference_number']} (originally due" in b for b in bodies)
     assert any(f"{noun} {charged['reference_number']} (due" in b and "has not been paid in full" in b for b in bodies)

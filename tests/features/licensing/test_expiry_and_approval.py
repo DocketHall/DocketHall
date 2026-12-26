@@ -113,7 +113,7 @@ def test_a_new_registration_counts_once_staff_approve_it(admin_client, applicant
         return [c["id"] for c in ok(applicant_client.get(f"{URL}/registered"))]
 
     assert (mine["status"], mine["compliant"], offered()) == ("pending", False, [])
-    assert check(admin_client, mine)["issues"] == ["License status is 'pending'"]
+    assert check(admin_client, mine)["issues"] == ["The registration is waiting for city review"]
     ok(admin_client.patch(f"{URL}/{mine['id']}", json={"status": "active"}))
     assert (check(admin_client, mine)["compliant"], offered()) == (True, [mine["id"]])
     ok(admin_client.patch(f"{URL}/{mine['id']}", json={"status": "suspended"}))

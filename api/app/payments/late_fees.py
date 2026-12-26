@@ -35,6 +35,7 @@ from ..payable import BillKind, LateFeeRule
 from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
 from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bill_kinds import GENERAL_KINDS, find_bill_kind
+from .bill_access import lookup_hint
 from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
@@ -102,10 +103,14 @@ def _bill_noun(row) -> str:
     return "Citation" if row["bill_type"] == "citation" else "Bill"
 
 
+def _how_to_pay(row) -> str:
+    return f"{lookup_hint(row['bill_type'], row['reference_number'])} Or contact City Hall to pay."
+
+
 def _late_fee_email(row, fee_cents: int, new_amt: str) -> LateFeeEmail:
     ref_num = row["reference_number"]
     subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
-    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {in_words(row['due_date'])}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
+    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {in_words(row['due_date'])}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}.\n\n{_how_to_pay(row)}"
     return row["payer_email"], subj, body_txt, row["id"]
 
 
@@ -396,7 +401,7 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
             [r["payer_email"]],
             f"[DocketHall] Delinquency Notice — {ref_num}",
             f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {in_words(r['due_date'])}) has not been paid in full. "
-            f"Current amount due: {format_cents(r['amount_due_cents'])}. Please remit payment promptly.",
+            f"Current amount due: {format_cents(r['amount_due_cents'])}. Please pay it now.\n\n{_how_to_pay(r)}",
             link_path=pay_link(ref_num),
             request=request,
             conn=conn,

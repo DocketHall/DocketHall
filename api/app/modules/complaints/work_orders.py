@@ -46,6 +46,7 @@ from .documents import safe_filename
 from .models import PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
 from .numbers import ORDER_NUMBERS
 from .queries import now_unless_set
+from .status_emails import work_order_news
 
 WO_PRIORITIES = ("low", "normal", "high", "emergency")
 WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
@@ -216,11 +217,11 @@ def _order_changes(body: WorkOrderPatch) -> dict:
 
 def _tell_reporter(conn: Conn, row: Row) -> None:
     """Say how the request stands. Anyone can type someone else's address, so this repeats nothing the reporter typed."""
+    headline, text = work_order_news(row["status"], row["work_order_number"], row["completion_notes"] or "")
     mail.send_direct_email(
         [row["reporter_email"]],
-        f"[DocketHall] 311 Request {row['work_order_number']} — {row['status'].replace('_', ' ').title()}",
-        f"Hello,\n\n311 service request {row['work_order_number']} is now {row['status'].replace('_', ' ')}. "
-        f"To see its details, enter that number under Track 311 Work Order # on the city's website.\n\n{row['completion_notes'] or ''}".strip(),
+        f"[DocketHall] 311 Request {row['work_order_number']} — {headline}",
+        f"Hello,\n\n{text}\n\nTo see its details, enter that number under Track 311 Work Order # on the city's website.",
         link_path="/#complaints",
         conn=conn,
     )

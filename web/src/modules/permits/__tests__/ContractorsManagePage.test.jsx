@@ -62,7 +62,7 @@ const sams = {
   bond_expires_at: '',
   status: 'suspended',
   compliant: false,
-  compliance_issues: ["License status is 'suspended'", 'License expired on 2020-01-31'],
+  compliance_issues: ["The registration is suspended", 'License expired on 2020-01-31'],
 };
 const certificate = {
   id: 11, contractor_id: 1, doc_category: 'Certificate of Insurance', title: 'coi.pdf', filename: 'coi.pdf', revision_round: 2, is_superseded: false,
@@ -93,7 +93,7 @@ describe('the contractor directory', () => {
     expect(ok).toHaveTextContent('Bond Exp: May 31, 2031 ($50,000)');
     expect(ok).toHaveTextContent('Compliant (Expiring Soon)');
     const blocked = await rowOf('Sam Electric');
-    expect(blocked).toHaveTextContent("BlockedLicense status is 'suspended'; License expired on 2020-01-31");
+    expect(blocked).toHaveTextContent("BlockedThe registration is suspended; License expired on 2020-01-31");
     expect(blocked).toHaveTextContent('COI Exp: —');
     expect(screen.getByText('Compliant: 1')).toBeInTheDocument();
     expect(screen.getByText('Expiring ≤ 30d: 1')).toBeInTheDocument();
@@ -204,7 +204,7 @@ describe('the contractor directory', () => {
 
 describe('a revoked registration', () => {
   it('can be filtered for, shown in the edit form and set to another status', async () => {
-    const revoked = { ...sams, status: 'revoked', compliance_issues: ["License status is 'revoked'"] };
+    const revoked = { ...sams, status: 'revoked', compliance_issues: ["The registration is revoked"] };
     serve({ [LIST]: [revoked], [`${LIST}?status=revoked`]: [revoked], [`PATCH ${LIST}/2`]: { ...revoked, status: 'active' } });
     show();
     await rowOf('Sam Electric');

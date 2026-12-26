@@ -78,6 +78,8 @@ Each new request for an accessible version of a document is emailed to the **Con
 | New bill entered or utility statement made, late fee or overdue notice. A late fee notice counts as the overdue notice, so one bill does not get both on the same day | The payer, when the bill has an email address |
 | Accessibility request received and answered | The requester |
 
+Each message says in plain words what happened and what the reader can do next. An email about a new citation also says how to contest it: online, when your city allows that, or through City Hall, with the address and phone number from your city's branding.
+
 ## When a message does not arrive
 
 An administrator can check **Unsent Messages** on [**Email & Integrations**](/app/integrations). Ask the person to check their junk folder.

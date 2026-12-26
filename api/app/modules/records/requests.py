@@ -122,19 +122,30 @@ def _acknowledge(row: Row, request: Request, *, conn: Conn) -> bool:
     return held
 
 
+# status: (headline, what happened, what to do next when no file is waiting)
+_ANSWERS = {
+    "ready": ("Ready", "The city has finished your public records request", "Contact City Hall to ask how to get the records."),
+    "fulfilled": ("Answered", "The city has answered your public records request", "Contact City Hall if something is missing."),
+    "denied": ("Denied", "The city has denied your public records request", "Contact City Hall if you have questions about this decision."),
+}
+
+
 def email_requester(row: Row, *, conn: Conn) -> None:
     """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
     if not row["requester_email"] or "@" not in row["requester_email"]:
         return
-    status = row["status"].replace("_", " ")
-    waiting = (
-        "\n\nA file is waiting for you. Open the link below and select Download."
-        if row["fulfillment_filename"] and row["status"] in ("ready", "fulfilled") else ""
+    headline, happened, without_file = _ANSWERS[row["status"]]
+    has_file = row["fulfillment_filename"] and row["status"] in ("ready", "fulfilled")
+    parts = (
+        f"Hello{' ' + row['requester_name'] if row['requester_name'] else ''},",
+        f"{happened} ({row['request_number']}: {row['subject']}).",
+        row["response_notes"] or "",
+        "A file is waiting for you. Open the link below and select Download." if has_file else without_file,
     )
     mail.send_direct_email(
         [row["requester_email"]],
-        f"[DocketHall] Public Records Request {row['request_number']} — {status.title()}",
-        f"Hello{' ' + row['requester_name'] if row['requester_name'] else ''},\n\nYour public records request ({row['request_number']}: {row['subject']}) is now marked '{status}'.\n\n{row['response_notes'] or ''}".rstrip() + waiting,
+        f"[DocketHall] Public Records Request {row['request_number']} — {headline}",
+        "\n\n".join(part for part in parts if part),
         link_path=f"/#records/{row['request_number']}",
         conn=conn,
     )

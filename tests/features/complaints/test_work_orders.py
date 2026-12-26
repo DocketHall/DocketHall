@@ -120,7 +120,8 @@ def test_the_email_to_a_reporter_repeats_nothing_they_typed(admin_client, anon_c
     assert to == ["pat@example.com"]
     assert "evil.example" not in subject + body
     assert order["work_order_number"] in subject and order["work_order_number"] in body
-    assert status.replace("_", " ") in body and "Crew is booked" in body
+    said = {"in_progress": "has started work on", "completed": "has finished the work for", "cancelled": "has cancelled"}
+    assert said[status] in body and "Crew is booked" in body
 
 
 @pytest.mark.parametrize("pin,line", [

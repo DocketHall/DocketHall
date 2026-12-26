@@ -106,7 +106,8 @@ def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> bool:
     mail.send_direct_email(
         [answer.email],
         f"[DocketHall] Confirmation: {form['title']}",
-        f"Hello,\n\nThank you for {did} '{form['title']}'. Your confirmation ID is #{answer.number}.",
+        f"Hello,\n\nThank you for {did} '{form['title']}'. Your confirmation ID is #{answer.number}. "
+        "You do not need to do anything more. If you have questions, contact City Hall and give that ID.",
         link_path="/#forms",
         request=request,
         conn=conn,

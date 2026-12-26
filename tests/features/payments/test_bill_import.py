@@ -250,16 +250,18 @@ def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
     data = ok(upload(admin_client, URL, rows, send_emails="true"))
     assert (data["created"], data["updated"], data["skipped"], data["emailed"]) == (3, 1, 2, 3)
     assert [(to, subject, over["link_path"]) for to, subject, _, over in mails] == [
-        (["pat@example.com"], "[DocketHall] New Citation Statement \u2014 IMP/1", "/pay?ref=IMP%2F1"),
-        (["sam@example.com"], "[DocketHall] New Utility Statement \u2014 IMP-2", "/pay?ref=IMP-2"),
-        (["sam@example.com"], "[DocketHall] New Utility Statement \u2014 IMP-2", "/pay?ref=IMP-2"),
+        (["pat@example.com"], "[DocketHall] New Citation \u2014 IMP/1", "/pay?ref=IMP%2F1"),
+        (["sam@example.com"], "[DocketHall] New Utility Bill \u2014 IMP-2", "/pay?ref=IMP-2"),
+        (["sam@example.com"], "[DocketHall] New Utility Bill \u2014 IMP-2", "/pay?ref=IMP-2"),
     ]
     assert mails[0][2] == (
-        "Hello Pat,\n\nA municipal statement (IMP/1) for $1,234.50 has been issued (Parking). Due date: December 1, 2026.\n\n"
-        "Look up and pay online with Reference #IMP/1 and one more detail from your bill: your account number, street number, or last name.")
+        "Hello Pat,\n\nThe city has issued citation IMP/1 for Parking. Amount due: $1,234.50. Due date: December 1, 2026.\n\n"
+        "Look up and pay online with Reference #IMP/1 and one more detail from your bill: your account number, street number, or last name. "
+        "Or contact City Hall to pay.\n\n"
+        "To contest it or ask for a hearing, contact City Hall. Give citation number IMP/1.")
     assert mails[1][2].startswith(
-        "Hello Resident,\n\nA municipal statement (IMP-2) for $5.00 has been issued (utility). Due date: Upon receipt.\n\n")
-    assert mails[1][2].endswith("last name, or the amount billed.")
+        "Hello Resident,\n\nThe city has issued bill IMP-2. Amount due: $5.00. Due date: Upon receipt.\n\n")
+    assert mails[1][2].endswith("last name, or the amount billed. Or contact City Hall to pay.")
     assert audits() == ["created=3, updated=1, skipped=2, emailed=3"]
 
 
@@ -291,7 +293,7 @@ def test_the_email_about_a_partly_paid_bill_has_the_amount_that_was_kept(admin_c
     ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
     bodies.clear()
     ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,citation,,Pat,pat@example.com,1.00,\n", send_emails="true"))
-    assert len(bodies) == 1 and " for $100.00 has been issued" in bodies[0]
+    assert len(bodies) == 1 and "Amount due: $100.00." in bodies[0]
 
 
 def test_bills_can_be_imported_without_the_module_that_keeps_the_accounts(admin_client, monkeypatch):

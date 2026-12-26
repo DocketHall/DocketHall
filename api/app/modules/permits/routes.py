@@ -376,10 +376,15 @@ def review_as_built(
         applicant_email = resolve_applicant_email(conn, updated)
         if applicant_email:
             subj_action = "As-Built Approved" if body.action == "approve" else "As-Built Revisions Requested"
+            which = f"your As-Built drawing for permit {updated['permit_number']} ({updated['property_address']})"
+            told = (
+                f"The city approved {which}. You do not need to do anything more with it." if body.action == "approve"
+                else f"The city needs changes to {which}. Correct it, then add the new drawing on the permit's Documents tab."
+            )
             send_direct_email(
                 [applicant_email],
                 f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
-                f"Your As-Built drawing for permit {updated['permit_number']} ({updated['property_address']}) status is now: {updated['as_built_status'].replace('_', ' ')}.\n\n{notes_txt}",
+                told + (f"\n\nNotes from the city:\n{notes_txt}" if notes_txt else ""),
                 link_path=f"/app#my-permits/{permit_id}",
                 request=request,
                 conn=conn,

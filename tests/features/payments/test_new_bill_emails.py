@@ -28,15 +28,30 @@ def sent(api_client, monkeypatch):
     return collect(monkeypatch)
 
 
-@pytest.mark.parametrize("kind", ["citation", "license"])
-def test_a_bill_entered_by_staff(admin_client, sent, kind):
-    bill = make_bill(admin_client, bill_type=kind, payer_email="dana@example.com", due_date="2099-03-05", description="Water")
+@pytest.mark.parametrize(("kind", "called"), [("citation", "Citation"), ("utility", "Utility Bill"), ("license", "License Bill"), ("misc", "Bill")])
+def test_a_bill_entered_by_staff(admin_client, sent, kind, called):
+    bill = make_bill(admin_client, bill_type=kind, send_email=True, payer_email="dana@example.com", due_date="2099-03-05", description="Water")
     (mail,) = to(sent, "dana@example.com")
     ref = bill["reference_number"]
-    assert mail["subject"] == f"[DocketHall] New {kind.title()} Statement — {ref}"
+    assert mail["subject"] == f"[DocketHall] New {called} — {ref}"
     assert "Hello Pat Payer,\n\n" in mail["body"] and "\\n" not in mail["body"]
     assert "$100.00" in mail["body"] and "Due date: March 5, 2099." in mail["body"]
     assert SITE in mail["body"] and ref in mail["body"]
+    assert "Or contact City Hall to pay." in mail["body"]
+    assert ("To contest it" in mail["body"]) == (kind == "citation")
+    assert (f"citation {ref} for Water" in mail["body"]) == (kind == "citation") and "statement" not in mail["body"]
+
+
+@pytest.mark.parametrize("closed", ["", "is_feature_enabled", "is_public_card_enabled"])
+def test_a_citation_says_how_to_contest_it(admin_client, sent, monkeypatch, closed):
+    ok(admin_client.put("/api/branding", json={"office_address": "1 Town Sq\nOakridge", "office_phone": "651-555-0100"}))
+    if closed:
+        monkeypatch.setattr(f"app.payments.bill_emails.{closed}", lambda *_: False)
+    ref = make_bill(admin_client, bill_type="citation", payer_email="dana@example.com")["reference_number"]
+    (mail,) = to(sent, "dana@example.com")
+    where = "City Hall (1 Town Sq Oakridge, 651-555-0100)"
+    assert (f"go to {SITE}/citations and look up citation number {ref}, then select Contest. Or contact {where}." in mail["body"]) == (not closed)
+    assert (f"To contest it or ask for a hearing, contact {where}. Give citation number {ref}." in mail["body"]) == bool(closed)
 
 
 def test_a_bill_without_an_address_sends_nothing(admin_client, sent):
@@ -107,8 +122,8 @@ def test_a_generated_statement_waits_and_says_what_is_left_to_pay(admin_client, 
     assert sent == [] and bill["notice_held"] is True
     ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "5"}))
     ok(admin_client.post(f"/api/utilities/bills/{bill['id']}/email"))
-    (mail,) = [m for m in to(sent, "lee@example.com") if "New Utility Statement" in m["subject"]]
-    assert "for $15.00 has been issued" in mail["body"] and "Due date: March 5, 2099." in mail["body"]
+    (mail,) = [m for m in to(sent, "lee@example.com") if "New Utility Bill" in m["subject"]]
+    assert "Amount due: $15.00." in mail["body"] and "Due date: March 5, 2099." in mail["body"]
     audited = tuple(sql("SELECT target_type, target_id FROM core_audit_log WHERE action = 'utilities.release_statements'"))
     assert audited == ("municipal_bills", str(bill["id"]))
 

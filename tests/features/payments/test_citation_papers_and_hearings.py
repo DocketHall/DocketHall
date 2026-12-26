@@ -194,7 +194,7 @@ def test_a_city_without_online_contests_or_online_lookup_does_not_offer_them(adm
     monkeypatch.setattr("app.payments.bill_pdfs.is_feature_enabled", lambda *_: False)
     text = paper(admin_client, made)
     assert "Topayonline" in text and "selectContest" not in text and "contactCityHall" in text
-    monkeypatch.setattr("app.payments.bill_pdfs.is_public_card_enabled", lambda _: False)
+    monkeypatch.setattr("app.payments.bill_emails.is_public_card_enabled", lambda _: False)
     text = paper(admin_client, made)
     assert "Topayonline" not in text and "HowtoPay" in text
 

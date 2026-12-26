@@ -188,6 +188,8 @@ def _payment_instruction_lines(pay_ctx: dict) -> list[str]:
         lines.append(f"Pay online: {pay_ctx['pay_url']}")
     if pay_ctx.get("instructions"):
         lines.append(f"Payment Instructions: {pay_ctx['instructions']}")
+    if not lines:
+        lines.append("Contact City Hall to pay.")
     return lines
 
 
@@ -196,6 +198,26 @@ def payment_request_text(permit: dict, pay_ctx: dict) -> str:
     if not pay_ctx.get("payable"):
         return ""
     return "\n\n".join([f"Amount due: {_payment_amount_text(permit)}", *_payment_instruction_lines(pay_ctx)])
+
+
+def received_text(permit: dict, pay_ctx: dict) -> str:
+    """What follows "we received your application": its fee and how to pay it, what is still needed and what to do next."""
+    text = ""
+    if pay_ctx["payable"]:
+        text += f"\n\nFee Amount: {permit['fee_amount']}\n"
+        if pay_ctx["stripe_enabled"]:
+            text += "Pay by card on the permit's page."
+        elif pay_ctx["pay_url"]:
+            text += f"Pay online: {pay_ctx['pay_url']}"
+        else:
+            text += "Contact City Hall to pay."
+    text += escrow_notice(permit)
+    if permit.get("missing_documents"):
+        text += (
+            f"\n\nStill needed: {', '.join(permit['missing_documents'])}. Your application cannot be fully reviewed without them. "
+            "Add them on the permit's Documents tab."
+        )
+    return f"{text}\n\nWe will email you when the status of your application changes."
 
 
 def escrow_notice(permit: dict) -> str:

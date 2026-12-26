@@ -252,10 +252,10 @@ def describe_decision_changes(
     """Status, money and assignment changes, for the activity log and the staff email."""
     if body.status is not None and body.status != cur["status"]:
         changes.append(f"Status -> {body.status}")
-        email_changes.append(f"Status: {cur['status'].replace('_', ' ')} -> {body.status.replace('_', ' ')}")
+        email_changes.append(f"Status: {body.status.replace('_', ' ')} (was {cur['status'].replace('_', ' ')})")
     if saved["payment_status"] != cur["payment_status"]:
         changes.append(f"Payment -> {saved['payment_status']}")
-        email_changes.append(f"Payment Status: {cur['payment_status'].replace('_', ' ')} -> {saved['payment_status'].replace('_', ' ')}")
+        email_changes.append(f"Payment Status: {saved['payment_status'].replace('_', ' ')} (was {cur['payment_status'].replace('_', ' ')})")
     if body.fee_amount is not None and saved["fee_amount"] != cur["fee_amount"]:
         changes.append(f"Fee -> {body.fee_amount.strip()}")
         email_changes.append(f"Fee Amount: {body.fee_amount.strip()}")

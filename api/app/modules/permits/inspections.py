@@ -170,6 +170,21 @@ def _check_change(conn: Conn, body: InspectionPatch, before: Row) -> None:
         _require_visit_made(conn, result, day)
 
 
+# result: (what happened to the inspection, what to do next). `_corrections` says what to do after a failed one.
+_RESULT_NEWS = {
+    "scheduled": ("is scheduled", "If the day does not suit you, send the city a message on the permit."),
+    "passed": ("passed", "You do not need to do anything more for this inspection."),
+    "failed": ("did not pass", ""),
+    "partial": ("passed only in part", ""),
+    "cancelled": ("was cancelled", "If you still need it, ask for a new inspection of this permit under My Permits."),
+}
+
+
+def _result_text(name: str, result: str, when: str, checklist: list[dict], notes: str) -> str:
+    happened, next_step = _RESULT_NEWS[result]
+    return f"{name} {happened}{when}." + _corrections(result, checklist, notes) + (f"\n\n{next_step}" if next_step else "")
+
+
 def _change_notice(permit: dict, before: Row, row: Row, *, confirmed: bool) -> str:
     """What the applicant is told of a change, or "". Checklist ticks, notes and the inspector's name are not news."""
     if not confirmed and all(before[k] == row[k] for k in ("result", "scheduled_date", "requested_window")):
@@ -179,10 +194,10 @@ def _change_notice(permit: dict, before: Row, row: Row, *, confirmed: bool) -> s
     if row["result"] == "scheduled" and row["scheduled_date"]:
         when = f" for {in_words(row['scheduled_date'])}" + (f" ({row['requested_window']})" if row["requested_window"] else "")
     if row["awaiting_confirmation"]:
-        return f"{name} is now asked{when}. City staff have not confirmed it yet."
+        return f"{name} is now asked{when}. City staff have not confirmed it yet. We will email you when they do."
     if confirmed:
-        return f"{name} is confirmed{when}."
-    return f"{name} is now marked '{row['result']}'{when}." + _corrections(row["result"], row["checklist"], row["notes"])
+        return f"{name} is confirmed{when}.\n\n{_RESULT_NEWS['scheduled'][1]}"
+    return _result_text(name, row["result"], when, row["checklist"], row["notes"])
 
 
 def _corrections(result: str, checklist: list[dict], notes: str) -> str:
@@ -302,10 +317,12 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
             send_direct_email(
                 [applicant_email],
                 f"[DocketHall] Inspection {result.title()} — Permit {permit['permit_number']}",
-                f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']}) is {result}"
-                + (f" for {in_words(body.scheduled_date.strip())}" if body.scheduled_date.strip() else "")
-                + "."
-                + _corrections(result, checklist, notes),
+                _result_text(
+                    f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']})",
+                    result,
+                    f"{' for' if result == 'scheduled' else ' on'} {in_words(body.scheduled_date.strip())}" if body.scheduled_date.strip() else "",
+                    checklist, notes,
+                ),
                 link_path=f"/app#my-permits/{permit_id}",
                 request=request,
                 conn=conn,
@@ -399,7 +416,7 @@ def edit_inspection(
             "permits_activity",
             updated,
             f"Inspection Updated ({row['result'].title()})",
-            f"Type: {row['inspection_type']} -> {row['result']}",
+            f"{row['inspection_type']}: {row['result']}",
             user["username"],
             request=request,
             conn=conn,

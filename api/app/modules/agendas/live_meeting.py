@@ -300,7 +300,8 @@ def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str) -> b
     send_direct_email(
         [email],
         "[DocketHall] You are signed up to speak",
-        f"You are signed up to speak at {meeting['title']}{f' on {when}' if when else ''}.{cancel}",
+        f"You are signed up to speak at {meeting['title']}{f' on {when}' if when else ''}. "
+        f"Come to the meeting and wait to be called.{cancel}",
         conn=conn,
     )
     return False

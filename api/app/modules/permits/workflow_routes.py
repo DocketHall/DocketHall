@@ -331,7 +331,7 @@ def add_workflow_step(
             "permits_activity",
             updated,
             "Workflow Step Added",
-            f"Step: {body.step_name.strip()} ({body.status.replace('_', ' ')})",
+            f"Step: {body.step_name.strip()} ({_step_words(body.status)})",
             user["username"],
             request=request,
             conn=conn,
@@ -407,6 +407,10 @@ def _change_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPat
         ),
     ))
     return before, row
+
+
+def _step_words(status: str) -> str:
+    return "not applicable" if status == "na" else status.replace("_", " ")
 
 
 def _step_change_summary(before: Row, after: Row) -> str:
@@ -513,7 +517,7 @@ def update_workflow_step(
                 "permits_activity",
                 updated,
                 "Workflow Step Updated",
-                f"Step: {row['step_name']} -> {row['status'].replace('_', ' ')}",
+                f"Step: {row['step_name']}. It is now {_step_words(row['status'])}.",
                 user["username"],
                 request=request,
                 conn=conn,

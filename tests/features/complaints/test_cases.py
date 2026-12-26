@@ -179,7 +179,7 @@ def test_complainant_is_emailed_only_when_the_status_changes(admin_client, anon_
     admin_client.patch(url, json={"status": "investigating"})
     admin_client.patch(url, json={"status": "investigating"})
     assert len(sent_emails) == 1
-    assert "investigating" in sent_emails[0]["subject"]
+    assert sent_emails[0]["subject"].endswith(": Under Investigation")
     notes = [a["note"] for a in _case(admin_client, c["id"])["activity"]]
     assert notes.count("Status set to investigating") == 1
 
