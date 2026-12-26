@@ -51,3 +51,14 @@ def test_only_approved_minutes_carry_the_clerks_attestation(admin_client):
     patch_agenda(admin_client, agenda["id"], minutes_status="approved")
     approved = " ".join(_pages(admin_client, agenda, "minutes"))
     assert "DRAFT" not in approved and "Official Clerk Attestation" in approved and f"Meeting ID #{agenda['id']}" in approved
+
+
+@pytest.mark.parametrize("recorded", [{}, {"minutes_attendance": "Present: Lee."}, {"minutes_notes": "A work session. No votes."}])
+def test_a_clerk_attests_only_to_minutes_that_record_something(recorded):
+    agenda = {"id": 7, "title": "Work Session", "meeting_date": "2027-03-01", "items": [], **recorded}
+    from app.modules.agendas.agenda_pdf.packet_and_minutes import build_minutes_pdf
+
+    text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(build_minutes_pdf(agenda, lambda _key: b""))).pages)
+    assert "No agenda items were recorded." in text and "Meeting ID #7" in text and "/agendas/7" in text
+    for words in ("Official Clerk Attestation", "Attested by Municipal Clerk"):
+        assert (words in text) is bool(recorded), words

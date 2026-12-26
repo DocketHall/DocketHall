@@ -240,8 +240,8 @@ def typed_text(admin, applicant, anon) -> dict[str, Sample]:
             city_name="Exampleville", doc_kind="resolution", doc_number="2027-01", title="Snow removal contract",
             body=f"WHEREAS the city plows its streets;\n\n{TYPED}"), typed=TYPED_AS_READ, times_typed=1),
         "empty_agenda_packet.pdf": Sample(build_agenda_packet_pdf(empty, files, preferences=plain), words=("No agenda items.",), no_table=True),
-        "empty_minutes.pdf": Sample(build_minutes_pdf(empty, files, preferences=plain), words=("No agenda items recorded.",),
-                                    unsaid=("Roll Call", "General Meeting Notes"), no_table=True),
+        "empty_minutes.pdf": Sample(build_minutes_pdf(empty, files, preferences=plain), words=("No agenda items were recorded.", "Verify online"),
+                                    unsaid=("Roll Call", "General Meeting Notes", "Attest"), no_table=True),
         "long_names_resolution.pdf": Sample(render_legislative_document_pdf(
             city_name=UNBROKEN, doc_kind="resolution", doc_number="2027-02", title=f"Contract with {LONG_NAME} {UNBROKEN}",
             body=f"Send bills to {LONG_EMAIL}.", signatory_primary=f"{LONG_NAME} {UNBROKEN}", signatory_secondary=UNBROKEN),
