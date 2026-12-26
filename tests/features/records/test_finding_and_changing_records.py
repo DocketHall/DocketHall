@@ -94,8 +94,12 @@ def test_requests_are_found_by_status_and_words(admin_client, anon_client):
 def test_an_edit_changes_only_what_was_sent(admin_client):
     record = make(admin_client, "Lease", counterparty="Acme", tags="land", renewal_notice_days=60, is_public=True)
     before = ok(admin_client.get(f"/api/records/{record}"))
-    # A number, category or title cannot be emptied; the other texts can.
-    sent = {"title": " ", "category": "", "doc_number": "", "counterparty": " ", "is_public": False, "renewal_notice_days": 0}
+    # A title cannot be emptied, and saying so is better than keeping the old one without a word.
+    res = admin_client.patch(f"/api/records/{record}", json={"title": " ", "counterparty": "Other"})
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "title"])
+    assert ok(admin_client.get(f"/api/records/{record}")) == before
+    # Nor can a number or a category; the other texts can.
+    sent = {"category": "", "doc_number": "", "counterparty": " ", "is_public": False, "renewal_notice_days": 0}
     after = ok(admin_client.patch(f"/api/records/{record}", json=sent))
     changed = {name for name in before if before[name] != after[name]}
     assert changed == {"counterparty", "is_public", "renewal_notice_days", "updated_at"}

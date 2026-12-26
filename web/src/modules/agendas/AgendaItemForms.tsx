@@ -116,7 +116,8 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
   async function handleSaveAsNewTemplate() {
     const name = await askConfirm({
       title: 'Save as New Template',
-      promptLabel: 'New template name',
+      promptLabel: 'New template name (required)',
+      promptRequired: true,
       promptPlaceholder: 'e.g. Street Closure Resolution',
       promptDefault: title || 'Custom Template',
       confirmLabel: 'Save Template',
@@ -269,7 +270,6 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
       const res = await api('/api/codification/admin');
       const list = res?.chapters || [];
       setChapters(list);
-      if (list.length && !chapterId) setChapterId(String(list[0].id));
     } catch (error) {
       setLoaded(false);
       setErr(error);

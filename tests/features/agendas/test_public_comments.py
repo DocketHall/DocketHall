@@ -63,3 +63,11 @@ class PublicCommentsTests(unittest.TestCase):
             PublicCommentIn(author_name="a" * 201, body="Valid comment")
         with self.assertRaises(ValidationError):
             SendMinutesForApprovalIn(target_agenda_id=2, title="t" * 301)
+
+
+def test_the_public_agenda_is_never_shown_from_an_old_copy(admin_client, anon_client):
+    from tests.support.agendas import finalize, make_agenda
+
+    agenda = make_agenda(admin_client)["id"]
+    finalize(admin_client, agenda)
+    assert anon_client.get(f"/api/agendas/public/{agenda}").headers["Cache-Control"] == "no-cache"

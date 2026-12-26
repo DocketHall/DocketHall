@@ -121,3 +121,16 @@ def test_a_member_without_an_email_address_gets_nobody_elses_receipt(member, mon
     monkeypatch.setattr("app.modules.agendas.council_submissions.send_direct_email", lambda to, *_, **__: sent.append(to))
     propose(member)
     assert sent == []
+
+
+def test_a_requested_meeting_date_cannot_be_in_the_past(admin_client):
+    url = "/api/agendas/council/submissions"
+    res = admin_client.post(url, json={"title": "Crosswalk", "target_date": "2020-01-01"})
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "target_date"])
+    made = admin_client.post(url, json={"title": "Crosswalk", "target_date": "2090-01-01"})
+    assert made.status_code == 201, made.text
+    one = f"{url}/{made.json()['id']}"
+    assert admin_client.patch(one, json={"target_date": "2020-01-01"}).status_code == 400
+    # One that has passed while the proposal waited does not stop other changes.
+    sql("UPDATE council_submissions SET target_date = '2020-01-01' WHERE id = %s", made.json()["id"])
+    assert admin_client.patch(one, json={"title": "Crosswalk at Elm", "target_date": "2020-01-01"}).status_code == 200

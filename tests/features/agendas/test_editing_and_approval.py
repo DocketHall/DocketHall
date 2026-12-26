@@ -347,14 +347,14 @@ def test_council_targets_follow_configured_categories(admin_client):
 
 def test_editing_a_submission_changes_only_sent_fields(admin_client):
     agenda_id = make_agenda(admin_client)["id"]
-    sub_id = submit(admin_client, description="Background", target_agenda_id=agenda_id, target_date="2027-03-01")
+    sub_id = submit(admin_client, description="Background", target_agenda_id=agenda_id, target_date="2090-03-01")
     finalize(admin_client, agenda_id)
     url = f"/api/agendas/council/submissions/{sub_id}"
     res = admin_client.patch(url, json={"title": "Renamed"})
     assert res.status_code == 200, res.text
     row = next(s for s in admin_client.get("/api/agendas/council/submissions").json() if s["id"] == sub_id)
     assert (row["title"], row["description"], row["target_agenda_id"], row["target_date"]) == (
-        "Renamed", "Background", agenda_id, "2027-03-01",
+        "Renamed", "Background", agenda_id, "2090-03-01",
     )
     assert admin_client.patch(url, json={"target_date": None}).json()["target_date"] is None
     assert admin_client.patch(url, json={"title": " "}).status_code == 400
@@ -393,6 +393,7 @@ def test_codifying_with_blank_text_keeps_the_existing_section(admin_client, chap
     admin_client.patch(
         f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json={"description": "Agenda summary"}
     )
+    record_outcome(admin_client, agenda["id"], agenda["items"][0]["id"], minutes_action="Passed")
     assert adopt(admin_client, agenda, chapter_id).status_code == 400
     res = adopt(admin_client, agenda, chapter_id, body="Fences may be six feet.", section_title="Fences", is_published=False)
     assert res.status_code == 200, res.text
@@ -406,10 +407,14 @@ def test_codifying_with_blank_text_keeps_the_existing_section(admin_client, chap
 
 def test_codifying_does_not_change_approved_minutes(admin_client, chapter_id):
     agenda = make_agenda(admin_client, "Ordinance on signs")
+    record_outcome(
+        admin_client, agenda["id"], agenda["items"][0]["id"], minutes_roll_call=[{"member": "A", "vote": "aye"}]
+    )
     patch_agenda(admin_client, agenda["id"], minutes_status="approved")
+    recorded = get_agenda(admin_client, agenda["id"])["items"][0]
     assert adopt(admin_client, agenda, chapter_id, body="Signs.").status_code == 200
     item = get_agenda(admin_client, agenda["id"])["items"][0]
-    assert (item["minutes_action"], item["ordinance_number"]) == ("", "")
+    assert (item["minutes_action"], item["ordinance_number"]) == (recorded["minutes_action"], "")
 
 
 @pytest.mark.parametrize("outcome", [

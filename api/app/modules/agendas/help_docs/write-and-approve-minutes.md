@@ -45,6 +45,7 @@ An administrator can set the status back to draft. That removes the minutes from
 
 ## If something goes wrong
 
+- "Someone else saved this item after you opened it": another person recorded it first, and their entry was kept. Reload the page and make your change again.
 - "Approved minutes cannot be overwritten with an auto-generated draft": they are already approved.
 - "Only an administrator can modify approved minutes": ask an administrator.
 - "A motion passes only with more ayes than nays" or "The person who made the motion cannot also second it": correct the item's votes, result or names.

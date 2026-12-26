@@ -54,7 +54,8 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
             "ORDER BY c.id DESC LIMIT 200",
             (agenda_id,),
         ).fetchall()
-    response.headers["Cache-Control"] = "public, max-age=15, stale-while-revalidate=30"
+    # Asked for again each time: an older copy would lack the comment its author just posted.
+    response.headers["Cache-Control"] = "no-cache"
     response.headers["Vary"] = "Host"
     return {
         "id": agenda["id"],

@@ -98,6 +98,11 @@ export function itemMinutes(item: AgendaItem | null | undefined): ItemMinutes {
   };
 }
 
+/** An item's changed minutes fields, with what they held when the person began, so nobody's record is written over. */
+export function itemChanges(changed: object, basedOn: object) {
+  return { ...trimmed(changed), based_on: trimmed(basedOn) };
+}
+
 export function trimmed(fields: object) {
   return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]));
 }

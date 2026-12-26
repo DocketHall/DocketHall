@@ -28,13 +28,13 @@ To correct wording, the meeting name, the date or the time:
 
 To add or remove items or files (administrator):
 
-1. Open the meeting and choose **In-Progress Agendas** in the category list at the top. Confirm the warning.
+1. Open the meeting, choose **In-Progress Agendas** in the category list at the top and select **Save** beside it. Confirm the warning.
 2. Make your changes.
 3. Choose **Finalized Agendas** again and select **Finalize**.
 
 To withdraw the agenda for a cancelled meeting (administrator):
 
-1. Choose **In-Progress Agendas** in the category list and confirm.
+1. Choose **In-Progress Agendas** in the category list, select **Save** beside it and confirm.
 2. Tell the public in the way your city requires. For example, post a notice under [**Notices**](/app/notices-manage). You can also change the meeting name to say it is cancelled.
 
 ## What happens next

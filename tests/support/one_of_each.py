@@ -221,7 +221,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     agenda = new("agendas", body="City Council", meeting_date="2040-06-01", uploaded_packet_key=_file(), uploaded_packet_name="packet.pdf",
                  uploaded_minutes_key=_file(), uploaded_minutes_name="minutes.pdf", media_url="https://example.com/a.mp4", media_type="video",
                  media_captions_vtt="WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n", media_captions_confirmed=True)
-    item = new("agenda_items", agenda_id=agenda)
+    item = new("agenda_items", agenda_id=agenda, minutes_action="Passed")  # only what passed can be adopted
     file = {"title": "Plan", "content_type": "application/pdf", "size_bytes": 500}
     paper("agenda_documents", agenda_item_id=item, **file)
     # An uploaded packet replaces the papers of its meeting, so the paper that has a web version belongs to a meeting without one.

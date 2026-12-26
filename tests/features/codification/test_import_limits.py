@@ -135,7 +135,8 @@ def test_a_failed_download_is_reported_without_inner_details(admin_client, fetch
 def test_a_section_that_cannot_move_is_reported_without_inner_details(admin_client):
     source, target = make_chapter(admin_client), make_chapter(admin_client)
     make_section(admin_client, target)
-    section = make_section(admin_client, source)
+    section = make_section(admin_client, source, "1-2")
+    sql("UPDATE code_sections SET section_number = '1-1' WHERE id = %s", section)  # two that already share a number
     out = ok(admin_client.post(f"{URL}/sections/bulk-action", json={
         "section_ids": [section], "action": "move_chapter", "target_chapter_id": target}))
     assert [f["error"] for f in out["failed"]] == ["Conflict moving section 1-1 to target chapter"]

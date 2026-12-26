@@ -1,0 +1,40 @@
+
+"""A change to one section of the City Code, or a new number, reaches no other section."""
+
+from app.modules.codification import services
+from tests.support.agendas import make_agenda
+from tests.support.backup import make_chapter, make_section
+from tests.support.payments import ok, sql, uid
+
+URL = "/api/codification"
+
+
+def test_publishing_one_section_adds_nothing_to_another_ones_history(admin_client):
+    chapter = make_chapter(admin_client)
+    named, other = (make_section(admin_client, chapter, uid(), body="Text.", is_published=False) for _ in range(2))
+
+    def revisions():
+        return sql("SELECT count(*) FROM code_revisions WHERE section_id = %s", other)[0]
+
+    before = revisions()
+    ok(admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [named], "action": "publish"}))
+    assert revisions() == before
+
+
+def test_an_article_may_share_a_number_with_a_section_of_another_chapter(admin_client):
+    make_section(admin_client, number="9", node_type="article")
+    make_section(admin_client, number="9")
+
+
+def test_subscribers_hear_the_number_of_the_section_that_was_adopted(admin_client, monkeypatch):
+    chapter, number = make_chapter(admin_client), uid()
+    make_section(admin_client, chapter, uid())
+    sent: list[str] = []
+    monkeypatch.setattr(services, "notify_topic_subscribers", lambda topic, subject, body, **kw: sent.append(subject))
+    agenda = make_agenda(admin_client, "Ordinance on dogs")
+    item = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"
+    ok(admin_client.patch(item, json={"minutes_action": "Passed"}))
+    ok(admin_client.post(f"{item}/adopt-to-code", json={
+        "chapter_id": chapter, "section_number": number, "ordinance_number": "7", "body": "Leash dogs."}))
+    [subject] = sent
+    assert f"City Code Added: § {number} —" in subject

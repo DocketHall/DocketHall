@@ -81,3 +81,28 @@ def test_finishing_a_repeating_item_moves_it_to_its_next_date(admin_client, todo
     after = ok(admin_client.patch(f"/api/agendas/backlog/{item['id']}", json={"todo_status": "done", "advance_recurring": True}))
     now = next(i for i in after if i["title"] == "Report")
     assert (now["todo_status"], now["target_date"]) == ("open", following)
+
+
+@pytest.mark.parametrize(("due", "meeting_date", "following"), [
+    ("2027-03-01", "2027-03-09", "2027-04-01"),
+    ("2027-01-15", "2027-03-15", "2027-04-15"),
+    (None, "2027-03-09", "2027-04-09"),
+])
+def test_a_repeating_item_put_on_an_agenda_keeps_its_day_of_the_month(admin_client, todo, due, meeting_date, following):
+    item = todo("Report", recurrence="monthly", **({"target_date": due} if due else {}))
+    meeting = make_agenda(admin_client, meeting_date=meeting_date)
+    after = ok(admin_client.post(f"/api/agendas/backlog/{item['id']}/assign", json={"target_agenda_id": meeting["id"]}))
+    assert next(i for i in after if i["id"] == item["id"])["target_date"] == following
+
+
+def test_an_item_moved_back_to_the_backlog_keeps_its_due_date(admin_client, todo):
+    meeting, item = make_agenda(admin_client), todo("Once", target_date="2027-02-01")
+    url = f"/api/agendas/{meeting['id']}/items/{item['id']}/move-to-backlog"
+
+    def round_trip(**body):
+        ok(admin_client.post(f"/api/agendas/backlog/{item['id']}/assign", json={"target_agenda_id": meeting["id"]}))
+        ok(admin_client.post(url, json=body))
+        return next(i for i in ok(admin_client.get("/api/agendas/backlog")) if i["id"] == item["id"])["target_date"]
+
+    assert round_trip() == "2027-02-01"
+    assert round_trip(target_date="2027-06-01") == "2027-06-01"

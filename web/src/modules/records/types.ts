@@ -54,6 +54,8 @@ export interface RepositoryRecord {
   notes?: string;
   created_by?: string;
   is_public: boolean;
+  /** Marked public, but off the public list because it has expired. */
+  hidden_as_expired?: boolean;
   auto_unpublish_on_expire: boolean;
   expiry_flag: '' | 'expired' | 'expiring_soon';
   created_at: string;

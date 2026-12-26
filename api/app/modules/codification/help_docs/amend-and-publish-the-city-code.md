@@ -33,7 +33,7 @@ To publish several drafts, check their boxes on **Code Tree & Editor** and selec
 
 - Published text appears on the public [city code](/code).
 - People subscribed to city code alerts are emailed when a section becomes public or its public text changes. Sections published together with **Publish** are listed in one email. Email must be set up.
-- The change is listed under **City Code Revision History** with your name.
+- The change is listed under **City Code Revision History** with your name. So is publishing or unpublishing a section. Publishing or hiding a whole chapter is not listed there.
 - The **Effective Date** is recorded. It does not hold the text back until that date.
 
 ## How to undo it

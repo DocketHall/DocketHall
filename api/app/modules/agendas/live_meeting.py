@@ -216,6 +216,14 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             ).fetchone()
             if not it:
                 raise HTTPException(status_code=400, detail="Selected agenda item does not belong to this agenda")
+        # The same name with the same address or number, still waiting, is the same person pressing twice.
+        if conn.execute(
+            "SELECT 1 FROM agenda_speakers WHERE agenda_id = %s AND agenda_item_id IS NOT DISTINCT FROM %s "
+            "AND status IN ('waiting', 'speaking') AND LOWER(speaker_name) = LOWER(%s) "
+            "AND ((email <> '' AND LOWER(email) = LOWER(%s)) OR (phone <> '' AND phone = %s))",
+            (agenda_id, body.agenda_item_id, name, body.email.strip(), body.phone.strip()),
+        ).fetchone():
+            raise HTTPException(status_code=409, detail="You are already signed up to speak on this.")
         next_ord = returned_row(conn.execute(
             "SELECT COALESCE(MAX(queue_order), 0) + 1 FROM agenda_speakers WHERE agenda_id = %s",
             (agenda_id,),

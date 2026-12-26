@@ -82,7 +82,7 @@ def _complaint(admin):
 def _section(admin):
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning", "is_published": True}), 201)["id"]
     return ok(admin.post("/api/codification/sections", json={
-        "chapter_id": chapter, "section_number": "1-1", "title": "Setbacks", "body": "", "is_published": True}), 201)["id"]
+        "chapter_id": chapter, "section_number": uid(), "title": "Setbacks", "body": "", "is_published": True}), 201)["id"]
 
 
 def _contractor():
