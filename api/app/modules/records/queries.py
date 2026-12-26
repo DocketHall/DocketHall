@@ -72,6 +72,18 @@ def public_records(
     return _records_where(conn, clauses, "effective_date DESC, id DESC", limit, offset)
 
 
+def public_record_facets(conn: Conn, *, today: date) -> list[Row]:
+    """Each category and year among the records residents may see. The year is the one the list files a record under."""
+    return conn.execute(
+        sql.SQL(
+            "SELECT DISTINCT category, LEFT(COALESCE(NULLIF(effective_date, ''), "
+            "to_char(created_at AT TIME ZONE {}, 'YYYY-MM-DD')), 4) AS year "
+            "FROM repository_documents WHERE is_public = TRUE AND {}"
+        ).format(sql.SQL(CITY_TIMEZONE_SQL), sql.SQL(_NOT_EXPIRED)),
+        (today.isoformat(),),
+    ).fetchall()
+
+
 def staff_records(
     conn: Conn, *, category: str, status: str, words: str, expiring_on: date | None, limit: int, offset: int
 ) -> list[Row]:

@@ -16,7 +16,7 @@ Anyone. No account is needed. The city must offer online requests.
 
 ## Before you start
 
-First search [Public Records](/records). The document may already be there. You do not have to say who you are. Give an email address if you want to be told when the city answers.
+First search [Public Records](/records). The document may already be there. **All Categories** and **All Years** narrow the list to the categories and years the city has published. You do not have to say who you are. Give an email address if you want to be told when the city answers.
 
 ## Steps
 

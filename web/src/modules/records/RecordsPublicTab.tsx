@@ -35,9 +35,9 @@ export default function RecordsPublicTab({ me = null, features = {} }: { me?: Us
   const [year, setYear] = useState('');
   const [showFoia, setShowFoia] = useState(false);
   const foia = useFoiaRequest(me);
-  const { updatingIds, list, items, yearOptions, visibleItems } = useRecordList({ q, category, year });
-  const pg = usePagination(visibleItems, 25);
-  useResultAnnouncement(`${q}|${category}|${year}`, list.loading ? null : countFound(visibleItems.length, 'record'));
+  const { updatingIds, list, items, categoryOptions, yearOptions } = useRecordList({ q, category, year });
+  const pg = usePagination(items, 25);
+  useResultAnnouncement(`${q}|${category}|${year}`, list.loading ? null : countFound(items.length, 'record'));
 
   return (
     <div className="card">
@@ -48,6 +48,7 @@ export default function RecordsPublicTab({ me = null, features = {} }: { me?: Us
         setCategory={setCategory}
         year={year}
         setYear={setYear}
+        categoryOptions={categoryOptions}
         yearOptions={yearOptions}
         features={features}
         showFoia={showFoia}
@@ -59,7 +60,7 @@ export default function RecordsPublicTab({ me = null, features = {} }: { me?: Us
       {list.error && <LoadError message={list.error} onRetry={list.reload} />}
       {list.loading && !items.length ? (
         <LoadingSkeleton variant="table" label="Loading public records…" />
-      ) : !visibleItems.length ? !list.error && (
+      ) : !items.length ? !list.error && (
         <EmptyState role="status">No public repository documents match your search.</EmptyState>
       ) : (
         <div className="card-grid-auto" role="region" aria-label="Public contracts, resolutions, and records">

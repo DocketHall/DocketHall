@@ -24,7 +24,7 @@ from ...db import pool
 from ...paging import cut_page
 from ...registry import require_public_card_enabled
 from . import documents, files
-from .answers import RecordOut
+from .answers import RecordFiltersOut, RecordOut
 from .files import MAX_REPO_FILE_BYTES
 from .models import RecordCreateIn, RecordPatchIn
 
@@ -35,7 +35,7 @@ router = APIRouter(prefix="/api/records", tags=["records"])
 def list_public_records(
     response: Response,
     q: str = Query("", max_length=120),
-    category: str = Query("", max_length=64),
+    category: str = Query("", max_length=120),
     year: str = Query("", max_length=16),
     limit: int = 200,
     offset: int = 0,
@@ -45,6 +45,12 @@ def list_public_records(
     with pool.connection() as conn:
         rows = documents.list_public(conn, category=category, year=year, words=q, limit=safe_limit + 1, offset=safe_offset)
         return documents.public_answers(conn, cut_page(response, rows, safe_limit, safe_offset))
+
+
+@router.get("/public/filters", dependencies=[Depends(require_public_card_enabled("records"))], response_model=RecordFiltersOut)
+def list_public_record_filters():
+    with pool.connection() as conn:
+        return documents.public_filters(conn)
 
 
 @router.get("/public/files/{file_id}/download", dependencies=[Depends(require_public_card_enabled("records"))])
