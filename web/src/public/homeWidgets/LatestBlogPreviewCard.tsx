@@ -42,6 +42,17 @@ interface PreviewPost {
   approved_comment_count: number;
 }
 
+/** The start of a post's words, without its formatting; empty when it is only pictures. */
+function excerpt(body: string) {
+  const plain = (body || '')
+    .replace(/!\[[^[\]]*\]\([^)[]*\)/g, ' ')
+    .replace(/\[([^[\]]*)\]\([^)[]*\)/g, '$1')
+    .replace(/\{\/?color(?::[^{}]*)?\}|[#>*_`]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain.length > 160 ? `${plain.slice(0, 159).trimEnd()}…` : plain;
+}
+
 export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards', heading = '', onOpenPost, onViewAll }: {
   enabled: boolean;
   limit?: number;
@@ -181,8 +192,10 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                     {p.title}
                   </button>
                 </h3>
-                {p.lead_in && (
-                  <div className="muted small-text">{p.lead_in}</div>
+                {p.lead_in || excerpt(p.body) ? (
+                  <div className="muted small-text">{p.lead_in || excerpt(p.body)}</div>
+                ) : p.body && !p.has_image && (
+                  <RichTextContent text={p.body} />
                 )}
               </div>
               <div className="card-actions text-accent small-strong" aria-hidden="true">Read Article →</div>

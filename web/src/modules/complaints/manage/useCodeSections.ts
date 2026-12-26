@@ -30,10 +30,8 @@ function inReadingOrder(sections: PublicSection[], parent = ''): CodeSection[] {
   return sections.flatMap((sec) => {
     const number = String(sec.section_number);
     const full = parent && number.startsWith('(') ? `${parent}${number}` : number;
-    const label = `§ ${full} — ${sec.title}`;
-    // Non-breaking spaces, because a list of options drops ordinary ones at the start.
-    const optionLabel = parent ? `\u00a0\u00a0\u00a0\u00a0${label} (under § ${parent})` : label;
-    const own = { id: sec.id, section_number: sec.section_number, title: sec.title, summary: sec.summary || '', label, optionLabel };
+    const label = `§ ${full} — ${sec.title}`.slice(0, 200);
+    const own = { id: sec.id, section_number: sec.section_number, title: sec.title, summary: sec.summary || '', label };
     return [own, ...inReadingOrder(sec.children || [], full)];
   });
 }

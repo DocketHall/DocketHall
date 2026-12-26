@@ -25,13 +25,12 @@ describe('useCodeSections', () => {
     })));
     const { result } = renderHook(() => useCodeSections());
     await waitFor(() => expect(result.current.codeSections).toHaveLength(4));
-    expect(result.current.codeSections.map((s) => [s.id, s.optionLabel.trim()])).toEqual([
+    expect(result.current.codeSections.map((s) => [s.id, s.label])).toEqual([
       [1, '§ 4-1 — Fences'],
-      [2, '§ 4-1.1 — Height (under § 4-1)'],
-      [3, '§ 4-1.1(a) — Front yards (under § 4-1.1)'],
+      [2, '§ 4-1.1 — Height'],
+      [3, '§ 4-1.1(a) — Front yards'],
       [4, '§ 4-2 — Signs'],
     ]);
-    expect(result.current.codeSections[2].label).toBe('§ 4-1.1(a) — Front yards');
   });
 
   it('is quiet when the city has turned the code off', async () => {

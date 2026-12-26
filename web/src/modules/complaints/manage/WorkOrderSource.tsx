@@ -46,6 +46,7 @@ export function WorkOrderReporter({ wo }: { wo: WorkOrder }) {
   return (
     <div className="muted small-text">
       {wo.created_at && <>Received {formatDate(wo.created_at)}</>}
+      {!wo.reporter_name && !wo.reporter_email && <div>No name or email given</div>}
       {(wo.reporter_name || wo.reporter_email) && (
         <div>
           Reported by {wo.reporter_name}{wo.reporter_name && wo.reporter_email ? ', ' : ''}
