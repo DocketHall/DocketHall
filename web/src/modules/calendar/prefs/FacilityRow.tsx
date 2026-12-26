@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import PageLinks from '../../../core/PageLinks.jsx';
 import RowActions from '../../../core/RowActions.jsx';
@@ -23,6 +23,7 @@ import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { facilitySlug, reservePath } from '../../../core/reservePaths.js';
+import FacilityEditForm from './FacilityEditForm.jsx';
 import type useFacilityFees from './useFacilityFees.jsx';
 import type { Facility } from '../types.js';
 
@@ -32,7 +33,9 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
   fac: Facility;
   load: () => Promise<void>;
 }) {
+  const [editing, setEditing] = useState(false);
   return (
+    <>
     <tr>
       <td>
         <strong>{fac.name}</strong>
@@ -84,6 +87,15 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
           <button
             type="button"
             className="btn sm"
+            aria-label={`Edit facility ${fac.name}`}
+            aria-expanded={editing}
+            onClick={() => setEditing((open) => !open)}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            className="btn sm"
             aria-label={fac.is_active ? `Hide facility ${fac.name}` : `Enable facility ${fac.name}`}
             onClick={async () => {
               await api(`/api/calendar/facilities/${fac.id}`, {
@@ -116,5 +128,9 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
         </RowActions>
       </td>
     </tr>
+    {editing && (
+      <tr><td colSpan={7}><FacilityEditForm fac={fac} load={load} onClose={() => setEditing(false)} /></td></tr>
+    )}
+    </>
   );
 }

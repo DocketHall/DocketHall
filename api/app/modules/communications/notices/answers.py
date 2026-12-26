@@ -35,6 +35,7 @@ class PublicNoticeOut(PublicAnswer):
     publish_at: str | None
     expires_at: str | None
     deadline_at: str | None
+    deadline_passed: bool
     is_pinned: bool
     is_published: bool
     created_at: str | None

@@ -239,3 +239,18 @@ describe('who is told about reservations', () => {
     });
   });
 });
+
+describe('editing a facility', () => {
+  it('saves its name, description, capacity and rules', async () => {
+    await openPage([pavilion], { [`${FACILITIES}/4`]: {} });
+    press('Edit facility Oakridge Pavilion');
+    const form = screen.getByRole('form', { name: 'Edit facility Oakridge Pavilion' });
+    fireEvent.change(within(form).getByLabelText('Rental Rules / Notes'), { target: { value: 'No glass' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save Facility' }));
+    await settle();
+    expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({
+      name: 'Oakridge Pavilion', description: 'By the lake', capacity: '60 people', rules: 'No glass',
+    });
+    expect(screen.queryByRole('form', { name: 'Edit facility Oakridge Pavilion' })).not.toBeInTheDocument();
+  });
+});
