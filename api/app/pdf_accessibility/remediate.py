@@ -302,8 +302,14 @@ async def remediate_uploaded_pdf(
                 run_ocr=run_ocr,
                 fallback_title=base_name,
             )
+            named_after_file = f'Set document /Title to "{base_name}"'
+            if not title.strip() and named_after_file in actions:
+                actions[actions.index(named_after_file)] = (
+                    f"{named_after_file}, the name of the file. If that does not say what the document is, type a title and run this again."
+                )
             return {
                 "filename": f"{base_name}_updated.pdf",
+                "changed": remediated_bytes != data,
                 "is_tagged": bool(after.get("is_tagged")),
                 "remediation_scope": "metadata_ocr_only",
                 "remaining_problems": _remaining(after),

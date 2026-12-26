@@ -40,9 +40,13 @@ export default function UploadResult({ uploadResult, downloadRemediated }: Uploa
             <span className="badge disabled">Metadata/OCR only — Not tagged</span>
           )}
         </div>
-        <button type="button" className="btn sm primary" onClick={downloadRemediated}>
-          Download Updated PDF
-        </button>
+        {uploadResult.changed ? (
+          <button type="button" className="btn sm primary" onClick={downloadRemediated}>
+            Download Updated PDF
+          </button>
+        ) : (
+          <span>Nothing in this file was changed, so there is no new file to download.</span>
+        )}
       </div>
       {untagged && (
         <div

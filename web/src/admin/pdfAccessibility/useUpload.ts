@@ -68,21 +68,24 @@ export function useUploadActions(upload: ReturnType<typeof useUploadState>, { pr
     if (uploadBlobUrl) URL.revokeObjectURL(uploadBlobUrl);
     setUploadCheck(null);
     setUploadResult(null);
+    setUploadError(null);
     if (!f) {
+      setUploadChecking(false);
       setUploadBlobUrl('');
       return;
     }
     setUploadBlobUrl(URL.createObjectURL(f));
     setUploadChecking(true);
+    const stillChosen = () => fileRef.current?.files?.[0] === f;
     try {
       const fd = new FormData();
       fd.append('file', f);
       const check = await api<UploadCheck>('/api/pdf/check', { method: 'POST', body: fd });
-      setUploadCheck(check);
-    } catch {
-      setUploadCheck(null);
+      if (stillChosen()) setUploadCheck(check);
+    } catch (err) {
+      if (stillChosen()) setUploadError(err);
     } finally {
-      setUploadChecking(false);
+      if (stillChosen()) setUploadChecking(false);
     }
   }
 
@@ -105,7 +108,8 @@ export function useUploadActions(upload: ReturnType<typeof useUploadState>, { pr
       const res = await api<UploadRemediation>('/api/pdf/remediate', { method: 'POST', body: fd });
       setUploadResult(res);
       const left = res.remaining_problems?.length || 0;
-      showToast(left ? `The updated file is ready. ${left} problem(s) remain.` : 'The updated file is ready. It still needs human review.', 'info');
+      const outcome = res.changed ? 'The updated file is ready.' : 'Nothing in this file was changed.';
+      showToast(left ? `${outcome} ${left} problem(s) remain.` : `${outcome} It still needs human review.`, 'info');
     } catch (err) {
       setUploadError(err);
     } finally {

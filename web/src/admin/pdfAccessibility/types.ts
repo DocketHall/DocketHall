@@ -184,6 +184,8 @@ export interface UploadCheck extends Report {
 /** An uploaded file after its metadata and text layer were fixed (`/api/pdf/remediate`). */
 export interface UploadRemediation {
   filename: string;
+  /** False when nothing in the file needed to change, so the same file comes back. */
+  changed: boolean;
   is_tagged: boolean;
   remediation_scope: string;
   remaining_problems: string[];
