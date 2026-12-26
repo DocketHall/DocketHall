@@ -88,9 +88,9 @@ def _pdf_judged(saved: dict[str, Any]) -> str:
     ]
     if saved.get("voiceover"):
         said.append(
-            "- What a screen reader says also depends on the program that shows the file. In our recordings, Chrome "
-            "often did not say table headers with table cells, and got headings and lists wrong. Safari skipped two "
-            "list items in one file. A file could still pass when its tags were right and the viewer was at fault."
+            "- What a screen reader says also depends on the program that shows the file. In our recordings, a "
+            "version of Chrome made for testing often did not say table headers with table cells, and got headings and "
+            "lists wrong. Safari skipped two list items in one file. A file could still pass when its tags were right and the viewer was at fault."
         )
     said.append(
         "- On a Mac, to follow links in a PDF by keyboard, try Google Chrome or Firefox: press Tab to reach a link. In "
@@ -137,12 +137,15 @@ def summary(conn: Conn) -> str:
     return "\n\n".join((
         f"This site runs on DocketHall. Its makers tested the software on {_tested_on(conn, saved)}, "
         "on sample data, against the Level A and AA criteria of WCAG:",
-        f"- **WCAG 2.1**, which the federal ADA rule requires, has {len(older)} criteria: {_counts(older)}.\n"
+        f"- **WCAG 2.1**, which the federal ADA rule requires, has {len(older) + 1} criteria. One of them, 4.1.1 "
+        "Parsing, is not counted here, because its authors now treat it as always met by web pages. Of the other "
+        f"{len(older)}: {_counts(older)}.\n"
         f"- **WCAG 2.2**, the newer version, has {len(rows)} criteria: {_counts(rows)}.",
         "These tests have limits:",
         "- They are DocketHall's own automated tests, not an independent audit.\n"
         "- They do not cover what the city adds, such as documents, photos, page text and colors, or outside services such as payments, maps and video.\n"
-        + (f"- The tests used {heard} on only a few tasks and controls. Screen readers for Windows were not tested.\n" if heard else "- They did not use a screen reader.\n")
+        + (f"- The tests used {heard} on only some tasks and controls. Screen readers for Windows were not tested.\n" if heard else "- They did not use a screen reader.\n")
+        + "- Physical phones were not tested.\n"
         + f"- An AI model, {saved['judge']}, judged the words and pictures that need a reader. No person has checked its answers.",
         _pdf_summary(conn),
     ))
