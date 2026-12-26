@@ -339,7 +339,7 @@ def test_an_application_with_documents_is_one_message_to_each_member_of_staff(ad
     applicant = sign_up(api_app)
     draft = ok(applicant.post(URL, json=application(chosen, save_as_draft=True)), 201)
     sql("DELETE FROM core_outbox")
-    for category, name in (("Site Plan", "site.pdf"), ("Plans", "deck.pdf")):
+    for category, name in (("Design Plans", "deck.pdf"), ("Other", "photo.pdf")):
         ok(attach(applicant, draft, category, name), 201)
     assert mail() == {}  # nothing about files before the application they belong to
     ok(applicant.post(f"{URL}/{draft['id']}/submit"))
@@ -349,7 +349,7 @@ def test_an_application_with_documents_is_one_message_to_each_member_of_staff(ad
     new, review = f"[DocketHall] New Permit Application {number}", f"[DocketHall] Permit {number} — Review Requested"
     assert sorted(staff_mail) == sorted([[reviewer["email"], review], [clerk["email"], new], [filing["email"], new]])
     bodies = [body for address, (_, body) in mail().items() if address != applicant.user["email"]]
-    assert len(bodies) == 2 and all("Documents:\n- Site Plan: site.pdf\n- Plans: deck.pdf" in body for body in bodies)
+    assert len(bodies) == 2 and all("Documents:\n- Design Plans: deck.pdf\n- Other: photo.pdf" in body for body in bodies)
     # A file added afterwards is news.
     sql("DELETE FROM core_outbox")
     ok(attach(applicant, draft, "Plans", "revised.pdf"), 201)
