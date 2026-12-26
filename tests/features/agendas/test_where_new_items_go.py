@@ -51,6 +51,16 @@ def test_a_new_item_goes_before_the_adjournment(admin_client):
     ]
 
 
+def test_other_meetings_are_left_as_they_are(admin_client):
+    other = meeting(admin_client)
+    long = make_agenda(admin_client, *(f"Item {n}" for n in range(1, 9)))["id"]
+    agenda_id = meeting(admin_client)
+    add(admin_client, agenda_id, "Salt")
+    assert titles(admin_client, agenda_id) == ["Call to order", "Reports", "Salt", "Adjournment"]
+    assert titles(admin_client, other) == ["Call to order", "Reports", "Adjournment"]
+    assert titles(admin_client, long) == [f"Item {n}" for n in range(1, 9)]
+
+
 def test_only_an_adjournment_is_kept_last(admin_client):
     agenda_id = meeting(admin_client)
     add(admin_client, agenda_id, "Motion to Adjourn")
@@ -82,7 +92,7 @@ def test_sections_from_elsewhere_go_before_the_adjournment(admin_client):
 
 def test_backlog_items_and_minutes_go_before_the_adjournment(admin_client):
     target = meeting(admin_client)
-    backlog = ok(admin_client.post("/api/agendas/backlog", json={"title": "From the backlog"}), 201)
+    backlog = ok(admin_client.post("/api/agendas/backlog", json={"title": "From the backlog", "section": "New Business"}), 201)
     waiting = next(i for i in backlog if i["title"] == "From the backlog")
     ok(admin_client.post(f"/api/agendas/backlog/{waiting['id']}/assign", json={"target_agenda_id": target}))
     earlier = make_agenda(admin_client, "Old item", title="Earlier")["id"]
@@ -90,5 +100,5 @@ def test_backlog_items_and_minutes_go_before_the_adjournment(admin_client):
         f"/api/agendas/{earlier}/minutes/send-for-approval", json={"target_agenda_id": target}
     ), 201)
     found = titles(admin_client, target)
-    assert found[-3] == "From the backlog" and found[-2].startswith("Approve Minutes"), found
-    assert found[-1] == "Adjournment"
+    assert found[:3] == ["Call to order", "Reports", "From the backlog"], found
+    assert found[3].startswith("Approve Minutes") and found[4:] == ["Adjournment"], found
