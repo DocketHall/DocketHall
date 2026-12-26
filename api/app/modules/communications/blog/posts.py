@@ -16,7 +16,7 @@
 """Blog posts for staff: listing, adding, changing and removing them."""
 from __future__ import annotations
 
-from datetime import datetime, UTC
+from datetime import date, datetime, UTC
 
 from fastapi import HTTPException, Request, Response
 from psycopg.types.json import Jsonb
@@ -27,7 +27,9 @@ from .publishing import announce
 from .rules import normalize_tags, post_included_in_rss
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
+from ....civic_time import city_timezone
 from ....db import pool
+from ....field_errors import field_error
 from ....paging import cut_page
 from ....rows import Conn
 from ....storage import remove_storage_objects
@@ -46,6 +48,11 @@ def _rss_policy(conn: Conn, category_id: int) -> str:
     if policy is None:
         raise HTTPException(status_code=404, detail="Selected blog category not found")
     return policy
+
+
+def _check_dates(conn: Conn, publish_at: datetime | None, expires_at: date | None) -> None:
+    if publish_at and expires_at and expires_at < publish_at.astimezone(city_timezone(conn)).date():
+        raise field_error("The stop date is before the post is published.", "expires_at")
 
 
 def add_post(body: PostIn, user: dict, *, request: Request | None = None) -> dict:
@@ -77,6 +84,8 @@ def add_post(body: PostIn, user: dict, *, request: Request | None = None) -> dic
         "image_decorative": body.image_decorative,
     }
     with pool.connection() as conn, conn.transaction():
+        if body.publish_at:  # a stop date in the past alone files an old post away
+            _check_dates(conn, publish_at, values["expires_at"])
         values["include_in_rss"] = post_included_in_rss(_rss_policy(conn, body.category_id), body.include_in_rss)
         values["slug"] = queries.unique_slug(conn, "blog_posts", body.slug or title, "post")
         post = row_to_post(queries.post(conn, queries.insert_post(conn, values)))
@@ -123,7 +132,10 @@ def edit_post(post_id: int, body: PostPatch, user: dict, *, request: Request | N
             raise HTTPException(status_code=404, detail="Blog post not found")
         policy = _rss_policy(conn, prev["category_id"] if body.category_id is None else body.category_id)
         queries.update_post(conn, post_id, {**changes, **_rss_changes(policy, body)})
-        post = row_to_post(queries.post(conn, post_id))
+        saved = queries.post(conn, post_id)
+        if changes.get("publish_at") or changes.get("expires_at"):
+            _check_dates(conn, saved["publish_at"], saved["expires_at"])  # raising rolls the change back
+        post = row_to_post(saved)
         was_pending = prev["pending_announcement"] or ""
         if "notify_subscribers" in body.model_fields_set:
             send_subscribers = body.notify_subscribers
