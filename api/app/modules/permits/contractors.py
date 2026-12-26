@@ -20,7 +20,27 @@ from psycopg import sql
 
 from ...auth.roles import has_permission
 from ...civic_time import city_today
+from ...field_errors import field_error
 from ...rows import Conn
+
+def _insurance_expired(expires: date | None, today: date) -> bool:
+    return expires is not None and expires < today
+
+
+def refuse_expired_insurance(conn: Conn, contractor_id: int | None) -> None:
+    """Refuse an application that names a registered contractor whose recorded insurance has run out."""
+    if contractor_id is None:
+        return
+    row = conn.execute(
+        "SELECT business_name, insurance_expires_at FROM contractor_licenses WHERE id = %s", (contractor_id,)
+    ).fetchone()
+    if row and _insurance_expired(row["insurance_expires_at"], city_today(conn)):
+        raise field_error(
+            f"The liability insurance of {row['business_name']} has expired. Choose another contractor, "
+            "or ask them to send the city a current certificate first.",
+            "contractor_id",
+        )
+
 
 def contractors_with_insurance(conn: Conn, contractor_ids: list[int]) -> set[int]:
     """Those with a certificate on file that no passed insurance date has made stale."""
@@ -66,7 +86,7 @@ def row_to_contractor(r, today: date) -> dict:
         issues.append(f"License status is '{status}'")
     if lic_exp is not None and lic_exp < today:
         issues.append(f"License expired on {lic_exp.isoformat()}")
-    if ins_exp is not None and ins_exp < today:
+    if _insurance_expired(ins_exp, today):
         issues.append(f"Liability insurance expired on {ins_exp.isoformat()}")
     if bond_exp is not None and bond_exp < today:
         issues.append(f"Surety bond expired on {bond_exp.isoformat()}")
