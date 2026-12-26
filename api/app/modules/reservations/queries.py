@@ -108,11 +108,10 @@ def reservation_by_number(conn: Conn, number: str) -> Row | None:
 def _with_status(status: str) -> tuple[str, tuple]:
     """The condition for one status, or for all when it is empty, and its parameters.
 
-    Requests still waiting for their emailed link are only listed by status, and only while the link works.
+    Requests still waiting for their emailed link are listed only while the link works.
     """
-    if status:
-        return "status = %s AND (status <> 'unconfirmed' OR confirm_expires_at > now())", (status,)
-    return "status <> 'unconfirmed'", ()
+    shown = "(status <> 'unconfirmed' OR confirm_expires_at > now())"
+    return (f"status = %s AND {shown}", (status,)) if status else (shown, ())
 
 
 def list_reservations(conn: Conn, status: str, limit: int, offset: int) -> list[Row]:
