@@ -187,3 +187,21 @@ def test_a_narrow_csv_of_numbers_has_no_row_headers_and_no_caption():
 def test_a_code_table_names_its_rows_only_when_the_first_of_several_columns_does():
     for body in ("| Year | Total |\n|---|---|\n| 2028 | 5 |", "| Zone |\n|---|\n| North |"):
         assert '<th scope="row"' not in "".join(code_body_html(body))
+
+
+def test_a_row_is_kept_on_one_page_unless_a_cell_is_long_or_holds_a_picture():
+    from app.modules.agendas.agenda_pdf.office_html import _row_tag
+
+    assert _row_tag([{"html": "a" * 300}]) == '<tr class="short">'
+    for tall in ("a" * 301, '<img src="seal.png" alt="Seal">'):
+        assert _row_tag([{"html": tall}]) == "<tr>"
+
+
+def test_a_very_tall_cell_is_cut_only_past_twenty_lines():
+    from app.pdf.ua import _pieces
+
+    twenty_wrapped = "a " * 100  # exactly twenty lines of ten letters, kept as typed
+    assert _pieces(twenty_wrapped, 10) == [twenty_wrapped]
+    twenty = "\n".join("x" * 20)
+    assert _pieces(twenty, 10) == [twenty]
+    assert _pieces(f"{twenty}\ny", 10) == [twenty, "y"]

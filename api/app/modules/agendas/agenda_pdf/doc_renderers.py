@@ -31,7 +31,7 @@ from PIL import Image as PILImage
 from ....pdf.check_office import slide_parts
 from ....pdf.lists import typed_html
 from ....pdf.typesetting import typeset
-from ....pdf.ua import divider, names_the_rows
+from ....pdf.ua import columns_caption, divider, names_the_rows, rows_that_fit
 from ..office_files import MAX_PART_BYTES, check_unpacked_size
 from .office_html import Budget, docx_html
 from .pptx_html import pptx_slide_html
@@ -213,6 +213,7 @@ def html_to_pdf_bytes(
     .att-table {{ border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 8pt; table-layout: auto; }}
     .att-table th, .att-table td {{ border: 0.5pt solid #cbd5e1; padding: 2pt 4pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }}
     .att-table p {{ margin: 0; }}
+    .att-table tr.short {{ break-inside: avoid; }}
     .att-table tbody th {{ font-weight: normal; }}
     .att-table caption {{ text-align: left; font-weight: bold; }}
     .toc, .toc ul {{ list-style-type: none; }}
@@ -363,16 +364,14 @@ def _render_table_html(
         parts.append(f"<p>{_cell_html(names)}</p><p>(No rows are shown under these column names.)</p>")
         groups = []
     for columns in groups:
-        caption = (
-            f"<caption>Columns {columns[1] + 1} to {columns[-1] + 1} of {max_cols}</caption>"
-            if len(groups) > 1 else ""
-        )
+        caption = columns_caption(columns[1] + 1, columns[-1] + 1, max_cols) if len(groups) > 1 else ""
         thead = "".join(f'<th scope="col">{_cell_html(header[i])}</th>' for i in columns)
         # A split table repeats the first column so that each part's rows have a name
+        # Asked of the whole rows: the pieces of a tall row share its name
         named = len(groups) > 1 or names_the_rows([row[0] for row in body])
-        tbody = "".join("<tr>" + "".join(
-            f'<th scope="row">{_cell_html(row[i])}</th>' if i == 0 and named else f"<td>{_cell_html(row[i])}</td>"
-            for i in columns) + "</tr>" for row in body)
+        tbody = "".join('<tr class="short">' + "".join(
+            f'<th scope="row">{_cell_html(cell)}</th>' if at == 0 and named else f"<td>{_cell_html(cell)}</td>"
+            for at, cell in enumerate(row)) + "</tr>" for row in rows_that_fit([r[i] for i in columns] for r in body))
         parts.append(
             f'<table class="att-table">{caption}<thead><tr>{thead}</tr></thead>'
             f"<tbody>{tbody}</tbody></table>"

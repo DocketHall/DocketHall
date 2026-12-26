@@ -31,7 +31,7 @@ from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...tenancy import resolve_tenant_base_url
 from .certificates import qr_verification_html, verify_url
 from .loading import check_permit_access, get_permit_or_404
-from .printed import after_dash, answer_text, code_words, contractor_text, day_text, moment_text, pair_text, payment_text
+from .printed import answer_text, code_words, contractor_text, day_text, moment_text, noted_list_html, pair_text, payment_text
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
@@ -123,19 +123,16 @@ def _history_parts(permit: dict) -> list[str]:
     if permit["review_notes"]:
         parts.append(f"<h2>Staff Review Notes</h2>{typed_html(permit['review_notes'])}")
     if permit.get("workflow_steps"):
-        li = "".join(
-            f"<li>{esc(w['step_name'] or '')} ({esc(w['department'] or 'General')}): {esc(code_words(w['status']))}"
-            f"{' — ' + after_dash(w['notes']) if w['notes'] else ''}</li>"
+        parts.append("<h2>Workflow Reviews</h2>" + noted_list_html([
+            (f"{esc(w['step_name'] or '')} ({esc(w['department'] or 'General')}): {esc(code_words(w['status']))}", w["notes"] or "")
             for w in permit["workflow_steps"]
-        )
-        parts.append(f"<h2>Workflow Reviews</h2><ul>{li}</ul>")
+        ]))
     if permit.get("inspections"):
-        li = "".join(
-            f"<li>{esc(ins['inspection_type'] or '')} ({esc(day_text(ins['scheduled_date']) or 'unscheduled')}): {esc(_result_words(ins))}"
-            f"{' — ' + after_dash(ins['notes']) if ins['notes'] else ''}</li>"
+        parts.append("<h2>Inspections</h2>" + noted_list_html([
+            (f"{esc(ins['inspection_type'] or '')} ({esc(day_text(ins['scheduled_date']) or 'unscheduled')}): {esc(_result_words(ins))}",
+             ins["notes"] or "")
             for ins in permit["inspections"]
-        )
-        parts.append(f"<h2>Inspections</h2><ul>{li}</ul>")
+        ]))
     return parts
 
 

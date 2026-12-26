@@ -384,7 +384,7 @@ def _minutes_actions(item: dict) -> list[str]:
 
 def _minutes_items_html(items: list[dict]) -> list[str]:
     if not items:
-        return ["<p>No agenda items recorded.</p>"]
+        return ["<p>No agenda items were recorded.</p>"]
     parts: list[str] = []
     last_sec = None
     for item in items:
@@ -406,8 +406,17 @@ def _minutes_items_html(items: list[dict]) -> list[str]:
     return parts
 
 
+def _has_minutes(agenda: dict) -> bool:
+    """Whether anything is recorded that a clerk could attest to."""
+    return bool(agenda.get("items") or agenda.get("minutes_attendance") or agenda.get("minutes_notes"))
+
+
 def _attestation_html(agenda: dict, prefs: dict) -> str:
-    """The clerk's signature block, with the address and QR code that verify approved minutes."""
+    """The clerk's signature block, with the address and QR code that verify approved minutes.
+
+    Empty minutes have the address and the code, but nothing to sign: a clerk cannot attest to an empty page.
+    """
+    signed = _has_minutes(agenda)
     aid = agenda.get("id")
     base_url = resolve_minutes_base_url()
     verify_url = f"{base_url}/agendas/{aid}" if (base_url and aid) else (f"/agendas/{aid}" if aid else "")
@@ -421,10 +430,10 @@ def _attestation_html(agenda: dict, prefs: dict) -> str:
     return (
         '<div style="margin-top: 24px; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 16px;">'
         '<div style="min-width: 0; overflow-wrap: anywhere;">'
-        '<h2 style="margin: 0 0 4px; border: none; font-size: 10.5pt; color: inherit;">Official Clerk Attestation</h2>'
-        f'<p class="item-meta">Approved public minutes for {city_label} (Meeting ID #{escape_html(str(aid or ""))}).</p>'
-        f'<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: {blank("16em", "Signature")}</p>'
-        f'{verify_line}'
+        + ('<h2 style="margin: 0 0 4px; border: none; font-size: 10.5pt; color: inherit;">Official Clerk Attestation</h2>' if signed else "")
+        + f'<p class="item-meta">Approved public minutes for {city_label} (Meeting ID #{escape_html(str(aid or ""))}).</p>'
+        + (f'<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: {blank("16em", "Signature")}</p>' if signed else "")
+        + f'{verify_line}'
         '</div>'
         f'{qr_html}'
         '</div>'
