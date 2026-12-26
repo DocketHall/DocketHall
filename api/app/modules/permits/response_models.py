@@ -90,6 +90,7 @@ class PermitUseOut(PublicAnswer):
     requires_plans: bool
     requires_coi: bool
     requires_survey: bool
+    gives_occupancy: bool
     extra_documents: list[ChecklistDocumentOut]
     sort_order: int | None
     is_active: bool

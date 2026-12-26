@@ -21,6 +21,7 @@ import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
+import { paymentMessage } from './feeLedgerFormat.js';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
 
 /** Asks what was paid toward one fee, and how. A smaller amount leaves the rest owing. */
@@ -50,7 +51,7 @@ export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, on
           });
           onClose();
           onUpdated(updated);
-          showToast('Payment recorded', 'ok');
+          showToast(paymentMessage(permit, updated), 'ok');
         } catch (err) {
           setError(err);
         } finally {

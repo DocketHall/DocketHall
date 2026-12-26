@@ -138,6 +138,7 @@ class PermitUseIn(BaseModel):
     requires_plans: bool = False
     requires_coi: bool = False
     requires_survey: bool = False
+    gives_occupancy: bool = False
     extra_documents: list[ChecklistDocument] = Field(default_factory=list, max_length=30)
     sort_order: int = 0
     is_active: bool = True
@@ -160,6 +161,7 @@ class PermitUsePatch(BaseModel):
     requires_plans: bool | None = None
     requires_coi: bool | None = None
     requires_survey: bool | None = None
+    gives_occupancy: bool | None = None
     extra_documents: list[ChecklistDocument] | None = Field(default=None, max_length=30)
     sort_order: int | None = None
     is_active: bool | None = None
@@ -459,6 +461,8 @@ class InspectionPatch(BaseModel):
     checklist: list[dict[str, Any]] | None = Field(default=None, max_length=100)
     signature_data: str | None = Field(default=None, max_length=MAX_SIGNATURE_CHARS)
     signed_by: str | None = Field(default=None, max_length=1000)
+    # Staff confirm the day an applicant asked for. Naming an inspector does not.
+    confirm: bool = False
 
     @field_validator("signature_data")
     @classmethod

@@ -30,6 +30,7 @@ export interface ItemDraft {
   requires_coi: boolean;
   requires_plans: boolean;
   requires_survey: boolean;
+  gives_occupancy?: boolean;
   extra_documents: ChecklistDocument[];
 }
 

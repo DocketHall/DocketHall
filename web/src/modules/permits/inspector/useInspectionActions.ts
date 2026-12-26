@@ -16,6 +16,7 @@
  */
 
 import { validationError } from '../../../core/http.js';
+import { confirmOpenItems } from '../tabs/openItems.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { downscaleImageFile, isConnectionError, dataUrlToBlob } from './storage.js';
 import type { ChangeEvent } from 'react';
@@ -115,6 +116,7 @@ export function useInspectionActions(state: ActiveInspection) {
       return;
     }
     setFormError('');
+    if (result === 'passed' && !(await confirmOpenItems(activeIns.inspection_type, checklist))) return;
     if (!online) {
       saveOfflineDraft();
       return;

@@ -164,7 +164,7 @@ describe('property records', () => {
     const row = (table) => within(screen.getByRole('table', { name: table })).getAllByRole('row')[1];
     expect(row('Permits')).toHaveTextContent('PRM-42Building — DeckElm Co (GC-1)IssuedMar 4, 2026');
     expect(row('Field Inspections')).toHaveTextContent('PRM-42FootingApr 2, 2026Sampassed—');
-    expect(row('Surveys on file')).toHaveTextContent('2019-05-06As BuiltOakridge SurveyingHistorical Upload');
+    expect(row('Surveys on file')).toHaveTextContent('May 6, 2019As BuiltOakridge SurveyingHistorical Upload');
     expect(screen.getByRole('link', { name: /^Download PDF/ })).toHaveAttribute('href', '/api/permits/surveys/8/download');
     expect(row('Recurring Compliance Programs')).toHaveTextContent('Rental (2 units)Pat · Agent: SamJan 2, 2027passed');
     expect(row('Code Enforcement Cases')).toHaveTextContent('C-612.3');
@@ -304,7 +304,7 @@ describe('property records', () => {
       await opened('1 Elm St');
       fill();
       save();
-      expect(await screen.findByRole('table', { name: 'Surveys on file' })).toHaveTextContent('2019-05-06Topographic');
+      expect(await screen.findByRole('table', { name: 'Surveys on file' })).toHaveTextContent('May 6, 2019Topographic');
       await message('Historical survey uploaded');
       expect(Object.fromEntries(apiCalls(mockApi, 'POST', SURVEYS)[0][1].body)).toEqual({
         file, survey_type: 'topographic', survey_date: '2019-05-06', surveyor_name: 'Oakridge Surveying', notes: 'North line',

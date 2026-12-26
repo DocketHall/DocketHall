@@ -55,7 +55,7 @@ BACKUP_TABLES: list[BackupTable] = [
         "permit_uses",
         [
             "id", "permit_type_id", "name", "description", "fee_amount",
-            "requires_plans", "requires_coi", "requires_survey", "extra_documents", "sort_order", "is_active", "gl_account_code",
+            "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "extra_documents", "sort_order", "is_active", "gl_account_code",
             "upfront_fee_cents", "escrow_cents",
         ],
         {"extra_documents"},
@@ -117,7 +117,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "permit_id", "inspection_type", "scheduled_date", "requested_window",
             "inspector", "result", "notes", "checklist", "signature_data", "signed_by",
-            "completed_at", "created_at",
+            "completed_at", "created_at", "awaiting_confirmation",
         ],
         {"checklist"},
         True,

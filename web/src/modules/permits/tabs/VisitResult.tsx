@@ -1,0 +1,64 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { todayIso } from '../../../core/api.js';
+import { confirmOpenItems } from './openItems.js';
+import type { ChecklistEntry, Inspection, InspectionChanges } from '../detailTypes.js';
+
+/** How a visit came out. Staff enter it from the day of the visit on, and confirm a day an applicant asked for. */
+export default function VisitResult({ ins, checklist, isManager, patchInspection }: {
+  ins: Inspection; checklist: ChecklistEntry[]; isManager?: boolean;
+  patchInspection: (ins: Inspection, body: InspectionChanges) => Promise<void>;
+}) {
+  const requested = ins.result === 'scheduled' && Boolean(ins.awaiting_confirmation);
+  if (!isManager) {
+    return (
+      <span className={`badge ${ins.result === 'passed' ? 'active' : (ins.result === 'failed' ? 'disabled' : 'draft')}`}>
+        {requested ? 'Requested — awaiting staff' : ins.result}
+      </span>
+    );
+  }
+  const toCome = Boolean(ins.scheduled_date) && ins.scheduled_date > todayIso();
+  return (
+    <>
+      <select aria-label={`Result of ${ins.inspection_type}`}
+        className="btn sm inline-select"
+        value={ins.result}
+        aria-describedby="inspection-autosave-hint"
+        onChange={async (e) => {
+          const result = e.target.value;
+          if (result === 'passed' && !(await confirmOpenItems(ins.inspection_type, checklist))) return;
+          await patchInspection(ins, { result });
+        }}
+      >
+        <option value="scheduled">{requested ? 'Requested' : 'Scheduled'}</option>
+        <option value="passed" disabled={toCome}>Passed</option>
+        <option value="failed" disabled={toCome}>Failed</option>
+        <option value="partial" disabled={toCome}>Partial</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+      {requested && (
+        <div className="gap-above-sm">
+          <button type="button" className="btn sm primary" aria-label={`Confirm ${ins.inspection_type} visit`}
+            onClick={() => patchInspection(ins, { confirm: true })}>
+            Confirm
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

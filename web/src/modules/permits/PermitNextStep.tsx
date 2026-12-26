@@ -127,8 +127,9 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
           {next.kind === 'waiting' && (
             <BusyButton type="button" className="btn sm" busy={busy} onClick={() => run(() => setStatus('under_review'), 'Review resumed')}>Resume Review</BusyButton>
           )}
-          {['review', 'approve'].includes(next.kind) && !asking && (
-            <button type="button" className="btn sm" onClick={() => setAsking(true)}>Ask Applicant for Changes</button>
+          {/* It stays where it is once opened, so that no other button moves under the pointer. */}
+          {['review', 'approve'].includes(next.kind) && (
+            <button type="button" className="btn sm" aria-expanded={asking} onClick={() => setAsking((open) => !open)}>Ask Applicant for Changes</button>
           )}
         </div>
       </div>

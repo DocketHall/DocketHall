@@ -458,7 +458,7 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     # 4. Inspector marks inspection failed, so CO is blocked
     fail_res = admin_client.patch(
         f"/api/permits/{pid}/inspections/{insp_id}",
-        json={"result": "failed", "inspector": "inspector_bob", "notes": "Missing hurricane ties"},
+        json={"scheduled_date": "", "result": "failed", "inspector": "inspector_bob", "notes": "Missing hurricane ties"},
     )
     assert fail_res.status_code == 200
     assert fail_res.json()["inspections"][0]["result"] == "failed"
@@ -480,7 +480,7 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
 
     pass_res = admin_client.patch(
         f"/api/permits/{pid}/inspections/{reinsp_id}",
-        json={"result": "passed", "inspector": "inspector_bob", "notes": "Ties installed, passed"},
+        json={"scheduled_date": "", "result": "passed", "inspector": "inspector_bob", "notes": "Ties installed, passed"},
     )
     assert pass_res.status_code == 200
     assert pass_res.json()["inspections"][-1]["result"] == "passed"

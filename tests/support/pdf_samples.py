@@ -40,6 +40,7 @@ def _inspect(admin, permit, result, kind="Final"):
 def permit_papers(admin, applicant) -> dict[str, bytes]:
     """Summary, fee statement and receipt, both certificates of occupancy, and hearing letters."""
     permit = permit_with_status(admin, applicant, "issued", project_name="Porch", project_description="A new porch.\nBuilt of cedar.")
+    ok(admin.patch(f"/api/permits/admin/uses/{permit['permit_use_id']}", json={"gives_occupancy": True}))
     base = f"/api/permits/{permit['id']}"
     found = {"permit_fee_statement.pdf": _pdf(applicant, f"{base}/receipt")}
     ok(admin.post(f"{base}/fees", json={"entry_type": "payment", "description": "Check", "amount_dollars": 100}), 201)

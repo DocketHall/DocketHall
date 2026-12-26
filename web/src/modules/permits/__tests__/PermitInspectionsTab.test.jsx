@@ -102,13 +102,16 @@ describe('scheduling an inspection', () => {
 describe('inspection results', () => {
   it('shows the appointment and the progress of its checklist', async () => {
     await show({}, { ...permit, inspections: [{ ...framing, checklist: [...checklist, { item: 'Straps', status: 'fail' }] }] });
-    expect(screen.getAllByRole('row')[1]).toHaveTextContent('FramingApr 2, 2026AM (8am–12pm)Checklist (1/3, 1 fail)');
+    expect(screen.getByLabelText('Date of Framing')).toHaveValue('2026-04-02');
+    expect(screen.getByLabelText('Window of Framing')).toHaveValue('AM (8am–12pm)');
+    expect(screen.getByRole('button', { name: 'Checklist (1/3, 1 fail)' })).toBeInTheDocument();
     expect(screen.getByLabelText('Inspector of Framing')).toHaveValue('Pat');
   });
 
   it('saves a result at once', async () => {
     await show({ [`PATCH ${INSPECTIONS}/1`]: patched });
     type('Result of Framing', 'passed');
+    await answer('Mark Passed Anyway');
     await waitFor(() => expect(screen.getByLabelText('Result of Framing')).toHaveValue('passed'));
     expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ result: 'passed' }]);
   });
@@ -123,8 +126,20 @@ describe('inspection results', () => {
     expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ inspector: 'Lee' }]);
   });
 
+  it('confirms a request only when staff say so', async () => {
+    await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, { ...permit, inspections: [{ ...framing, awaiting_confirmation: true }] });
+    expect(screen.getByRole('option', { name: 'Requested' })).toBeInTheDocument();
+    click('Confirm Framing visit');
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ confirm: true }]));
+  });
+
+  it('takes no result before the day of the visit', async () => {
+    await show({}, { ...permit, inspections: [{ ...framing, scheduled_date: '2099-01-02' }] });
+    expect(screen.getByRole('option', { name: 'Passed' })).toBeDisabled();
+  });
+
   it('tells an applicant that a request still waits for staff', async () => {
-    await show({}, { ...permit, inspections: [{ ...framing, inspector: '' }] }, false);
+    await show({}, { ...permit, inspections: [{ ...framing, awaiting_confirmation: true }] }, false);
     expect(screen.getByText('Requested — awaiting staff')).toBeInTheDocument();
   });
 

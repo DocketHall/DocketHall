@@ -94,6 +94,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
             ['requires_coi', 'COI'],
             ['requires_plans', 'Plans'],
             ['requires_survey', 'Survey'],
+            ['gives_occupancy', 'Gives occupancy certificate'],
           ] as const).map(([prop, lbl]) => (
             <label key={prop} className="check-label">
               <input
@@ -143,6 +144,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
                     requires_coi: Boolean(useDraft.requires_coi),
                     requires_plans: Boolean(useDraft.requires_plans),
                     requires_survey: Boolean(useDraft.requires_survey),
+                    gives_occupancy: Boolean(useDraft.gives_occupancy),
                     // A row left without a name is one that was added and not used.
                     extra_documents: (useDraft.extra_documents || []).filter((d) => d.name.trim()),
                   }),

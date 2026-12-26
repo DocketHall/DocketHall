@@ -124,17 +124,17 @@ def test_a_hearing_already_past_stays_on_file_and_gets_no_letters(admin_client, 
 def test_the_email_after_a_visit_that_did_not_pass_lists_the_corrections(admin_client, permit, sent, result):
     checklist = [{"item": "Footing depth", "status": "fail", "note": "12 inches short"}, {"item": "Rebar", "status": "fail", "note": ""},
                  {"item": "Forms", "status": "pass", "note": "Good"}]
-    made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
+    made = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]
     sent.clear()
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}",
                           json={"result": result, "checklist": checklist, "notes": "Call when dug."}))
-    ok(ask(admin_client, permit, "2026-03-12", result=result, checklist=checklist, notes="Call when dug."), 201)
+    ok(ask(admin_client, permit, "2026-03-11", result=result, checklist=checklist, notes="Call when dug."), 201)
     wanted = "Corrections needed:\n- Footing depth: 12 inches short\n- Rebar\nCall when dug."
     assert len(sent) == 2 and all((wanted in body) == (result != "passed") and "Forms" not in body for body in sent)
 
 
 def test_the_applicants_own_words_are_not_sent_back_as_corrections(admin_client, applicant_client, permit, sent):
-    asked = ok(ask(applicant_client, permit, "2026-03-16", notes="Gate is locked"), 201)["inspections"][-1]
+    asked = ok(ask(applicant_client, permit, "", notes="Gate is locked"), 201)["inspections"][-1]
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{asked['id']}", json={"result": "failed", "checklist": []}))
     assert "Corrections needed" not in sent[-1]
 
@@ -146,7 +146,7 @@ def test_the_printed_permit_calls_a_request_a_request(admin_client, applicant_cl
         return pdf_text(admin_client.get(f"/api/permits/{permit['id']}/pdf").content)
 
     assert "requested,awaitingstaff" in printed()
-    sql("UPDATE permit_inspections SET inspector = 'Lee'")
+    sql("UPDATE permit_inspections SET awaiting_confirmation = FALSE")
     assert "requested,awaitingstaff" not in printed() and "scheduled" in printed()
 
 
@@ -157,14 +157,16 @@ def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client,
     [item] = requests(admin_client)
     assert (item["key"], item["badge"], item["route"]) == (
         f"permit-inspection-{number}", "Inspection Request", f"#permits-review/{permit['id']}")
-    assert item["detail"] == "Framing for 2026-03-16 — no inspector yet."
+    assert item["detail"] == "Framing for March 16, 2026 — not confirmed yet."
     assert requests(applicant_client) == []
 
     url = f"/api/permits/{permit['id']}/inspections/{number}"
     sent.clear()
     ok(admin_client.patch(url, json={"inspector": "Lee"}))
+    assert (len(requests(admin_client)), sent) == (1, [])  # naming an inspector confirms nothing
+    ok(admin_client.patch(url, json={"confirm": True}))
     assert requests(admin_client) == []
-    assert len(sent) == 1
+    assert len(sent) == 1 and "is confirmed for March 16, 2026" in sent[0]
     # Another inspector, or a note, changes nothing the applicant is waiting for.
     sent.clear()
     ok(admin_client.patch(url, json={"inspector": "Sam", "notes": "Ladder"}))
@@ -173,7 +175,7 @@ def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client,
 
 def test_a_request_with_no_date_says_so_and_goes_with_inspections(admin_client, applicant_client, permit):
     ok(ask(applicant_client, permit), 201)
-    assert [i["detail"] for i in requests(admin_client)] == ["Framing — no inspector yet."]
+    assert [i["detail"] for i in requests(admin_client)] == ["Framing — not confirmed yet."]
     sql("UPDATE core_modules SET features = COALESCE(features, '{}'::jsonb) || '{\"inspections\": false}'::jsonb "
         "WHERE module_id = 'permits'")
     assert requests(admin_client) == []
@@ -183,6 +185,13 @@ def test_a_request_with_no_date_says_so_and_goes_with_inspections(admin_client, 
 def test_what_is_done_or_given_to_someone_waits_for_nobody(admin_client, permit, change):
     ok(ask(admin_client, permit, **change), 201)
     assert requests(admin_client) == []
+
+
+def test_a_visit_has_no_result_before_its_day(admin_client, permit):
+    made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
+    refused = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": "passed"})
+    assert (refused.status_code, "cannot have a result yet" in refused.text) == (400, True), refused.text
+    assert ask(admin_client, permit, "2026-03-12", result="failed").status_code == 400
 
 
 def test_naming_an_inspector_with_a_result_sends_one_email(admin_client, applicant_client, permit, sent):
@@ -200,6 +209,9 @@ def test_a_change_touches_only_the_inspection_it_names_on_its_own_permit(admin_c
 
     wrong = admin_client.patch(f"/api/permits/{other['id']}/inspections/{first}", json={"inspector": "Lee"})
     assert wrong.status_code == 404, wrong.text
+    # Nothing of another permit's inspection is read either: confirming one with no date would otherwise be a 400.
+    unread = admin_client.patch(f"/api/permits/{other['id']}/inspections/{first}", json={"confirm": True})
+    assert unread.status_code == 404, unread.text
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{second}", json={"inspector": "Sam"}))
 
     assert sql("SELECT inspector FROM permit_inspections WHERE id = %s", first)[0] == ""
