@@ -56,12 +56,12 @@ describe('finished visits', () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path) => (path.includes('inspections/queue') ? [visit, { ...visit, id: 2, inspection_type: 'Final', result: 'cancelled' }] : []));
     const { unmount } = render(<FieldInspectorPage initialTab="completed" />);
-    expect(await screen.findByText(/Framing — PRM-55/)).toBeInTheDocument();
-    expect(screen.queryByText(/Final — PRM-55/)).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Inspect Framing for 1 Elm' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Inspect Final for 1 Elm' })).toBeNull();
     unmount();
     render(<FieldInspectorPage initialTab="cancelled" />);
-    expect(await screen.findByText(/Final — PRM-55/)).toBeInTheDocument();
-    expect(screen.queryByText(/Framing — PRM-55/)).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Inspect Final for 1 Elm' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Inspect Framing for 1 Elm' })).toBeNull();
   });
 });
 
