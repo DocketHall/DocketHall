@@ -296,7 +296,7 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
     if text_changed or summary or published_change:
         queries.insert_revision(conn, {
             "section_id": section_id, "ordinance_number": new["ordinance_ref"], "effective_date": new["effective_date"],
-            "change_summary": " — ".join(filter(None, [summary or (text_changed and "Section updated"), published_change])),
+            "change_summary": " — ".join(part for part in (summary or ("Section updated" if text_changed else ""), published_change) if part),
             # A change of nothing but visibility keeps no copy of the text.
             "previous_body": cur["body"] if text_changed or summary else "",
             "new_body": new["body"] if text_changed or summary else "",
