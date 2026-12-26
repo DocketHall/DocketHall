@@ -47,6 +47,7 @@ Select **Edit** to correct dates, status or certificate number, then **Save Prog
 - No reminder reached someone: check **Agent Email**. Owners without one are skipped.
 - "Compliance program reminders were recently sent.": wait a few minutes.
 - A date is refused: an inspection that was made cannot be dated in the future, and the next one cannot be due before it.
+- "An inspection on … is already recorded": the property keeps the result of its latest visit, so an older one cannot be recorded over it. If the date on file is wrong, edit the program first and correct the last inspection date.
 - A message counts reminders as not sent, or the page says that outgoing email is not set up: [set up outgoing email](set-up-outgoing-email.md). Contact those agents yourself until then.
 
 ## Related

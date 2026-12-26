@@ -185,3 +185,13 @@ def test_the_certificate_and_its_check_page_say_what_no_longer_holds(
     page = anon_client.get("/api/permits/public/verify", params={"code": code}).text
     assert "Last inspection: Passed (date not recorded)." in page
     assert ("is overdue" in page) == (next_day < "2030-01-15")
+
+
+def test_an_older_inspection_does_not_replace_a_later_result(admin_client):
+    made = program(admin_client)
+    inspect(admin_client, made, "failed", "2029-06-02")
+    res = admin_client.post(f"{URL}/{made['id']}/record-inspection", json={"result": "passed", "inspected_date": "2029-06-01"})
+    assert res.status_code in (400, 422) and "An inspection on 2029-06-02 is already recorded" in res.text, res.text
+    listed, = ok(admin_client.get(URL))
+    assert (listed["status"], listed["last_result"], listed["last_inspected_date"]) == ("non_compliant", "failed", "2029-06-02")
+    assert inspect(admin_client, made, "passed", "2029-06-02")["status"] == "active"
