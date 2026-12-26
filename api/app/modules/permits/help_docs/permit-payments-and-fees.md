@@ -36,7 +36,8 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 ## What happens next
 
 - A fee shows as paid once nothing is owed on it, even if a waiver covered part of it. A permit shows as paid only when recorded payments cover its fees. **Payment Status** on **Overview & Review** cannot be set to **Paid** by hand, though it can still be set to **Waived**. The receipt's **Payments Received** counts only money, so a refund cannot be more than that.
-- The balance updates. A new fee emails the applicant a payment request when the city can take payment and there is a balance.
+- The balance updates. A new fee, added by hand or with **Calculate & Add to Ledger**, emails the applicant a payment request when the city can take payment and there is a balance.
+- When an item lists a fee but **Charged on submission ($)** is 0, the permit is charged nothing by itself. **Next step** says so until a fee is added.
 - Staff who follow permit activity are told.
 - A payment can issue a fixed-fee permit automatically. See [Set up permit types](set-up-permit-types.md).
 - Issuance stays blocked while escrow is due.
