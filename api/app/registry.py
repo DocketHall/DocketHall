@@ -422,7 +422,7 @@ def all_permissions_catalog() -> list[dict]:
 def permission_label(key: str) -> str:
     """A permission as the users screen names it, for a message that says what somebody lacks."""
     named = (*SHARED_PERMISSIONS, *(p for m in get_all_registered_modules() for p in m.permissions))
-    return next((p["label"] for p in named if p["key"] == key), key)
+    return next((str(p["label"]) for p in named if p["key"] == key), key)
 
 
 def needs_permission(key: str) -> str:

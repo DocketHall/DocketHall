@@ -47,7 +47,7 @@ Change the fields and save again; set an earlier status to reopen. The old **Fin
 
 ## If something goes wrong
 
-- **Restricted** instead of the person's name: you lack the confidential data permission.
+- The person's name is hidden: your account lacks the permission to see who complained. An administrator can add it.
 - "Failed to upload document" or a size message: files are limited to 25 MB.
 - "Confidential document requires complaints.view_private" or "This complaint has confidential attachments": ask someone with that access to do it.
 - A HEIC photo is refused: send it as a JPEG. Evidence in the older .doc and .xls formats must be saved as a PDF, .docx or .xlsx.

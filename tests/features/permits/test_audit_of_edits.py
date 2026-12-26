@@ -46,7 +46,7 @@ def permit(admin_client, applicant_client):
 
 
 @pytest.mark.parametrize("body, what", [
-    ({"expires_at": "2099-05-01"}, "Expiration Date -> 2099-05-01"),
+    ({"expires_at": "2099-05-01"}, "Expiration Date -> 1 May 2099"),
     ({"custom_data": {"fence_height": "6 feet"}}, "Custom Fields Updated (fence height)"),
     ({"planning_data": {"complete_date": "2030-01-02"}}, "Planning Data Updated (complete date)"),
 ])

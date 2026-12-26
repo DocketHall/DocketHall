@@ -52,6 +52,7 @@ NOT_RECORDS = {
     "before_id": "where the next page of the audit log starts",
     "client_id": "the city's own account at another service",
     "meter_id": "the number on the meter, as written on the account",
+    "module_id": "the name of a part of the software, such as permits",
     "parcel_id": "the county's number, as written on the record",  # but not where NAMED has it: there it finds a parcel
     "project_id": "the city's own account at another service",
     "session_id": "a payment session at the card service",

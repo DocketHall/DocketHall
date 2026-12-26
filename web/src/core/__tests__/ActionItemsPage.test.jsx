@@ -85,14 +85,14 @@ describe('ActionItemsPage', () => {
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
 
     const resolveButtons = screen.getAllByRole('button', { name: /^Resolve (?!All)/ });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     fireEvent.click(resolveButtons[0]);
+    const dialog = await screen.findByRole('dialog', { name: 'Resolve this action item?' });
+    expect(screen.getByText('Building Permit #101')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve' }));
     await waitFor(() => {
       expect(screen.queryByText('Building Permit #101')).not.toBeInTheDocument();
     });
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
-    expect(confirm).toHaveBeenCalledTimes(1);
-    confirm.mockRestore();
   });
 });
 
