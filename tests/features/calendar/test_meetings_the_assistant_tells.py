@@ -67,7 +67,8 @@ def test_a_published_workshop_before_the_meeting_on_the_calendar_is_the_next_mee
 def test_a_meeting_on_the_calendar_today_is_next_while_no_agenda_is_sooner(admin_client):
     assert next_one() is None
     meeting(admin_client, "Workshop", "2030-01-06")
-    regular = event(admin_client, "Regular Meeting", "2030-01-05", category="Council meeting", description="x" * 201)
+    regular = event(admin_client, "Regular Meeting", "2030-01-05", category="Meeting", description="x" * 201)
+    sql("UPDATE calendar_events SET category = 'Council meeting' WHERE id = %s", regular)  # as an import may name it
     event(admin_client, "Private Meeting", "2030-01-05", category="Meeting", is_public=False)
     told = next_one()
     assert (told["id"], told["agenda_id"], told["title"], len(told["description"])) == (regular, None, "Regular Meeting", 200)

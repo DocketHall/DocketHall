@@ -85,7 +85,9 @@ describe('FoiaRequestsTab', () => {
   });
 
   it('uploads a fulfillment packet and links to it', async () => {
-    vi.mocked(api).mockResolvedValue({ ...REQUEST, fulfillment_filename: 'packet.pdf' });
+    vi.mocked(api).mockImplementation(async (url) => (url.endsWith('/check')
+      ? { refused: '', problems: [] }
+      : { ...REQUEST, fulfillment_filename: 'packet.pdf' }));
     render(<Tab />);
     const file = new File(['%PDF-1.7'], 'packet.pdf', { type: 'application/pdf' });
     fireEvent.change(screen.getByLabelText(/^Upload Packet for /), { target: { files: [file] } });

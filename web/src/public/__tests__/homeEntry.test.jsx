@@ -169,7 +169,7 @@ describe('public entry page', () => {
   it.each([
     ['/notices', 'City News', 'Bids & RFPs'],
     ['/notices', 'City News', 'Job Openings'],
-    ['/directory', /^FAQs \(/, /^Local Business & Resources \(/],
+    ['/directory', /^Boards & Commissions \(/, /^Local Business & Resources \(/],
   ])('hides what is turned off under Website & Communications on %s', async (url, shown, hidden) => {
     modules = () => jsonResponse({
       enabled: ['communications'],

@@ -124,9 +124,9 @@ def insert_notice(conn: Conn, values: dict) -> Row:
 
 
 def lock_notice(conn: Conn, notice_id: int) -> Row | None:
-    """Whether it is published or scheduled, and its attachment. Locked until the transaction ends."""
+    """Whether it is published or scheduled, whether it emails subscribers, and its attachment. Locked until the transaction ends."""
     return conn.execute(
-        "SELECT is_published, scheduled_publish_at, attachment_key, attachment_filename, attachment_alt "
+        "SELECT is_published, scheduled_publish_at, notify_subscribers, attachment_key, attachment_filename, attachment_alt "
         "FROM city_notices WHERE id = %s FOR UPDATE",
         (notice_id,),
     ).fetchone()

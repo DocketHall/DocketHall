@@ -25,15 +25,15 @@ from . import stored_files
 from .stored_audit import _OFFICE_EXTENSIONS, _OLD_OFFICE_EXTENSIONS, _check_slot
 
 
-def file_problems(filename: str, read: Callable[[], bytes]) -> list[str]:
-    """What is wrong with a file, in plain words. ``read`` gives its content, and is called only for a type that is checked."""
+def file_problems(filename: str, load: Callable[[], bytes]) -> list[str]:
+    """What is wrong with a file, in plain words. ``load`` gives its content, and is called only for a type that is checked."""
     ext = os.path.splitext(filename.lower())[1]
     if ext in _OLD_OFFICE_EXTENSIONS:
         return [f"This is an old type of file ({ext}), which cannot be checked."]
     if ext != ".pdf" and ext not in _OFFICE_EXTENSIONS:
         return []
     with _check_slot():
-        raw = read()
+        raw = load()
         try:
             report = pdf_check.check_any_file(raw, filename)
         except HTTPException as exc:

@@ -57,13 +57,13 @@ def _publish_time(text: str | None) -> datetime | None:
     return parse_optional_timestamp(text, "publish_at must be an ISO-8601 date/time")
 
 
-def _starts_sending(prev: Row | None, row: Row) -> bool:
+def _starts_sending(prev: Row | None, row: Row, *, scheduled: bool) -> bool:
     """Whether this change emails subscribers, or schedules it for later."""
     if not row["notify_subscribers"] or (prev and prev["is_published"]):
         return False
     if row["is_published"]:
         return True
-    return bool(row["scheduled_publish_at"]) and not (prev and prev["scheduled_publish_at"] and prev["notify_subscribers"])
+    return scheduled and not (prev and prev["scheduled_publish_at"] and prev["notify_subscribers"])
 
 
 def add_notice(body: NoticeIn, user: dict, *, request: Request | None = None) -> dict:
@@ -91,7 +91,7 @@ def add_notice(body: NoticeIn, user: dict, *, request: Request | None = None) ->
     }
     with pool.connection() as conn, conn.transaction():
         row = queries.insert_notice(conn, values)
-        if _starts_sending(None, row):
+        if _starts_sending(None, row, scheduled=publish_at is not None):
             require_confirmed(conn, body.confirmed_recipients)
         if body.is_published:
             announce(conn, row, "A new", request)
@@ -161,7 +161,7 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict, *, request: Reque
             _require_picture_described(prev, body, schedule)
         changes |= {"scheduled_publish_at": schedule, **_attachment_changes(body, new_url, drop_file=drop_file)}
         row = require_row(queries.update_notice(conn, notice_id, changes))
-        if _starts_sending(prev, row):
+        if _starts_sending(prev, row, scheduled=schedule is not None):
             require_confirmed(conn, body.confirmed_recipients)
         if drop_file:
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
