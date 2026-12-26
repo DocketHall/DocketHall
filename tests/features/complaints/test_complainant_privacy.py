@@ -55,7 +55,7 @@ def test_who_complained_is_shown_only_with_the_right_to_see_it(api_app, case, ac
     secrets = [*WHO.values(), case["username"]]
 
     def seen(*permissions):
-        res = ACTIONS[action](staff(api_app, *permissions), case, f"/api/complaints/{case['id']}")
+        res = ACTIONS[action](staff(api_app, "complaints.delete", *permissions), case, f"/api/complaints/{case['id']}")
         assert res.status_code in (200, 201), res.text
         shown = res.json()["items"][0] if action == "list" else res.json()
         files = [d["filename"] for d in shown["documents"]]

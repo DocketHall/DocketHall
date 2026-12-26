@@ -15,8 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useMemo, useRef, useState } from 'react';
-import { hasPermission } from '../../core/api.js';
+import { useRef, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import { useFeature } from '../../core/features.js';
@@ -39,31 +38,21 @@ import { useCaseRefresh } from './manage/useCaseRefresh.js';
 import { useCaseSelection } from './manage/useCaseSelection.js';
 import { useCodeSections } from './manage/useCodeSections.js';
 import { useDocumentActions } from './manage/useDocumentActions.js';
+import { useManageAccess } from './manage/useManageAccess.js';
 import { useManageLists } from './manage/useManageLists.js';
 import { useOralIntake } from './manage/useOralIntake.js';
 import type { UserPayload } from '../../core/types.js';
 import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
 import type { Complaint, WorkOrder } from './types.js';
 
-const CASE_TABS = ['queue', 'reinspection', 'intake'];
-const ORDER_TABS = ['work_orders', 'assets'];
-
 export default function ComplaintsManagePage({ me, initialId = null, initialTab = '' }: { me?: UserPayload | null; initialId?: number | null; initialTab?: string }) {
   const showToast = useToast();
-  const canViewPrivate = hasPermission(me, 'complaints.view_private');
-  const canDelete = hasPermission(me, 'complaints.delete');
-  const managesCases = hasPermission(me, 'complaints.manage');
-  const managesOrders = hasPermission(me, 'complaints.work_orders');
+  const { canViewPrivate, canDelete, managesCases, makesOrders, tabs, firstTab } = useManageAccess(me);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  const workOrdersOn = useFeature('complaints', 'work_orders');
   const novOn = useFeature('complaints', 'nov_enforcement');
-  const tabs = useMemo(() => [
-    ...(managesCases ? CASE_TABS : []),
-    ...(managesOrders ? ORDER_TABS.filter((t) => t !== 'work_orders' || workOrdersOn) : []),
-  ], [managesCases, managesOrders, workOrdersOn]);
-  const [tab, setTab] = useUrlTab('complaints-manage', tabs, managesCases ? 'queue' : tabs[0] || '', initialTab);
+  const [tab, setTab] = useUrlTab('complaints-manage', tabs, firstTab, initialTab);
 
   const selection = useCaseSelection();
   const { selected, editForm, selectedIdRef, applyCase } = selection;
@@ -143,7 +132,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 codeSections={codeSections}
                 codeSectionsFailed={codeSectionsFailed}
                 novOn={novOn}
-                workOrdersOn={workOrdersOn && managesOrders}
+                workOrdersOn={makesOrders}
                 canDelete={canDelete}
                 canViewPrivate={canViewPrivate}
                 headingRef={detailHeadingRef}
