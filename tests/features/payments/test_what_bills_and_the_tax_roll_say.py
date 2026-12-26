@@ -37,7 +37,7 @@ def test_a_receipt_lists_each_charge_the_total_and_what_was_paid(admin_client):
     ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "34.25"}))
     text = paper(admin_client, bill)
     assert f"Reference#{bill['reference_number']}TypeCITATIONStatusPARTIAL" in text
-    assert "12ElmSt" in text and "DueDate2030-02-03" in text
+    assert "12ElmSt" in text and "DueDate02/03/2030" in text
     assert "Fine$900.00Courtfee$334.50TotalBilled$1,234.50AmountPaid$34.25" in text
 
 

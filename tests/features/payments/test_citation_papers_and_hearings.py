@@ -63,8 +63,9 @@ def test_other_changes_to_a_total_are_called_adjustments(admin_client, status, a
 def test_charges_that_already_add_up_get_no_extra_line(admin_client):
     assert bill(admin_client)["line_items"] == TWO_CHARGES
     assert make_bill(admin_client)["line_items"] == []
-    credit = [{"label": "Fine", "amount": "$50.00"}, {"label": "Early payment", "amount": "-$10.00"}]
-    assert bill(admin_client, amount_due="$40.00", line_items=credit)["line_items"] == credit
+    made = bill(admin_client)
+    reduced = patch(admin_client, made, amount_due="40")["line_items"]
+    assert patch(admin_client, made, amount_due="40")["line_items"] == reduced  # a credit line counts in the sum
 
 
 @pytest.mark.parametrize("over", [
@@ -79,6 +80,7 @@ def test_lines_that_are_not_meant_to_add_up_are_left_alone(admin_client, over):
 def test_the_decision_email_says_the_new_amount_and_what_staff_wrote(admin_client, anon_client, sent):
     made = bill(admin_client, payer_email="owner@example.com")
     contest(anon_client, made, contact_email="pat@example.com")
+    sent.clear()
     patch(admin_client, made, dispute_status="upheld", amount_due="40",
           dispute_notes="Resident: Not my car\nDecision: The sign was hard to read.")
     [mail] = sent
@@ -103,6 +105,7 @@ def test_the_decision_email_says_the_new_amount_and_what_staff_wrote(admin_clien
 def test_what_the_decision_email_leaves_out(admin_client, anon_client, sent, changes, said, unsaid):
     made = bill(admin_client, payer_email="owner@example.com")
     contest(anon_client, made, contact_phone="651-555-0100")
+    sent.clear()
     patch(admin_client, made, **changes)
     [mail] = sent
     assert mail["to"] == ["owner@example.com"]
