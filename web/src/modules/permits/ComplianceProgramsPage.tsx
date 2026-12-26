@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
+import { validationError } from '../../core/http.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
@@ -121,7 +122,11 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setSaveError(null);
-    if (!form.property_address.trim()) return;
+    // "required" lets spaces through, so say what is wrong here.
+    if (!form.property_address.trim()) {
+      setSaveError(validationError([{ loc: ['body', 'property_address'], msg: 'Enter the property address' }]));
+      return;
+    }
     setBusy(true);
     try {
       const payload = {
