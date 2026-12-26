@@ -24,6 +24,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
+from ...field_errors import field_error
 from ...money import require_fee
 from ...rows import Conn, Cursor, Row, require_row
 from ...writes import NOW
@@ -154,6 +155,11 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict, *, request
         if approving:
             _require_no_conflict(conn, before)
         if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:
+            # "Paid" means this amount was received, so another amount may not take its place.
+            if before["payment_status"] == "paid":
+                raise field_error(
+                    "This fee is marked paid. Mark it unpaid before you change the amount.", "fee_amount", status_code=409
+                )
             require_fee(body.fee_amount, "fee_amount")
         saved = require_row(queries.update_reservation(conn, res_id, _read_changes(body, user["username"])))
         updated = reservation_dict(saved)

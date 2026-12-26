@@ -25,7 +25,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 3. Select **Approve**, or open the ⋯ menu, select **Decline** and confirm.
 4. When money arrives, set the payment list to **Paid**, or **Waived** if the city does not charge.
 5. To change the fee or add a note, open the menu at the end of the row and select **Edit Notes & Fee**.
-6. To cancel a booking, choose **Cancel Reservation** from the same menu, check the details and confirm. To give a reason, add the note first. The message says whether the person will be emailed. If it says to tell them yourself, do so.
+6. To cancel a booking, choose **Cancel Reservation** from the same menu, check the details and confirm. A fee marked **Paid** cannot be changed. Set the payment list to **Unpaid** first, and only if the money was not received. To give a reason, add the note first. The message says whether the person will be emailed. If it says to tell them yourself, do so.
 
 ## What happens next
 
@@ -44,6 +44,7 @@ Choose **Approve** again to restore a declined or cancelled request, if the time
 - A red **Overlaps** line on a row: a meeting or event was scheduled over that request or booking. Contact the requester, or move the event.
 - A red line saying a meeting "meets that day, and no Meeting Location is set": check where it meets before you approve. Then set **Meeting Location** in the agenda preferences.
 - "Cannot delete a paid reservation": cancel it instead.
+- "This fee is marked paid": the amount stays what was received. Refund the difference, or collect it, outside DocketHall, and write it in the staff notes.
 
 ## Related
 
