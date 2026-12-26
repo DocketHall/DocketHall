@@ -29,7 +29,7 @@ Record the payments you have received. Citations should have a **GL Account Code
 
 Choosing **All city billing** under **Bill type** also counts permit, rental, program and spot fees. They have no accounting code. A rental or program fee paid by check or cash is dated the day it was requested.
 
-Nothing is changed. The date range, and **Paid At** in the file, use the date a bill was paid. For a partly paid bill that is its latest payment. A bill with no payment counts on the date it was created. It is not a report of each payment by the day it arrived, so check it against your bank deposits.
+Nothing is changed. The date range, and the "Paid At" column of the file, use the date a bill was paid. For a partly paid bill that is its latest payment. A bill with no payment counts on the date it was created. It is not a report of each payment by the day it arrived, so check it against your bank deposits.
 
 ## How to undo it
 
