@@ -53,7 +53,7 @@ Unpaid fees, waivers and escrow lines can be taken out with **Remove**. Removing
 - "Only $… is owed on this fee": enter no more than that. Record a larger payment as **Payment Received**.
 - "Cannot add or change charges on a closed permit" (or another finished status): record the money as a payment or refund, or select **Escrow Refund / Release**. A fee line cannot be added, adjusted or removed.
 - "Cannot modify a paid payment ledger entry. Record a refund to correct it.": use a refund line.
-- The app does not stop an escrow release larger than the deposit held. Check **Escrow Held** first.
+- "Escrow releases would be $… more than was deposited.": release no more than **Escrow Held**. A deposit that has been released cannot be removed or lowered below what was given back.
 
 ## Related
 

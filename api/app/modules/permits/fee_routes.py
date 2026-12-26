@@ -146,6 +146,19 @@ def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn
     ))[0]
 
 
+def _require_escrow_covers_releases(conn: Conn, permit_id: int) -> None:
+    """No more escrow is given back than was deposited. The caller's transaction is undone when it would be."""
+    rows = conn.execute(
+        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s", (permit_id,)
+    ).fetchall()
+    totals = compute_permit_ledger_cents(rows)
+    over = totals["escrow_refunded_cents"] - totals["escrow_deposited_cents"]
+    if over > 0:
+        raise HTTPException(
+            status_code=400, detail=f"Escrow releases would be ${over / 100:,.2f} more than was deposited.",
+        )
+
+
 def _pay_fee_line(
     conn: Conn, permit_id: int, fee_id: int, cents: int, *, method: str, reference: str, username: str
 ) -> None:
@@ -227,6 +240,8 @@ def record_fee_entry(
             if cents > received:
                 raise HTTPException(status_code=400, detail=f"Refund is more than the ${received / 100:,.2f} received")
         entry_id = _insert_entry(conn, permit_id, entry, body, user["username"])
+        if etype == "escrow_refund":
+            _require_escrow_covers_releases(conn, permit_id)
         if paid_fee:
             _pay_fee_line(
                 conn, permit_id, entry_id, paid_cents,
@@ -342,6 +357,8 @@ def update_fee_entry(
             ).fetchone())
         if existing["entry_type"] in ("waiver", "adjustment") and new_cents not in (None, existing["amount_cents"]):
             reopen_paid_fees(conn, permit_id)
+        if existing["entry_type"] in ("escrow_deposit", "escrow_refund") and new_cents not in (None, existing["amount_cents"]):
+            _require_escrow_covers_releases(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
         if marks_paid:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
@@ -388,6 +405,8 @@ def delete_fee_entry(
             (entry_id, permit_id),
         )
         description, amount_cents = existing["description"], existing["amount_cents"]
+        if existing["entry_type"] == "escrow_deposit":
+            _require_escrow_covers_releases(conn, permit_id)
         if takes_back_credit:
             reopen_paid_fees(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
