@@ -250,3 +250,15 @@ def test_a_corrected_value_leaves_other_surcharges_alone(admin_client, applicant
         "VALUES (%s, 'fee', 'state_surcharge', 'Plumbing surcharge', 100, 'unpaid')", permit["id"])
     changed = dict(fee_lines(edit(admin_client, permit, estimated_value="$3,000")))
     assert (changed["Plumbing surcharge"], changed["State Building Permit Surcharge"]) == (100, 150)
+
+
+def test_a_corrected_value_changes_only_the_surcharge_itself(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    name = "State Building Permit Surcharge"
+    for kind, category, status in (("fee", "other", "unpaid"), ("payment", "state_surcharge", "paid")):
+        sql("INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, status) "
+            "VALUES (%s, %s, %s, %s, 100, %s)", permit["id"], kind, category, name, status)
+    edit(admin_client, permit, estimated_value="$3,000")
+    lines = sql("SELECT array_agg(entry_type || ' ' || category || ' ' || amount_cents ORDER BY id) FROM permit_fee_entries "
+                "WHERE permit_id = %s AND description = %s", permit["id"], name)[0]
+    assert lines == ["fee state_surcharge 150", "fee other 100", "payment state_surcharge 100"]
