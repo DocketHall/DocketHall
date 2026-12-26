@@ -16,6 +16,7 @@
 
 """What the calendar adds to the public search."""
 from ...rows import Conn
+from ...search_words import each_word
 
 
 def search(conn: Conn, like: str) -> list[dict]:
@@ -23,9 +24,9 @@ def search(conn: Conn, like: str) -> list[dict]:
     results: list[dict] = []
     for r in conn.execute(
         "SELECT title, event_date, location FROM calendar_events "
-        "WHERE is_public = TRUE AND (title ILIKE %s OR description ILIKE %s OR location ILIKE %s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', title, description, location) ILIKE ALL(%s) "
         "ORDER BY event_date DESC LIMIT 5",
-        (like, like, like),
+        (each_word(like),),
     ).fetchall():
         results.append({
             "module_id": "calendar",

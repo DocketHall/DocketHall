@@ -21,6 +21,7 @@ from ...module_parts import LinkPreview
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
+from ...search_words import each_word
 from .helpers import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 from .notifications import (
     council_proposal_items,
@@ -47,23 +48,23 @@ def search(conn: Conn, like: str) -> list[dict]:
         "  ELSE COALESCE(( "
         "    SELECT ai.title FROM agenda_items ai "
         "    WHERE ai.agenda_id = a.id "
-        "      AND (ai.title ILIKE %(like)s OR ai.description ILIKE %(like)s OR ai.recommended_motion ILIKE %(like)s "
-        f"           OR ({MINUTES_ARE_APPROVED} AND ai.minutes_notes ILIKE %(like)s)) "
+        "      AND concat_ws(' ', ai.title, ai.description, ai.recommended_motion, "
+        f"           CASE WHEN {MINUTES_ARE_APPROVED} THEN ai.minutes_notes END) ILIKE ALL(%(words)s) "
         "    ORDER BY ai.position ASC, ai.id ASC LIMIT 1 "
         "  ), '') END AS snippet "
         "FROM agendas a "
         f"WHERE {AGENDA_IS_FINALIZED} "
         "AND ( "
-        "  a.title ILIKE %(like)s OR a.body ILIKE %(like)s "
+        "  concat_ws(' ', a.title, a.body) ILIKE ALL(%(words)s) "
         f"  OR {text_matches(published_only=True)} "
         "  OR EXISTS ( "
         "    SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id "
-        "    AND (ai.title ILIKE %(like)s OR ai.description ILIKE %(like)s OR ai.recommended_motion ILIKE %(like)s "
-        f"         OR ({MINUTES_ARE_APPROVED} AND ai.minutes_notes ILIKE %(like)s)) "
+        "    AND concat_ws(' ', ai.title, ai.description, ai.recommended_motion, "
+        f"         CASE WHEN {MINUTES_ARE_APPROVED} THEN ai.minutes_notes END) ILIKE ALL(%(words)s) "
         "  ) "
         ") "
         "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
-        {"like": like, "query": term, "starts": word_starts(term)},
+        {"like": like, "query": term, "starts": word_starts(term), "words": each_word(like)},
     ).fetchall():
         meta = " · ".join(x for x in (r["body"], r["meeting_date"].isoformat() if r["meeting_date"] else "") if x)
         snippet = " ".join((r["snippet"] or "").split())
