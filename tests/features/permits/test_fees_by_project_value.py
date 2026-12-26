@@ -32,7 +32,7 @@ BY_VALUE_TEXT = "Valuation-based: see the fee schedule"
 
 
 @pytest.fixture(autouse=True)
-def brackets():
+def brackets(api_app):  # the app opens the database pool, which a test of a plain function would not
     sql("INSERT INTO permit_portal_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     sql("UPDATE permit_portal_settings SET valuation_brackets = %s::jsonb WHERE id = 1", json.dumps(BRACKETS))
 
