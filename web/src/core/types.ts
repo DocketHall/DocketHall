@@ -211,6 +211,8 @@ export interface StaffBill extends BillPayload {
   mail_job_id: string;
   mail_status: string;
   mailed_at: string | null;
+  /** The payer's email about this bill waits for staff to send it. */
+  notice_held: boolean;
   notes: string;
   created_by: string;
   updated_at: string;

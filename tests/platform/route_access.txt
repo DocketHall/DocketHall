@@ -556,9 +556,11 @@ POST /api/utilities/accounts/{account_id}/approve
 POST /api/utilities/accounts/{account_id}/transfer
 POST /api/utilities/apply-late-fees
 GET /api/utilities/batches
+POST /api/utilities/batches/{batch_id}/email
 POST /api/utilities/batches/{batch_id}/mail
 GET /api/utilities/batches/{batch_id}/mail-preview
 GET /api/utilities/batches/{batch_id}/statements.pdf
+POST /api/utilities/bills/{bill_id}/email
 POST /api/utilities/calculate
 GET /api/utilities/csv-template
 POST /api/utilities/generate-bill

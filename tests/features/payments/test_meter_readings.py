@@ -7,6 +7,11 @@ from tests.support.payments import make_account, ok, sql, upload
 HEADER = "account_number,customer_name,prev_read,cur_read,total_consumption\n"
 
 
+@pytest.fixture(autouse=True)
+def rates(admin_client):
+    ok(admin_client.put("/api/utilities/settings", json={"water_rate_per_unit": 1, "sewer_rate_per_unit": 1}))
+
+
 def _billed():
     return sql("SELECT COUNT(*) FROM municipal_bills")[0]
 

@@ -22,13 +22,15 @@ from typing import NamedTuple
 from fastapi import HTTPException, Request
 from psycopg.types.json import Jsonb
 
+from ... import mail
+from ...audit import record_audit
 from ...email_addresses import checked_email
 from ...db import pool
 from ...money import format_dollars, read_cents
 from ...payable import LateFeeRule
 from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, row_to_bill, late_fees
 from ...pdf_accessibility.status import other_format_html
-from ...payments.bill_emails import email_new_bill
+from ...payments.bill_emails import email_new_bill, waits_for_release
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
 from ...rows import Conn, Row
@@ -36,7 +38,7 @@ from . import queries
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt
 from .common import _BAD_EMAIL, to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
-from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, OutsideRatesMissing, calculate_utility_charges, rates_note
+from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, rates_note
 
 
 # ------------------------------------------------------------------ one statement
@@ -163,8 +165,9 @@ def _charges(body: GenerateBillIn, account: dict | None, settings: dict, consump
             previous_balance=previous_balance,
             payments=body.payments,
             adjustments=body.adjustments,
+            rates_used=body.line_items_override is None,
         )
-    except OutsideRatesMissing as exc:
+    except RatesMissing as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     if body.line_items_override is not None:
         carried = to_decimal(previous_balance) - to_decimal(body.payments) + to_decimal(body.adjustments)
@@ -234,6 +237,7 @@ def _insert_statement(conn: Conn, customer: _Customer, charges: _Charges, statem
             "line_items": Jsonb(charges.line_items),
             "gl_account_code": customer.gl_account_code,
             "statement_meta": Jsonb(statement_meta),
+            "notice_held": waits_for_release(customer.email, read_cents(charges.total_due)),
             "created_by": username,
         },
         _BILL_COLS,
@@ -252,7 +256,10 @@ def _carry_forward_on_account(conn: Conn, account: dict, bill: Row, meter_rows: 
 
 
 def generate_statement(body: GenerateBillIn, username: str) -> dict:
-    """Bill one customer. With an account, its balance is carried over and its open statements are closed."""
+    """Bill one customer. With an account, its balance is carried over and its open statements are closed.
+
+    The customer is not emailed until staff release the statement.
+    """
     try:
         due_date = normalize_date(body.due_date)
     except ValueError as exc:
@@ -280,11 +287,6 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
         bill = _insert_statement(conn, customer, charges, statement_meta, username)
         if account:
             _carry_forward_on_account(conn, account, bill, usage.meter_rows)
-        email_new_bill(
-            conn, email=customer.email, name=customer.name, bill_type="utility",
-            reference_number=bill["reference_number"], amount_cents=bill["amount_due_cents"],
-            description=bill["description"], due_date=due_date,
-        )
     return row_to_bill(bill, include_private=True)
 
 
@@ -299,12 +301,39 @@ def list_batches() -> list[dict]:
             "batch_id": r["batch_id"],
             "bill_count": r["bill_count"],
             "paid_count": r["paid_count"],
+            "held_count": r["held_count"],
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
             "billing_date": r["billing_date"] or "",
             "pdf_url": f"/api/utilities/batches/{r['batch_id']}/statements.pdf",
         }
         for r in rows
     ]
+
+
+def release_statements(batch_id: str, bill_id: int | None, username: str, request: Request) -> dict:
+    """Email the customers of one batch, or of one bill, whose statements wait for it."""
+    with pool.connection() as conn, conn.transaction():
+        if not mail.is_set_up(conn):
+            raise HTTPException(
+                status_code=409, detail="Outgoing email is not set up, so nobody was emailed. An administrator can set it up under Email & Integrations."
+            )
+        rows = queries.lock_held_statements(conn, batch_id, bill_id)
+        if not rows:
+            raise HTTPException(status_code=404, detail="No statements are waiting to be emailed. They were sent already, paid, or replaced by a newer one.")
+        emailed = sum(
+            email_new_bill(
+                conn, email=r["payer_email"], name=r["payer_name"], bill_type="utility", reference_number=r["reference_number"],
+                amount_cents=(r["amount_due_cents"] or 0) - (r["amount_paid_cents"] or 0), description=r["description"],
+                due_date=r["due_date"], request=request,
+            )
+            for r in rows
+        )
+        queries.mark_released(conn, [r["id"] for r in rows])
+        record_audit(
+            username, "utilities.release_statements", "utility_batch" if batch_id else "municipal_bills", batch_id or str(bill_id),
+            f"Emailed {emailed} utility statement(s) to customers", conn=conn,
+        )
+    return {"emailed": emailed}
 
 
 def batch_pdf(batch_id: str, limit: int, offset: int) -> bytes:

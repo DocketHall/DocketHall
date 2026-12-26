@@ -313,6 +313,12 @@ MIGRATIONS: tuple[Migration, ...] = (
         """,
         repeat_on_restore=True,
     ),
+    Migration(
+        "0013",
+        "bills_not_emailed_yet",
+        # Whether the payer's email about the bill waits for staff to send it. Bills made before this were emailed at once.
+        "ALTER TABLE municipal_bills ADD COLUMN notice_held BOOLEAN NOT NULL DEFAULT FALSE",
+    ),
 )
 
 

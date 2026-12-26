@@ -31,6 +31,7 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
   const showToast = useToast();
   const [form, setForm] = useState<BillForm>({ ...EMPTY_FORM, bill_type: ledger.types[0] });
   const [lineItemsText, setLineItemsText] = useState('');
+  const [emailNow, setEmailNow] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [payerFrom, setPayerFrom] = useState('');
@@ -63,6 +64,7 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
       gl_account_code: bill.gl_account_code || '',
     });
     setLineItemsText('');
+    setEmailNow(false);
     setCreateError(null);
     setPayerFrom(bill.reference_number);
     openedFromBill.current = true;
@@ -88,11 +90,12 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
         });
       const created = await api('/api/payments/bills', {
         method: 'POST',
-        body: JSON.stringify({ ...form, line_items }),
+        body: JSON.stringify({ ...form, line_items, ...(form.bill_type === 'utility' && { send_email: emailNow }) }),
       });
       showToast(`Created ${created.reference_number}`, 'ok');
       setForm({ ...EMPTY_FORM, bill_type: ledger.types[0] });
       setLineItemsText('');
+      setEmailNow(false);
       setPayerFrom('');
       setTab('ledger');
       await loadBills();
@@ -103,5 +106,5 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
     }
   };
 
-  return { form, setForm, lineItemsText, setLineItemsText, saving, createError, handleCreate, payerFrom, billAgain, takeFocus };
+  return { form, setForm, lineItemsText, setLineItemsText, emailNow, setEmailNow, saving, createError, handleCreate, payerFrom, billAgain, takeFocus };
 }

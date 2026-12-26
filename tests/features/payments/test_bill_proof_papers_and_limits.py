@@ -133,7 +133,7 @@ def test_each_water_tier_covers_the_usage_between_its_limit_and_the_one_before()
     from app.modules.utilities.rates import calculate_utility_charges
 
     tiers = [{"up_to": 1000, "rate": 1}, {"up_to": 3000, "rate": 2}, {"rate": 10}]
-    charged = calculate_utility_charges({"water_tiers": tiers}, outside_city=False, water_consumption=4000)
+    charged = calculate_utility_charges({"water_tiers": tiers}, outside_city=False, water_consumption=4000, sewer_consumption=0)
     assert charged["line_items"] == [{"label": "WATER CONSUMPTION", "amount": "$15.00"}]
 
 

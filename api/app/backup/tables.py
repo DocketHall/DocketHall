@@ -200,7 +200,7 @@ _CORE_TABLES: list[BackupTable] = [
             "payment_method", "payment_ref", "notes", "created_by", "created_at", "updated_at",
             "line_items", "amount_paid_cents", "late_fee_applied", "dispute_status", "dispute_notes",
             "dispute_contact_email", "dispute_contact_phone", "gl_account_code",
-            "statement_meta", "mail_provider", "mail_job_id", "mail_status", "mailed_at",
+            "statement_meta", "mail_provider", "mail_job_id", "mail_status", "mailed_at", "notice_held",
         ],
         {"line_items", "statement_meta"},
         True,

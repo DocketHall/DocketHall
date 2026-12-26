@@ -48,7 +48,7 @@ from .bill_access import (
     require_bill_type_permission,
     require_billing_staff,
 )
-from .bill_emails import email_new_bill
+from .bill_emails import email_new_bill, waits_for_release
 from .bill_fields import (
     BillIn,
     BillPatchIn,
@@ -258,6 +258,9 @@ def create_bill(body: BillIn, request: Request, user: dict = Depends(require_bil
         "gl_account_code": body.gl_account_code.strip(),
         "line_items": line_items_json,
     }
+    email_now = body.bill_type != "utility" if body.send_email is None else body.send_email
+    if body.bill_type == "utility" and not email_now:
+        values["notice_held"] = waits_for_release(values["payer_email"], values["amount_due_cents"])
     if body.bill_type == "citation":
         check_new_citation(values, body.line_items or [], city_today())
     try:
@@ -273,11 +276,12 @@ def create_bill(body: BillIn, request: Request, user: dict = Depends(require_bil
                 row = insert_bill(conn, values, _BILL_COLS)
             if body.bill_type == "utility" and body.account_number.strip():
                 carry_charge_forward(conn, body.account_number.strip(), Decimal(read_cents(clean_amount_due) or 0) / 100)
-            email_new_bill(
-                conn, email=values["payer_email"], name=values["payer_name"], bill_type=body.bill_type,
-                reference_number=ref, amount_cents=read_cents(clean_amount_due) or 0,
-                description=values["description"], due_date=clean_due, request=request,
-            )
+            if email_now:
+                email_new_bill(
+                    conn, email=values["payer_email"], name=values["payer_name"], bill_type=body.bill_type,
+                    reference_number=ref, amount_cents=read_cents(clean_amount_due) or 0,
+                    description=values["description"], due_date=clean_due, request=request,
+                )
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None
     record_audit(user["username"], "bill.created", "municipal_bills", row["id"], f"Created {body.bill_type} bill {ref}")

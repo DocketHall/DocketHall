@@ -86,6 +86,8 @@ class BillIn(BaseModel):
     notes: str = Field(default="", max_length=2000)
     gl_account_code: str = Field(default="", max_length=64)
     line_items: list[BillLineItemIn] | None = Field(default=None, max_length=100)
+    # Whether to email the payer now. Left out, every bill is emailed but a utility bill, which staff release.
+    send_email: bool | None = None
 
     _validate_payer_email = field_validator("payer_email")(validate_email_field)
 
@@ -195,6 +197,7 @@ def row_to_bill(r, include_private: bool = True) -> dict:
             "mail_job_id": r["mail_job_id"] or "",
             "mail_status": r["mail_status"] or "",
             "mailed_at": r["mailed_at"].isoformat() if r["mailed_at"] else None,
+            "notice_held": r["notice_held"],
             "notes": r["notes"],
             "created_by": r["created_by"],
             "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,

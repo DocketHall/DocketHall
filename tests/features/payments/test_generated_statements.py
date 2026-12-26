@@ -164,7 +164,7 @@ def test_only_utility_staff_generate_statements(admin_client):
 
 
 def test_meter_readings_are_added_up_and_shown(admin_client):
-    rates(admin_client, water_rate_per_unit=1000)
+    rates(admin_client, water_rate_per_unit=1000, sewer_zero_ok=True)
     made = make_account(admin_client)
     bill = generate(admin_client, made, meter_readings=[
         {"meter_id": "M-1", "prev_date": "2026-09-01", "cur_date": "2026-10-01", "prev_read": 1000, "cur_read": 2000.1},
@@ -184,6 +184,7 @@ def test_meter_readings_are_added_up_and_shown(admin_client):
 
 
 def test_the_last_reading_is_kept_when_none_is_given(admin_client):
+    rates(admin_client, water_rate_per_unit=1, sewer_rate_per_unit=1)
     made = make_account(admin_client)
     generate(admin_client, made, meter_readings=[{"cur_date": "2026-10-01", "cur_read": 70}])
     generate(admin_client, made)
@@ -205,7 +206,7 @@ def test_a_new_statement_replaces_the_accounts_open_ones(admin_client):
 def test_nothing_is_saved_when_the_account_cannot_be(admin_client):
     made = make_account(admin_client)
     first = generate(admin_client, made, line_items_override=WATER)
-    rates(admin_client, water_rate_per_unit=100, water_unit_divisor=1)
+    rates(admin_client, water_rate_per_unit=100, water_unit_divisor=1, sewer_zero_ok=True)
     with pytest.raises(NumericValueOutOfRange):  # more than an account's balance can hold
         generate(admin_client, made, total_consumption=1_000_000_000)
     assert bills() == 1 and stored(first)["payment_status"] == "unpaid"

@@ -128,6 +128,15 @@ MIGRATIONS = (
         ALTER TABLE utility_billing_settings ADD COLUMN outside_rates JSONB;
         """,
     ),
+    Migration(
+        "0003",
+        "zero_rates_on_purpose",
+        # The city says that it does not charge for this usage. Otherwise a rate of $0 stops the billing.
+        """
+        ALTER TABLE utility_billing_settings ADD COLUMN water_zero_ok BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE utility_billing_settings ADD COLUMN sewer_zero_ok BOOLEAN NOT NULL DEFAULT FALSE;
+        """,
+    ),
 )
 
 

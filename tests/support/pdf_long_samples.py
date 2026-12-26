@@ -163,6 +163,7 @@ def statements(admin) -> dict[str, Sample]:
         f"statement_{n}_meters.pdf": Sample(render_utility_batch_pdf([statement(n)]), rows(n), more_rows=7 + 3 + 3 + 1)
         for n in (2, 6, 20)
     }
+    assert admin.put("/api/utilities/settings", json={"water_zero_ok": True, "sewer_zero_ok": True}).status_code == 200
     batch = import_batch(admin, rows=70, mailing_address_line1="1 Main St", meter_id="M-1", prev_read="100", cur_read="180",
                          prev_date="11/01/2026", cur_date="12/01/2026", due_date="2027-01-15")["batch_id"]
     numbers = _column("SELECT account_number FROM municipal_bills WHERE bill_type = 'utility' ORDER BY id")

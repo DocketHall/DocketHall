@@ -30,13 +30,14 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 6. Choose the file and select **Upload CSV & Generate Bills PDF**.
 7. Read the result and fix any rows that were not billed. Upload only the fixed rows. Uploading the whole file again bills everyone twice.
 8. Select **Download Combined Statements PDF** and check several statements. One file holds at most 200 statements. A larger batch has a button for each 200, and you need them all.
-9. To mail them, select **Send via Mail Service**, read the count and confirm.
+9. When the statements are right, select **Email Residents**, read the count and confirm. Nobody is emailed before that.
+10. To mail them, select **Send via Mail Service**, read the count and confirm.
 
 ## What happens next
 
 - Each row creates an unpaid bill, at the regular rates or, for an account outside the city, at the outside rates. A statement at the outside rates says "Rates Applied: Outside the city". An account that does not exist yet is created, and the result lists its number. Check those numbers, because a mistyped one makes a second account. Existing account details are updated from the file.
 - Earlier unpaid bills for the account are marked **Rolled over to next statement**, so the amount is owed once, on the new bill.
-- The upload does not email anyone.
+- The upload does not email anyone. **Recent Statement Batches** shows how many emails are not sent yet. **Email Residents** sends one email to each customer who has an address on file and still owes something, and does not send it twice. To email a single customer, select **Email Resident** beside the bill. Late fee and overdue notices follow their own settings.
 - While the city takes payments online and residents can look up utility bills, each statement gives the address to pay it.
 - A statement with nothing to pay is marked **Paid**.
 - Mailing skips accounts marked paperless, accounts without a complete mailing address and statements already mailed.
@@ -46,13 +47,15 @@ To record a payment from this screen, select **Record Payment** beside the bill,
 
 ## How to undo it
 
-A batch cannot be undone as a whole. An unpaid bill with no payments can be deleted one at a time from [**Statements & Ledger**](/app/utilities-manage/ledger). Deleting does not bring back the earlier bills that were rolled over. Check your file before uploading. Mailed statements cannot be recalled.
+A batch cannot be undone as a whole. An unpaid bill with no payments can be deleted one at a time from [**Statements & Ledger**](/app/utilities-manage/ledger). Deleting does not bring back the earlier bills that were rolled over. Check your file before uploading. Mailed and emailed statements cannot be recalled.
 
 ## If something goes wrong
 
 - "Missing account_number or customer_name": fill in both on that row.
 - "The current reading is lower than the previous reading": check both readings, or enter `total_consumption`.
 - "This account owes …, but the previous balance given is …": leave `previous_balance` blank. To lower the debt, record the payment or use `adjustments`. If the file replaces a statement you made by mistake, delete that bill first.
+- "Nothing was billed. The water rate is $0": the file has usage that would not be charged. Nothing in the file was saved. [Enter the rate, or mark the $0 charge as correct](set-utility-rates.md), then upload the same file again. The same goes for the sewer rate.
+- "Outgoing email is not set up": ask an administrator to set it up, then select **Email Residents** again.
 - "Calculated total due cannot be negative": check the payments, adjustments and balance.
 - "No rates are entered for accounts outside the city": [enter them](set-utility-rates.md), then upload those rows again.
 - "Print & Mail is not configured": ask an administrator to set it up.

@@ -53,6 +53,7 @@ class BillOut(Answer):
     mail_job_id: str | None = None
     mail_status: str | None = None
     mailed_at: str | None = None
+    notice_held: bool | None = None
     notes: str | None = None
     created_by: str | None = None
     updated_at: str | None = None

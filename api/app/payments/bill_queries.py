@@ -34,7 +34,7 @@ BILL_COLS = (
     "payment_method, payment_ref, notes, created_by, created_at, updated_at, "
     "line_items, amount_paid_cents, late_fee_applied, dispute_status, dispute_notes, dispute_contact_email, dispute_contact_phone, "
     "gl_account_code, statement_meta, "
-    "mail_provider, mail_job_id, mail_status, mailed_at"
+    "mail_provider, mail_job_id, mail_status, mailed_at, notice_held"
 )
 # Where the ledger looks for what staff type.
 SEARCHED_COLUMNS = ("reference_number", "account_number", "payer_name", "payer_email", "service_address", "description")

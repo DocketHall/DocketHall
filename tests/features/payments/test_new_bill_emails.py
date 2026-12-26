@@ -13,14 +13,14 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""A bill entered with an email address on file is sent to it."""
+"""A bill entered with an email address on file is sent to it: at once, or for a utility bill when staff release it."""
 
 from datetime import date, timedelta
 
 import pytest
 
 from tests.support.mail import SITE, collect, to
-from tests.support.payments import make_account, make_bill, ok, uid
+from tests.support.payments import clerk, make_account, make_bill, ok, sql, upload
 
 
 @pytest.fixture()
@@ -28,7 +28,7 @@ def sent(api_client, monkeypatch):
     return collect(monkeypatch)
 
 
-@pytest.mark.parametrize("kind", ["citation", "utility"])
+@pytest.mark.parametrize("kind", ["citation", "license"])
 def test_a_bill_entered_by_staff(admin_client, sent, kind):
     bill = make_bill(admin_client, bill_type=kind, payer_email="dana@example.com", due_date="2099-03-05", description="Water")
     (mail,) = to(sent, "dana@example.com")
@@ -44,18 +44,98 @@ def test_a_bill_without_an_address_sends_nothing(admin_client, sent):
     assert sent == []
 
 
-def test_an_imported_utility_statement(admin_client, sent):
-    number = f"CSV-{uid()}"
+def test_a_utility_bill_entered_by_staff_waits_unless_they_say_otherwise(admin_client, sent):
+    waiting = make_bill(admin_client, bill_type="utility", payer_email="dana@example.com")
+    assert sent == [] and waiting["notice_held"] is True
+    now = make_bill(admin_client, bill_type="utility", payer_email="dana@example.com", send_email=True)
+    assert len(to(sent, "dana@example.com")) == 1 and now["notice_held"] is False
+
+
+@pytest.mark.parametrize("over", [{"payer_email": ""}, {"amount_due": "$0.00"}])
+def test_nothing_waits_when_there_is_nobody_to_email_or_nothing_to_pay(admin_client, sent, over):
+    bill = make_bill(admin_client, bill_type="utility", **{"payer_email": "dana@example.com", **over})
+    assert bill["notice_held"] is False
+    assert admin_client.post(f"/api/utilities/bills/{bill['id']}/email").status_code == 404
+
+
+def test_another_kind_of_bill_can_be_entered_without_an_email(admin_client, sent):
+    bill = make_bill(admin_client, payer_email="dana@example.com", send_email=False)
+    assert sent == [] and bill["notice_held"] is False
+
+
+def imported(admin):
+    """A batch with one customer to email, one without an address, and one with nothing to pay."""
     due = date.today() + timedelta(days=30)
-    text = f"account_number,customer_name,customer_email,due_date,previous_balance\n{number},Ann Able,ann@example.com,{due},100.00\n"
-    ok(admin_client.post("/api/utilities/import-csv", files={"file": ("u.csv", text, "text/csv")}), 201)
-    (mail,) = to(sent, "ann@example.com")
-    assert "$100.00" in mail["body"]
+    text = (f"account_number,customer_name,customer_email,due_date,previous_balance\nE-1,Ann Able,ann@example.com,{due},100.00\n"
+            f"E-2,Bo Able,,{due},50.00\nE-3,Cy Able,cy@example.com,{due},\n")
+    return ok(upload(admin, "/api/utilities/import-csv", text), 201)
 
 
-def test_a_generated_utility_statement(admin_client, sent):
+def held(admin, batch):
+    return next(b["held_count"] for b in ok(admin.get("/api/utilities/batches")) if b["batch_id"] == batch["batch_id"])
+
+
+def test_an_imported_batch_is_emailed_once_and_only_when_staff_release_it(admin_client, sent):
+    batch = imported(admin_client)
+    assert [b["notice_held"] for b in batch["bills"]] == [True, False, False]
+    assert sent == [] and held(admin_client, batch) == 1
+    url = f"/api/utilities/batches/{batch['batch_id']}/email"
+    assert ok(admin_client.post(url)) == {"emailed": 1}
+    (mail,) = sent
+    assert mail["to"] == ["ann@example.com"] and "$100.00" in mail["body"] and SITE in mail["body"]
+    assert batch["bills"][0]["reference_number"] in mail["body"]
+    assert held(admin_client, batch) == 0
+    assert admin_client.post(url).status_code == 404 and len(sent) == 1
+    assert list(sql("SELECT actor_username, target_type, target_id, summary FROM core_audit_log WHERE action = 'utilities.release_statements'")) == [
+        "admin", "utility_batch", batch["batch_id"], "Emailed 1 utility statement(s) to customers"]
+
+
+def test_releasing_one_batch_leaves_the_others_waiting(admin_client, sent):
+    first, second = imported(admin_client), imported(admin_client)
+    alone = make_bill(admin_client, bill_type="utility", payer_email="dana@example.com")
+    assert [held(admin_client, b) for b in (first, second)] == [0, 1]  # the second one replaced the first
+    ok(admin_client.post(f"/api/utilities/bills/{alone['id']}/email"))
+    assert [m["to"] for m in sent] == [["dana@example.com"]] and held(admin_client, second) == 1
+    assert admin_client.post(f"/api/utilities/batches/{first['batch_id']}/email").status_code == 404
+    assert admin_client.post("/api/utilities/batches/%20/email").status_code == 404
+    assert len(sent) == 1
+
+
+def test_a_generated_statement_waits_and_says_what_is_left_to_pay(admin_client, sent):
     account = make_account(admin_client, customer_email="lee@example.com")
-    ok(admin_client.post("/api/utilities/generate-bill", json={
+    bill = ok(admin_client.post("/api/utilities/generate-bill", json={
         "account_id": account["id"], "due_date": "2099-03-05", "line_items_override": [{"label": "Water", "amount": "20.00"}]}), 201)
+    assert sent == [] and bill["notice_held"] is True
+    ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "5"}))
+    ok(admin_client.post(f"/api/utilities/bills/{bill['id']}/email"))
     (mail,) = to(sent, "lee@example.com")
-    assert "$20.00" in mail["body"]
+    assert "for $15.00 has been issued" in mail["body"] and "Due date: March 5, 2099." in mail["body"]
+    audited = tuple(sql("SELECT target_type, target_id FROM core_audit_log WHERE action = 'utilities.release_statements'"))
+    assert audited == ("municipal_bills", str(bill["id"]))
+
+
+def test_a_bill_paid_meanwhile_is_not_emailed(admin_client, sent):
+    bill = make_bill(admin_client, bill_type="utility", payer_email="dana@example.com")
+    ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "100"}))
+    sent.clear()
+    assert admin_client.post(f"/api/utilities/bills/{bill['id']}/email").status_code == 404
+    assert sent == []
+
+
+def test_nothing_is_released_while_mail_is_off(admin_client):
+    batch = imported(admin_client)
+    res = admin_client.post(f"/api/utilities/batches/{batch['batch_id']}/email")
+    assert res.status_code == 409 and "Outgoing email is not set up" in res.json()["detail"]
+    assert held(admin_client, batch) == 1
+
+
+def test_only_utility_staff_release_statements_and_never_in_a_demo(admin_client, sent, monkeypatch):
+    batch = imported(admin_client)
+    bill = batch["bills"][0]["id"]
+    urls = [f"/api/utilities/batches/{batch['batch_id']}/email", f"/api/utilities/bills/{bill}/email"]
+    assert [clerk("citations.manage").post(url).status_code for url in urls] == [403, 403]
+    monkeypatch.setenv("DEMO_MODE", "true")
+    assert [admin_client.post(url).status_code for url in urls] == [403, 403]
+    monkeypatch.delenv("DEMO_MODE")
+    assert sent == []
+    assert ok(clerk("utilities.manage").post(urls[0])) == {"emailed": 1}

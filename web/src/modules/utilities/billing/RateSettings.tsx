@@ -36,6 +36,11 @@ function RateCard<R extends RateValues>({ title, intro = null, prefix = '', rate
         <label className="field"><span>Sewer Min Charge ($)</span><input name={`${prefix}sewer_min_charge`} type="number" step="0.01" value={rates.sewer_min_charge} onChange={(e) => onChange({ ...rates, sewer_min_charge: e.target.value })} /></label>
         {children}
       </div>
+      <div className="stack-sm">
+        <p className="flush">Usage with a rate and a minimum of $0 stops the billing, so that nobody is billed too little by mistake.</p>
+        <label className="check-option"><input type="checkbox" name={`${prefix}water_zero_ok`} checked={Boolean(rates.water_zero_ok)} onChange={(e) => onChange({ ...rates, water_zero_ok: e.target.checked })} /> A $0 water charge is correct</label>
+        <label className="check-option"><input type="checkbox" name={`${prefix}sewer_zero_ok`} checked={Boolean(rates.sewer_zero_ok)} onChange={(e) => onChange({ ...rates, sewer_zero_ok: e.target.checked })} /> A $0 sewer charge is correct</label>
+      </div>
 
       <div>
         <div className="between gap-below-sm">
