@@ -15,6 +15,8 @@
 
 """The order in which the words of a scan are read: line by line, and one column after the other. Sizes are in pixels."""
 
+import time
+
 import pytest
 
 from app.pdf.reading_order import layout_order
@@ -40,6 +42,10 @@ def test_lines_are_read_from_the_top_and_words_from_the_left():
 @pytest.mark.parametrize(("lower", "lines"), [(10, ["one two"]), (11, ["one", "two"])])
 def test_a_word_is_on_a_line_when_it_is_at_most_half_its_height_lower(lower, lines):
     assert read(line("one", 0, 0), line("two", 50, lower)) == lines
+
+
+def test_a_large_word_elsewhere_does_not_join_small_lines():
+    assert read(line("one", 0, 100), line("two", 50, 111), line("TITLE", 0, 140, 60)) == ["one", "two", "TITLE"]
 
 
 def test_a_large_word_shares_a_line_with_small_ones_on_either_side():
@@ -104,7 +110,16 @@ def test_a_page_is_cut_between_lines_only_where_the_space_is_wide_enough(space, 
     assert read(heading, *columns(LEFT, RIGHT))[1:] == (LEFT + RIGHT if apart else ACROSS)
 
 
-def test_columns_are_found_below_any_number_of_separate_lines():
-    """The search used to give up after 24 cuts, and then read straight across both columns."""
-    above = [line(f"Line {n} goes across the whole width of the page", 0, n * 40 - 2000) for n in range(40)]
-    assert read(*above, *columns(LEFT, RIGHT))[40:] == LEFT + RIGHT
+@pytest.mark.parametrize(("count", "lines"), [(40, LEFT + RIGHT), (299, LEFT + RIGHT), (300, ACROSS)])
+def test_columns_are_found_below_as_many_separate_lines_as_a_page_can_hold(count, lines):
+    """The search used to give up after 24 cuts, and then read straight across both columns. After 300 it still does."""
+    above = [line(f"Line {n} goes across the whole width of the page", 0, (n - count) * 40) for n in range(count)]
+    assert read(*above, *columns(LEFT, RIGHT))[count:] == lines
+
+
+def test_a_page_made_to_keep_the_server_busy_is_read_soon():
+    """This page took minutes. It has thousands of words in two columns that never line up."""
+    words = [w for n in range(4000) for w in line("word", 900 + n * 1.5 if n % 2 else 100, n * 40)]
+    started = time.process_time()
+    assert sum(len(row) for row in layout_order(words)) == 4000
+    assert time.process_time() - started < 20
