@@ -29,7 +29,7 @@ Some fields are public. Keep anything that identifies the person who complained 
    - **Accessibility warning** beside a file means that some people could not read it. Open it to see why. No file is refused for this. **Make Public** repeats the warning before you decide.
 7. Under **Messages & Resident Updates**, write to the person, or check **Internal note (hidden from resident & public)**, and select **Send Message**.
 8. To record a visit, open **Field Inspections & Reinspections**, pick the date and outcome, and select **Log**.
-9. To finish, write the **Final Resolution**, set **Status** to **Resolved** or **Dismissed / No Violation** and select **Save Case**.
+9. To finish, write the **Final Resolution**, set **Status** to **Resolved** or **Dismissed / No Violation** and select **Save Case**. A case is not closed without a resolution. A visit logged as **In Compliance** with **Resolve case** checked writes one for you if the case has none.
 
 ## What happens next
 

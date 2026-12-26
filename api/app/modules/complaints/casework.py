@@ -130,6 +130,16 @@ def _observed_changes(typed: str | None, prev: Row) -> Changes:
     return [("nov_observed_violation", observed)]
 
 
+def _check_explained(row: Row, prev: Row) -> None:
+    """A case is not closed, nor its explanation removed, without saying how it ended: the public log shows both."""
+    if row["status"] not in ("resolved", "dismissed") or (row["final_resolution"] or "").strip():
+        return
+    if row["status"] != prev["status"] or (prev["final_resolution"] or "").strip():
+        raise field_error(
+            f"Say in Final Resolution how the case ended before marking it {row['status']}", "final_resolution"
+        )
+
+
 def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> None:
     """Bill the fine, even while citations are off. In an app without them, the case still keeps the fine.
 
@@ -201,6 +211,7 @@ def edit_complaint(
         changes += _observed_changes(body.nov_observed_violation, prev)
         # The stage and the fine both set when the citation was issued, and SQL takes a column only once.
         row = queries.update_case(conn, complaint_id, list(dict(changes).items()))
+        _check_explained(row, prev)  # refusing here undoes the change just made
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
         if fine_changes and (fine or 0) != (prev["citation_amount_cents"] or 0):
             _bill_fine(conn, row, fine or 0, user["username"])

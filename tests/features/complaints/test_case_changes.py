@@ -163,14 +163,14 @@ def test_the_visit_queue_puts_the_earliest_date_first_and_leaves_out_closed_case
     late, soon, closed, _ = ids
     for number, offset in ((late, -2), (soon, 5), (closed, -9)):
         change(admin_client, f"{URL}/{number}", reinspection_date=day(offset))
-    change(admin_client, f"{URL}/{closed}", status="resolved")
+    change(admin_client, f"{URL}/{closed}", status="resolved", final_resolution="Cleared")
     queue = ok(admin_client.get(f"{URL}/reinspections/queue"))
     assert [(q["id"], q["is_overdue"]) for q in queue] == [(late, True), (soon, False)]
 
 
 def test_the_case_list_counts_every_case_whatever_the_filter(admin_client, anon_client):
     first, second = (file_complaint(anon_client, complainant_name=name) for name in ("Pat Payer", "Sam Neighbor"))
-    change(admin_client, f"{URL}/{first['id']}", status="resolved")
+    change(admin_client, f"{URL}/{first['id']}", status="resolved", final_resolution="Cleared")
     sql("UPDATE complaints SET status = 'notice_of_violation', nov_compliance_deadline = '2020-01-01' WHERE id = %s", second["id"])
     found = ok(admin_client.get(URL, params={"q": "pat payer"}))
     assert [i["id"] for i in found["items"]] == [first["id"]]
@@ -189,3 +189,28 @@ def test_settings_are_kept_within_bounds(admin_client):
     saved = ok(admin_client.put(f"{URL}/settings", json={"max_compliance_days": 9999, "ordinance_presets": [" Signs ", " "]}))
     assert (saved["max_compliance_days"], saved["ordinance_presets"]) == (3650, ["Signs"])
     assert len(ok(admin_client.put(f"{URL}/settings", json={"ordinance_presets": []}))["ordinance_presets"]) == 5
+
+
+@pytest.mark.parametrize("status", ["resolved", "dismissed"])
+@pytest.mark.parametrize("sent", [{}, {"final_resolution": "  "}])
+def test_a_case_is_not_closed_without_saying_how_it_ended(admin_client, case, status, sent):
+    refused = admin_client.patch(case, json={"status": status, **sent})
+    assert refused.status_code == 400
+    [problem] = refused.json()["detail"]
+    assert problem["loc"][-1] == "final_resolution"
+    assert problem["msg"] == f"Say in Final Resolution how the case ended before marking it {status}"
+    after = ok(admin_client.get(case))
+    assert (after["status"], after["resolved_at"]) == ("submitted", "")
+
+
+def test_the_resolution_of_a_closed_case_is_not_removed(admin_client, case):
+    change(admin_client, case, status="resolved", final_resolution="Mowed")
+    assert admin_client.patch(case, json={"final_resolution": ""}).status_code == 400
+    assert ok(admin_client.get(case))["final_resolution"] == "Mowed"
+
+
+def test_a_case_closed_with_no_resolution_can_still_be_edited(admin_client, case):
+    number = int(case.rsplit("/", 1)[1])
+    sql("UPDATE complaints SET status = 'resolved' WHERE id = %s", number)
+    assert change(admin_client, case, internal_notes="Filed away")["internal_notes"] == "Filed away"
+    assert admin_client.patch(case, json={"status": "dismissed"}).status_code == 400

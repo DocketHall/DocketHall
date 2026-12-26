@@ -38,7 +38,7 @@ def messages(complaint):
 
 @pytest.mark.parametrize("status", ["resolved", "dismissed"])
 def test_only_staff_write_on_a_closed_complaint(admin_client, applicant_client, complaint, status):
-    ok(admin_client.patch(f"/api/complaints/{complaint['id']}", json={"status": status}))
+    ok(admin_client.patch(f"/api/complaints/{complaint['id']}", json={"status": status, "final_resolution": "Closed"}))
     assert say(applicant_client, complaint).status_code == 409
     assert messages(complaint) == 0
     ok(say(admin_client, complaint, "Closed as agreed"), 201)

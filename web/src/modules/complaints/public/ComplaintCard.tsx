@@ -17,7 +17,7 @@
 
 import React from 'react';
 import { formatDate } from '../../../core/api.js';
-import { ComplaintStatusBadge } from '../constants.jsx';
+import { ComplaintStatusBadge, isClosedStatus } from '../constants.jsx';
 import type { Complaint } from '../types.js';
 
 export default function ComplaintCard({ c, isSel, onOpen }: { c: Complaint; isSel: boolean; onOpen: (complaint: Complaint) => void }) {
@@ -47,7 +47,7 @@ export default function ComplaintCard({ c, isSel, onOpen }: { c: Complaint; isSe
       <div className="divided small-text wrap-anywhere">
         {c.final_resolution
           ? `${c.final_resolution.slice(0, 90)}${c.final_resolution.length > 90 ? '…' : ''}`
-          : <span className="muted">Pending resolution</span>}
+          : <span className="muted">{isClosedStatus(c.status) ? 'No resolution recorded' : 'Pending resolution'}</span>}
       </div>
     </article>
   );
