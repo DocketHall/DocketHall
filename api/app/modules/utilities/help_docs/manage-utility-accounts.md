@@ -45,7 +45,7 @@ To transfer service to a new resident:
 
 1. Select **Transfer** on the active account.
 2. Enter **New Resident Name**, and **New Resident Email** if you have it. Leave **New Account # (optional)** blank to have one made.
-3. Enter **Final Meter Read**, **Final Read Date** and any **Transfer Notes**.
+3. Enter **Final Meter Read**, **Final Read Date** and any **Transfer Notes**. A reading below the last one is refused, unless you check that the meter was replaced or started again from zero.
 4. Select **Complete Account Transfer**.
 
 ## What happens next

@@ -361,7 +361,7 @@ def test_the_public_needs_the_second_detail_to_pay_a_license_bill(admin_client, 
             "reference_number": ref,
             "account_number": "LIC-1",
             "amount_due": "$50.00",
-            "due_date": "2026-12-31",
+            "due_date": "2099-12-31",
         },
     )
     assert created.status_code == 201, created.text

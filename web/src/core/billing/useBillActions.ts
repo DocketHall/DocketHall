@@ -60,7 +60,7 @@ export function useBillActions(loadBills: () => unknown) {
       }
       : {
         title: 'Waive this bill?',
-        message: `Waive ${bill.reference_number}? The ${owed} balance will no longer be owed.`,
+        message: `Waive ${bill.reference_number}? The ${owed} balance will no longer be owed.${bill.payer_email && !bill.notice_held ? ` ${bill.payer_email} will be emailed about it.` : ''}`,
         confirmLabel: 'Waive bill',
         danger: true,
       });

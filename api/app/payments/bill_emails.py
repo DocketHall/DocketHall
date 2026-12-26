@@ -16,9 +16,10 @@
 """Telling a customer that a bill has been issued to them."""
 
 from .. import mail
+from ..civic_time import city_today
 from ..dates import shown_date
 from ..money import format_cents
-from ..rows import Conn
+from ..rows import Conn, Row
 from ..registry import is_feature_enabled, is_public_card_enabled
 from ..site_settings.contact import city_hall
 from .bill_access import lookup_hint, pay_link
@@ -64,10 +65,12 @@ def email_new_bill(
         return False
     citation = bill_type == "citation"
     about = f" for {description}" if description else ""
+    # An imported bill, or a statement released late, can be overdue already.
+    overdue = " That date has passed, so it is past due now." if due_date and due_date < city_today(conn).isoformat() else ""
     paragraphs = [
         f"Hello {name or 'Resident'},",
         f"The city has issued {'citation' if citation else 'bill'} {reference_number}{about}. "
-        f"Amount due: {format_cents(amount_cents)}. Due date: {shown_date(due_date) or 'Upon receipt'}.",
+        f"Amount due: {format_cents(amount_cents)}. Due date: {shown_date(due_date) or 'Upon receipt'}.{overdue}",
         f"{lookup_hint(bill_type, reference_number)} Or contact City Hall to pay.",
     ]
     if citation:
@@ -79,3 +82,21 @@ def email_new_bill(
         link_path=pay_link(reference_number),
         conn=conn,
     ))
+
+
+def email_waived(conn: Conn, bill: Row) -> None:
+    """Tell the payer that they no longer owe a bill. Nothing is sent about one they were never told of."""
+    owed = (bill["amount_due_cents"] or 0) - (bill["amount_paid_cents"] or 0)
+    if not bill["payer_email"] or bill["notice_held"] or owed <= 0:
+        return
+    ref, about = bill["reference_number"], f" for {bill['description']}" if bill["description"] else ""
+    citation = bill["bill_type"] == "citation"
+    mail.send_direct_email(
+        [bill["payer_email"]],
+        f"[DocketHall] {_SUBJECTS[bill['bill_type']]} waived — {ref}",
+        f"Hello {bill['payer_name'] or 'Resident'},\n\n"
+        f"The city has waived {'citation' if citation else 'bill'} {ref}{about}. "
+        f"You no longer owe the {format_cents(owed)} that was left to pay.\n\n"
+        f"Questions? Contact {city_hall(conn)}.",
+        conn=conn,
+    )

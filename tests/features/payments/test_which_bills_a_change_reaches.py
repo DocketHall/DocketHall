@@ -17,7 +17,7 @@
 
 import pytest
 
-from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, uid, upload
+from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, uid, upload_confirmed
 
 BILLS = "/api/payments/bills"
 
@@ -128,7 +128,7 @@ def test_a_waived_bill_moved_by_an_import_moves_no_balance(admin_client):
     bill = make_bill(admin_client, bill_type="utility", account_number=old["account_number"])
     ok(admin_client.patch(f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
     text = f"reference_number,bill_type,account_number,amount_due\n{bill['reference_number']},utility,{new['account_number']},100.00\n"
-    assert ok(upload(admin_client, f"{BILLS}/import-csv", text))["updated"] == 1
+    assert ok(upload_confirmed(admin_client, f"{BILLS}/import-csv", text))["updated"] == 1
     assert (account(old["id"])["previous_balance"], account(new["id"])["previous_balance"]) == (0, 0)
 
 

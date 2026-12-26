@@ -59,6 +59,15 @@ _RECONCILIATION_BILL_COLS = (
 )
 
 
+# When a bill was paid: in full, or else its latest payment that staff did not void.
+_PAID_AT = (
+    "COALESCE(paid_at, CASE WHEN amount_paid_cents > 0 THEN (SELECT MAX(made.created_at) FROM ("
+    "SELECT t.kind, t.created_at, LEAD(t.kind) OVER (ORDER BY t.id) AS next_kind "
+    "FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) made "
+    "WHERE made.kind = 'payment' AND made.next_kind IS DISTINCT FROM 'void') END)"
+)
+
+
 def _fees_requested(user: dict, req_types: list[str]) -> tuple[list[FeeLines], list[str]]:
     """The modules' own fees to include, and the requested types that are bills."""
     chosen: list[FeeLines] = []
@@ -91,14 +100,14 @@ def _bill_rows(
         clauses.append(sql.SQL("payment_status = %s"))
         params.append(payment_status)
     if clean_from:
-        clauses.append(sql.SQL(f"COALESCE(paid_at, created_at) >= (%s::date)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
+        clauses.append(sql.SQL(f"COALESCE({_PAID_AT}, created_at) >= (%s::date)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
         params.append(clean_from)
     if clean_to:
-        clauses.append(sql.SQL(f"COALESCE(paid_at, created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
+        clauses.append(sql.SQL(f"COALESCE({_PAID_AT}, created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
         params.append(clean_to)
     where = sql.SQL(" AND ").join(clauses)
     cols = _RECONCILIATION_TOTAL_COLS if totals else _RECONCILIATION_BILL_COLS
-    col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
+    col_sql = sql.SQL(", ").join(sql.SQL(f"{_PAID_AT} AS paid_at") if c == "paid_at" else sql.Identifier(c) for c in cols)
     query = (
         sql.SQL("SELECT {cols}, COUNT(*) AS count FROM municipal_bills WHERE {where} GROUP BY {cols}")
         if totals

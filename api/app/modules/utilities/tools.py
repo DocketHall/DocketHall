@@ -28,6 +28,7 @@ from ...field_errors import error_text
 from ...module_parts import AssistantTool
 from ...money import format_cents, read_cents
 from ...payments.bill_queries import insert_numbered_bill
+from ...payments.bill_fields import check_due_date
 from ...payments.bills import BillIn, validate_optional_iso_date
 from ...tool_call import ToolCall, ToolResult
 from ...untrusted_text import wrap_untrusted
@@ -50,6 +51,7 @@ def _create_utility_bill(call: ToolCall) -> ToolResult:
     amt = f"{amt_val:.2f}"
     try:
         due = validate_optional_iso_date(str(args.get("due_date") or ""))
+        check_due_date(due, city_today(conn))
     except HTTPException as exc:
         return {"ok": False, "error": error_text(exc)}, None
     desc = str(args.get("description") or "Quarterly Utility Bill").strip()
@@ -71,7 +73,7 @@ def _create_utility_bill(call: ToolCall) -> ToolResult:
         # As for a bill entered by staff: the next statement must carry this charge forward.
         carry_charge_forward(conn, acct, Decimal(amt))
     return (
-        {"ok": True, "bill_id": bid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
+        {"ok": True, "bill_id": bid, "reference_number": ref, "payer_name": pname, "amount_due": format_cents(read_cents(amt))},
         {"tool": name, "summary": f"Created utility bill {ref} (${amt}) for {pname}", "route": "/app/utilities-manage"},
     )
 

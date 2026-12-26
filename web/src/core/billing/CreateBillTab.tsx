@@ -64,7 +64,7 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedB
             </div>
             <div className="field field-sm">
               <label htmlFor="bill-due">Due Date</label>
-              <input id="bill-due" type="date" min={fixedBillType === 'citation' ? todayIso() : undefined} value={form.due_date} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, due_date: value })); }} />
+              <input id="bill-due" type="date" min={todayIso()} value={form.due_date} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, due_date: value })); }} />
             </div>
             <div className="field field-main">
               <label htmlFor="bill-desc">{fixedBillType === 'citation' ? 'Description *' : 'Description'}</label>

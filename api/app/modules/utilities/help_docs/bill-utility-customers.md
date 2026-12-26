@@ -28,7 +28,7 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 4. Decide about `previous_balance`. Leave it blank to carry over what the account still owes. If you leave it blank, leave `payments` blank too, or recorded payments are taken off twice. If you type a balance, it replaces what DocketHall has. A balance lower than what the account owes, including 0.00, is refused.
 5. Leave `outside_city` blank to keep what each account says. Enter `yes` or `no` only to change it. A new account is inside the city unless you enter `yes`.
 6. Choose the file and select **Upload CSV & Generate Bills PDF**.
-7. Read the result and fix any rows that were not billed. Upload only the fixed rows. Uploading the whole file again bills everyone twice.
+7. Read the result and fix any rows that were not billed. Upload only the fixed rows. A row for service dates that the account was already billed for is left out, so uploading a file twice does not bill anyone twice.
 8. Select **Download Combined Statements PDF** and check several statements. One file holds at most 200 statements. A larger batch has a button for each 200, and you need them all.
 9. When the statements are right, select **Email Residents**, read the count and confirm. Nobody is emailed before that.
 10. To mail them, select **Send via Mail Service**, read the count and confirm.
@@ -51,6 +51,7 @@ A batch cannot be undone as a whole. An unpaid bill with no payments can be dele
 
 ## If something goes wrong
 
+- "Not billed again: bill … already covers this usage": the account has a bill for some of the same service dates and the same meter. If that bill is wrong, delete or waive it, then upload the row again. A new period may start on the day the last one ended. Rows without service dates are compared by billing date, due date and readings.
 - "Missing account_number or customer_name": fill in both on that row.
 - "The current reading is lower than the previous reading": check both readings, or enter `total_consumption`.
 - "This account owes …, but the previous balance given is …": leave `previous_balance` blank. To lower the debt, record the payment or use `adjustments`. If the file replaces a statement you made by mistake, delete that bill first.

@@ -56,8 +56,11 @@ def download_bills_csv_template(_: dict = Depends(require_billing_staff)):
 async def import_bills_csv(
     file: UploadFile = File(...),
     send_emails: bool = Form(False),
+    confirm: str = Form("", max_length=64),
     user: dict = Depends(require_billing_staff),
 ):
+    """Import a file. One that changes existing bills is refused with the list of changes and their `confirm`
+    code, and nothing is saved until the file is sent again with that code."""
     require_not_demo_mode("Importing bills CSV")
 
     raw = await file.read(MAX_BILLS_CSV_BYTES + 1)
@@ -67,7 +70,7 @@ async def import_bills_csv(
         raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
 
     def _import_and_audit() -> dict:
-        done = bill_imports.import_bills(raw, user, send_emails=send_emails)
+        done = bill_imports.import_bills(raw, user, send_emails=send_emails, confirm=confirm)
         counts = ", ".join(f"{key}={done[key]}" for key in ("created", "updated", "skipped", "emailed"))
         record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", counts)
         return done

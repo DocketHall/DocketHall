@@ -55,7 +55,7 @@ def test_a_citation_can_be_due_today_and_no_earlier(admin_client):
 
 def test_other_bills_need_none_of_this(admin_client):
     ok(admin_client.post(BILLS, json={
-        "bill_type": "utility", "amount_due": "$2,000,000", "due_date": "2020-01-01",
+        "bill_type": "utility", "amount_due": "$2,000,000",
         "line_items": [{"label": "Water", "amount": "1"}]}), 201)
 
 

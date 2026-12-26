@@ -25,6 +25,7 @@ from .. import mail
 from ..auth.sessions import current_user
 from ..civic_time import city_timezone
 from ..db import pool
+from ..money import format_cents, read_cents
 from ..rows import Conn
 from ..stripe_api import get_external_payment_url
 from .bill_emails import citations_site
@@ -65,6 +66,18 @@ def online_pay_base(conn: Conn) -> str:
     if not (stripe and stripe["enabled"] and stripe["api_key"]) and not get_external_payment_url(conn):
         return ""
     return mail.email_base_url()
+
+
+def _still_due(bill: dict) -> str:
+    """What is left to pay on a bill that is paid in part. Empty for any other."""
+    if bill.get("payment_status") != "partial":
+        return ""
+    return format_cents(max(0, (read_cents(bill.get("amount_due")) or 0) - (read_cents(bill.get("amount_paid")) or 0)))
+
+
+def _paid_rows(bill: dict) -> list[list[str]]:
+    rows = [["Amount Paid", str(bill["amount_paid"])]] if bill.get("amount_paid") else []
+    return [*rows, ["Still Due", _still_due(bill)]] if _still_due(bill) else rows
 
 
 def _no_dash(amount: object) -> str:
@@ -144,9 +157,13 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
     items = bill.get("line_items") or [{"label": bill.get("description") or "Municipal Charge", "amount": bill.get("amount_due")}]
     c_rows = [[str(it.get("label") or "Charge"), str(it.get("amount") or "")] for it in items]
     c_rows.append(["Total Due", str(bill.get("amount_due") or "$0.00")])
+    still_due = _still_due(bill)
+    if still_due:
+        c_rows += _paid_rows(bill)
     after_due = ""
     due_str = in_words(bill.get("due_date") or meta.get("due_date") or "")
-    if due_str and meta.get("after_due_date_amount"):  # without a due date, a bill is never late
+    # Without a due date, a bill is never late. Once the fee is on the bill or some is paid, the amount is another.
+    if due_str and meta.get("after_due_date_amount") and not still_due and not bill.get("late_fee_applied"):
         penalty = meta.get("late_fee_label") or f"{meta.get('late_penalty_pct') or 5}% late payment penalty"
         after_due = (
             f'<p class="small">Amount Due if paid after Due Date of {esc(due_str)} '
@@ -162,7 +179,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
             ("Customer", cust_name),
             ("Account #", bill.get("account_number") or ""),
             ("Due Date", in_words(bill.get("due_date") or "")),
-            ("Total Due", bill.get("amount_due") or "$0.00"),
+            ("Still Due" if still_due else "Total Due", still_due or bill.get("amount_due") or "$0.00"),
         ) if value
     ]
     return (
@@ -299,8 +316,7 @@ def render_bill_pdf(
     items = bill.get("line_items") or [{"label": bill.get("description") or "Municipal Charge", "amount": bill.get("amount_due")}]
     rows = [[str(it.get("label") or "Charge"), str(it.get("amount") or "")] for it in items]
     rows.append(["Total Billed", str(bill.get("amount_due") or "$0.00")])
-    if bill.get("amount_paid"):
-        rows.append(["Amount Paid", str(bill["amount_paid"])])
+    rows += _paid_rows(bill)
 
     description = str(bill.get("description") or "").strip()
     about = f"<h2>{'Violation' if citation else 'Description'}</h2><p>{esc_lines(description)}</p>" if description else ""

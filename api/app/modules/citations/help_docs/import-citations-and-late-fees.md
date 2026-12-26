@@ -29,7 +29,9 @@ To import:
 2. Delete the sample rows. The template includes a utility row.
 3. Put `citation` in `bill_type` on every row. A blank value is read as a utility bill.
 4. Choose your file. Check **Email notices** only if people should be emailed now.
-5. Select **Import CSV** and read any rows that were not imported.
+5. Select **Import CSV**.
+6. If the file changes citations you already have, nothing is imported yet. Read each change, old value first, then select **Import and Change These Bills** or **Do Not Import**.
+7. Read any rows that were not imported.
 
 To add late fees:
 
@@ -40,8 +42,9 @@ To add late fees:
 
 ## What happens next
 
-- A row with a new or blank `reference_number` creates a citation. A row matching an existing number updates it, so include all its details. The amount changes only if the citation is unpaid.
+- A row with a new or blank `reference_number` creates a citation. A row matching an existing number updates it, so include all its details: a blank cell clears what was there. The audit log keeps the old and new values. The amount changes only if the citation is unpaid.
 - Paid bills are left alone.
+- A due date in the past is accepted, for older citations. If one of those is emailed, the email says that it is past due.
 - With **Email notices** checked, at most 200 emails are sent per file.
 - While outgoing email is not set up, the screen says so, and the counts of emails are zero.
 - A late fee is added once to each unpaid or partly paid citation past its due date. Contested, dismissed and waived citations are skipped. There is no grace period here.

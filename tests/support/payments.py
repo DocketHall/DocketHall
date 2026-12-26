@@ -50,15 +50,16 @@ def sql(query, *params):
 def post_bill(client, body) -> dict:
     """Add a bill as staff do, and check that it was added.
 
-    A citation needs a description, and cannot be entered already overdue: a past due date is set afterwards.
+    A citation needs a description. No bill can be entered already overdue: a past due date is set afterwards.
     """
     from app.civic_time import city_today
 
     past = ""
     if body.get("bill_type") == "citation":
         body = {"description": "Parking", **body}
-        if body.get("due_date") and body["due_date"] < city_today().isoformat():
-            past = body.pop("due_date")
+    if body.get("due_date") and body["due_date"] < city_today().isoformat():
+        body = dict(body)
+        past = body.pop("due_date")
     made = ok(client.post("/api/payments/bills", json=body), 201)
     if past:
         sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", past, made["id"])
@@ -157,6 +158,13 @@ def days_ago(days) -> str:
 
 def upload(client, url, text, **form):
     return client.post(url, files={"file": ("rows.csv", text, "text/csv")}, data=form)
+
+
+def upload_confirmed(client, url, text, **form):
+    """Import bills and agree to the changes to existing ones, which the first try must ask about."""
+    asked = upload(client, url, text, **form)
+    assert asked.status_code == 409, asked.text
+    return upload(client, url, text, confirm=asked.json()["detail"]["confirm"], **form)
 
 
 def import_batch(admin, rows=1, **fields) -> dict:

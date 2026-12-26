@@ -38,6 +38,7 @@ from ...payments.bill_emails import waits_for_release
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
+from .billed_periods import BilledUsage, Usage, usage_of_row
 from .common import INSIDE, OUTSIDE, _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .queries import is_outside_city
 from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, rates_note
@@ -176,10 +177,11 @@ class _ImportRow(NamedTuple):
     meter_cons: float
     total_cons: float
     calc: dict
+    usage: Usage
     moved: bool  # to the other side of the city limits, or added outside them
 
 
-def _check_utility_row(conn: Conn, row: dict, settings: dict) -> _ImportRow:
+def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsage) -> _ImportRow:
     """Validate one row and calculate its charges."""
     account_number = row.get("account_number", "").strip().upper()
     customer_name = row.get("customer_name", "")
@@ -202,6 +204,8 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict) -> _ImportRow:
         if cur_read < prev_read and not total_cons_raw:
             raise _RowProblem(f"{BACKWARDS_READING} For a replaced or rolled-over meter, enter the usage in total_consumption.")
         total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
+        usage = usage_of_row(row, (prev_read, cur_read), total_cons)
+        billed.refuse_second_bill(account_number, usage)
         prev_bal = _imported_previous_balance(conn, row, account_number)
         pmt = _num_field(row, "payments", 0.0)
         adj = _num_field(row, "adjustments", 0.0)
@@ -225,7 +229,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict) -> _ImportRow:
         raise _RowProblem("Calculated total due cannot be negative")
     return _ImportRow(
         account_number, customer_name, customer_email, due_date, prev_read, cur_read, meter_cons, total_cons, calc,
-        moved=outside_city != stored,
+        usage, moved=outside_city != stored,
     )
 
 
@@ -289,6 +293,7 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
         "meter_readings": _imported_meter_rows(row, checked),
         "total_consumption_display": total_cons_display,
         "after_due_date_amount": calc["after_due_date_amount"],
+        **({"undated_usage": checked.usage.undated} if checked.usage.undated else {}),
         **rates_note(calc),
     }
 
@@ -388,7 +393,10 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
         settings = row_to_settings(sr)
         with conn.transaction():
+            # One upload at a time: an account that this file adds is not there yet to be locked.
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':utility_import'))")
             lock_utility_accounts(conn, account_numbers)
+            billed = BilledUsage(conn, account_numbers)
             for row_num, raw_row in enumerate(reader, start=2):
                 if row_num - 1 > MAX_UTILITY_CSV_ROWS:
                     raise HTTPException(
@@ -397,14 +405,16 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                     )
                 row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
                 try:
-                    checked = _check_utility_row(conn, row, settings)
+                    checked = _check_utility_row(conn, row, settings, billed)
                 except _RowProblem as problem:
                     account_number = row.get("account_number", "").strip().upper()
                     errors.append({"row": row_num, "account_number": account_number, "error": str(problem)})
                     continue
                 except ZeroRate as exc:
                     raise HTTPException(status_code=400, detail=f"Nothing was billed. {exc} Then upload the file again.") from None
-                created_bills.append(_save_imported_bill(conn, row, checked, settings, batch_id, username))
+                bill = _save_imported_bill(conn, row, checked, settings, batch_id, username)
+                created_bills.append(bill)
+                billed.add(checked.account_number, bill["reference_number"], checked.usage)
                 if _save_imported_account(conn, row, checked, settings):
                     new_accounts.append(checked.account_number)
                 if checked.moved:

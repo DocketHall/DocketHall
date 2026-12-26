@@ -249,6 +249,12 @@ def check_citation_amount(cents: int) -> None:
         raise field_error(_TOO_MUCH, "amount_due")
 
 
+def check_due_date(due_date: str, today: date) -> None:
+    """Refuse a new bill that would be overdue from the start. No due date is fine."""
+    if due_date and date.fromisoformat(due_date) < today:
+        raise field_error("The due date cannot be in the past", "due_date")
+
+
 def check_new_citation(values: dict, line_items: list[BillLineItemIn], today: date) -> None:
     """What a citation entered by hand must say. ``values`` are those about to be saved."""
     check_citation_amount(values["amount_due_cents"])
@@ -256,8 +262,7 @@ def check_new_citation(values: dict, line_items: list[BillLineItemIn], today: da
         raise field_error("Describe the violation", "description")
     if not values["payer_name"] and not values["service_address"]:
         raise field_error("Enter the payer's name or the property address", "payer_name", "service_address")
-    if values["due_date"] and date.fromisoformat(values["due_date"]) < today:
-        raise field_error("The due date cannot be in the past", "due_date")
+    check_due_date(values["due_date"], today)
     amounts = [parse_fee_cents(item.amount) for item in line_items if item.amount]
     if amounts and sum(amounts) != values["amount_due_cents"]:
         raise field_error(

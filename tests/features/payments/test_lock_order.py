@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from app import stripe_api
-from tests.support.payments import deliver, event, make_bill, ok, sql, uid
+from tests.support.payments import deliver, event, make_bill, ok, sql, uid, upload_confirmed
 from tests.support.waiting import blocked_sessions, wait_until
 
 BILLS = "/api/payments/bills"
@@ -42,8 +42,8 @@ def import_file(admin, url, text):
 
 def bill_import(admin, bill, account):
     ref = bill["reference_number"]
-    return import_file(admin, f"{BILLS}/import-csv",
-                       f"reference_number,bill_type,account_number,amount_due\n{ref},utility,{account},90.00\n")
+    return upload_confirmed(admin, f"{BILLS}/import-csv",
+                            f"reference_number,bill_type,account_number,amount_due\n{ref},utility,{account},90.00\n")
 
 
 ACTIONS = {

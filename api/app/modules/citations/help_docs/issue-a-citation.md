@@ -32,7 +32,7 @@ Later, in the ledger, select **Record Payment** to take money. The menu at the e
 
 - **Mark Paid**: records the remaining balance as paid by cash or check.
 - **Refund**: records money you gave back. Choose **Also cancel this bill (nothing more is owed)** for a full refund that should not be owed again.
-- **Waive**: cancels an unpaid balance.
+- **Waive**: cancels an unpaid balance. The payer is emailed, if the citation has an email address.
 - **Reopen**: makes a paid, waived or refunded bill owed again. A reason is required.
 - **New Bill for This Payer**: starts a new citation with the same name, email, address and GL code.
 - **Delete**: only for an unpaid bill with no payments.

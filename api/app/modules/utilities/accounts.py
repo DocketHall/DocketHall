@@ -28,6 +28,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...email_addresses import checked_email
 from ...db import pool
+from ...field_errors import field_error
 from ...registry import is_public_card_enabled
 from .common import INSIDE, OUTSIDE, _ACCOUNT_COLS, _BAD_EMAIL, require_utilities_staff, row_to_account
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
@@ -93,6 +94,7 @@ class AccountTransferIn(BaseModel):
     new_account_number: str = Field("", max_length=64)
     final_read_value: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
     final_read_date: str = Field("", max_length=32)
+    meter_replaced: bool = False  # or rolled over, so that its count started again
     paperless_only: bool = False
     notes: str = Field("", max_length=2000)
 
@@ -243,6 +245,12 @@ def transfer_utility_account(
             raise HTTPException(status_code=400, detail="Source account is already closed")
 
         final_read = body.final_read_value if body.final_read_value is not None else old_acct["last_read_value"]
+        if final_read < old_acct["last_read_value"] and not body.meter_replaced:
+            raise field_error(
+                f"The final reading is lower than the last one on this account, {old_acct['last_read_value']:,.10g}. "
+                "Check it. If the meter was replaced or started again from zero, say so.",
+                "final_read_value",
+            )
         final_date = body.final_read_date.strip() or old_acct["last_read_date"]
         conn.execute(
             "UPDATE utility_accounts SET status = 'closed', closed_at = now(), "
