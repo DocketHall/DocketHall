@@ -28,7 +28,7 @@ RESOURCE = {"name": "Elm Reading Room", "category": "Civic", "description": "Boo
             "email": "books@example.com", "website_url": "https://example.com/", "hours": "9-5", "is_featured": True,
             "sort_order": 3, "is_public": True}
 SEAT = {"board_name": "Planning", "seat_name": "Seat 1", "member_name": "Sam", "email": "sam@example.com", "term_start": "2026-01-01",
-        "term_end": "2028-01-01", "is_vacant": False, "is_public": True, "sort_order": 3, "notes": "Chair"}
+        "term_end": "2030-01-01", "is_vacant": False, "is_public": True, "sort_order": 3, "notes": "Chair"}
 KINDS = {"contacts": CONTACT, "faqs": FAQ, "resources": RESOURCE, "boards": SEAT}
 
 
