@@ -24,7 +24,7 @@ from ...db import pool
 from ...money import require_fee
 from ...rows import Row
 from . import program_queries as queries
-from .program_mail import Promotion, email_promotions
+from .program_mail import Promotion, email_cancellations, email_promotions
 from .program_models import ProgramIn, ProgramPatch
 from .program_places import promote_waitlist, sweep_expired_holds
 
@@ -124,11 +124,10 @@ def update_program(program_id: int, body: ProgramPatch) -> dict:
     changes = _read_changes(body)
     promoted: list[Promotion] = []
     with pool.connection() as conn, conn.transaction():
-        if body.fee_amount is not None:
-            stored = queries.lock_program(conn, program_id)
-            # A fee saved before it was checked must not stop other changes.
-            if stored and changes["fee_amount"] != stored["fee_amount"]:
-                require_fee(body.fee_amount, "fee_amount")
+        stored = queries.lock_program(conn, program_id)
+        # A fee saved before it was checked must not stop other changes.
+        if stored and body.fee_amount is not None and changes["fee_amount"] != stored["fee_amount"]:
+            require_fee(body.fee_amount, "fee_amount")
         program = queries.update_program(conn, program_id, changes)
         if not program:
             raise HTTPException(status_code=404, detail="Program not found")
@@ -136,6 +135,8 @@ def update_program(program_id: int, body: ProgramPatch) -> dict:
             promoted = promote_waitlist(conn, program)
         result = _program_dict(queries.program_with_counts(conn, program_id))
         email_promotions(conn, promoted, program)
+        if stored and body.status == "cancelled" and stored["status"] != "cancelled":
+            email_cancellations(conn, queries.active_registrants(conn, program_id), program)
     if promoted:
         result["promoted_registration_numbers"] = [p.number for p in promoted]
     return result

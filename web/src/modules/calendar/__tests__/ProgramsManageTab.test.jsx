@@ -88,6 +88,21 @@ describe('rosters and registration', () => {
     await waitFor(() => expect(patches()).toEqual([{ capacity: 0 }]));
   });
 
+  it('says who is told before a program with registrations is cancelled', async () => {
+    fireEvent.click(await findRowAction('Edit program Program 1'));
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'cancelled' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('1 registration is on its roster.');
+    expect(dialog).toHaveTextContent('tell them yourself');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Go Back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(patches()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Program' }));
+    await waitFor(() => expect(patches()).toEqual([{ status: 'cancelled' }]));
+  });
+
   it('names the people confirmed from the waitlist when capacity goes up', async () => {
     patchResult = { promoted_registration_numbers: ['REG-8', 'REG-9'] };
     fireEvent.click(await findRowAction('Edit program Program 1'));

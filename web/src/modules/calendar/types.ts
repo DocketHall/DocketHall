@@ -160,6 +160,7 @@ type PaymentStatus = 'unpaid' | 'paid' | 'waived';
 
 /** A registration as the public is told of it: just made, confirmed or looked up. */
 export interface PublicRegistration {
+  program_cancelled?: boolean;
   id: number;
   registration_number: string;
   program_id: number;

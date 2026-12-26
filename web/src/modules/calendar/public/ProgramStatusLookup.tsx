@@ -52,6 +52,7 @@ export default function ProgramStatusLookup({
           <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
           <StatusBadge status={lookupRes.status} />{' '}
           <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
+          {lookupRes.program_cancelled && <div>The city cancelled this program. If you paid a fee, contact City Hall about a refund.</div>}
           {lookupRes.hold_expires_at && <div className="help-text">{holdText(lookupRes)}</div>}
           {showPay && (
             <div className="gap-above-sm">

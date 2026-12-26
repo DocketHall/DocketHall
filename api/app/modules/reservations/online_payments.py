@@ -50,11 +50,15 @@ def _mark_reservation_paid(conn: Conn, item_id: int, _session_id: str, paid_amou
     return item_id if row else None
 
 
+_PROGRAM_CANCELLED = "SELECT 1 FROM recreation_programs p WHERE p.id = r.program_id AND p.status = 'cancelled'"
+
+
 def _mark_program_registration_paid(conn: Conn, item_id: int, _session_id: str, paid_amount_cents: int | None) -> int | None:
     """Credit a program registration fee, which must be paid in full."""
     prev = conn.execute(
-        "SELECT fee_amount FROM program_registrations "
+        "SELECT fee_amount FROM program_registrations r "
         "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
+        f"AND NOT EXISTS ({_PROGRAM_CANCELLED}) "
         "FOR UPDATE",
         (item_id,),
     ).fetchone()
@@ -104,7 +108,7 @@ def _program_registration_charge(conn: Conn, item_id: int, reference_number: str
         raise HTTPException(status_code=404, detail="Recreation programs are turned off")
     row = conn.execute(
         "SELECT r.id, r.registration_number AS reference_number, p.title, p.start_date, r.fee_amount, r.payment_status, "
-        "r.contact_email AS payer_email, r.status "
+        "r.contact_email AS payer_email, r.status, p.status AS program_status "
         "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
         "WHERE r.id = %s",
         (item_id,),
@@ -114,6 +118,8 @@ def _program_registration_charge(conn: Conn, item_id: int, reference_number: str
         disabled="Public payment for program registrations is disabled",
         missing="Program registration not found",
     )
+    if row["program_status"] == "cancelled":
+        raise HTTPException(status_code=400, detail="This program was cancelled, so no payment is needed")
     if row["payment_status"] == "paid":
         raise HTTPException(status_code=400, detail="This program registration fee is already paid")
     if row["payment_status"] == "waived":
@@ -178,11 +184,13 @@ def _describe_reservation(conn: Conn, item_id: int) -> PayableItem | None:
 
 def _describe_program_registration(conn: Conn, item_id: int) -> PayableItem | None:
     row = conn.execute(
-        "SELECT registration_number, payment_status, contact_email FROM program_registrations WHERE id = %s", (item_id,)
+        "SELECT r.registration_number, r.payment_status, r.contact_email, p.status AS program_status "
+        "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id WHERE r.id = %s", (item_id,)
     ).fetchone()
     if not row:
         return None
-    return PayableItem(row["registration_number"], row["payment_status"], email=row["contact_email"] or "")
+    problem = "the program was cancelled" if row["program_status"] == "cancelled" else ""
+    return PayableItem(row["registration_number"], row["payment_status"], problem, email=row["contact_email"] or "")
 
 
 CALENDAR_PAYMENTS = (

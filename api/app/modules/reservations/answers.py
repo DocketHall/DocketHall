@@ -115,6 +115,7 @@ class RegistrationLookupOut(PublicAnswer):
     registration_number: str
     program_id: int
     status: str
+    program_cancelled: bool
     fee_amount: str
     payment_status: str
     created_at: str | None

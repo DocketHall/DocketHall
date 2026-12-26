@@ -43,7 +43,7 @@ Have the dates, capacity and fee.
 
 ## How to undo it
 
-Set the program's **Status** to **Closed** to stop registrations or **Cancelled** if it will not run. Tell the participants yourself. **Delete**, in the ⋯ menu, removes the program and its registrations, and is refused if anyone has paid.
+Set the program's **Status** to **Closed** to stop registrations or **Cancelled** if it will not run. Saving **Cancelled** asks first, then emails everyone on the roster who gave an address. Tell the others yourself. Nobody can pay for a cancelled program, and looking up a registration says it was cancelled. Fees already paid are not refunded, so refund them yourself. **Delete**, in the ⋯ menu, removes the program and its registrations, and is refused if anyone has paid.
 
 ## If something goes wrong
 
