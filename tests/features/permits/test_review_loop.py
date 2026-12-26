@@ -109,6 +109,18 @@ def test_an_answered_request_leaves_the_permit(admin_client, applicant_client, m
     assert closed == ([] if move == "new_notes" else ["Please add plans."])
 
 
+def test_notes_stay_until_a_request_for_changes_is_answered(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    _ok(admin_client.patch(url, json={"review_notes": "Looks complete."}))
+    assert _ok(admin_client.patch(url, json={"project_name": "Deck"}))["review_notes"] == "Looks complete."
+    _ok(admin_client.patch(url, json={"status": "needs_info", "review_notes": "Add plans."}))
+    assert _ok(admin_client.patch(url, json={"project_name": "Porch"}))["review_notes"] == "Add plans."
+    _ok(admin_client.patch(url, json={"review_notes": ""}))
+    after = _ok(admin_client.patch(url, json={"status": "under_review"}))
+    assert [e for e in after["activity_log"] if e["action"] == "Change Request Closed"] == []
+
+
 def test_a_denial_keeps_what_was_asked_for(admin_client, applicant_client):
     permit = _apply(applicant_client, admin_client)
     url = f"/api/permits/{permit['id']}"

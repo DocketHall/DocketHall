@@ -165,7 +165,6 @@ def _requests_for_payment(sent):
 def test_a_calculated_fee_asks_the_applicant_to_pay_it(admin_client, applicant_client, monkeypatch):
     sql("UPDATE users SET email = 'alex@example.com', email_verified = TRUE WHERE role = 'applicant'")
     permit = make_permit(admin_client, applicant_client, fee="")
-    sql("UPDATE permit_portal_settings SET payment_instructions = 'Pay at City Hall.' WHERE id = 1")
     sent = catch_mail(monkeypatch)
     url = f"/api/permits/{permit['id']}/fees/calculate"
     body = {"square_feet": 100, "rate_per_sqft": 2, "plan_review_pct": 0}
@@ -186,6 +185,9 @@ def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, appli
         "property_address": "4 Elm St", "accepted_terms": True}), 201)
     url = f"/api/permits/{permit['id']}"
     assert ok(admin_client.get(url))["unassessed_listed_fee"] == told
+    sql("UPDATE permits SET status = 'draft' WHERE id = %s", permit["id"])
+    assert ok(admin_client.get(url))["unassessed_listed_fee"] == ""
+    sql("UPDATE permits SET status = 'submitted' WHERE id = %s", permit["id"])
     assert ok(applicant_client.get(url))["unassessed_listed_fee"] == ""
     for change in ({"status": "denied", "review_notes": "No."}, {"status": "under_review", "payment_status": "waived"}):
         ok(admin_client.patch(url, json=change))
@@ -200,3 +202,12 @@ def test_a_charged_permit_has_no_unassessed_fee(admin_client, applicant_client):
     ok(admin_client.post(f"{url}/fees", json={"description": "Fee", "amount_dollars": 5}), 201)
     sql("UPDATE permits SET fee_amount = '' WHERE id = %s", permit["id"])
     assert ok(admin_client.get(url))["unassessed_listed_fee"] == ""
+
+
+def test_a_fee_paid_as_it_is_entered_asks_for_nothing(admin_client, applicant_client, monkeypatch):
+    sql("UPDATE users SET email = 'alex@example.com', email_verified = TRUE WHERE role = 'applicant'")
+    permit = make_permit(admin_client, applicant_client, fee="")
+    sent = catch_mail(monkeypatch)
+    paid = {"description": "Fee", "amount_dollars": 5, "status": "paid", "amount_paid_dollars": 5}
+    ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json=paid), 201)
+    assert _requests_for_payment(sent) == []

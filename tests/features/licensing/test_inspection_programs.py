@@ -173,13 +173,14 @@ def test_a_late_reinspection_is_overdue(admin_client, status, next_day, due):
 @pytest.mark.parametrize(("status", "next_day", "says"), [
     ("active", "2030-01-14", "ThenextinspectionwasdueJanuary14,2030andisoverdue."),
     ("suspended", "2030-02-01", "programforthispropertyissuspended."),
+    ("inactive", "2030-02-01", "programforthispropertyisinactive."),
     ("active", "2030-01-15", "")])
 def test_the_certificate_and_its_check_page_say_what_no_longer_holds(
     admin_client, anon_client, monkeypatch, status, next_day, says
 ):
     made = program(admin_client, last_result="passed", status=status, next_inspection_date=next_day)
     text = pdf_text(admin_client.get(f"{URL}/{made['id']}/certificate").content)
-    assert (says in text) if says else ("overdue" not in text and "suspended." not in text)
+    assert (says in text) if says else ("overdue" not in text and "programforthisproperty" not in text)
     code = sql("SELECT verify_code FROM recurring_compliance_programs WHERE id = %s", made["id"])[0]
     page = anon_client.get("/api/permits/public/verify", params={"code": code}).text
     assert "Last inspection: Passed (date not recorded)." in page
