@@ -75,7 +75,7 @@ export default function HelpDocsArticle({ doc, guides, canManage, headingRef, on
       {sections.length > 3 && (
         <nav className="surface box-pad gap-below help-no-print" aria-label="In this guide">
           <strong>In this guide</strong>
-          <ul>
+          <ul className="help-list">
             {sections.map((section) => (
               <li key={section.id}>
                 <a
