@@ -2,8 +2,8 @@
 
 Written by `scripts/matterhorn.py`. Do not edit it by hand.
 
-**Commit:** `1bb0ef51`  
-**Put together:** `2026-12-26T02:51:23Z`  
+**Commit:** `8cbdf8882`  
+**Put together:** `2026-12-26T10:09:53Z`  
 **Conditions:** 137. Did not pass: 0, Not tested: 0, Passed: 76, Does not apply: 59, No test: 2.  
 **Each condition for each kind of PDF:** 2740 results. Did not pass: 0, Not tested: 0, Passed: 1211, Does not apply: 1489, No test: 40.  
 **AI judge:** Claude Opus 5.6 answered the conditions marked "AI judge". No person judged anything here, and no person has checked its answers.
@@ -41,12 +41,12 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 01-001 Artifact is tagged as real content. | H | Passed | AI judge | 16 of 16 |  |
-| 01-002 Real content is marked as artifact. | H | Passed | script (untagged words); AI judge | 17 of 17 |  |
+| 01-001 Artifact is tagged as real content. | H | Passed | AI judge | 18 of 18 |  |
+| 01-002 Real content is marked as artifact. | H | Passed | script (untagged words); AI judge | 19 of 19 |  |
 | 01-003 Content marked as Artifact is present inside tagged content. | M | Passed | veraPDF 7.1-1 | 1 by veraPDF |  |
 | 01-004 Tagged content is present inside content marked as Artifact. | M | Passed | veraPDF 7.1-2 | 2 by veraPDF |  |
 | 01-005 Content is neither marked as Artifact nor tagged as real content. | M | Passed | veraPDF 7.1-3 | 2 by veraPDF |  |
-| 01-006 The structure type and attributes of a structure element are not semantically appropriate for the structure element. All of the following structure types must be taken into account: &lt;Document>, &lt;Part>, &lt;Art>, &lt;Sect>, &lt;Div>, &lt;BlockQuote>, &lt;Caption>, &lt;TOC>, &lt;TOCI>, &lt;Index>, &lt;NonStruct>, &lt;Private>, &lt;P>, &lt;H>, &lt;H1>, &lt;H2>, &lt;H3>, &lt;H4>, &lt;H5>, &lt;H6>, &lt;L>, &lt;LI>, &lt;Lbl>, &lt;LBody>, &lt;Table>, &lt;TR>, &lt;TH>, &lt;TD>, &lt;THead>, &lt;TBody>, &lt;TFoot>, &lt;Span>, &lt;Quote>, &lt;Note>, &lt;Reference>, &lt;BibEntry>, &lt;Code>, &lt;Link>, &lt;Annot>, &lt;Ruby>, &lt;Warichu>, &lt;RB>, &lt;RT>, &lt;RP>, &lt;WT>, &lt;WP>, &lt;Figure>, &lt;Formula>, &lt;Form>. | H | Passed | script (bare words, empty elements); AI judge | 19 of 19 |  |
+| 01-006 The structure type and attributes of a structure element are not semantically appropriate for the structure element. All of the following structure types must be taken into account: &lt;Document>, &lt;Part>, &lt;Art>, &lt;Sect>, &lt;Div>, &lt;BlockQuote>, &lt;Caption>, &lt;TOC>, &lt;TOCI>, &lt;Index>, &lt;NonStruct>, &lt;Private>, &lt;P>, &lt;H>, &lt;H1>, &lt;H2>, &lt;H3>, &lt;H4>, &lt;H5>, &lt;H6>, &lt;L>, &lt;LI>, &lt;Lbl>, &lt;LBody>, &lt;Table>, &lt;TR>, &lt;TH>, &lt;TD>, &lt;THead>, &lt;TBody>, &lt;TFoot>, &lt;Span>, &lt;Quote>, &lt;Note>, &lt;Reference>, &lt;BibEntry>, &lt;Code>, &lt;Link>, &lt;Annot>, &lt;Ruby>, &lt;Warichu>, &lt;RB>, &lt;RT>, &lt;RP>, &lt;WT>, &lt;WP>, &lt;Figure>, &lt;Formula>, &lt;Form>. | H | Passed | script (bare words, empty elements); AI judge | 21 of 21 |  |
 | 01-007 Suspects entry has a value of true. | M | Passed | veraPDF 7.1-4 | 1 by veraPDF |  |
 
 ### 02 Role Mapping
@@ -70,7 +70,7 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 04-001 Information is conveyed by contrast, color, format or layout, or some combination thereof but the content is not tagged to reflect all meaning conveyed by the use of contrast, color, format or layout, or some combination thereof. | H | Passed | AI judge | 16 of 16 |  |
+| 04-001 Information is conveyed by contrast, color, format or layout, or some combination thereof but the content is not tagged to reflect all meaning conveyed by the use of contrast, color, format or layout, or some combination thereof. | H | Passed | AI judge | 18 of 18 |  |
 
 ### 05 Sound
 
@@ -87,7 +87,7 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 | 06-001 Document does not contain an XMP metadata stream | M | Passed | veraPDF 7.1-8 | 1 by veraPDF |  |
 | 06-002 The XMP metadata stream in the Catalog dictionary does not include the PDF/UA identifier. | M | Passed | veraPDF 5-1, 5-2, 5-3 | 3 by veraPDF |  |
 | 06-003 XMP metadata stream does not contain dc:title | M | Passed | veraPDF 7.1-9 | 1 by veraPDF |  |
-| 06-004 dc:title does not clearly identify the document | H | Passed | script (title); AI judge | 17 of 17 |  |
+| 06-004 dc:title does not clearly identify the document | H | Passed | script (title); AI judge | 19 of 19 |  |
 
 ### 07 Dictionary
 
@@ -107,9 +107,9 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 09-001 Tags are not in logical reading order. | H | Passed | script (order); AI judge | 17 of 17 |  |
-| 09-002 Structure elements are nested in a semantically inappropriate manner. (e.g., a table inside a heading). | H | Passed | AI judge | 16 of 16 |  |
-| 09-003 The structure type (after applying any role- mapping as necessary) of a structure element is not semantically appropriate. | H | Passed | As 01-006 | 19 of 19 |  |
+| 09-001 Tags are not in logical reading order. | H | Passed | script (order); AI judge | 19 of 19 |  |
+| 09-002 Structure elements are nested in a semantically inappropriate manner. (e.g., a table inside a heading). | H | Passed | AI judge | 18 of 18 |  |
+| 09-003 The structure type (after applying any role- mapping as necessary) of a structure element is not semantically appropriate. | H | Passed | As 01-006 | 21 of 21 |  |
 | 09-004 A table-related structure element is used in a way that does not conform to the syntax defined in ISO 32000-1, Table 337. | M | Passed | veraPDF 7.2-3, 7.2-4, 7.2-5, 7.2-6, 7.2-7, 7.2-8, 7.2-9, 7.2-10, 7.2-11, 7.2-12, 7.2-13, 7.2-14, 7.2-16, 7.2-36, 7.2-37, 7.2-38, 7.2-39, 7.2-42, 7.2-43 | 22 by veraPDF | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
 | 09-005 A list-related structure element is used in a way that does not conform to Table 336 in ISO 32000-1. | M | Passed | veraPDF 7.2-17, 7.2-18, 7.2-19, 7.2-20, 7.2-40 | 7 by veraPDF | Does not apply for all but these. Passed: Agenda packets, Agenda summaries, Attachments that DocketHall turns into PDFs, The full city code, Single sections of the city code, Permit summaries. |
 | 09-006 A TOC-related structure element is used in a way that does not conform to Table 333 in ISO 32000-1. | M | Passed | veraPDF 7.2-26, 7.2-27, 7.2-28 | 4 by veraPDF | Does not apply for all but these. Passed: Agenda packets, The full city code. |
@@ -132,7 +132,7 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 | 11-004 Natural language in the Contents entry for annotations cannot be determined. | M | Passed | veraPDF 7.2-24 | 1 by veraPDF | Does not apply for all but these. Passed: Agenda packets, The full city code. |
 | 11-005 Natural language in the TU entry for form fields cannot be determined. | M | Does not apply | veraPDF 7.2-25 | 1 by veraPDF |  |
 | 11-006 Natural language for document metadata cannot be determined. | M | Passed | veraPDF 7.2-33 | 1 by veraPDF |  |
-| 11-007 Natural language is not appropriate. | H | Passed | script (language); AI judge | 9 of 9 |  |
+| 11-007 Natural language is not appropriate. | H | Passed | script (language); AI judge | 10 of 10 |  |
 
 ### 12 Stretchable Characters
 
@@ -144,20 +144,20 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 13-001 Graphics objects other than text objects and artifacts are not tagged with a &lt;Figure> tag. | H | Passed | script (pictures); AI judge | 10 of 10 |  |
+| 13-001 Graphics objects other than text objects and artifacts are not tagged with a &lt;Figure> tag. | H | Passed | script (pictures); AI judge | 11 of 11 |  |
 | 13-002 A link with a meaningful background does not include alternative text describing both the link and the graphic’s purpose. | H | Does not apply | script (absent: picture links) | 1 of 1 |  |
-| 13-003 A caption is not tagged with a &lt;Caption> tag. | H | Passed | AI judge | 8 of 8 |  |
+| 13-003 A caption is not tagged with a &lt;Caption> tag. | H | Passed | AI judge | 9 of 9 |  |
 | 13-004 &lt;Figure> tag alternative or replacement text missing. | M | Passed | veraPDF 7.3-1 | 2 by veraPDF | Does not apply for all but these. Passed: Agenda packets, Meeting minutes, Attachments that DocketHall turns into PDFs, Single sections of the city code, Permit summaries, Certificates of compliance. |
 | 13-005 ActualText used for a &lt;Figure> for which alternative text is more appropriate. | H | Does not apply | script (absent: replacement text) | 1 of 1 |  |
-| 13-006 Graphics objects that possess semantic value only within a group of graphics objects is tagged on its own. | H | Passed | script (has pictures); AI judge | 9 of 9 | Does not apply for all but these. Passed: Agenda packets, Meeting minutes, Attachments that DocketHall turns into PDFs, Single sections of the city code, Permit summaries, Certificates of compliance. |
-| 13-007 A more accessible representation is not used. | H | Passed | script (has pictures); AI judge | 9 of 9 | Does not apply for all but these. Passed: Agenda packets, Meeting minutes, Attachments that DocketHall turns into PDFs, Single sections of the city code, Permit summaries, Certificates of compliance. |
-| 13-008 ActualText not present when a &lt;Figure> is intended to be consumed primarily as text. | H | Passed | script (has pictures); AI judge | 9 of 9 | Does not apply for all but these. Passed: Agenda packets, Meeting minutes, Attachments that DocketHall turns into PDFs, Single sections of the city code, Permit summaries, Certificates of compliance. |
+| 13-006 Graphics objects that possess semantic value only within a group of graphics objects is tagged on its own. | H | Passed | script (has pictures); AI judge | 10 of 10 | Does not apply for all but these. Passed: Agenda packets, Meeting minutes, Attachments that DocketHall turns into PDFs, Single sections of the city code, Permit summaries, Certificates of compliance. |
+| 13-007 A more accessible representation is not used. | H | Passed | script (has pictures); AI judge | 10 of 10 | Does not apply for all but these. Passed: Agenda packets, Meeting minutes, Attachments that DocketHall turns into PDFs, Single sections of the city code, Permit summaries, Certificates of compliance. |
+| 13-008 ActualText not present when a &lt;Figure> is intended to be consumed primarily as text. | H | Passed | script (has pictures); AI judge | 10 of 10 | Does not apply for all but these. Passed: Agenda packets, Meeting minutes, Attachments that DocketHall turns into PDFs, Single sections of the city code, Permit summaries, Certificates of compliance. |
 
 ### 14 Headings
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 14-001 Headings are not tagged. | H | Passed | AI judge | 8 of 8 |  |
+| 14-001 Headings are not tagged. | H | Passed | AI judge | 9 of 9 |  |
 | 14-002 Does use numbered headings, but the first heading tag is not &lt;H1>. | M | Passed | veraPDF 7.4.2-1 | 2 by veraPDF |  |
 | 14-003 Numbered heading levels in descending sequence are skipped (Example: &lt;H3> follows directly after &lt;H1>). | M | Passed | veraPDF 7.4.2-1 | 2 by veraPDF |  |
 | 14-004 Numbered heading tags do not use Arabic numerals and are not role mapped to heading types that do use Arabic numerals. | H | Passed | script (heading tags) | 2 of 2 |  |
@@ -169,11 +169,11 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 15-001 A row has a header cell, but that header cell is not tagged as a header. | H | Passed | script (has tables); AI judge | 9 of 9 | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
-| 15-002 A column has a header cell, but that header cell is not tagged as a header. | H | Passed | script (has tables); AI judge | 9 of 9 | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
+| 15-001 A row has a header cell, but that header cell is not tagged as a header. | H | Passed | script (has tables); AI judge | 10 of 10 | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
+| 15-002 A column has a header cell, but that header cell is not tagged as a header. | H | Passed | script (has tables); AI judge | 10 of 10 | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
 | 15-003 In a table not organized with Headers attributes and IDs, a &lt;TH> cell does not contain a Scope attribute. | M | Passed | veraPDF 7.5-1, 7.5-2 | 4 by veraPDF | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
-| 15-004 Content is tagged as a table for information that is not organized in rows and columns. | H | Passed | script (has tables); AI judge | 9 of 9 | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
-| 15-005 A given cell’s header cannot be unambiguously determined. | H | Passed | script (cell headers); script (has tables); AI judge | 11 of 11 | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
+| 15-004 Content is tagged as a table for information that is not organized in rows and columns. | H | Passed | script (has tables); AI judge | 10 of 10 | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
+| 15-005 A given cell’s header cannot be unambiguously determined. | H | Passed | script (cell headers); script (has tables); AI judge | 12 of 12 | Passed for all but these. Does not apply: Agenda summaries, Meeting minutes, Resolutions, ordinances, proclamations and memos, Single sections of the city code. |
 
 ### 16 Lists
 
@@ -181,13 +181,13 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 |---|---|---|---|---|---|
 | 16-001 List is an ordered list, but no value for the ListNumbering attribute is present. | H | Passed | script (list numbering) | 3 of 3 | Does not apply for all but these. Passed: Agenda packets, Attachments that DocketHall turns into PDFs, The full city code, Single sections of the city code. |
 | 16-002 List is an ordered list, but the ListNumbering value is not one of the following: Decimal, UpperRoman, LowerRoman, UpperAlpha, LowerAlpha. | H | Passed | script (list numbering) | 3 of 3 | Does not apply for all but these. Passed: Agenda packets, Attachments that DocketHall turns into PDFs, The full city code, Single sections of the city code. |
-| 16-003 Content is a list but is not tagged as a list. | H | Passed | AI judge | 16 of 16 |  |
+| 16-003 Content is a list but is not tagged as a list. | H | Passed | AI judge | 18 of 18 |  |
 
 ### 17 Mathematical Expressions
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 17-001 Content is a mathematical expression but is not tagged with a &lt;Formula> tag. | H | Passed | AI judge | 8 of 8 |  |
+| 17-001 Content is a mathematical expression but is not tagged with a &lt;Formula> tag. | H | Passed | AI judge | 9 of 9 |  |
 | 17-002 &lt;Formula> tag is missing an Alt attribute. | M | Does not apply | veraPDF 7.7-1 | 2 by veraPDF |  |
 | 17-003 Unicode mapping requirements are not met. | M | Passed | veraPDF 7.21.7-1 | 2 by veraPDF |  |
 
@@ -195,15 +195,15 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 18-001 Headers and footers are not marked as pagination artifacts. | H | Passed | script (page furniture); AI judge | 12 of 12 |  |
+| 18-001 Headers and footers are not marked as pagination artifacts. | H | Passed | script (page furniture); AI judge | 13 of 13 |  |
 | 18-002 Header or footer artifacts are not classified as Header or Footer subtypes. | H | Passed | script (page furniture) | 4 of 4 | Passed for all but these. Does not apply: Attachments that DocketHall turns into PDFs. |
 
 ### 19 Notes and References
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 19-001 Footnotes or endnotes are not tagged as &lt;Note>. | H | Passed | AI judge | 8 of 8 |  |
-| 19-002 References are not tagged as &lt;Reference>. | H | Passed | AI judge | 8 of 8 |  |
+| 19-001 Footnotes or endnotes are not tagged as &lt;Note>. | H | Passed | AI judge | 9 of 9 |  |
+| 19-002 References are not tagged as &lt;Reference>. | H | Passed | AI judge | 9 of 9 |  |
 | 19-003 ID entry of the &lt;Note> tag is not present. | M | Passed | veraPDF 7.9-1 | 2 by veraPDF | Does not apply for all but these. Passed: Attachments that DocketHall turns into PDFs. |
 | 19-004 ID entry of the &lt;Note> tag is non-unique. | M | Passed | veraPDF 7.9-2 | 1 by veraPDF | Does not apply for all but these. Passed: Attachments that DocketHall turns into PDFs. |
 
@@ -237,7 +237,7 @@ The introduction to version 1.1 says 136 conditions, of which 47 are for people.
 
 | Condition | Type | Result | Tested | Planted faults caught | Notes |
 |---|---|---|---|---|---|
-| 24-001 Non-interactive forms are not tagged with the PrintFields attribute. | H | Passed | script (printed fields); AI judge | 18 of 18 |  |
+| 24-001 Non-interactive forms are not tagged with the PrintFields attribute. | H | Passed | script (printed fields); AI judge | 20 of 20 |  |
 
 ### 25 XFA
 

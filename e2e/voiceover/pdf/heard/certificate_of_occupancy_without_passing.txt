@@ -1,24 +1,24 @@
 ##### Preview
 === full read-through ===
 [open] Preview certificate underscore of underscore occupancy underscore without underscore passing.pdf – 1 page window document group has keyboard focus
-[h] heading level 1 Certificate of Occupancy
+[h] heading level 1 Certificate of Completion
 [prev] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
 [prev] City of Oakridge
 --- from the top ---
 [next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
-[next] heading level 1 Certificate of Occupancy
+[next] heading level 1 Certificate of Completion
 [next] Permit Number:
 [next] PRM-2026-0002
 [next] The city issued this certificate although not every inspection of the work has a passing result. It does not say that the work passed inspection or meets municipal ordinances and building codes.
 [next] Certificate Details table No selection.
 [in] In Certificate Details table No selection.column 1 of 2Property Address
-[next] column 2 of 281011 Pay St
+[next] column 2 of 297622 Pay St
 [next] column 1 of 2Parcel ID slash Owner
 [next] column 2 of 2Not recorded
 [next] column 1 of 2Applicant
 [next] column 2 of 2Alex Applicant
 [next] column 1 of 2Permit Type slash Use
-[next] column 2 of 2Type 1BB21FAD — Use 1BB21FAD
+[next] column 2 of 2Type FFD7377B — Use FFD7377B
 [next] column 1 of 2Contractor
 [next] column 2 of 2None listed
 [next] column 1 of 2Permit Issued
@@ -43,15 +43,16 @@
 [next] ResultFailed
 [next] Failed column 4, row 3
 [out] Out of table
-[next] Authorized Municipal Official: Date:
+[next] Authorized Municipal Official:
+[next] Date:
 [next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
 === title: window chooser ===
 [open] Preview certificate underscore of underscore occupancy underscore without underscore passing.pdf – 1 page window document group has keyboard focus
 [windows] certificate underscore of underscore occupancy underscore without underscore passing.pdf – 1 page window 1 window 1 system dialog
 === rotor lists ===
 [open] Preview certificate underscore of underscore occupancy underscore without underscore passing.pdf – 1 page window document group has keyboard focus
-[h] heading level 1 Certificate of Occupancy
-[rotor] Heading menu / On item 1: Certificate of Occupancy
+[h] heading level 1 Certificate of Completion
+[rotor] Heading menu / On item 1: Certificate of Completion
 [adown] 2: Latest Inspection Results
 [aright] Link menu / No items in Link menu
 [aright] Image menu / No items in Image menu
@@ -59,9 +60,9 @@
 [adown] on page 0
 [aright] Text Field menu / No items in Text Field menu
 [aright] Window Spots menu
-[aright] Heading menu / On item 1: Certificate of Occupancy
+[aright] Heading menu / On item 1: Certificate of Completion
 (rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu)
-[esc] Closing Heading menu / heading level 1 Certificate of Occupancy
+[esc] Closing Heading menu / heading level 1 Certificate of Completion
 === table moves ===
 [open] Preview certificate underscore of underscore occupancy underscore without underscore passing.pdf – 1 page window document group has keyboard focus
 --- table 1 ---
@@ -76,11 +77,11 @@
 [next] column 2 of 2December 25, 2026
 [moveUp] Permit IssuedNot recorded
 [moveUp] ContractorNone listed
-[moveUp] Permit Type / UseType 1BB21FAD — Use 1BB21FAD
+[moveUp] Permit Type / UseType FFD7377B — Use FFD7377B
 [moveUp] ApplicantAlex Applicant
 [moveUp] Parcel ID / OwnerNot recorded
-[moveUp] Property Address81011 Pay St
-[moveUp] 81011 Pay St column 2, row 1
+[moveUp] Property Address97622 Pay St
+[moveUp] 97622 Pay St column 2, row 1
 [next] column 1 of 2Parcel ID slash Owner
 [down] Applicant column 1, row 3
 [down] Permit Type slash Use column 1, row 4
@@ -90,11 +91,11 @@
 [prev] column 2 of 2Not recorded
 [prev] column 1 of 2Permit Issued
 [prev] column 2 of 2None listed
-[moveUp] Permit Type / UseType 1BB21FAD — Use 1BB21FAD
+[moveUp] Permit Type / UseType FFD7377B — Use FFD7377B
 [moveUp] ApplicantAlex Applicant
 [moveUp] Parcel ID / OwnerNot recorded
-[moveUp] Property Address81011 Pay St
-[moveUp] 81011 Pay St column 2, row 1
+[moveUp] Property Address97622 Pay St
+[moveUp] 97622 Pay St column 2, row 1
 [out] Out of Certificate Details table
 --- table 2 ---
 [t] table No selection.

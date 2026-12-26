@@ -59,7 +59,7 @@ These times were measured on 2026-12-25, unless they are called estimates.
 | `pdf-40-heard` | 1 minute for one sample; about 5 for all (estimate) | Answers for samples that did not change |
 | `pdf-50-layout` | 2 minutes | Nothing: every sample is turned and reflowed |
 | `pdf-60-reflow-judge` | Under a minute for one sample; about 3 for all (estimate) | Answers for samples that did not change |
-| `pdf-70-keyboard` | About 45 minutes (estimate) | Nothing: every sample is tried |
+| `pdf-70-keyboard` | About 90 minutes | Nothing: every sample is tried |
 | `pdf-80-keyboard-mac` | About 10 minutes (estimate) | Nothing |
 | `pdf-85-matterhorn` | 1 minute, and about 10 more when every sample is judged (estimate) | The judge's answers for samples that did not change |
 | `pdf-90-publish` | 10 seconds | |

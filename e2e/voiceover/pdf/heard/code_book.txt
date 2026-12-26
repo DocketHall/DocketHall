@@ -43,7 +43,7 @@
 [next] https://city.example.gov/api/codification/sections/4/pdf
 === title: window chooser ===
 [open] Preview code underscore book.pdf – Page 1 of 2 window document group has keyboard focus
-[windows] code underscore book.pdf – Page 1 of 2 window 1 window 1 system dialog
+[windows] code underscore book.pdf – Page 1 of 2 window 1 window
 === rotor lists ===
 [open] Preview code underscore book.pdf – Page 1 of 2 window document group has keyboard focus
 [h] heading level 1 Exampleville — Municipal City Code
@@ -91,65 +91,33 @@
 
 ##### Safari
 === full read-through ===
-[open] Safari Untitled window image
-[next] toolbar / web content
-[next] Page 1 containing heading level 1 Exampleville — Municipal City Code
-[in] In Page 1 containing heading level 1 Exampleville — Municipal City Code 12 items heading level 1 Exampleville — Municipal City Code
-[next] heading level 2 Table of Contents
-[next] level 1 link Chapter 1 — General Provisions / actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space.
-[next] (page 2)
-[next] level 1 link Sec. 101 — Title
-[next] (page 2)
-[next] level 1 link Sec. 101.1 — Scope
-[next] (page 2)
-[next] level 1 link Sec. 101.1.1 — Limits
-[next] (page 2)
-[next] level 1 link Sec. 102 — Floodplain
-[next] (page 2)
-[out] Out of Page 1 containing heading level 1 Exampleville — Municipal City Code
-[next] Page 2 containing heading level 1 Chapter 1 — General Provisions
-[in] In Page 2 containing heading level 1 Chapter 1 — General Provisions 12 items heading level 1 Chapter 1 — General Provisions
-[next] heading level 2 Sec. 101 — Title
-[next] content list
-[in] In content list group (1 of 1)
-[in] In group (1 of 1) 2 items 1. General rule.
-[next] content list
-[in] In content list group (1 of 2)
-[in] In text a. First case.
-[next] a.
-[next] First
-[next] case.
-[next] table No selection.
-[in] In table No selection. Fee column 1, row 1
-[next] Amount column 2, row 1
-[next] FeePermit
-[next] Amount$100
-[next] $100 column 2, row 2
-[out] Out of table
-[next] heading level 3 Sec. 101.1 — Scope
-[next] Applies citywide.
-[next] heading level 4 Sec. 101.1.1 — Limits
-[next] None.
-[next] heading level 2 Sec. 102 — Floodplain
-[next] The full text of this section is a separate file (PDF, 1 page).
-[next] link Open Sec. 102 — Floodplain (PDF, 1 page)
-[next] https://city.example.gov/api/codification/sections/4/pdf
-[out] Out of Page 2 containing heading level 1 Chapter 1 — General Provisions
-[next] Page 2 containing heading level 1 Chapter 1 — General Provisions
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[next] Reload this page button
+[next] Share button
+[next] New Tab button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
+[next] Tab Overview button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
+[next] Tab Overview button
+(page 1 was not found)
 === title: window chooser ===
-[open] Safari Untitled window image
-[windows] code underscore book.pdf window 1 window 1 system dialog / web content
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[windows] code underscore book.pdf window 1 window
+[esc] web content
 === rotor lists ===
-[open] Safari Untitled window image
-[next] toolbar / web content
-[next] Page 1 containing heading level 1 Exampleville — Municipal City Code
-[in] In Page 1 containing heading level 1 Exampleville — Municipal City Code 12 items heading level 1 Exampleville — Municipal City Code
-[h] heading level 2 Table of Contents
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items / selected file:///private/var/folders/p7/f_99nxmj7s16qrxbl0cbpz4r0000gn/T/heard-x21Kkr/code_book.pdf
+[next] Reload this page button
+[next] Share button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / New Tab button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
+[next] Tab Overview button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[next] Tab Overview button
+[h] Heading not found
 [rotor] Window Spots menu
 (rotor menus offered: Window Spots menu)
-[esc] Closing Window Spots menu / heading level 2 Table of Contents
+[esc] Closing Window Spots menu / Tab Overview button
 --- Item Chooser, typed: heading ---
-[chooser] Item Chooser menu
+[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
 [type] Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1 / Exampleville — Municipal City Code heading level 1
 [adown] Table of Contents heading level 2
 [adown] Chapter 1 — General Provisions heading level 1
@@ -157,65 +125,44 @@
 [adown] Sec. 101.1 — Scope heading level 3
 [adown] Sec. 101.1.1 — Limits heading level 4
 [adown] Sec. 102 — Floodplain heading level 2
-[esc] Closing Item Chooser menu / heading level 2 Table of Contents
+[esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: link ---
-[chooser] Item Chooser menu
-[type] Exampleville — Municipal City Code heading level 1 / Chapter 1 — General Provisions level 1 / Chapter 1 — General Provisions level 1 / Chapter 1 — General Provisions level 1 link
+[chooser] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Item Chooser menu
+[type] Exampleville — Municipal City Code heading level 1 / Chapter 1 — General Provisions level 1 / Chapter 1 — General Provisions level 1 link / Chapter 1 — General Provisions level 1
 [adown] Sec. 101 — Title level 1 link
-[adown] Sec. 101.1 — Scope level 1
+[adown] Sec. 101.1 — Scope level 1 link
 [adown] Sec. 101.1.1 — Limits level 1
-[adown] Sec. 102 — Floodplain level 1 link
+[adown] Sec. 102 — Floodplain level 1
 [adown] Open Sec. 102 — Floodplain (PDF, 1 page)
-[adown] Open Sec. 102 — Floodplain (PDF, 1 page) link
-[adown] Open Sec. 102 — Floodplain (PDF, 1 page)
-[esc] Closing Item Chooser menu / heading level 2 Table of Contents
+[esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: table ---
-[chooser] Item Chooser menu
+[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
 [type] Exampleville — Municipal City Code heading level 1 / Table of Contents heading level 2 / Table of Contents heading level 2 / Table of Contents heading level 2 / Table of Contents heading level 2
 [adown] Table of Contents
 [adown] table
-[esc] Closing Item Chooser menu / heading level 2 Table of Contents
+[esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: image ---
-[chooser] Item Chooser menu
+[chooser] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Item Chooser menu
 [type] Exampleville — Municipal City Code heading level 1 / Sec. 101.1.1 — Limits level 1 / image / image / image
 [adown] image
-[esc] Closing Item Chooser menu / heading level 2 Table of Contents
+[esc] Closing Item Chooser menu / Tab Overview button
 (next heading, next link and next picture: not pressed)
 === table moves ===
-[open] Safari Untitled window image
-[next] toolbar / web content
-[next] Page 1 containing heading level 1 Exampleville — Municipal City Code
-[in] In Page 1 containing heading level 1 Exampleville — Municipal City Code 12 items heading level 1 Exampleville — Municipal City Code
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[next] Reload this page button
+[next] Share button
+[next] New Tab button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[next] Tab Overview button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
+[next] Tab Overview button
 --- table 1 ---
-[t] Searching Safari
-[in] Safari not responding
-(could not go into it)
---- table 2 ---
-[t] Safari not responding
-[in] Safari not responding
-(could not go into it)
---- table 3 ---
-[t] Safari not responding / table
-[in] In table No selection. Fee column 1, row 1
-[down] Permit
-[down] Permit column 1, row 2
-[next] Amount$100
-[moveUp] Amount
-[moveUp] Amount column 2, row 1
-[next] FeePermit
-[down] Permit column 1, row 2
-[prev] Amount column 2, row 1
-[prev] Fee column 1, row 1
-[moveUp] Fee column 1, row 1
-[out] Out of table
---- table 4 ---
-[t] Last table table
+[t] Table not found
 (no further table found)
 === end ===
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window frame has keyboard focus
+[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window web content has keyboard focus
 [h] heading level 2 Exampleville — Municipal City Code
 [prev] Page 1 region
 [prev] end of banner
@@ -264,8 +211,8 @@
 [next] end of Page 2 region
 [next] end of PDF document containing 2 pages group
 === title: window chooser ===
-[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
-[windows] Exampleville — Municipal City Code - Google Chrome for Testing window 1 window 1 system dialog
+[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window Tab search button
+[windows] Exampleville — Municipal City Code - Google Chrome for Testing window 1 window
 === rotor lists ===
 [open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window web content has keyboard focus
 [h] heading level 2 Exampleville — Municipal City Code
@@ -294,7 +241,7 @@
 
 ##### Chrome, table moves
 === table moves ===
-[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window web content has keyboard focus
+[open] Google Chrome for Testing code underscore book.pdf - Google Chrome for Testing window web content
 [h] heading level 2 Exampleville — Municipal City Code
 [prev] Page 1 region
 [prev] end of banner
@@ -341,6 +288,16 @@
 [moveUp] row 2 of 2 Permit
 [moveUp] row 1 of 2 Fee
 [moveUp] table 2 columns, 2 rows
-[out] Page 2 region
+[next] Fee column 1 of 2
+[next] Amount column 2 of 2
+[next] row 2 of 2 Permit column 1 of 2
+[next] $100 column 2 of 2
+[next] end of table
+[next] heading level 4 Sec. 101.1 — Scope
+[next] Applies citywide. Sec. 101.1.1 — Limits None. Sec. 102 — Floodplain The full text of this section is a separate file (PDF, 1 page).
+[next] link Open Sec. 102 — Floodplain (PDF, 1 page)
+[next] link https://city.example.gov/api/codification/sections/4/pdf
+[next] Page 2 of 2
+[next] end of Page 2 region
 [next] end of PDF document containing 2 pages group
 === end ===

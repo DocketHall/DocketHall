@@ -12,9 +12,9 @@
 [next] Oakridge, MN 55000
 [next] table No selection.
 [in] In table No selection.column 1 of 2Account Number
-[next] column 2 of 2B-487E8FDF
+[next] column 2 of 2B-22A3C956
 [next] column 1 of 2Reference Number
-[next] column 2 of 2UTIL-C8718C01
+[next] column 2 of 2UTIL-A1C9234A
 [next] column 1 of 2Billing Cycle
 [next] column 2 of 21
 [next] column 1 of 2Service Address
@@ -50,7 +50,7 @@
 [next] Customer:
 [next] Pat Payer ·
 [next] Account number :
-[next] B-487E8FDF ·
+[next] B-22A3C956 ·
 [next] Total Due:
 [next] $10.00
 [next] Page 2 Municipal Utility Billing
@@ -62,9 +62,9 @@
 [next] Oakridge, MN 55000
 [next] table No selection.
 [in] In table No selection.column 1 of 2Account Number
-[next] column 2 of 2B-1208CE5B
+[next] column 2 of 2B-3181AFD1
 [next] column 1 of 2Reference Number
-[next] column 2 of 2UTIL-821AAF82
+[next] column 2 of 2UTIL-DA8FC3B8
 [next] column 1 of 2Billing Cycle
 [next] column 2 of 21
 [next] column 1 of 2Service Address
@@ -100,7 +100,7 @@
 [next] Customer:
 [next] Pat Payer ·
 [next] Account number :
-[next] B-1208CE5B ·
+[next] B-3181AFD1 ·
 [next] Total Due:
 [next] $10.00
 [next] Page 3 Municipal Utility Billing
@@ -112,9 +112,9 @@
 [next] Oakridge, MN 55000
 [next] table No selection.
 [in] In table No selection.column 1 of 2Account Number
-[next] column 2 of 2B-D25EDE16
+[next] column 2 of 2B-5571F416
 [next] column 1 of 2Reference Number
-[next] column 2 of 2UTIL-C1811F6D
+[next] column 2 of 2UTIL-60B40B91
 [next] column 1 of 2Billing Cycle
 [next] column 2 of 21
 [next] column 1 of 2Service Address
@@ -150,7 +150,7 @@
 [next] Customer:
 [next] Pat Payer ·
 [next] Account number :
-[next] B-D25EDE16 ·
+[next] B-5571F416 ·
 [next] Total Due:
 [next] $10.00
 === title: window chooser ===
@@ -198,17 +198,17 @@
 [down] Service Address column 1, row 4
 [next] column 2 of 21 Main St
 [moveUp] Billing Cycle1
-[moveUp] Reference NumberUTIL-C8718C01
-[moveUp] Account NumberB-487E8FDF
-[moveUp] B-487E8FDF column 2, row 1
+[moveUp] Reference NumberUTIL-A1C9234A
+[moveUp] Account NumberB-22A3C956
+[moveUp] B-22A3C956 column 2, row 1
 [next] column 1 of 2Reference Number
 [down] Billing Cycle column 1, row 3
 [down] Service Address column 1, row 4
 [prev] column 2 of 21
 [prev] column 1 of 2Billing Cycle
-[prev] column 2 of 2UTIL-C8718C01
-[moveUp] Account NumberB-487E8FDF
-[moveUp] B-487E8FDF column 2, row 1
+[prev] column 2 of 2UTIL-A1C9234A
+[moveUp] Account NumberB-22A3C956
+[moveUp] B-22A3C956 column 2, row 1
 [out] Out of table
 --- table 2 ---
 [t] table No selection.
@@ -257,17 +257,17 @@
 [down] Service Address column 1, row 4
 [next] column 2 of 21 Main St
 [moveUp] Billing Cycle1
-[moveUp] Reference NumberUTIL-821AAF82
-[moveUp] Account NumberB-1208CE5B
-[moveUp] B-1208CE5B column 2, row 1
+[moveUp] Reference NumberUTIL-DA8FC3B8
+[moveUp] Account NumberB-3181AFD1
+[moveUp] B-3181AFD1 column 2, row 1
 [next] column 1 of 2Reference Number
 [down] Billing Cycle column 1, row 3
 [down] Service Address column 1, row 4
 [prev] column 2 of 21
 [prev] column 1 of 2Billing Cycle
-[prev] column 2 of 2UTIL-821AAF82
-[moveUp] Account NumberB-1208CE5B
-[moveUp] B-1208CE5B column 2, row 1
+[prev] column 2 of 2UTIL-DA8FC3B8
+[moveUp] Account NumberB-3181AFD1
+[moveUp] B-3181AFD1 column 2, row 1
 [out] Out of table
 --- table 5 ---
 [t] table No selection.
@@ -316,17 +316,17 @@
 [down] Service Address column 1, row 4
 [next] column 2 of 21 Main St
 [moveUp] Billing Cycle1
-[moveUp] Reference NumberUTIL-C1811F6D
-[moveUp] Account NumberB-D25EDE16
-[moveUp] B-D25EDE16 column 2, row 1
+[moveUp] Reference NumberUTIL-60B40B91
+[moveUp] Account NumberB-5571F416
+[moveUp] B-5571F416 column 2, row 1
 [next] column 1 of 2Reference Number
 [down] Billing Cycle column 1, row 3
 [down] Service Address column 1, row 4
 [prev] column 2 of 21
 [prev] column 1 of 2Billing Cycle
-[prev] column 2 of 2UTIL-C1811F6D
-[moveUp] Account NumberB-D25EDE16
-[moveUp] B-D25EDE16 column 2, row 1
+[prev] column 2 of 2UTIL-60B40B91
+[moveUp] Account NumberB-5571F416
+[moveUp] B-5571F416 column 2, row 1
 [out] Out of table
 --- table 8 ---
 [t] table No selection.
