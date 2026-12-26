@@ -16,10 +16,17 @@
  */
 import { describe, expect, it } from 'vitest';
 import cases from '../../../../tests/fixtures/fee_texts.json';
-import { feeCents } from '../money.js';
+import amounts from '../../../../tests/fixtures/amount_texts.json';
+import { feeCents, isOneAmount } from '../money.js';
 
 describe('feeCents', () => {
   it.each(cases)('reads "$text" as the server does', ({ text, cents }) => {
     expect(feeCents(text)).toBe(cents);
+  });
+});
+
+describe('isOneAmount', () => {
+  it.each(amounts)('reads "$text" as the server does', ({ text, one }) => {
+    expect(isOneAmount(text)).toBe(one);
   });
 });

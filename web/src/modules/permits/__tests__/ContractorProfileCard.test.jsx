@@ -91,3 +91,13 @@ it.each(['suspended', 'revoked'])('offers no save or upload for a %s registratio
   expect(screen.queryByText(/Upload/)).not.toBeInTheDocument();
   expect(screen.getByLabelText('Business Name (required)')).toBeDisabled();
 });
+
+it('does not send a bond that is not an amount', async () => {
+  mockApi.mockReset();
+  mockApi.mockResolvedValue({ contractor: { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900' } });
+  render(<ContractorProfileCard />);
+  fireEvent.change(await screen.findByLabelText('Bond Amount'), { target: { value: 'abc' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
+  expect(mockApi).toHaveBeenCalledTimes(1);
+});
