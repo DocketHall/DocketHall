@@ -34,7 +34,7 @@ interface AgendaMoreActionsProps {
   loadAll: () => Promise<void>;
   setSaveMsg: Dispatch<SetStateAction<FormMessage>>;
   runOnce: (action: () => Promise<void>) => Promise<void>;
-  askConfirm: (options: { title: string; promptLabel: string; promptDefault: string; confirmLabel: string }) => Promise<unknown>;
+  askConfirm: (options: { title: string; promptLabel: string; promptRequired?: boolean; promptDefault: string; confirmLabel: string }) => Promise<unknown>;
   onNavigate: (hash: string) => void;
   handleStandalonePdfUpload: (kind: string, file: File | undefined) => Promise<void>;
 }
@@ -191,15 +191,21 @@ export default function AgendaMoreActions({
               // A prompt resolves with the typed text, or null.
               const name = (await askConfirm({
                 title: 'Save as Template',
-                promptLabel: 'Template name',
+                promptLabel: 'Template name (required)',
+                promptRequired: true,
                 promptDefault: `${agenda.body || 'Meeting'} Template`,
                 confirmLabel: 'Save Template',
               })) as string | null;
               if (!name || !name.trim()) return;
-              await api(`/api/agendas/${agenda.id}/save-template`, {
-                method: 'POST', body: JSON.stringify({ name: name.trim() }),
-              });
-              setSaveMsg({ text: 'Template saved.', isError: false });
+              try {
+                await api(`/api/agendas/${agenda.id}/save-template`, {
+                  method: 'POST', body: JSON.stringify({ name: name.trim() }),
+                });
+                setSaveMsg({ text: 'Template saved.', isError: false });
+              } catch (err) {
+                // What a failed request or upload throws is an Error.
+                setSaveMsg({ text: (err as Error).message, isError: true });
+              }
             }}
           >
             Save as Template

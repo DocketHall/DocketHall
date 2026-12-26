@@ -177,6 +177,14 @@ def list_doc_templates(_: dict = Depends(get_staff_user)):
     ]
 
 
+def _require_new_document_name(conn: Conn, name: str, *, but_template: int = 0) -> None:
+    """Refuse a name that another document template has, so that the list can be told apart."""
+    if conn.execute(
+        "SELECT 1 FROM document_templates WHERE LOWER(name) = LOWER(%s) AND id <> %s", (name, but_template)
+    ).fetchone():
+        raise HTTPException(status_code=409, detail=f"A document template named '{name}' already exists. Use another name.")
+
+
 @router.post("/doc-templates", status_code=201)
 def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
     name = body.name.strip()
@@ -184,6 +192,7 @@ def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
     if not name or not tpl:
         raise HTTPException(status_code=400, detail="Template name and body are required")
     with pool.connection() as conn:
+        _require_new_document_name(conn, name)
         row = returned_row(conn.execute(
             "INSERT INTO document_templates (name, doc_kind, description, body_template, is_system) "
             "VALUES (%s, %s, %s, %s, FALSE) "
@@ -217,6 +226,8 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
         new_body = body.body_template.strip() if body.body_template is not None else cur["body_template"]
         if not new_name or not new_body:
             raise HTTPException(status_code=400, detail="Template name and body cannot be empty")
+        if new_name.lower() != cur["name"].lower():
+            _require_new_document_name(conn, new_name, but_template=tpl_id)
         row = conn.execute(
             "UPDATE document_templates SET name = %s, doc_kind = %s, description = %s, body_template = %s, updated_at = now() "
             "WHERE id = %s "

@@ -135,7 +135,7 @@ describe('drafting a document from a template', () => {
     expect(apiCalls(mockApi, 'POST', TEMPLATES)).toHaveLength(0);
     click('Save as New Template');
     dialog = within(await screen.findByRole('dialog'));
-    fireEvent.change(dialog.getByLabelText('New template name'), { target: { value: ' Paving ' } });
+    fireEvent.change(dialog.getByLabelText('New template name (required)'), { target: { value: ' Paving ' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Save Template' }));
     expect(await screen.findByText('Saved template "Paving".', onPage)).toBeInTheDocument();
     await waitFor(() => expect(spoken()).toHaveTextContent('Saved template "Paving".'));
