@@ -17,7 +17,7 @@
 
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-import { amountToCents, centsToAmount, isOwed, remainingCents, billPdfLabel } from '../../core/billPayments.js';
+import { amountToCents, OPEN_BILL_STATUSES, centsToAmount, remainingCents, billPdfLabel } from '../../core/billPayments.js';
 import { buildItemPaymentUrl } from '../../core/paymentUrl.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PublicBill } from './types.js';
@@ -40,7 +40,7 @@ export default function BillActions({
   const proofQuery = verify ? `?verify=${encodeURIComponent(verify)}` : '';
   return (
     <div className="actions">
-      {isOwed(b) && (
+      {OPEN_BILL_STATUSES.includes(b.payment_status) && (
         <>
           {paymentsEnabled ? (
             <BusyButton

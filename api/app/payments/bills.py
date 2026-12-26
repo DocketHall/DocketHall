@@ -439,7 +439,7 @@ def apply_bill_payment(
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
     remaining = max(0, due_cents - prev_paid)
-    if pay_cents > remaining and not allow_overpayment:
+    if due_cents > 0 and pay_cents > remaining and not allow_overpayment:
         raise HTTPException(
             status_code=409,
             detail=(
