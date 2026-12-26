@@ -62,8 +62,11 @@ def request_answer(r: Row) -> dict:
     }
 
 
-def submit_request(body: FoiaRequestIn, request: Request) -> Row:
-    """Save a resident's request, and tell the staff who answer them."""
+def submit_request(body: FoiaRequestIn, request: Request) -> dict:
+    """Save a resident's request, and tell the staff who answer them.
+
+    ``receipt_held_back`` in the answer says the requester's address had its limit of receipts.
+    """
     name = body.requester_name.strip()
     subj = body.subject.strip()
     if not subj:
@@ -92,7 +95,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> Row:
                 conn=conn,
             )
         held = _acknowledge(full, request, conn=conn)
-    return {**full, "receipt_held_back": True} if held else full
+    return {**full, "receipt_held_back": held}
 
 
 def _acknowledge(row: Row, request: Request, *, conn: Conn) -> bool:
