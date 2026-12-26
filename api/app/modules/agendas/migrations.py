@@ -74,7 +74,7 @@ _FIRST_WORDING = {
 
 def _use_league_wording(conn: Conn) -> None:
     """Give the resolution and ordinance templates the app came with the League's models, unless someone changed them."""
-    for name, kind, description, body in _DOCUMENT_TEMPLATES:
+    for name, _, _, body in _DOCUMENT_TEMPLATES:
         if name in _FIRST_WORDING:
             conn.execute(
                 "UPDATE document_templates SET body_template = %s, updated_at = now() "

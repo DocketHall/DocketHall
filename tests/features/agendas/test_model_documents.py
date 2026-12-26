@@ -5,9 +5,10 @@ import io
 import pytest
 from pypdf import PdfReader
 
+from app.dates import passed_date
 from app.modules.agendas import migrations
 from app.modules.agendas.agenda_pdf import render_legislative_document_pdf
-from app.modules.agendas.agenda_pdf.legislative import _paragraph, passed_date
+from app.modules.agendas.agenda_pdf.legislative import _paragraph
 from app.modules.agendas.schema import _DOCUMENT_TEMPLATES
 
 
@@ -20,7 +21,7 @@ def words(pdf: bytes) -> str:
     ("2026-12-03", "3rd day of December, 2026"), ("2026-12-04", "4th day of December, 2026"),
     ("2026-12-11", "11th day of December, 2026"), ("2026-12-13", "13th day of December, 2026"),
     ("2026-12-14", "14th day of December, 2026"), ("2026-12-22", "22nd day of December, 2026"),
-    ("", "_____ day of ______________, ______"),
+    ("", "[insert day here] day of [insert month here], [insert year here]"),
 ])
 def test_the_day_of_passage_is_written_as_the_models_write_it(day, words):
     assert passed_date(day) == words
