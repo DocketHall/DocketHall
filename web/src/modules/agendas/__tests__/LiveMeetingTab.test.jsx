@@ -172,6 +172,16 @@ describe('live clerk console', () => {
     expect(screen.getByRole('heading', { name: /Item 2/ })).toBeInTheDocument();
   });
 
+  it.each([
+    ['In-Progress Agendas', 'Live Board is on, but residents see nothing until the agenda is finalized'],
+    ['Finalized Agendas', 'Live Voting Board is broadcasting'],
+  ])('says who can see the board when it is turned on for an agenda in %s', async (status, words) => {
+    agenda.status = status;
+    render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Broadcast Board' }));
+    expect((await screen.findAllByText(words)).length).toBeGreaterThan(0);
+  });
+
   it('adjourns only a meeting that has been called to order', async () => {
     render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
     const adjourn = await screen.findByRole('button', { name: 'Adjourn' });

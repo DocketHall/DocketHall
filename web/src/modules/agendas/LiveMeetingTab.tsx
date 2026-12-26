@@ -70,8 +70,9 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
     }
   }, [idx, items.length]);
 
+  const finalized = isAgendaFinalized(agenda);
   const { working, stampMeetingEvent, toggleBroadcast, compileDraft } = useClerkActions({
-    agenda, items, dirtyIds, activeItemId, broadcasting, syncLiveBoard, onAgendaUpdated, onSwitchTab,
+    agenda, items, dirtyIds, activeItemId, broadcasting, finalized, syncLiveBoard, onAgendaUpdated, onSwitchTab,
   });
 
   return (
@@ -94,7 +95,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
         working={working}
         broadcasting={broadcasting}
         calledToOrder={/called to order/i.test(agenda.minutes_notes || '')}
-        finalized={isAgendaFinalized(agenda)}
+        finalized={finalized}
         boardErr={boardErr}
         stampMeetingEvent={stampMeetingEvent}
         toggleBroadcast={toggleBroadcast}

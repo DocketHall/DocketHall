@@ -30,6 +30,8 @@ interface ClerkOptions {
   dirtyIds: string[];
   activeItemId: number | null;
   broadcasting: boolean;
+  /** Whether the agenda is published: until it is, residents see nothing of the board. */
+  finalized: boolean;
   syncLiveBoard: (patch: LiveBoardPatch) => Promise<boolean>;
   onAgendaUpdated?: UpdateAgenda;
   onSwitchTab?: (tab: string) => void;
@@ -37,7 +39,7 @@ interface ClerkOptions {
 
 /** Meeting times, the broadcast switch and the minutes draft, one at a time. */
 export default function useClerkActions({
-  agenda, items, dirtyIds, activeItemId, broadcasting, syncLiveBoard, onAgendaUpdated, onSwitchTab,
+  agenda, items, dirtyIds, activeItemId, broadcasting, finalized, syncLiveBoard, onAgendaUpdated, onSwitchTab,
 }: ClerkOptions) {
   const [working, setWorking] = useState(false);
   const showToast = useToast();
@@ -66,7 +68,10 @@ export default function useClerkActions({
     const next = !broadcasting;
     setWorking(true);
     if (await syncLiveBoard({ live_item_id: activeItemId, live_board_active: next })) {
-      showToast(next ? 'Live Voting Board is broadcasting' : 'Live Voting Board paused', 'ok');
+      const on = finalized
+        ? 'Live Voting Board is broadcasting'
+        : 'Live Board is on, but residents see nothing until the agenda is finalized';
+      showToast(next ? on : 'Live Voting Board paused', 'ok');
     }
     setWorking(false);
   };
