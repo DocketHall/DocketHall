@@ -20,6 +20,7 @@ import type { BackupStatus, SessionUser } from '../componentTypes.js';
 import type { ShowToast } from '../toast.jsx';
 import BusyButton from '../BusyButton.jsx';
 import { downloadBackupArchive } from '../api.js';
+import { useSiteAddressMissing } from '../mailStatus.js';
 
 interface SessionBannersProps {
   headerHeight: number;
@@ -77,8 +78,18 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionCapped
 
 /** Warnings about this account and this installation. */
 export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBackupBanner, showToast }: AccountBannersProps) {
+  const siteAddressMissing = useSiteAddressMissing(me?.role === 'admin');
   return (
     <>
+      {siteAddressMissing && (
+        <div className="banner show tone-error box-error" role="alert">
+          <span>
+            <strong>Website address not set:</strong> Emails go out without links, and password resets cannot be sent. Set <code>APP_BASE_URL</code> on the server.
+          </span>
+          <a className="btn sm" href="/app/help/set-up-outgoing-email">How to Set It</a>
+        </div>
+      )}
+
       {me?.is_default_password && (
         <div
           className="banner show tone-error box-error"

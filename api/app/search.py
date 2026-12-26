@@ -164,7 +164,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                 description = preview.description[:220] or description
                 image_path = preview.image_path or image_path
 
-    base = get_app_base_url(request, require_configured=True).rstrip("/")
+    base = get_app_base_url(request).rstrip("/")
     canonical = f"{base}/{clean}" if clean else (f"{base}/" if base else "/")
     og_image = f"{base}{image_path}" if base else image_path
     t_esc = _html_escape(title)

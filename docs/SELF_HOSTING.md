@@ -138,7 +138,7 @@ If anything cannot be removed, the script lists it and exits with an error. On a
 | `S3_REPLICAS` | `1` | SeaweedFS service replicas (`0` when using `STORAGE_BACKEND=local`) |
 | `WORKER_REPLICAS` | `0` | `1` runs a [worker](#running-a-worker) |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
-| `APP_BASE_URL` | *(from request)* | Optional override for base URL used in notification emails and PDF verification links |
+| `APP_BASE_URL` | *(`https://` and `DOMAIN`, or the running site's)* | Public address that every link in an email or PDF starts with. Without it emails have no links and password resets cannot be sent |
 
 Secrets are created once and are never overwritten by subsequent `./scripts/deploy.sh` runs.
 
@@ -204,8 +204,7 @@ as a file instead, by naming it in the same variable with `_FILE` added.
 <!-- settings:start -->
 | Variable | Default | Description |
 | --- | --- | --- |
-| `APP_BASE_URL` | *(empty)* | Public address, used in email links, PDF links and request checks |
-| `ALLOWED_HOSTS` | *(empty)* | Comma-separated host names accepted when `APP_BASE_URL` is unset |
+| `APP_BASE_URL` | *(empty)* | Public address, such as `https://portal.example.gov`: every link in an email or PDF starts with it. Required with `ENVIRONMENT=production` or `MANAGED_HOSTING` |
 | `COOKIE_SECURE` | *(empty)* | Send cookies over HTTPS only. Unset follows `APP_BASE_URL` |
 | `TRUSTED_PROXIES` | *(empty)* | Proxies whose forwarded client address is believed |
 | `ENVIRONMENT` | *(empty)* | `production` turns on stricter checks |

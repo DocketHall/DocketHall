@@ -41,7 +41,7 @@ from .db import pool
 from . import user_queries
 from .positions import positions_for
 from .registry import all_permissions_catalog, get_all_registered_modules
-from .mail import get_app_base_url
+from .mail import email_base_url
 from .storage import remove_storage_objects
 from . import mail, rate_limit, residency, tenancy
 from .paging import PAGE_SIZE, Limit, Offset, cut_page
@@ -204,14 +204,13 @@ def _insert_user(conn: Conn, body: CreateUserIn, username: str, email: str, perm
 
 
 @router.post("", status_code=201)
-def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # type: ignore[assignment]  # FastAPI needs a plain Request annotation
-    # FastAPI only injects a parameter annotated as plain Request; None is for direct calls.
+def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Creating user accounts")
     username, clean_email = _new_account_names(body)
     clean_perms = _validate_permissions(body.permissions)
     password = generate_password()
 
-    base_url = get_app_base_url(request, require_configured=True) if clean_email else ""
+    base_url = email_base_url() if clean_email else ""
     pending_verify_email: tuple[list[str], str, str] | None = None
     try:
         with pool.connection() as conn, conn.transaction():
@@ -374,12 +373,11 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
 @router.post("/{user_id}/send-verification-email")
 def admin_send_verification_email(
     user_id: int,
-    request: Request,
     admin: dict = Depends(require_admin_recent_reauth),
 ):
     require_not_demo_mode("Sending email verification links")
 
-    base_url = get_app_base_url(request, require_configured=True)
+    base_url = email_base_url()
     if not base_url:
         raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured before sending verification emails")
 

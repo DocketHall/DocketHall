@@ -68,14 +68,14 @@ def _pay_online_html(bill: dict, pay_page: str) -> str:
     return f"<p><strong>Pay online:</strong> {esc(pay_page + pay_link(reference))}</p>"
 
 
-def online_pay_base(conn: Conn, request: Request | None = None) -> str:
+def online_pay_base(conn: Conn) -> str:
     """This site's address, when a resident can look up a utility bill on it and pay online. Else empty."""
     if "utility" not in public_bill_types():
         return ""
     stripe = conn.execute("SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'").fetchone()
     if not (stripe and stripe["enabled"] and stripe["api_key"]) and not get_external_payment_url(conn):
         return ""
-    return mail.get_app_base_url(request)
+    return mail.email_base_url()
 
 
 def _no_dash(amount: object) -> str:
@@ -268,7 +268,7 @@ def _citation_instructions_html(conn: Conn, bill: dict) -> str:
         " ".join(str(value).split()) for value in (settings.get("office_address"), settings.get("office_phone")) if value
     )
     city_hall = f"City Hall ({esc(city_hall)})" if city_hall else "City Hall"
-    site = mail.get_app_base_url(None, require_configured=True) if is_public_card_enabled("citations") else ""
+    site = mail.email_base_url() if is_public_card_enabled("citations") else ""
     look_up = (
         f"go to {esc(site)}/citations and enter citation number {ref} with a second detail it asks for, "
         "such as your street number or last name"
@@ -342,7 +342,7 @@ def _bill_file_name(bill: dict, pdf: bytes, fallback: str) -> str:
 
 
 @router.get("/bills/{bill_id}/receipt.pdf")
-def download_staff_bill_pdf(bill_id: int, request: Request, user: dict = Depends(require_billing_staff)):
+def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         r = conn.execute(
             sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
@@ -354,7 +354,7 @@ def download_staff_bill_pdf(bill_id: int, request: Request, user: dict = Depends
         bill = row_to_bill(r, include_private=True)
         letterhead = letterhead_html(conn)
         other_format = other_format_html(conn)
-        pay_page = online_pay_base(conn, request)
+        pay_page = online_pay_base(conn)
         issued, instructions = _issued_on(conn, bill), _citation_instructions_html(conn, bill)
     pdf = render_bill_pdf(bill, letterhead, other_format, pay_page, issued=issued, instructions=instructions)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
@@ -375,7 +375,7 @@ def download_public_bill_pdf(reference_number: str, request: Request, verify: st
         row = load_verified_public_bill(conn, reference_number, verify, request)
         letterhead = letterhead_html(conn)
         other_format = other_format_html(conn)
-        pay_page = online_pay_base(conn, request)
+        pay_page = online_pay_base(conn)
     if not may_open_online(current_user(request), row, public_bill_types()):
         raise HTTPException(status_code=404, detail="Bill not found")
     bill = row_to_bill(row, include_private=False)

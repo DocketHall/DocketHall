@@ -17,7 +17,6 @@
 import logging
 from datetime import timedelta
 from fastapi import Request
-from urllib.parse import urlparse
 
 from .env import settings as env_settings
 from . import mail_server, outbox, tenancy
@@ -102,26 +101,6 @@ def is_set_up(conn: Conn) -> bool:
     return mail_server.get_smtp_config(conn) is not None
 
 
-def _is_allowed_host(netloc: str) -> bool:
-    """Validate host header against ALLOWED_HOSTS env var (fail-closed when unset)."""
-    raw = env_settings.allowed_hosts.strip()
-    if not raw:
-        return False
-    clean_netloc = (netloc or "").strip()
-    if not clean_netloc or "@" in clean_netloc or "/" in clean_netloc or "\\" in clean_netloc:
-        return False
-    host = clean_netloc.split(":", 1)[0].strip().lower()
-    if not host:
-        return False
-    for pat in (p.strip().lower() for p in raw.split(",") if p.strip()):
-        if pat.startswith("*."):
-            if host == pat[2:] or host.endswith(pat[1:]):
-                return True
-        elif host == pat:
-            return True
-    return False
-
-
 def _local_base_url(request: Request) -> str:
     """The address of this computer as the request names it, or "" for any other host."""
     raw_host = (request.headers.get("host") or "").strip()
@@ -134,49 +113,33 @@ def _local_base_url(request: Request) -> str:
     return f"http://{raw_host}" if host in allowed_local else ""
 
 
-def _allowed_request_base_url(request: Request) -> str:
-    """The first allowed address among the request's Origin, Referer and Host headers, or ""."""
-    origin = (request.headers.get("origin") or "").strip().rstrip("/")
-    if origin.startswith(("http://", "https://")):
-        po = urlparse(origin)
-        if _is_allowed_host(po.netloc):
-            return origin
-    referer = (request.headers.get("referer") or "").strip()
-    if referer.startswith(("http://", "https://")):
-        p = urlparse(referer)
-        if p.scheme and p.netloc and _is_allowed_host(p.netloc):
-            return f"{p.scheme}://{p.netloc}"
-    raw_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
-    proto = raw_proto if raw_proto in ("http", "https") else "http"
-    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
-    if host and _is_allowed_host(host):
-        return f"{proto}://{host}"
-    return ""
+def email_base_url() -> str:
+    """The address that links in messages and papers start with, or "" while the server has none.
 
-
-def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:
-    """Resolve the public base URL for links in notification emails."""
-
+    It never comes from a request: whoever opens the link is not on the computer that asked for it.
+    """
     if tenancy.is_multi_tenant():
         tenant_url = tenancy.resolve_tenant_base_url()
-        if tenant_url:
+        if tenant_url or (tenancy.get_current_tenant_slug() or "default").lower() != "default":
             return tenant_url
-        if (tenancy.get_current_tenant_slug() or "default").lower() != "default":
-            return ""
-    env_url = env_settings.app_base_url.strip().rstrip("/")
-    if env_url:
-        return env_url
-    if require_configured:
-        # Only trust localhost when APP_BASE_URL is unset so Origin/Host cannot poison reset/SSO links.
-        # Allow FastAPI TestClient's synthetic "testserver" host strictly under CIVICDESK_TEST_PG=1.
-        return _local_base_url(request) if request is not None else ""
-    from_request = _allowed_request_base_url(request) if request is not None else ""
-    return from_request or "http://localhost:8080"
+    return env_settings.app_base_url.strip().rstrip("/")
 
 
-def _with_link(body: str, link_path: str, request: Request | None) -> str:
-    base = get_app_base_url(request, require_configured=True) if link_path else ""
+def get_app_base_url(request: Request) -> str:
+    """The address to send this visitor's own browser back to, such as after paying or signing in elsewhere.
+
+    Without a configured address only this computer's own name is believed, so a made-up Host cannot
+    choose where someone lands. For a message, use ``email_base_url``.
+    """
+    return email_base_url() or _local_base_url(request)
+
+
+def _with_link(body: str, link_path: str) -> str:
+    if not link_path:
+        return body
+    base = email_base_url()
     if not base:
+        logger.error("An email was queued without its link, because APP_BASE_URL is not set")
         return body
     path = link_path if link_path.startswith("/") else f"/{link_path}"
     # Only the workspace under /app asks who you are; every other page a message links to is public.
@@ -208,7 +171,7 @@ def send_notification_email(
     body: str,
     *,
     link_path: str = "",
-    request: Request | None = None,
+    request: Request | None = None,  # noqa: ARG001 - callers still pass it; links no longer depend on it
     conn: Conn | None = None,
     not_to: str = "",
 ) -> int:
@@ -219,7 +182,7 @@ def send_notification_email(
     (0 when email is off or nobody is selected). ``not_to`` is an address left out, for the person
     whose own action this reports.
     """
-    body = _with_link(body, link_path, request)
+    body = _with_link(body, link_path)
 
     def queue(on: Conn) -> int:
         to = [e for e in resolve_event_recipients(on, event_key) if e.lower() != not_to.strip().lower()]
@@ -241,7 +204,7 @@ def send_direct_email(
     body: str,
     *,
     link_path: str = "",
-    request: Request | None = None,
+    request: Request | None = None,  # noqa: ARG001 - callers still pass it; links no longer depend on it
     conn: Conn | None = None,
     expires_in: timedelta | None = None,
 ) -> int:
@@ -254,7 +217,7 @@ def send_direct_email(
     cleaned = [e.strip() for e in to_emails if e and "@" in e]
     if not cleaned:
         return 0
-    body = _with_link(body, link_path, request)
+    body = _with_link(body, link_path)
     if conn is not None:
         return _queue_email(conn, cleaned, subject, body, label="direct_email", expires_in=expires_in)
     try:

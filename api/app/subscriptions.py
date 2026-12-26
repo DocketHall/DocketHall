@@ -36,7 +36,7 @@ from .confirm_pages import email_link_page
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
 from .field_errors import field_error
-from .mail import get_app_base_url, send_direct_email
+from .mail import email_base_url, send_direct_email
 from . import outbox
 from .mail_server import get_smtp_config
 from .public_limits import enforce_visitor_limit
@@ -138,7 +138,7 @@ def notify_topic_subscribers(
     body: str,
     *,
     link_path: str = "",
-    request: Request | None = None,
+    request: Request | None = None,  # noqa: ARG001 - callers still pass it; links no longer depend on it
     conn: Conn | None = None,
 ) -> None:
     """Queue email (and text) alerts to active public subscribers of a topic.
@@ -150,7 +150,7 @@ def notify_topic_subscribers(
     if topic not in topics or is_demo_mode():
         return
     module_id = topics[topic][0]
-    base = get_app_base_url(request, require_configured=True)
+    base = email_base_url()
     path = link_path if (not link_path or link_path.startswith("/")) else f"/{link_path}"
     view_line = f"\n\nView on the Public Portal: {base}{path}" if (base and path) else ""
     if conn is not None:
@@ -312,13 +312,13 @@ def _subscribe_answer(email: str, count: int, email_sent: bool, held_back: bool)
 
 
 @router.post("/subscribe", response_model=SubscribeOut, response_model_exclude_unset=True)
-def subscribe(body: SubscribeIn, request: Request):
+def subscribe(body: SubscribeIn):
     email = _subscriber_address(body.email)
     chosen = _chosen_topics(body.topics)
     phone = re.sub(r"[^0-9+]", "", (body.phone or "").strip())[:24]
     subs, has_smtp = _save_unconfirmed(email, chosen, phone)
 
-    base = get_app_base_url(request, require_configured=True) if has_smtp else ""
+    base = email_base_url() if has_smtp else ""
     can_mail = bool(has_smtp and base)
     allowed_email = can_mail and check_public_confirm_email_rate_limit(email, "subscription")
     email_sent = _send_confirmation(email, subs, base) if allowed_email else False
@@ -539,7 +539,6 @@ def _queue_bulletin(rows: list[Row], subject: str, message: str, link: str, base
 @router.post("/bulletin")
 def send_email_bulletin(
     body: BulletinIn,
-    request: Request,
     user: dict = Depends(_require_bulletin_writer),
 ):
     require_not_demo_mode("Sending email bulletins")
@@ -552,7 +551,7 @@ def send_email_bulletin(
     clean_link = _validate_bulletin_link(body.link_path)
     rows = _bulletin_recipients(topic)
 
-    base = get_app_base_url(request, require_configured=True)
+    base = email_base_url()
     extra_link = _full_bulletin_link(clean_link, base)
     _queue_bulletin(rows, subj, msg_body, extra_link, base, topic, mod_id)
     record_audit(

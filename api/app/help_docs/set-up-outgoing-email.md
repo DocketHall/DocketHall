@@ -45,7 +45,8 @@ Select **Remove Email Config**, or uncheck the enable box and save. Sent message
 
 - The test fails: check the host, port, username and password. Ask your mail provider whether SMTP sign-in is allowed.
 - Messages arrive as junk: ask your IT provider to allow this server to send for your domain.
-- Links in messages are wrong or missing: the website address (`APP_BASE_URL`) must be set on the server.
+- Links in messages are wrong or missing, or password reset messages do not arrive: the website address (`APP_BASE_URL`) must be set on the server, for example `APP_BASE_URL=https://portal.example.gov ./scripts/deploy.sh`. While it is missing, administrators see a warning at the top of every screen and "The website address is not set" in [**Action Items**](/app/action-items).
+- Messages could not be sent: administrators see how many in [**Action Items**](/app/action-items), with the latest reason. **Unsent Messages** lists them.
 
 ## Related
 

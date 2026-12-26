@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.accounts import make_user, request_to, sign_in
+from tests.support.accounts import make_user, sign_in
 from tests.support.payments import ok, sql
 
 
@@ -75,7 +75,6 @@ def test_no_confirmation_is_sent_without_an_address_to_open_it_at(api_client, se
     user = users.create_user(
         users.CreateUserIn(username="no.link", role="applicant", email="no.link@example.com"),
         {"id": admin_id(), "username": "admin", "role": "admin"},
-        request_to(host="evil.example"),
     )
     assert sent_emails == []
     assert sql("SELECT count(*) FROM email_verification_tokens WHERE user_id = %s", user["id"])[0] == 0

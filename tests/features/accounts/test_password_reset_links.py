@@ -21,6 +21,8 @@ import re
 import pytest
 
 from tests.support.accounts import browser, make_user, request_to, sign_in, while_changing
+from tests.support.mailbox import working_mail
+from tests.support.outbox import deliver
 from tests.support.payments import ok, sql
 
 NEW = "Another-Long-Secret-7"
@@ -125,20 +127,61 @@ def test_requests_in_one_city_do_not_use_up_anothers(link, sent_emails):
     sql("INSERT INTO tenant_elmwood.users SELECT * FROM public.users WHERE id = %s", user["id"])
     sent_emails.clear()
     with tenant_context("elmwood", "tenant_elmwood"):
-        password_routes.request_password_reset(password_routes.PasswordResetRequestIn(identifier=user["username"]), request_to())
+        password_routes.request_password_reset(password_routes.PasswordResetRequestIn(identifier=user["username"]))
     assert len(sent_emails) == 1
 
 
-@pytest.mark.parametrize("headers", [{"host": "evil.example"}, {"host": "evil.example", "origin": "http://evil.example"}])
-def test_no_link_is_sent_for_a_site_address_the_visitor_made_up(api_client, sent_emails, monkeypatch, headers):
+def test_no_link_is_sent_while_the_site_has_no_address(api_client, sent_emails, monkeypatch, caplog):
     from app.sign_in import password_routes, registration
     from fastapi import Response
 
     monkeypatch.delenv("APP_BASE_URL", raising=False)
     user = make_user()
-    password_routes.request_password_reset(password_routes.PasswordResetRequestIn(identifier=user["username"]), request_to(**headers))
-    registration.register(registration.RegisterIn(first_name="Pat", email="new@example.com", password=NEW), Response(), request_to(**headers))
+    password_routes.request_password_reset(password_routes.PasswordResetRequestIn(identifier=user["username"]))
+    registration.register(registration.RegisterIn(first_name="Pat", email="new@example.com", password=NEW), Response(), request_to(host="localhost"))
     assert not sent_emails
+    assert "could not be sent, because APP_BASE_URL is not set" in caplog.text
+
+
+@pytest.mark.parametrize("origin", ["http://127.0.0.1:8080", "http://old-name.example"])
+def test_a_reset_asked_for_under_another_address_links_to_the_configured_one(anon_client, monkeypatch, origin):
+    waiting = working_mail(monkeypatch)
+    user = make_user()
+    host = origin.removeprefix("http://")
+    ok(anon_client.post("/api/password-reset/request", json={"identifier": user["username"]}, headers={"Host": host, "Origin": origin}))
+    [(_, _, body)] = waiting()
+    assert "\nhttps://city.example/#reset=" in body and host not in body
+
+
+def test_another_site_cannot_use_the_reset_form(anon_client, monkeypatch):
+    waiting = working_mail(monkeypatch)
+    user = make_user()
+    refused = anon_client.post("/api/password-reset/request", json={"identifier": user["username"]}, headers={"Origin": "http://evil.example"})
+    assert refused.status_code == 403 and waiting() == []
+
+
+def test_a_reset_without_outgoing_email_answers_the_same_and_is_logged(anon_client, caplog):
+    user = make_user()
+    answers = [ok(anon_client.post("/api/password-reset/request", json={"identifier": name})) for name in (user["username"], "nobody-here")]
+    assert answers[0] == answers[1]
+    assert caplog.text.count("could not be sent, because outgoing email is not set up") == 1
+
+
+def test_a_reset_the_mail_server_refuses_is_logged_and_shown_to_staff(admin_client, anon_client, monkeypatch, caplog):
+    def refuse(*_args, **_kwargs):
+        raise OSError("connection refused")
+
+    working_mail(monkeypatch)
+    monkeypatch.setattr("app.mail_server.send_smtp_mail", refuse)
+    user = make_user()
+    ok(anon_client.post("/api/password-reset/request", json={"identifier": user["username"]}))
+    assert sql("SELECT expires_at - created_at <= interval '30 minutes' FROM core_outbox")[0] is True
+    deliver()
+    assert "failed, attempt 1: Could not send the email (OSError)" in caplog.text
+    sql("UPDATE core_outbox SET expires_at = now()")
+    deliver()
+    [item] = [i for i in ok(admin_client.get("/api/notifications/pending"))["items"] if i["key"].startswith("mail-")]
+    assert (item["title"], item["detail"]) == ("1 email could not be sent", "Could not send the email (OSError)")
 
 
 def test_an_account_without_an_email_is_sent_nothing(api_client, sent_emails):

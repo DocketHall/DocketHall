@@ -24,6 +24,7 @@ import hmac
 import logging
 import os
 from typing import Any, overload
+from urllib.parse import urlparse
 
 _YES = ("1", "true", "yes")
 _NO = ("0", "false", "no")
@@ -129,12 +130,16 @@ def _tri_state(help: str, allowed: str = _FLAG) -> Setting[bool | None]:
     return Setting("", help, parse, allowed)
 
 
+def _is_web_address(address: str) -> bool:
+    parsed = urlparse(address)
+    return parsed.scheme in ("http", "https") and bool(parsed.hostname) and not (parsed.query or parsed.fragment)
+
+
 class Settings:
     """The variables the API reads, by name in lower case."""
 
     # Addresses and hosting
-    app_base_url = _text("", "Public address, used in email links, PDF links and request checks")
-    allowed_hosts = _text("", "Comma-separated host names accepted when `APP_BASE_URL` is unset")
+    app_base_url = _text("", "Public address, such as `https://portal.example.gov`: every link in an email or PDF starts with it. Required with `ENVIRONMENT=production` or `MANAGED_HOSTING`")
     cookie_secure = _tri_state("Send cookies over HTTPS only. Unset follows `APP_BASE_URL`")
     trusted_proxies = _text("", "Proxies whose forwarded client address is believed")
     environment = _text("", "`production` turns on stricter checks")
@@ -255,6 +260,15 @@ class Settings:
                 setting.check()
             except SettingError as exc:
                 problems.append(str(exc))
+        address = self.app_base_url.strip()
+        if address and not _is_web_address(address):
+            problems.append(f"APP_BASE_URL={address!r}: use the full public address, such as https://portal.example.gov")
+        if not address:
+            missing = "APP_BASE_URL is not set, so emails go out without links and password resets cannot be sent"
+            if self.managed_hosting or self.environment.strip().lower() in ("production", "prod"):
+                problems.append(missing)
+            else:
+                logging.getLogger(__name__).error("%s. Set it to the public address of this site.", missing)
         if problems:
             raise SettingError("Invalid settings:\n  " + "\n  ".join(problems))
 

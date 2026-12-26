@@ -307,11 +307,11 @@ def list_batches() -> list[dict]:
     ]
 
 
-def batch_pdf(batch_id: str, limit: int, offset: int, request: Request | None = None) -> bytes:
+def batch_pdf(batch_id: str, limit: int, offset: int) -> bytes:
     with pool.connection() as conn:
         rows = queries.statements_in_batch(conn, batch_id, limit, offset)
         other_format = other_format_html(conn)
-        pay_page = online_pay_base(conn, request)
+        pay_page = online_pay_base(conn)
     if not rows:
         raise HTTPException(status_code=404, detail="No utility statements found for this batch")
     return render_utility_batch_pdf([row_to_bill(r, include_private=True) for r in rows], other_format, pay_page)

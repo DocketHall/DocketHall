@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 import unittest
 from unittest import mock
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from pydantic import ValidationError
 
@@ -175,7 +175,6 @@ class EmailTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as c3:
                 subscriptions.subscribe(
                     subscriptions.SubscribeIn(email=bad, topics=["agendas"]),
-                    MagicMock(),
                 )
             self.assertEqual(c3.exception.status_code, 400)
             with self.assertRaises(HTTPException) as c4:

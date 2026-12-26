@@ -21,9 +21,9 @@ def reminded_on(bill):
 
 
 def test_a_screen_can_ask_whether_mail_is_set_up(admin_client, anon_client):
-    assert ok(admin_client.get(STATUS)) == {"configured": False}
+    assert ok(admin_client.get(STATUS)) == {"configured": False, "has_site_address": True}
     mail_settings()
-    assert ok(admin_client.get(STATUS)) == {"configured": True}
+    assert ok(admin_client.get(STATUS)) == {"configured": True, "has_site_address": True}
     assert anon_client.get(STATUS).status_code == 401
 
 

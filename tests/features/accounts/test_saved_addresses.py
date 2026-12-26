@@ -326,7 +326,7 @@ def test_there_is_nothing_to_verify_without_an_email_address(api_client):
 
 
 def test_no_verification_link_is_made_without_the_sites_address(resident, monkeypatch):
-    monkeypatch.setattr("app.my_account.get_app_base_url", lambda *_, **__: "")
+    monkeypatch.setattr("app.my_account.email_base_url", lambda: "")
     refused = resident.post(VERIFY)
     assert refused.status_code == 400 and "APP_BASE_URL" in refused.json()["detail"]
 

@@ -44,7 +44,7 @@ from .payments.my_bills import bills_for_email
 from .rows import Row, require_row, returned_row
 from .stripe_api import get_external_payment_url, key_rejected
 from .registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
-from .mail import get_app_base_url
+from .mail import email_base_url
 from .storage import remove_storage_objects
 from . import mail, rate_limit, residency, saved_contact, tenancy
 
@@ -228,7 +228,7 @@ def delete_my_address(address_id: int, user: dict = Depends(require_authenticate
 
 
 @router.post("/verify-email/request")
-def request_my_email_verification(request: Request, user: dict = Depends(require_authenticated)):
+def request_my_email_verification(user: dict = Depends(require_authenticated)):
     require_not_demo_mode("Email verification")
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Platform support sessions do not have a local profile email")
@@ -246,7 +246,7 @@ def request_my_email_verification(request: Request, user: dict = Depends(require
     if bool(urow["email_verified"]):
         return {"ok": True, "already_verified": True, "message": "Your email address is already verified."}
 
-    base_url = get_app_base_url(request, require_configured=True)
+    base_url = email_base_url()
     if not base_url:
         raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured before sending verification emails")
 

@@ -61,3 +61,28 @@ def test_an_empty_value_counts_as_unset(monkeypatch, name):
     # docker-stack.yml passes many variables through as empty strings.
     monkeypatch.setenv(name, "")
     settings.validate()
+
+
+@pytest.mark.parametrize(("name", "value"), [("ENVIRONMENT", "production"), ("ENVIRONMENT", "Prod"), ("MANAGED_HOSTING", "true")])
+def test_a_production_server_does_not_start_without_its_address(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    monkeypatch.setenv("APP_BASE_URL", " ")
+    with pytest.raises(SettingError, match="APP_BASE_URL is not set"):
+        settings.validate()
+    monkeypatch.setenv("APP_BASE_URL", "https://portal.example.gov")
+    settings.validate()
+
+
+def test_any_other_server_starts_without_its_address_and_logs_an_error(monkeypatch, caplog):
+    for name in ("APP_BASE_URL", "ENVIRONMENT", "MANAGED_HOSTING"):
+        monkeypatch.delenv(name, raising=False)
+    settings.validate()
+    [record] = [r for r in caplog.records if "APP_BASE_URL is not set" in r.getMessage()]
+    assert record.levelname == "ERROR"
+
+
+@pytest.mark.parametrize("address", ["portal.example.gov", "ftp://portal.example.gov", "https://", "https://a.example/?x=1", "https://a.example/#x"])
+def test_an_address_that_cannot_start_a_link_is_refused(monkeypatch, address):
+    monkeypatch.setenv("APP_BASE_URL", address)
+    with pytest.raises(SettingError, match="full public address"):
+        settings.validate()
