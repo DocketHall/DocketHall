@@ -29,6 +29,7 @@ from .models import (
 )
 from . import queries
 from ....db import pool
+from ....field_errors import field_error
 from ....paging import cut_pages
 from ....registry import is_feature_enabled
 from ....rows import Row
@@ -167,6 +168,11 @@ def remove_resource(resource_id: int) -> str:
 # ------------------------------------------------------------------ board and commission seats
 
 
+def _check_term(start: str, end: str) -> None:
+    if start and end and end < start:  # the form sends both as YYYY-MM-DD, which sorts by date
+        raise field_error("The term ends before it starts.", "term_end")
+
+
 def seats() -> list[dict]:
     with pool.connection() as conn:
         return [shown.seat(r) for r in queries.all_seats(conn)]
@@ -174,6 +180,7 @@ def seats() -> list[dict]:
 
 def add_seat(body: BoardMemberIn) -> dict:
     values = _typed(body, "board_name", "Board / Commission name is required")
+    _check_term(values["term_start"], values["term_end"])
     with pool.connection() as conn:
         return shown.seat(queries.insert_seat(conn, values))
 
@@ -181,7 +188,10 @@ def add_seat(body: BoardMemberIn) -> dict:
 def change_seat(seat_id: int, body: BoardMemberPatch) -> dict:
     changes = _typed(body, "board_name", "Board / Commission name is required")
     with pool.connection() as conn:
-        return shown.seat(_found(queries.update_seat(conn, seat_id, changes), "Board member not found"))
+        row = _found(queries.update_seat(conn, seat_id, changes), "Board member not found")
+        if {"term_start", "term_end"} & changes.keys():
+            _check_term(row["term_start"], row["term_end"])  # raising rolls the change back
+        return shown.seat(row)
 
 
 def remove_seat(seat_id: int) -> None:
