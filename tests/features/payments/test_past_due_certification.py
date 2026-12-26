@@ -1,5 +1,7 @@
 """Only money that is past due can be certified to property taxes."""
 
+from datetime import timedelta
+
 from tests.support.payments import account, days_ago, make_account, make_bill, ok, sql
 
 CERTIFY = "/api/utilities/tax-certification/certify"
@@ -90,3 +92,32 @@ def test_a_past_due_amount_at_the_city_minimum_is_not_certified(admin_client):
     make_account(admin_client, parcel_id="PAR-1", previous_balance=80)
     over = make_account(admin_client, parcel_id="PAR-2", previous_balance=80.01)
     assert _listed(admin_client) == {over["account_number"]: 80.01}
+
+
+def test_certifying_one_account_changes_only_its_bills_and_not_one_due_today(admin_client):
+    from app.civic_time import city_today
+    from app.db import pool
+    from app.payments.bill_queries import certify_open_statements
+
+    mine = make_account(admin_client, parcel_id="PAR-1", previous_balance=80)
+    theirs = make_account(admin_client, parcel_id="PAR-2", previous_balance=80)
+    later = (city_today() + timedelta(days=30)).isoformat()
+    carried, other = (_statement(admin_client, made, later, "20") for made in (mine, theirs))
+    due_today = _statement(admin_client, make_account(admin_client, parcel_id="PAR-3"), city_today().isoformat(), "40")
+    before = _bill(other["id"])
+    with pool.connection() as conn, conn.transaction():
+        for bill in (carried, due_today):
+            certify_open_statements(conn, bill["account_number"], city_today(), lambda cents: str(cents))
+    assert _bill(carried["id"])[1] == 2000  # what it brought forward went to the county
+    assert _bill(other["id"]) == before
+    assert _bill(due_today["id"])[0] == "unpaid"
+
+
+def test_an_import_carries_over_what_that_account_owes(admin_client):
+    from app.db import pool
+    from app.modules.utilities.imports import _imported_previous_balance
+
+    make_account(admin_client, "W-1", previous_balance=80)
+    make_account(admin_client, "W-2", previous_balance=5)
+    with pool.connection() as conn:
+        assert _imported_previous_balance(conn, {}, "w-2") == 5
