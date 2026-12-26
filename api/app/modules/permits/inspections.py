@@ -130,6 +130,14 @@ def _corrections(result: str, checklist: list[dict], notes: str) -> str:
     return "\n\nCorrections needed:\n" + "\n".join(lines) if lines else ""
 
 
+def _check_asked_day(conn: Conn, by_staff: bool, result: str, day: str) -> None:
+    """The day of a new inspection: an applicant asks for a working day, and staff do not set a visit in the past."""
+    if not by_staff:
+        _require_visit_day(conn, day)
+    elif result == "scheduled":
+        _require_day_to_come(conn, day)
+
+
 def _added(result: str, by_staff: bool) -> str:
     """What the history says of a new inspection. An applicant only asks for one."""
     if not by_staff:
@@ -169,9 +177,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     status_code=429,
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
-            _require_visit_day(conn, body.scheduled_date)
-        elif result == "scheduled":
-            _require_day_to_come(conn, body.scheduled_date)
+        _check_asked_day(conn, is_mgr, result, body.scheduled_date)
         applicant_email = resolve_applicant_email(conn, permit)
         notes = body.notes.strip()
         if notes and not is_mgr:
