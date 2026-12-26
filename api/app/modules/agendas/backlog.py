@@ -490,10 +490,12 @@ def _place_backlog_item(
             meeting_date = returned_row(conn.execute(
                 "SELECT meeting_date FROM agendas WHERE id = %s", (target_agenda_id,)
             ))["meeting_date"]
-            conn.execute(
-                "UPDATE agenda_items SET target_date = %s WHERE id = %s",
-                (advance_due_date(meeting_date or due, recurrence, recurrence_month, city_today(conn)), item_id),
-            )
+            # Counted from its own due date, so that the day it falls due does not drift to meeting days.
+            today = city_today(conn)
+            following = advance_due_date(due or meeting_date, recurrence, recurrence_month, today)
+            while following and meeting_date and following <= meeting_date:
+                following = advance_due_date(following, recurrence, recurrence_month, today)
+            conn.execute("UPDATE agenda_items SET target_date = %s WHERE id = %s", (following, item_id))
     else:
         placed_id = item_id
         clear_item_minutes(conn, item_id)

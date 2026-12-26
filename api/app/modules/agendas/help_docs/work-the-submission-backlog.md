@@ -45,6 +45,7 @@ Use **To Backlog** on the agenda item to take it off. A declined or accepted pro
 
 ## If something goes wrong
 
+- A repeating item's next due date is counted from its last due date, not from the meeting it went to. An item moved back from an agenda keeps its due date.
 - "Submission has already been reviewed": someone else decided on it. Reload the page.
 - A file added to a backlog item is refused: PDF, Word, Excel and PowerPoint files are checked for accessibility, and the message says what to correct. For a damaged file, save a new copy in the program that made it and upload that.
 - The agenda you want is not listed: it is finalized.

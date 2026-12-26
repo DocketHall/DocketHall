@@ -304,7 +304,9 @@ def move_item_to_backlog(
         target_date = body.target_date if body else None
         cleared = clear_item_minutes(conn, item_id)
         conn.execute(
-            "UPDATE agenda_items SET agenda_id = NULL, position = %s, target_body = %s, target_date = %s WHERE id = %s",
+            # An item that came from the backlog keeps the day it was due, unless another is sent.
+            "UPDATE agenda_items SET agenda_id = NULL, position = %s, target_body = %s, "
+            "target_date = COALESCE(%s, target_date) WHERE id = %s",
             (next_pos, target_body, target_date, item_id),
         )
         renumber_items(conn, agenda_id)
