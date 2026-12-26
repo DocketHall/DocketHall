@@ -88,7 +88,7 @@ CHANGED_SINCE = (
 
 def _comparable(name: str, value: str | list | None) -> str | list:
     if name == "minutes_roll_call":
-        return sorted((e["member"], e["vote"]) for e in json.loads(_roll_call_json(value or [])))
+        return sorted((e["member"], e["vote"]) for e in json.loads(_roll_call_json(value if isinstance(value, list) else [])))
     return str(value or "").strip()
 
 

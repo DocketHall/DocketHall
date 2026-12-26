@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import LiveMeetingTab from '../LiveMeetingTab.jsx';
+import { ToastProvider } from '../../../core/toast.jsx';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -177,7 +178,7 @@ describe('live clerk console', () => {
     ['Finalized Agendas', 'Live Voting Board is broadcasting'],
   ])('says who can see the board when it is turned on for an agenda in %s', async (status, words) => {
     agenda.status = status;
-    render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
+    render(<ToastProvider><Harness>{(props) => <LiveMeetingTab {...props} />}</Harness></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Broadcast Board' }));
     expect((await screen.findAllByText(words)).length).toBeGreaterThan(0);
   });

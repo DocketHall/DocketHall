@@ -482,7 +482,6 @@ describe('running an agenda from its page', () => {
       expect(await screen.findByText('Template saved.')).toBeInTheDocument();
       expect(sentBodies(mockApi, 'POST', `${PAGE}/save-template`)).toEqual([{ name: 'Regular' }]);
       routes[`POST ${PAGE}/save-template`] = new Error("A meeting template named 'Regular' already exists.");
-      await open();
       fireEvent.click(more('Save as Template'));
       await answer('Save Template');
       expect(await screen.findByText("A meeting template named 'Regular' already exists.")).toBeInTheDocument();

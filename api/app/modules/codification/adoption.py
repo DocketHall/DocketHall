@@ -32,7 +32,7 @@ def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[i
         "SELECT id, body, is_published FROM code_sections WHERE chapter_id = %s AND section_number = %s",
         (text.chapter_id, text.section_number),
     ).fetchone()
-    was_visible = bool(existing) and section_publicly_visible(conn, existing["id"])
+    was_visible = existing is not None and section_publicly_visible(conn, existing["id"])
     if existing:
         section_id, previous_body = existing["id"], existing["body"]
         new_body = text.body or previous_body

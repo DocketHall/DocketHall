@@ -302,7 +302,7 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
         prev = lock_record(conn, doc_id)
         if not prev:
             raise HTTPException(status_code=404, detail="Repository record not found")
-        number = changes["doc_number"]
+        number = str(changes["doc_number"] or "")
         # Records that already share a number can still be edited, so that one of them can be renumbered.
         if number and number.lower() != prev["doc_number"].lower():
             require_new_number(conn, number, but_record=doc_id)
