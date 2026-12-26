@@ -834,6 +834,20 @@ describe('PDF accessibility staff actions', () => {
         .toEqual(['Start request 5', 'Mark Fulfilled request 5', 'Decline request 5']);
     });
 
+    it('leaves the stored files unchecked until their tab is opened, then checks them once', async () => {
+      await openRequests({ [`GET ${LIST}`]: { items: [ask()] }, [`PATCH ${LIST}/5`]: { result_emailed: false } });
+      press('Start request 5');
+      expect(await screen.findByText(/^Request #5 is now/)).toBeInTheDocument();
+      await settle();
+      expect(requests('GET', AUDIT)).toHaveLength(0);
+      fireEvent.click(screen.getByRole('tab', { name: 'Stored Files' }));
+      expect(await screen.findByRole('region', { name: 'PDF accessibility audit results' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: /^Accessibility Requests/ }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Stored Files' }));
+      await settle();
+      expect(requests('GET', AUDIT)).toHaveLength(1);
+    });
+
     it('sends the answer with the note, and keeps the note when refused', async () => {
       await openRequests({ [`GET ${LIST}`]: { items: [ask()] }, [`PATCH ${LIST}/5`]: refuse('Try later', 500) });
       type('Resolution note for request 5', 'Mailed a copy');

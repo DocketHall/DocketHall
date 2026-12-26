@@ -54,9 +54,9 @@ function usePdfAccessibility(tab: string, canManageSettings: boolean) {
   const [warnings, setWarnings] = useState<string[]>([]);
   const upload = useUploadState();
   const preview = usePreviewState();
-  const audit = useAudit(setWarnings, canManageSettings);
-  const { loadAudit, auditItems } = audit;
-  const requests = useRequests({ loadAudit, showToast });
+  const audit = useAudit(setWarnings, canManageSettings, tab === 'audit');
+  const { loadAudit, reloadIfOpened, auditItems } = audit;
+  const requests = useRequests({ reloadIfOpened, showToast });
   const settings = usePolicySettings({ setWarnings, showToast });
   const { loadRequests } = requests;
   const { loadSettings } = settings;
