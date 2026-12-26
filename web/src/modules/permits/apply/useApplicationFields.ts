@@ -48,19 +48,20 @@ function useMainFields(initialContact: Contact) {
   const [parcelSearch, setParcelSearch] = useState('');
   const [projectGoal, setProjectGoal] = useState('');
   const [goalHint, setGoalHint] = useState('');
+  const [foundDesc, setFoundDesc] = useState(''); // the description the permit finder filled in
   const [activeBucket, setActiveBucket] = useState('');
   // useState setters never change, so this one object is safe to depend on.
   const [setters] = useState(() => ({
     setTypeId, setUseId, setApplicantName, setApplicantEmail, setApplicantPhone, setPropertyAddress,
     setBuildingName, setSuiteName, setParcelId, setOwnerName, setProjectDesc, setEstValue, setProjectName,
     setCustomData, setPrerequisitePermitId, setAcceptedTerms, setParcelSearch, setProjectGoal, setGoalHint,
-    setActiveBucket,
+    setActiveBucket, setFoundDesc,
   }));
   return {
     values: {
       typeId, useId, applicantName, applicantEmail, applicantPhone, propertyAddress, buildingName, suiteName,
       parcelId, ownerName, projectDesc, estValue, projectName, customData, prerequisitePermitId, acceptedTerms,
-      parcelSearch, projectGoal, goalHint, activeBucket,
+      parcelSearch, projectGoal, goalHint, activeBucket, foundDesc,
     },
     setters,
   };

@@ -535,6 +535,20 @@ describe('filling in an application', () => {
       expect(screen.getByRole('status')).toHaveTextContent('No exact match found');
       expect(screen.getByLabelText(/^Permit Type/)).toHaveValue('');
     });
+
+    it('replaces the last search\'s words in the description, but not the applicant\'s own', async () => {
+      await show({}, { initialTypeId: null, initialUseId: null });
+      const search = (words) => { type(/^Not sure\? Describe your project/, words); click('Find Right Permit'); };
+      const description = () => screen.getByLabelText(/^Project Description/);
+      search('Put up a shed');
+      search('Build a deck');
+      expect(description()).toHaveValue('Build a deck');
+      search('zzz');
+      expect(description()).toHaveValue('zzz');
+      type(/^Project Description/, 'My own words');
+      search('Put up a shed');
+      expect(description()).toHaveValue('My own words');
+    });
   });
 
   it('follows the chosen type: only its uses, its documents and its fields', async () => {
