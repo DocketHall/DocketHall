@@ -4,10 +4,10 @@ import io
 
 import pytest
 from fastapi import HTTPException
-from PIL import Image
+from PIL import Image, ImageFile
 from pypdf import PdfWriter
 
-from app.pdf import separate_process
+from app import separate_process
 from app.storage import validate_document_upload
 from tests.support.payments import ok
 from tests.support.pdf_files import small_pdf
@@ -48,11 +48,18 @@ def test_a_pdf_locked_with_a_password_is_taken():
 
 
 @pytest.mark.parametrize(("name", "kind"), [("a.png", "PNG"), ("a.jpg", "JPEG"), ("a.jpeg", "JPEG"), ("a.gif", "GIF"), ("a.webp", "WEBP")])
-def test_a_picture_cut_short_is_refused(name, kind):
+def test_a_picture_cut_short_is_refused(name, kind, monkeypatch):
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)  # as WeasyPrint leaves it
     whole = picture(kind)
     assert validate_document_upload(name, whole).startswith("image/")
     error = refused(name, whole[: len(whole) // 2])
     assert error.status_code == 400 and "picture is damaged" in error.detail
+    assert ImageFile.LOAD_TRUNCATED_IMAGES is True
+
+
+@pytest.mark.parametrize("size", [(1, 1), (8, 4), (2000, 3)])
+def test_a_small_or_narrow_picture_is_taken(size):
+    assert validate_document_upload("a.jpg", picture("JPEG", size)) == "image/jpeg"
 
 
 def test_a_busy_server_says_so_and_does_not_call_the_file_damaged(monkeypatch):

@@ -26,9 +26,8 @@ import sys
 import threading
 from typing import Any
 
-from ..child_process import TooMuchOutput, run_limited
-from ..untrusted_text import storable
-from .typesetting import minimal_env
+from .child_process import TooMuchOutput, minimal_env, run_limited
+from .untrusted_text import storable
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +69,7 @@ def _run(worker: str, job: str, data: bytes, seconds: float, options: dict[str, 
             b"".join((json.dumps({"job": job, "options": options}).encode("ascii"), b"\n", data)),
             seconds=seconds,
             most_bytes=_ANSWER_BYTES + _LINE_ROOM_BYTES,
-            cwd=Path(__file__).parents[2],
+            cwd=Path(__file__).parents[1],
             env=minimal_env(),
         )
     except (subprocess.TimeoutExpired, TooMuchOutput) as exc:

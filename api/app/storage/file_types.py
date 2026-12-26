@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import io
 import os
+import threading
 
 from fastapi import HTTPException
 
@@ -153,17 +154,27 @@ _DAMAGED_PICTURE = "This picture is damaged or too large to open. Save it again,
 _PICTURE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 
 
+# Held while Pillow is told not to forgive a cut-short picture, which is a setting of the whole process.
+_strict_pictures = threading.Lock()
+
+
 def _picture_opens(raw: bytes) -> bool:
     # Imported here: slow to load.
-    from PIL import Image
+    from PIL import Image, ImageFile
 
-    try:
-        with Image.open(io.BytesIO(raw)) as img:
-            # A JPEG is read through at an eighth of its size, so that a large photo takes little memory.
-            img.draft(img.mode, (img.width // 8, img.height // 8))
-            img.load()
-    except Exception:  # Pillow raises many kinds of error for a damaged file
-        return False
+    with _strict_pictures:
+        # WeasyPrint, once loaded, has Pillow fill in whatever a cut-short picture lacks.
+        forgiving = ImageFile.LOAD_TRUNCATED_IMAGES
+        ImageFile.LOAD_TRUNCATED_IMAGES = False
+        try:
+            with Image.open(io.BytesIO(raw)) as img:
+                # A JPEG is read through at about an eighth of its size, so that a large photo takes little memory.
+                img.draft(img.mode, (max(1, img.width // 8), max(1, img.height // 8)))
+                img.load()
+        except Exception:  # Pillow raises many kinds of error for a damaged file
+            return False
+        finally:
+            ImageFile.LOAD_TRUNCATED_IMAGES = forgiving
     return True
 
 
@@ -174,7 +185,7 @@ def _damage(ext: str, raw: bytes) -> str | None:
     if ext != ".pdf":
         return None
     # Imported here: it needs modules that need this one.
-    from ..pdf.separate_process import PdfJobError, opens_as_pdf
+    from ..separate_process import PdfJobError, opens_as_pdf
 
     try:
         return None if opens_as_pdf(raw) else _DAMAGED_PDF
