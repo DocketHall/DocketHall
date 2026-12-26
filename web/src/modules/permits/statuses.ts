@@ -27,3 +27,9 @@ export const DECIDED_STATUSES: string[] = ['approved', 'issued', ...FINISHED_STA
 
 /** Checkout refuses these. A closed or expired permit can still pay what it owes. */
 export const UNPAYABLE_STATUSES: string[] = ['draft', 'denied', 'revoked', 'withdrawn', 'cancelled'] satisfies PermitStatus[];
+
+/** An entry of the activity log, where a change of status is kept as its stored words: "Status -> needs_info". */
+export function codesInWords(entry: string): string {
+  return entry.replace(/\b(under_review|needs_info|in_progress|revisions_required)\b/g, (code) => code.replace('_', ' '))
+    .replace(/-> na\b/g, '-> not applicable');
+}

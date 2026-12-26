@@ -80,11 +80,13 @@ const PROPERTY_FIELDS = ['parcel_id', 'owner_name', 'estimated_value', 'contract
 interface PermitApplyPageProps {
   initialTypeId?: number | null;
   initialUseId?: number | null;
+  /** Opened from the review queue: staff go back there, and not to My Permits. */
+  fromQueue?: boolean;
   onNavigate: (section: string) => void;
   me?: UserPayload | null;
 }
 
-export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate, me = null }: PermitApplyPageProps) {
+export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, fromQueue = false, onNavigate, me = null }: PermitApplyPageProps) {
   const keepRef = useKeepFocus();
   // Staff enter applications for other people, so nothing of their own is filled in.
   const forSomeoneElse = hasPermission(me, 'permits.manage');
@@ -101,7 +103,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   });
   const surveyNotice = useSurveyNotice(form.propertyAddress, form.parcelId);
   const { selectedType, selectedUse, availableUses, isAnnualLicense, isReq } = useSelection(catalog, form.typeId, form.useId);
-  const saveOrSubmit = useSaveApplication({ form, selectedUse, forSomeoneElse, showToast, onNavigate });
+  const saveOrSubmit = useSaveApplication({ form, selectedUse, forSomeoneElse, fromQueue, showToast, onNavigate });
   // The email of the applicant's own account is a way to reply.
   const needsContact = Boolean(me) && !forSomeoneElse && !me?.email;
   const { headingRef, check, change } = useAnswerCheck({ form, needsContact });

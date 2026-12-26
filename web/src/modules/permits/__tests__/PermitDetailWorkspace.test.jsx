@@ -117,6 +117,9 @@ describe('permit workspace', () => {
   it('lets staff record an application as withdrawn', async () => {
     render(show(permit));
     expect(screen.getByRole('option', { name: 'Withdrawn' })).toBeInTheDocument();
+    cleanup();
+    render(show({ ...permit, status: 'denied' }));
+    expect(screen.queryByRole('option', { name: 'Withdrawn' })).not.toBeInTheDocument();
     await act(async () => {});
   });
 
@@ -446,6 +449,19 @@ describe('staff actions', () => {
       blocked(saveReview());
     });
 
+    it('with unfinished inspections waits for the override', async () => {
+      const unfinished = { ...certified, closing_inspection_issues: ['No final inspection is recorded.'] };
+      await show(unfinished, { [`PATCH ${PERMIT}`]: { ...unfinished, status: 'closed' } });
+      expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
+      type('Status', 'closed');
+      expect(screen.getByText('Unfinished Inspections:').parentElement).toHaveTextContent('No final inspection is recorded.');
+      blocked(saveReview());
+      check('Override inspections and close permit anyway');
+      fireEvent.click(saveReview());
+      await message('Updated PRM-2026-0042');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed', override_inspections: true }]);
+    });
+
     it('waits for the as-built drawing', async () => {
       await show({ ...issued, requires_as_built: true, as_built_status: 'under_review' });
       type('Status', 'closed');
@@ -740,7 +756,7 @@ describe('staff actions', () => {
     it('starts a follow-up permit for the same property', async () => {
       await show({ ...permit, parcel_id: '01-2', owner_name: 'Pat' });
       choose('+ Create Follow-Up Permit');
-      expect(window.location.pathname).toBe('/app/permits-apply');
+      expect(window.location.pathname).toBe('/app/permits-review/new');
       expect(JSON.parse(sessionStorage.getItem(PERMIT_PREFILL_STORAGE_KEY))).toEqual({
         project_name: '10 Oak St Project', property_address: '10 Oak St', parcel_id: '01-2', owner_name: 'Pat', applicant_name: 'Jane Resident',
         applicant_email: '', applicant_phone: '', prerequisite_permit_id: 42,

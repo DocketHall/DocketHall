@@ -28,3 +28,12 @@ export async function confirmOpenItems(name: string, checklist: { status?: strin
     danger: true,
   }));
 }
+
+// The server starts a note with this when the applicant wrote it.
+const APPLICANT_NOTE = 'From the applicant: ';
+
+/** Whether a visit that did not pass says nothing yet of what must be corrected. The server asks the same. */
+export function needsReason(result: string, checklist: { status?: string }[], notes: string): boolean {
+  if (result !== 'failed' && result !== 'partial') return false;
+  return !checklist.some((c) => c.status === 'fail') && !notes.split(APPLICANT_NOTE)[0].trim();
+}

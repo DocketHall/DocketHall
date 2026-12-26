@@ -24,6 +24,7 @@ import ContractorForm from './contractors/ContractorForm.jsx';
 import ContractorDirectory from './contractors/ContractorDirectory.jsx';
 import { reminderSummary, type ReminderResult } from '../../core/sentCount.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
+import { confirmReminders } from './confirmReminders.js';
 
 export default function ContractorsManagePage({ initialTab = '' }: { initialTab?: string }) {
   const keepRef = useKeepFocus();
@@ -51,6 +52,7 @@ export default function ContractorsManagePage({ initialTab = '' }: { initialTab?
             className="btn sm"
             onClick={async () => {
               try {
+                if (!(await confirmReminders('/api/permits/contractors/reminders-due', showToast))) return;
                 const res = await api<ReminderResult>('/api/permits/contractors/send-reminders', { method: 'POST' });
                 const done = reminderSummary(res);
                 showToast(done.message, done.type);

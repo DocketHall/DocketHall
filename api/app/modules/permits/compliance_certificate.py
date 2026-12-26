@@ -45,6 +45,11 @@ _NOT_PASSED_TEXT = (
 )
 
 
+def new_number(year: int, prog_id: int) -> str:
+    """The number of a program's first certificate. It keeps it, also one from when numbers began like a complaint's."""
+    return f"COC-{year}-{prog_id:04d}"
+
+
 def _has_passed(p: dict | Row) -> bool:
     return p["last_result"] == "passed" and p["status"] != "non_compliant"
 
@@ -97,7 +102,7 @@ def issue_compliance_certificate_without_passing(
             raise HTTPException(status_code=404, detail="Compliance program not found")
         if _has_passed(cur):
             raise HTTPException(status_code=409, detail="This property has passed. Open the certificate; no reason is needed.")
-        number = cur["certificate_number"] or f"CMP-{city_today(conn).year}-{prog_id:04d}"
+        number = cur["certificate_number"] or new_number(city_today(conn).year, prog_id)
         row = conn.execute(
             "UPDATE recurring_compliance_programs SET certificate_number = %s, certificate_override_reason = %s, "
             "certificate_override_by = %s, certificate_override_at = now(), updated_at = now() "

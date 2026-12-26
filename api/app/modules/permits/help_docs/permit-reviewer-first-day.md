@@ -29,7 +29,7 @@ The **Next step** box at the top says what the permit is waiting for and offers 
 
 ## 4. Leave a note
 
-Open **Workflow & Messages**. Write a message, check **Internal staff-only note (hidden from applicant)** and select **Send Message**. Without the check box, the applicant gets your message by email.
+Open **Workflow & Messages**. Write a message, check **Internal staff-only note (hidden from applicant)** and select **Send Message**. Without the check box, the applicant gets your message by email. You are told if it was not emailed, such as when the permit has no email address.
 
 ## 5. Know who does what
 

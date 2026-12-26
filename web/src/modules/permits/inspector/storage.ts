@@ -19,7 +19,7 @@ import { INSPECTOR_DRAFTS_KEY_PREFIX } from '../../../core/api.js';
 import { inspectorScope } from '../../../core/fieldWork.js';
 import type { ChecklistEntry, Inspection, Me } from '../detailTypes.js';
 
-export const FIELD_TABS = ['today', 'mine', 'scheduled', 'map', 'completed'];
+export const FIELD_TABS = ['today', 'mine', 'scheduled', 'map', 'completed', 'cancelled'];
 
 /** An inspection as the field queue lists it. */
 export type QueuedInspection = Inspection & { permit_number: string; property_address: string };

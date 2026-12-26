@@ -148,7 +148,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <button type="button" className="btn sm" aria-expanded={showParcels} onClick={() => setShowParcels(v => !v)}>
             {showParcels ? 'Hide Parcel Directory' : 'Parcel Directory'}
           </button>
-          <button type="button" className="btn sm primary" onClick={() => onNavigate('#permits-apply')}>
+          <button type="button" className="btn sm primary" onClick={() => onNavigate('#permits-review/new')}>
             + Add Permit
           </button>
         </div>

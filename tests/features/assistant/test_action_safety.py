@@ -369,6 +369,7 @@ def test_inspections_and_messages_are_in_the_permit_history(admin_client, run):
     assert insp["inspection_id"], insp
     listed = run("list_inspections", permit_number=number)["inspections"]
     assert [i["id"] for i in listed] == [insp["inspection_id"]]
+    _sql("UPDATE permits SET status = 'issued' WHERE id = %s", (permit["id"],))
     assert run("update_inspection", inspection_id=insp["inspection_id"], result="pass")["result"] == "passed"
     assert run("send_permit_message", permit_number=number, body="Hello")["ok"]
     actions = {r[0] for r in _sql("SELECT action FROM permit_activity_log WHERE permit_id = %s", (permit["id"],))}

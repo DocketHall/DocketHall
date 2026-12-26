@@ -421,6 +421,14 @@ describe('filling in an application', () => {
     await message('Service temporarily unavailable');
   });
 
+  it('keeps staff who came from the queue in the staff menu', async () => {
+    const staff = { me: { role: 'admin' }, fromQueue: true };
+    await show({ [`POST ${PERMITS}`]: { id: 88, permit_number: 'DRAFT-88', status: 'draft' } }, staff);
+    click('Save Draft');
+    await message('Draft DRAFT-88 saved. To finish it, open My Permits');
+    expect(onNavigate.mock.calls).toEqual([['#permits-review']]);
+  });
+
   it('saves an unfinished application as a draft', async () => {
     await show({ [`POST ${PERMITS}`]: { id: 88, permit_number: 'DRAFT-88', status: 'draft' } });
     click('Save Draft');

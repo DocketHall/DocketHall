@@ -31,8 +31,8 @@ function confirmWithout(missing: string[]) {
   });
 }
 
-export function useSaveApplication({ form, selectedUse, forSomeoneElse, showToast, onNavigate }: {
-  form: ApplicationForm; selectedUse?: PermitUse | null; forSomeoneElse: boolean; showToast: ShowToast;
+export function useSaveApplication({ form, selectedUse, forSomeoneElse, fromQueue, showToast, onNavigate }: {
+  form: ApplicationForm; selectedUse?: PermitUse | null; forSomeoneElse: boolean; fromQueue: boolean; showToast: ShowToast;
   onNavigate: (hash: string) => void;
 }) {
   return async (asDraft: boolean) => {
@@ -53,8 +53,10 @@ export function useSaveApplication({ form, selectedUse, forSomeoneElse, showToas
     if (!forSomeoneElse) saveKnownContact({ name: applicantName, email: applicantEmail, phone: applicantPhone });
     try {
       const { saved, message } = await saveApplication(form, asDraft);
-      showToast(message, 'ok');
-      onNavigate(forSomeoneElse && !asDraft ? `#permits-review/${saved.id}` : '#my-permits');
+      // A draft is not in the queue until it is submitted.
+      showToast(asDraft && fromQueue ? `${message}. To finish it, open My Permits in the Resident / Member menu` : message, 'ok');
+      if (asDraft) onNavigate(fromQueue ? '#permits-review' : '#my-permits');
+      else onNavigate(forSomeoneElse ? `#permits-review/${saved.id}` : '#my-permits');
     } catch (error) {
       setErr(error);
       // A field to correct is on the form; anything else can be tried again from here.

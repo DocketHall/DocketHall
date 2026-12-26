@@ -53,6 +53,12 @@ _INSPECTION_CHECKLIST_TEMPLATES: dict[str, list[str]] = {
 }
 
 
+def inspects_permitted_work(inspection_type: str) -> bool:
+    """Whether the visit checks work that needs an issued permit, rather than the site or something of the city's own."""
+    low = inspection_type.lower()
+    return any(key in low for key in _INSPECTION_CHECKLIST_TEMPLATES)
+
+
 def default_checklist_for(inspection_type: str) -> list[dict[str, str]]:
     low = inspection_type.strip().lower()
     for key, items in _INSPECTION_CHECKLIST_TEMPLATES.items():

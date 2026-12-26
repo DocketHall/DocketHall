@@ -384,6 +384,10 @@ export interface PermitDetail {
   certificate_of_occupancy: 'passed' | 'override' | 'needs_reason' | '';
   /** "Certificate of Occupancy" or "Certificate of Completion", by the permit item. */
   certificate_name?: string;
+  /** What is unfinished about its inspections, in sentences. Closing it then needs the override. Empty for applicants. */
+  closing_inspection_issues?: string[];
+  /** Only in the answer to a message staff sent the applicant. */
+  message_emailed?: boolean;
   statutory_clock: StatutoryClockData;
   linked_permits: LinkedPermit[];
   unmet_prerequisites: LinkedPermit[];

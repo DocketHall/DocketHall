@@ -55,6 +55,14 @@ describe('parcel directory', () => {
     expect(await screen.findByText('No saved parcels yet.')).toBeInTheDocument();
   });
 
+  it('opens the application form under the queue, so that the staff menu stays', async () => {
+    const onNavigate = vi.fn();
+    serve({ 'GET /api/permits': [] });
+    render(<PermitsReviewPage onNavigate={onNavigate} />);
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Permit' }));
+    expect(onNavigate.mock.calls).toEqual([['#permits-review/new']]);
+  });
+
   it('leaves blank fields out when saving a parcel from the directory', async () => {
     serve({ 'GET /api/permits': [], 'GET /api/permits/parcels?q=': [] });
     render(<PermitsReviewPage onNavigate={vi.fn()} />);

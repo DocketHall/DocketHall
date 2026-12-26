@@ -16,7 +16,7 @@
  */
 
 import { validationError } from '../../../core/http.js';
-import { confirmOpenItems } from '../tabs/openItems.js';
+import { confirmOpenItems, needsReason } from '../tabs/openItems.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { downscaleImageFile, isConnectionError, dataUrlToBlob } from './storage.js';
 import type { ChangeEvent } from 'react';
@@ -115,6 +115,10 @@ export function useInspectionActions(state: ActiveInspection) {
       setFormError(validationError([{ loc: ['body', 'result'], msg: 'Choose the result before you submit. To finish later, save a draft.' }]));
       return;
     }
+    if (needsReason(result, checklist, notes)) {
+      setFormError(validationError([{ loc: ['body', 'notes'], msg: 'Write in the notes what must be corrected, or mark the checklist items that failed.' }]));
+      return;
+    }
     setFormError('');
     if (result === 'passed' && !(await confirmOpenItems(activeIns.inspection_type, checklist))) return;
     if (!online) {
@@ -152,7 +156,7 @@ export function useInspectionActions(state: ActiveInspection) {
     setBusy(false);
   }
 
-  const titles: Record<string, string> = { today: 'Today', mine: 'My Inspections', scheduled: 'Scheduled', map: 'Map', completed: 'Completed' };
+  const titles: Record<string, string> = { today: 'Today', mine: 'My Inspections', scheduled: 'Scheduled', map: 'Map', completed: 'Completed', cancelled: 'Cancelled' };
   usePageTitle(activeIns
     ? `${activeIns.inspection_type}: ${activeIns.property_address || activeIns.permit_number}`
     : titles[tab]);

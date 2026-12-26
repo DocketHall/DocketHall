@@ -135,8 +135,11 @@ def test_the_email_after_a_visit_that_did_not_pass_lists_the_corrections(admin_c
 
 def test_the_applicants_own_words_are_not_sent_back_as_corrections(admin_client, applicant_client, permit, sent):
     asked = ok(ask(applicant_client, permit, "", notes="Gate is locked"), 201)["inspections"][-1]
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{asked['id']}", json={"result": "failed", "checklist": []}))
-    assert "Corrections needed" not in sent[-1]
+    url = f"/api/permits/{permit['id']}/inspections/{asked['id']}"
+    refused = admin_client.patch(url, json={"result": "failed"})
+    assert refused.status_code == 400 and "what must be corrected" in refused.text  # their note is not a reason
+    ok(admin_client.patch(url, json={"result": "failed", "checklist": [{"item": "Ties", "status": "fail", "note": ""}]}))
+    assert "Corrections needed:\n- Ties\n\n" in sent[-1] and "Gate is locked" not in sent[-1]
 
 
 def test_the_printed_permit_calls_a_request_a_request(admin_client, applicant_client, permit):
@@ -310,7 +313,7 @@ def test_an_applicant_asks_for_a_final_inspection_once(admin_client, applicant_c
 @pytest.mark.parametrize(("result", "status"), [("passed", 409), ("failed", 201), ("partial", 201), ("cancelled", 201)])
 def test_a_final_inspection_is_asked_again_unless_it_passed(admin_client, applicant_client, permit, result, status):
     made = ok(final(applicant_client, permit), 201)["inspections"][-1]
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": result}))
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": result, "notes": "Seen"}))
     again = final(applicant_client, permit)
     assert again.status_code == status, again.text
     if status == 409:
@@ -328,12 +331,10 @@ def test_other_inspections_may_be_asked_for_more_than_once(applicant_client, per
     ok(final(applicant_client, permit, "Framing"), 201)
 
 
-@pytest.mark.parametrize(("notes", "explained"), [("Footing too shallow.", True), ("", False)])
-def test_a_failed_visit_gives_a_reason_or_where_to_ask_and_the_next_step(admin_client, permit, sent, notes, explained):
-    ok(ask(admin_client, permit, "2026-03-11", result="failed", notes=notes), 201)
+def test_a_failed_visit_gives_a_reason_and_the_next_step(admin_client, permit, sent):
+    ok(ask(admin_client, permit, "2026-03-11", result="failed", notes="Footing too shallow."), 201)
     body = sent[-1]
-    assert ("Corrections needed:\nFooting too shallow." in body) is explained
-    assert ("has not written down the reason. Contact the city" in body) is not explained
+    assert "Corrections needed:\nFooting too shallow." in body
     assert "What to do next: make the corrections, then ask for a new inspection of this permit under My Permits." in body
 
 

@@ -33,6 +33,7 @@ export default function QueueView({ vm }: { vm: InspectorView }) {
             ['scheduled', 'All Scheduled'],
             ['map', 'Route Map'],
             ['completed', 'Completed'],
+            ['cancelled', 'Cancelled'],
           ].map(([k, lbl]) => (
             <button role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1}
               key={k}

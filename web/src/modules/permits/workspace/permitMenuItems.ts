@@ -54,7 +54,7 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
             prerequisite_permit_id: permit.id,
           }));
         } catch {}
-        pushAppUrl('/app/permits-apply');
+        pushAppUrl(isManager ? '/app/permits-review/new' : '/app/permits-apply');
       },
     },
     {

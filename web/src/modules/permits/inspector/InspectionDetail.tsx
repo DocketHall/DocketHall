@@ -51,6 +51,7 @@ export default function InspectionDetail({ vm }: { vm: InspectorView }) {
         </label>
         <textarea
           id="field-notes"
+          name="notes"
           rows={3}
           placeholder="Enter field observations, code corrections, or conditions…"
           value={notes}

@@ -280,6 +280,7 @@ class PermitPatchIn(BaseModel):
     override_compliance: bool = False
     override_gates: bool = False
     override_unpaid_balance: bool = False
+    override_inspections: bool = False  # closes with inspections unfinished
     override_reason: str | None = Field(default=None, max_length=2000)  # needed when issuing past a check
     parcel_verified: bool | None = None
 

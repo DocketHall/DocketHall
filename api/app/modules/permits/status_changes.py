@@ -51,10 +51,8 @@ def _expiration_for_rule(conn: Conn, permit_type_id: int | None) -> date | None:
     return None
 
 
-def _closing_overrides(permit: dict, override_unpaid_balance: bool) -> list[tuple[str, str]]:
-    """Raise when `permit` may not be closed; otherwise what was overridden to close it."""
-    if permit.get("requires_as_built") and permit.get("as_built_status") != "approved":
-        raise HTTPException(status_code=400, detail="Waiting on approved As-Built drawing.")
+def _balance_overrides(permit: dict, override_unpaid_balance: bool) -> list[tuple[str, str]]:
+    """Raise when money is owed on `permit`; otherwise what was overridden to close it."""
     summary = permit.get("fee_summary") or {}
     # A denied permit's unpaid fees are due again once it is closed instead.
     bal_cents = int(summary.get("balance_due_cents") or 0) + int(summary.get("not_collected_cents") or 0)
@@ -66,6 +64,27 @@ def _closing_overrides(permit: dict, override_unpaid_balance: bool) -> list[tupl
             detail=f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or check the override option to close.",
         )
     return [("permits.balance_override", f"a balance of ${bal_cents / 100:,.2f} was unpaid")]
+
+
+def _unfinished_inspection_overrides(permit: dict, override_inspections: bool) -> list[tuple[str, str]]:
+    """Raise when an inspection failed or is still to come, or there was no final one; otherwise what was overridden."""
+    issues = " ".join(permit["closing_inspection_issues"])
+    if not issues:
+        return []
+    if not override_inspections:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{issues} Finish the inspections, or check the inspections override to close the permit anyway.",
+        )
+    return [("permits.inspections_override", f"its inspections were unfinished: {issues.rstrip('.')}")]
+
+
+def _closing_overrides(permit: dict, override_unpaid_balance: bool, override_inspections: bool) -> list[tuple[str, str]]:
+    """Raise when `permit` may not be closed; otherwise what was overridden to close it."""
+    if permit.get("requires_as_built") and permit.get("as_built_status") != "approved":
+        raise HTTPException(status_code=400, detail="Waiting on approved As-Built drawing.")
+    owed = _balance_overrides(permit, override_unpaid_balance)
+    return owed + _unfinished_inspection_overrides(permit, override_inspections)
 
 
 def _prerequisite_and_escrow_overrides(permit: dict, override_gates: bool) -> list[tuple[str, str]]:
@@ -128,13 +147,14 @@ def _enforce_status_gates(
     override_compliance: bool = False,
     override_gates: bool = False,
     override_unpaid_balance: bool = False,
+    override_inspections: bool = False,
 ) -> list[tuple[str, str]]:
     """Raise HTTP 400 when `permit` may not move to `new_status`.
 
     Returns what the override flags let through, as (audit action, what was wrong) pairs.
     """
     if new_status == "closed":
-        return _closing_overrides(permit, override_unpaid_balance)
+        return _closing_overrides(permit, override_unpaid_balance, override_inspections)
     if new_status not in ("approved", "issued"):
         return []
     documents = _document_overrides(permit, override_gates)
@@ -192,6 +212,13 @@ def _refuse_change_of_revoked(status: str) -> None:
         )
 
 
+def _refuse_withdrawing_denied(status: str, new_status: str) -> None:
+    if status == "denied" and new_status == "withdrawn":
+        raise HTTPException(
+            status_code=409, detail="This application was denied, so there is nothing left to withdraw. The denial and its reason stay on record.",
+        )
+
+
 def apply_permit_status_change(
     conn: Conn,
     permit_id: int,
@@ -202,6 +229,7 @@ def apply_permit_status_change(
     override_compliance: bool = False,
     override_gates: bool = False,
     override_unpaid_balance: bool = False,
+    override_inspections: bool = False,
     override_reason: str | None = None,
     set_expiration: bool = True,
     log_activity: bool = True,
@@ -219,6 +247,7 @@ def apply_permit_status_change(
     permit = get_permit_or_404(conn, permit_id)
     previous = permit["status"]
     _refuse_change_of_revoked(previous)
+    _refuse_withdrawing_denied(previous, new_status)
     changed = previous != new_status
     notes = review_notes.strip() if review_notes is not None else None
     overridden: list[tuple[str, str]] = []
@@ -230,6 +259,7 @@ def apply_permit_status_change(
             override_compliance=override_compliance,
             override_gates=override_gates,
             override_unpaid_balance=override_unpaid_balance,
+            override_inspections=override_inspections,
         )
     if new_status == "denied" and not (notes or permit["review_notes"]):
         raise field_error("Enter the reason for the denial in Review Notes, which the applicant reads.", "review_notes")
@@ -300,6 +330,15 @@ def _issued_lines(conn: Conn, permit_id: int) -> list[str]:
     return lines
 
 
+def _standing_note(permit: dict, new_status: str) -> str:
+    """The review notes already on the permit, when the applicant should read them with this change.
+
+    What was asked for under Needs Info is answered once the city approves, so it is not repeated then.
+    """
+    answered = new_status == "approved" and permit["status"] == "needs_info"
+    return permit["review_notes"] if new_status in ("needs_info", "denied", "approved") and not answered else ""
+
+
 def _describe_status_change(
     conn: Conn, permit: dict, new_status: str, *, notes: str | None = None, balance_overridden: bool = False
 ) -> dict:
@@ -315,7 +354,7 @@ def _describe_status_change(
         "applicant_email": resolve_applicant_email(conn, permit),
         "issued_lines": _issued_lines(conn, permit["id"]) if new_status == "issued" else [],
         # Applicants see the review notes on the permit; the email carries them when they need to act on them.
-        "applicant_note": notes or (permit["review_notes"] if new_status in ("needs_info", "denied") else "") or "",
+        "applicant_note": notes or _standing_note(permit, new_status),
     }
 
 

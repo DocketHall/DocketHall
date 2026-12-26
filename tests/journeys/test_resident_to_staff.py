@@ -498,6 +498,12 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     )
     assert paid.status_code == 201, paid.text
 
+    no_final = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
+    assert no_final.status_code == 400
+    assert "No final inspection is recorded." in no_final.json()["detail"]
+    final = admin_client.post(f"/api/permits/{pid}/inspections", json={"inspection_type": "Final", "result": "passed"})
+    assert final.status_code == 201, final.text
+
     closed = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
     assert closed.status_code == 200
     assert closed.json()["status"] == "closed"

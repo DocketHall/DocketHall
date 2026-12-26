@@ -251,6 +251,7 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
         body = without_paid_status(body, cur)
         save_permit_fields(conn, permit_id, body, cur, user)
         saved = get_permit_or_404(conn, permit_id)  # before the status change, which has its own audit entry
+        notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
         status_change = None
         if next_status != cur["status"]:
             status_change = apply_permit_status_change(
@@ -258,9 +259,11 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
                 permit_id,
                 next_status,
                 user,
+                review_notes=body.review_notes if notes_changed else None,
                 override_compliance=body.override_compliance,
                 override_gates=body.override_gates,
                 override_unpaid_balance=body.override_unpaid_balance,
+                override_inspections=body.override_inspections,
                 override_reason=body.override_reason,
                 set_expiration=body.expires_at is None,
                 log_activity=False,
@@ -269,7 +272,6 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
         email_changes: list[str] = []
         describe_decision_changes(body, cur, saved, changes, email_changes)
         describe_detail_changes(body, cur, saved, changes, email_changes)
-        notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
         if notes_changed:
             email_changes.append("Review Notes updated")
         if cur["status"] == "needs_info" and next_status not in ("needs_info", "denied") and not notes_changed:

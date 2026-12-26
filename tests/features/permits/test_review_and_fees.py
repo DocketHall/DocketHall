@@ -266,6 +266,7 @@ def test_changing_only_the_license_relinks_the_contractor(admin_client):
 
 def test_drawn_signature_is_accepted_and_other_data_is_refused(admin_client):
     p = _permit(admin_client)
+    _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "issued"}))
     signature = "data:image/png;base64,iVBORw0KGgo" + "A" * 8000
     _, res = _inspect(admin_client, p["id"], result="passed", signature_data=signature)
     assert _ok(res)["inspections"][-1]["signature_data"] == signature
@@ -279,6 +280,8 @@ def test_applicant_is_emailed_about_results_not_checklist_ticks(admin_client, se
     url = f"/api/permits/{p['id']}/inspections/{insp['id']}"
     sent.clear()
     _ok(admin_client.patch(url, json={"checklist": [{**insp["checklist"][0], "status": "pass"}]}))
+    _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "issued"}))
+    sent.clear()
     _ok(admin_client.patch(url, json={"notes": "Looks good", "result": "scheduled"}))
     assert not [m for m in sent if m["to"] == ["alex@example.com"]]
     _ok(admin_client.patch(url, json={"scheduled_date": NEXT_YEAR}))

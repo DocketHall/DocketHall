@@ -23,7 +23,7 @@ Open [**Field Inspector Mode**](/app/field-inspector) on the phone or tablet you
 
 ## 2. Look at a visit
 
-Select **Inspect**. You will see the checklist, a photo control, notes, a signature and the result.
+Select **Inspect**. You will see the checklist, a photo control, notes, a signature and the result. A visit that did not pass needs a checklist item marked **Fail**, or notes that say what must be corrected.
 
 ## 3. Practice saving
 
