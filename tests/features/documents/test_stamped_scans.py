@@ -15,7 +15,6 @@
 
 """A scan with a typed stamp and a photo with a caption look the same in the file. OCR tells them apart."""
 
-import io
 import random
 import shutil
 import subprocess
@@ -30,10 +29,10 @@ from app.pdf import document_worker, ocr
 from app.pdf.check import check_pdf_compliance, plain_problems
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import companions, remediate
+from tests.support.scans import STAMP, tagged
 
 needs_tesseract = pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract is not installed")
 
-STAMP = "RECEIVED by the sample clerk, stamp 0042"
 LETTER = [
     "The sample board met to talk about the footbridge", "near the mill. It has been closed since last spring,",
     "because two of its beams were found to be rotten.", "New beams would arrive in March if ordered now,",
@@ -100,20 +99,6 @@ def cover() -> Image.Image:
     image = paper(60)
     ImageDraw.Draw(image).ellipse((600, 300, 1100, 800), fill=230)
     return words_on(image, [(200, 1000, "TOWN OF EXAMPLETON"), (200, 1160, "Annual Budget Report"), (200, 1320, "Fiscal Year 2026")], 80, 255)
-
-
-def tagged(image: Image.Image, typed: str = STAMP) -> bytes:
-    """A tagged file that passes every other check, with a picture that fills the page behind one typed line."""
-    out = io.BytesIO()
-    image.save(out, format="PNG")
-    with pymupdf.open(stream=render_pdf_ua("Sample paper", f"<h1>{typed}</h1>"), filetype="pdf") as doc:
-        page = doc[0]
-        before = set(page.get_contents())
-        page.insert_image(page.rect, stream=out.getvalue(), overlay=False, keep_proportion=False)
-        for xref in set(page.get_contents()) - before:
-            if b" Do" in (data := doc.xref_stream(xref)):
-                doc.update_stream(xref, b"/Artifact BMC\n" + data + b"\nEMC\n")
-        return doc.tobytes()
 
 
 @pytest.fixture
