@@ -115,3 +115,21 @@ def test_staff_record_an_application_as_withdrawn(admin_client, applicant_client
     after = ok(admin_client.patch(url, json={"status": "withdrawn"}))
     assert (after["status"], [i["result"] for i in after["inspections"]]) == ("withdrawn", ["cancelled"])
     assert applicant_client.post(f"{url}/messages", json={"body": "Hello"}).status_code == 400
+
+
+def test_no_more_escrow_is_released_than_was_deposited(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    url = f"/api/permits/{permit['id']}/fees"
+    deposit = ok(entry(admin_client, permit, "escrow_deposit", 30), 201)["fee_entries"][-1]["id"]
+    release = ok(entry(admin_client, permit, "escrow_refund", 20), 201)["fee_entries"][-1]["id"]
+    for res in (
+        entry(admin_client, permit, "escrow_refund", 10.01),
+        admin_client.patch(f"{url}/{release}", json={"amount_dollars": 30.01}),
+        admin_client.patch(f"{url}/{deposit}", json={"amount_dollars": 19.99}),
+        admin_client.delete(f"{url}/{deposit}"),
+    ):
+        assert res.status_code == 400 and "more than was deposited" in res.json()["detail"], res.text
+    ok(admin_client.patch(f"{url}/{release}", json={"amount_dollars": 30}))
+    assert ok(admin_client.get(f"/api/permits/{permit['id']}"))["fee_summary"]["escrow_held_cents"] == 0
+    ok(admin_client.delete(f"{url}/{release}"))
+    ok(admin_client.delete(f"{url}/{deposit}"))
