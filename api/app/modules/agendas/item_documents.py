@@ -28,6 +28,7 @@ from fastapi.responses import Response, StreamingResponse
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
+from ...dates import in_words
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...storage import (
@@ -255,8 +256,8 @@ def generate_document_from_template(
         .replace("{{city_name}}", city_name)
         .replace("{{doc_number}}", doc_num or "TBD")
         .replace("{{title}}", doc_title)
-        .replace("{{meeting_date}}", meeting_date_str or "TBD")
-        .replace("{{effective_date}}", eff_date or meeting_date_str or "upon adoption")
+        .replace("{{meeting_date}}", in_words(meeting_date_str) or "TBD")
+        .replace("{{effective_date}}", in_words(eff_date or meeting_date_str) or "upon adoption")
     )
 
     pdf_bytes = render_legislative_document_pdf(

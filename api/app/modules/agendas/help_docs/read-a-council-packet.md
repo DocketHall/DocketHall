@@ -32,7 +32,7 @@ The agenda must be finalized. Agendas still being prepared are not shown here.
 
 - Reading does not change anything or tell anyone.
 - An **Amended** mark means the agenda changed after it was published. Open the packet again.
-- At the meeting, the clerk records your vote. You do not vote in the app. If the clerk turns on the voting board, it can be followed from the meeting on the public [agendas page](/agendas) under **Live Voting Board**.
+- At the meeting, the clerk records your vote. You do not vote in the app. On the meeting day, or once the clerk turns on the voting board, it can be followed from the meeting on the public [agendas page](/agendas) under **Live Voting Board**.
 
 ## How to undo it
 

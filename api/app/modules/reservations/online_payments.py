@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...dates import in_words
 from ...env import constant_time_equal
 from ...auth.roles import has_permission
 from ...money import parse_fee_cents
@@ -166,7 +167,7 @@ def _reservation_charge(conn: Conn, item_id: int, reference_number: str, user: d
     cents = parse_fee_cents(row["fee_amount"])
     if cents <= 0:
         raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")
-    desc = f"Facility Reservation {row['reference_number']} — {row['facility_name']} ({row['event_date']})"
+    desc = f"Facility Reservation {row['reference_number']} — {row['facility_name']} ({in_words(row['event_date'])})"
     page = f"{base}{reservation_page(conn, item_id)}"
     success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
     cancel_url = f"{page}?payment=cancelled"

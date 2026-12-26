@@ -20,7 +20,8 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from ...civic_time import city_now
+from ...civic_time import city_now, clock_in_words
+from ...dates import in_words
 from ...field_errors import field_error
 from ...money import format_dollars, parse_plain_cents
 from ...rows import Conn
@@ -63,6 +64,10 @@ def compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, dail
         rate = parse_plain_cents(hourly_fee)
         # No rate, or "Free", is quoted as written.
         base = format_dollars(rate * hours / 100) if rate else (hourly_fee or "$0.00")
+        day = parse_plain_cents(daily_fee)
+        # Some hours never cost more than the whole day.
+        if rate and day and rate * hours > day:
+            base = format_dollars(day / 100)
     else:
         base = daily_fee or "$0.00"
     dep = (deposit_amount or "").strip()
@@ -96,11 +101,11 @@ def find_reservation_conflict(
         ex_num, ex_mode, ex_start, ex_end = r["reservation_number"], r["rental_mode"], r["start_time"], r["end_time"]
         num_part = f" ({ex_num})" if include_number else ""
         if (ex_mode or "full_day") == "full_day" or req_mode == "full_day":
-            return ex_num, f"already has a conflicting reservation{num_part} on {ev_date}"
+            return ex_num, f"already has a conflicting reservation{num_part} on {in_words(ev_date)}"
         ex_s = parse_hhmm_minutes(ex_start, "Existing start") if ex_start else 0
         ex_e = parse_hhmm_minutes(ex_end, "Existing end") if ex_end else 24 * 60
         if start_min < ex_e and end_min > ex_s:
-            return ex_num, f"is already reserved{num_part} from {ex_start} to {ex_end} on {ev_date}"
+            return ex_num, f"is already reserved{num_part} from {clock_in_words(ex_start)} to {clock_in_words(ex_end)} on {in_words(ev_date)}"
     return _city_conflict(conn, facility_id, ev_date, req_mode, start_time, end_time, named=include_number)
 
 
@@ -112,7 +117,7 @@ def _city_conflict(
     if not gathering:
         return None
     what = f"“{gathering.title}”" if named else "a city meeting or event"
-    return "", f"is in use for {what}{when_text(gathering)} on {ev_date}"
+    return "", f"is in use for {what}{when_text(gathering)} on {in_words(ev_date)}"
 
 
 def require_slot_available(

@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from ...audit import record_audit
 from ...auth.sessions import db_user_id
 from ...auth.config import require_not_demo_mode
+from ...dates import in_words
 from ...db import pool
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
@@ -131,7 +132,7 @@ def send_minutes_for_approval(
         prefs = load_preferences(conn)
 
     pdf_bytes = get_or_render_minutes_bytes(agenda, prefs)
-    date_part = f" ({agenda['meeting_date']})" if agenda.get("meeting_date") else ""
+    date_part = f" ({in_words(agenda['meeting_date'])})" if agenda.get("meeting_date") else ""
     item_title = body.title.strip() or f"Approve Minutes — {agenda['title']}{date_part}"
     rec_motion = (
         body.recommended_motion.strip()

@@ -16,13 +16,26 @@
  */
 
 import { useEffect, useState } from 'react';
-import { formatDateOnly } from '../../../core/api.js';
+import { formatDateOnly, formatTime12h } from '../../../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { hasPayableFee } from '../../../core/money.js';
+import { rentalPrice } from './rentalPrice.js';
 import { contactMissing } from './contactMissing.js';
 import { publicJson } from '../../../public/publicJson.js';
 import type { FormEvent } from 'react';
 import type { useCalendarData } from './useCalendarData.js';
+import type { BookedSlot } from '../types.js';
+
+/** Why the chosen hours cannot be asked for, and what still can. */
+function takenText(name: string, day: string, slots: BookedSlot[], mode: string, hasHourly: boolean) {
+  const whole = slots.some((b) => (b.rental_mode || 'full_day') === 'full_day' || !b.start_time || !b.end_time);
+  const date = formatDateOnly(day);
+  if (whole) return `${name} is taken all day on ${date}. Please choose another date.`;
+  const hours = slots.map((b) => `${formatTime12h(b.start_time)}–${formatTime12h(b.end_time)}`).join(', ');
+  if (mode === 'hourly') return `${name} is taken ${hours} on ${date}. Choose other hours or another date.`;
+  if (hasHourly) return `${name} is taken ${hours} on ${date}, so not for the full day. Set Rental Type to Hourly for other hours, or choose another date.`;
+  return `${name} is taken for part of ${date}. Please choose another date.`;
+}
 
 /** A request for one facility: what was typed, whether the date is taken, and sending it. */
 export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum }: {
@@ -63,6 +76,8 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
       return startTime < b.end_time && endTime > b.start_time;
     }),
   );
+
+  const price = selectedFac ? rentalPrice(selectedFac, effectiveMode, startTime, endTime) : null;
 
   async function handleReserve(e: FormEvent) {
     e.preventDefault();
@@ -110,8 +125,10 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
     }
   }
 
+  const takenMessage = dateBooked ? takenText(selectedFac?.name || 'This facility', evDate, daySlots, effectiveMode, hasHourly) : '';
+
   return {
-    selectedFac, hasHourly, effectiveMode, setRentalMode, startTime, setStartTime, endTime, setEndTime, evTitle, setEvTitle,
+    price, takenMessage, selectedFac, hasHourly, effectiveMode, setRentalMode, startTime, setStartTime, endTime, setEndTime, evTitle, setEvTitle,
     reqName, setReqName, reqEmail, setReqEmail, reqPhone, setReqPhone, reqNotes, setReqNotes, msg, dateBooked, handleReserve,
   };
 }

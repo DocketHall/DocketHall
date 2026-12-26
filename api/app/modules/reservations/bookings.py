@@ -46,8 +46,25 @@ def _calendar_item(r: Row) -> dict:
         "kind": "reservation",
         "title": f"{r['facility_name']} — Reserved",
         "event_date": slot["event_date"],
-        "start_time": f"{slot['start_time']}-{slot['end_time']}" if hourly else "All Day",
+        "start_time": slot["start_time"] if hourly else "All Day",
+        "end_time": slot["end_time"] if hourly else "",
         "location": r["facility_name"],
+        "category": "Facility Reserved",
+        "description": "",
+    }
+
+
+def _held_item(slot: dict, name: str) -> dict:
+    """A calendar line for hours the city's own meeting or event has a facility, so that residents see why."""
+    hourly = slot["rental_mode"] == "hourly"
+    return {
+        "uid": f"held-{slot['facility_id']}-{slot['event_date']}-{slot['start_time']}",
+        "kind": "reservation",
+        "title": f"{name} — In use by the city",
+        "event_date": slot["event_date"],
+        "start_time": slot["start_time"] if hourly else "All Day",
+        "end_time": slot["end_time"],
+        "location": name,
         "category": "Facility Reserved",
         "description": "",
     }
@@ -68,6 +85,7 @@ def public_bookings(conn: Conn, start: date, end: date) -> Bookings:
             *({**slot, "facility_name": names[slot["facility_id"]]} for slot in taken),
         ],
         items=[_calendar_item(r) for r in booked],
+        held=[_held_item(slot, names[slot["facility_id"]]) for slot in taken],
     )
 
 

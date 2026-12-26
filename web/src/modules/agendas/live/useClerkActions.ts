@@ -17,7 +17,7 @@
 
 import { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
-import { api } from '../../../core/api.js';
+import { api, formatDateOnly, todayIso } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useToast } from '../../../core/toast.jsx';
 import { discardUnsavedChanges } from '../../../core/unsavedChanges.js';
@@ -45,6 +45,12 @@ export default function useClerkActions({
   const showToast = useToast();
 
   const stampMeetingEvent = async (label: string) => {
+    const early = label.endsWith('called to order') && agenda.meeting_date && agenda.meeting_date !== todayIso();
+    if (early && !(await confirmAction({
+      title: 'Call this meeting to order today?',
+      message: `This meeting is set for ${formatDateOnly(agenda.meeting_date)}, not today.`,
+      confirmLabel: 'Call to Order',
+    }))) return;
     const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const line = `${label} at ${stamp}.`;
     const cur = (agenda.minutes_notes || '').trim();

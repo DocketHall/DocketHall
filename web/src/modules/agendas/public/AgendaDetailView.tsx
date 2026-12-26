@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatDateOnly } from '../../../core/api.js';
+import { formatDateOnly, formatTime12h } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
@@ -54,11 +54,18 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
           {agendaDetail && (
             <p className="muted subtitle">
               {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDateOnly(agendaDetail.meeting_date)}` : ''}
+              {agendaDetail.meeting_time ? ` · ${formatTime12h(agendaDetail.meeting_time)}` : ''}
+              {agendaDetail.meeting_location ? ` · ${agendaDetail.meeting_location}` : ''}
             </p>
           )}
         </div>
       </div>
       <div className="actions">
+        {agendaDetail && meetingDocuments(agendaDetail).map((d) => (
+          <a key={d.url} className="btn sm" href={d.url} target="_blank" rel="noreferrer">
+            {d.label}<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in new tab)</span>
+          </a>
+        ))}
         {agendaDetail && (
           <RequestAccessibleVersionButton
             documentTitle={`${agendaDetail.title} meeting documents`}
@@ -66,9 +73,11 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
             me={me}
           />
         )}
-        <button type="button" className="btn sm primary" onClick={onLiveBoard}>
-          Live Voting Board
-        </button>
+        {agendaDetail?.live_board_open && (
+          <button type="button" className="btn sm primary" onClick={onLiveBoard}>
+            Live Voting Board
+          </button>
+        )}
       </div>
     </div>
   );

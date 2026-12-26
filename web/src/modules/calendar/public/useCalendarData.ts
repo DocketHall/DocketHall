@@ -30,7 +30,7 @@ export function useCalendarData({ single, facilityId }: { single: boolean; facil
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [facId, setFacId] = useState(facilityId ? String(facilityId) : '');
-  const [evDate, setEvDate] = useState('');
+  const [evDate, pickDate] = useState('');
 
   // One facility's answer covers every month, so turning the page there loads nothing.
   const url = single ? '/api/calendar/facilities/public' : `/api/calendar/public?month=${encodeURIComponent(month)}`;
@@ -58,6 +58,14 @@ export function useCalendarData({ single, facilityId }: { single: boolean; facil
   }, [url, single, facilityId]);
 
   useEffect(() => { loadMonth(); }, [loadMonth]);
+
+  // A typed date turns the calendar to its month. Half-typed years, such as 0002, do not.
+  const setEvDate = useCallback((iso: string) => {
+    pickDate(iso);
+    const year = Number(iso.slice(0, 4));
+    const thisYear = new Date().getFullYear();
+    if (iso.length === 10 && year >= thisYear && year <= thisYear + 2) setMonth(iso.slice(0, 7));
+  }, []);
 
   function shiftMonth(delta: number) {
     const [y, m] = month.split('-').map(Number);

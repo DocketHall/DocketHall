@@ -36,7 +36,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 ## How to undo it
 
-Choose **Approve** again to restore a declined or cancelled request, if the time is still free. Emails cannot be recalled. **Delete**, in the same menu, removes a reservation for good.
+To restore a declined request, choose **Approve**. To restore a cancelled one, open the ⋯ menu and choose **Restore Reservation**. Either works only if the time is still free. Emails cannot be recalled. **Delete**, in the same menu, removes a reservation for good.
 
 ## If something goes wrong
 

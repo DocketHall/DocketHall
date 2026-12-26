@@ -41,12 +41,13 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
   const [idx, setIdx] = useState(() => (agenda.live_board_active
     ? Math.max(0, items.findIndex((it) => it.id === agenda.live_item_id))
     : 0));
-  const { roster, rosterErr, loadRoster } = useRoster();
+  const { roster, rosterErr, loadRoster, seated } = useRoster(agenda.body);
+  const calledToOrder = /called to order/i.test(agenda.minutes_notes || '');
 
   // Current item minutes state
   const {
     item, activeItemId, values, changed, dirtyIds, setValues, saving, saveError, saveCurrentItem,
-  } = useItemRecord({ agenda, items, idx, setIdx, onAgendaUpdated });
+  } = useItemRecord({ agenda, items, idx, setIdx, onAgendaUpdated, calledToOrder, seats: seated ? roster.length : 0 });
   const rollCall = rollCallRows(values.minutes_roll_call, roster);
   const [boardOpen, setBoardOpen] = useState(false);
   const { boardErr, broadcasting, syncLiveBoard } = useBroadcast(agenda, onAgendaUpdated);
@@ -94,7 +95,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
         setIdx={setIdx}
         working={working}
         broadcasting={broadcasting}
-        calledToOrder={/called to order/i.test(agenda.minutes_notes || '')}
+        calledToOrder={calledToOrder}
         finalized={finalized}
         boardErr={boardErr}
         stampMeetingEvent={stampMeetingEvent}

@@ -71,7 +71,7 @@ def test_the_month_lists_everything_in_order_of_time(admin_client, anon_client):
         "end_time": "10 pm", "location": "Park", "category": "Public Works", "description": "Bring a chair"}
     assert by_uid[f"res-{booking}"] == {
         "uid": f"res-{booking}", "kind": "reservation", "title": "Hall — Reserved", "event_date": "2030-01-15",
-        "start_time": "10:00-12:00", "location": "Hall", "category": "Facility Reserved", "description": ""}
+        "start_time": "10:00", "end_time": "12:00", "location": "Hall", "category": "Facility Reserved", "description": ""}
     assert data["booked_slots"] == [{
         "facility_id": hall, "facility_name": "Hall", "event_date": "2030-01-15", "rental_mode": "hourly",
         "start_time": "10:00", "end_time": "12:00"}]
@@ -241,3 +241,13 @@ def test_searching_events_hides_private_ones_from_residents(admin_client):
         assert found("picnic", date(2030, 1, 2), public_only=False) == [shown]
         assert len(found("", public_only=False)) == 3
         assert found("", public_only=False, limit=1) == [hidden]
+
+
+def test_hours_the_city_holds_a_facility_are_explained(admin_client, anon_client):
+    sql("INSERT INTO reservable_facilities (name, sort_order) VALUES ('Hall', 2)")
+    sql("INSERT INTO agenda_preferences (id, meeting_location) VALUES (1, 'Hall') "
+        "ON CONFLICT (id) DO UPDATE SET meeting_location = EXCLUDED.meeting_location")
+    make_agenda(admin_client, meeting_date="2030-01-16", meeting_time="6:00 PM")
+    (held,) = month(anon_client, "2030-01")["items"]
+    assert (held["title"], held["event_date"], held["start_time"], held["end_time"]) == (
+        "Hall — In use by the city", "2030-01-16", "18:00", "21:00")

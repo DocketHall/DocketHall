@@ -106,7 +106,7 @@ describe('editing and comments', () => {
   function handle(path, opts = {}) {
     const key = `${opts.method || 'GET'} ${path}`;
     if (key in routes) return routes[key](opts);
-    if (key === 'GET /api/agendas/council-members') return { members: ['Lee', 'Patel', 'Ruiz'] };
+    if (key === 'GET /api/agendas/council-members?body=City%20Council') return { members: ['Lee', 'Patel', 'Ruiz'] };
     if (key === 'GET /api/agendas/preferences') {
       return {
         bodies: ['City Council'], sections: [], posting_notice_hours: 72, meeting_time: '18:00',

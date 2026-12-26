@@ -30,10 +30,24 @@ interface RecordOptions {
   idx: number;
   setIdx: Dispatch<SetStateAction<number>>;
   onAgendaUpdated?: UpdateAgenda;
+  calledToOrder: boolean;
+  /** How many sit on the body, or 0 when the city has not listed them. */
+  seats: number;
+}
+
+const VOTE_FIELDS = ['minutes_action', 'minutes_vote', 'minutes_motion_by', 'minutes_second_by', 'minutes_roll_call'];
+
+/** Why a vote cannot be taken down now, or ''. Notes can always be saved. */
+function voteRefusal(changed: object, tally: string, calledToOrder: boolean, seats: number) {
+  if (!Object.keys(changed).some((name) => VOTE_FIELDS.includes(name))) return '';
+  if (!calledToOrder) return 'Select Call to Order before recording a motion or vote. After a meeting, use Full Minutes & PDF.';
+  const count = /^\s*(\d+)\s*[-–]\s*(\d+)/.exec(tally);
+  const votes = count ? Number(count[1]) + Number(count[2]) : 0;
+  return seats && votes > seats ? `The tally counts ${votes} votes, but this body has ${seats} members.` : '';
 }
 
 /** The vote and notes being typed for the current item, and saving them. */
-export default function useItemRecord({ agenda, items, idx, setIdx, onAgendaUpdated }: RecordOptions) {
+export default function useItemRecord({ agenda, items, idx, setIdx, onAgendaUpdated, calledToOrder, seats }: RecordOptions) {
   const item = items[idx] || null;
   const saved = itemMinutes(item);
   const edits = useRecordEdits(item?.id ?? 'none', saved);
@@ -53,6 +67,11 @@ export default function useItemRecord({ agenda, items, idx, setIdx, onAgendaUpda
     if (!Object.keys(changed).length) {
       if (!advanceNext) showToast('No changes to save', 'ok');
       next();
+      return;
+    }
+    const refusal = voteRefusal(changed, values.minutes_vote || '', calledToOrder, seats);
+    if (refusal) {
+      setSaveError(new Error(refusal));
       return;
     }
     // "Save & Next Item" is removed on the last item.
