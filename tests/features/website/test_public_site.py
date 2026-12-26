@@ -83,6 +83,12 @@ def test_public_cms_search_and_feeds(anon_client):
     assert "text/csv" in perf_csv.headers.get("content-type", "")
 
 
+def test_the_public_figures_call_records_requests_what_everybody_does(anon_client):
+    assert anon_client.post("/api/records/requests/public", json={"subject": "Paving bids"}).status_code == 201
+    figures = anon_client.get("/api/public/performance.csv").text
+    assert "Public Records Requests," in figures and "FOIA" not in figures
+
+
 def test_admin_cms_reads_and_rbac(anon_client, applicant_client, admin_client):
     admin_paths = (
         "/api/blog/categories",

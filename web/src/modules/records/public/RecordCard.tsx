@@ -44,7 +44,9 @@ export default function RecordCard({ me = null, r, updatingIds }: { me?: UserPay
           </p>
         )}
       </div>
-      {(r.files || []).length > 0 && (
+      {(r.files || []).length === 0 ? (
+        <p className="muted small-text flush">No file is available online. Contact City Hall for a copy.</p>
+      ) : (
         <div className="link-list card-actions">
           {r.files!.map((f) => (
             <div key={f.id} className="cluster-center">

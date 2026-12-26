@@ -28,7 +28,7 @@ Words used in DocketHall and in city business. Your city's ordinances may define
 | NOV (Notice of Violation) | A formal notice that a rule has been broken |
 | 311 | Non-emergency requests for city service |
 | Work order | A task given to city crews |
-| FOIA | A request for public records |
+| FOIA | Short for "Freedom of Information Act". On staff screens, a request for public records. Your state's law may have another name |
 | Tax certification | Sending an unpaid charge to the county to be collected with property taxes |
 | GL account | A code used in the city's accounting books |
 | SLA | A time limit for handling something |

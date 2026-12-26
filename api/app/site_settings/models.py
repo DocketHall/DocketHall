@@ -35,6 +35,7 @@ class GeneralPreferencesIn(BaseModel):
     alert_link_label: str = Field(default="", max_length=2000)
     office_address: str = Field(default="", max_length=500)
     office_phone: str = Field(default="", max_length=60)
+    records_law_name: str = Field(default="", max_length=100)
     footer_text: str = Field(default="", max_length=20000)
     footer_important_numbers: str = Field(default="", max_length=2000)
     city_website_url: str = Field(default="", max_length=2000)

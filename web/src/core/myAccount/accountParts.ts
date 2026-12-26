@@ -25,7 +25,7 @@ import type { AccountPart } from '../componentTypes.js';
  *   - tiles(data): [{ label, value, detail, to | tab }]
  *   - tab: { id, label, list, Card }, a tab with the items of `list` in the summary. Card gets { user, items }.
  *   - links(data) and manages: buttons to its own pages, and what they are for, such as "permit applications"
- *   - matches: what is found by a verified email address, such as "FOIA requests"
+ *   - matches: what is found by a verified email address, such as "records requests"
  *   - shortcut: { label, href }
  *   - unpaid(data): what can be paid, with view: { label, to | tab | href }
  *   - page: { id, title, text, Page }, which fills My Account

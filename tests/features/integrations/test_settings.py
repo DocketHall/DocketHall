@@ -21,6 +21,7 @@ import uuid
 
 import pytest
 
+from tests.support.payments import ok
 from tests.support.waiting import blocked_sessions, wait_until
 
 
@@ -266,3 +267,15 @@ def test_an_alert_banner_needs_something_to_say(admin_client):
     res = admin_client.put("/api/branding", json={"alert_message": ""})
     assert (res.status_code, res.json()["detail"]) == (400, message)
     _ok(admin_client.put("/api/branding", json={"alert_enabled": False, "alert_message": ""}))
+
+
+def test_the_city_names_its_own_public_records_law(admin_client, anon_client):
+    def law():
+        return ok(anon_client.get("/api/branding"))["records_law_name"]
+
+    assert law() == ""
+    ok(admin_client.put("/api/branding", json={"records_law_name": "  Open Records Act "}))
+    assert law() == "Open Records Act"
+    assert admin_client.put("/api/branding", json={"records_law_name": "x" * 101}).status_code == 422
+    ok(admin_client.put("/api/branding", json={"records_law_name": ""}))
+    assert law() == ""

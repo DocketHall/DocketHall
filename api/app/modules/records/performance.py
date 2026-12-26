@@ -112,6 +112,6 @@ PERFORMANCE = PerformanceReport(
     summary_key="foia",
     no_summary=_NO_REQUESTS,
     measure=_request_times,
-    csv_label="FOIA Compliance",
+    csv_label="Public Records Requests",
     csv_row=_csv_row,
 )

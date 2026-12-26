@@ -52,8 +52,8 @@ function noticeWording(features: Features) {
 function directoryWording(features: Features) {
   if (features?.communications?.resources !== false) return null;
   return {
-    label: 'Directory & FAQs',
-    description: 'Find City Council & staff contacts and FAQs.',
+    label: 'Directory',
+    description: 'Find City Council & staff contacts.',
     actionLabel: 'View Directory →',
   };
 }
@@ -151,8 +151,8 @@ export default {
     {
       id: 'directory',
       order: 110,
-      label: 'Directory, Resources & FAQs',
-      description: 'Find City Council & staff contacts, local businesses, community resources, and FAQs.',
+      label: 'Directory & Resources',
+      description: 'Find City Council & staff contacts, local businesses, and community resources.',
       actionLabel: 'View Directory & Resources →',
       category: 'city_info',
       launcher: { order: 90, label: 'Directory' },

@@ -24,7 +24,7 @@ export default function TransparencySummary({ summary: s, foia }: { summary: Par
     <div className="card flush-bottom">
       <div className="between gap-below">
         <p className="muted flush">
-          Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance. These figures cover every
+          Anonymized municipal response times, permitting turnaround, and answers to public records requests. These figures cover every
           record on file; counts on the home page cover this year only.
         </p>
         <div className="actions">
@@ -51,7 +51,7 @@ export default function TransparencySummary({ summary: s, foia }: { summary: Par
           </div>
         </div>
         <div className="box-pad surface field-sm">
-          <div className="muted small-text">FOIA On-Time Compliance</div>
+          <div className="muted small-text">Records Requests On Time</div>
           <div className="text-accent stat-value-lg">
             {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
           </div>
@@ -60,7 +60,7 @@ export default function TransparencySummary({ summary: s, foia }: { summary: Par
           </div>
         </div>
         <div className="box-pad surface field-sm">
-          <div className="muted small-text">FOIA Avg Fulfillment</div>
+          <div className="muted small-text">Records Requests Avg Fulfillment</div>
           <div className="text-accent stat-value-lg">
             {averageDays(foia.avg_fulfillment_days)}
           </div>

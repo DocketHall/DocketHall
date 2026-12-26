@@ -40,7 +40,7 @@ def load_site_settings(conn: Conn) -> dict:
         "       theme_primary, theme_secondary, theme_tint, theme_bg, theme_surface, theme_header_bg, theme_footer_bg, "
         "       directory_url, directory_label, home_heading, home_intro_body, "
         "       home_blog_enabled, home_blog_count, home_blog_style, home_blog_position, home_blog_heading, "
-        "       home_hidden_cards, office_address, office_phone "
+        "       home_hidden_cards, office_address, office_phone, records_law_name "
         "FROM site_settings WHERE id = 1"
     ).fetchone()
     if not row:
@@ -54,6 +54,7 @@ def load_site_settings(conn: Conn) -> dict:
             "alert_link_label": "",
             "office_address": "",
             "office_phone": "",
+            "records_law_name": "",
             "footer_text": "",
             "footer_important_numbers": "",
             "city_website_url": "",
@@ -89,6 +90,7 @@ def load_site_settings(conn: Conn) -> dict:
         "alert_link_label": row["alert_link_label"] or "",
         "office_address": row["office_address"],
         "office_phone": row["office_phone"],
+        "records_law_name": row["records_law_name"],
         "footer_text": row["footer_text"] or "",
         "footer_important_numbers": row["footer_important_numbers"] or "",
         "city_website_url": row["city_website_url"] or "",

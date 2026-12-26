@@ -22,6 +22,7 @@ Screen: [**General & Branding**](/app/preferences-general).
 | Public Portal Hero Banner Image | None | Picture at the top of the public front page |
 | Office Address | Blank | Printed under the city's name on permit papers and city letters |
 | Office Phone | Blank | Printed beside the office address |
+| Public Records Law Name (optional) | Blank | Shown on the public form for requesting records |
 | Footer Contact / Office Hours Text | Blank | Public footer |
 | Important Numbers (one name and phone number per line) | Blank | Public footer, after 911 |
 | Main City Website URL (optional) and Website Link Label (optional) | Blank | Link back to your city's main site |

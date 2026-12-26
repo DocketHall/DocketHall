@@ -22,8 +22,8 @@ export default {
   order: 40,
   feature: 'foia_requests',
   tiles: ({ counts }: { counts: Record<string, number | undefined> }) => [
-    { label: 'FOIA Requests', value: counts.records_requests, detail: 'By account email', tab: 'records' },
+    { label: 'Records Requests', value: counts.records_requests, detail: 'By account email', tab: 'records' },
   ],
-  tab: { id: 'records', label: 'FOIA Requests', list: 'records_requests', Card: AccountCard },
-  matches: 'FOIA requests',
+  tab: { id: 'records', label: 'Records Requests', list: 'records_requests', Card: AccountCard },
+  matches: 'records requests',
 };

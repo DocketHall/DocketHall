@@ -319,6 +319,12 @@ MIGRATIONS: tuple[Migration, ...] = (
         # Whether the payer's email about the bill waits for staff to send it. Bills made before this were emailed at once.
         "ALTER TABLE municipal_bills ADD COLUMN notice_held BOOLEAN NOT NULL DEFAULT FALSE",
     ),
+    Migration(
+        "0014",
+        "records_law_name",
+        # What people here call the law on public records, shown on the request form. Each state has its own.
+        "ALTER TABLE site_settings ADD COLUMN records_law_name TEXT NOT NULL DEFAULT ''",
+    ),
 )
 
 
