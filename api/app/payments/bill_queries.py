@@ -41,6 +41,15 @@ _DISPUTES = {
 }
 
 
+def card_payments(conn: Conn, item_types: Iterable[str]) -> list[dict]:
+    """The card payments credited to items of these types, as plain JSON values for another module's query."""
+    rows = conn.execute(
+        "SELECT item_type, item_id, session_id, processed_at FROM stripe_processed_sessions WHERE item_type = ANY(%s)",
+        (list(item_types),),
+    ).fetchall()
+    return [{**dict(r), "processed_at": r["processed_at"].isoformat()} for r in rows]
+
+
 def insert_bill(conn: Conn, values: dict, returning: str = "id") -> Row:
     # A statement that comes to nothing owes nothing: it is not unpaid, overdue or due a late fee.
     if values.get("amount_due_cents") == 0:
