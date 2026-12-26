@@ -24,7 +24,7 @@ import { reply, serveFetch } from '../../../test/fetch.js';
 
 const URL = '/api/agendas/public/4/speakers';
 const ITEMS = [{ id: 11, position: 2, title: 'Zoning change' }];
-const ANN = { id: 1, queue_order: 1, speaker_name: 'Ann Lee', organization: 'Elm Street', item_title: '', stance: 'opposed', status: 'waiting' };
+const ANN = { id: 1, queue_order: 4, queue_place: 1, speaker_name: 'Ann Lee', organization: 'Elm Street', item_title: '', stance: 'opposed', status: 'waiting' };
 
 const type = (name, value) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
 const signUp = () => fireEvent.click(screen.getByRole('button', { name: 'Sign Up to Speak' }));
@@ -41,6 +41,22 @@ describe('SpeakerSignupSection', () => {
     expect(screen.getByText('Opposed', { selector: 'span' })).toBeInTheDocument();
   });
 
+  it('gives no number to a person who has spoken', async () => {
+    serveFetch({ [`GET ${URL}`]: () => reply([{ ...ANN, status: 'completed', queue_place: null }]) });
+    render(<SpeakerSignupSection agendaId={4} items={ITEMS} />);
+    expect(await screen.findByText('Ann Lee')).toBeInTheDocument();
+  });
+
+  it('reads the list again after signing up, not a copy the browser kept', async () => {
+    serveFetch({ [`GET ${URL}`]: () => reply([]), [`POST ${URL}`]: () => reply({ queue_place: 1 }, 201) });
+    const asked = vi.spyOn(globalThis, 'fetch');
+    render(<SpeakerSignupSection agendaId={4} />);
+    type(/^Your Name/, 'Sam Roe');
+    type('Phone', '555-0100');
+    signUp();
+    await waitFor(() => expect(asked).toHaveBeenLastCalledWith(URL, { cache: 'reload' }));
+  });
+
   it('says what is shown to the public', () => {
     serveFetch({ [`GET ${URL}`]: () => reply([]) });
     render(<SpeakerSignupSection agendaId={4} items={ITEMS} />);
@@ -50,7 +66,7 @@ describe('SpeakerSignupSection', () => {
   it('sends the chosen item and stance and gives the place in the queue', async () => {
     const calls = serveFetch({
       [`GET ${URL}`]: () => reply([]),
-      [`POST ${URL}`]: () => reply({ queue_order: 3 }, 201),
+      [`POST ${URL}`]: () => reply({ queue_order: 7, queue_place: 3 }, 201),
     });
     render(<SpeakerSignupSection agendaId={4} items={ITEMS} />);
     type(/^Your Name/, '  Sam Roe ');
@@ -90,7 +106,7 @@ describe('SpeakerSignupSection', () => {
     const cancel = '/api/agendas/public/speaker-signups/cancel?token=abc123';
     const calls = serveFetch({
       [`GET ${URL}`]: () => reply([]),
-      [`POST ${URL}`]: () => reply({ queue_order: 1, cancel_token: 'abc123' }, 201),
+      [`POST ${URL}`]: () => reply({ queue_order: 1, queue_place: 1, cancel_token: 'abc123' }, 201),
       [`POST ${cancel}`]: () => reply({}),
     });
     render(<SpeakerSignupSection agendaId={4} />);

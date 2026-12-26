@@ -114,6 +114,7 @@ class PublicSpeakerOut(PublicAnswer):
     organization: str
     stance: str
     queue_order: int
+    queue_place: int | None
     status: str
     speaking_seconds: int
     created_at: str | None

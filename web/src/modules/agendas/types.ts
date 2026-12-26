@@ -238,6 +238,8 @@ export interface Speaker {
   organization: string;
   stance: 'in_favor' | 'opposed' | 'neutral';
   queue_order: number;
+  /** 1 for whoever speaks now or next; null once they no longer wait. */
+  queue_place: number | null;
   status: 'waiting' | 'speaking' | 'completed' | 'skipped' | 'cancelled';
   speaking_seconds: number;
   created_at: string;

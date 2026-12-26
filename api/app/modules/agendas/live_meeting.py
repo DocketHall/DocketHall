@@ -92,6 +92,7 @@ def _row_to_speaker(r, include_contact: bool = False) -> dict:
         "stance": r["stance"],
         "topic_note": r["topic_note"],
         "queue_order": r["queue_order"],
+        "queue_place": r["queue_place"],
         "status": r["status"],
         "speaking_seconds": r["speaking_seconds"],
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
@@ -112,7 +113,11 @@ def _row_to_speaker(r, include_contact: bool = False) -> dict:
 _SPEAKER_SELECT = (
     "SELECT s.id, s.agenda_id, s.agenda_item_id, s.speaker_name, s.organization, "
     "s.email, s.phone, s.stance, s.topic_note, s.queue_order, s.status, "
-    "s.speaking_seconds, s.created_at, s.client_key = '' AS added_by_staff, COALESCE(i.title, '') AS item_title, i.position AS item_position "
+    "s.speaking_seconds, s.created_at, s.client_key = '' AS added_by_staff, COALESCE(i.title, '') AS item_title, i.position AS item_position, "
+    # 1 for whoever speaks now or next. Nobody has a place once they spoke, were skipped or cancelled.
+    "CASE WHEN s.status IN ('speaking', 'waiting') THEN (SELECT COUNT(*) FROM agenda_speakers a "
+    "WHERE a.agenda_id = s.agenda_id AND a.status IN ('speaking', 'waiting') "
+    "AND (a.status = 'waiting', a.queue_order, a.id) <= (s.status = 'waiting', s.queue_order, s.id)) END AS queue_place "
     "FROM agenda_speakers s "
     "LEFT JOIN agenda_items i ON i.id = s.agenda_item_id AND i.agenda_id = s.agenda_id "
 )
