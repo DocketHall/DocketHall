@@ -63,14 +63,22 @@ describe('FormsPublicTab', () => {
     expect(await screen.findByRole('button', { name: 'Submit Vote' })).toBeEnabled();
   });
 
+  it('gives a voter the confirmation number too', async () => {
+    routes['/api/forms/public'] = reply([poll]);
+    routes['/api/forms/public/1/submit'] = reply({ id: 8 });
+    render(<FormsPublicTab initialItemId="1" />);
+    fireEvent.submit((await screen.findByRole('button', { name: 'Submit Vote' })).closest('form'));
+    expect(await screen.findByText('Thank you! Your vote has been recorded. Your confirmation number is #8.')).toBeInTheDocument();
+  });
+
   it('submits once and then puts the form away', async () => {
     routes['/api/forms/public'] = reply([form]);
-    routes['/api/forms/public/2/submit'] = reply({ ok: true });
+    routes['/api/forms/public/2/submit'] = reply({ id: 57 });
     render(<FormsPublicTab initialItemId="2" />);
     const el = (await screen.findByRole('button', { name: 'Submit Form' })).closest('form');
     fireEvent.submit(el);
     fireEvent.submit(el);
-    expect(await screen.findByText('Thank you! Your form has been submitted.')).toBeInTheDocument();
+    expect(await screen.findByText('Thank you! Your form has been submitted. Your confirmation number is #57.')).toBeInTheDocument();
     expect(requests('/api/forms/public/2/submit')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Submit Form' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Submit Another Response' }));
@@ -92,12 +100,12 @@ describe('FormsPublicTab', () => {
   it('starts questions about the sender with their account details, and sends what they change', async () => {
     const fields = [{ key: 'who', label: 'Full name', type: 'name' }, { key: 'mail', label: 'Best email', type: 'email' }];
     routes['/api/forms/public'] = reply([{ ...form, fields }]);
-    routes['/api/forms/public/2/submit'] = reply({ ok: true });
+    routes['/api/forms/public/2/submit'] = reply({ id: 57 });
     render(<FormsPublicTab me={{ email: 'pat@example.com', first_name: 'Pat', last_name: 'Doe' }} initialItemId="2" />);
     await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Pat Doe'));
     fireEvent.change(screen.getByLabelText('Best email'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Form' }));
-    await screen.findByText('Thank you! Your form has been submitted.');
+    await screen.findByText('Thank you! Your form has been submitted. Your confirmation number is #57.');
     expect(JSON.parse(requests('/api/forms/public/2/submit')[0][1].body).responses).toEqual({ who: 'Pat Doe', mail: '' });
   });
 

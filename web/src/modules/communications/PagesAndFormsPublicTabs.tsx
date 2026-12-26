@@ -527,7 +527,8 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
           responses,
         }),
       }, 'Submission failed');
-      const thanks = activeForm.form_kind === 'poll' ? 'Thank you! Your vote has been recorded.' : 'Thank you! Your form has been submitted.';
+      const done = activeForm.form_kind === 'poll' ? 'Your vote has been recorded.' : 'Your form has been submitted.';
+      const thanks = `Thank you! ${done} Your confirmation number is #${data.id}.`;
       setMsg({ text: thanks, isError: false });
       announce(thanks);
       saveKnownContact(contactFromAnswers(formFields, responses));

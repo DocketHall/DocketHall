@@ -480,3 +480,38 @@ describe('contractor documents', () => {
     await message('Document removed');
   });
 });
+
+describe('a registration waiting for approval', () => {
+  const waiting = { ...oakridge, status: 'pending' };
+
+  it('is approved from its row once confirmed', async () => {
+    let current = waiting;
+    serve({ [LIST]: () => [current], [`PATCH ${LIST}/1`]: () => { current = oakridge; return oakridge; } });
+    show();
+    expect(await rowOf('Oakridge Builders')).toHaveTextContent('Pending approval');
+    fireEvent.click(screen.getByRole('button', { name: 'Approve Oakridge Builders' }));
+    await answer('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sentBodies(mockApi, 'PATCH', `${LIST}/1`)).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Approve Oakridge Builders' }));
+    await answer('Approve');
+    await message('Oakridge Builders approved');
+    expect(sentBodies(mockApi, 'PATCH', `${LIST}/1`)).toEqual([{ status: 'active' }]);
+    await waitFor(() => expect(screen.queryByText('Pending approval')).toBeNull());
+  });
+
+  it('says why it could not be approved', async () => {
+    serve({ [LIST]: [waiting], [`PATCH ${LIST}/1`]: () => { throw new Error('License number missing'); } });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve Oakridge Builders' }));
+    await answer('Approve');
+    await message('License number missing');
+  });
+
+  it('is the only kind with an Approve button', async () => {
+    serve({});
+    show();
+    await rowOf('Sam Electric');
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
+  });
+});

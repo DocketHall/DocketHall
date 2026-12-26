@@ -176,7 +176,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                     src={`${p.image_url}?v=${p.updated_at || ''}`}
                     alt={p.image_alt || ''}
                     aria-hidden={p.image_alt ? undefined : 'true'}
-                    className="blog-cover-img"
+                    className="blog-cover-img blog-card-img"
                   />
                 )}
                 <div className="cluster gap-below-sm">

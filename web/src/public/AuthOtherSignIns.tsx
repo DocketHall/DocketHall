@@ -95,7 +95,7 @@ export function DemoSignIn({ busy, setBusy, setError, setInfo, nextUrl, safeNext
 
 export function MicrosoftSignIn({ safeNext }: { safeNext: string }) {
   return (
-    <div className="ruled gap-below">
+    <div className="gap-above">
       <a
         href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
         className="btn"

@@ -17,6 +17,7 @@
 
 
 import React, { useState } from 'react';
+import { FINISHED_STATUSES } from '../statuses.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
@@ -78,7 +79,7 @@ export default function WorkspaceHeader({
         ))}
       </div>
       <div className="actions">
-        {isManager && (
+        {isManager && !FINISHED_STATUSES.includes(permit.status) && (
           <button
             type="button"
             className="btn sm primary"

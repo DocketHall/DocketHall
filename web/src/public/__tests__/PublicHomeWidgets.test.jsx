@@ -153,3 +153,10 @@ describe('the latest blog posts on the home page', () => {
     expect(screen.getByRole('img', { name: 'The city logo' })).toBeInTheDocument();
   });
 });
+
+it('keeps the pictures of blog cards small, so that cards without one are not left mostly empty', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => reply({ posts: [{ id: 1, slug: 'a', title: 'Picnic', tags: [], has_image: true, image_url: '/a.png', image_alt: 'Picnic table' }] })));
+  render(<LatestBlogPreviewCard enabled onOpenPost={() => {}} onViewAll={() => {}} />);
+  expect(await screen.findByRole('img', { name: 'Picnic table' })).toHaveClass('blog-card-img');
+  vi.unstubAllGlobals();
+});

@@ -39,12 +39,12 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
         <div className="muted cluster-center">
           <span>
             Signed in as <strong>{displayName || user.username}</strong>
-            {displayName && displayName !== user.username ? ` (${user.username})` : ''} ({(ROLE_LABELS as Record<string, string>)[user.role ?? ''] || user.role})
+            {displayName && displayName !== user.username && user.username !== user.email ? ` (${user.username})` : ''} ({(ROLE_LABELS as Record<string, string>)[user.role ?? ''] || user.role})
           </span>
           {user.email ? (
             <>
               <span>&middot;</span>
-              <span>{user.email}</span>
+              {(displayName || user.username) !== user.email && <span>{user.email}</span>}
               <span
                 className="badge"
                 style={user.email_verified

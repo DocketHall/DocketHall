@@ -83,7 +83,7 @@ function PublicCityCode() {
         <p className="flush-top"><a className="page-back-link" href="/"><span aria-hidden="true">←</span> All Public Services</a></p>
         <CodeLibraryViewer branding={branding} standalone me={me} />
       </main>
-      <PublicFooter branding={branding} />
+      <PublicFooter branding={branding} signedIn={Boolean(me)} />
       <AuthModal
         open={authState.open}
         initialRegister={authState.register}

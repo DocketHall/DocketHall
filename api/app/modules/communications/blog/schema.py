@@ -134,9 +134,7 @@ _SEED_POST = {
         "### Ways to Stay Connected\n\n"
         "- **Email Subscriptions:** Sign up on the Public Portal to receive automatic alerts when new posts go live.\n"
         "- **RSS Feeds:** Subscribe to the full blog feed or individual categories in your preferred reader.\n"
-        "- **Resident Comments:** Share questions or feedback below on articles where commenting is enabled.\n\n"
-        "> Tip for Staff: Sign in with Blog permissions to edit this welcome post, customize category header text, "
-        "or create new articles using Live Edit."
+        "- **Resident Comments:** Share questions or feedback below on articles where commenting is enabled."
     ),
     "tags": ["City Hall", "Announcements"],
     "author_name": "City Communications",
