@@ -30,7 +30,7 @@ from ...money import parse_fee_cents, require_fee
 from ...rows import Conn, Cursor, Row, require_row
 from ...writes import NOW
 from . import queries
-from .city_use import gathering_during, unplaced_meetings, when_text
+from .city_use import gathering_during, hours_overlap, unplaced_meetings, when_text
 from .models import ReservationPatch
 from .reservation_mail import tell_new_status
 from .reservation_rules import find_reservation_conflict
@@ -95,7 +95,30 @@ def list_reservations(status: str, limit: int, offset: int) -> list[dict]:
 
 def _warnings(conn: Conn, row: Row, today: date) -> dict:
     """What staff should know before they approve."""
-    return {"city_conflict": _city_overlap(conn, row, today), "holiday_note": _holiday_note(row, today)}
+    return {
+        "city_conflict": _city_overlap(conn, row, today),
+        "holiday_note": _holiday_note(row, today),
+        "other_requests": other_requests(conn, row, today),
+    }
+
+
+def other_requests(conn: Conn, row: Row, today: date) -> str:
+    """For staff: who else waits for this time, so they choose between them. Nothing once this one is approved or declined.
+
+    A cancelled one counts, because restoring it approves it.
+    """
+    if row["status"] not in ("unconfirmed", "pending", "cancelled") or row["event_date"] < today:
+        return ""
+    names = [
+        f"{other['reservation_number']} (sent {'earlier' if other['id'] < row['id'] else 'later'})"
+        for other in queries.pending_on(conn, row["facility_id"], row["event_date"], row["id"])
+        if hours_overlap(row, other)
+    ]
+    if not names:
+        return ""
+    if len(names) == 1:
+        return f"{names[0]} also asks for this time."
+    return f"{', '.join(names[:-1])} and {names[-1]} also ask for this time."
 
 
 def _holiday_note(row: Row, today: date) -> str:
@@ -206,7 +229,9 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
         if body.status and body.status != before["status"] and updated["requester_email"]:
             tell_new_status(updated, conn=conn)
         if approving:
-            updated |= _warnings(conn, saved, city_today(conn))
+            today = city_today(conn)
+            # Read from before the approval: these are the requests that now lose the time.
+            updated |= {**_warnings(conn, saved, today), "other_requests": other_requests(conn, before, today)}
     record_audit(
         user["username"],
         "calendar.reservation_update",

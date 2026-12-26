@@ -112,6 +112,8 @@ export interface Reservation {
   /** The staff list names the meeting or event that this request or booking collides with. */
   city_conflict?: string;
   holiday_note?: string;
+  /** The staff list names the other requests that wait for the same time. */
+  other_requests?: string;
 }
 
 /** The body of a change to a reservation. The server takes only the values that `Reservation` lists. */

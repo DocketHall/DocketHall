@@ -61,7 +61,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
 
   // A clash that staff can still approve is shown once more, at the moment of approving.
   async function approve() {
-    const warning = [r.city_conflict, r.holiday_note].filter(Boolean).join(' ');
+    const warning = [r.city_conflict, r.other_requests, r.holiday_note].filter(Boolean).join(' ');
     if (warning && !(await confirmAction({
       title: `Approve reservation ${r.reservation_number}?`,
       message: warning,
@@ -80,6 +80,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         {r.notes && <div className="muted small-text">Note: {r.notes}</div>}
         {r.staff_notes && <div className="small-text text-link">Staff: {r.staff_notes}</div>}
         {r.city_conflict && <div className="small-text strong text-error">{r.city_conflict}</div>}
+        {r.other_requests && r.status !== 'cancelled' && <div className="small-text strong">{r.other_requests}</div>}
         {r.holiday_note && <div className="small-text strong">{r.holiday_note}</div>}
       </td>
       <td>

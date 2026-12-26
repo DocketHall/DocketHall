@@ -112,6 +112,15 @@ def reservations_on(conn: Conn, facility_id: int, day: date, statuses: list[str]
     return conn.execute(query, tuple(params)).fetchall()
 
 
+def pending_on(conn: Conn, facility_id: int, day: date, exclude_id: int) -> list[Row]:
+    """The other requests that wait for staff that day, first sent first, whether or not we know who sent them."""
+    return conn.execute(
+        "SELECT id, reservation_number, rental_mode, start_time, end_time FROM facility_reservations "
+        "WHERE facility_id = %s AND event_date = %s AND status = 'pending' AND id <> %s ORDER BY id",
+        (facility_id, day, exclude_id),
+    ).fetchall()
+
+
 def reservation_by_number(conn: Conn, number: str) -> Row | None:
     """``number`` in capitals."""
     return conn.execute(_RESERVATIONS + "WHERE UPPER(reservation_number) = %s", (number,)).fetchone()

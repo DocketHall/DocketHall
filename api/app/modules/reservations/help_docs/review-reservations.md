@@ -42,6 +42,7 @@ To look at a declined request again, open the ⋯ menu and choose **Reopen Reque
 ## If something goes wrong
 
 - "That day is a federal holiday": city offices may be closed. Approve only if the facility can be used then. Residents are not stopped from asking.
+- "RES-… also asks for this time": another request is waiting for some or all of the same hours. Compare the two before you approve. **Approve** shows the message again and asks you to confirm. Then decline the other request, because it can no longer be approved.
 - "Cannot approve": another booking, or a city meeting or event, takes that time. Decline this one or contact the requester.
 - A red **Overlaps** line on a row: a meeting or event was scheduled over that request or booking. Contact the requester, or move the event.
 - A red line saying a meeting "meets that day, and no Meeting Location is set": check where it meets before you approve. Then set **Meeting Location** in the agenda preferences.

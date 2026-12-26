@@ -38,7 +38,7 @@ from . import queries
 from .facilities import require_capacity
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
 from .reservation_rules import compute_reservation_fee, find_reservation_conflict, parse_hhmm_minutes, require_bookable_hours
-from .reservations import edit_reservation
+from .reservations import edit_reservation, other_requests
 
 
 def find_active_facility(conn: Conn, name: str) -> Row | None:
@@ -70,6 +70,7 @@ def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
     if st_f and st_f not in RESERVATION_STATUSES:
         return {"ok": False, "error": f"Unknown status '{st_f}'. Use one of: {', '.join(RESERVATION_STATUSES)}"}, None
     rows = queries.search_reservations(conn, q, st_f, limit=20)
+    today = city_today(conn)
     return (
         {
             "ok": True,
@@ -78,6 +79,7 @@ def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
                     "id": r["id"],
                     "reservation_number": r["reservation_number"],
                     "contact_verified": r["contact_verified"],
+                    "other_requests": other_requests(conn, r, today),
                     "facility_name": r["facility_name"],
                     "event_date": r["event_date"].isoformat() if r["event_date"] else None,
                     "start_time": r["start_time"],
@@ -247,6 +249,7 @@ def decide_facility_reservation_tool(args: dict, user: dict) -> tuple[dict, dict
         {
             "ok": True, "reservation_id": row["id"], "reservation_number": row["reservation_number"], "status": row["status"],
             "city_warning": row.get("city_conflict", ""),
+            "other_requests": row.get("other_requests", ""),
         },
         {"summary": f"Set reservation {row['reservation_number']} to {row['status']}", "route": "/app/calendar-manage"},
     )
