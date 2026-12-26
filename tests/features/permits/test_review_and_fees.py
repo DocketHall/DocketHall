@@ -26,6 +26,8 @@ from datetime import date, timedelta
 import pytest
 from tests.support.pdf_files import small_pdf
 
+from app.dates import in_words
+
 
 def _catalog(admin, *, fee="", **type_fields):
     tag = uuid.uuid4().hex[:8]
@@ -282,7 +284,7 @@ def test_applicant_is_emailed_about_results_not_checklist_ticks(admin_client, se
     _ok(admin_client.patch(url, json={"scheduled_date": NEXT_YEAR}))
     _ok(admin_client.patch(url, json={"result": "passed"}))
     mails = [m for m in sent if m["to"] == ["alex@example.com"]]
-    assert len(mails) == 2 and NEXT_YEAR in mails[0]["body"] and "passed" in mails[1]["body"]
+    assert len(mails) == 2 and in_words(NEXT_YEAR) in mails[0]["body"] and "passed" in mails[1]["body"]
 
 
 def test_only_staff_enter_checklist_results(admin_client, applicant_client):

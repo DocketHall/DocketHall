@@ -302,9 +302,9 @@ def test_two_records_with_one_title_need_an_id(run):
     assert _sql("SELECT DISTINCT is_published FROM city_notices WHERE title = %s", (title,)) == [(False,)]
     name = f"Pat {uuid.uuid4().hex[:8]}"
     for _ in range(2):
-        run("create_directory_entry", name=name, phone="1")
-    assert run("update_directory_entry", name_match=name, phone="2")["ok"] is False
-    assert _sql("SELECT DISTINCT phone FROM city_directory_entries WHERE name = %s", (name,)) == [("1",)]
+        run("create_directory_entry", name=name, phone="911")
+    assert run("update_directory_entry", name_match=name, phone="311")["ok"] is False
+    assert _sql("SELECT DISTINCT phone FROM city_directory_entries WHERE name = %s", (name,)) == [("911",)]
 
 
 def test_a_reservation_needs_the_exact_facility(propose, run):
