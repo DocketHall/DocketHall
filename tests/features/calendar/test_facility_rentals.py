@@ -268,12 +268,13 @@ def test_the_list_of_reservations(admin_client):
     def listed(**params):
         return [r["id"] for r in ok(admin_client.get(f"{URL}/reservations", params=params))]
 
-    assert listed() == listed(status="all") == [made["pending"], made["approved"]]
-    assert listed(limit=1, offset=1) == [made["approved"]]
+    assert listed() == listed(status="all") == [made["unconfirmed"], made["pending"], made["approved"]]
+    assert listed(limit=1, offset=1) == [made["pending"]]
     assert listed(status="approved") == [made["approved"]]
     assert listed(status="unconfirmed") == [made["unconfirmed"]]
     sql("UPDATE facility_reservations SET confirm_expires_at = now() - interval '1 hour' WHERE status = 'unconfirmed'")
     assert listed(status="unconfirmed") == []
+    assert listed() == [made["pending"], made["approved"]]
 
 
 def test_looking_up_a_number(anon_client):
@@ -326,7 +327,7 @@ def test_the_bell_shows_requests_that_wait(admin_client):
         (f"reservation-{made['id']}", f"{made['number']} · Hall ({date.today()})", "Requested by Pat", "#calendar-manage/reservations")]
 
 
-def test_a_search_hides_what_the_list_hides(admin_client):
+def test_a_search_shows_what_the_list_shows(admin_client):
     from app.modules.reservations.queries import search_reservations
     from app.db import pool
 
@@ -337,12 +338,13 @@ def test_a_search_hides_what_the_list_hides(admin_client):
         with pool.connection() as conn:
             return [r["id"] for r in search_reservations(conn, *args)]
 
-    assert found("", "") == [made["pending"]["id"], made["approved"]["id"]]
+    assert found("", "") == [made["unconfirmed"]["id"], made["pending"]["id"], made["approved"]["id"]]
     assert found("pat", "approved") == found(made["approved"]["number"].lower(), "") == [made["approved"]["id"]]
     assert found("nobody", "") == []
     assert found("", "unconfirmed") == [made["unconfirmed"]["id"]]
     sql("UPDATE facility_reservations SET confirm_expires_at = now() - interval '1 hour' WHERE status = 'unconfirmed'")
     assert found("", "unconfirmed") == []
+    assert found("", "") == [made["pending"]["id"], made["approved"]["id"]]
 
 
 # ------------------------------------------------------------------ one facility is not another
