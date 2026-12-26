@@ -79,3 +79,17 @@ def test_damaged_proof_of_insurance_is_not_kept(admin_client):
     assert res.status_code == 400 and "damaged" in res.json()["detail"]
     assert stored_files() == before
     ok(admin_client.post(url, files={"file": ("coi.pdf", small_pdf(), "application/pdf")}), 201)
+
+
+def test_what_the_reader_of_a_sent_pdf_calls_readable():
+    """One that no password is needed for is looked into: it has to have a page."""
+    from app.pdf import document_worker
+
+    locked, open_to_all = PdfWriter(), PdfWriter()
+    locked.add_blank_page(width=100, height=100)
+    locked.encrypt("open sesame")
+    open_to_all.encrypt(user_password="", owner_password="owner only")
+    answers = [document_worker.readable(raw)[0] for raw in (
+        written(locked), small_pdf(), written(open_to_all), written(PdfWriter()),
+    )]
+    assert answers == [True, True, False, False]
