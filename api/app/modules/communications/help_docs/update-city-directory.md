@@ -35,7 +35,7 @@ Visible entries appear on the [public directory](/directory) at once. Nobody is 
 
 ## How to undo it
 
-Edit the entry and clear **Visible on Public Portal** to hide it. **Delete**, in the row's ⋯ menu, removes it for good.
+Edit the entry and clear **Visible on Public Portal** to hide it. **Delete**, on its row, removes it for good.
 
 ## If something goes wrong
 

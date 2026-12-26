@@ -37,7 +37,7 @@ To keep a facility free for an event, write the facility's name as the **Locatio
 
 ## How to undo it
 
-Edit the event and clear **Public Event**, or select **Delete** in the row's ⋯ menu to remove it for good.
+Edit the event and clear **Public Event**, or select **Delete** on its row to remove it for good.
 
 ## If something goes wrong
 
