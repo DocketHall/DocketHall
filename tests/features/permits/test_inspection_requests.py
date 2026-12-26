@@ -204,3 +204,10 @@ def test_a_change_touches_only_the_inspection_it_names_on_its_own_permit(admin_c
 
     assert sql("SELECT inspector FROM permit_inspections WHERE id = %s", first)[0] == ""
     assert sql("SELECT inspector FROM permit_inspections WHERE id = %s", second)[0] == "Sam"
+
+
+def test_the_email_after_a_visit_is_made_gives_no_date_to_come(admin_client, permit, sent):
+    made = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]
+    sent.clear()
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": "passed"}))
+    assert "is now marked 'passed'." in sent[-1]

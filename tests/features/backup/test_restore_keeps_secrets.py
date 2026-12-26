@@ -201,3 +201,27 @@ def test_a_later_backup_date_on_the_server_stays(admin_client):
     unreadable = rebuild(archive, manifest=lambda m: m.update(exported_at="yesterday"))
     restored(admin_client, unreadable)
     assert sql("SELECT last_backup_at FROM site_settings")["last_backup_at"].year == 2999
+
+
+def test_a_two_factor_setup_that_was_never_finished_is_not_switched_on(admin_client):
+    add_administrator("second", two_factor=False)
+    sql("UPDATE users SET totp_secret = 'enc:v1:begun' WHERE username = 'second'")
+    archive = download_archive(admin_client)
+    assert restored(admin_client, archive) == []
+    assert two_factor("second")[0] is False
+
+
+def test_two_factor_with_no_secret_left_on_the_server_is_listed(admin_client):
+    add_administrator("second")
+    archive = download_archive(admin_client)
+    sql("UPDATE users SET totp_secret = '' WHERE username = 'second'")
+    assert restored(admin_client, archive) == ["Two-factor sign-in for second"]
+    assert two_factor("second")[0] is False
+
+
+def test_a_second_webhook_to_an_address_with_no_secret_does_not_blank_the_first(admin_client):
+    add_webhook()
+    sql("INSERT INTO outbound_webhooks (name, target_url, secret, events, enabled) "
+        "VALUES ('Old feed', 'https://example.com/hook', '', '[]', FALSE)")
+    assert restored(admin_client, download_archive(admin_client)) == []
+    assert sql("SELECT secret FROM outbound_webhooks WHERE name = 'Clerk feed'")["secret"] == "enc:v1:hook"

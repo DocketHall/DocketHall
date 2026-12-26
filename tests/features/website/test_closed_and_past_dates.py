@@ -47,3 +47,13 @@ def test_a_bid_past_its_closing_date_is_not_counted_as_open(admin_client, anon_c
         ok(admin_client.post("/api/notices", json={"title": title, "category": "bid", "deadline_at": closes}), 201)
     figures = ok(anon_client.get("/api/public/transparency"))["metrics"]
     assert next(m["value"] for m in figures if m["label"] == "Open RFPs / Bids & Jobs") == 2
+
+
+def test_a_bid_is_still_counted_as_open_on_its_hide_date(admin_client, anon_client):
+    def count():
+        metrics = ok(anon_client.get("/api/public/transparency"))["metrics"]
+        return next(m["value"] for m in metrics if m["label"] == "Open RFPs / Bids & Jobs")
+
+    before = count()
+    ok(admin_client.post("/api/notices", json={"title": "Plowing", "category": "bid", "expires_at": day(0)}), 201)
+    assert count() == before + 1
