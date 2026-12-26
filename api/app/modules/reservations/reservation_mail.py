@@ -24,6 +24,7 @@ from fastapi import Request
 from ...mail import send_direct_email, send_notification_email
 from ...rows import Conn
 from .links import facility_path
+from ...civic_time import clock_in_words
 from ...dates import in_words
 
 CONFIRM_LINK_HOURS = 24
@@ -31,7 +32,7 @@ CONFIRM_LINK_HOURS = 24
 
 def reservation_when(res: dict) -> str:
     if res["rental_mode"] == "hourly":
-        return f"{in_words(res['event_date'])} ({res['start_time']}–{res['end_time']})"
+        return f"{in_words(res['event_date'])} ({clock_in_words(res['start_time'])}–{clock_in_words(res['end_time'])})"
     return f"{in_words(res['event_date'])} (Full Day / 24hrs)"
 
 

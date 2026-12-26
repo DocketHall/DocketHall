@@ -25,7 +25,7 @@ Staff with permission to manage agendas.
 2. Select the **Packet & Publish** stage.
 3. Select **Full Packet PDF** and read it through. Check the order of items and that every attachment is there. After publishing, this is what the public sees.
 4. Select **Check Accessibility** and fix what it reports.
-5. At the top of the page, open the **Agenda Category** list, choose **Finalized Agendas** and select **Save** beside it. Nothing changes until you do.
+5. Select **Publish Agenda**. (You can also choose **Finalized Agendas** in the **Agenda Category** list at the top of the page and select **Save**.)
 6. Read the message. It warns you if the posting notice period has already passed.
 7. Select **Finalize**.
 

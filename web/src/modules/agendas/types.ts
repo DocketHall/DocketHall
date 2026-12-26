@@ -297,6 +297,8 @@ export interface PublicAgenda {
   public_comments: (PublicComment | SubmittedComment)[];
   comments_open?: boolean;
   speakers_open?: boolean;
+  meeting_location?: string;
+  live_board_open?: boolean;
 }
 
 export interface VoteTally {

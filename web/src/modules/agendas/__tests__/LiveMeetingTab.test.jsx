@@ -76,7 +76,7 @@ describe('live clerk console', () => {
   function handle(path, opts = {}) {
     const key = `${opts.method || 'GET'} ${path}`;
     if (key in routes) return routes[key](opts);
-    if (key === 'GET /api/agendas/council-members') return { members: ['Lee', 'Patel', 'Ruiz'] };
+    if (key === 'GET /api/agendas/council-members?body=City%20Council') return { members: ['Lee', 'Patel', 'Ruiz'] };
     if (key === 'GET /api/agendas/preferences') {
       return {
         bodies: ['City Council'], sections: [], posting_notice_hours: 72, meeting_time: '18:00',
@@ -121,6 +121,7 @@ describe('live clerk console', () => {
   const fill = (label, value, scope = screen) => fireEvent.change(scope.getByLabelText(label), { target: { value } });
 
   it('saves only the changed fields to the item', async () => {
+    agenda.minutes_notes = 'Meeting called to order at 6:00 PM.';
     render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
     fireEvent.click(await screen.findByRole('button', { name: 'Lee: vote aye' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save Vote & Action' }));
@@ -133,6 +134,7 @@ describe('live clerk console', () => {
   });
 
   it('counts votes made only with buttons as unsaved until they are saved', async () => {
+    agenda.minutes_notes = 'Meeting called to order at 6:00 PM.';
     render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
     const vote = await screen.findByRole('button', { name: 'Lee: vote aye' });
     expect(hasUnsavedChanges()).toBe(false);
@@ -140,6 +142,14 @@ describe('live clerk console', () => {
     expect(hasUnsavedChanges('/app/agendas')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Save Vote & Action' }));
     await waitFor(() => expect(hasUnsavedChanges()).toBe(false));
+  });
+
+  it('saves no vote before the meeting is called to order', async () => {
+    render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lee: vote aye' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Vote & Action' }));
+    expect(await screen.findByText(/Select Call to Order before recording/)).toBeInTheDocument();
+    expect(sent('PATCH')).toEqual([]);
   });
 
   it('lists the whole roster when only some votes are recorded', async () => {

@@ -125,8 +125,8 @@ def test_hours_may_touch_but_not_overlap(admin_client, anon_client, hall):
     ok(ask(admin_client, hall, **hours("10:00", "12:00")), 201)
     ok(ask(anon_client, hall, **hours("12:00", "13:00")), 201)
     assert refusal(ask(anon_client, hall, **hours("11:00", "13:00"))) == (
-        409, f"Hall is already reserved from 10:00 to 12:00 on {day()}")
-    assert refusal(ask(anon_client, hall)) == (409, f"Hall already has a conflicting reservation on {day()}")
+        409, f"Hall is already reserved from 10:00 AM to 12:00 PM on {in_words(day())}")
+    assert refusal(ask(anon_client, hall)) == (409, f"Hall already has a conflicting reservation on {in_words(day())}")
 
 
 def test_only_so_many_requests_from_strangers_may_wait(admin_client, anon_client, api_app, hall):
@@ -228,7 +228,7 @@ def test_the_office_is_told_when_nobody_checked_the_contact(anon_client, hall, m
     made = ok(ask(anon_client, hall, **hours), 201)
     ((to, _, body),) = mail()
     assert to == "office@example.com"
-    assert body.startswith(f"Pat requested to reserve Hall on {said()} (10:00–12:00) (Fee: {made['fee_amount']}).")
+    assert body.startswith(f"Pat requested to reserve Hall on {said()} (10:00 AM–12:00 PM) (Fee: {made['fee_amount']}).")
     assert "contact details have not been verified, so this request does not hold the date" in body
 
 
@@ -253,7 +253,7 @@ def test_two_approved_bookings_cannot_share_a_day(admin_client, hall):
     sql("INSERT INTO facility_reservations (facility_id, facility_name, reservation_number, event_date, requester_name, status) "
         "VALUES (%s, 'Hall', 'RES-2', %s, 'Kim', 'approved')", hall, day())
     assert refusal(change(admin_client, first, status="approved")) == (
-        409, f"Cannot approve: Hall already has a conflicting reservation (RES-2) on {day()}")
+        409, f"Cannot approve: Hall already has a conflicting reservation (RES-2) on {in_words(day())}")
 
 
 def test_what_staff_save_on_a_reservation(admin_client):
@@ -432,7 +432,7 @@ def test_the_status_email_of_an_hourly_rental_gives_the_hours(admin_client, hall
                   requester_email="pat@example.com"), 201)
     ok(change(admin_client, made, status="approved"))
     body = [b for _, subject, b in mail() if "Approved" in subject][0]
-    assert f"for Hall on {in_words(day())} (10:00–12:00) has been marked 'approved'." in body
+    assert f"for Hall on {in_words(day())} (10:00 AM–12:00 PM) has been marked 'approved'." in body
 
 
 def test_staff_are_told_when_a_rental_falls_on_a_federal_holiday(admin_client, hall):

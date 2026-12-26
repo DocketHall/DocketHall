@@ -17,13 +17,13 @@ Staff with permission to manage agendas.
 ## Before you start
 
 - The agenda has its items.
-- Council members have accounts with the **Council Member** role, so their names appear for roll call. Fill in the first and last name on each account: the public sees that name with each vote. An administrator sets this under [**Manage Users**](/app/users). On the minutes screen you can also add a name by hand.
+- Roll call lists the filled seats of the meeting's board under [**Boards & Commissions**](/app/directory-manage/boards), or the elected people in the directory whose department is the board's name. With neither, it lists accounts with the **Council Member** role. Fill in the first and last name on each account: the public sees that name with each vote. An administrator sets this under [**Manage Users**](/app/users). On the minutes screen you can also add a name by hand.
 
 ## Steps
 
 1. Open [**Manage Agendas**](/app/agendas), open the meeting and select **Meeting & Minutes**.
 2. Keep **Live Clerk Console** selected.
-3. Select **Call to Order** to note the time. **Adjourn** works only after this.
+3. Select **Call to Order** to note the time. Motions and votes can be saved, and **Adjourn** works, only after this. On any day but the meeting date you are asked to confirm.
 4. To show the current item and votes to the public, select **Broadcast Board**. **Open Voting Board** shows the board itself. It opens once the agenda is finalized, and residents see nothing until then, even while the board is on.
 5. Move between items with **Prev Item**, **Next Item** or the item list.
 6. For public comment, find the **Speaker Queue**. It shows the organization and topic that people typed when they signed up. The public sees the organization once you call the speaker up, and never the topic. Add people who sign up at the meeting with **Add walk-in speaker** and **Add**. Select **Call Up** to start their time, then **Done** or **Skip**.

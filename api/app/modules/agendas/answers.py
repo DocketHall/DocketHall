@@ -90,6 +90,8 @@ class PublicAgendaOut(PublicAnswer):
     public_comments: list[PublicAgendaCommentOut]
     comments_open: bool
     speakers_open: bool
+    meeting_location: str
+    live_board_open: bool
 
 
 class SubmittedCommentOut(PublicAnswer):

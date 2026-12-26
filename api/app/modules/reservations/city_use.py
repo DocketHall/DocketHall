@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date
 import re
 
-from ...civic_time import parse_clock
+from ...civic_time import clock_in_words, parse_clock
 from ...offers import CityGathering, CityGatherings, FacilityRentals
 from ...registry import find_offers
 from ...rows import Conn, Row
@@ -55,9 +55,9 @@ def _clock(minutes: int) -> str:
 
 
 def when_text(gathering: CityGathering) -> str:
-    """Such as " from 18:00 to 21:00", or "" for a whole day."""
+    """Such as " from 6:00 PM to 9:00 PM", or "" for a whole day."""
     start, end = span(gathering.start_time, gathering.end_time)
-    return "" if (start, end) == (0, _DAY) else f" from {_clock(start)} to {_clock(end)}"
+    return "" if (start, end) == (0, _DAY) else f" from {clock_in_words(_clock(start))} to {clock_in_words(_clock(end % _DAY))}"
 
 
 def gathering_during(

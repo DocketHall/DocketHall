@@ -120,7 +120,7 @@ function AgendaRowActions({ a, view }: AgendaRowActionsProps) {
         </button>
       )}
       <RequestAccessibleVersionButton
-        documentTitle={`${a.title}${a.meeting_date ? ` (${a.meeting_date})` : ''} meeting documents`}
+        documentTitle={`${a.title}${a.meeting_date ? ` (${formatDateOnly(a.meeting_date)})` : ''} meeting documents`}
         documents={meetingDocuments(a)}
         me={me}
       />

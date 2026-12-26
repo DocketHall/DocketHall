@@ -22,7 +22,7 @@ Choose a date no more than a year ahead. Have an email address or phone number.
 
 1. Go to [Reservations & Rentals](/reserve).
 2. Select the facility.
-3. Look at the calendar. Days and hours that are rented, or in use by the city, show as taken. Select a day marked Open, or type the **Event Date**. For hourly rentals, set **Rental Type**, **Start Time** and **End Time**.
+3. Look at the calendar. Days and hours that are rented, or in use by the city, show as taken. Select a day marked Open, or type the **Event Date**. For hourly rentals, set **Rental Type**, **Start Time** and **End Time**. The form shows the total for your request, with any deposit. Hours never cost more than the full day.
 4. Read the rules and price.
 5. Enter your name, and your email or phone. One of the two is needed.
 6. Select **Submit Reservation Request**.

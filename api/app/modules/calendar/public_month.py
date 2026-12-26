@@ -52,7 +52,7 @@ def _meeting_item(meeting: PublicMeeting) -> dict:
         "title": f"{meeting.body}: {meeting.title}" if meeting.body else meeting.title,
         "event_date": meeting.meeting_date.isoformat(),
         "start_time": meeting.meeting_time,
-        "location": "",
+        "location": meeting.location,
         "category": "Public Meeting",
         "description": "Finalized meeting agenda published on Public Portal.",
     }
@@ -81,6 +81,16 @@ def _bookings(conn: Conn, start: date, end: date) -> Bookings:
     return rentals.between(conn, start, end) if rentals else Bookings()
 
 
+def _unexplained(held: list[dict], items: list[dict]) -> list[dict]:
+    """The city's hold on a facility, where no meeting or event of that day already names the facility."""
+    return [
+        line for line in held
+        if not any(
+            i["event_date"] == line["event_date"] and line["location"].casefold() in i["location"].casefold() for i in items
+        )
+    ]
+
+
 def public_month(typed: str) -> dict:
     start, end = _read_month(typed)
     with pool.connection() as conn:
@@ -92,6 +102,7 @@ def public_month(typed: str) -> dict:
         *(_event_item(r) for r in event_rows),
         *bookings.items,
     ]
+    items += _unexplained(bookings.held, items)
     return {
         "month": start.strftime("%Y-%m"),
         "facilities": bookings.facilities,

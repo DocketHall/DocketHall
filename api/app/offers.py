@@ -196,6 +196,14 @@ class MeetingItems(Offer):
 
 
 @dataclass(frozen=True)
+class BodySeats(Offer):
+    """Who sits on a council or board."""
+
+    # The names of the people on the body with exactly this name, or none when the city has not listed them.
+    members: Callable[[Conn, str], list[str]]
+
+
+@dataclass(frozen=True)
 class MeetingDefaults(Offer):
     """The usual time and place of meetings, which new agendas start with."""
 
@@ -281,6 +289,8 @@ class Bookings:
     facilities: list[dict] = field(default_factory=list)
     booked_slots: list[dict] = field(default_factory=list)
     items: list[dict] = field(default_factory=list)
+    # Lines for the hours the city itself has a facility; the calendar shows those nothing else on it explains.
+    held: list[dict] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

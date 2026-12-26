@@ -72,9 +72,10 @@ function WhenFields({ calendar, request, single }: { calendar: Calendar; request
       )}
       {dateBooked && (
         <div id="res-date-booked-err" className="error-msg" role="alert">
-          {selectedFac?.name || 'This facility'} is already reserved on {evDate}. Please choose another date.
+          {request.takenMessage}
         </div>
       )}
+      <RentalTotal request={request} />
       <Field label="Event Type / Title (optional)" hint="For example: family reunion, birthday party.">
         <input name="event_title" maxLength={200} value={request.evTitle} onChange={(e) => request.setEvTitle(e.target.value)} />
       </Field>
@@ -82,6 +83,16 @@ function WhenFields({ calendar, request, single }: { calendar: Calendar; request
         <textarea name="notes" rows={3} maxLength={2000} value={request.reqNotes} onChange={(e) => request.setReqNotes(e.target.value)} />
       </Field>
     </fieldset>
+  );
+}
+
+/** What this request would cost, before it is sent. */
+function RentalTotal({ request }: { request: Request }) {
+  const price = request.price;
+  return (
+    <p className="strong flush" role="status">
+      {price && <>Total for this request: {price.total}{price.detail && <span className="muted"> ({price.detail})</span>}</>}
+    </p>
   );
 }
 

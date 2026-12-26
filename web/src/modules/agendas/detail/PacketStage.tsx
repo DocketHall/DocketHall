@@ -27,9 +27,10 @@ interface PacketStageProps {
   agenda: Agenda;
   me?: UserPayload | null;
   setAgenda: UpdateAgenda;
+  onPublish: () => void;
 }
 
-export default function PacketStage({ agenda, me = null, setAgenda }: PacketStageProps) {
+export default function PacketStage({ agenda, me = null, setAgenda, onPublish }: PacketStageProps) {
   return (
     <>
       <div className="card gap-below">
@@ -37,12 +38,13 @@ export default function PacketStage({ agenda, me = null, setAgenda }: PacketStag
           <div>
             <h2 className="flush-top gap-below-sm">Packet &amp; Publishing</h2>
             <p className="muted flush small-text">
-              Review the packet order, verify PDF accessibility, and switch the agenda category to <strong>Finalized</strong> when ready to publish.
+              Review the packet order and check PDF accessibility, then publish the agenda.
             </p>
           </div>
           <div className="actions">
+            {!isAgendaFinalized(agenda) && <button type="button" className="btn sm primary" onClick={onPublish}>Publish Agenda</button>}
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
-            <a className="btn sm primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
+            <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet<span className="sr-only"> (opens in new tab)</span></a>
             <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
           </div>

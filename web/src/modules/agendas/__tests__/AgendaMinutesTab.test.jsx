@@ -56,7 +56,7 @@ describe('drafting, uploading and approving', () => {
   it('supports recording attendance, auto-generating draft, approving minutes, and item votes', async () => {
     const onAgendaUpdated = vi.fn();
     mockApi.mockImplementation(async (path, opts) => {
-      if (path === '/api/agendas/council-members') {
+      if (path.startsWith('/api/agendas/council-members')) {
         return { members: ['Mayor Lee', 'Member Patel'] };
       }
       if (path === '/api/agendas/10/generate-minutes-draft') {
@@ -119,7 +119,7 @@ describe('drafting, uploading and approving', () => {
   it('supports uploading a pre-made minutes PDF and reverting to generated minutes', async () => {
     const onReload = vi.fn().mockResolvedValue(undefined);
     mockApi.mockImplementation(async (path, opts) => {
-      if (path === '/api/agendas/council-members') return { members: [] };
+      if (path.startsWith('/api/agendas/council-members')) return { members: [] };
       if (path === '/api/agendas/10/minutes-pdf' && opts?.method === 'DELETE') {
         return { has_uploaded_minutes: false, uploaded_minutes_name: '' };
       }
@@ -160,7 +160,7 @@ describe('drafting, uploading and approving', () => {
   it('sends draft minutes to a subsequent agenda for approval', async () => {
     const onNavigate = vi.fn();
     mockApi.mockImplementation(async (path, opts) => {
-      if (path === '/api/agendas/council-members') return { members: [] };
+      if (path.startsWith('/api/agendas/council-members')) return { members: [] };
       if (path === '/api/agendas') {
         return [
           { id: 10, title: 'City Council Regular Meeting', meeting_date: '2026-08-12' },
@@ -221,7 +221,7 @@ describe('votes and unsaved notes', () => {
   function handle(path, opts = {}) {
     const key = `${opts.method || 'GET'} ${path}`;
     if (key in routes) return routes[key](opts);
-    if (key === 'GET /api/agendas/council-members') return { members: ['Lee', 'Patel', 'Ruiz'] };
+    if (key === 'GET /api/agendas/council-members?body=City%20Council') return { members: ['Lee', 'Patel', 'Ruiz'] };
     if (key === 'GET /api/agendas/preferences') {
       return {
         bodies: ['City Council'], sections: [], posting_notice_hours: 72, meeting_time: '18:00',
