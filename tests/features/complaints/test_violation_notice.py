@@ -215,6 +215,7 @@ def test_an_email_address_or_a_nameless_account_is_no_official(admin_client, cas
 
 
 def test_someone_else_can_be_named_as_the_official(admin_client, case):
+    sql("UPDATE users SET first_name = 'Dana', last_name = 'Reed' WHERE username = 'admin'")
     assert ok(issue(admin_client, case, issuing_official="Sam Ortiz, Inspector"))["nov_issuing_official"] == "Sam Ortiz, Inspector"
 
 
