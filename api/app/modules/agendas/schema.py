@@ -339,75 +339,72 @@ _COUNCIL_MEETING = [
     {"section": "Closing", "title": "Adjournment", "description": "", "presenter": "Mayor", "recommended_motion": "Move to adjourn.", "fiscal_impact": ""},
 ]
 
-# Name, kind, description and text.
+# Name, kind, description and text. agenda_pdf/legislative.py says how a resolution or ordinance is set.
 _DOCUMENT_TEMPLATES = [
     (
         "Standard Resolution",
         "resolution",
         "League of Minnesota Cities model resolution with centered bold header, WHEREAS recitals, and BE IT RESOLVED clause.",
         "[center]**RESOLUTION NO. {{doc_number}}**[/center]\n\n"
-        "[center]**A Resolution {{title}}**[/center]\n\n"
-        "WHEREAS, [insert reasons for supporting the need for the resolution in separate whereas clauses].\n\n"
-        "**NOW THEREFORE,** BE IT RESOLVED BY THE CITY COUNCIL OF THE CITY OF {{city_name}}, MINNESOTA AS FOLLOWS:\n\n"
+        "[title]A Resolution {{title}}[/title]\n\n"
+        "**WHEREAS,** [insert reasons for supporting the need for the resolution in separate whereas clauses].\n\n"
+        "**NOW THEREFORE,** BE IT RESOLVED BY THE CITY COUNCIL OF THE CITY OF {{city_name_caps}}, MINNESOTA AS FOLLOWS:\n\n"
         "Describe the substance of the resolution or the action being taken.\n\n"
-        "Passed by the City Council of {{city_name}}, Minnesota this {{meeting_date}}.",
+        "Passed by the City Council of {{city_name}}, Minnesota this {{passed_date}}.",
     ),
     (
         "Standard Ordinance",
         "ordinance",
         "League of Minnesota Cities model ordinance with Findings & Purpose, Sections, Repeal, Penalty alternates, and Effective Date.",
         "[center]**ORDINANCE NO. {{doc_number}}**[/center]\n\n"
-        "[center]**An Ordinance {{title}}**[/center]\n\n"
+        "[title]An Ordinance {{title}}[/title]\n\n"
         "**Findings and Purpose:**\n\n"
         "The City Council of the City of {{city_name}}, Minnesota ordains:\n\n"
-        "**Section 1.**\n"
-        "[Definitions, if any words or phrases used in the ordinance need defining.]\n\n"
-        "**Section 2.**\n"
-        "[General provisions stated in separate sections and subsections in logical order.]\n\n"
-        "Section [insert section number here]. **Repeal.** (Repeal any prior inconsistent ordinance by referring to its number, title, and adoption date.)\n\n"
-        "Section [insert section number here]. **Penalty.**\n"
-        "Alternate 1. Any person violating any provision of this ordinance shall, upon conviction, be punished by a fine not exceeding $1,000 or by imprisonment for a period not exceeding 90 days, or both, plus, in either case, the costs of prosecution.\n\n"
-        "Alternate 2. Any person who violates any provision of this ordinance shall, upon conviction, be punished by a fine of not more than $300.\n\n"
-        "**Section 3.**\n"
-        "**Effective date.** This ordinance becomes effective on {{effective_date}} from and after its passage and publication.\n\n"
-        "Passed by the City Council of {{city_name}}, Minnesota, this {{meeting_date}}.",
+        "**Section 1.**\n\n"
+        "**Section 2.**\n\n"
+        "[indent]Section [insert section number here]. **Repeal.** (It is customary to repeal any prior inconsistent ordinance by referring to its number, title, and adoption date.)\n\n"
+        "[indent]Section [insert section number here]. **Penalty.** (Where a penalty is appropriate, it is customary to state it in either of the following ways.)\n\n"
+        "[indent]Alternate 1. Any person violating any provision of this ordinance shall, upon conviction, be punished by a fine not exceeding $1,000 or by imprisonment for a period not exceeding 90 days, or both, plus, in either case, the costs of prosecution.\n\n"
+        "[indent]Alternate 2. Any person who violates any provision of this ordinance shall, upon conviction, be punished by a fine of not more than $300.\n\n"
+        "**Section 3.**\n\n"
+        "**Effective date.** This ordinance becomes effective {{effective_clause}}.\n\n"
+        "Passed by the City Council of {{city_name}}, Minnesota, this {{passed_date}}.",
     ),
     (
         "Amending an Existing Ordinance",
         "ordinance",
         "League of Minnesota Cities model ordinance for amending an existing ordinance or section.",
         "[center]**ORDINANCE NO. {{doc_number}}**[/center]\n\n"
-        "**An Ordinance Amending Ordinance No. [Insert Ordinance No. here] Adopted on [Insert Date Adopted Here], and Titled “An Ordinance Relating To {{title}}”**\n\n"
+        "[title-left]An Ordinance Amending Ordinance No. [insert ordinance no. here] Adopted on [insert date adopted here], and Titled “An Ordinance Relating To {{title}}”[/title-left]\n\n"
         "The City Council of the City of {{city_name}}, Minnesota ordains:\n\n"
-        "**Section 1.**\n"
+        "**Section 1.**\n\n"
         "Ordinance No. [insert number here] adopted on [insert date adopted here] and titled “An ordinance [insert ordinance title here]” is amended to read:\n\n"
-        "**Section 2.**\n"
-        "[Repeat the ordinance, section, or subsection as it will read when amended.]\n\n"
-        "**Section 3.**\n"
-        "This ordinance becomes effective on {{effective_date}} from and after its passage and publication.\n\n"
-        "Passed by the City Council of {{city_name}}, Minnesota, this {{meeting_date}}.",
+        "**Section 2.**\n\n"
+        "**Section 3.**\n\n"
+        "This ordinance becomes effective {{effective_clause}}.\n\n"
+        "Passed by the City Council of {{city_name}}, Minnesota, this {{passed_date}}.",
     ),
     (
         "Adopting a City Code",
         "ordinance",
         "League of Minnesota Cities model ordinance enacting and adopting a City Code of Ordinances (Minn. Stat. §§ 415.02, 415.021).",
         "[center]**ORDINANCE NO. {{doc_number}}**[/center]\n\n"
-        "**An Ordinance enacting a Code of ordinances for the City of {{city_name}}, Minnesota Amending, Restating, Revising, Updating, codifying, and compiling certain ordinances of the City Dealing with the Subjects Embraced in the Code of Ordinances, and Providing Penalties for the Violation of the Code of Ordinances**\n\n"
+        "[title-left]An Ordinance enacting a Code of ordinances for the City of {{city_name}}, Minnesota Amending, Restating, Revising, Updating, codifying, and compiling certain ordinances of the City Dealing with the Subjects Embraced in the Code of Ordinances, and Providing Penalties for the Violation of the Code of Ordinances[/title-left]\n\n"
         "WHEREAS Minnesota Statutes §§ 415.02 and 415.021 authorize the city to cause its ordinances to be codified and printed in a book, now therefore:\n\n"
         "The City Council of the City of {{city_name}}, Minnesota ordains:\n\n"
-        "**Section 1.**\n"
+        "**Section 1.**\n\n"
         "The general ordinances of the city as amended, restated, revised, updated, codified, and compiled in book form, including penalties for the violations of various provisions thereof, are adopted and shall constitute the Code of Ordinances of the City of {{city_name}}. This Code of Ordinances also adopts, by reference, certain statutes and administrative rules of the State of Minnesota as named in the Code of Ordinances.\n\n"
-        "**Section 2.**\n"
+        "**Section 2.**\n\n"
         "The Code of Ordinances as adopted in Section 1 shall consist of the following titles:\n\n"
-        "**Section 3.**\n"
+        "**Section 3.**\n\n"
         "All prior ordinances pertaining to subjects treated in the Code of Ordinances shall be deemed repealed from and after the effective date of this ordinance, except as they are included and re-ordained in whole or in part in the Code of Ordinances; provided this repeal shall not affect any offense committed or penalty incurred, or any right established prior to the effective date of this ordinance, nor shall this repeal affect the provisions of ordinances levying taxes; appropriating money; annexing or detaching territory; establishing franchises; granting special rights to certain persons; authorizing public improvements; authorizing the issuance of bonds or borrowing of money; authorizing the purchase or sale of real or personal property; granting or accepting easements, plat or dedication of land to public use; or vacating or setting the boundaries of streets or other public places; nor shall this repeal affect any other ordinance of a temporary or special nature or pertaining to subjects not contained in or covered by the Code of Ordinances. All fees established in prior ordinances shall remain in effect unless amended in this Code of Ordinances, or until an ordinance adopting a fee schedule is adopted or amended.\n\n"
-        "**Section 4.**\n"
+        "**Section 4.**\n\n"
         "This ordinance adopting the Code of Ordinances shall be a sufficient publication of any ordinance included in it and not previously published in the city’s official newspaper. The city clerk shall cause a substantial quantity of the Code of Ordinances to be printed for general distribution to the public at actual cost, and shall furnish a copy of the Code of Ordinances to the County Law Library or its designated depository. The official copy of this Code of Ordinances shall be marked and be kept in the office of the city clerk.\n\n"
-        "**Section 5.**\n"
+        "**Section 5.**\n\n"
         "The Code of Ordinances is declared to be prima facie evidence of the law of the city and shall be received in evidence as provided by Minnesota Statutes by the courts of the State of Minnesota.\n\n"
-        "**Section 6.**\n"
+        "**Section 6.**\n\n"
         "This ordinance adopting the Code of Ordinances, and the Code of Ordinances itself, shall take effect upon publication of this ordinance in the city’s official newspaper.\n\n"
-        "Passed by the City Council of {{city_name}}, Minnesota, this {{meeting_date}}.",
+        "Passed by the City Council of {{city_name}}, Minnesota, this {{passed_date}}.",
     ),
     (
         "Mayoral Proclamation",

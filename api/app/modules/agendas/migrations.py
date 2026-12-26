@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 
 from ...migrations import Migration
 from ...rows import Conn
+from .schema import _DOCUMENT_TEMPLATES
 
 # What the public may find: approved minutes only. PostgreSQL works it out again whenever a row changes, also when only
 # the status of the minutes does. Whether the agenda itself is public is for each query to check.
@@ -60,6 +61,26 @@ def _use_names_of_members(conn: Conn) -> None:
         f"    OR EXISTS (SELECT 1 FROM jsonb_array_elements({_ROLL_CALL}) AS votes (vote) WHERE %(names)s ? trim(vote->>'member')))",
         {"names": Jsonb(names)},
     )
+
+
+# The wording this replaces, so that a template the city has changed is left as the city wrote it.
+_FIRST_WORDING = {
+    "Standard Resolution": "cbaa661f3ba99c0d77b69870c15e1fe0",
+    "Standard Ordinance": "a5d855d716c1e8f82f188ca51ac238ea",
+    "Amending an Existing Ordinance": "b2043037bd95d9db335dc5cedea0e486",
+    "Adopting a City Code": "e5f9cfed2244bc9a81d3c970d4e50434",
+}
+
+
+def _use_league_wording(conn: Conn) -> None:
+    """Give the resolution and ordinance templates the app came with the League's models, unless someone changed them."""
+    for name, kind, description, body in _DOCUMENT_TEMPLATES:
+        if name in _FIRST_WORDING:
+            conn.execute(
+                "UPDATE document_templates SET body_template = %s, updated_at = now() "
+                "WHERE name = %s AND is_system AND md5(body_template) = %s",
+                (body, name, _FIRST_WORDING[name]),
+            )
 
 
 MIGRATIONS = (
@@ -117,4 +138,5 @@ MIGRATIONS = (
         "0007", "speaker_cancel_links",
         "ALTER TABLE agenda_speakers ADD COLUMN cancel_token_hash TEXT NOT NULL DEFAULT ''",
     ),
+    Migration("0008", "league_model_documents", _use_league_wording, repeat_on_restore=True),
 )

@@ -41,6 +41,7 @@ MINUTES_DRAFT_END = "[End of auto-generated draft]"
 
 
 
+from .legislative import render_model_pdf
 from .doc_renderers import (
     DRAFT_MINUTES,
     agenda_header_html,
@@ -517,6 +518,14 @@ def render_legislative_document_pdf(
     )
 
     heading_line = f"{kind_label} NO. {raw_num}" if raw_num else kind_label
+    full_title = f"{heading_line if raw_num else kind_label.title()} — {title.strip()}"
+    if (doc_kind or "").lower() in ("resolution", "ordinance"):
+        return render_model_pdf(
+            number_line=heading_line, title=title.strip(), body=body, document_title=full_title,
+            attested="Attested" if (doc_kind or "").lower() == "resolution" else "Attested:",  # as each model has it
+            signatory_primary=signatory_primary or "Mayor", signatory_secondary=signatory_secondary or "City Clerk",
+        )
+
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
 
     def _fmt_para(raw_p: str) -> str:
@@ -565,5 +574,4 @@ def render_legislative_document_pdf(
         body_html,
         sig_html,
     ]
-    full_title = f"{heading_line if raw_num else kind_label.title()} — {title.strip()}"
     return html_to_pdf_bytes("\n".join(parts), title=full_title, include_page_numbers=True)

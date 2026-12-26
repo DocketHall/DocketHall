@@ -52,7 +52,7 @@ export default function DocumentTemplatesCard() {
       <h2>Document Templates (Resolutions &amp; Ordinances)</h2>
       <p className="muted flush-top">
         Customize boilerplate templates for Resolutions, Ordinances, Proclamations, and Staff Memos.
-        Supported placeholders: <code>{'{{city_name}}'}</code>, <code>{'{{doc_number}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{meeting_date}}'}</code>, <code>{'{{effective_date}}'}</code>.
+        Supported placeholders: <code>{'{{city_name}}'}</code>, <code>{'{{doc_number}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{meeting_date}}'}</code>, <code>{'{{effective_date}}'}</code>, <code>{'{{passed_date}}'}</code>, <code>{'{{effective_clause}}'}</code>, <code>{'{{city_name_caps}}'}</code>.
       </p>
       {loading && !docTemplates.length ? (
         <div role="status" aria-live="polite" className="muted">Loading…</div>
