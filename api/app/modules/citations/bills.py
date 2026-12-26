@@ -53,7 +53,7 @@ def bill_fine(
     except ValueError:
         due_date = ""
     desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"
-    line_items = [{"label": desc, "amount": f"${fine_cents / 100:.2f}"}]
+    line_items = [{"label": desc, "amount": f"${fine_cents / 100:,.2f}"}]
     existing = locked_citation_of_complaint(conn, complaint_number)
     if existing:
         items = existing["line_items"] if isinstance(existing["line_items"], list) else []

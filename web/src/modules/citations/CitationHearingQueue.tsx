@@ -19,7 +19,8 @@ import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { amountToCents, centsToAmount } from '../../core/billPayments.js';
+import { amountToCents } from '../../core/billPayments.js';
+import { formatCents } from '../../core/money.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { CitationBill } from './types.js';
 
@@ -89,7 +90,7 @@ export default function CitationHearingQueue({
                     {c.payer_email && <div className="muted small-text">{c.payer_email}</div>}
                   </td>
                   <td>{c.description || '—'}</td>
-                  <td align="right">${centsToAmount(amountToCents(c.amount_due))}</td>
+                  <td align="right">{formatCents(amountToCents(c.amount_due))}</td>
                   <td>
                     <span className={`badge ${c.dispute_status === 'dismissed' ? 'published' : 'draft'}`}>
                       {c.dispute_status}

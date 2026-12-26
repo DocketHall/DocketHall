@@ -462,6 +462,25 @@ describe('staff actions', () => {
       expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed', override_inspections: true }]);
     });
 
+    it('says when a permit for work never had an inspection, and still closes it', async () => {
+      await show({ ...issued, permit_kind: 'construction', inspections: [] }, { [`PATCH ${PERMIT}`]: patched(issued) });
+      expect(screen.queryByText(/No inspection was ever recorded/)).toBeNull();
+      type('Status', 'closed');
+      expect(screen.getByText(/No inspection was ever recorded/)).toHaveAttribute('role', 'alert');
+      fireEvent.click(saveReview());
+      await message('Updated PRM-2026-0042');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed' }]);
+    });
+
+    it.each([
+      ['a licence', { permit_kind: 'annual_license', inspections: [] }],
+      ['an inspected permit', { permit_kind: 'construction', inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] }],
+    ])('says nothing about inspections for %s', async (_, fields) => {
+      await show({ ...issued, ...fields });
+      type('Status', 'closed');
+      expect(screen.queryByText(/No inspection was ever recorded/)).toBeNull();
+    });
+
     it('waits for the as-built drawing', async () => {
       await show({ ...issued, requires_as_built: true, as_built_status: 'under_review' });
       type('Status', 'closed');

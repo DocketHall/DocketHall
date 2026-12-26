@@ -255,7 +255,7 @@ def _hold_unapplied_payment(
     )
     record_audit(
         "stripe", "payment.unapplied", item_type, str(item_id),
-        f"${amount_cents / 100:.2f} {currency} received via {session_id} but not credited: {reason}", conn=conn,
+        f"${amount_cents / 100:,.2f} {currency} received via {session_id} but not credited: {reason}", conn=conn,
     )
     return reference, reason, bill_type
 
@@ -301,7 +301,7 @@ def _settle_captured_payment(
                 mail.send_notification_email(
                     "payment_unapplied",
                     f"[DocketHall] Online payment needs attention: {reference or item_type}",
-                    f"A payment of ${amount_cents / 100:.2f} was received but could not be credited ({reason}).\n"
+                    f"A payment of ${amount_cents / 100:,.2f} was received but could not be credited ({reason}).\n"
                     f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
                     link_path=f"/app/{bill_ledger_route(bill_type)}",
                     conn=conn,

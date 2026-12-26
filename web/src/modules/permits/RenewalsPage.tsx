@@ -66,6 +66,9 @@ export default function RenewalsPage() {
 
   const pendingCount = (data.items || []).filter((it) => !it.bill_exists).length;
 
+  const nothingToBill = loading || loadError || pendingCount ? ''
+    : data.items?.length ? `Everything that expires within ${days} days already has a renewal bill.` : `Nothing expires within ${days} days, so there is nothing to bill.`;
+
   const [generateError, setGenerateError] = useState<unknown>(null);
 
   async function handleGenerate() {
@@ -114,11 +117,12 @@ export default function RenewalsPage() {
         </div>
         <div className="actions">
           <BusyButton type="button" className="btn sm" onClick={load} busy={loading}>Refresh</BusyButton>
-          <BusyButton type="button" className="btn sm primary" onClick={handleGenerate} busy={generating || loading || !pendingCount}>
+          <BusyButton type="button" className="btn sm primary" onClick={handleGenerate} busy={generating || loading} unavailable={!pendingCount} aria-describedby={nothingToBill ? 'renewals-nothing-to-bill' : undefined}>
             {generating ? 'Generating…' : 'Generate Renewal Bills & Notices'}
           </BusyButton>
         </div>
       </div>
+      {nothingToBill && <p id="renewals-nothing-to-bill" className="muted gap-below flush-top">{nothingToBill}</p>}
 
       <div className="cluster gap-below">
         <div className="card flush grow min-xs">

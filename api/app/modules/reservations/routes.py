@@ -71,7 +71,7 @@ def _confirm_link_invalid() -> HTMLResponse:
 @router.get(
     "/reservations/public/confirm", response_class=HTMLResponse, dependencies=[Depends(require_public_card_enabled("reservations"))]
 )
-def confirm_reservation_page(token: str = Query(..., min_length=8, max_length=128)):
+def confirm_reservation_page(token: str = Query("", max_length=128)):
     res = reservation_requests.find_unconfirmed(token)
     if not res:
         return _confirm_link_invalid()
@@ -86,7 +86,7 @@ def confirm_reservation_page(token: str = Query(..., min_length=8, max_length=12
 @router.post(
     "/reservations/public/confirm", response_class=HTMLResponse, dependencies=[Depends(require_public_card_enabled("reservations"))]
 )
-def confirm_reservation(token: str = Query(..., min_length=8, max_length=128)):
+def confirm_reservation(token: str = Query("", max_length=128)):
     try:
         res = reservation_requests.confirm(token)
     except HTTPException as exc:

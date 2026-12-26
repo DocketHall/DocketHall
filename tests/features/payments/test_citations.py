@@ -148,7 +148,8 @@ def test_resaving_a_complaint_keeps_late_fees_and_hearing_adjustments(admin_clie
     _save_fine(complaint, 5000)
     bill_id, amount, _ = _citation(complaint)
     assert amount == 5000
-    admin_client.patch(f"/api/payments/bills/{bill_id}", json={"due_date": _days_ago(5), "service_address": "2 Elm St"})
+    admin_client.patch(f"/api/payments/bills/{bill_id}", json={"service_address": "2 Elm St"})
+    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", _days_ago(5), bill_id)
     admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "10.00"})
     assert _citation(complaint)[1] == 6000
 

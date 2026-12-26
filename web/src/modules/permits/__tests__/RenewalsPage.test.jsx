@@ -57,6 +57,17 @@ const answer = async (name) => fireEvent.click(within(await screen.findByRole('d
 beforeEach(() => { mockApi.mockReset(); });
 
 describe('upcoming renewals', () => {
+  it.each([
+    ['everything is billed', [contractor], 'Everything that expires within 60 days already has a renewal bill.'],
+    ['nothing expires', [], 'Nothing expires within 60 days, so there is nothing to bill.'],
+  ])('says why no bill can be made when %s', async (_, items, words) => {
+    serve({ [`${UPCOMING}?days=60`]: upcoming(items) });
+    show();
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(generate()).toHaveAttribute('aria-disabled', 'true');
+    expect(generate()).toHaveAccessibleDescription(words);
+  });
+
   it('does not guess the status of a bill it was not told about', async () => {
     serve({ [`${UPCOMING}?days=60`]: upcoming([{ ...contractor, payment_status: '' }]) });
     show();
@@ -66,6 +77,7 @@ describe('upcoming renewals', () => {
   it('shows what expires, when, and whether it has been billed', async () => {
     serve({});
     show();
+    expect(screen.queryByText(/already has a renewal bill|nothing to bill/)).toBeNull();
     const [, first, second, third] = within(await screen.findByRole('table')).getAllByRole('row');
     expect(cells(first)).toEqual(['Rental Inspection', 'COMP-6', 'Patcafe@example.com', '1 Nov 2026', 'Expired (12d)', 'Not generated']);
     expect(cells(second)).toEqual(['Contractor Registration', 'GC-7', 'Sam Electric—', '31 Dec 2026', 'In 3d', 'REN-CTR-7-2026 (paid)']);

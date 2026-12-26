@@ -57,6 +57,17 @@ describe('posts and files', () => {
     expect(await row('Notice 3')).toHaveTextContent('Draft');
   });
 
+  it('does not say that there are no posts when a search finds none', async () => {
+    mockApi.mockImplementation(async () => []);
+    render(<NoticesManagePage me={{ role: 'admin' }} />);
+    expect(await screen.findByText(/No posts yet\. Create your first/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search posts'), { target: { value: 'zebra' } });
+    expect(await screen.findByText('No posts match your search or category.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search posts'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Filter notices by category'), { target: { value: 'news' } });
+    expect(await screen.findByText('No posts match your search or category.')).toBeInTheDocument();
+  });
+
   it('asks before a post is taken off the public site', async () => {
     render(<><NoticesManagePage me={{ role: 'admin' }} /><ConfirmDialogHost /></>);
     await screen.findByText('Notice 1');

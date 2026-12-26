@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { reply, serveFetch } from '../../../../test/fetch.js';
 import NoticesPublicTab from '../NoticesPublicTab.jsx';
@@ -41,4 +41,12 @@ it('finds a linked notice that is further down the list than what loads first', 
   render(<NoticesPublicTab initialItemId="103" />);
   await waitFor(() => expect(screen.getByText('Notice 103')).toBeInTheDocument());
   expect(screen.queryByText(/was not found/)).toBeNull();
+});
+
+it('tells an empty search from a city without notices', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => reply([])));
+  render(<NoticesPublicTab />);
+  expect(await screen.findByText(/^No active notices/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Search notices, bids, and jobs'), { target: { value: 'zebra' } });
+  expect(await screen.findByText('Nothing matches your search or category.')).toBeInTheDocument();
 });

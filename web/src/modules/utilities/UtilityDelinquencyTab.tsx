@@ -15,7 +15,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { api, formatMoney } from '../../core/api.js';
-import { centsToAmount } from '../../core/billPayments.js';
+import { formatCents } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useLoad } from '../../core/useLoad.js';
@@ -71,7 +71,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
       const mailOff = (await mailIsSetUp()) === false;
       const ok = await confirmAction({
         title: 'Apply late fees?',
-        message: `Add late fees totaling $${centsToAmount(preview.fee_total_cents)} to ${preview.applied} overdue utility bill(s)${mailOff ? '? Outgoing email is not set up, so no customer will be emailed.' : ` and email ${preview.emails} customer(s)?`}`,
+        message: `Add late fees totaling ${formatCents(preview.fee_total_cents)} to ${preview.applied} overdue utility bill(s)${mailOff ? '? Outgoing email is not set up, so no customer will be emailed.' : ` and email ${preview.emails} customer(s)?`}`,
         confirmLabel: 'Apply late fees',
         danger: true,
       });

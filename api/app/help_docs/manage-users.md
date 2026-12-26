@@ -53,7 +53,7 @@ Disable an account instead of deleting it when someone leaves. **Delete** cannot
 
 - "Email address is already registered": the person already has an account. Search the list.
 - You cannot create another administrator: the app has no way to do this.
-- DocketHall asks for your password again: this protects sensitive changes. Enter it to go on.
+- DocketHall asks for your password again: this protects sensitive changes. Enter it to go on. With **Confirm with Microsoft 365**, you confirm in a new tab, then come back and select **Continue**. What you typed stays.
 
 ## Related
 

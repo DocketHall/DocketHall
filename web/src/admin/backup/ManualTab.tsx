@@ -83,7 +83,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
         </div>
         <div className="field narrow">
           <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>
-          <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="off" maxLength={256} />
+          <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="new-password" maxLength={256} />
         </div>
         <button type="submit" className="btn danger">Restore Archive</button>
       </form>

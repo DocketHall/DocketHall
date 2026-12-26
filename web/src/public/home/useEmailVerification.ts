@@ -35,14 +35,14 @@ export default function useEmailVerification(emailedToken = '') {
         json: { token: verifyToken },
       });
       const payload = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(payload, 'Email verification link is invalid or expired.'));
+      if (!r.ok) throw new Error(formatApiError(payload, 'Your email address could not be confirmed. Please try again.'));
       setVerifyBanner({
         ok: true,
         text: `Email address ${payload?.email ? `(${payload.email}) ` : ''}verified successfully.`,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
-      setVerifyBanner({ ok: false, text: message || 'Email verification link is invalid or expired.' });
+      setVerifyBanner({ ok: false, text: message || 'Your email address could not be confirmed. Please try again.' });
     } finally {
       setVerifyToken('');
       setVerifyBusy(false);

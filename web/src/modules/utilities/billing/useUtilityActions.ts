@@ -10,7 +10,8 @@
 import { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
-import { centsToAmount, confirmPayment, postPayment, remainingCents } from '../../../core/billPayments.js';
+import { confirmPayment, postPayment, remainingCents } from '../../../core/billPayments.js';
+import { formatCents } from '../../../core/money.js';
 import { validationError } from '../../../core/http.js';
 import { changedFields } from '../../../core/formFields.js';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
@@ -187,7 +188,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
   };
 
   const handlePayOnline = async (bill: UtilityBill) => {
-    if (!(await confirmPayment(`bill ${bill.reference_number}`, `$${centsToAmount(remainingCents(bill))}`))) return;
+    if (!(await confirmPayment(`bill ${bill.reference_number}`, `${formatCents(remainingCents(bill))}`))) return;
     try {
       const res = await api<{ checkout_url?: string }>('/api/payments/checkout', {
         method: 'POST',

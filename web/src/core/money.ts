@@ -83,6 +83,11 @@ export function moneyText(text: string | null | undefined) {
 
 export const ONE_AMOUNT_MESSAGE = 'Enter one amount, such as $1,500, or leave it empty';
 
+/** "$1,234.50" from 123450. */
+export function formatCents(cents: number | string | null | undefined) {
+  return formatMoney((Number(cents) || 0) / 100);
+}
+
 /** "$1,234.50" from a dollar amount. */
 export function formatMoney(amount: number | string | null | undefined) {
   const n = Number(amount) || 0;

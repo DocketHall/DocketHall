@@ -48,7 +48,7 @@ describe('NotifyMeCard and search failures', () => {
     const topic = screen.getByRole('checkbox', { name: 'Agendas' });
     expect(topic).not.toBeChecked();
     fireEvent.submit(email.closest('form'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Please select at least one alert topic');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Alert topics: Please select at least one alert topic\.$/);
     await waitFor(() => expect(topic).toHaveFocus());
     expect(fetch.mock.calls.some(([url]) => url.includes('/subscribe'))).toBe(false);
     fireEvent.click(topic);
@@ -96,6 +96,30 @@ describe('NotifyMeCard and search failures', () => {
 });
 
 describe('GlobalSearchBar', () => {
+  beforeEach(() => { history.replaceState(null, '', '/'); });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    history.replaceState(null, '', '/');
+  });
+
+  it('shows the last search again after Back or a refresh, until it is cleared', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ results: [{ module_id: 'pages', module_label: 'Pages', title: 'Trash pickup', tab: 'pages' }] })));
+    history.replaceState(null, '', '/?lang=en');
+    const first = render(<GlobalSearchBar onSelectTab={() => {}} />);
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'trash & snow' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await screen.findByText('Trash pickup');
+    first.unmount();
+
+    render(<GlobalSearchBar onSelectTab={() => {}} />);
+    expect(await screen.findByText('Trash pickup')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveValue('trash & snow');
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill('/api/public/search?q=trash%20%26%20snow'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(location.search).toBe('?lang=en');
+  });
+
   it('GlobalSearchBar keeps Search button enabled and announces short-query hint', () => {
     render(<GlobalSearchBar onSelectTab={() => {}} />);
     const searchBtn = screen.getByRole('button', { name: /Search/i });

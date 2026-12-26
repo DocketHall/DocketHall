@@ -57,7 +57,7 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
         (
             f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}", ptype["id"], ptype["name"], sold.use_name,
             sold.holder_name, sold.holder_email, sold.holder_phone, sold.address, sold.description, sold.accepted_terms,
-            f"${sold.price_cents / 100:.2f}", ptype["kind"], json.dumps(sold.answers), sold.expires_on,
+            f"${sold.price_cents / 100:,.2f}", ptype["kind"], json.dumps(sold.answers), sold.expires_on,
         ),
     ))[0]
     number = f"PRM-{year}-{permit_id:04d}"

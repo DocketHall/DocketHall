@@ -250,7 +250,7 @@ def check_citation_amount(cents: int) -> None:
 
 
 def check_due_date(due_date: str, today: date) -> None:
-    """Refuse a new bill that would be overdue from the start. No due date is fine."""
+    """Refuse a due date that would make the bill overdue at once. No due date is fine."""
     if due_date and date.fromisoformat(due_date) < today:
         raise field_error("The due date cannot be in the past", "due_date")
 

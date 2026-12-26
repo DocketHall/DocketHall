@@ -420,7 +420,7 @@ def approve_utility_account(
                     raise HTTPException(
                         status_code=409,
                         detail=(
-                            f"The prior active account {prior_label} has an unpaid balance of ${closed_prior_balance:.2f}. "
+                            f"The prior active account {prior_label} has an unpaid balance of ${closed_prior_balance:,.2f}. "
                             "Confirm to close it with that balance still owed."
                         ),
                     )

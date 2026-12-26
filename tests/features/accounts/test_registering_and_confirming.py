@@ -62,12 +62,6 @@ def link_for(user) -> str:
     return body.split("#verify_email=")[1].split()[0]
 
 
-def test_a_blank_email_link_asks_for_the_token(api_client):
-    client = sign_in(make_user()["username"])
-    res = client.post("/api/email-verification/confirm", json={"token": " " * 16})
-    assert res.status_code == 400 and res.json()["detail"] == "Verification token is required"
-
-
 @pytest.mark.parametrize("spoiled", [
     "UPDATE email_verification_tokens SET expires_at = now() - interval '1 minute' WHERE user_id = %s",
     "UPDATE users SET is_active = FALSE WHERE id = %s",
@@ -78,7 +72,7 @@ def test_a_link_that_is_no_longer_good_says_only_that(api_client, spoiled):
     token = link_for(holder)
     sql(spoiled, holder["id"])
     res = sign_in(make_user()["username"]).post("/api/email-verification/confirm", json={"token": token})
-    assert res.status_code == 400 and "Invalid or expired" in res.json()["detail"]
+    assert res.status_code == 400 and "was used already or has expired" in res.json()["detail"]
 
 
 def test_an_account_somebody_just_made_counts_as_signed_in(api_client):

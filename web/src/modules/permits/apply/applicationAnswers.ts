@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { moneyText } from '../../../core/money.js';
 import { answerText } from '../customAnswers.js';
 import { certification } from './applicationLabels.js';
 import { permitName, prerequisiteChoices } from './prerequisites.js';
@@ -41,7 +42,7 @@ function projectAnswers(form: ApplicationForm, { labels, selectedType, showPrope
   const prerequisite = prerequisiteChoices(form).find((c) => String(c.id) === form.prerequisitePermitId);
   return [
     [labels.project_description, form.projectDesc],
-    ...(showProperty ? [[labels.estimated_value, form.estValue]] satisfies Answer[] : []),
+    ...(showProperty ? [[labels.estimated_value, moneyText(form.estValue)]] satisfies Answer[] : []),
     [labels.project_name, form.projectName],
     ...(form.correcting ? [] : [[labels.prerequisite_permit_id, prerequisite ? permitName(prerequisite) : '']] satisfies Answer[]),
     ...(selectedType?.custom_fields || []).map((f): Answer => [f.label, answerText(f, form.customData?.[f.key])]),

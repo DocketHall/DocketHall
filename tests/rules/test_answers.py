@@ -25,6 +25,7 @@ GET /api/agendas/public/speaker-signups/cancel
 POST /api/agendas/public/speaker-signups/cancel
 POST /api/ai/public/command/stream
 GET /api/auth/o365/callback
+GET /api/auth/o365/confirmed
 GET /api/auth/o365/login
 GET /api/blog/public/categories/{category_id}/image
 GET /api/blog/public/posts/{post_id}/image

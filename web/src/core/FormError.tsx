@@ -52,9 +52,16 @@ function findControl(form: Element, name: string, id?: string): HTMLElement | nu
   ) || null;
 }
 
+/** The question that a group of choices answers, which is not what is written beside its first choice. */
+function groupQuestion(el: HTMLElement | null) {
+  const group = el?.matches('[type="radio"], [type="checkbox"]') ? el.closest('fieldset') : null;
+  if (!group) return '';
+  return group.querySelector(':not([type="radio"], [type="checkbox"]):is(input, select, textarea)') ? '' : group.querySelector('legend')?.textContent;
+}
+
 /** What the person sees beside a control, without its "required" or "optional" marker. */
 function visibleLabel(el: HTMLElement | null) {
-  const text = (el as Control | null)?.labels?.[0]?.textContent || el?.getAttribute?.('aria-label') || '';
+  const text = groupQuestion(el) || (el as Control | null)?.labels?.[0]?.textContent || el?.getAttribute?.('aria-label') || '';
   return text.replace(/\((required|optional)\)/gi, '').replace(/\*/g, '').replace(/\s+/g, ' ').trim();
 }
 

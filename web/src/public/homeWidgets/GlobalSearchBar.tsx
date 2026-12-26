@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { formatApiError } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -23,27 +23,33 @@ import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { safeHttpUrl, isExternalHttpUrl } from '../../core/safeUrl.js';
 import { publicRequest } from '../../core/publicRequest.js';
 import { announce } from '../../core/announce.js';
+import { replaceUrl } from '../../core/router.js';
 import type { SelectTab } from '../types.js';
 import type { SearchResult } from '../../core/componentTypes.js';
 
+const PARAM = 'search';
+
+/** The search is kept in the address, so that Back and a refresh show it again. */
+const searchInAddress = () => (new URLSearchParams(location.search).get(PARAM) || '').trim();
+
+function keepInAddress(term: string) {
+  const query = new URLSearchParams(location.search);
+  if (term) query.set(PARAM, term);
+  else query.delete(PARAM);
+  const text = query.toString();
+  replaceUrl(`${location.pathname}${text ? `?${text}` : ''}${location.hash}`);
+}
+
 /** One result of `/api/public/search`. */
 export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTab }) {
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(searchInAddress);
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [searched, setSearched] = useState('');
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const runSearch = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    const term = q.trim();
-    if (term.length < 2) {
-      setResults(null);
-      setHint('Enter at least 2 characters to search.');
-      return;
-    }
+  const find = useCallback(async (term: string) => {
     setHint('');
     setBusy(true);
     try {
@@ -60,6 +66,29 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
     } finally {
       setBusy(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const term = searchInAddress();
+    if (term.length >= 2) find(term);
+  }, [find]);
+
+  const runSearch = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const term = q.trim();
+    if (term.length < 2) {
+      setResults(null);
+      setHint('Enter at least 2 characters to search.');
+      return;
+    }
+    keepInAddress(term);
+    find(term);
+  };
+
+  const forget = () => {
+    setResults(null);
+    keepInAddress('');
   };
 
   return (
@@ -74,7 +103,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
             onChange={(e) => {
               setQ(e.target.value);
               if (hint) setHint('');
-              if (!e.target.value.trim()) setResults(null);
+              if (!e.target.value.trim()) forget();
             }}
             className="field-md"
           />
@@ -96,7 +125,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
           <span>{busy ? 'Searching…' : 'Search'}</span>
         </BusyButton>
         {results !== null && (
-          <button type="button" className="btn" onClick={() => { setQ(''); setResults(null); setHint(''); inputRef.current?.focus(); }}>
+          <button type="button" className="btn" onClick={() => { setQ(''); forget(); setHint(''); inputRef.current?.focus(); }}>
             Clear
           </button>
         )}

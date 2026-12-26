@@ -34,6 +34,7 @@ ALWAYS_OPEN = """
     POST /api/ai/public/command/stream
     GET /api/ai/public/status
     GET /api/auth/o365/callback
+    GET /api/auth/o365/confirmed
     GET /api/auth/o365/login
     GET /api/auth/sso-providers
     GET /api/branding

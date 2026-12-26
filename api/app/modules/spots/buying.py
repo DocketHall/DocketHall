@@ -221,7 +221,7 @@ def _payment_url(base_url: str, order: Row) -> str:
     """The city's payment page, with this order's amount and reference number where that page takes them."""
     return build_external_payment_url(base_url, {
         "permit_number": order["order_number"],
-        "fee_amount": f"${order['total_cents'] / 100:.2f}",
+        "fee_amount": f"${order['total_cents'] / 100:,.2f}",
     })
 
 
@@ -512,7 +512,7 @@ def _send_payment_reminder(
 ) -> None:
     """Tell staff to expect a payment, and the buyer when it is due."""
     spots = ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in order["bookings"])
-    owed = f"${order['total_cents'] / 100:.2f}"
+    owed = f"${order['total_cents'] / 100:,.2f}"
     send_notification_email(
         "calendar_reservation_requested",
         f"[DocketHall] Spot reservation awaiting payment: {order['order_number']}",

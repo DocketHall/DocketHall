@@ -217,7 +217,7 @@ def _validate_positive_fee(raw: str) -> str:
     cents = int(round(float(cleaned.lstrip("$").replace(",", "").strip()) * 100))
     if cents <= 0:
         raise ValueError("Fee must be greater than $0.00")
-    return f"${cents / 100:.2f}"
+    return f"${cents / 100:,.2f}"
 
 
 class RenewalsGenerateIn(BaseModel):
