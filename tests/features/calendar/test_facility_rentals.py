@@ -232,7 +232,7 @@ def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     ok(change(admin_client, made, payment_status="waived"))
     ((to, subject, body),) = mail()
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Reservation {made['number']} Approved")
-    assert f"Your reservation ({made['number']}) for Hall on {date.today()} has been marked 'approved'." in body
+    assert f"Your reservation ({made['number']}) for Hall on {date.today()} (Full Day / 24hrs) has been marked 'approved'." in body
     assert "Fee: $80.00 (unpaid)\nNote: Bring the key back" in body
     assert "To see whether you can pay online" in body
     assert "/reserve/facility-" in body
@@ -418,3 +418,11 @@ def test_hours_already_begun_today_and_very_short_ones_are_refused(admin_client,
     assert refusal(ask(anon_client, hall, **hours("15:00", "15:29"))) == (400, "An hourly rental is at least 30 minutes")
     ok(ask(anon_client, hall, **hours("12:00", "12:30")), 201)
     ok(ask(anon_client, hall, **hours("02:00", "03:00", on=1)), 201)
+
+
+def test_the_status_email_of_an_hourly_rental_gives_the_hours(admin_client, hall, mail):
+    made = ok(ask(admin_client, hall, rental_mode="hourly", start_time="10:00", end_time="12:00",
+                  requester_email="pat@example.com"), 201)
+    ok(change(admin_client, made, status="approved"))
+    body = [b for _, subject, b in mail() if "Approved" in subject][0]
+    assert f"for Hall on {day()} (10:00–12:00) has been marked 'approved'." in body

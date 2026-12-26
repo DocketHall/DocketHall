@@ -79,7 +79,7 @@ def tell_new_status(res: dict, request: Request | None, *, conn: Conn) -> None:
     send_direct_email(
         [res["requester_email"]],
         f"[DocketHall] Reservation {res['reservation_number']} {res['status'].title()}",
-        f"Your reservation ({res['reservation_number']}) for {res['facility_name']} on {res['event_date']} "
+        f"Your reservation ({res['reservation_number']}) for {res['facility_name']} on {reservation_when(res)} "
         f"has been marked '{res['status']}'.\nFee: {res['fee_amount']} ({res['payment_status']})"
         + (f"\nNote: {res['staff_notes']}" if res["staff_notes"] else "")
         + (
