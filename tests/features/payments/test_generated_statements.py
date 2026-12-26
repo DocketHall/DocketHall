@@ -118,7 +118,7 @@ def test_the_account_fills_in_what_is_not_typed(admin_client):
         "payments_display": "$0.00", "adjustments_display": "\u2014", "meter_readings": [], "total_consumption_display": "0",
         "after_due_date_amount": "$21.00",
     }
-    assert audits() == [["admin", "municipal_bill", bill["reference_number"],
+    assert audits() == [["admin", "municipal_bills", bill["reference_number"],
                          f"Generated utility bill {bill['reference_number']} for A-77 ($20.00)"]]
 
 

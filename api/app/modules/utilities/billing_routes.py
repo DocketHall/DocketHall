@@ -41,7 +41,7 @@ late_fees_router = APIRouter()
 def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_utilities_staff)):
     bill = billing.generate_statement(body, user["username"])
     ref = bill["reference_number"]
-    record_audit(user["username"], "utilities.generate_bill", "municipal_bill", ref, f"Generated utility bill {ref} for {bill['account_number']} ({bill['amount_due']})")
+    record_audit(user["username"], "utilities.generate_bill", "municipal_bills", ref, f"Generated utility bill {ref} for {bill['account_number']} ({bill['amount_due']})")
     return bill
 
 

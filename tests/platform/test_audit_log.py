@@ -33,6 +33,15 @@ def test_login_records_auth_login_in_audit_log(admin_client):
     assert any(it.get("action") == "auth.login" for it in items)
 
 
+def test_bills_are_one_category(admin_client):
+    for kind in ("municipal_bill", "municipal_bills"):
+        audit_mod.record_audit("admin", "test.bill", kind, "1", f"Saved as {kind}")
+    log = admin_client.get("/api/audit", params={"target_type": "municipal_bills", "q": "test.bill"}).json()
+    assert [entry["summary"] for entry in log["items"]] == ["Saved as municipal_bills", "Saved as municipal_bill"]
+    assert {entry["target_type"] for entry in log["items"]} == {"municipal_bills"}
+    assert log["target_types"].count("municipal_bills") == 1 and "municipal_bill" not in log["target_types"]
+
+
 def test_a_failed_entry_leaves_the_callers_transaction_usable(api_client):
     with pool.connection() as conn, conn.transaction():
         audit_mod.record_audit("admin", "test.first", conn=conn)

@@ -72,3 +72,14 @@ it('names the accounts the file created', async () => {
   importReadings();
   expect(await screen.findByText(/New customer accounts created: A-100, A-101\./)).toBeInTheDocument();
 });
+
+it('offers no download or mailing when no bill was made', async () => {
+  answers['/api/utilities/import-csv'] = {
+    batch_id: 'B2', created_count: 0, pdf_url: '/b2.pdf', errors: [{ row: 2, account_number: 'A-1', error: 'Invalid due_date' }],
+  };
+  importReadings();
+  expect(await screen.findByText('No bills were generated.')).toBeInTheDocument();
+  expect(screen.getByText(/Invalid due_date/)).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Download Combined Statements PDF/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Send via Mail Service/ })).toBeNull();
+});

@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { averageDays } from '../../../core/averageDays.js';
 import { COMPLAINT_STATUSES } from '../constants.jsx';
 import type { QueueStatsData } from '../types.js';
 
@@ -38,7 +39,7 @@ export function QueueStats({ stats }: { stats: QueueStatsData }) {
       <div className="panel box-pad field-sm">
         <div className="muted small-text">Avg. Resolution</div>
         <div className="stat-value">
-          {stats.avg_resolution_days != null ? `${stats.avg_resolution_days}d` : '—'}
+          {averageDays(stats.avg_resolution_days, 'd')}
         </div>
       </div>
     </div>

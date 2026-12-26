@@ -18,6 +18,7 @@
 import React from 'react';
 import EmptyState from '../../core/EmptyState.jsx';
 import DataTable from '../../core/DataTable.jsx';
+import { averageDays } from '../../core/averageDays.js';
 import type { ComplaintCategory, FoiaDepartment, PermitType } from './types.js';
 
 export function ResponseTimeTable({ rows: compList }: { rows: ComplaintCategory[] }) {
@@ -44,7 +45,7 @@ export function ResponseTimeTable({ rows: compList }: { rows: ComplaintCategory[
                   {c.avg_resolution_days != null ? (
                     <div className="icon-row">
                       <progress className="grow" aria-hidden="true" max={maxCompDays} value={c.avg_resolution_days} />
-                      <span className="small-strong">{c.avg_resolution_days}d</span>
+                      <span className="small-strong">{averageDays(c.avg_resolution_days, 'd')}</span>
                     </div>
                   ) : '—'}
                 </td>
@@ -82,7 +83,7 @@ export function PermitTurnaroundTable({ rows: permList }: { rows: PermitType[] }
                   {p.avg_turnaround_days != null ? (
                     <div className="icon-row">
                       <progress className="grow" aria-hidden="true" max={maxPermDays} value={p.avg_turnaround_days} />
-                      <span className="small-strong">{p.avg_turnaround_days}d</span>
+                      <span className="small-strong">{averageDays(p.avg_turnaround_days, 'd')}</span>
                     </div>
                   ) : '—'}
                 </td>
@@ -115,7 +116,7 @@ export function FoiaComplianceTable({ rows: foiaList }: { rows: FoiaDepartment[]
                 <td>{f.total_requests}</td>
                 <td>{f.fulfilled_count}</td>
                 <td>{f.compliance_rate_pct != null ? <span className="badge final">{f.compliance_rate_pct}%</span> : '—'}</td>
-                <td>{f.avg_fulfillment_days != null ? `${f.avg_fulfillment_days}d` : '—'}</td>
+                <td>{averageDays(f.avg_fulfillment_days, 'd')}</td>
               </tr>
             ))}
           </tbody>

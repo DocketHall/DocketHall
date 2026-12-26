@@ -37,7 +37,10 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
           {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
         </BusyButton>
       </div>
-      {batchResult && (
+      {batchResult && !batchResult.created_count && (
+        <p className="flush"><strong>No bills were generated.</strong> There are no statements to download or mail.</p>
+      )}
+      {batchResult && batchResult.created_count > 0 && (
         <div className="box-success box-pad cluster-between">
           <div>
             <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
