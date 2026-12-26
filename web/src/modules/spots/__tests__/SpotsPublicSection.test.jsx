@@ -98,6 +98,8 @@ describe('paying later', () => {
     expect(await screen.findByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
     expect(screen.getByText('Use the drop box.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Pay \$40\.00 Online/ })).toHaveAttribute('href', order.payment_url);
+    expect(screen.getByText(/the amount is \$40\.00 and the reference number is SPT-2\./)).toHaveTextContent('enter your own name and address');
+    expect(screen.queryByText(/filled in/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reserve another spot' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeEnabled());
   });

@@ -217,7 +217,7 @@ def _seconds_left(order: Row) -> int:
 
 
 def _payment_url(base_url: str, order: Row) -> str:
-    """The city's payment page with this order's amount and reference number filled in."""
+    """The city's payment page, with this order's amount and reference number where that page takes them."""
     return build_external_payment_url(base_url, {
         "permit_number": order["order_number"],
         "fee_amount": f"${order['total_cents'] / 100:.2f}",
@@ -527,7 +527,8 @@ def _send_payment_reminder(
             f"[DocketHall] Pay by {due_day} to keep your spot: {order['order_number']}",
             f"{spots}\nPlease pay {owed} by {due_day}, or the spot goes back on sale.\n\n"
             + (
-                f"PAY ONLINE NOW\nOpen this link. The amount, your name, address and reference number are filled in:\n"
+                f"PAY ONLINE NOW\nOpen this link. Check that the amount is {owed} and the reference number is "
+                f"{order['order_number']}, then enter your own name and address:\n"
                 f"{order['payment_url']}\n\nOr pay another way:\n"
                 if order["payment_url"] else ""
             )

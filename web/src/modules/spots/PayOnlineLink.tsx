@@ -21,14 +21,17 @@ import { formatCents } from './SpotDiagram.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import type { PublicSpotOrder } from './types.js';
 
-/** How to pay online, on the city's payment page with this order already filled in. */
-export default function PayOnlineLink({ order }: { order: Pick<PublicSpotOrder, 'payment_url' | 'total_cents' | 'emails_payment_link'> }) {
+/** How to pay online, on the city's payment page. */
+export default function PayOnlineLink({ order }: { order: Pick<PublicSpotOrder, 'order_number' | 'payment_url' | 'total_cents' | 'emails_payment_link'> }) {
   const href = safeHttpUrl(order.payment_url);
   if (!href) return null;
   return (
     <div>
       <h4>Pay online now</h4>
-      <p>The amount, your name, address and reference number are filled in for you.</p>
+      <p>
+        On the payment page, check that the amount is {formatCents(order.total_cents)} and the reference number is {order.order_number}.
+        Then enter your own name and address.
+      </p>
       <p>
         <a className="btn primary" href={href} target="_blank" rel="noreferrer">
           Pay {formatCents(order.total_cents)} Online<span className="sr-only"> (opens in new tab)</span>

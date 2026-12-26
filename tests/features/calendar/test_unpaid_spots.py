@@ -490,7 +490,10 @@ def test_a_buyer_is_given_the_payment_page_filled_in_on_screen_and_by_email(anon
     assert [query[k] for k in ("op", "Amount", "Comments")] == [["abc"], ["40.00"], [number]]
     assert set(query) == {"op", "Amount", "Comments", "Account"}
     assert listed["emails_payment_link"] is True
-    assert any(to == email and url in body for to, _, body in mail())
+    (body,) = [body for to, _, body in mail() if to == email and url in body]
+    # The link carries no name or address, so nobody is told that they are filled in.
+    assert "filled in" not in body
+    assert f"the amount is $40.00 and the reference number is {number}, then enter your own name and address" in body
 
 
 # ------------------------------------------------------------------ email limits
