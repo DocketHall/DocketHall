@@ -121,9 +121,9 @@ def kv_table_html(rows: Iterable[tuple[str, object]], *, caption: str = "") -> s
     return f'<table class="kv-table">{cap}<tbody>{body}</tbody></table>'
 
 
-def blank(width: str) -> str:
-    """A blank to sign or date on paper: a ruled line, which a screen reader passes over. Underscores are read aloud."""
-    return f'<span style="display: inline-block; width: {width}; border-bottom: 0.75pt solid #000;">&#160;</span>'
+def blank(width: str, what: str) -> str:
+    """A blank to sign or date on paper: a ruled line, tagged as a field called ``what``. Underscores are read aloud."""
+    return f'<span data-tag="Form" title="{esc(what)}" style="display: inline-block; width: {width}; border-bottom: 0.75pt solid #000;">&#160;</span>'
 
 
 def divider() -> str:
