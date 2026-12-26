@@ -28,6 +28,7 @@ from app import stripe_api
 from app.db import pool
 from app.modules.citations.bills import bill_fine
 from app import lookup_guard
+from tests.support.payments import post_bill
 
 WEBHOOK_SECRET = "whsec_test_rules"
 
@@ -124,7 +125,7 @@ def _staff(admin, client, *, title="", permissions=("permits.manage",)):
     )
 
 def _bill(admin, **over):
-    return _ok(admin.post("/api/payments/bills", json={"bill_type": "utility", "payer_name": "Jane Doe", "amount_due": "$84.17", **over}), 201)
+    return post_bill(admin, {"bill_type": "utility", "payer_name": "Jane Doe", "amount_due": "$84.17", **over})
 
 def _lookup(client, q, verify=""):
     return client.get("/api/payments/bills/public-lookup", params={"q": q, "verify": verify})

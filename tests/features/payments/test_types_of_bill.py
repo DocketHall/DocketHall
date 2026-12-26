@@ -168,7 +168,7 @@ def test_the_assistants_searches_look_in_their_own_columns(admin_client):
 
     citation = make_bill(admin_client, service_address="9 Pine St", payer_email="pine@example.com", description="Parking")
     water = make_bill(admin_client, bill_type="utility", account_number="PINE-1", description="Parking")
-    paid = make_bill(admin_client, service_address="9 Pine St")
+    paid = make_bill(admin_client, service_address="9 Pine St", description="Speeding")
     ok(admin_client.post(f"{BILLS}/{paid['id']}/record-payment", json={"payment_amount": "100.00"}))
 
     def found(search, text, status=""):
