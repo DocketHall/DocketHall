@@ -73,6 +73,44 @@ def test_staff_may_schedule_any_day(admin_client, permit):
     ok(ask(admin_client, permit, "2026-03-14"), 201)
 
 
+@pytest.mark.parametrize(("day", "status"), [("2026-03-10", 400), ("2026-03-11", 201)])
+def test_staff_do_not_set_a_visit_for_a_day_that_has_passed(admin_client, permit, day, status):
+    assert ask(admin_client, permit, day).status_code == status
+
+
+def test_staff_record_a_visit_that_was_made(admin_client, permit):
+    ok(ask(admin_client, permit, "2026-03-02", result="passed"), 201)
+
+
+@pytest.mark.parametrize(("change", "status"), [
+    ({"scheduled_date": "2026-03-10"}, 400), ({"scheduled_date": "2026-03-11"}, 200),
+    ({"scheduled_date": "2026-03-10", "result": "passed"}, 200), ({"notes": "Gate code 12"}, 200)])
+def test_a_visit_is_not_moved_to_a_day_that_has_passed(admin_client, permit, change, status):
+    made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
+    res = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json=change)
+    assert res.status_code == status, res.text
+
+
+@pytest.mark.parametrize("key", ["public_hearing_date", "planning_commission_date", "council_hearing_date"])
+def test_a_hearing_is_not_set_for_a_day_that_has_passed(admin_client, permit, key):
+    url = f"/api/permits/{permit['id']}"
+    refused = admin_client.patch(url, json={"planning_data": {key: "2026-03-10"}})
+    assert (refused.status_code, "has passed" in refused.text) == (400, True), refused.text
+    ok(admin_client.patch(url, json={"planning_data": {key: "2026-03-11"}}))
+
+
+def test_a_hearing_already_past_stays_on_file_and_gets_no_letters(admin_client, permit, monkeypatch):
+    url = f"/api/permits/{permit['id']}"
+    data = {"public_hearing_date": "2026-03-12", "hearing_time": "18:30", "hearing_place": "Town Hall",
+            "hearing_comments_to": "clerk@example.com", "abutting_owners": [{"name": "Alex"}]}
+    ok(admin_client.patch(url, json={"planning_data": data}))
+    assert admin_client.get(f"{url}/neighbor-notices-pdf").status_code == 200
+    set_clock(monkeypatch, "2026-03-13T18:00:00+00:00")
+    ok(admin_client.patch(url, json={"planning_data": {**data, "zoning_district": "R1"}}))
+    refused = admin_client.get(f"{url}/neighbor-notices-pdf")
+    assert (refused.status_code, "has passed" in refused.text) == (400, True), refused.text
+
+
 def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client, applicant_client, permit, sent):
     asked = ok(ask(applicant_client, permit, "2026-03-16"), 201)
     number = asked["inspections"][-1]["id"]

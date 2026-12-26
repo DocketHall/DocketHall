@@ -37,11 +37,13 @@ The application has been submitted. To enter one for someone at the counter, sel
 1. Open **Planning & Zoning** and enter the **Public Hearing Date**, **Hearing Time** and **Hearing Place**.
 2. Under **Send Written Comments To**, enter an address or email. Leave it blank to use the city's office address.
 3. Add each neighbor under **Abutting Property Owners** with **+ Add Neighbor**.
-4. Select **Save Planning & Zoning**, then **Download Neighbor Notice Letters PDF**. Letters are not printed until the date, time and place are saved.
+4. Select **Save Planning & Zoning**, then **Download Neighbor Notice Letters PDF**. Letters are not printed until the date, time and place are saved. A hearing date that has passed cannot be saved, and letters are not printed for one.
 
 ## What happens next
 
-- The applicant is emailed when the status changes. A request for changes or a denial includes your notes. An approval includes how to pay, when a fee is due.
+- The applicant is emailed when the status changes. A request for changes or a denial includes your notes.
+- Once the application is sent back or moves on from **Needs Info**, the request for changes is taken off the permit. Its words stay in the permit's activity log.
+- The permit PDF shows the expiration date, if there is one. An approval includes how to pay, when a fee is due.
 - A colleague you send it to is emailed a link. A **Submitted** permit moves to **Under Review**.
 - Approving a step starts the next one and emails its assignee.
 - Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
