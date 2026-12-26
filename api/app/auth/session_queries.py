@@ -88,6 +88,16 @@ def claim_verification_token(conn: Conn, token_hash: str) -> bool:
     ).fetchone() is not None
 
 
+def verification_waiting(conn: Conn, user_id: int, email: str) -> bool:
+    """Whether a link that still works was made for this address."""
+    # harmless: an address belongs to one account, so asking for the account as well only narrows what the address finds
+    return conn.execute(
+        "SELECT 1 FROM email_verification_tokens "
+        "WHERE user_id = %s AND LOWER(email) = LOWER(%s) AND used_at IS NULL AND expires_at > now()",
+        (user_id, email),
+    ).fetchone() is not None
+
+
 def drop_verification_tokens(conn: Conn, user_id: int) -> None:
     conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
 

@@ -276,8 +276,10 @@ def issue_email_verification_token(
     """Create a 24-hour one-time email verification token bound to `(user_id, email)` and return `(to, subject, body)`."""
     clean_email = email.strip()
     raw_token = secrets.token_urlsafe(32)
+    # Links sent earlier keep working until they expire: people open whichever message they find first.
+    # harmless: a used link that has expired is dead either way, so keeping or clearing it changes nothing
     conn.execute(
-        "DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL",
+        "DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL AND expires_at <= now()",
         (user_id,),
     )
     conn.execute(

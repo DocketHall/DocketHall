@@ -30,7 +30,7 @@ from .paging import Limit, Offset, cut_pages
 from .audit import record_audit
 from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
 from .auth.config import require_not_demo_mode
-from .auth.session_queries import drop_verification_tokens
+from .auth.session_queries import drop_verification_tokens, verification_waiting
 from .user_queries import drop_reset_tokens
 from .email_addresses import validate_optional_email
 from .crypto import decrypt_secret
@@ -328,6 +328,8 @@ def get_my_account_summary(
 
     with pool.connection() as conn:
         contact = saved_contact.contact_details(conn, user["id"])
+        # A link is saved even while the city sends no email, so it is only said to be sent when mail is set up.
+        link_sent = not can_match_email and mail.is_set_up(conn) and verification_waiting(conn, user["id"], raw_user_email)
         rules = residency.load_settings(conn)
         stripe_row = conn.execute(
             "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
@@ -360,6 +362,7 @@ def get_my_account_summary(
             "role": user["role"],
             "email": raw_user_email,
             "email_verified": can_match_email,
+            "verification_sent": link_sent,
             "first_name": user.get("first_name") or "",
             "last_name": user.get("last_name") or "",
             **contact,

@@ -85,3 +85,49 @@ def test_an_account_somebody_just_made_counts_as_signed_in(api_client):
     res = register(username="newcomer", email="newcomer@example.com")
     assert res.status_code == 201, res.text
     assert sql("SELECT last_login_at IS NOT NULL FROM users WHERE username = 'newcomer'")[0]
+
+
+def test_an_earlier_link_still_works_after_another_is_sent(api_client):
+    holder = make_user()
+    client = sign_in(holder["username"])
+    first, second = link_for(holder), link_for(holder)
+    assert first != second
+    ok(client.post("/api/email-verification/confirm", json={"token": first}))
+    # Confirming uses up the others too.
+    assert client.post("/api/email-verification/confirm", json={"token": second}).status_code == 400
+
+
+def test_a_new_link_clears_away_only_expired_ones(api_client):
+    holder, other = make_user(), make_user()
+    for user in (holder, other):
+        link_for(user)
+    sql("UPDATE email_verification_tokens SET expires_at = now() - interval '1 minute'")
+    link_for(holder)
+    link_for(holder)
+    count = "SELECT count(*) FROM email_verification_tokens WHERE user_id = %s"
+    assert (sql(count, holder["id"])[0], sql(count, other["id"])[0]) == (2, 1)
+
+
+@pytest.mark.parametrize("mail_on", [True, False])
+def test_my_account_says_whether_a_link_was_emailed(api_client, monkeypatch, mail_on):
+    monkeypatch.setattr("app.mail.is_set_up", lambda _conn: mail_on)
+    holder = make_user(email="pat.link@example.com")
+    client = sign_in(holder["username"])
+
+    def waiting():
+        return ok(client.get("/api/my-account/summary"))["user"]["verification_sent"]
+
+    assert waiting() is False
+    link_for(holder)
+    assert waiting() is mail_on
+    sql("UPDATE email_verification_tokens SET email = 'old@example.com'")
+    assert waiting() is False
+    link_for(holder)
+    sql("UPDATE email_verification_tokens SET expires_at = now() - interval '1 minute'")
+    assert waiting() is False
+    link_for(holder)
+    sql("UPDATE email_verification_tokens SET used_at = now()")
+    assert waiting() is False
+    link_for(holder)
+    sql("UPDATE users SET email_verified = TRUE WHERE id = %s", holder["id"])
+    assert waiting() is False
