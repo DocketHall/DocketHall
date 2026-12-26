@@ -105,3 +105,18 @@ def test_the_built_in_password_may_stay_only_where_the_server_allows_it(admin_cl
     assert ok(admin_client.get("/api/me"))["must_change_password"] is True
     monkeypatch.setenv("ALLOW_DEFAULT_ADMIN_PASSWORD", "true")
     assert ok(admin_client.get("/api/me"))["must_change_password"] is False
+
+
+def test_a_temporary_password_is_looked_up_and_retired_for_its_own_account_only(admin_client):
+    from app import user_queries
+    from app.db import pool
+
+    hires = [ok(admin_client.post("/api/users", json={"username": name, "role": "admin_staff"}), 201)
+             for name in ("first.hire", "second.hire")]
+    with pool.connection() as conn:
+        assert user_queries.has_temporary_password(conn, hires[0]["id"]) is True
+        assert user_queries.has_temporary_password(conn, ok(admin_client.get("/api/me"))["id"]) is False
+        user_queries.retire_password(conn, hires[0]["id"], "nobody-knows-this")
+    statuses = [browser().post("/api/login", json={"username": h["username"], "password": h["generated_password"]}).status_code
+                for h in hires]
+    assert statuses == [401, 200]

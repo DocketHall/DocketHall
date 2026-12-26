@@ -29,7 +29,7 @@ def _insurance_expired(expires: date | None, today: date) -> bool:
 
 def refuse_expired_insurance(conn: Conn, contractor_id: int | None) -> None:
     """Refuse an application that names a registered contractor whose recorded insurance has run out."""
-    if contractor_id is None:
+    if contractor_id is None:  # harmless: no contractor has a null id, so the query would find none
         return
     row = conn.execute(
         "SELECT business_name, insurance_expires_at FROM contractor_licenses WHERE id = %s", (contractor_id,)
