@@ -63,9 +63,14 @@ def test_other_changes_to_a_total_are_called_adjustments(admin_client, status, a
 def test_charges_that_already_add_up_get_no_extra_line(admin_client):
     assert bill(admin_client)["line_items"] == TWO_CHARGES
     assert make_bill(admin_client)["line_items"] == []
-    made = bill(admin_client)
-    reduced = patch(admin_client, made, amount_due="40")["line_items"]
-    assert patch(admin_client, made, amount_due="40")["line_items"] == reduced  # a credit line counts in the sum
+
+
+def test_a_stored_credit_line_counts_as_money_off():
+    from app.payments.bill_fields import _charge_lines
+
+    # Staff cannot type one, but a bill may already hold one.
+    lines = [{"label": "Fine", "amount": "$50.00"}, {"label": "Early payment", "amount": "-$10.00"}]
+    assert _charge_lines({"bill_type": "citation", "amount_due_cents": 4000, "line_items": lines, "dispute_status": ""}) == lines
 
 
 @pytest.mark.parametrize("over", [
