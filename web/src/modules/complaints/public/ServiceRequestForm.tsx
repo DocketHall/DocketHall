@@ -26,6 +26,7 @@ import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { Resident } from '../types.js';
 import type { ChangeEvent } from 'react';
 import type { useServiceRequest } from './useServiceRequest.js';
+import { receiptNote } from '../../../core/receiptNote.js';
 
 type Service = ReturnType<typeof useServiceRequest>;
 
@@ -152,6 +153,7 @@ export default function ServiceRequestForm({ service, me = null }: { service: Se
             <p>
               For: {woDone.category}. Keep the number: it is how you check on this request. It is already filled in below.
             </p>
+            {woDone.receipt_held_back && <p>{receiptNote(true, woForm.reporter_email)}</p>}
             {woDone.photoError && <p className="error-msg">Your request was sent, but the photo was not added: {woDone.photoError}</p>}
           </SentConfirmation>
         )}

@@ -128,7 +128,7 @@ def create_complaint_row(
                 request=request,
                 conn=conn,
             )
-        confirm_receipt(
+        held = confirm_receipt(
             conn,
             contact["complainant_email"],
             f"[DocketHall] We received your code complaint {number}",
@@ -142,4 +142,6 @@ def create_complaint_row(
     out = serialize_private(row, docs=docs, activity=activity, include_internal=False)
     if upload_token:
         out["upload_token"] = upload_token
+    if held:
+        out["receipt_held_back"] = True
     return out

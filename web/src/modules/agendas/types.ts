@@ -229,6 +229,8 @@ export interface TargetAgenda {
 
 /** A person in the public comment queue, as the public sees one. */
 export interface Speaker {
+  /** Only in the answer to sending it in: no receipt was emailed. */
+  receipt_held_back?: boolean;
   id: number;
   agenda_id: number;
   agenda_item_id: number | null;

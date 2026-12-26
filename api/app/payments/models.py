@@ -104,6 +104,7 @@ class PublicBillOut(PublicAnswer):
     late_fee_applied: bool
     dispute_status: str
     statement_meta: PublicStatementMetaOut
+    receipt_held_back: bool = False
 
 
 class DeletedOut(Answer):

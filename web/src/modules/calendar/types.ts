@@ -81,6 +81,8 @@ export interface CalendarEvent {
 
 /** A facility reservation as staff see it. */
 export interface Reservation {
+  /** Only in the answer to sending it in: no receipt was emailed. */
+  receipt_held_back?: boolean;
   id: number;
   reservation_number: string;
   facility_id: number;
@@ -161,6 +163,8 @@ type PaymentStatus = 'unpaid' | 'paid' | 'waived';
 
 /** A registration as the public is told of it: just made, confirmed or looked up. */
 export interface PublicRegistration {
+  /** Only in the answer to sending it in: no receipt was emailed. */
+  receipt_held_back?: boolean;
   program_cancelled?: boolean;
   id: number;
   registration_number: string;

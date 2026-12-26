@@ -92,11 +92,16 @@ def email_cancellations(conn: Conn, registrants: list[Row], program: Row) -> Non
         )
 
 
-def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: int | None, token: str, duplicate: bool) -> bool:
-    """Send the new registration's number and what to do next. False when no message could be sent."""
+def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: int | None, token: str, duplicate: bool) -> bool | None:
+    """Send the new registration's number and what to do next.
+
+    False when no message could be sent, None when the address has had its limit of them for now.
+    """
     email = registration["contact_email"]
-    if not email or not check_public_confirm_email_rate_limit(email, "program"):
+    if not email:
         return False
+    if not check_public_confirm_email_rate_limit(email, "program"):
+        return None
     number, fee, status = registration["registration_number"], registration["fee_amount"], registration["status"]
     if status == "waitlisted":
         note = "The program is currently at capacity, so you have been placed on the waitlist."

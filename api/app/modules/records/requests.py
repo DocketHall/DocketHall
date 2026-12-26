@@ -91,17 +91,21 @@ def submit_request(body: FoiaRequestIn, request: Request) -> Row:
                 link_path="/app#records-repo/foia",
                 conn=conn,
             )
-        _acknowledge(full, request, conn=conn)
-    return full
+        held = _acknowledge(full, request, conn=conn)
+    return {**full, "receipt_held_back": True} if held else full
 
 
-def _acknowledge(row: Row, request: Request, *, conn: Conn) -> None:
+def _acknowledge(row: Row, request: Request, *, conn: Conn) -> bool:
     """Send the requester the number of their request.
 
     Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
+    True when that limit held the message back.
     """
     email = row["requester_email"] or ""
-    if "@" in email and check_public_confirm_email_rate_limit(email, "records_request"):
+    if "@" not in email:
+        return False
+    held = not check_public_confirm_email_rate_limit(email, "records_request")
+    if not held:
         mail.send_direct_email(
             [email],
             f"[DocketHall] We received your public records request {row['request_number']}",
@@ -112,6 +116,7 @@ def _acknowledge(row: Row, request: Request, *, conn: Conn) -> None:
             request=request,
             conn=conn,
         )
+    return held
 
 
 def email_requester(row: Row, *, conn: Conn) -> None:

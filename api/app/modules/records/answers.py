@@ -67,6 +67,7 @@ class RecordsRequestReceiptOut(PublicAnswer):
     status: str | None
     due_date: str | None
     created_at: str | None
+    receipt_held_back: bool = False
 
 
 class RecordsRequestStatusOut(PublicAnswer):

@@ -93,7 +93,8 @@ export type AccountRecordsRequest = Pick<
 >;
 
 /** What POST /api/records/requests/public answers. */
-export type RecordsRequestReceipt = Pick<FoiaRequest, 'request_number' | 'subject' | 'status' | 'due_date' | 'created_at'>;
+export type RecordsRequestReceipt = Pick<FoiaRequest, 'request_number' | 'subject' | 'status' | 'due_date' | 'created_at'>
+  & { receipt_held_back?: boolean };
 
 /** What the public lookup by request number answers. */
 export type RecordsRequestStatus = Pick<

@@ -92,10 +92,15 @@ def _forward(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
     forwarding.forward(conn, form, answer.number, request)
 
 
-def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
-    """Thank the sender. Anyone can type someone else's address, so this repeats nothing that was typed."""
-    if "@" not in answer.email or not check_public_confirm_email_rate_limit(answer.email, "form"):
-        return
+def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> bool:
+    """Thank the sender. Anyone can type someone else's address, so this repeats nothing that was typed.
+
+    True when the limit for one address held the message back.
+    """
+    if "@" not in answer.email:
+        return False
+    if not check_public_confirm_email_rate_limit(answer.email, "form"):
+        return True
     did = "voting in" if form["form_kind"] == "poll" else "submitting"
     mail.send_direct_email(
         [answer.email],
@@ -105,6 +110,7 @@ def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
         request=request,
         conn=conn,
     )
+    return False
 
 
 def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Request) -> dict:
@@ -132,11 +138,13 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         })
         results = shown_results(conn, form)
         answer = _Answer(saved["id"], name, email, responses)
-        for send in (_tell_staff, _forward, _confirm):
-            send(conn, form, answer, request)
+        _tell_staff(conn, form, answer, request)
+        _forward(conn, form, answer, request)
+        held = _confirm(conn, form, answer, request)
     return {
         "id": saved["id"],
         "form_id": form_id,
         "created_at": saved["created_at"].isoformat() if saved["created_at"] else None,
         "poll_results": results,
+        **({"receipt_held_back": True} if held else {}),
     }

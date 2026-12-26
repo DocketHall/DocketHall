@@ -27,6 +27,7 @@ import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { FailedUpload } from '../EvidenceUpload.jsx';
 import type { Complaint, Thrown } from '../types.js';
+import { receiptNote } from '../../../core/receiptNote.js';
 
 const sendPublic = (body: object): Promise<Complaint> => publicFetch('/api/complaints/public', { fallback: 'Failed to submit complaint', body });
 
@@ -69,7 +70,7 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
   function finishFiling(created: Complaint) {
     setPending(null);
     setFormMsg({
-      text: `Complaint ${created.complaint_number} filed at no cost. Confidential complainant details are protected under applicable public-records law.`,
+      text: `Complaint ${created.complaint_number} filed at no cost. Confidential complainant details are protected under applicable public-records law. ${receiptNote(created.receipt_held_back, complainantEmail)}`.trim(),
       isError: false,
       number: created.complaint_number,
     });

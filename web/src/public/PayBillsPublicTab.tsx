@@ -36,6 +36,7 @@ import { keepProofForReturn, takeProofForReturn } from './payBills/payReturn.js'
 import { useOpenedAddress } from './payBills/useOpenedAddress.js';
 import type { PublicBill } from './payBills/types.js';
 import type { PublicFeatures } from './types.js';
+import { receiptNote } from '../core/receiptNote.js';
 
 const BILL_WORDS = {
   intro: 'Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.',
@@ -170,7 +171,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
           onClose={() => setContestBill(null)}
           onContested={(updated) => {
             setResults((prev) => (prev || []).map((x) => (x.id === contestBill.id ? updated : x)));
-            setPayMsg(`Hearing/contest request sent for ${contestBill.reference_number}. The city will reply to the contact details you gave.`);
+            setPayMsg(`Hearing/contest request sent for ${contestBill.reference_number}. The city will reply to the contact details you gave. ${receiptNote(updated.receipt_held_back)}`.trim());
             setContestBill(null);
             // The Contest button that opened the form no longer exists.
             setTimeout(() => payMsgRef.current?.focus(), 0);
