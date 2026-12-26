@@ -41,7 +41,7 @@ from .common import INSIDE, OUTSIDE, _BAD_EMAIL, _SETTINGS_COLS, require_utiliti
 from .queries import is_outside_city
 from .rates import OutsideRatesMissing, late_fee_label, calculate_utility_charges, rates_note
 from ...money import read_cents
-from ...rows import Conn
+from ...rows import Conn, returned_row
 
 
 router = APIRouter()
@@ -336,7 +336,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
     cycle = row.get("billing_cycle") or "1"
     meter_id = row.get("meter_id", "")
     cur_date = row.get("cur_date") or row.get("service_period_to", "")
-    saved = conn.execute(
+    saved = returned_row(conn.execute(
         "INSERT INTO utility_accounts "
         "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
         "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, outside_city) "
@@ -366,7 +366,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
             settings["gl_account_code"],
             calc["outside_city"],
         ),
-    ).fetchone()
+    ))
     return bool(saved["created"])
 
 

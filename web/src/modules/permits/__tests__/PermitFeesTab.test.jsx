@@ -137,7 +137,7 @@ describe('recording an entry', () => {
     type('Amount ($) (required)', '500');
     click('+ Add Fee / Entry');
     await answer('Record overpayment');
-    await message('Ledger entry recorded');
+    await message('Payment recorded');
     expect(sentBodies(mockApi, 'POST', FEES).map((body) => body.allow_overpayment)).toEqual([undefined, true]);
     expect(screen.getByText('Overpaid by $300.00')).toBeInTheDocument();
   });
