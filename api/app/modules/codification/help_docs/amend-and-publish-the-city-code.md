@@ -28,7 +28,7 @@ Have the adopted ordinance and check the new wording against it.
 6. Select **Save Section**.
 7. Select **Public Reader** to check what residents see.
 
-To publish several drafts, check their boxes on **Code Tree & Editor** and select **Publish**. Every action on checked sections first names what it will change, and does nothing until you confirm. A section shows only when it, its parent sections and its chapter are all published. Use **Publish** next to a hidden chapter.
+To publish several drafts, check their boxes on **Code Tree & Editor** and select **Publish**. Every action on checked sections first names what it will change, and does nothing until you confirm. A section shows only when it, its parent sections and its chapter are all published. Use **Publish** next to a hidden chapter. **Hide** next to a public one takes the whole chapter off the public site once you confirm.
 
 ## What happens next
 

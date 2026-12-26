@@ -65,12 +65,12 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
                 <input id="directorymanagepage-board-commission" required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
               </div>
               <div className="field field-sm">
-                <label htmlFor="directorymanagepage-seat-role">Seat / Role</label>
-                <input id="directorymanagepage-seat-role" placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, seat_name: value })); }} />
+                <label htmlFor="directorymanagepage-seat-role">Seat / Role{boardForm.is_vacant && !boardForm.member_name.trim() ? ' (required)' : ''}</label>
+                <input id="directorymanagepage-seat-role" required={boardForm.is_vacant && !boardForm.member_name.trim()} placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, seat_name: value })); }} />
               </div>
               <div className="field field-md">
-                <label htmlFor="directorymanagepage-member-name">Member Name</label>
-                <input id="directorymanagepage-member-name" placeholder="Leave blank if vacant" value={boardForm.member_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, member_name: value })); }} />
+                <label htmlFor="directorymanagepage-member-name">Member Name{boardForm.is_vacant ? '' : ' (required)'}</label>
+                <input id="directorymanagepage-member-name" required={!boardForm.is_vacant} placeholder={boardForm.is_vacant ? 'Leave blank if vacant' : 'e.g. Pat Lee'} value={boardForm.member_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, member_name: value })); }} />
               </div>
             </div>
             <div className="row gap-below">

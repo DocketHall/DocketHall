@@ -23,7 +23,7 @@ import secrets
 import uuid
 from decimal import Decimal
 from itertools import chain, islice
-from typing import NamedTuple
+from typing import NamedTuple, get_args
 
 from fastapi import HTTPException
 
@@ -38,7 +38,7 @@ from .bill_kinds import find_bill_kind
 from .bill_queries import (
     insert_numbered_bill, locked_bill_by_reference, open_utility_cents, upsert_open_bill, utility_accounts_billed,
 )
-from .bill_access import refuse_new_bills_while_off
+from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
 from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, read_bill_amount, require_bill_type_permission
 from .schema import normalize_date
@@ -81,10 +81,12 @@ def _text(row: dict, column: str) -> str:
 
 
 def _permitted_bill_type(row: dict, user: dict) -> str:
-    """The row's type of bill. One this person may not import stops the whole file."""
-    bill_type = (row.get("bill_type") or "utility").strip().lower()
+    """The row's type of bill. A row without a known one is left out. One this person may not import stops the whole file."""
+    typed = _text(row, "bill_type")
+    bill_type = typed.lower()
     if bill_type not in ALL_BILL_TYPES:
-        bill_type = "utility"
+        found = f'Unknown bill_type "{typed[:40]}"' if typed else "Missing bill_type"
+        raise _RowProblem(f"{found}; expected one of: {', '.join(get_args(BillType))}")
     require_bill_type_permission(user, bill_type)
     kind = find_bill_kind(bill_type)
     if kind and kind.import_feature and not is_feature_enabled(kind.module, kind.import_feature):
@@ -221,9 +223,8 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, confirm: str = ""
         for row_number, row in enumerate(chain(listed, reader), start=2):
             if row_number - 1 > MAX_BILLS_CSV_ROWS:
                 raise HTTPException(status_code=400, detail=f"CSV import exceeds maximum of {MAX_BILLS_CSV_ROWS} rows")
-            bill_type = _permitted_bill_type(row, user)
             try:
-                bill = _check_row(row, bill_type)
+                bill = _check_row(row, _permitted_bill_type(row, user))
                 done = _save_row(conn, bill, user)
             except _RowProblem as problem:
                 label = _text(row, "reference_number").upper() or (row.get("account_number") or row.get("payer_name") or "").strip()

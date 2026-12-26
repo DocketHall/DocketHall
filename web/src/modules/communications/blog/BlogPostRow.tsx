@@ -89,6 +89,11 @@ export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPo
             onClick={async () => {
               const emails = !p.is_published && p.category_allow_subscriptions && p.category_is_public;
               if (emails && (await confirmEmailing('blog')) === null) return;
+              if (p.is_published && !(await confirmAction({
+                title: `Unpublish "${p.title}"?`,
+                message: 'Residents can no longer see it until you publish it again.',
+                confirmLabel: 'Unpublish',
+              }))) return;
               await api(`/api/blog/posts/${p.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ is_published: !p.is_published }),

@@ -22,8 +22,8 @@ Have the board names, seats, members and term dates.
 
 1. Open [**Boards & Commissions**](/app/directory-manage/boards).
 2. Select **+ Add Board Member**.
-3. Enter **Board / Commission**. Add **Seat / Role**, **Member Name**, **Email**, **Term Start** and **Term End**.
-4. For an open seat, check **Vacant Seat (Seeking Applicants)**.
+3. Enter **Board / Commission**. Enter **Member Name**. Add **Seat / Role**, **Email**, **Term Start** and **Term End**.
+4. For an open seat, check **Vacant Seat (Seeking Applicants)** and enter **Seat / Role**. **Member Name** may then be blank.
 5. Leave **Visible on Public Portal** checked and select **Add Seat**.
 
 To change a seat, select **Edit**, make your changes and select **Save Seat**.
@@ -39,6 +39,7 @@ Edit the seat and clear **Visible on Public Portal**, or select **Delete** on it
 ## If something goes wrong
 
 - "Board / Commission name is required": fill in the name.
+- "Enter the member's name, or mark the seat as vacant": every seat needs one or the other.
 - A member still shows after leaving: edit the seat and check **Vacant Seat (Seeking Applicants)**.
 
 ## Related

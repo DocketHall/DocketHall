@@ -79,6 +79,11 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
               const restore = holdFocus(e.currentTarget);
               const confirmed = !n.is_published && n.notify_subscribers ? await confirmEmailing('notices') : 0;
               if (confirmed === null) return;
+              if (n.is_published && !(await confirmAction({
+                title: `Unpublish "${n.title}"?`,
+                message: 'Residents can no longer see it until you publish it again.',
+                confirmLabel: 'Unpublish',
+              }))) return;
               await api(`/api/notices/${n.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ is_published: !n.is_published, ...(confirmed && { confirmed_recipients: confirmed }) }),
