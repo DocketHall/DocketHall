@@ -29,7 +29,8 @@ def _page_with_a_full_picture(typed: str) -> bytes:
 
 @pytest.mark.parametrize(("typed", "status"), [
     pytest.param("RECEIVED by the town clerk", "warn", id="a stamp"),
-    pytest.param("A page of typed words over a picture. " * 3, "pass", id="real text"),
+    pytest.param("Filed in the sample court on 5 January, 3:15 PM, case 0001, page 1 of 3\n" * 2 + "RECEIVED", "warn", id="a filing line too"),
+    pytest.param("A page of typed words over a picture.\n" * 8, "pass", id="real text"),
 ])
 def test_a_scan_with_only_a_typed_stamp_is_not_passed(typed, status):
     assert _result(_page_with_a_full_picture(typed), "text")["status"] == status

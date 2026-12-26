@@ -28,7 +28,10 @@ from ..auth.roles import has_permission
 from ..notification_items import snippet
 from ..pdf import check as pdf_check
 from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance, problem_in_words
+from ..pdf.check_report import format_page_list
+from ..pdf.ocr import scans_with_unread_words
 from ..registry import find_stored_pdf_kind, stored_pdf_kinds
+from ..separate_process import UnreadablePdfError
 from . import exemptions
 from .status import DEFAULT_COMPLIANCE_DATE, source_types_for
 # Other modules call this one through here.
@@ -125,6 +128,26 @@ def _upload_refusal(report: dict[str, Any], user: dict) -> str:
     ])
 
 
+def _with_unread_scans(report: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
+    """Count a scan with a typed stamp as a failure when OCR finds a text in it that a screen reader cannot read.
+
+    OCR is slow, so it runs only for a file that would be accepted, and only when such a page is there. When it finds
+    no text or cannot run, the file keeps its warning: the page may be a photo with a caption.
+    """
+    if not report.get("strict_compliant"):
+        return report
+    try:
+        scans = scans_with_unread_words(pdf_bytes)
+    except (ValueError, UnreadablePdfError):
+        logger.warning("Could not tell whether pages with little text are scans", exc_info=True)
+        return report
+    if not scans:
+        return report
+    detail = f"Page(s) {format_page_list(scans)} are scans with typed text on top, and nothing can read the words of the scan."
+    checks = [{**c, "detail": detail} if c["id"] == "text" else c for c in report["checks"]]
+    return {**report, "checks": checks, "strict_compliant": False, "strict_blockers": [*report["strict_blockers"], "text"]}
+
+
 def enforce_pdf_upload_policy(
     conn: Conn,
     user: dict,
@@ -146,6 +169,8 @@ def enforce_pdf_upload_policy(
         saved = kind[1].stored_in.find(conn, source_id)
         expected_title = (saved["label"] or "") if saved else ""
     report = pdf_check.check_pdf_compliance(pdf_bytes, filename=filename, expected_title=expected_title)
+    if report.get("barely_typed_pages") and get_pdf_settings_row(conn)["publish_policy"] == "strict":
+        report = _with_unread_scans(report, pdf_bytes)
     res = check_pdf_publish_policy(
         conn,
         user,

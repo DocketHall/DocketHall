@@ -27,8 +27,10 @@ import subprocess
 import tempfile
 import threading
 import time
+from typing import Any
 
-from .ocr_orientation import is_turned, looks_turned
+from .ocr_orientation import looks_turned, turned_by
+from .ocr_second_look import look_again
 from .. import tenancy
 from ..env import settings as env_settings
 from ..tenancy import get_current_tenant_schema, tenant_context
@@ -36,9 +38,9 @@ from ..untrusted_text import storable_text
 from .check_report import format_page_list
 from .extraction import Extraction
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
-from .ocr_second_look import look_again
 from .reading_order import layout_order
 from ..separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
+from .stamped_scans import dark_pixels, has_clear_words, is_scanned_text, turn_picture, without_typed
 from .typesetting import normalize_pdf_text
 
 logger = logging.getLogger(__name__)
@@ -50,6 +52,10 @@ _MAX_OCR_PIXEL_SIDE = 3500
 _MAX_OCR_PIXEL_AREA = 12_000_000
 _DEFAULT_OCR_DPI = 200
 _PAGE_IMAGE_SECONDS = 30
+# Deciding on an upload, while somebody waits for it
+_MOST_PAGES_TO_JUDGE = 4
+_JUDGE_SECONDS = 15
+_JUDGE_SLOT_WAIT_SECONDS = 5
 
 PAGE_NUMBER_PATTERNS = [
     re.compile(r"^Code\s+\d+[A-Za-z]?\s*[-–—]\s*page\s+\d+.*$", re.IGNORECASE),
@@ -257,7 +263,7 @@ def _ocr_single_image(
         return out
     read = _parse_tsv(out)
     words = [w for w in read if w["conf"] >= _NOISE_WORD_CONFIDENCE]
-    if looks_turned(read, words) and is_turned(png_path, timeout, _build_tesseract_env()):
+    if looks_turned(read, words) and turned_by(png_path, timeout, _build_tesseract_env()):
         if found is not None:
             found.add("turned")
         return ""
@@ -279,15 +285,14 @@ def _ocr_single_image(
 
 
 @contextmanager
-def _ocr_document_slot(already_held: bool = False):
+def _ocr_document_slot(already_held: bool = False, wait: float | None = None):
     """Hold one tenant slot and one global OCR slot for a whole document; yields False if none frees up in time."""
     if already_held:
         yield True
         return
 
-
     tenant_slug = tenancy.get_current_tenant_slug() or "default"
-    give_up_at = time.monotonic() + OCR_SLOT_WAIT_SECONDS
+    give_up_at = time.monotonic() + (OCR_SLOT_WAIT_SECONDS if wait is None else wait)
     while not _TENANT_OCR_LIMITER.acquire(tenant_slug):
         if time.monotonic() >= give_up_at:
             yield False
@@ -305,9 +310,9 @@ def _ocr_document_slot(already_held: bool = False):
         _TENANT_OCR_LIMITER.release(tenant_slug)
 
 
-def _read_text_layer(out: Extraction, raw_bytes: bytes) -> list[dict]:
+def _read_text_layer(out: Extraction, raw_bytes: bytes, **limits: Any) -> list[dict]:
     """Fill in each page's text and the style of each distinct line. Returns what is known about each page."""
-    read, _ = run_job(WORKER, "text", raw_bytes)
+    read, _ = run_job(WORKER, "text", raw_bytes, **limits)
     out.toc = read["toc"]
     out.pages_text = [page["text"] for page in read["pages"]]
     if read["body_font_size"]:
@@ -325,19 +330,24 @@ def _read_text_layer(out: Extraction, raw_bytes: bytes) -> list[dict]:
 
 
 def _pages_to_ocr(pages: list[dict]) -> list[tuple[int, str]]:
+    """The 0-based pages to read and why, with those that may be only a photo and a caption last."""
     flagged: list[tuple[int, str]] = []
+    stamped: list[tuple[int, str]] = []
     for idx, page in enumerate(pages):
         need, reason = page_needs_ocr(page["text"])
         if need and not (reason == "empty_text" and page["only_text"]):
             flagged.append((idx, reason))
-    return flagged
+        elif not need and page["typed_on_picture"]:
+            stamped.append((idx, "stamped"))
+    return flagged + stamped
 
 
 class _PageOcr:
     """Renders and reads scanned pages on worker threads, within one shared time budget."""
 
     def __init__(
-        self, out: Extraction, raw_bytes: bytes, pages: list[dict], tmpdir: str, language: str, with_words: bool
+        self, out: Extraction, raw_bytes: bytes, pages: list[dict], tmpdir: str, language: str, with_words: bool,
+        seconds: float | None = None,
     ) -> None:
         self.out = out
         self.pages = pages
@@ -348,7 +358,7 @@ class _PageOcr:
         self.with_words = with_words
         self.tenant_slug, self.tenant_schema = tenancy.get_current_tenant_slug(), get_current_tenant_schema()
         self.ocr_lang = tesseract_language(language) if language else "eng"
-        self.ocr_deadline = time.monotonic() + MAX_OCR_SECONDS
+        self.ocr_deadline = time.monotonic() + (MAX_OCR_SECONDS if seconds is None else seconds)
         self.render_lock = threading.Lock()
         self.over_budget: list[int] = []
         self.degenerate: list[int] = []
@@ -356,15 +366,16 @@ class _PageOcr:
         self.turned: list[int] = []
         self.dropped: list[int] = []
         self.marks: list[int] = []
+        self.few_words: list[int] = []
 
     def task(self, item: tuple[int, str]) -> str:
 
         # Worker threads do not inherit context variables, so set the tenant explicitly.
         with tenant_context(self.tenant_slug, self.tenant_schema):
-            return self.read_page(item[0])
+            return self.read_page(*item)
 
-    def render(self, p_idx: int, img_path: str) -> float | None:
-        """Save the page as an image and return its scale, or None if it was not rendered."""
+    def render(self, p_idx: int, img_path: str, lift_text: bool = False) -> tuple[float, list[dict]] | None:
+        """Save the page as an image. Returns its scale and the typed words left out of it, or None if it was not rendered."""
         with self.render_lock:
             seconds_left = self.ocr_deadline - time.monotonic()
             if seconds_left <= 0:
@@ -375,27 +386,34 @@ class _PageOcr:
                 self.degenerate.append(p_idx + 1)
                 return None
             try:
-                _, png = run_job(
+                typed, png = run_job(
                     WORKER, "page_image", seconds=min(_PAGE_IMAGE_SECONDS, seconds_left + 1), wait_for_slot=False,
-                    path=self.pdf_path, page=p_idx, scale=scale,
+                    path=self.pdf_path, page=p_idx, scale=scale, lift_text=lift_text,
                 )
             except (PdfJobError, UnreadablePdfError):
                 (self.over_budget if time.monotonic() >= self.ocr_deadline else self.undrawn).append(p_idx + 1)
                 return None
         with open(img_path, "wb") as image:
             image.write(png)
-        return scale
+        return scale, typed or []
 
-    def read_page(self, p_idx: int) -> str:
+    def read_page(self, p_idx: int, reason: str) -> str:
         img_path = os.path.join(self.tmpdir, f"page_{p_idx}.png")
-        scale = self.render(p_idx, img_path)
-        if scale is None:
+        # Text that is there already is not read again, unless it is the text that makes no sense
+        drawn = self.render(p_idx, img_path, lift_text=reason != "garbled_fonts" and self.pages[p_idx]["typed_on_picture"])
+        if drawn is None:
             return ""
+        scale, typed = drawn
         try:
-            rem_sec = max(1, min(45, int(self.ocr_deadline - time.monotonic()) + 1))
+            ink = dark_pixels(img_path) if reason == "stamped" else 0
             words: list[dict] = []
             found: set[str] = set()
-            text = _ocr_single_image(img_path, timeout=rem_sec, lang=self.ocr_lang, words_out=words, found=found)
+            text = self.read_image(img_path, words, found)
+            if typed and words:
+                words = without_typed(words, typed)
+                text = "\n".join(" ".join(w["text"] for w in line) for line in layout_order(words))
+            if reason == "stamped" and not self.is_worth_adding(p_idx, img_path, words, found, ink):
+                return ""
             if "turned" in found:
                 self.turned.append(p_idx + 1)
             if "dropped" in found:
@@ -411,6 +429,24 @@ class _PageOcr:
                     os.unlink(img_path)
             except OSError:
                 pass
+
+    def read_image(self, img_path: str, words: list[dict], found: set[str]) -> str:
+        rem_sec = max(1, min(45, int(self.ocr_deadline - time.monotonic()) + 1))
+        return _ocr_single_image(img_path, timeout=rem_sec, lang=self.ocr_lang, words_out=words, found=found)
+
+    def is_worth_adding(self, p_idx: int, img_path: str, words: list[dict], found: set[str], ink: int) -> bool:
+        """Decide whether the picture on a page with typed text is a scan, or at least has words to add."""
+        if "turned" in found:
+            turn_picture(img_path, turned_by(img_path, self.ocr_deadline - time.monotonic(), _build_tesseract_env()))
+            words = []
+            self.read_image(img_path, words, set())
+        if is_scanned_text(words, dark_pixels(img_path, words) / max(1, ink)):
+            self.out.scan_pages.append(p_idx + 1)
+            return True
+        if "turned" not in found and has_clear_words(words):
+            return True
+        self.few_words.append(p_idx + 1)
+        return False
 
     def keep_words(self, p_idx: int, words: list[dict], scale: float) -> None:
         if sum(w["conf"] for w in words) / len(words) < _LOW_CONFIDENCE_PAGE:
@@ -428,16 +464,20 @@ class _PageOcr:
 
 def _apply_ocr_results(out: Extraction, flagged: list[tuple[int, str]], results: list[str], ocr: _PageOcr) -> None:
     no_text: list[int] = []
-    not_drawn = {*ocr.over_budget, *ocr.degenerate, *ocr.undrawn, *ocr.turned}
+    not_drawn = {*ocr.over_budget, *ocr.degenerate, *ocr.undrawn, *ocr.turned, *ocr.few_words}
     for (p_idx, reason), ocr_txt in zip(flagged, results, strict=False):
         clean_ocr = storable_text(ocr_txt).strip()
         if clean_ocr:
+            if reason != "garbled_fonts" and ocr.pages[p_idx]["typed_on_picture"]:
+                out.added_to_pages.append(p_idx + 1)
+                clean_ocr = f"{out.pages_text[p_idx]}\n{clean_ocr}"
             out.pages_text[p_idx] = clean_ocr
             out.used_ocr = True
             out.ocr_pages.append(p_idx + 1)
             out.ocr_reasons.add(reason)
         elif p_idx + 1 not in not_drawn:
             no_text.append(p_idx + 1)
+    out.ocr_pages.sort()
     out.note_unread(ocr.degenerate, "invalid page dimensions.")
     out.note_unread(ocr.undrawn, "too complex or damaged to draw for OCR.")
     out.note_unread(ocr.over_budget, "OCR time budget exceeded.")
@@ -456,6 +496,8 @@ def _apply_ocr_results(out: Extraction, flagged: list[tuple[int, str]], results:
             f"Page(s) {format_page_list(ocr.marks)} have marks beside the text that may be words or numbers, and OCR could not "
             "read them. Compare those pages with the original."
         )
+    if ocr.few_words:
+        out.note(f"OCR found few or no clear words in the picture on page(s) {format_page_list(ocr.few_words)}, so it added none.")
     doubtful = sorted({*out.low_confidence, *out.unsure_words})
     if doubtful:
         words = [storable_text(w) for page in sorted(out.unsure_words) for w in out.unsure_words[page]][:_WORDS_NAMED_IN_WARNING]
@@ -474,6 +516,7 @@ def _ocr_scanned_pages(
     flagged = _pages_to_ocr(pages)
     if not flagged:
         return
+    out.stamped = {i + 1 for i, reason in flagged if reason == "stamped"}
     if not enable_ocr:
         out.note_unread([i + 1 for i, _ in flagged], "they look scanned and OCR was turned off.")
         return
@@ -528,3 +571,27 @@ def extract_pdf_document(
         enable_ocr=enable_ocr, ocr_slot_held=ocr_slot_held, language=language, with_words=with_words,
     )
     return out.result()
+
+
+def scans_with_unread_words(raw_bytes: bytes) -> list[int]:
+    """1-based pages that have a little typed text over a scan of a text that nobody can select or hear.
+
+    A few of the pages that could be such scans are read, for a short time. An empty answer therefore does not mean
+    that there are none: a photo, a map, a picture that OCR cannot read and a busy server all give one.
+    """
+    if not _tesseract_available():
+        return []
+    give_up_at = time.monotonic() + _JUDGE_SLOT_WAIT_SECONDS + _JUDGE_SECONDS
+    with _ocr_document_slot(wait=_JUDGE_SLOT_WAIT_SECONDS) as has_slot:
+        if not has_slot:
+            logger.warning("OCR was busy, so pages with a stamp or a caption were not judged")
+            return []
+        out = Extraction()
+        pages = _read_text_layer(out, raw_bytes, seconds=_JUDGE_SECONDS, wait_for_slot=False)
+        stamped = [(i, "stamped") for i, page in enumerate(pages) if page["typed_on_picture"]]
+        chosen = stamped[:: math.ceil(len(stamped) / _MOST_PAGES_TO_JUDGE) or 1]
+        with tempfile.TemporaryDirectory(prefix="dh_ocr_") as tmpdir:
+            ocr = _PageOcr(out, raw_bytes, pages, tmpdir, "", with_words=False, seconds=give_up_at - time.monotonic())
+            with ThreadPoolExecutor(max_workers=2) as ex:
+                list(ex.map(ocr.task, chosen))
+    return sorted(out.scan_pages)
