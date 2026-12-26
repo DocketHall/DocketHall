@@ -337,7 +337,7 @@ def test_a_paid_place_entered_by_staff_is_held_for_a_week(admin_client, mail):
     assert (to, subject) == ("kim@example.com", f"Program Registration {made['registration_number']} — Swim")
     assert body == (
         f"Hello,\n\nRegistration Number: {made['registration_number']}\nProgram: Swim\nSchedule: Mondays\nStatus: Held\n"
-        "Fee: $25.00 (unpaid)\n\nYour spot is held for 7 days. Pay the fee online or at City Hall to keep it.\n"
+        "Fee: $25.00 (not paid yet)\n\nYour spot is held for 7 days. Pay the fee online or at City Hall to keep it.\n"
         f"\n\nOpen it online: https://city.example/reserve/program-{pid}")
     assert office == (
         "office@example.com", f"[DocketHall] New Program Registration: {made['registration_number']} — Swim",
@@ -350,7 +350,7 @@ def test_a_free_place_is_held_one_day_for_the_emailed_link(admin_client, anon_cl
     made = ok(join(anon_client, pid, email="kim@example.com"), 201)
     assert (made["payment_status"], made["confirmation_emailed"], hold_days(made)) == ("waived", True, 1)
     body = mail()[0][2]
-    assert "Schedule: June 1, 2099\nStatus: Held\nFee: Free (waived)\n" in body
+    assert "Schedule: June 1, 2099\nStatus: Held\nFee: Free (nothing to pay)\n" in body
     assert "Your spot is held for 1 day. Open the link below and choose Confirm My Spot to keep it." in body
     token = body.split("&confirm_registration=")[1]
     assert f"/reserve/program-{pid}?program={pid}&" in body

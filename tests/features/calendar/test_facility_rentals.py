@@ -239,10 +239,18 @@ def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     ok(change(admin_client, made, payment_status="waived"))
     ((to, subject, body),) = mail()
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Reservation {made['number']} Approved")
-    assert f"Your reservation ({made['number']}) for Hall on {said(0)} (Full Day / 24hrs) has been marked 'approved'." in body
-    assert "Fee: $80.00 (unpaid)\nNote: Bring the key back" in body
+    assert f"Your reservation ({made['number']}) for Hall on {said(0)} (Full Day / 24hrs) is approved." in body
+    assert "Fee: $80.00 (not paid yet)\nNote: Bring the key back" in body
     assert f"How to pay $80.00:\n- In person or by mail: contact City Hall and give reservation number {made['number']}." in body
     assert "/reserve/facility-" in body
+
+
+@pytest.mark.parametrize(("status", "said_so"), [
+    ("pending", "is waiting for city staff to review it."), ("declined", "was declined."), ("cancelled", "is cancelled.")])
+def test_a_new_status_is_put_in_plain_words(admin_client, mail, status, said_so):
+    ok(change(admin_client, make_reservation(status="approved"), status=status))
+    ((_, _, body),) = mail()
+    assert f"(Full Day / 24hrs) {said_so}\nFee: " in body and "(not paid yet)" in body and "marked" not in body
 
 
 def approved_mail(admin, mail, **made):
@@ -487,7 +495,7 @@ def test_the_status_email_of_an_hourly_rental_gives_the_hours(admin_client, hall
                   requester_email="pat@example.com"), 201)
     ok(change(admin_client, made, status="approved"))
     body = [b for _, subject, b in mail() if "Approved" in subject][0]
-    assert f"for Hall on {in_words(day())} (10:00 AM–12:00 PM) has been marked 'approved'." in body
+    assert f"for Hall on {in_words(day())} (10:00 AM–12:00 PM) is approved." in body
 
 
 def test_staff_are_told_when_a_rental_falls_on_a_federal_holiday(admin_client, hall):

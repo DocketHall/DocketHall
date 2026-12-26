@@ -27,7 +27,7 @@ from ...money import format_cents, parse_fee_cents
 from ...payment_links import build_external_payment_url
 from ...registry import is_public_card_enabled
 from ...rows import Conn
-from ...site_settings.queries import load_site_settings
+from ...site_settings.contact import city_hall
 from .links import facility_path
 from ...civic_time import clock_in_words
 from ...dates import in_words
@@ -102,12 +102,20 @@ def _how_to_pay(conn: Conn, res: dict) -> str:
     if res["status"] != "approved" or res["payment_status"] != "unpaid" or not cents:
         return ""
     number, owed = res["reservation_number"], format_cents(cents)
-    settings = load_site_settings(conn)
-    where = ", ".join(" ".join(str(v).split()) for v in (settings.get("office_address"), settings.get("office_phone")) if v)
     return (
         f"\n\nHow to pay {owed}:\n{_pay_online_line(conn, number, owed)}"
-        f"- In person or by mail: contact City Hall{f' ({where})' if where else ''} and give reservation number {number}."
+        f"- In person or by mail: contact {city_hall(conn)} and give reservation number {number}."
     )
+
+
+_WHAT_HAPPENED = {
+    "unconfirmed": "is waiting for you to confirm your contact details",
+    "pending": "is waiting for city staff to review it",
+    "approved": "is approved",
+    "declined": "was declined",
+    "cancelled": "is cancelled",
+}
+PAYMENT_WORDS = {"unpaid": "not paid yet", "paid": "paid", "waived": "nothing to pay"}
 
 
 def tell_new_status(res: dict, request: Request | None, *, conn: Conn) -> None:
@@ -115,7 +123,7 @@ def tell_new_status(res: dict, request: Request | None, *, conn: Conn) -> None:
         [res["requester_email"]],
         f"[DocketHall] Reservation {res['reservation_number']} {res['status'].title()}",
         f"Your reservation ({res['reservation_number']}) for {res['facility_name']} on {reservation_when(res)} "
-        f"has been marked '{res['status']}'.\nFee: {res['fee_amount']} ({res['payment_status']})"
+        f"{_WHAT_HAPPENED[res['status']]}.\nFee: {res['fee_amount']} ({PAYMENT_WORDS[res['payment_status']]})"
         + (f"\nNote: {res['staff_notes']}" if res["staff_notes"] else "")
         + (
             "\n\nYou have paid for this reservation. Cancelling it does not return the money by itself, and this "
