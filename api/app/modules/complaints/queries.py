@@ -457,3 +457,19 @@ def open_cases_by_address(conn: Conn) -> dict[str, int]:
 
 
 CODE_CASES = CodeCases(at_address=cases_at_address, totals=case_totals, open_by_address=open_cases_by_address)
+
+
+def claim_by_email(conn: Conn, *, complaint_id: int | None = None, user_id: int | None = None) -> None:
+    """Give a resident the complaints filed signed out with their email address.
+
+    Only an address the resident has verified counts, and no two accounts share one. An anonymous complaint
+    keeps no address. Pass a complaint after it is filed, or a user after they verify their address.
+    """
+    conn.execute(
+        "UPDATE complaints c SET complainant_user_id = u.id, complainant_username = u.username FROM users u "
+        "WHERE c.complainant_user_id IS NULL AND TRIM(c.complainant_email) <> '' "
+        "AND LOWER(TRIM(u.email)) = LOWER(TRIM(c.complainant_email)) "
+        "AND u.role = 'applicant' AND u.is_active = TRUE AND u.email_verified = TRUE "
+        "AND (%s::bigint IS NULL OR c.id = %s) AND (%s::bigint IS NULL OR u.id = %s)",
+        (complaint_id, complaint_id, user_id, user_id),
+    )

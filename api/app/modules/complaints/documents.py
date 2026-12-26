@@ -100,7 +100,8 @@ def check_sender(complaint_id: int, user: dict | None, upload_token: str) -> Sen
             is_owner=bool(user and case["complainant_user_id"] is not None and user["id"] == case["complainant_user_id"]),
             is_filer=bool(token_hash and token and hmac.compare_digest(hash_upload_token(token), token_hash)),
         )
-        just_filed = case["complainant_user_id"] is None and case["is_recent"] and sender.is_filer
+        # Only a complaint filed signed out has a token, though it may since have been given to an account.
+        just_filed = case["is_recent"] and sender.is_filer
         if not (sender.is_staff or sender.is_owner or just_filed):
             raise HTTPException(status_code=403, detail="Not authorized to upload documents to this complaint")
         _check_room(conn, complaint_id, sender)

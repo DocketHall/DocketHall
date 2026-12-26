@@ -106,7 +106,7 @@ export default function CitationsContestsTab() {
     if (!reviewing) return;
     if (outcome === 'dismissed' && !(await confirmAction({
       title: `Dismiss citation ${reviewing.reference_number}?`,
-      message: `The $${centsToAmount(remainingCents(reviewing))} still owed will be waived. The resident is not emailed.`,
+      message: `The $${centsToAmount(remainingCents(reviewing))} still owed will be waived. The decision and your notes are emailed to the resident, if there is an address.`,
       confirmLabel: 'Dismiss and waive',
       danger: true,
     }))) return;

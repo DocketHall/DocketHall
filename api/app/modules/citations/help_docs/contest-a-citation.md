@@ -31,7 +31,7 @@ The citation must be unpaid and not already contested. Have its number and one m
 
 ## What happens next
 
-The citation is marked **Hearing Requested**. City staff can see your reason and how to reach you. Late fees are not added while it is contested. If you gave an email address, you are emailed that the contest arrived, and again when the city records its decision. With only a phone number, watch for the city to call, or ask City Hall.
+The citation is marked **Hearing Requested**. City staff can see your reason and how to reach you. Late fees are not added while it is contested. If you gave an email address, you are emailed that the contest arrived. The city emails you its decision if you gave an email address or one is on the citation. Otherwise, watch for the city to contact you, or ask City Hall.
 
 ## How to undo it
 

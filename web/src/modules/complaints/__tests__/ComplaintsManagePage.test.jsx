@@ -372,6 +372,13 @@ describe('staff work on complaints', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  describe('the day it was seen', () => {
+    it.each([['2026-05-02', '2026-05-02'], ['', 'Not given']])('is shown to staff ("%s")', async (saved, shown) => {
+      await openCase({ date_observed: saved });
+      expect(screen.getByText('Date Observed:').parentElement).toHaveTextContent(`Date Observed: ${shown}`);
+    });
+  });
+
   describe('who sees private details', () => {
     it('shows the complainant to staff with permission', async () => {
       await openCase();

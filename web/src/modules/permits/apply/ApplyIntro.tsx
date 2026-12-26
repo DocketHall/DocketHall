@@ -55,7 +55,7 @@ export function ApplySteps({ form, isAnnualLicense, documentsMissing }: {
 export default function ApplyIntro({ form, settings, forSomeoneElse }: {
   form: ApplicationForm; settings?: Partial<PortalSettings>; forSomeoneElse: boolean;
 }) {
-  const { correcting, draftId, draftNumber } = form;
+  const { correcting, correctingNote, draftId, draftNumber } = form;
   return (
     <>
       <div className="between gap-below">
@@ -64,6 +64,13 @@ export default function ApplyIntro({ form, settings, forSomeoneElse }: {
         </h1>
         <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
+
+      {correcting && (
+        <section className="card box-warn" aria-label="What the city asked for">
+          <strong>What the city asked for</strong>
+          <p className="keep-lines flush">{correctingNote || 'See the messages on this permit for details.'}</p>
+        </section>
+      )}
 
       {forSomeoneElse && (
         <div className="card box-info">

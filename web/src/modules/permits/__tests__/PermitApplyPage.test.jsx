@@ -487,6 +487,18 @@ describe('filling in an application', () => {
       expect(patched()[0]).not.toHaveProperty('prerequisite_permit_id');
     });
 
+    it('shows what the city asked for and counts the file already attached', async () => {
+      await resume({ status: 'needs_info', review_notes: 'Add a site plan', documents: [{ filename: 'old.pdf', doc_category: 'Other' }] });
+      expect(screen.getByRole('region', { name: 'What the city asked for' })).toHaveTextContent('Add a site plan');
+      expect(screen.getByText('1 file attached')).toBeInTheDocument();
+    });
+
+    it('says where to look when the city left no note', async () => {
+      await resume({ status: 'needs_info' });
+      expect(screen.getByRole('region', { name: 'What the city asked for' })).toHaveTextContent('See the messages on this permit');
+      expect(screen.getByText('0 files attached')).toBeInTheDocument();
+    });
+
     it('cannot be changed once the city has the application', async () => {
       await resume({ status: 'needs_info' });
       expect(screen.queryByLabelText(/^Prerequisite/)).toBeNull();

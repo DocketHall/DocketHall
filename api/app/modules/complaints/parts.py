@@ -21,11 +21,12 @@ import re
 
 from ...auth.roles import has_permission
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL
+from . import queries
 from .city_code import published_sections
 from .notifications import complaint_items, work_order_items
 from .schema import REQUEST_CATEGORIES, load_complaint_settings
 from ...dates import saved_date
-from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
+from ...module_parts import AccountItem, AccountPage, DeadlineRule, OpenCase, PerformanceReport
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
@@ -175,7 +176,7 @@ def action_items(bell: Bell) -> list[dict]:
 
 
 def account_complaints(page: AccountPage) -> list[dict]:
-    """Complaints the person filed while signed in."""
+    """Complaints filed while signed in, or signed out with the email address the person has since verified."""
     c_rows = page.conn.execute(
         "SELECT id, complaint_number, ordinance_section, subject_property_address, status, created_at, updated_at "
         "FROM complaints WHERE complainant_user_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",
@@ -200,3 +201,27 @@ def complaint_totals(complaints: list[dict]) -> dict[str, int]:
         "open_complaints": sum(1 for c in complaints if c["status"] not in ("closed", "resolved", "dismissed")),
         "total_complaints": len(complaints),
     }
+
+
+def email_verified(conn: Conn, user_id: int) -> None:
+    """Give them the complaints they filed before they had an account."""
+    queries.claim_by_email(conn, user_id=user_id)
+
+
+def account_orders(page: AccountPage) -> list[AccountItem]:
+    """311 requests sent with the person's verified email address."""
+    if not page.email:
+        return []
+    rows = page.conn.execute(
+        "SELECT work_order_number, category, location, status FROM public_works_orders "
+        "WHERE LOWER(TRIM(reporter_email)) = LOWER(%s) ORDER BY id DESC LIMIT %s",
+        (page.email, page.limit),
+    ).fetchall()
+    return [
+        AccountItem(
+            f"311 request {r['work_order_number']}",
+            " · ".join(part for part in (r["category"], r["location"]) if part),
+            r["status"],
+        )
+        for r in rows
+    ]

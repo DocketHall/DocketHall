@@ -44,7 +44,7 @@ export default function MyComplaintsPage({ onNavigate }: { onNavigate: (section:
         <div>
           <h1 className="flush">My Reports</h1>
           <p className="muted gap-above-sm flush-bottom">
-            Code complaints you filed with your name. Anonymous complaints can be followed in the public Complaint Log Book.
+            Code complaints you filed with your name, signed in or with your verified email address. Anonymous complaints can be followed in the public Complaint Log Book. 311 requests sent with your verified email are listed on My Account.
           </p>
         </div>
         <button type="button" className="btn primary" onClick={() => onNavigate('complaints-file')}>

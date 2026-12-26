@@ -98,17 +98,18 @@ function useRecordState() {
   const [draftNumber, setDraftNumber] = useState('');
   const [correcting, setCorrecting] = useState(false); // the city asked for changes to this application
   const [correctingName, setCorrectingName] = useState('');
+  const [correctingNote, setCorrectingNote] = useState(''); // what the city asked for
   const [submittedPermit, setSubmittedPermit] = useState<PermitDetail | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [checking, setChecking] = useState(false); // the answers are shown before they are sent
   const [setters] = useState(() => ({
     setSavedPrerequisite, setLinkCandidates, setQueuedDocs, setDraftDocs, setSubmitting, setDraftId,
-    setDraftNumber, setCorrecting, setCorrectingName, setSubmittedPermit, setErr, setChecking,
+    setDraftNumber, setCorrecting, setCorrectingName, setCorrectingNote, setSubmittedPermit, setErr, setChecking,
   }));
   return {
     values: {
       savedPrerequisite, linkCandidates, queuedDocs, draftDocs, submitting, draftId, draftNumber, correcting,
-      correctingName, submittedPermit, err, checking,
+      correctingName, correctingNote, submittedPermit, err, checking,
     },
     setters,
   };

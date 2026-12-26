@@ -34,7 +34,7 @@ from ..auth.config import require_not_demo_mode
 from ..civic_time import city_today
 from ..db import pool
 from ..field_errors import field_error
-from ..money import parse_fee_cents, read_cents
+from ..money import format_cents, parse_fee_cents, read_cents
 from .bill_access import (
     ALL_BILL_TYPES as ALL_BILL_TYPES,
     bill_types_allowed_for,
@@ -122,7 +122,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
     """Lock the bill and its utility accounts, and refuse a change this person or this bill does not allow."""
     lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
     existing = conn.execute(
-        "SELECT bill_type, payment_status, amount_due_cents, amount_paid_cents, account_number, dispute_status "
+        "SELECT bill_type, payment_status, amount_due_cents, amount_paid_cents, account_number, dispute_status, dispute_notes "
         "FROM municipal_bills WHERE id = %s FOR UPDATE",
         (bill_id,),
     ).fetchone()
@@ -285,15 +285,30 @@ _DECISIONS = {
 }
 
 
-def _email_decision(row: Row, *, conn: Conn) -> None:
-    """Tell whoever contested a bill what the city decided."""
+def _staff_notes(typed: str | None, before: str) -> str:
+    """What staff wrote about the decision. The field starts out holding the reason of whoever contested."""
+    notes = (typed or "").strip()
+    if notes == (before or "").strip():
+        return ""
+    # The contest screen saves "Resident: <reason>\nDecision: <notes>".
+    return notes.rpartition("\nDecision: ")[2].strip()
+
+
+def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> None:
+    """Tell whoever contested a bill what the city decided, any new amount and what staff wrote."""
     ref = row["reference_number"]
     what = "Citation" if row["bill_type"] == "citation" else "Bill"
+    said = [f"The city has decided your contest. {what} {ref} {_DECISIONS[row['dispute_status']]}."]
+    old, new = before["amount_due_cents"] or 0, row["amount_due_cents"] or 0
+    if row["dispute_status"] == "upheld" and new != old:
+        said.append(f"The amount was {'reduced' if new < old else 'changed'} from {format_cents(old)} to {format_cents(new)}.")
+    if notes:
+        said.append(f"Notes from the city:\n{notes}")
+    said.append("Look it up online to see what is owed, or contact City Hall with questions.")
     mail.send_direct_email(
         [row["dispute_contact_email"] or row["payer_email"] or ""],
         f"[DocketHall] Decision on your contest: {ref}",
-        f"Hello,\n\nThe city has decided your contest. {what} {ref} {_DECISIONS[row['dispute_status']]}.\n\n"
-        "Look it up online to see what is owed, or contact City Hall with questions.",
+        "\n\n".join(["Hello,", *said]),
         link_path=f"/pay?ref={quote(ref, safe='')}",
         conn=conn,
     )
@@ -331,7 +346,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
             _record_paid_change(conn, bill_id, new_paid - prev_paid, row, body, user["username"])
         follow_bill(conn, existing, row)
         if existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS:
-            _email_decision(row, conn=conn)
+            _email_decision(row, existing, _staff_notes(body.dispute_notes, existing["dispute_notes"]), conn=conn)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
     return row_to_bill(row, include_private=True)
 

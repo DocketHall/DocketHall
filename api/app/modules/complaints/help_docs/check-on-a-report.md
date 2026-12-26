@@ -12,7 +12,7 @@ See the status of a code complaint or service request and reply to staff.
 
 ## Who can do this
 
-- **My Reports**: you, for complaints you filed while signed in with your name.
+- **My Reports**: you, for complaints you filed while signed in with your name, or signed out with the email address you have since verified on your account.
 - The public log and work order lookup: anyone with the number.
 
 ## Before you start
@@ -21,7 +21,7 @@ Have your complaint or work order number.
 
 ## Steps
 
-For a complaint you filed while signed in:
+For a complaint on your account:
 
 1. Open [**My Reports**](/app/my-complaints).
 2. Find the complaint and read its status, report and messages.
@@ -44,7 +44,7 @@ Nothing to undo. A reply cannot be taken back once sent.
 
 ## If something goes wrong
 
-- Your complaint is not under **My Reports**: it was anonymous or filed while signed out. Look it up by its number. It joins the public log once staff start work on it or close it.
+- Your complaint is not under **My Reports**: it was anonymous, or filed signed out without the email address verified on your account. Look it up by its number. It joins the public log once staff start work on it or close it.
 - "Cannot post messages on a closed complaint": contact City Hall.
 - "Complaint not found": check the number.
 

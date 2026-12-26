@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..email_addresses import validate_email_field
 from ..field_errors import field_error
-from ..money import format_cents, parse_fee_cents
+from ..money import format_cents, parse_fee_cents, read_cents
 
 
 BillType = Literal["utility", "citation", "license", "misc"]
@@ -131,6 +131,34 @@ _PUBLIC_SAFE_META_KEYS = {
 }
 
 
+def _signed_cents(item) -> int | None:
+    """The cents a stored charge line states, or None when it is not one plain amount."""
+    text = str(item.get("amount") if isinstance(item, dict) else "").strip()
+    try:
+        cents = read_cents(text.removeprefix("-"))
+    except ValueError:
+        return None
+    return -cents if cents is not None and text.startswith("-") else cents
+
+
+def _charge_lines(r) -> list:
+    """The bill's charges, with a line for what changed its total afterwards, so that they add up to it.
+
+    A hearing or a correction changes the amount and leaves the lines as first billed. A utility
+    statement's total also carries a balance that is not a line, so its lines are left alone.
+    """
+    items = r["line_items"] if isinstance(r["line_items"], list) else []
+    amounts = [_signed_cents(item) for item in items]
+    if r["bill_type"] == "utility" or r["amount_due_cents"] is None or not items or any(a is None for a in amounts):
+        return items
+    change = r["amount_due_cents"] - sum(a for a in amounts if a is not None)
+    if not change:
+        return items
+    # harmless: a change of nothing has already returned, so "<" and "<=" agree
+    label = "Reduced at hearing" if change < 0 and r["dispute_status"] == "upheld" else "Adjustment"
+    return [*items, {"label": label, "amount": f"{'-' if change < 0 else ''}{format_cents(abs(change))}"}]
+
+
 def row_to_bill(r, include_private: bool = True) -> dict:
     raw_meta = r["statement_meta"] if isinstance(r["statement_meta"], dict) else {}
     stmt_meta = (
@@ -150,7 +178,7 @@ def row_to_bill(r, include_private: bool = True) -> dict:
         "payment_status": r["payment_status"],
         "paid_at": r["paid_at"].isoformat() if r["paid_at"] else None,
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
-        "line_items": r["line_items"] if isinstance(r["line_items"], list) else [],
+        "line_items": _charge_lines(r),
         "amount_paid": format_cents(r["amount_paid_cents"]),
         "late_fee_applied": bool(r["late_fee_applied"]),
         "dispute_status": r["dispute_status"] or "",
