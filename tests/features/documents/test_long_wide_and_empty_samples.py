@@ -105,7 +105,7 @@ def test_a_first_column_names_its_rows_in_every_part_on_every_page(columns, name
     from app.modules.codification.body_html import code_body_html
     from app.pdf.ua import render_pdf_ua
 
-    tall = " ".join(f"Step {n} of the work." for n in range(1, 301))
+    tall = " ".join(f"Step {n} of the work." for n in range(1, 41))  # a spreadsheet's cell is cut after 1,000 characters
     head = ("Zone", *(f"Use {n}" for n in range(2, columns + 1)))
     rows = [(name.format(n), tall if n == 40 else f"r{n}c2", *(f"r{n}c{c}" for c in range(3, columns + 1))) for n in range(1, 81)]
     split = columns > 10
