@@ -126,7 +126,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
       showToast(
         contractor
           ? (next?.status === 'pending' ? 'Registration updated and sent for staff review' : 'Contact details updated')
-          : 'Contractor registration submitted for staff review',
+          : 'Contractor registration submitted for staff review. Next, upload your Certificate of Insurance.',
         'ok',
       );
     } catch (err) {

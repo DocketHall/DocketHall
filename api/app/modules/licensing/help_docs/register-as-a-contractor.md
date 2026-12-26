@@ -25,7 +25,7 @@ Have your state license number, insurance policy details, bond details if any, a
 3. Choose your **Trade / License Type**.
 4. Enter contact, license, insurance and bond details, with their expiry dates. The bond is one amount, such as $25,000, or empty.
 5. Select **Submit Contractor Registration**.
-6. Then select **Upload COI** and choose your certificate.
+6. Then select **Upload COI**, which appears once the form is submitted, and choose your certificate. Bond papers cannot be uploaded here: contact City Hall to give them to the city.
 
 ## What happens next
 
