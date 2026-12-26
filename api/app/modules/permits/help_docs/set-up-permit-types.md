@@ -30,7 +30,7 @@ Have your fee schedule, the documents you require and your review order ready. U
 8. To ask for other documents, select **Edit** on an item. Under **Other documents**, select **Add Document**, enter its name and a note for applicants, and clear **Required** if not every project needs it. Then save the item. Applicants and staff see which documents have been added. If you rename a document, files added under the old name no longer count toward it.
 9. To take money at submission or hold a deposit, select **Edit** on an item and fill in **Charged on submission ($)** or **Refundable escrow ($)**.
 10. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets** and select **Save Valuation Brackets**. Then set **Pricing Mode** to **By Project Value** on each category charged that way. Text such as "Valuation-based" in an item's fee does not do this by itself.
-11. Open **Portal Instructions & Links** for the applicant instructions, fee schedule link and payment instructions. Select **Save Portal Settings**.
+11. Open **Portal Instructions & Links** for the applicant instructions, fee schedule link and payment instructions. Select **Save Portal Settings**. While Stripe card payment is on and there is an external payment page, emails leave the payment instructions out, because they are about that page.
 12. Open **Email Notifications** to choose who is told about new applications, changes, documents and activity.
 
 ## What happens next

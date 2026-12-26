@@ -26,6 +26,7 @@ from fastapi import HTTPException
 from . import http_client
 from .crypto import decrypt_secret
 from .db import pool
+from .integration_queries import save_provider
 from .integrations import mask_key
 from .registry import get_all_registered_modules
 from .rows import Conn
@@ -36,6 +37,25 @@ _MAX_STRIPE_ERR_BYTES = 65536
 
 # Kept by Stripe with a refund the app starts, so that its webhook is not taken for one made in Stripe.
 APP_REFUND_METADATA = ("started_in", "dockethall")
+
+
+# Kept as the saved status once Stripe says the key is not one of its own, until a key it accepts is saved.
+KEY_REJECTED = "Stripe rejected the secret key"
+
+
+class StripeKeyRejected(HTTPException):
+    """Stripe does not know the secret key."""
+
+
+def mark_key_rejected() -> None:
+    with pool.connection() as conn:
+        save_provider(conn, "stripe", {"last_status": KEY_REJECTED, "validated_at": None})
+
+
+def key_rejected(conn: Conn) -> bool:
+    """Whether Stripe has rejected the saved key, so residents must not be offered card payment."""
+    row = conn.execute("SELECT last_status FROM core_integrations WHERE provider = 'stripe'").fetchone()
+    return bool(row and row["last_status"] == KEY_REJECTED)
 
 
 def get_external_payment_url(conn: Conn) -> str:
@@ -135,7 +155,8 @@ def stripe_request(
         except (ValueError, AttributeError):
             err_msg = raw
         logger.warning("Stripe API HTTP %s: %s", e.code, str(err_msg)[:240])
-        raise HTTPException(status_code=400, detail="Payment provider rejected the request") from e
+        refusal = StripeKeyRejected if e.code == 401 else HTTPException
+        raise refusal(status_code=400, detail="Payment provider rejected the request") from e
     except Exception as exc:
         logger.warning("Stripe API request failed", exc_info=True)
         raise HTTPException(status_code=502, detail="Could not reach Stripe") from exc

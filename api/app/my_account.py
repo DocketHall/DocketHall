@@ -42,7 +42,7 @@ from .module_parts import AccountItem, AccountPage
 from .money import parse_fee_cents
 from .payments.my_bills import bills_for_email
 from .rows import Row, require_row, returned_row
-from .stripe_api import get_external_payment_url
+from .stripe_api import get_external_payment_url, key_rejected
 from .registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
 from .mail import get_app_base_url
 from .storage import remove_storage_objects
@@ -332,7 +332,10 @@ def get_my_account_summary(
         stripe_row = conn.execute(
             "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
         ).fetchone()
-        stripe_enabled = bool(stripe_row and stripe_row["enabled"] and decrypt_secret(stripe_row["api_key"] or "").strip())
+        stripe_enabled = bool(
+            stripe_row and stripe_row["enabled"] and decrypt_secret(stripe_row["api_key"] or "").strip()
+            and not key_rejected(conn)
+        )
         external_payment_url = get_external_payment_url(conn)
         failed: list[str] = []
         lists = _account_lists(AccountPage(conn, user, email, limit + 1, offset), failed)

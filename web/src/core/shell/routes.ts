@@ -20,10 +20,10 @@ import type { ModuleMenu } from '../routeMeta.js';
 export function getWorkspaceRoute() {
   const p = location.pathname || '';
   if (p.startsWith('/app/')) {
-    // `edit` names the row open in a form (useEditAddress). It does not change the page,
-    // and the pages' route patterns expect no query.
+    // `edit` names the row open in a form (useEditAddress), and `payment` and `session_id` are what a
+    // return from card checkout adds. None changes the page, and the pages' route patterns expect no query.
     const query = new URLSearchParams(location.search);
-    query.delete('edit');
+    for (const name of ['edit', 'payment', 'session_id']) query.delete(name);
     const search = query.toString() === new URLSearchParams(location.search).toString() ? location.search : `?${query}`;
     return p.slice('/app/'.length).replace(/^\/+/, '') + (search === '?' ? '' : search || '');
   }

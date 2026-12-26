@@ -45,12 +45,14 @@ class Charge(NamedTuple):
 
 
 class PayableItem(NamedTuple):
-    """An item that a captured payment could not be credited to, as staff should see it."""
+    """An item that was paid for, as a receipt and the staff who settle payments should see it."""
 
     reference: str
     status: str
     # Said instead of "<kind> is <status>" when the payment status does not explain it.
     problem: str = ""
+    # Where a receipt goes: an address the city may write to about this item, or "".
+    email: str = ""
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,8 @@ class PayableKind:
     # (conn, item ID, reference number and second detail given, user or None, request). Refuses a payer who has not
     # shown enough to see the amount, which the checkout page displays. None when the reference number is enough.
     check_payer: Callable[[Conn, int, str, str, dict | None, Request], None] | None = None
+    # The feature emails its own confirmation of a payment, so no receipt is sent beside it.
+    sends_own_receipt: bool = False
 
 
 @dataclass(frozen=True)

@@ -306,6 +306,7 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
     client_key = visitor_key(request)
     user = current_user(request)
     with pool.connection() as conn, conn.transaction():
+        card_payments = card_payments and not stripe_api.key_rejected(conn)
         period = get_period(conn, body.period_id)
         now = datetime.now(UTC)
         if not is_on_sale(period, now):

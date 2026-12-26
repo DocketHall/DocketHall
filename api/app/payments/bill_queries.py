@@ -42,6 +42,9 @@ _DISPUTES = {
 
 
 def insert_bill(conn: Conn, values: dict, returning: str = "id") -> Row:
+    # A statement that comes to nothing owes nothing: it is not unpaid, overdue or due a late fee.
+    if values.get("amount_due_cents") == 0:
+        values = {**values, "payment_status": "paid"}
     return insert_row(conn, "municipal_bills", values, returning)
 
 

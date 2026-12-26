@@ -25,6 +25,7 @@ from ...registry import is_module_enabled
 from ...rows import Conn
 from . import status_changes
 from .fees import compute_permit_ledger_cents
+from .notices import resolve_applicant_email
 from .schema import UNPAYABLE_PERMIT_STATUSES
 
 
@@ -180,11 +181,14 @@ def _permit_charge(conn: Conn, item_id: int, _reference_number: str, user: dict 
 
 
 def _describe_permit(conn: Conn, permit_id: int) -> PayableItem | None:
-    row = conn.execute("SELECT permit_number, payment_status, status FROM permits WHERE id = %s", (permit_id,)).fetchone()
+    row = conn.execute(
+        "SELECT permit_number, payment_status, status, applicant_email FROM permits WHERE id = %s", (permit_id,)
+    ).fetchone()
     if not row:
         return None
     problem = "permit application has not been submitted" if row["status"] == "draft" else ""
-    return PayableItem(row["permit_number"], row["payment_status"], problem)
+    email = resolve_applicant_email(conn, {"id": permit_id, "applicant_email": row["applicant_email"]})
+    return PayableItem(row["permit_number"], row["payment_status"], problem, email)
 
 
 PERMIT_PAYMENTS = PayableKind(

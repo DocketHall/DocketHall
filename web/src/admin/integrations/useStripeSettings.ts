@@ -21,6 +21,9 @@ import { api } from '../../core/api.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { StripeConfig } from './types.js';
 
+/** The saved status once Stripe says it does not know the key (api/app/stripe_api.py). */
+export const KEY_REJECTED = 'Stripe rejected the secret key';
+
 /** The saved Stripe settings and the form that changes them. */
 export function useStripeSettings(showToast: ShowToast) {
   const [cfg, setCfg] = useState<StripeConfig | null>(null);
@@ -62,7 +65,8 @@ export function useStripeSettings(showToast: ShowToast) {
         currency: currency.trim() || 'usd',
         external_payment_url: extUrl.trim(),
         enabled,
-        validate_key: Boolean(secretKey.trim()),
+        // Also with the key field blank, so that the saved key is checked again.
+        validate_key: true,
       };
       if (secretKey.trim()) payload.secret_key = secretKey.trim();
       if (webhookSecret.trim()) payload.webhook_secret = webhookSecret.trim();
@@ -74,6 +78,10 @@ export function useStripeSettings(showToast: ShowToast) {
       setSecretKey('');
       setWebhookSecret('');
       const okText = updated.last_status || 'Stripe settings saved';
+      if (okText === KEY_REJECTED) {
+        setError(new Error(`${KEY_REJECTED}. Enter a new secret key.`));
+        return;
+      }
       setMsg(okText);
       showToast(okText, 'ok');
     } catch (err) {

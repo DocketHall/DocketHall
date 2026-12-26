@@ -24,7 +24,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 from ..env import constant_time_equal
 from ..rows import Conn
 from ..audit import record_audit
+from ..civic_time import city_today
 from ..auth.sessions import current_user, require_admin, require_admin_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..crypto import decrypt_secret, encrypt_secret
@@ -46,7 +47,7 @@ from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_t
 
 from .. import stripe_api
 from ..stripe_api import get_external_payment_url, load_stripe_row
-from ..payable import PayableItem
+from ..payable import Charge, PayableItem
 from .. import mail, webhooks
 from .bills import bill_ledger_route
 from .models import CheckoutOut, PaymentConfigOut, StripeSettingsOut, VerifySessionOut, WebhookOut
@@ -55,6 +56,7 @@ from .reversals import is_for_this_city, record_reversals
 
 
 logger = logging.getLogger(__name__)
+CARD_UNAVAILABLE = "Card payment is not available right now. Please pay another way, or contact City Hall."
 router = APIRouter()
 
 class StripeConfigIn(BaseModel):
@@ -158,7 +160,16 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
 
     validated_at, new_status = cur.validated_at, cur.status
     validated_now = False
-    if body.secret_key is not None:
+    if body.secret_key is None and new_enabled and "validate_key" in body.model_fields_set and body.validate_key:
+        # "Save & Validate" with the key field left blank checks the key already saved.
+        try:
+            new_status = _account_status(new_sk)
+            validated_now = True
+        except stripe_api.StripeKeyRejected:
+            validated_at, new_status = None, stripe_api.KEY_REJECTED
+        except HTTPException:  # Stripe could not be asked, so what was known before still holds.
+            pass
+    elif body.secret_key is not None:
         if not new_sk:
             new_enabled = False
             validated_at = None
@@ -195,7 +206,9 @@ def get_public_payment_config():
     secrets = stripe_api.get_active_stripe_secrets()
     with pool.connection() as conn:
         ext_url = get_external_payment_url(conn)
-    if not secrets:
+    with pool.connection() as conn:
+        rejected = stripe_api.key_rejected(conn)
+    if not secrets or rejected:
         return {"enabled": False, "currency": "usd", "external_payment_url": ext_url}
     return {"enabled": True, "currency": secrets[2], "external_payment_url": ext_url}
 
@@ -260,6 +273,7 @@ def _settle_captured_payment(
     expected_currency: str,
     *,
     source: str,
+    payer_email: str = "",
 ) -> str:
     """Record money Stripe has captured, exactly once per session.
 
@@ -310,11 +324,42 @@ def _settle_captured_payment(
         reference, reason, bill_type = held
         logger.error("Stripe payment %s for %s #%s could not be credited: %s", session_id, item_type, item_id, reason)
         return "unapplied"
+    _email_receipt(item_type, cast(int, applied_id), amount_cents, currency or expected_currency, payer_email)
     detail = f"{item_type} #{applied_id} {source}"
     if applied_id != item_id:
         detail += f" (paid on rolled-over bill #{item_id})"
     record_audit("stripe", f"payment.{item_type}_paid", item_type, str(applied_id), detail)
     return "applied"
+
+
+def _email_receipt(item_type: str, item_id: int, cents: int, currency: str, payer_email: str) -> None:
+    """Send the payer a receipt, to the address on what was paid for, else the one given to Stripe.
+
+    Best effort: the payment is already recorded, and nothing here may undo it.
+    """
+    kind = payable_kind(item_type)
+    if not kind or kind.sends_own_receipt:
+        return
+    try:
+        with pool.connection() as conn, conn.transaction():
+            item = kind.describe(conn, item_id)
+            if not item:  # harmless: what was just paid for is there, and the error without it is only logged
+                return
+            what = f"{item_type.replace('_', ' ')} {item.reference}"
+            mail.send_direct_email(
+                [item.email.strip() or payer_email.strip()],
+                f"[DocketHall] Payment receipt: {what}",
+                f"We received your card payment of ${cents / 100:,.2f} {currency.upper()} for {what} "
+                f"on {city_today(conn).isoformat()}.\n\nKeep this email as your receipt.",
+                conn=conn,
+            )
+    except Exception:
+        logger.warning("Could not queue the receipt for %s #%s", item_type, item_id, exc_info=True)
+
+
+def _payer_email(session: dict) -> str:
+    details = session.get("customer_details")
+    return str(details.get("email") or "") if isinstance(details, dict) else ""
 
 
 def _is_held_for_staff(session_id: str) -> bool:
@@ -352,7 +397,16 @@ def create_checkout_session(
             kind.check_payer(conn, body.item_id, body.reference_number, body.verify, user, request)
         charge = kind.charge(conn, body.item_id, body.reference_number, user, base)
 
-    session = stripe_api.stripe_request(
+    try:
+        session = _new_checkout_session(secret_key, currency, body, charge, t_slug)
+    except stripe_api.StripeKeyRejected as exc:
+        stripe_api.mark_key_rejected()
+        raise HTTPException(status_code=400, detail=CARD_UNAVAILABLE) from exc
+    return {"checkout_url": session.get("url"), "session_id": session.get("id")}
+
+
+def _new_checkout_session(secret_key: str, currency: str, body: CheckoutIn, charge: Charge, t_slug: str) -> dict:
+    return stripe_api.stripe_request(
         "POST",
         "/v1/checkout/sessions",
         secret_key,
@@ -370,7 +424,6 @@ def create_checkout_session(
             **(charge.extra_form or {}),
         },
     )
-    return {"checkout_url": session.get("url"), "session_id": session.get("id")}
 
 
 @router.post("/verify-session", response_model=VerifySessionOut, response_model_exclude_unset=True)
@@ -397,7 +450,8 @@ def verify_checkout_session(body: VerifySessionIn):
         if raw_total is None or int(raw_total) <= 0:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         outcome = _settle_captured_payment(
-            item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}"
+            item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}",
+            payer_email=_payer_email(session),
         )
         # "duplicate" says only that the webhook got here first, not what it could do with the money.
         credited = outcome == "applied" or (outcome == "duplicate" and not _is_held_for_staff(sid))
@@ -477,6 +531,7 @@ def _settle_checkout_event(obj: dict, meta: dict, expected_currency: str) -> Non
         obj.get("currency"),
         expected_currency,
         source="via webhook",
+        payer_email=_payer_email(obj),
     )
 
 

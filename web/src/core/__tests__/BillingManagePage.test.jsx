@@ -108,6 +108,18 @@ describe('BillingManagePage', () => {
     expect(calls('/api/payments/bills/1/refund')[0]).not.toHaveProperty('cancel_debt');
   });
 
+  it.each([
+    ['check', '', false],
+    ['card', '', true],
+    ['check', 'stripe', true],
+  ])('says a %s refund of a bill paid by %j sends no money to a card: %s', async (method, paidBy, warned) => {
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00', payment_method: paidBy }] });
+    renderBilling();
+    await more(/Refund/);
+    fireEvent.change(screen.getByLabelText('Method'), { target: { value: method } });
+    expect(Boolean(screen.queryByText(/No money goes back to the card/))).toBe(warned);
+  });
+
   it('previews late fees for one bill type before applying them', async () => {
     const path = '/api/payments/bills/apply-late-fees';
     serve({ [`POST ${path}`]: (o) => (JSON.parse(o.body).dry_run ? { applied: 3, fee_total_cents: 3000, emails: 0 } : { applied: 3, emailed: 0 }) });

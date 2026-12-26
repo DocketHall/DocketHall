@@ -59,6 +59,11 @@ export default function RecordPaymentDialog({ payment }: { payment: PaymentState
             <label htmlFor="pay-modal-ref">Check # or Receipt Reference (optional)</label>
             <input id="pay-modal-ref" value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="e.g. CHK-1042" />
           </div>
+          {paymentMode === 'refund' && (payMethod === 'card' || paymentBill?.payment_method === 'stripe') && (
+            <p className="error-msg" role="note">
+              This only records the refund. No money goes back to the card. To refund a card payment, do it in Stripe (or your card terminal) and choose Card here. If you gave the money back another way, choose how.
+            </p>
+          )}
           {paymentMode === 'refund' && <RefundFields payment={payment} />}
           <div className="actions actions-end gap-above-sm">
             <BusyButton type="button" className="btn" busy={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</BusyButton>

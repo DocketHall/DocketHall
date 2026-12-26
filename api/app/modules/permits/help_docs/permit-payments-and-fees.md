@@ -44,7 +44,7 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 
 ## How to undo it
 
-Unpaid fees, waivers and escrow lines can be taken out with **Remove**. Removing a waiver puts the fees back to unpaid unless payments cover them. A payment cannot be removed: record a **Payment Refund / Correction**. Online card payments cannot be changed here. Recording a refund does not send money back to a card or bank; do that with your payment processor or by check.
+Unpaid fees, waivers and escrow lines can be taken out with **Remove**. Removing a waiver puts the fees back to unpaid unless payments cover them. A payment cannot be removed: record a **Payment Refund / Correction**. Online card payments cannot be changed here. Recording a refund does not send money back to a card or bank; do that with your payment processor or by check. The form says so when you choose a refund.
 
 ## If something goes wrong
 

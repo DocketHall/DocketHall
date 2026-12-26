@@ -196,6 +196,7 @@ def test_record_notes_reach_the_editor_and_survive_other_edits(admin_client, ano
 def test_requester_is_emailed_once_when_the_packet_is_ready(admin_client, anon_client, sent_emails):
     number = _foia(anon_client)
     rid = admin_client.get("/api/records/requests", params={"q": number}).json()[0]["id"]
+    sent_emails.clear()  # the note that the request arrived is not what is counted here
     for _ in range(2):
         res = admin_client.post(
             f"/api/records/requests/{rid}/fulfillment-file", files={"file": ("packet.txt", b"records", "text/plain")}

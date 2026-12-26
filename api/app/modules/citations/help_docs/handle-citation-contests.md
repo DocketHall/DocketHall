@@ -33,7 +33,7 @@ To be told about new contests, set up **Citation Contested / Hearing Requested**
 
 - Upheld: the citation is still owed, at the adjusted amount if you changed it.
 - Dismissed: the citation is waived.
-- The resident is **not** emailed the decision. Contact them yourself.
+- The resident is emailed the decision at the address they gave. If they gave only a phone number, call them.
 - The resident's reason is kept above your notes.
 - While contested, a citation gets no late fee.
 

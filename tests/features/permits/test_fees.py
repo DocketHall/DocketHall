@@ -176,6 +176,7 @@ class FeesTests(unittest.TestCase):
             patch.object(fr, "pool", fake_pool),
             patch.object(fr, "_collect_upcoming_renewals", return_value=[sample_item]),
             patch.object(fr, "send_direct_email", email_mock),
+            patch.object(fr, "card_payments_on", return_value=False),
         ):
             res = fr.run_recurring_renewals(days_ahead=30, send_emails=True)
             self.assertEqual(res["created_bills"], 0)

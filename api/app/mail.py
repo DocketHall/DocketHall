@@ -164,7 +164,7 @@ def _with_link(body: str, link_path: str, request: Request | None) -> str:
     if not base:
         return body
     path = link_path if link_path.startswith("/") else f"/{link_path}"
-    return f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
+    return f"{body}\n\nOpen it online (login required if not signed in): {base}{path}"
 
 
 def _queue_email(conn: Conn, recipients, subject: str, body: str, *, label: str, expires_in: timedelta | None = None) -> int:

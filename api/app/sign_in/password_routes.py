@@ -96,7 +96,7 @@ def _reset_email(conn: Conn, base_url: str, account: Row) -> tuple[list[str], st
         "[DocketHall] Password Reset Request",
         (
             f"Hello {uname},\n\n"
-            "A password reset was requested for your DocketHall account.\n"
+            "A password reset was requested for your account.\n"
             f"Open this link within 30 minutes to set a new password:\n{reset_url}\n\n"
             "If you did not request this, you can safely ignore this email."
         ),
