@@ -103,4 +103,17 @@ MIGRATIONS = (
         ALTER TABLE permits ADD COLUMN revoked_from_status TEXT NOT NULL DEFAULT '';
         """,
     ),
+    Migration(
+        "0009",
+        "inspection_requests_and_occupancy",
+        # awaiting_confirmation: an applicant asked for the visit and staff have not confirmed it.
+        # gives_occupancy: the certificate for this item is one of occupancy; the others are of completion.
+        """
+        ALTER TABLE permit_inspections ADD COLUMN awaiting_confirmation BOOLEAN NOT NULL DEFAULT FALSE;
+        UPDATE permit_inspections SET awaiting_confirmation = TRUE WHERE result = 'scheduled' AND inspector = '';
+        ALTER TABLE permit_uses ADD COLUMN gives_occupancy BOOLEAN NOT NULL DEFAULT FALSE;
+        UPDATE permit_uses SET gives_occupancy = TRUE
+            WHERE name ~* '(new (home|house|dwelling|building)|certificate of occupancy)';
+        """,
+    ),
 )

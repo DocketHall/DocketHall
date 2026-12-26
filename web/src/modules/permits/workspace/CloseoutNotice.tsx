@@ -33,7 +33,7 @@ export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy
     >
       <div>
         <strong>All Inspections Passed — Ready for Closeout:</strong>{' '}
-        Download the Certificate of Occupancy PDF or close this permit.
+        Download the {permit.certificate_name || 'Certificate of Occupancy'} PDF or close this permit.
         {escrowBalance > 0 && (
           <span> (Note: {formatMoney(escrowBalance)} remaining in escrow.)</span>
         )}

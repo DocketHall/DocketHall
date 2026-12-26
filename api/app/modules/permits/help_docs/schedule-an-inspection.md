@@ -32,7 +32,7 @@ The list on the same tab shows each visit, its date, inspector and result. Selec
 
 ## What happens next
 
-The request is added to your permit and shows **Requested — awaiting staff** until staff name an inspector. You are then emailed. The date and time window are a request. City staff may change them.
+The request is added to your permit and shows **Requested — awaiting staff** until staff confirm it. You are then emailed. The date and time window are a request. City staff may change them.
 
 ## How to undo it
 

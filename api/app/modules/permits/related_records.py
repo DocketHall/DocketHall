@@ -176,10 +176,16 @@ def workflow_steps_by_permit(conn: Conn, ids: list[int], include_internal: bool)
     return wf_by_permit
 
 
+def occupancy_uses(conn: Conn, use_ids: list[int]) -> set[int]:
+    """The permit items whose certificate is one of occupancy."""
+    rows = conn.execute("SELECT id FROM permit_uses WHERE id = ANY(%s) AND gives_occupancy", (use_ids,)).fetchall()
+    return {r["id"] for r in rows}
+
+
 def inspections_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
     """Inspections, by permit."""
     insp_rows = conn.execute(
-        "SELECT id, permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, signature_data, signed_by, completed_at, created_at "
+        "SELECT id, permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, signature_data, signed_by, completed_at, created_at, awaiting_confirmation "
         "FROM permit_inspections WHERE permit_id = ANY(%s) ORDER BY id ASC",  # harmless: rows are grouped by permit and only the asked permits are read out, so more rows change nothing
         (ids,),
     ).fetchall()
@@ -193,6 +199,7 @@ def inspections_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
             "requested_window": ins["requested_window"] or "",
             "inspector": ins["inspector"],
             "result": ins["result"],
+            "awaiting_confirmation": ins["awaiting_confirmation"],
             "notes": ins["notes"],
             "checklist": ins["checklist"] if isinstance(ins["checklist"], list) else [],
             "signature_data": ins["signature_data"] or "",

@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { formatDateOnly } from '../../../core/api.js';
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -53,7 +54,7 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
           <tbody>
             {profile.surveys!.map((s) => ( // not empty, so there
               <tr key={s.id}>
-                <td>{s.survey_date || 'Not given'}</td>
+                <td>{formatDateOnly(s.survey_date, 'Not given')}</td>
                 <td><span className="badge neutral">{formatStatusLabel(s.survey_type || 'other')}</span></td>
                 <td>{s.surveyor_name || '—'}</td>
                 <td>{s.permit_number || 'Historical Upload'}</td>

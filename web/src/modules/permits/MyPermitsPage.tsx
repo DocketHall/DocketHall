@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, formatMoney } from '../../core/api.js';
+import { api, formatMoney, formatDateOnly } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
@@ -51,9 +51,9 @@ export function permitExpiryInfo(expiresAt: string | null | undefined) {
   const exp = new Date(`${expiresAt}T00:00:00`);
   if (Number.isNaN(exp.getTime())) return null;
   const diffDays = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-  if (diffDays < 0) return { label: `Expired (${expiresAt})`, cls: 'badge disabled' };
-  if (diffDays <= 30) return { label: `Expires in ${diffDays}d (${expiresAt})`, cls: 'badge draft' };
-  return { label: `Expires ${expiresAt}`, cls: 'muted' };
+  if (diffDays < 0) return { label: `Expired (${formatDateOnly(expiresAt)})`, cls: 'badge disabled' };
+  if (diffDays <= 30) return { label: `Expires in ${diffDays}d (${formatDateOnly(expiresAt)})`, cls: 'badge draft' };
+  return { label: `Expires ${formatDateOnly(expiresAt)}`, cls: 'muted' };
 }
 
 interface PaymentInfo { instructions: string; url: string }
