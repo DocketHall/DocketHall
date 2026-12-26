@@ -121,3 +121,22 @@ def test_the_email_to_a_reporter_repeats_nothing_they_typed(admin_client, anon_c
     assert "evil.example" not in subject + body
     assert order["work_order_number"] in subject and order["work_order_number"] in body
     assert status.replace("_", " ") in body and "Crew is booked" in body
+
+
+@pytest.mark.parametrize("pin,line", [
+    ({"latitude": 45.5, "longitude": -92.25}, "Map pin: https://www.openstreetmap.org/?mlat=45.5&mlon=-92.25&zoom=18"),
+    ({}, None),
+    ({"latitude": 45.5}, None),
+    ({"longitude": -92.25}, None),
+])
+def test_staff_are_emailed_where_the_pin_is(anon_client, monkeypatch, pin, line):
+    told = []
+    monkeypatch.setattr(
+        "app.modules.complaints.work_orders.send_notification_email", lambda key, subject, body, **_: told.append(body)
+    )
+    ok(anon_client.post(f"{URL}/public", json={"description": "Broken bench", **pin}), 201)
+    [body] = told
+    if line:
+        assert f"\n{line}\n" in body
+    else:
+        assert "Map pin" not in body

@@ -111,3 +111,35 @@ describe('OralIntakeTab', () => {
     expect(latest).toMatchObject({ intake_channel: 'written', conduct_description: 'Tall grass' });
   });
 });
+
+describe('WorkOrdersTab: where and who', () => {
+  const orders = [
+    { ...ORDER, location: '', latitude: 45.1, longitude: -92.9, description: 'Broken bench', created_at: '2026-05-01T12:00:00Z', reporter_name: 'Pat Doe', reporter_email: 'pat@example.com' },
+    { id: 6, work_order_number: 'WO-6', category: 'Streets', location: 'Oak Ave', description: 'Pothole', status: 'completed', latitude: null, longitude: null, reporter_name: '', reporter_email: '' },
+  ];
+  const show = () => render(<WorkOrdersTab list={loaded} woList={orders} setWoList={vi.fn()} setEditingWo={vi.fn()} showToast={vi.fn()} />);
+
+  it('shows the pin, the reporter and the day it came in', () => {
+    show();
+    expect(screen.getByText('Map pin only')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Map for WO-5 (opens in new tab)' })).toHaveAttribute('href', 'https://www.openstreetmap.org/?mlat=45.1&mlon=-92.9#map=18/45.1/-92.9');
+    expect(screen.getByRole('link', { name: 'pat@example.com' })).toHaveAttribute('href', 'mailto:pat@example.com');
+    expect(screen.getByText(/Reported by Pat Doe/)).toBeInTheDocument();
+    expect(screen.getByText(/Received May 1, 2026/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open Map for WO-6/ })).not.toBeInTheDocument();
+  });
+
+  it('narrows the list by words and by status', () => {
+    show();
+    const box = screen.getByRole('searchbox', { name: 'Search work orders' });
+    fireEvent.change(box, { target: { value: 'bench pat' } });
+    expect(screen.getByRole('heading', { name: /1 of 2/ })).toBeInTheDocument();
+    expect(screen.queryByText('WO-6')).not.toBeInTheDocument();
+    fireEvent.change(box, { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter work orders by status' }), { target: { value: 'completed' } });
+    expect(screen.getByText('WO-6')).toBeInTheDocument();
+    expect(screen.queryByText('WO-5')).not.toBeInTheDocument();
+    fireEvent.change(box, { target: { value: 'nothing like it' } });
+    expect(screen.getByText('No work orders match your search.')).toBeInTheDocument();
+  });
+});
