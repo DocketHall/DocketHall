@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import LiveStatus from '../../../core/LiveStatus.jsx';
+import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -135,12 +135,16 @@ export default function ReservationForm({ calendar, request, single, busy }: {
       <WhenFields calendar={calendar} request={request} single={single} />
       <ContactFields request={request} />
       <FormError error={msg.isError ? msg.error : null} />
+      {msg.number && !msg.isError && (
+        <SentConfirmation key={msg.number} heading={<>Your reservation number is <span className="reference">{msg.number}</span></>}>
+          <p>{msg.text}</p>
+        </SentConfirmation>
+      )}
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={busy} unavailable={dateBooked}>
           {busy ? 'Submitting…' : 'Submit Reservation Request'}
         </BusyButton>
       </div>
-      <LiveStatus className="form-success">{msg.isError ? '' : msg.text}</LiveStatus>
     </form>
   );
 }

@@ -98,8 +98,11 @@ describe('reservations and programs', () => {
     render(<CalendarPublicTab />);
     const email = await screen.findByLabelText('Email');
     fireEvent.change(email, { target: { value: 'resident@example.com' } });
+    // As after pressing Enter in the box: the focus is still there when the answer arrives.
+    email.focus();
     fireEvent.submit(email.closest('form'));
     expect(await screen.findByText(/We sent an email to resident@example.com/)).toHaveTextContent('The date is not held for you until then.');
+    expect(screen.getByRole('heading', { name: 'Your reservation number is RES-1' })).toHaveFocus();
   });
 
   it('shows which days of one facility are open, and takes the date from the day pressed', async () => {

@@ -47,7 +47,7 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
     if (me?.email) setReqEmail((prev) => prev || me.email!.trim()); // checked just before
   }, [me?.email]);
   const [reqNotes, setReqNotes] = useState('');
-  const [msg, setMsg] = useState<{ text: string; isError: boolean; error?: unknown }>({ text: '', isError: false });
+  const [msg, setMsg] = useState<{ text: string; isError: boolean; error?: unknown; number?: string }>({ text: '', isError: false });
 
   const selectedFac = (data.facilities || []).find((f) => String(f.id) === String(facId)) || null;
   const hasHourly = Boolean((selectedFac?.hourly_fee || '').trim());
@@ -98,6 +98,7 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
           paymentsEnabled && hasPayableFee(res.fee_amount) ? ' Once it is approved, look it up below by its number to pay online.' : ''
         }`,
         isError: false,
+        number: res.reservation_number,
       });
       setResLookupNum(res.reservation_number || '');
       setEvTitle('');
