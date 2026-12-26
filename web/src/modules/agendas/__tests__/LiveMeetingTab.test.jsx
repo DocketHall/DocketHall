@@ -169,6 +169,38 @@ describe('live clerk console', () => {
     expect(screen.getByRole('heading', { name: /Item 2/ })).toBeInTheDocument();
   });
 
+  it('adjourns only a meeting that has been called to order', async () => {
+    render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
+    const adjourn = await screen.findByRole('button', { name: 'Adjourn' });
+    expect(adjourn).toHaveAttribute('aria-disabled', 'true');
+    expect(adjourn).toHaveAccessibleDescription('Call the meeting to order before adjourning.');
+    fireEvent.click(adjourn);
+    expect(sent('PATCH')).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Call to Order' }));
+    await waitFor(() => expect(adjourn).not.toHaveAttribute('aria-disabled'));
+    fireEvent.click(adjourn);
+    await waitFor(() => expect(agenda.minutes_notes).toMatch(/called to order[\s\S]*adjourned/));
+  });
+
+  it('says that the voting board needs a finalized agenda, and opens it once it is', async () => {
+    const view = render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
+    const open = await screen.findByRole('button', { name: 'Open Voting Board' });
+    expect(open).toHaveAttribute('aria-disabled', 'true');
+    expect(open).toHaveAccessibleDescription(/once the agenda is finalized/);
+    fireEvent.click(open);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    view.unmount();
+
+    agenda.status = 'Finalized Agendas';
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } })));
+    render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
+    const enabled = await screen.findByRole('button', { name: 'Open Voting Board' });
+    expect(enabled).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(enabled);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it('reports a failed broadcast instead of showing it as on', async () => {
     routes['PATCH /api/agendas/10/live-board'] = () => { throw new Error('Offline'); };
     render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);

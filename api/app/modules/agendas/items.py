@@ -62,7 +62,7 @@ def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user))
     with pool.connection() as conn:
         require_agenda_not_finalized(conn, agenda_id)
         require_minutes_editable(conn, agenda_id, user)
-        next_pos = next_item_position(conn, agenda_id, body.section.strip())
+        next_pos = next_item_position(conn, agenda_id, body.section.strip(), title)
         queries.insert_item(conn, {
             "agenda_id": agenda_id,
             "position": next_pos,
@@ -232,11 +232,8 @@ def move_item(
             with pool.connection() as conn, conn.transaction():
                 require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
                 require_minutes_editable(conn, body.target_agenda_id, user)
-                next_pos = returned_row(conn.execute(
-                    "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-                    (body.target_agenda_id,),
-                ))[0]
                 src, new_docs = prepared[0]
+                next_pos = next_item_position(conn, body.target_agenda_id, "", src["title"])
                 insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
                 touch_agenda(conn, body.target_agenda_id)
                 log_agenda_event(conn, agenda_id, f'copied item "{item["title"]}" to {target["title"]}', user["username"])
@@ -267,10 +264,7 @@ def move_item(
         require_minutes_editable(conn, body.target_agenda_id, user)
         require_agenda_not_finalized(conn, agenda_id)
         require_minutes_editable(conn, agenda_id, user)
-        next_pos = returned_row(conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-            (body.target_agenda_id,),
-        ))[0]
+        next_pos = next_item_position(conn, body.target_agenda_id, "", item["title"])
         cleared = clear_item_minutes(conn, item_id)
         conn.execute(
             "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
@@ -341,12 +335,9 @@ def _copy_section(agenda_id: int, target_agenda_id: int, section_name: str, user
         with pool.connection() as conn, conn.transaction():
             require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
             require_minutes_editable(conn, target_agenda_id, user)
-            next_pos = returned_row(conn.execute(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-                (target_agenda_id,),
-            ))[0]
-            for offset, (src, new_docs) in enumerate(prepared):
-                insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos + offset)
+            for src, new_docs in prepared:
+                next_pos = next_item_position(conn, target_agenda_id, "", src["title"])
+                insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos)
             touch_agenda(conn, target_agenda_id)
             log_agenda_event(
                 conn,
@@ -387,19 +378,15 @@ def _lock_both_agendas(conn: Conn, agenda_id: int, target_agenda_id: int, user: 
 
 def _relocate_items(conn: Conn, rows: list[Row], target_agenda_id: int) -> list[str]:
     """Put the items at the end of the target agenda. Returns the outcomes that had to be cleared."""
-    next_pos = returned_row(conn.execute(
-        "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-        (target_agenda_id,),
-    ))[0]
     cleared = []
-    for offset, r in enumerate(rows):
+    for r in rows:
         iid, ititle = r["id"], r["title"]
         outcome = clear_item_minutes(conn, iid)
         if outcome:
             cleared.append(f'"{ititle}": {outcome}')
         conn.execute(
             "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
-            (target_agenda_id, next_pos + offset, iid),
+            (target_agenda_id, next_item_position(conn, target_agenda_id, "", ititle), iid),
         )
     return cleared
 

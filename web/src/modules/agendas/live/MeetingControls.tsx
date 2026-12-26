@@ -28,6 +28,8 @@ interface MeetingControlsProps {
   setIdx: Dispatch<SetStateAction<number>>;
   working: boolean;
   broadcasting: boolean;
+  calledToOrder: boolean;
+  finalized: boolean;
   boardErr: ReturnType<typeof useBroadcast>['boardErr'];
   stampMeetingEvent: (label: string) => void;
   toggleBroadcast: () => void;
@@ -38,7 +40,7 @@ interface MeetingControlsProps {
 
 /** The clerk's controls: the item stepper, meeting times, the public board and the minutes draft. */
 export default function MeetingControls({
-  items, idx, setIdx, working, broadcasting, boardErr, stampMeetingEvent, toggleBroadcast,
+  items, idx, setIdx, working, broadcasting, calledToOrder, finalized, boardErr, stampMeetingEvent, toggleBroadcast,
   setBoardOpen, compileDraft, syncLiveBoard,
 }: MeetingControlsProps) {
   return (
@@ -67,7 +69,7 @@ export default function MeetingControls({
           <BusyButton type="button" className="btn sm" busy={working} onClick={() => stampMeetingEvent('Meeting called to order')}>
             Call to Order
           </BusyButton>
-          <BusyButton type="button" className="btn sm" busy={working} onClick={() => stampMeetingEvent('Meeting adjourned')}>
+          <BusyButton type="button" className="btn sm" busy={working} unavailable={!calledToOrder} aria-describedby={calledToOrder ? undefined : 'live-adjourn-note'} onClick={() => stampMeetingEvent('Meeting adjourned')}>
             Adjourn
           </BusyButton>
           <BusyButton
@@ -79,9 +81,15 @@ export default function MeetingControls({
           >
             {broadcasting ? '● Live Board On' : 'Broadcast Board'}
           </BusyButton>
-          <button type="button" className="btn sm" onClick={() => setBoardOpen(true)}>
+          <BusyButton
+            type="button"
+            className="btn sm"
+            unavailable={!finalized}
+            aria-describedby={finalized ? undefined : 'live-board-note'}
+            onClick={() => setBoardOpen(true)}
+          >
             Open Voting Board
-          </button>
+          </BusyButton>
           <BusyButton
             type="button"
             className="btn sm primary"
@@ -92,6 +100,14 @@ export default function MeetingControls({
           </BusyButton>
         </div>
       </div>
+      {!calledToOrder && (
+        <p id="live-adjourn-note" className="muted small-text">Call the meeting to order before adjourning.</p>
+      )}
+      {!finalized && (
+        <p id="live-board-note" className="muted small-text">
+          The Voting Board opens once the agenda is finalized: choose a final category, such as Finalized Agendas, at the top of this page. Residents see nothing until then.
+        </p>
+      )}
       {boardErr && (
         <LoadError message={`Live Voting Board: ${boardErr.message}`} onRetry={() => syncLiveBoard(boardErr.patch)} />
       )}

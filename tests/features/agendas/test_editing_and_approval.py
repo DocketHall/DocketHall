@@ -166,21 +166,47 @@ def test_details_can_be_saved_after_the_body_is_removed_from_preferences(admin_c
     assert admin_client.patch(f"/api/agendas/{agenda_id}", json={"body": "Unknown Board"}).status_code == 400
 
 
-def test_generating_a_draft_keeps_typed_notes_and_replaces_only_the_old_draft(admin_client):
+def test_generating_a_draft_keeps_typed_notes_and_copies_no_items_into_them(admin_client):
     agenda = make_agenda(admin_client, "Paving contract")
     agenda_id, item_id = agenda["id"], agenda["items"][0]["id"]
     patch_agenda(admin_client, agenda_id, minutes_notes="Meeting called to order at 6:30 PM.")
-    draft = admin_client.post(f"/api/agendas/{agenda_id}/generate-minutes-draft").json()["minutes_notes"]
-    assert draft.startswith("Meeting called to order at 6:30 PM.")
-    assert "1. Paving contract" in draft
-
-    patch_agenda(admin_client, agenda_id, minutes_notes=f"{draft}\nMeeting adjourned at 8:15 PM.")
     record_outcome(admin_client, agenda_id, item_id)
-    notes = admin_client.post(f"/api/agendas/{agenda_id}/generate-minutes-draft").json()["minutes_notes"]
-    assert "called to order at 6:30 PM" in notes and "adjourned at 8:15 PM" in notes
-    assert notes.count("DRAFT MINUTES —") == 1
-    assert notes.count("1. Paving contract") == 1
-    assert "Action: Approved" in notes
+    draft = admin_client.post(f"/api/agendas/{agenda_id}/generate-minutes-draft").json()
+    assert draft["minutes_notes"] == "Meeting called to order at 6:30 PM."
+    assert draft["minutes_status"] == "draft"
+
+
+def test_generating_a_draft_takes_out_a_text_draft_written_earlier(admin_client):
+    agenda_id = make_agenda(admin_client, "Paving contract")["id"]
+    old = "DRAFT MINUTES — Meeting (City Council)\n1. Paving contract\n\n[End of auto-generated draft]"
+    patch_agenda(admin_client, agenda_id, minutes_notes=f"Called to order.\n\n{old}\nAdjourned.")
+    draft = admin_client.post(f"/api/agendas/{agenda_id}/generate-minutes-draft").json()
+    assert draft["minutes_notes"] == "Called to order.\nAdjourned."
+
+
+def test_generating_a_draft_fills_in_empty_attendance_from_the_roll_calls(admin_client):
+    agenda = make_agenda(admin_client, "One", "Two")
+    agenda_id = agenda["id"]
+    other = make_agenda(admin_client, "Elsewhere")["id"]
+    calls = (
+        [("Ruiz", "aye"), ("Lee", "absent"), ("Kim", "absent"), ("Ito", ""), ("", "aye")],
+        [("Lee", "nay"), ("Ruiz", "abstain"), ("Kim", "absent")],
+    )
+    for item, call in zip(agenda["items"], calls, strict=True):
+        votes = [{"member": member, "vote": vote} for member, vote in call]
+        res = admin_client.patch(f"/api/agendas/{agenda_id}/items/{item['id']}", json={"minutes_roll_call": votes})
+        assert res.status_code == 200, res.text
+    url = f"/api/agendas/{agenda_id}/generate-minutes-draft"
+    assert admin_client.post(url).json()["minutes_attendance"] == "Present: Ruiz, Lee\nAbsent: Kim"
+    assert get_agenda(admin_client, other)["minutes_attendance"] == ""
+    patch_agenda(admin_client, agenda_id, minutes_attendance="All present")
+    assert admin_client.post(url).json()["minutes_attendance"] == "All present"
+
+
+def test_a_draft_without_roll_calls_leaves_attendance_empty(admin_client):
+    agenda_id = make_agenda(admin_client, "Item")["id"]
+    draft = admin_client.post(f"/api/agendas/{agenda_id}/generate-minutes-draft").json()
+    assert draft["minutes_attendance"] == ""
 
 
 def test_generating_a_draft_does_not_undo_a_concurrent_approval(admin_client):
@@ -556,3 +582,11 @@ def test_a_new_item_joins_its_section_instead_of_going_last(admin_client):
     items = res.json()["items"]
     assert [i["title"] for i in items] == ["Call to order", "Reports", "Salt contract", "Adjournment"]
     assert [i["position"] for i in items] == [1, 2, 3, 4]
+
+
+def test_an_unfinished_roll_call_entry_is_not_attendance():
+    """A member with no vote, or a vote with nobody named, shows nobody as there."""
+    from app.modules.agendas.minutes import _attendance_from_roll_calls
+
+    entries = [{"member": "Ito", "vote": ""}, {"member": "", "vote": "aye"}]
+    assert _attendance_from_roll_calls([{"minutes_roll_call": entries}]) == ""

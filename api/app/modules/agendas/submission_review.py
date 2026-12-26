@@ -116,7 +116,7 @@ def _agenda_for_submission(conn: Conn, body: AcceptSubmissionIn, sub: Row, user:
 
 
 def _add_item_from_submission(conn: Conn, agenda_id: int, sub: Row) -> int:
-    pos = next_item_position(conn, agenda_id, sub["section"])
+    pos = next_item_position(conn, agenda_id, sub["section"], sub["title"])
     submitter = submitter_name(conn, sub["submitted_by"])
     presenter = account_name(submitter["first_name"], submitter["last_name"]) if submitter else ""
     irow = returned_row(conn.execute(

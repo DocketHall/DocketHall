@@ -25,6 +25,7 @@ from ...rows import Conn, Row
 from . import queries
 from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
 from .models import ItemPatch
+from .vote_rules import require_sound_vote
 
 router = APIRouter()
 
@@ -56,7 +57,8 @@ def _lock_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[Row, Row]:
     if not ag_row:
         raise HTTPException(status_code=404, detail="Agenda not found")
     cur = conn.execute(
-        "SELECT id, position FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
+        "SELECT id, position, minutes_action, minutes_motion_by, minutes_second_by, minutes_vote, minutes_roll_call "
+        "FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
         (item_id, agenda_id),
     ).fetchone()
     if not cur:
@@ -161,6 +163,7 @@ def update_item(
         changes_record = bool(body.model_dump(exclude={"video_timestamp"}, exclude_none=True))
         if ag_row["minutes_status"] == "approved" and changes_record and user.get("role") != "admin":
             raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
+        require_sound_vote(body, cur)
 
         if _sent(body, _STORED_FIELDS):
             queries.update_item(conn, item_id, _changed_columns(body))
