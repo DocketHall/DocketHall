@@ -24,6 +24,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from . import attachments, listings, responses
 from .editing import add_notice, edit_notice, remove_notice
+from .publishing import recipients
 from .models import NoticeIn, NoticePatch, NoticeResponseIn
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
@@ -60,6 +61,12 @@ def list_all_notices(
     _: dict = Depends(require_permission("notices.manage")),
 ):
     return listings.page_of(response, category, q.strip(), limit, offset, public_only=False)
+
+
+@router.get("/recipients")
+def count_notice_recipients(_: dict = Depends(require_permission("notices.manage"))):
+    """How many subscribers publishing a notice would email, to show before staff confirm."""
+    return {"recipients": recipients()}
 
 
 @router.post("", status_code=201)

@@ -18,7 +18,7 @@
 import pytest
 
 from tests.support.mail import SITE, collect, to
-from tests.support.payments import ok, uid
+from tests.support.payments import ok, sql, uid
 from tests.support.website import subscribe
 
 NOTICES = "/api/notices"
@@ -33,11 +33,18 @@ def notice(admin, **over):
     return ok(admin.post(NOTICES, json={"title": f"Water off {uid()}", "category": "public_notice", **over}), 201)
 
 
-@pytest.mark.parametrize("choice", [{}, {"notify_subscribers": True}, {"notify_subscribers": False}])
-def test_publishing_a_notice(admin_client, anon_client, sent, choice):
+AGREED = {"notify_subscribers": True, "confirmed_recipients": 1}
+
+
+def refused(res, people="1 subscriber"):
+    assert res.status_code == 409 and res.json()["detail"].startswith(f"Publishing this emails {people}."), res.text
+
+
+@pytest.mark.parametrize("choice", [{}, AGREED, {"notify_subscribers": False, "confirmed_recipients": 1}])
+def test_publishing_a_notice_emails_subscribers_only_when_chosen(admin_client, anon_client, sent, choice):
     reader = subscribe("notices")
     made = notice(admin_client, **choice)
-    wanted = choice.get("notify_subscribers", True)
+    wanted = choice is AGREED
     assert made["notify_subscribers"] is wanted
     mail = to(sent, reader)
     assert len(mail) == int(wanted)
@@ -47,16 +54,91 @@ def test_publishing_a_notice(admin_client, anon_client, sent, choice):
     assert "notify_subscribers" not in public
 
 
-@pytest.mark.parametrize("wanted", [True, False])
-def test_the_choice_is_kept_until_a_draft_is_published(admin_client, sent, wanted):
+def test_nothing_is_published_until_the_number_of_people_is_confirmed(admin_client, sent):
+    readers = [subscribe("notices"), subscribe("notices")]
+    subscribe("blog")
+    sql("UPDATE public_subscriptions SET is_active = FALSE WHERE email = %s", subscribe("notices"))
+    assert ok(admin_client.get(f"{NOTICES}/recipients")) == {"recipients": 2}
+    asked = {"title": "Water off", "notify_subscribers": True}
+    for confirmed in ({}, {"confirmed_recipients": 1}):
+        refused(admin_client.post(NOTICES, json={**asked, **confirmed}), "2 subscribers")
+    assert ok(admin_client.get(NOTICES)) == [] == sent
+    ok(admin_client.post(NOTICES, json={**asked, "confirmed_recipients": 2}), 201)
+    assert [len(to(sent, r)) for r in readers] == [1, 1]
+
+
+def test_the_choice_is_kept_until_a_draft_is_published(admin_client, sent):
     reader = subscribe("notices")
-    made = notice(admin_client, is_published=False)
-    ok(admin_client.patch(f"{NOTICES}/{made['id']}", json={"notify_subscribers": wanted}))
+    url = f"{NOTICES}/{notice(admin_client, is_published=False)['id']}"
+    ok(admin_client.patch(url, json={"notify_subscribers": True}))
+    refused(admin_client.patch(url, json={"is_published": True}))
+    assert ok(admin_client.get(url))["is_published"] is False and to(sent, reader) == []
+    ok(admin_client.patch(url, json={"is_published": True, "confirmed_recipients": 1}))
+    ok(admin_client.patch(url, json={"summary": "Now with hours"}))
+    assert len(to(sent, reader)) == 1
+
+
+def test_scheduling_an_email_is_confirmed_once(admin_client, sent):
+    from app.modules.communications.notices import run_scheduled_publishing
+
+    reader = subscribe("notices")
+    later = {"is_published": False, "publish_at": "2090-01-01T00:00:00Z"}
+    refused(admin_client.post(NOTICES, json={"title": "Later", **later, "notify_subscribers": True}))
+    quiet = f"{NOTICES}/{notice(admin_client, **later)['id']}"
+    refused(admin_client.patch(quiet, json={"notify_subscribers": True}))
+    draft = f"{NOTICES}/{notice(admin_client, is_published=False, notify_subscribers=True)['id']}"
+    refused(admin_client.patch(draft, json={"publish_at": later["publish_at"]}))
+    ok(admin_client.patch(draft, json={"publish_at": later["publish_at"], "confirmed_recipients": 1}))
+    ok(admin_client.patch(draft, json={"summary": "Bring a chair"}))
     assert to(sent, reader) == []
-    ok(admin_client.patch(f"{NOTICES}/{made['id']}", json={"is_published": True}))
-    assert len(to(sent, reader)) == int(wanted)
-    ok(admin_client.patch(f"{NOTICES}/{made['id']}", json={"summary": "Now with hours"}))
-    assert len(to(sent, reader)) == int(wanted)
+    sql("UPDATE city_notices SET scheduled_publish_at = now() WHERE scheduled_publish_at IS NOT NULL")
+    assert run_scheduled_publishing() == 2
+    ok(admin_client.get(NOTICES))  # the test mail server delivers after a request
+    assert len(to(sent, reader)) == 1
+
+
+def test_the_assistant_never_emails_subscribers(admin_client, sent):
+    from tests.support.assistant import done
+    from tests.support.assistant import refused as tool_refused
+
+    reader = subscribe("notices")
+    done("create_notice", title="Water off", body="Tuesday", is_public=True)
+    chosen = notice(admin_client, is_published=False, notify_subscribers=True)["id"]
+    assert "emails 1 subscriber." in tool_refused("update_notice", notice_id=chosen, is_public=True)
+    ok(admin_client.get(NOTICES))
+    assert to(sent, reader) == []
+
+
+def test_only_people_who_can_be_reached_are_counted(admin_client, api_client, monkeypatch):
+    from app import subscriptions
+    from app.env import settings
+
+    for number, texts in (("651-555-0142", True), (" ", True), ("651-555-0143", False)):
+        sql("UPDATE public_subscriptions SET phone = %s, sms_enabled = %s WHERE email = %s", number, texts, subscribe("notices"))
+
+    def count():
+        return ok(admin_client.get(f"{NOTICES}/recipients"))["recipients"]
+
+    monkeypatch.setattr(subscriptions, "get_smtp_config", lambda conn: None)
+    assert count() == 0
+    monkeypatch.setattr(settings, "sms_webhook_url", "https://sms.example.com")
+    assert count() == 1
+    monkeypatch.setattr(subscriptions, "get_smtp_config", lambda conn: ("smtp.example.com", 587, "a", "b", ""))
+    assert count() == 3
+    monkeypatch.setenv("DEMO_MODE", "true")
+    assert count() == 0
+
+
+def test_drafts_from_before_the_choice_was_asked_email_nobody(api_client):
+    from app.db import pool
+    from app.modules.communications.migrations import MIGRATIONS
+
+    for title, published in (("Draft", False), ("Posted", True)):
+        sql("INSERT INTO city_notices (title, is_published, notify_subscribers) VALUES (%s, %s, TRUE)", title, published)
+    with pool.connection() as conn:
+        next(m for m in MIGRATIONS if m.name == "emailing_a_notice_is_chosen").apply(conn)
+    sql("INSERT INTO city_notices (title) VALUES ('New')")
+    assert [sql("SELECT notify_subscribers FROM city_notices WHERE title = %s", t)[0] for t in ("Draft", "Posted", "New")] == [False, True, False]
 
 
 def post(admin, **over):

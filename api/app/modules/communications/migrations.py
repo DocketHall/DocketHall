@@ -78,4 +78,9 @@ MIGRATIONS = (
         UPDATE city_forms SET allow_anonymous = FALSE
         WHERE slug = 'commission-application' AND created_by = 'system' AND updated_at = created_at
     """, repeat_on_restore=True),
+    # Emailing subscribers is something staff choose. Drafts from before have a choice that nobody made.
+    Migration("0010", "emailing_a_notice_is_chosen", """
+        ALTER TABLE city_notices ALTER COLUMN notify_subscribers SET DEFAULT FALSE;
+        UPDATE city_notices SET notify_subscribers = FALSE WHERE NOT is_published;
+    """),
 )

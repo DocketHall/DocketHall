@@ -24,7 +24,7 @@ from . import queries
 from .attachments import ALT_REQUIRED, is_picture, uploaded_url
 from .listings import shown_notice
 from .models import NoticeIn, NoticePatch
-from .publishing import announce
+from .publishing import announce, require_confirmed
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....dates import parse_optional_date, parse_optional_timestamp
@@ -57,6 +57,15 @@ def _publish_time(text: str | None) -> datetime | None:
     return parse_optional_timestamp(text, "publish_at must be an ISO-8601 date/time")
 
 
+def _starts_sending(prev: Row | None, row: Row) -> bool:
+    """Whether this change emails subscribers, or schedules it for later."""
+    if not row["notify_subscribers"] or (prev and prev["is_published"]):
+        return False
+    if row["is_published"]:
+        return True
+    return bool(row["scheduled_publish_at"]) and not (prev and prev["scheduled_publish_at"] and prev["notify_subscribers"])
+
+
 def add_notice(body: NoticeIn, user: dict, *, request: Request | None = None) -> dict:
     """Add a notice, and tell subscribers if it is published."""
     title = body.title.strip()
@@ -82,6 +91,8 @@ def add_notice(body: NoticeIn, user: dict, *, request: Request | None = None) ->
     }
     with pool.connection() as conn, conn.transaction():
         row = queries.insert_notice(conn, values)
+        if _starts_sending(None, row):
+            require_confirmed(conn, body.confirmed_recipients)
         if body.is_published:
             announce(conn, row, "A new", request)
     record_audit(user["username"], "notice.create", "city_notices", str(row["id"]), f"[{body.category}] {title}")
@@ -150,6 +161,8 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict, *, request: Reque
             _require_picture_described(prev, body, schedule)
         changes |= {"scheduled_publish_at": schedule, **_attachment_changes(body, new_url, drop_file=drop_file)}
         row = require_row(queries.update_notice(conn, notice_id, changes))
+        if _starts_sending(prev, row):
+            require_confirmed(conn, body.confirmed_recipients)
         if drop_file:
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
             originals = forget_originals(conn, "notice", [notice_id])
