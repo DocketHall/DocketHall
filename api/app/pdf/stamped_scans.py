@@ -41,9 +41,7 @@ def without_typed(words: list[dict], typed: list[dict]) -> list[dict]:
         across = min(word["x1"], known["x1"]) - max(word["x0"], known["x0"])
         down = min(word["y1"], known["y1"]) - max(word["y0"], known["y0"])
         narrower = min(word["x1"] - word["x0"], known["x1"] - known["x0"])
-        if down <= 0 or across < narrower * 0.5:
-            return False
-        return SequenceMatcher(None, plain(word["text"]), plain(known["text"])).ratio() >= 0.7
+        return down > 0 and across >= narrower * 0.5 and SequenceMatcher(None, plain(word["text"]), plain(known["text"])).ratio() >= 0.7
 
     return [w for w in words if not any(repeats(w, known) for known in typed)]
 
