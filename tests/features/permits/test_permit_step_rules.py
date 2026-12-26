@@ -17,7 +17,7 @@
 
 import pytest
 
-from tests.support.assistant import act
+from tests.support.assistant import ADMIN, act
 from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import permit_with_status, set_status, sign_up
@@ -187,7 +187,7 @@ def test_the_sender_learns_that_nobody_was_emailed(admin_client, api_app, sent):
     set_address = "UPDATE permits SET applicant_email = '', applicant_phone = '555-010-0100' WHERE id = %s"
     sql(set_address, without["id"])
     assert ok(admin_client.post(f"/api/permits/{without['id']}/messages", json={"body": "Hello"}), 201)["message_emailed"] is False
-    told, _ = act("send_permit_message", {"permit_number": without["permit_number"], "body": "Hello"}, {"id": 1, "username": "admin", "role": "admin"})
+    told, _ = act("send_permit_message", {"permit_number": without["permit_number"], "body": "Hello"}, ADMIN)
     assert "not emailed" in told["note"]
     # Staff who apply for themselves are not emailed their own words.
     clerk = sign_up(api_app, "non_admin_staff", "permits.manage", "permits.submit")
