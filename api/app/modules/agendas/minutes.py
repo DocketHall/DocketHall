@@ -32,6 +32,7 @@ from .agenda_pdf.packet_and_minutes import MINUTES_DRAFT_END
 from .helpers import (
     load_agenda,
     load_preferences,
+    next_item_position,
     require_agenda_not_finalized,
     require_minutes_editable,
     get_staff_user,
@@ -55,41 +56,17 @@ def _notes_outside_draft(notes: str) -> str:
     return "\n".join(part for part in kept if part)
 
 
-def _draft_item_lines(it: dict) -> list[str]:
-    """What the draft records for one item, followed by a blank line."""
-    ord_tag = f" [{it['ordinance_number']}]" if it.get("ordinance_number") else ""
-    lines = [f"{it['position']}. {it['title']}{ord_tag}"]
-    if it.get("minutes_motion_by") or it.get("minutes_second_by"):
-        lines.append(
-            f"   Motion: {it.get('minutes_motion_by') or '—'} | Second: {it.get('minutes_second_by') or '—'}"
-        )
-    rc = it.get("minutes_roll_call") or []
-    if rc:
-        tally = ", ".join(f"{e.get('member')}: {str(e.get('vote') or '').upper()}" for e in rc)
-        lines.append(f"   Roll Call ({it.get('minutes_vote') or ''}): {tally}")
-    elif it.get("minutes_vote"):
-        lines.append(f"   Vote: {it['minutes_vote']}")
-    if it.get("minutes_action"):
-        lines.append(f"   Action: {it['minutes_action']}")
-    if it.get("minutes_notes"):
-        lines.append(f"   Notes: {it['minutes_notes']}")
-    lines.append("")
-    return lines
-
-
-def _draft_text(ag: dict, items: list[dict]) -> str:
-    lines = [
-        f"DRAFT MINUTES — {ag['title']} ({ag.get('body') or 'Governing Body'})",
-        f"Meeting Date: {ag.get('meeting_date') or 'TBD'}  Time: {ag.get('meeting_time') or 'TBD'}",
-    ]
-    if ag.get("minutes_attendance"):
-        lines.append(f"Attendance: {ag['minutes_attendance']}")
-    lines.append("")
-    for it in items:
-        lines.extend(_draft_item_lines(it))
-    draft_text = "\n".join(lines).strip() + f"\n\n{MINUTES_DRAFT_END}"
-    kept_notes = _notes_outside_draft(ag.get("minutes_notes") or "")
-    return f"{kept_notes}\n\n{draft_text}" if kept_notes else draft_text
+def _attendance_from_roll_calls(items: list[dict]) -> str:
+    """Who the roll calls show as there, and as away: present means present for at least one vote."""
+    present: dict[str, None] = {}
+    absent: dict[str, None] = {}
+    for item in items:
+        for entry in item.get("minutes_roll_call") or []:
+            member, vote = str(entry.get("member") or "").strip(), entry.get("vote")
+            if member and vote:
+                (absent if vote == "absent" else present)[member] = None
+    lines = (("Present", list(present)), ("Absent", [m for m in absent if m not in present]))
+    return "\n".join(f"{label}: {', '.join(names)}" for label, names in lines if names)
 
 
 @router.post("/{agenda_id}/generate-minutes-draft")
@@ -97,7 +74,12 @@ def generate_minutes_draft(
     agenda_id: int,
     user: dict = Depends(get_staff_user),
 ):
-    """Auto-populate draft minutes from attendance, motions and votes, below the notes already recorded."""
+    """Make the minutes a draft, ready to read.
+
+    The minutes print every item from its own record, so nothing about the items is copied into the notes.
+    Attendance is filled in from the roll calls if nobody has typed it, and a text draft that an earlier
+    version wrote into the notes is taken out.
+    """
     with pool.connection() as conn, conn.transaction():
         # Lock first so a concurrent approval is seen rather than undone.
         conn.execute("SELECT 1 FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
@@ -106,13 +88,16 @@ def generate_minutes_draft(
             raise HTTPException(status_code=404, detail="Agenda not found")
         if ag.get("minutes_status") == "approved":
             raise HTTPException(status_code=409, detail="Approved minutes cannot be overwritten with an auto-generated draft")
-        draft_text = _draft_text(ag, with_public_names(conn, ag.get("items") or []))
+        attendance = ag.get("minutes_attendance") or _attendance_from_roll_calls(
+            with_public_names(conn, ag.get("items") or [])
+        )
         conn.execute(
-            "UPDATE agendas SET minutes_notes = %s, minutes_status = 'draft', updated_at = now() WHERE id = %s",
-            (draft_text, agenda_id),
+            "UPDATE agendas SET minutes_notes = %s, minutes_attendance = %s, minutes_status = 'draft', "
+            "updated_at = now() WHERE id = %s",
+            (_notes_outside_draft(ag.get("minutes_notes") or ""), attendance, agenda_id),
         )
         updated = load_agenda(conn, agenda_id)
-    record_audit(user["username"], "agenda.generate_minutes_draft", "agendas", agenda_id, "Auto-generated draft minutes")
+    record_audit(user["username"], "agenda.generate_minutes_draft", "agendas", agenda_id, "Prepared draft minutes")
     return updated
 
 
@@ -173,11 +158,7 @@ def send_minutes_for_approval(
     ):
         require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
         require_minutes_editable(conn, body.target_agenda_id, user)
-        pos_row = conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-            (body.target_agenda_id,),
-        ).fetchone()
-        next_pos = pos_row[0] if pos_row else 1
+        next_pos = next_item_position(conn, body.target_agenda_id, section_name, item_title)
         item_row = returned_row(conn.execute(
             "INSERT INTO agenda_items "
             "(agenda_id, position, title, description, section, recommended_motion, source_agenda_id) "

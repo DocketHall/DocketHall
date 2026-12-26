@@ -476,8 +476,8 @@ def _place_backlog_item(
         raise HTTPException(status_code=404, detail="Backlog item not found")
     if (copy or locked["recurrence"] != "none") and prepared is None:
         raise HTTPException(status_code=409, detail="Backlog item changed concurrently; please retry")
-    own_section = returned_row(conn.execute("SELECT section FROM agenda_items WHERE id = %s", (item_id,)))["section"]
-    next_pos = next_item_position(conn, target_agenda_id, section or own_section)
+    own = returned_row(conn.execute("SELECT section, title FROM agenda_items WHERE id = %s", (item_id,)))
+    next_pos = next_item_position(conn, target_agenda_id, section or own["section"], own["title"])
     if prepared is not None:
         src, new_docs = prepared[0]
         placed_id = insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos)

@@ -82,7 +82,7 @@ export default function useClerkActions({
     try {
       const updated = await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
       onAgendaUpdated?.(updated);
-      showToast('Generated draft minutes from live votes', 'ok');
+      showToast('Draft minutes are ready', 'ok');
       // The question above already covered the unsaved items.
       if (unsaved.length) discardUnsavedChanges(`/app/agendas/${agenda.id}/minutes`);
       onSwitchTab?.('minutes');

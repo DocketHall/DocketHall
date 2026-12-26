@@ -25,7 +25,7 @@ Staff with permission to manage agendas. Only an administrator can change minute
 2. Select **Full Minutes & PDF**.
 3. Fill in **Attendance / Roll Call** and the general meeting notes, then select **Save Attendance & Notes**.
 4. For each item, fill in **Action Taken**, **Motion By**, **Seconded By**, the votes and notes. Select **Save Item Minutes**.
-5. To write a text draft from what you recorded, select **Auto-Generate Draft Minutes** and edit it.
+5. Select **Auto-Generate Draft Minutes** to ready the draft. If **Attendance / Roll Call** is empty, it is filled in from the roll-call votes. The minutes PDF prints each item's motion, vote and notes, so there is no need to repeat them in the general notes.
 6. Select **View Minutes PDF** and read it.
 7. To have the board approve them, select **Send to Agenda for Approval**. Choose the **Target Agenda** and select **Add to Agenda**.
 8. After the board approves them, set **Minutes Approval Status** to **Approved (final public minutes, no watermark)** and select **Save Attendance & Notes**.
@@ -47,6 +47,7 @@ An administrator can set the status back to draft. That removes the minutes from
 
 - "Approved minutes cannot be overwritten with an auto-generated draft": they are already approved.
 - "Only an administrator can modify approved minutes": ask an administrator.
+- "A motion passes only with more ayes than nays" or "The person who made the motion cannot also second it": correct the item's votes, result or names.
 - "No other agendas found. Create a subsequent agenda first.": [build the next agenda](build-an-agenda.md), then send the minutes to it.
 
 ## Related

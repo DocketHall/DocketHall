@@ -23,10 +23,10 @@ Staff with permission to manage agendas. Agendas must be turned on.
 
 1. Open [**Manage Agendas**](/app/agendas) and select **+ New Agenda**.
 2. Fill in **Meeting Name**, **Governing Body** and **Meeting Date**. Set **Meeting Time** if needed.
-3. To reuse a past layout, pick one in **Start From Template**.
+3. To reuse a past layout, pick one in **Start From Template**. It fills in its meeting time unless you have typed one.
 4. Select **Create Agenda**.
 5. On **Build & Items**, fill in **Section** and **Item Title**. Add a summary, presenter, recommended motion and fiscal impact if you have them.
-6. Select **Add Item**.
+6. Select **Add Item**. It goes at the end of its section. If the last item is the adjournment, a new item goes before it.
 7. On the item, choose a file under **Attachment file** and select **Upload Document**. PDF, Word, Excel, PowerPoint, image and text files can be attached. You can also drag files onto the item. PDF, Word, Excel and PowerPoint files are checked for accessibility as they are uploaded.
 8. For an image, write an **Image description**. The agenda cannot be published without it.
 9. To type a short report instead, open **Or add inline text / notes as a PDF document**. To start from your wording, open **Draft Resolution / Ordinance from Template (PDF)**.
