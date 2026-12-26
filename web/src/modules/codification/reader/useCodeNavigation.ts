@@ -59,6 +59,8 @@ export function useCodeNavigation({
   const [viewMode, setViewMode] = useState<ViewMode>('overview');
   const [activeChapterId, setActiveChapterId] = useState<number | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<number | null>(null);
+  // Whether the address names a section or chapter that the code does not have.
+  const [notFound, setNotFound] = useState(false);
   const [activeAnchorId, setActiveAnchorId] = useState('');
   const [inlineAllChildren, setInlineAllChildren] = useState(false);
   const [expandedChapters, setExpandedChapters] = useState<Record<number, boolean>>({});
@@ -70,6 +72,7 @@ export function useCodeNavigation({
     const target = readTarget(standalone, initialSection, params);
     const hashAnchor = window.location.hash.replace(/^#/, '');
     setInlineAllChildren(false);
+    setNotFound(false);
 
     const match = target ? findSection(list, target) : null;
     if (match) {
@@ -86,7 +89,7 @@ export function useCodeNavigation({
       return;
     }
 
-    const chTarget = standalone ? (params.get('ch') || '').trim().toLowerCase() : target;
+    const chTarget = (standalone && (params.get('ch') || '').trim().toLowerCase()) || target;
     const foundCh = findChapter(list, chTarget);
     setActiveSectionId(null);
     setActiveAnchorId('');
@@ -95,6 +98,7 @@ export function useCodeNavigation({
       setActiveChapterId(foundCh.id);
       setExpandedChapters((prev) => ({ ...prev, [foundCh.id]: true }));
     } else {
+      setNotFound(Boolean(chTarget));
       setViewMode(qRef.current ? 'search' : 'overview');
       setActiveChapterId(null);
     }
@@ -118,6 +122,7 @@ export function useCodeNavigation({
     }, [standalone]);
 
   const openOverview = useCallback(() => {
+    setNotFound(false);
     setViewMode('overview');
     setActiveChapterId(null);
     setActiveSectionId(null);
@@ -168,6 +173,7 @@ export function useCodeNavigation({
   }, []);
 
   return {
+    notFound,
     viewMode,
     setViewMode,
     activeChapterId,

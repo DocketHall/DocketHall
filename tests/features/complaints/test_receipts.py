@@ -52,6 +52,20 @@ def test_a_complaint_and_a_service_request_are_confirmed_by_email(anon_client, s
     assert complaint["complaint_number"] in first[0] and complaint["complaint_number"] in first[1]
     assert order["work_order_number"] in second[0] and order["work_order_number"] in second[1]
     assert "Grass" not in first[1] and "Streetlight" not in second[1]
+    assert f"https://city.example/#complaints/{order['work_order_number']}" in second[1]
+
+
+def test_emails_about_a_service_request_open_that_request(admin_client, anon_client, sent, monkeypatch):
+    links = []
+    monkeypatch.setattr("app.modules.complaints.work_orders.send_notification_email", lambda *a, **k: links.append(k["link_path"]))
+    email = f"{uid().lower()}@example.com"
+    order = ok(anon_client.post("/api/complaints/work-orders/public", json={
+        "description": "Streetlight is out", "location": "12 Elm St", "reporter_email": email}), 201)
+    number = order["work_order_number"]
+    order_id = sql("SELECT id FROM public_works_orders WHERE work_order_number = %s", number)[0]
+    assert links == [f"/app#complaints-manage/work_orders?edit=order-{order_id}"]
+    ok(admin_client.patch(f"/api/complaints/work-orders/{order_id}", json={"status": "completed"}))
+    assert f"https://city.example/#complaints/{number}" in sent(email)[-1][1]
 
 
 def test_an_anonymous_complaint_is_not_confirmed(anon_client, sent):

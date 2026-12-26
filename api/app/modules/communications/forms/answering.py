@@ -83,7 +83,7 @@ def _tell_staff(conn: Conn, form: Row, answer: _Answer) -> None:
         "forms_submitted",
         f"[DocketHall] New Submission: {form['title']}",
         f"A new response was submitted for '{form['title']}' by {answer.name or 'Anonymous'}.",
-        link_path="/app#forms-manage",
+        link_path=f"/app#forms-manage/{form['id']}/submissions",
         conn=conn,
     )
 
@@ -107,7 +107,7 @@ def _confirm(conn: Conn, form: Row, answer: _Answer) -> bool:
         f"[DocketHall] Confirmation: {form['title']}",
         f"Hello,\n\nThank you for {did} '{form['title']}'. Your confirmation ID is #{answer.number}. "
         "You do not need to do anything more. If you have questions, contact City Hall and give that ID.",
-        link_path="/#forms",
+        link_path=f"/#forms/{form['id']}",
         conn=conn,
     )
     return False

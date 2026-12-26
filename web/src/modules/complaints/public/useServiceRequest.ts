@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { announce } from '../../../core/announce.js';
 import { validationError } from '../../../core/http.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
@@ -25,8 +25,11 @@ import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { ServiceRequestStatus, Thrown } from '../types.js';
 
-/** A 311 service request and the status lookup. Kept by the tab, so switching views keeps what was typed. */
-export function useServiceRequest(me?: UserPayload | null) {
+/**
+ * A 311 service request and the status lookup. Kept by the tab, so switching views keeps what was typed.
+ * @param linkedNumber The request that an emailed link names, whose status is looked up at once
+ */
+export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
   const initialContact = loadKnownContact(me);
   const [woForm, setWoForm] = useState({
     category: 'Pothole / Street',
@@ -127,12 +130,16 @@ export function useServiceRequest(me?: UserPayload | null) {
     announce('The map location was added to the form.');
   }
 
-  async function lookUpRequest(e?: FormEvent<HTMLFormElement>) {
+  function lookUpRequest(e?: FormEvent<HTMLFormElement>) {
     e?.preventDefault?.();
+    return lookUp(woLookupNum);
+  }
+
+  async function lookUp(typed: string) {
     if (woLookupBusy) return;
     setWoLookupErr(null);
     setWoLookupRes(null);
-    const number = woLookupNum.trim();
+    const number = typed.trim();
     if (!number) {
       const msg = 'Enter the work order number you were given.';
       setWoLookupErr({ message: msg, detail: [{ loc: ['query', 'work_order_number'], msg }] });
@@ -154,8 +161,14 @@ export function useServiceRequest(me?: UserPayload | null) {
     }
   }
 
+  const openLinked = useEffectEvent((number: string) => {
+    setWoLookupNum(number);
+    lookUp(number);
+  });
+  useEffect(() => { if (linkedNumber) openLinked(linkedNumber); }, [linkedNumber]);
+
   return {
     woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation, chooseLocation, setPhoto, photoBox,
-    woLookupNum, setWoLookupNum, woLookupRes, woLookupErr, woLookupBusy, lookUpRequest,
+    woLookupNum, setWoLookupNum, woLookupRes, woLookupErr, woLookupBusy, lookUpRequest, linkedNumber,
   };
 }

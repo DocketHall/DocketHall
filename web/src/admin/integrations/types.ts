@@ -159,6 +159,8 @@ export interface Subscriber {
   topic: string;
   topic_label: string;
   is_active: boolean;
+  /** They asked to stop. Neither active nor unsubscribed: the emailed link was never opened. */
+  unsubscribed: boolean;
   created_at: string;
 }
 

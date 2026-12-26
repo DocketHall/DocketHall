@@ -151,7 +151,7 @@ def self_register_contractor(
             "permits_submitted",
             f"[DocketHall] New Contractor Registration Pending Review: {biz}",
             f"Contractor {biz} (License {lic}) was submitted by {user['username']} and is pending staff approval.",
-            link_path="/app#contractors",
+            link_path=f"/app#contractors?edit=contractor-{c['id']}",
             conn=conn,
             not_to=user.get("email", ""),
         )
@@ -264,7 +264,7 @@ def update_my_contractor_profile(
                     "permits_submitted",
                     f"[DocketHall] Contractor Registration Updated (Pending Review): {c['business_name']}",
                     f"Contractor {c['business_name']} ({c['license_number']}) updated license/insurance details and is pending review.",
-                    link_path="/app#contractors",
+                    link_path=f"/app#contractors?edit=contractor-{c['id']}",
                     conn=conn,
                     not_to=user.get("email", ""),
                 )
@@ -329,6 +329,6 @@ async def upload_my_contractor_coi(
             "permits_submitted",
             f"[DocketHall] Contractor COI Uploaded (Pending Review): {c['business_name']}",
             f"Contractor {c['business_name']} ({c['license_number']}) uploaded a new Certificate of Insurance for verification.",
-            link_path="/app#contractors",
+            link_path=f"/app#contractors?edit=contractor-{cid}",
         )
     return {"contractor": c}

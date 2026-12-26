@@ -55,6 +55,14 @@ describe('editing and listing records', () => {
     expect(screen.queryAllByRole('tab', { name: /FOIA/ })).toHaveLength(asked);
   });
 
+  it('opens the request that an email links to', async () => {
+    window.history.replaceState(null, '', '/app/records-repo/foia?edit=request-7');
+    handlers['GET /api/records/requests'] = () => [{ id: 7, request_number: 'PRR-7', subject: 'Budget', status: 'received', assigned_to: 'Lee' }];
+    render(<RecordsPage me={admin} initialTab="foia" />);
+    const dialog = await screen.findByRole('dialog', { name: /PRR-7/ });
+    expect(within(dialog).getByDisplayValue('Lee')).toBeInTheDocument();
+  });
+
   it.each([[true, 'Hidden: expired'], [false, 'Public']])('marks a public record that has expired as hidden only when it is (%s)', async (hidden, badge) => {
     handlers['GET /api/records'] = () => ({ items: [{ ...record, is_public: true, hidden_as_expired: hidden }] });
     render(<RecordsPage me={admin} />);

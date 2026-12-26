@@ -33,6 +33,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...confirm_pages import email_link_page
+from ...dates import shown_date
 from ...db import pool
 from ...field_errors import field_error
 from ...offers import PermitSales
@@ -204,7 +205,7 @@ def confirm_order(token: str = Query(..., min_length=8, max_length=128)):
         return _confirm_link_invalid()
     return email_link_page(
         "Spots Reserved",
-        f"{_spots_in(order)}. Pay ${order['total_cents'] / 100:.2f} by {order['pay_by']}, or the spots go back on sale. "
+        f"{_spots_in(order)}. Pay ${order['total_cents'] / 100:.2f} by {shown_date(order['pay_by'])}, or the spots go back on sale. "
         f"Your reference number is {order['order_number']}."
         + (" We have also emailed you the payment link." if order["emails_payment_link"] else ""),
         link=order["payment_url"],

@@ -21,7 +21,7 @@ and record the change themselves. For the others the routes do both.
 from __future__ import annotations
 
 from datetime import datetime
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
@@ -326,6 +326,11 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
     return out
 
 
+def _code_link(number: str) -> str:
+    """The City Code page of a section or chapter."""
+    return f"/#codification/{quote(number, safe='')}"
+
+
 def announce_section_update(section: dict, *, conn: Conn | None = None) -> None:
     """Tell City Code subscribers about an edit residents can see. Call after the edit has committed."""
     if not section.get("announce"):
@@ -337,7 +342,7 @@ def announce_section_update(section: dict, *, conn: Conn | None = None) -> None:
         f"[DocketHall] City Code {'Added' if added else 'Updated'}: {label}",
         f"Municipal Code Section {section['section_number']} ({section['title']}) "
         f"{'has been published' if added else 'was updated'}.",
-        link_path="/#codification",
+        link_path=_code_link(section["section_number"]),
         conn=conn,
     )
 
@@ -347,20 +352,22 @@ def announce_published_sections(conn: Conn, section_ids: set[int]) -> None:
     if not section_ids:
         return
     rows = conn.execute(
-        "SELECT section_number, title FROM code_sections WHERE id = ANY(%s) ORDER BY chapter_id, sort_order, section_number, id",
+        "SELECT s.section_number, s.title, c.code_prefix FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
+        "WHERE s.id = ANY(%s) ORDER BY s.chapter_id, s.sort_order, s.section_number, s.id",
         (sorted(section_ids),),
     ).fetchall()
     if len(rows) == 1:
         announce_section_update({**rows[0], "announce": "added"}, conn=conn)
         return
     lines = [f"- § {r['section_number']} — {r['title']}" for r in rows[:MAX_ANNOUNCED_SECTIONS]]
+    chapters = {r["code_prefix"] for r in rows}
     if len(rows) > len(lines):
         lines.append(f"- and {len(rows) - len(lines)} more")
     notify_topic_subscribers(
         "codification",
         f"[DocketHall] City Code Added: {len(rows)} sections",
         f"{len(rows)} Municipal Code sections have been published:\n\n" + "\n".join(lines),
-        link_path="/#codification",
+        link_path=_code_link(chapters.pop()) if len(chapters) == 1 else "/#codification",
         conn=conn,
     )
 

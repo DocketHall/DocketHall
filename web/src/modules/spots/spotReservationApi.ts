@@ -20,6 +20,8 @@ import type { SpotAnswers } from './types.js';
 const STORAGE_KEY = 'dockethall_spot_order';
 const BASE = '/api/calendar/spots/public';
 
+/** What is spoken about how long the spots are held. */
+export const HOLD_TOPIC = 'spot-hold';
 export const ORDERS_URL = `${BASE}/orders`;
 export const PERIODS_URL = BASE;
 export const layoutUrl = (periodId: string, mapId: string) => `${BASE}/periods/${periodId}/maps/${mapId}`;

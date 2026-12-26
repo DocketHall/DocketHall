@@ -44,6 +44,13 @@ describe('contested citations', () => {
     }));
   });
 
+  it('opens the contest that an email links to', async () => {
+    window.history.replaceState(null, '', '/app/citations-manage/contests?edit=contest-1');
+    render(<CitationsContestsTab />);
+    expect(await screen.findByRole('button', { name: 'Uphold Citation' })).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('does not record the resident\u2019s reason as the city\u2019s decision', async () => {
     mockApi.mockResolvedValue([{ ...CITATION, dispute_notes: 'Meter was broken' }]);
     render(<CitationsContestsTab />);

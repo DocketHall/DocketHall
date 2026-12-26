@@ -112,7 +112,7 @@ _CORE_TABLES: list[BackupTable] = [
     ),
     (
         "public_subscriptions",
-        ["id", "email", "topic", "token", "is_active", "created_at", "phone", "sms_enabled"],
+        ["id", "email", "topic", "token", "is_active", "created_at", "phone", "sms_enabled", "unsubscribed_at"],
         set(),
         True,
     ),

@@ -19,6 +19,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import { announce } from '../../core/announce.js';
 import { clockTime } from './saleDates.js';
+import { HOLD_TOPIC } from './spotReservationApi.js';
 import type { ShownSpotOrder } from './types.js';
 
 const minutesLeft = (seconds: number) => {
@@ -53,9 +54,12 @@ export default function HoldClock({ order, busy, onExtend, onRunOut }: { order: 
     if (!soon || over) return;
     announce(
       `${minutesLeft(Math.ceil((endsAt - Date.now()) / 1000))} before your spots go back on sale.${canExtend ? ' Select Give me more time to keep them.' : ''}`,
-      { assertive: true },
+      { assertive: true, topic: HOLD_TOPIC },
     );
   }, [soon, over, endsAt, canExtend]);
+
+  // Once the clock is gone, so is the hold: nothing may still say when it ends.
+  useEffect(() => () => announce('', { topic: HOLD_TOPIC }), []);
 
   useEffect(() => { if (over) runOut.current(); }, [over, endsAt]);
 

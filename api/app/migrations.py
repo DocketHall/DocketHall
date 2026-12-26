@@ -336,6 +336,12 @@ MIGRATIONS: tuple[Migration, ...] = (
         """,
         repeat_on_restore=True,
     ),
+    Migration(
+        "0016",
+        "subscription_unsubscribed_at",
+        # Tells an address that asked to stop from one that never opened its confirmation link.
+        "ALTER TABLE public_subscriptions ADD COLUMN unsubscribed_at TIMESTAMPTZ",
+    ),
 )
 
 

@@ -43,8 +43,12 @@ _COMMON_BREACHED_PASSWORDS = {
 }
 
 
+def min_password_length(role: str | None) -> int:
+    return 12 if role in _PRIVILEGED_ROLES else 8
+
+
 def validate_password_strength(password: str, username: str = "", *, role: str = "applicant") -> None:
-    min_len = 12 if role in _PRIVILEGED_ROLES else 8
+    min_len = min_password_length(role)
     if len(password) < min_len:
         raise HTTPException(status_code=400, detail=f"Password must be at least {min_len} characters")
     if username and password.strip().lower() == username.strip().lower():

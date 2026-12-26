@@ -62,11 +62,12 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focusin', () => { focusMovedAt = performance.now(); }, true);
 }
 
-function addLine(kind: Politeness, message: string) {
+function addLine(kind: Politeness, message: string, topic = '') {
   const el = typeof document === 'undefined' ? null : region(kind);
   if (!el) return;  // the page has gone since the message was sent
   const line = document.createElement('div');
   line.textContent = message;
+  line.dataset.topic = topic;
   el.appendChild(line);
   setTimeout(() => line.remove(), LINE_LIFETIME);
 }
@@ -75,7 +76,8 @@ function addLine(kind: Politeness, message: string) {
  * Speak a short status message to screen reader users.
  * @param opts Messages with the same
  *   `topic` replace each other while they wait, such as result counts while the user types; an
- *   empty message then cancels the one waiting. Messages without a topic are always spoken.
+ *   empty message then cancels the one waiting, and takes away what was already said on the topic,
+ *   for when it is no longer true. Messages without a topic are always spoken.
  */
 export function announce(
   message: string, { assertive = false, delay = 50, topic }: { assertive?: boolean; delay?: number; topic?: string } = {},
@@ -86,7 +88,12 @@ export function announce(
   const key = topic ? `topic:${topic}` : `${kind}:${message}`;
   clearTimeout(waiting.get(key));
   waiting.delete(key);
-  if (!message) return;
+  if (!message) {
+    document.querySelectorAll<HTMLElement>('[data-announcer] > [data-topic]').forEach((line) => {
+      if (topic && line.dataset.topic === topic) line.remove();
+    });
+    return;
+  }
   const speak = () => {
     const rested = performance.now() - focusMovedAt;
     if (rested >= 0 && rested < FOCUS_REST) {  // below zero, the clock was changed
@@ -94,7 +101,7 @@ export function announce(
       return;
     }
     waiting.delete(key);
-    addLine(kind, String(message));
+    addLine(kind, String(message), topic);
   };
   waiting.set(key, setTimeout(speak, delay));
 }

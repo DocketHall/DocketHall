@@ -19,20 +19,24 @@ import { flattenTreeSections } from '../codeHelpers.jsx';
 import { pushUrl } from '../../../core/router.js';
 import type { CodeChapter, ViewMode } from '../types.js';
 
+/** The number after `/code/` or `/codification/`: '' without one, or undefined on another page. */
+function numberInPath(page: string) {
+  const m = window.location.pathname.match(new RegExp(`^/${page}(?:/([^/]+))?/?$`));
+  if (!m) return undefined;
+  try {
+    return decodeURIComponent(m[1] || '');
+  } catch {
+    return m[1];
+  }
+}
+
 /** The section (or chapter) number the address bar names, lower-cased. */
 export function readTarget(standalone: boolean, initialSection: string, params: URLSearchParams) {
   let target = initialSection || '';
   if (standalone) {
-    target = params.get('sec') || initialSection || '';
+    target = params.get('sec') || numberInPath('code') || initialSection || '';
   } else {
-    const m = window.location.pathname.match(/^\/codification(?:\/([^/]+))?\/?$/);
-    if (m) {
-      try {
-        target = decodeURIComponent(m[1] || '');
-      } catch {
-        target = '';
-      }
-    }
+    target = numberInPath('codification') ?? target;
   }
   target = target.trim().toLowerCase();
   return target;
@@ -71,6 +75,7 @@ export function pushCodeUrl(standalone: boolean, mode: ViewMode, chPrefix?: stri
     return;
   }
   const url = new URL(window.location.href);
+  url.pathname = url.pathname.replace(/^\/code\/.*$/, '/code');
   url.searchParams.delete('ch');
   url.searchParams.delete('sec');
   url.hash = '';

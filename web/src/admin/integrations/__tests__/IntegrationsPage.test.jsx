@@ -479,13 +479,14 @@ describe('subscribers and bulletins', () => {
     routes[more] = new Error('Try later');
     press(/Next/);
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
-    routes[more] = { topics, counts: {}, subscribers: [subscriber(30), subscriber(31, { is_active: false }), subscriber(32)], total: 32 };
+    routes[more] = { topics, counts: {}, subscribers: [subscriber(30), subscriber(31, { is_active: false, unsubscribed: true }), subscriber(32, { is_active: false, unsubscribed: false })], total: 32 };
     // The error is shown just before the button changes back from "Loading…".
     await screen.findByRole('button', { name: /Next/ });
     press(/Next/);
     expect(await screen.findByText('r31@home.example')).toBeInTheDocument();
     expect(screen.getAllByText('r30@home.example')).toHaveLength(1);
     expect(within(screen.getByText('r31@home.example').closest('tr')).getByText('Unsubscribed')).toBeInTheDocument();
+    expect(within(screen.getByText('r32@home.example').closest('tr')).getByText('Not confirmed')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /Next/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
