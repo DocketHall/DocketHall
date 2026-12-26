@@ -25,8 +25,9 @@ def roll(*votes):
 
 @pytest.fixture
 def item(admin_client):
-    agenda = make_agenda(admin_client, "Paving")
-    url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"
+    # The second item, so that the check has to read this item and not another.
+    agenda = make_agenda(admin_client, "Roll call", "Paving")
+    url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][1]['id']}"
     return lambda **fields: admin_client.patch(url, json=fields)
 
 
@@ -99,3 +100,9 @@ def test_the_mover_cannot_second(item):
     assert item(minutes_second_by="Kim Ito").status_code == 200
     refused(item(minutes_motion_by="Kim Ito"), "minutes_second_by", words)
     assert item(minutes_motion_by="", minutes_second_by="").status_code == 200
+
+
+def test_an_item_is_changed_only_through_its_own_agenda(admin_client):
+    agenda, other = make_agenda(admin_client, "Paving"), make_agenda(admin_client, "Budget")
+    res = admin_client.patch(f"/api/agendas/{other['id']}/items/{agenda['items'][0]['id']}", json={"minutes_action": "Tabled"})
+    assert res.status_code == 404, res.text

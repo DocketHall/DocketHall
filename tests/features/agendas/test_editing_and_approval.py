@@ -187,6 +187,7 @@ def test_generating_a_draft_takes_out_a_text_draft_written_earlier(admin_client)
 def test_generating_a_draft_fills_in_empty_attendance_from_the_roll_calls(admin_client):
     agenda = make_agenda(admin_client, "One", "Two")
     agenda_id = agenda["id"]
+    other = make_agenda(admin_client, "Elsewhere")["id"]
     calls = (
         [("Ruiz", "aye"), ("Lee", "absent"), ("Kim", "absent"), ("Ito", ""), ("", "aye")],
         [("Lee", "nay"), ("Ruiz", "abstain"), ("Kim", "absent")],
@@ -197,6 +198,7 @@ def test_generating_a_draft_fills_in_empty_attendance_from_the_roll_calls(admin_
         assert res.status_code == 200, res.text
     url = f"/api/agendas/{agenda_id}/generate-minutes-draft"
     assert admin_client.post(url).json()["minutes_attendance"] == "Present: Ruiz, Lee\nAbsent: Kim"
+    assert get_agenda(admin_client, other)["minutes_attendance"] == ""
     patch_agenda(admin_client, agenda_id, minutes_attendance="All present")
     assert admin_client.post(url).json()["minutes_attendance"] == "All present"
 
