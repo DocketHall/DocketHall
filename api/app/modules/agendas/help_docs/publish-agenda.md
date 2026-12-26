@@ -25,9 +25,13 @@ Staff with permission to manage agendas.
 2. Select the **Packet & Publish** stage.
 3. Select **Full Packet PDF** and read it through. Check the order of items and that every attachment is there. After publishing, this is what the public sees.
 4. Select **Check Accessibility** and fix what it reports.
-5. At the top of the page, open the category list (next to "Category saves when changed") and choose **Finalized Agendas**.
+5. At the top of the page, open the **Agenda Category** list, choose **Finalized Agendas** and select **Save** beside it. Nothing changes until you do.
 6. Read the message. It warns you if the posting notice period has already passed.
 7. Select **Finalize**.
+
+### Publish later
+
+On the **Packet & Publish** stage, set **Publish At** and select **Schedule Publishing**. The time is by your computer's clock. The page shows when the agenda will be published; select **Cancel Schedule** to keep it private. It publishes within about a minute of that time, and the same emails are sent. The agenda needs a meeting date, and descriptions for its pictures.
 
 ## What happens next
 
@@ -43,6 +47,7 @@ Only an administrator can do this. Choose another category, such as **In-Progres
 
 ## If something goes wrong
 
+- "Set the meeting date before publishing this agenda": add the **Meeting Date** in the meeting details, then publish.
 - The category list has no **Finalized Agendas**: your city uses different category names. They are listed under [**Agenda Preferences**](/app/preferences-agenda).
 - The notice period warning appears: check your city's posting rules before you go on.
 - The notification bell says "Packet Not Made": the packet could not be made after several tries. Attach long reports and photos as PDF files, then open **Full Packet PDF** again.

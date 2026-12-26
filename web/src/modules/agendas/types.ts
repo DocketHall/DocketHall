@@ -116,6 +116,8 @@ export interface Agenda extends AgendaBase {
   minutes_notes: string;
   live_item_id: number | null;
   live_board_active: boolean;
+  /** When it is set to publish itself, or null. */
+  scheduled_publish_at: string | null;
   items: AgendaItem[];
 }
 

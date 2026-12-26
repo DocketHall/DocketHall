@@ -195,7 +195,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
           onRefreshAgenda={loadAll}
         />
       )}
-      {activeTab === 'contents' && <PacketStage agenda={agenda} me={me} />}
+      {activeTab === 'contents' && <PacketStage agenda={agenda} me={me} setAgenda={setAgenda} />}
       {isMeetingStage && (
         <MeetingStage
           me={me}

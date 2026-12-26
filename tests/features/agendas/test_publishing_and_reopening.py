@@ -362,3 +362,21 @@ def test_a_picture_without_a_description_does_not_stop_a_scheduled_publication(a
     sql("UPDATE agendas SET scheduled_publish_at = now() - interval '1 hour' WHERE id = %s", agenda["id"])
     assert publishing.run_scheduled_publishing() == 1
     assert get_agenda(admin_client, agenda["id"])["finalized_at"]
+
+
+def test_an_agenda_with_no_meeting_date_cannot_be_published_or_scheduled(admin_client):
+    agenda = make_agenda(admin_client, "Budget")
+    url = f"/api/agendas/{agenda['id']}"
+    sql("UPDATE agendas SET meeting_date = NULL WHERE id = %s", agenda["id"])
+    for step in ({"status": "Finalized Agendas"}, {"scheduled_publish_at": "2099-01-01T09:00:00Z"}):
+        res = admin_client.patch(url, json=step)
+        assert res.status_code == 400, res.text
+        assert res.json()["detail"][0]["loc"] == ["body", "meeting_date"]
+    assert sql("SELECT finalized_at, scheduled_publish_at FROM agendas WHERE id = %s", agenda["id"]) == (None, None)
+    # Other changes are still saved, and a date sent with the schedule counts.
+    assert admin_client.patch(url, json={"title": "Budget meeting"}).status_code == 200
+    res = admin_client.patch(url, json={"meeting_date": "2099-02-01", "scheduled_publish_at": "2099-01-01T09:00:00Z"})
+    assert res.status_code == 200, res.text
+    assert res.json()["scheduled_publish_at"].startswith("2099-01-01T09:00:00")
+    cancelled = admin_client.patch(url, json={"scheduled_publish_at": ""})
+    assert cancelled.json()["scheduled_publish_at"] is None

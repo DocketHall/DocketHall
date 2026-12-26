@@ -16,12 +16,15 @@
 """Publishing an agenda: by staff, by the assistant, or at the time it was scheduled for."""
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import HTTPException, Request
 
 from ... import webhooks
 from ...audit import record_audit
 from ...auth.config import is_demo_mode
 from ...db import pool
+from ...field_errors import field_error
 from ...mail import send_notification_email
 from ...registry import is_module_enabled
 from ...rows import Conn
@@ -44,6 +47,12 @@ def _finalized_category(conn: Conn) -> str:
     return "Finalized Agendas"
 
 
+def require_meeting_date(meeting_date: date | None) -> None:
+    """Refuse to publish a meeting that residents could not be told the day of."""
+    if not meeting_date:
+        raise field_error("Set the meeting date before publishing this agenda.", "meeting_date")
+
+
 def finalize_agenda(
     conn: Conn, agenda_id: int, user: dict, *, status: str | None = None, require_descriptions: bool = True
 ) -> tuple[dict, bool]:
@@ -58,6 +67,8 @@ def finalize_agenda(
     if prev["finalized_at"] is not None or named_finalized(prev["status"]):
         return loaded_agenda(conn, agenda_id), False
     if require_descriptions:
+        # Staff are publishing it now. A schedule is checked for a date when it is set.
+        require_meeting_date(prev["meeting_date"])
         require_image_descriptions(conn, agenda_id)
         require_media_accessibility(conn, agenda_id)
     next_status = status or _finalized_category(conn)
