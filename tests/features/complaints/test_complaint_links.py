@@ -34,8 +34,8 @@ def test_the_link_names_the_complaint(admin_client, anon_client, applicant_clien
     made = file_complaint(client, path, complainant_email=email, complainant_name="Kai")
     number = sql("SELECT complaint_number FROM complaints WHERE id = %s", made["id"])[0]
     page = f"/app#my-complaints/{made['id']}" if signed_in else f"/#complaints/{number}"
-    for change in (lambda: say(admin_client, made), lambda: admin_client.patch(f"/api/complaints/{made['id']}", json={"status": "notice_issued"})):
+    for change in (lambda: say(admin_client, made), lambda: admin_client.patch(f"/api/complaints/{made['id']}", json={"status": "informal_resolution"})):
         sent.clear()
         assert change().status_code in (200, 201)
         (mail,) = to(sent, email)
-        assert f"{SITE}{page}" in mail["body"] and "notice_issued" not in mail["subject"] + mail["body"]
+        assert f"{SITE}{page}" in mail["body"] and "informal_resolution" not in mail["subject"] + mail["body"]

@@ -31,6 +31,8 @@ def sent(api_client, monkeypatch):
 def people(admin_client, applicant_client, api_app):
     """A permit, and two staff who both follow it."""
     permit = make_permit(admin_client, applicant_client)
+    # Notices go only to an address the applicant has proved is theirs.
+    sql("UPDATE users u SET email_verified = TRUE FROM permits p WHERE p.id = %s AND u.id = p.applicant_user_id", permit["id"])
     acting, watching = (sign_up(api_app, "non_admin_staff", "permits.manage") for _ in range(2))
     ids = [acting.user["id"], watching.user["id"]]
     ok(admin_client.put(f"/api/permits/{permit['id']}/watchers", json={"user_ids": ids}))
@@ -83,7 +85,7 @@ def test_a_nameless_member_of_staff_is_city_staff(people, sent):
 
 def test_an_issued_permit_says_what_was_paid_and_what_comes_next(people, sent):
     from app.db import pool
-    from app.modules.permits.payable import PERMIT_PAYMENTS
+    from app.modules.permits.online_payments import PERMIT_PAYMENTS
 
     permit, acting, _, owner = people
     with pool.connection() as conn, conn.transaction():
