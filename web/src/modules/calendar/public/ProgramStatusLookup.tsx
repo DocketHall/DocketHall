@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { hasPayableFee } from '../../../core/money.js';
+import { hasPayableFee, shownFee } from '../../../core/money.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import LiveStatus from '../../../core/LiveStatus.jsx';
@@ -54,14 +54,14 @@ export default function ProgramStatusLookup({
           <StatusBadge status={lookupRes.status} />{' '}
           <span className="badge">
             {lookupRes.payment_status === 'waived' && !hasPayableFee(lookupRes.fee_amount)
-              ? 'No fee' : `${lookupRes.payment_status} (${lookupRes.fee_amount || '$0'})`}
+              ? 'No fee' : `${lookupRes.payment_status} (${shownFee(lookupRes.fee_amount) || '$0.00'})`}
           </span>
           {lookupRes.program_cancelled && <div>The city cancelled this program. If you paid a fee, contact City Hall about a refund.</div>}
           {lookupRes.hold_expires_at && <div className="help-text">{holdText(lookupRes)}</div>}
           {showPay && (
             <div className="gap-above-sm">
               <button type="button" className="btn sm primary" aria-disabled={paying || undefined} onClick={() => { if (!paying) startPayment(lookupRes); }}>
-                {paying ? 'Redirecting…' : `Pay Registration Fee Online (${lookupRes.fee_amount})`}
+                {paying ? 'Redirecting…' : `Pay Registration Fee Online (${shownFee(lookupRes.fee_amount)})`}
               </button>
             </div>
           )}

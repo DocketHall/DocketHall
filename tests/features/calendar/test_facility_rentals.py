@@ -261,6 +261,18 @@ def test_an_ended_reservation_mentions_its_fee_only_when_it_was_paid(admin_clien
     assert f"(Full Day / 24hrs) {said_so}\nFee: $80.00 (paid)\nNote: Sorry" in paid
 
 
+def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, anon_client, mail, monkeypatch):
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    hall = ok(admin_client.post(f"{URL}/facilities", json={"name": "Barn", "daily_fee": "75", "deposit_amount": "100"}), 201)["id"]
+    made = ok(ask(anon_client, hall, requester_email="pat@example.com"), 201)
+    ((_, _, body),) = [m for m in mail() if m[0] == "pat@example.com"]
+    assert "(Fee: $75.00 + $100.00 deposit)" in body
+    link = next(word for word in body.split() if "confirm?token=" in word)
+    assert "(Fee: $75.00 + $100.00 deposit)" in anon_client.get(link.removeprefix("https://city.example")).text
+    ok(change(admin_client, made, status="approved"))
+    assert "Fee: $75.00 + $100.00 deposit (not paid yet)" in mail()[-1][2]
+
+
 @pytest.mark.parametrize(("before", "allowed"), [
     ("unconfirmed", {"pending", "approved", "declined", "cancelled"}), ("pending", {"approved", "declined", "cancelled"}),
     ("approved", {"cancelled"}), ("declined", {"pending"}), ("cancelled", {"approved"})])

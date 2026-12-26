@@ -18,7 +18,7 @@
 import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import { formatDateOnly, formatTime } from '../../core/api.js';
-import { hasPayableFee } from '../../core/money.js';
+import { hasPayableFee, shownFee } from '../../core/money.js';
 import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 import type { AccountReservation } from './types.js';
 
@@ -63,7 +63,7 @@ export default function AccountCard({ user, items: reservations }: { user: { ema
                     {r.status === 'unconfirmed' && <div className="muted">Open the link we emailed you to finish this request.</div>}
                   </td>
                   <td>
-                    {r.fee_amount || 'Free'}{' '}
+                    {shownFee(r.fee_amount) || 'Free'}{' '}
                     {hasPayableFee(r.fee_amount) && statusBadge(r.payment_status)}
                   </td>
                 </tr>

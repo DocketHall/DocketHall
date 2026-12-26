@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { formatDate } from '../../../core/api.js';
+import { shownFee } from '../../../core/money.js';
 import type useProgramRoster from './useProgramRoster.js';
 import type { RosterRegistration } from '../types.js';
 
@@ -77,7 +78,7 @@ export default function RosterRow({ registration: r, busyRegId, changeStatus, up
           onChange={(e) => updateRegistration(r, { payment_status: e.target.value })}
           className="inline-select"
         >
-          <option value="unpaid">Unpaid ({r.fee_amount})</option>
+          <option value="unpaid">Unpaid ({shownFee(r.fee_amount)})</option>
           <option value="paid">Paid</option>
           <option value="waived">Waived</option>
         </select>

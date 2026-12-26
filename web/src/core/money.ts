@@ -37,14 +37,29 @@ export function feeCents(text: string | null | undefined) {
   return total;
 }
 
+const SHOWN = /^\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?|\.\d{1,2})(\s*(?:deposit|each|\/\s*[a-z]+|per [a-z]+))?$/i;
+
+/**
+ * A fee typed as "50 + 100 deposit" as people read it: "$50.00 + $100.00 deposit". Words such as "Free" stay as typed.
+ * The browser's copy of `shown_fee`; both are tested against tests/fixtures/shown_fees.json.
+ */
+export function shownFee(text: string | null | undefined): string {
+  const typed = String(text || '');
+  const parts = typed.split('+').map((part) => {
+    const match = part.trim().match(SHOWN);
+    return match ? `${formatMoney(match[1].replace(/,/g, ''))}${match[2] || ''}` : part.trim();
+  });
+  return parts.length === 1 || parts.every(Boolean) ? parts.join(' + ') : typed;
+}
+
 /** A fee as it is written, with the total when it adds more than one amount, such as a deposit. */
 export function feeWithTotal(text: string) {
-  return text.includes('+') && feeCents(text) > 0 ? `${text}, ${formatMoney(feeCents(text) / 100)} in all` : text;
+  return text.includes('+') && feeCents(text) > 0 ? `${shownFee(text)}, ${formatMoney(feeCents(text) / 100)} in all` : shownFee(text);
 }
 
 /** The price of a day of something rented, such as "$50.00 per day", or "Free". */
 export function dayPrice(fee: string | null | undefined, unit: string) {
-  return /^(\$?0+(\.0+)?|free)?$/i.test(String(fee || '').trim()) ? 'Free' : `${fee}${unit}`;
+  return /^(\$?0+(\.0+)?|free)?$/i.test(String(fee || '').trim()) ? 'Free' : `${shownFee(fee)}${unit}`;
 }
 
 /** True when a fee text asks for a payment. */

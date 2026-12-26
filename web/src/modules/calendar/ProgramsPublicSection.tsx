@@ -18,7 +18,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { hasPayableFee } from '../../core/money.js';
+import { hasPayableFee, shownFee } from '../../core/money.js';
 import { contactMissing } from './public/contactMissing.js';
 import { confirmPayment } from '../../core/billPayments.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
@@ -183,7 +183,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   }
 
   async function startPayment(reg: PublicRegistration) {
-    if (!(await confirmPayment(`program registration ${reg.registration_number}`, reg.fee_amount!))) return; // only offered when there is a fee
+    if (!(await confirmPayment(`program registration ${reg.registration_number}`, shownFee(reg.fee_amount)))) return; // only offered when there is a fee
     setPaying(true);
     try {
       await startCheckout('program_registration', reg.id, reg.registration_number);

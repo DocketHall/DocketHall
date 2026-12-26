@@ -145,6 +145,25 @@ def parse_plain_cents(text: str | None) -> int | None:
     return _cents(match.group(1)) if match else None
 
 
+_SHOWN_RE = re.compile(
+    r"\$?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?|\.[0-9]{1,2})(\s*(?:deposit|each|/\s*[a-z]+|per [a-z]+))?",
+    re.IGNORECASE,
+)
+
+
+def shown_fee(text: str | None) -> str:
+    """A fee typed as "50 + 100 deposit" as people read it: "$50.00 + $100.00 deposit". Words such as "Free" stay as typed.
+
+    web/src/core/money.ts repeats it for the browser. Both are tested against tests/fixtures/shown_fees.json.
+    """
+    parts = []
+    for part in str(text or "").split("+"):
+        match = _SHOWN_RE.fullmatch(part.strip())
+        parts.append(f"{format_cents(_cents(match[1].replace(',', '')))}{match[2] or ''}" if match else part.strip())
+    # An empty part means a plus sign in prose, such as "ages 6+".
+    return " + ".join(parts) if len(parts) == 1 or all(parts) else str(text)
+
+
 def _is_clear_fee(text: str) -> bool:
     """Whether `parse_fee_cents` reads all of what this text says about money."""
     if not text.strip():
