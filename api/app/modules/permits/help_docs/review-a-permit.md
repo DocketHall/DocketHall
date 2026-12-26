@@ -31,7 +31,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 8. Select **Issue Permit**.
 9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)**, which a denial requires, and select **Save Review**.
 10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. Its scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest. A **Denied** application cannot be withdrawn.
-11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**. If an inspection did not pass or is still to be made, or no final inspection is recorded, you are told and must confirm it.
+11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**. If an inspection did not pass, is still to be made or was cancelled and not done again, or no final inspection is recorded, you are told and must confirm it.
 
 ### Print hearing letters for neighbors
 

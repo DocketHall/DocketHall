@@ -112,7 +112,8 @@ def test_a_visit_without_a_day_is_not_called_scheduled(admin_client, sent):
     ([("Framing", "passed"), ("Final", "scheduled")], "Final has not been made yet."),
     ([("Framing", "passed")], "No final inspection is recorded."),
     ([("Framing", "failed"), ("Framing", "passed"), ("Final Inspection", "passed")], ""),
-    ([("Final", "cancelled")], ""),
+    ([("Final", "cancelled")], "Final was cancelled and not done again."),
+    ([("Final", "cancelled"), ("Final", "passed")], ""),
     ([], ""),
 ])
 def test_a_permit_is_closed_over_unfinished_inspections_only_on_purpose(admin_client, applicant_client, visits, issue):
