@@ -78,7 +78,7 @@ test('beside each public PDF of a complaint, in the log book and on the public p
 
 test('beside the receipt of a public bill', async ({ staff, visitor, tag }) => {
   const ref = `CIT-${tag.toUpperCase()}`;
-  await send(staff, 'post', '/api/payments/bills', { reference_number: ref, bill_type: 'citation', payer_name: 'Pat Sample', amount_due: '80.00' });
+  await send(staff, 'post', '/api/payments/bills', { reference_number: ref, bill_type: 'citation', payer_name: 'Pat Sample', amount_due: '80.00', description: 'Parking' });
   await visitor.goto(`/pay?ref=${ref}`);
   await visitor.getByLabel('Second detail from your bill').fill('Sample');
   await visitor.getByRole('button', { name: 'Look Up Balance' }).click();
