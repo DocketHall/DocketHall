@@ -23,7 +23,7 @@ import pytest
 from app.civic_time import city_today
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
-from tests.support.payments import make_bill, ok, sql, uid
+from tests.support.payments import make_bill, make_registration, ok, sql, uid
 from tests.support.permits import sign_up
 
 ADDRESS = "pat@example.com"
@@ -124,3 +124,30 @@ def test_a_contest_says_so(admin_client, anon_client, sent, monkeypatch, email, 
         "contact_email": email, "contact_phone": "555-0100"}))
     assert answer.get("receipt_held_back", False) is held
     assert len(to(sent, ADDRESS)) == int(bool(email) and allowed)
+
+
+def test_a_visitor_nobody_can_email_is_told_of_no_held_receipt(anon_client, monkeypatch):
+    hall = sql("INSERT INTO reservable_facilities (name) VALUES (%s) RETURNING id", f"Hall {uid()}")[0]
+    asked = limit(monkeypatch, "reservations.reservation_requests", False)
+    answer = ok(anon_client.post("/api/calendar/reservations/public", json={
+        "facility_id": hall, "event_date": str(city_today() + timedelta(days=30)), "event_title": "Party",
+        "requester_name": "Pat", "requester_email": ADDRESS}), 201)
+    assert not answer.get("receipt_held_back") and asked == []
+
+
+def test_only_categories_that_were_typed_are_listed(api_client):
+    from app.db import pool
+    from app.modules.records.queries import record_categories
+
+    sql("INSERT INTO repository_documents (title, category) VALUES ('Lease', 'Leases'), ('Loose', '')")
+    with pool.connection() as conn:
+        assert record_categories(conn) == ["Leases"]
+
+
+def test_a_registration_is_paid_only_by_its_own_payment(admin_client, anon_client):
+    from app.db import pool
+    from app.modules.reservations.program_queries import registration_is_paid
+
+    owed, paid = (make_registration(admin_client, anon_client, payment_status=status) for status in ("unpaid", "paid"))
+    with pool.connection() as conn:
+        assert (registration_is_paid(conn, owed["id"]), registration_is_paid(conn, paid["id"])) == (False, True)
