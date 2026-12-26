@@ -10,6 +10,7 @@ import os
 import pathlib
 import sys
 import tempfile
+from datetime import date
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "api"))
@@ -43,6 +44,7 @@ def generate_samples(out_dir: pathlib.Path) -> list[pathlib.Path]:
             fixtures.SAMPLE_COMPLIANCE_PROGRAM,
             '<p class="letterhead"><strong>City of Oakridge</strong><br/>1 Town Sq · 651-555-0100</p>',
             f"{BASE_URL}/api/permits/public/verify?code=sample",
+            date(2027, 6, 1),  # between the sample's last inspection and its next
         ),
         "utility_statement.pdf": render_utility_batch_pdf([fixtures.SAMPLE_UTILITY_BILL]),
         "agenda_packet_without_cover_sheets.pdf": build_agenda_packet_pdf(
