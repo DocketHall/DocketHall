@@ -80,10 +80,14 @@ export default function CitationHearingReview({
           {reviewing.dispute_contact_phone}
         </p>
       )}
+      <p id="contest-emailed" className="field-hint flush">
+        When you decide a contest, the person is emailed the decision, a changed amount and these notes, if there is an address.
+      </p>
       <label>
         Hearing Decision &amp; Notes
         <textarea
           id="contest-notes"
+          aria-describedby="contest-emailed"
           rows={3}
           maxLength={decisionLimit(reviewing)}
           value={resolutionNotes}

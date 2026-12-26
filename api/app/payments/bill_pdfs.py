@@ -15,13 +15,14 @@
 
 """Bill receipts and utility statements as PDFs."""
 import re
-from datetime import date
+from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
 from fastapi.responses import Response
 
 from .. import mail
 from ..auth.sessions import current_user
+from ..civic_time import city_timezone
 from ..db import pool
 from ..rows import Conn
 from ..stripe_api import get_external_payment_url
@@ -36,7 +37,9 @@ from .bills import (
     pay_link,
 )
 from ..pdf.letterhead import letterhead_html
-from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
+from ..pdf.ua import data_table_html, esc, esc_lines, kv_table_html, render_pdf_ua
+from ..registry import is_feature_enabled, is_public_card_enabled
+from ..site_settings.queries import load_site_settings
 from ..pdf_accessibility.status import other_format_html
 from ..pdf.file_names import named_for_title
 
@@ -248,7 +251,42 @@ def _statements_title(bills: list[dict]) -> str:
     return ", ".join(part for part in parts if part)
 
 
-def render_bill_pdf(bill: dict, letterhead: str = "", other_format: str = "", pay_page: str = "") -> bytes:
+def _issued_on(conn: Conn, bill: dict) -> str:
+    """The city's date on which the bill was made."""
+    if not bill.get("created_at"):
+        return ""
+    return _display_date(datetime.fromisoformat(bill["created_at"]).astimezone(city_timezone(conn)).date().isoformat())
+
+
+def _citation_instructions_html(conn: Conn, bill: dict) -> str:
+    """How to pay a citation that is still owed, and how to contest it, for the paper handed to the person."""
+    if bill.get("bill_type") != "citation" or bill.get("payment_status") not in ("unpaid", "partial"):
+        return ""
+    ref = esc(bill["reference_number"])
+    settings = load_site_settings(conn)
+    city_hall = ", ".join(
+        " ".join(str(value).split()) for value in (settings.get("office_address"), settings.get("office_phone")) if value
+    )
+    city_hall = f"City Hall ({esc(city_hall)})" if city_hall else "City Hall"
+    site = mail.get_app_base_url(None, require_configured=True) if is_public_card_enabled("citations") else ""
+    look_up = (
+        f"go to {esc(site)}/citations and enter citation number {ref} with a second detail it asks for, "
+        "such as your street number or last name"
+    )
+    pay = f"<p>To pay online, {look_up}.</p>" if site else ""
+    pay += f"<p>To pay in person or ask how to pay by mail, contact {city_hall}. Give citation number {ref}.</p>"
+    if bill.get("dispute_status"):
+        contest = f"<p>A contest of this citation is on record. Ask {city_hall} about it.</p>"
+    elif site and is_feature_enabled("citations", "online_contest"):
+        contest = f"<p>To contest it or ask for a hearing, {look_up}, then select Contest. Or contact {city_hall}.</p>"
+    else:
+        contest = f"<p>To contest it or ask for a hearing, contact {city_hall}.</p>"
+    return f"<h2>How to Pay</h2>{pay}<h2>How to Contest</h2>{contest}"
+
+
+def render_bill_pdf(
+    bill: dict, letterhead: str = "", other_format: str = "", pay_page: str = "", *, issued: str = "", instructions: str = ""
+) -> bytes:
     # Citations and fees also keep bookkeeping values in statement_meta.
     if bill.get("statement_meta") and bill.get("bill_type") == "utility":
         return render_utility_statement_pdf(bill, other_format, pay_page)
@@ -258,12 +296,18 @@ def render_bill_pdf(bill: dict, letterhead: str = "", other_format: str = "", pa
         ("Type", bill["bill_type"].upper()),
         ("Status", bill["payment_status"].upper()),
     ]
+    citation = bill.get("bill_type") == "citation"
+    if issued:
+        details.append(("Date Issued", issued))
+    # The public copy leaves the name out: the second detail that opens it does not prove who is asking.
+    if bill.get("payer_name"):
+        details.append(("Issued To" if citation else "Billed To", bill["payer_name"]))
     if bill.get("account_number"):
         details.append(("Account #", bill["account_number"]))
     if bill.get("service_address"):
         details.append(("Service / Property Address", bill["service_address"]))
     if bill.get("due_date"):
-        details.append(("Due Date", bill["due_date"]))
+        details.append(("Due Date", _display_date(bill["due_date"])))
     if bill.get("dispute_status"):
         details.append(("Dispute / Hearing Status", bill["dispute_status"].upper()))
 
@@ -273,13 +317,17 @@ def render_bill_pdf(bill: dict, letterhead: str = "", other_format: str = "", pa
     if bill.get("amount_paid"):
         rows.append(["Amount Paid", str(bill["amount_paid"])])
 
+    description = str(bill.get("description") or "").strip()
+    about = f"<h2>{'Violation' if citation else 'Description'}</h2><p>{esc_lines(description)}</p>" if description else ""
     # Not a receipt until the city has the money.
     heading = "Billing Receipt" if bill["payment_status"] in ("paid", "refunded") else "Bill"
     body = (
         f"{letterhead}<h1>{heading}</h1>"
         f"{kv_table_html(details, caption='Billing Details')}"
+        f"{about}"
         "<h2>Itemized Charges</h2>"
         f"{data_table_html(['Description', 'Amount'], rows)}"
+        f"{instructions}"
     )
     # A resident's copy of a utility statement leaves out the statement details, so it is printed as a plain bill.
     if bill.get("bill_type") == "utility":
@@ -307,7 +355,8 @@ def download_staff_bill_pdf(bill_id: int, request: Request, user: dict = Depends
         letterhead = letterhead_html(conn)
         other_format = other_format_html(conn)
         pay_page = online_pay_base(conn, request)
-    pdf = render_bill_pdf(bill, letterhead, other_format, pay_page)
+        issued, instructions = _issued_on(conn, bill), _citation_instructions_html(conn, bill)
+    pdf = render_bill_pdf(bill, letterhead, other_format, pay_page, issued=issued, instructions=instructions)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,
@@ -330,7 +379,9 @@ def download_public_bill_pdf(reference_number: str, request: Request, verify: st
     if not may_open_online(current_user(request), row, public_bill_types()):
         raise HTTPException(status_code=404, detail="Bill not found")
     bill = row_to_bill(row, include_private=False)
-    pdf = render_bill_pdf(bill, letterhead, other_format, pay_page)
+    with pool.connection() as conn:
+        issued, instructions = _issued_on(conn, bill), _citation_instructions_html(conn, bill)
+    pdf = render_bill_pdf(bill, letterhead, other_format, pay_page, issued=issued, instructions=instructions)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,

@@ -57,6 +57,10 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
       </div>
 
       <div className="small-text">
+        <strong>Date Observed:</strong> {selected.date_observed || 'Not given'}
+      </div>
+
+      <div className="small-text">
         <strong>Conduct Reported:</strong> {selected.conduct_description}
       </div>
     </>

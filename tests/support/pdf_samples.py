@@ -97,7 +97,7 @@ def bills(admin) -> dict[str, bytes]:
     """A statement batch, a utility bill's receipt, another bill's receipt, and the tax roll."""
     batch = import_batch(admin, rows=3, mailing_address_line1="1 Main St")["batch_id"]
     utility = sql("SELECT id FROM municipal_bills WHERE bill_type = 'utility' ORDER BY id LIMIT 1")[0]
-    citation = make_bill(admin)["id"]
+    citation = make_bill(admin, description="Parked overnight.\nElm Street side.", service_address="12 Elm St")["id"]
     ok(admin.post("/api/utilities/accounts", json={
         "account_number": "A-1", "customer_name": "Water Customer", "service_address": "1 Elm St", "parcel_id": "PAR-1"}), 201)
     empty_roll = _pdf(admin, "/api/utilities/tax-certification.pdf")

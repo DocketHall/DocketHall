@@ -12,13 +12,13 @@ Report a possible breaking of city rules, such as a nuisance, noise or property 
 
 ## Who can do this
 
-Anyone. You can file without an account. Sign in first if you want to follow it under **My Reports**.
+Anyone. You can file without an account. To follow it under **My Reports**, sign in first, or give your email address and later create an account with that address and verify it.
 
 ## Before you start
 
 Know the facts: where, when and what you saw.
 
-What is public: a complaint appears in the public log once staff start work on it or close it. That includes the address, the person named, the code section and your description. Your name and contact details are never shown. Do not put anything in the description that identifies you.
+What is public: a complaint appears in the public log once staff start work on it or close it. That includes the address, the person named, the code section and your description, word for word. Your name and contact details are never shown. Do not put anything in the description that identifies you.
 
 Photos and files: the place and camera saved in a photo, and the author's name saved in a PDF, .docx or .xlsx file, are removed when you send it. What the picture shows, what the text says and the file's name stay as they are.
 

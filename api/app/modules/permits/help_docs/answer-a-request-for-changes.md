@@ -22,7 +22,7 @@ Read the city's note and gather any new files.
 
 1. Open [**My Permits**](/app/my-permits) and select **Open** on the permit.
 2. Read the message under "The city needs changes before it can continue."
-3. To fix your answers, select **Edit Application**. Make your changes. Then select **Send Back to City**, or **Save for Later** to finish another time.
+3. To fix your answers, select **Edit Application**. The page shows **What the city asked for** above your answers, and counts the files already attached. Make your changes. Then select **Send Back to City**, or **Save for Later** to finish another time.
 4. To add files only, select **Add Documents**. Choose the type of document, then select **+ Upload Document**.
 5. If you only added files, select **Send Back to City** at the top of the permit.
 

@@ -180,7 +180,11 @@ MODULE = CivicModule(
         figures=parts.public_figures,
         performance=parts.PERFORMANCE,
     ),
-    account=Account(lists=(AccountList("complaints", parts.account_complaints, parts.complaint_totals),)),
+    account=Account(
+        lists=(AccountList("complaints", parts.account_complaints, parts.complaint_totals),),
+        items=parts.account_orders,
+        email_verified=parts.email_verified,
+    ),
     alerts=Alerts(
         groups=("complaints",),
         webhooks={

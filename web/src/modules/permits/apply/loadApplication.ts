@@ -140,6 +140,7 @@ function restoreLinks(d: PermitDetail, set: ApplicationSetters) {
 function restoreDraft(d: PermitDetail, set: ApplicationSetters) {
   set.setCorrecting(d.status === 'needs_info');
   set.setCorrectingName(`${d.permit_type_name}: ${d.permit_use_name}`);
+  set.setCorrectingNote(text(d.review_notes));
   set.setDraftId(d.id);
   set.setDraftNumber(text(d.permit_number));
   if (d.permit_type_id) set.setTypeId(String(d.permit_type_id));

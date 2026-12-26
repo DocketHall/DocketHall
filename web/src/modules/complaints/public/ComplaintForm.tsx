@@ -40,7 +40,7 @@ function IncidentFields({ filing, presets, me }: { filing: Filing; presets: stri
   return (
     <fieldset className="form-section">
       <legend>What happened</legend>
-      <Field label="Specific Conduct Complained About" required hint="Say what you saw, where, and any contact you have already had about it.">
+      <Field label="Specific Conduct Complained About" required hint="Say what you saw, where, and any contact you have already had about it. These words are published exactly as typed in the public Complaint Log Book once staff start work on the complaint or close it, so leave out your name and anything that identifies you.">
         <textarea id="pub-complaint-conduct" name="conduct_description" rows={6} maxLength={5000} value={conduct} onChange={(e) => setConduct(e.target.value)} />
       </Field>
       <AddressPicker
