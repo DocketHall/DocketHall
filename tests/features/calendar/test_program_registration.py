@@ -746,7 +746,8 @@ def test_a_program_takes_registrations_through_its_deadline_day(admin_client, an
 def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, api_app, mail):
     parent = sign_up(api_app)
     ok(join(parent, program(admin_client, fee_amount="25"), email=parent.user["email"], phone=""), 201)
-    assert "Fee: $25.00 (not paid yet)" in mail()[0][2]
+    [body] = [text for _, subject, text in mail() if subject.startswith("Program Registration ")]
+    assert "Fee: $25.00 (not paid yet)" in body
     lists = ok(parent.get("/api/my-account/summary"))["module_lists"]
     [detail] = [i["detail"] for m in lists if m["id"] == "reservations" for i in m["items"]]
     assert detail.endswith("Fee $25.00 not paid.")
