@@ -39,14 +39,7 @@ def _ink_regions(image) -> list[Box]:
     width, height = small.size
     data = small.tobytes()
     runs: list[tuple[int, int, int]] = []
-    parent: list[int] = []
-
-    def root(n: int) -> int:
-        while parent[n] != n:
-            parent[n] = parent[parent[n]]
-            n = parent[n]
-        return n
-
+    touching: list[list[int]] = []  # for each run, all the runs of the same area; they share one list
     above: list[int] = []
     for y in range(height):
         row: list[int] = []
@@ -55,18 +48,22 @@ def _ink_regions(image) -> list[Box]:
             start, end = match.start() - y * width, match.end() - y * width
             number = len(runs)
             runs.append((y, start, end))
-            parent.append(number)
+            touching.append([number])
             row.append(number)
             while waiting < len(above) and runs[above[waiting]][2] < start:
                 waiting += 1
             for other in above[waiting:]:
                 if runs[other][1] > end:
                     break
-                parent[root(other)] = root(number)
+                if touching[other] is not touching[number]:
+                    fewer, more = sorted((touching[other], touching[number]), key=len)
+                    more += fewer
+                    for run in fewer:
+                        touching[run] = more
         above = row
     boxes: dict[int, list[int]] = {}
     for number, (y, start, end) in enumerate(runs):
-        box = boxes.setdefault(root(number), [start, y, end, y + 1])
+        box = boxes.setdefault(id(touching[number]), [start, y, end, y])
         box[0], box[2], box[3] = min(box[0], start), max(box[2], end), y + 1
     return [(b[0] * _SHRINK, b[1] * _SHRINK, b[2] * _SHRINK, b[3] * _SHRINK) for b in boxes.values()]
 
@@ -92,21 +89,18 @@ def unread_marks(png_path: str, words: list[dict]) -> list[Box]:
     regions = _ink_regions(image)
     pictures = [r for r in regions if r[3] - r[1] > height * 4 and r[2] - r[0] > height * 4]
 
-    def is_edge_of_a_word(x0: float, middle: float, x1: float) -> bool:
+    def is_edge_of(word: dict, x0: float, x1: float) -> bool:
         """The box around a word is sometimes a little too narrow for it."""
-        near = height * 0.2
-        return x1 - x0 < height and any(
-            w["y0"] <= middle <= w["y1"] and (abs(x0 - w["x1"]) < near or abs(w["x0"] - x1) < near) for w in words
-        )
+        return x1 - x0 < height and min(abs(x0 - word["x1"]), abs(word["x0"] - x1)) < height * 0.2
 
     marks = []
     for x0, y0, x1, y1 in regions:
-        middle = (y0 + y1) / 2
+        beside = [w for w in words if w["y0"] <= (y0 + y1) / 2 <= w["y1"]]
         if (
-            height * 0.5 <= y1 - y0 <= height * 2
+            beside
+            and height * 0.5 <= y1 - y0 <= height * 2
             and x1 - x0 >= height * 0.15
-            and any(w["y0"] <= middle <= w["y1"] for w in words)
-            and not is_edge_of_a_word(x0, middle, x1)
+            and not any(is_edge_of(w, x0, x1) for w in beside)
             and not any(p[0] <= x0 and x1 <= p[2] and p[1] <= y0 and y1 <= p[3] for p in pictures)
         ):
             marks.append((x0, y0, x1, y1))
@@ -115,10 +109,8 @@ def unread_marks(png_path: str, words: list[dict]) -> list[Box]:
 
 def _shared(word: dict, box: Box) -> float:
     """How much of the smaller of the two the other one covers."""
-    wide = min(word["x1"], box[2]) - max(word["x0"], box[0])
-    high = min(word["y1"], box[3]) - max(word["y0"], box[1])
-    if wide <= 0 or high <= 0:
-        return 0.0
+    wide = max(0.0, min(word["x1"], box[2]) - max(word["x0"], box[0]))
+    high = max(0.0, min(word["y1"], box[3]) - max(word["y0"], box[1]))
     smaller = min((word["x1"] - word["x0"]) * (word["y1"] - word["y0"]), (box[2] - box[0]) * (box[3] - box[1]))
     return wide * high / max(1.0, smaller)
 
@@ -163,18 +155,17 @@ def _read_cells(png_path: str, marks: list[Box], height: float, read: Callable[[
     around, margin, gap = int(height * 0.4), int(height * 2), int(height)
     with Image.open(png_path) as opened:
         page = opened.convert("L")
+    corners = [(max(0, int(c[0]) - around), max(0, int(c[1]) - around)) for c in cells]
     cuts = [
-        page.crop((
-            max(0, int(c[0]) - around), max(0, int(c[1]) - around),
-            min(page.width, int(c[2]) + around), min(page.height, int(c[3]) + around),
-        )) for c in cells
+        page.crop((left, up, min(page.width, int(c[2]) + around), min(page.height, int(c[3]) + around)))
+        for c, (left, up) in zip(cells, corners, strict=True)
     ]
     sheet = Image.new("L", (max(c.width for c in cuts) + margin * 2, sum(c.height + gap for c in cuts) + margin * 2), 255)
     places: list[tuple[int, int, int, int]] = []
     top = margin
-    for cell, cut in zip(cells, cuts, strict=True):
+    for (left, up), cut in zip(corners, cuts, strict=True):
         sheet.paste(cut, (margin, top))
-        places.append((top, top + cut.height, max(0, int(cell[0]) - around) - margin, max(0, int(cell[1]) - around) - top))
+        places.append((top, top + cut.height, left - margin, up - top))
         top += cut.height + gap
     sheet_path = f"{png_path}.cells.png"
     try:

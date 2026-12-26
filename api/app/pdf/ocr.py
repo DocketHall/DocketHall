@@ -409,7 +409,7 @@ class _PageOcr:
             words: list[dict] = []
             found: set[str] = set()
             text = self.read_image(img_path, words, found)
-            if typed and words:
+            if typed:
                 words = without_typed(words, typed)
                 text = "\n".join(" ".join(w["text"] for w in line) for line in layout_order(words))
             if reason == "stamped" and not self.is_worth_adding(p_idx, img_path, words, found, ink):
