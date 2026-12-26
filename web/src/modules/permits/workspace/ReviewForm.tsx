@@ -30,7 +30,7 @@ type SetReview = (key: keyof ReviewValues) => (e: ChangeEvent<HTMLInputElement |
 type Tags = { id: number; label: string }[];
 
 /** Statuses a permit can have that staff cannot move it to. The list offers one only while the permit has it. */
-const KEPT_STATUSES = ['draft', 'revoked', 'withdrawn', 'expired', 'cancelled'];
+const KEPT_STATUSES = ['draft', 'revoked', 'expired', 'cancelled'];
 
 function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSendReviewOpen }: {
   permit: PermitDetail; status: string; setReview: SetReview; outstandingTags: Tags; setSendReviewOpen: (open: boolean) => void;
@@ -48,6 +48,7 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           <option value="issued">Issued</option>
           <option value="denied">Denied</option>
           <option value="closed">Closed</option>
+          <option value="withdrawn">Withdrawn</option>
         </select>
       </div>
       <div className="field field-grow">

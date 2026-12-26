@@ -90,6 +90,12 @@ describe('permit workspace', () => {
     await act(async () => {});
   });
 
+  it('lets staff record an application as withdrawn', async () => {
+    render(show(permit));
+    expect(screen.getByRole('option', { name: 'Withdrawn' })).toBeInTheDocument();
+    await act(async () => {});
+  });
+
   it('offers Paid only while the permit is already paid', async () => {
     const { rerender } = render(show(permit));
     expect(screen.queryByRole('option', { name: 'Paid' })).not.toBeInTheDocument();

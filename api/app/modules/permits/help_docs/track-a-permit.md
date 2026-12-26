@@ -44,7 +44,7 @@ Nothing to undo. A message cannot be taken back once sent.
 - Your permit is not listed: check that you signed in with the account you applied from.
 - "Your permits could not be loaded.": select **Try Again**.
 - There is no **Renew** button and the list says "To renew, contact City Hall.": a renewal of this permit was revoked. Only city staff can start another one.
-- You want to withdraw an application you already sent: there is no button for this. Contact City Hall.
+- You want to withdraw an application you already sent: there is no button for this. Contact City Hall, where staff can mark it **Withdrawn**.
 
 ## Related
 
