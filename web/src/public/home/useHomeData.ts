@@ -24,7 +24,7 @@ import { safeAppRedirectPath } from '../../core/safeUrl.js';
 import { onLocationChange, replaceUrl } from '../../core/router.js';
 import { publicRequest } from '../../core/publicRequest.js';
 import { withModulesOff } from '../../core/siteParts.js';
-import { cardOf, findTab, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
+import { cardOf, findTab, isPageName, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
 import type { CatalogState, ModulePageInfo, PublicBranding, PublicFeatures, PublicUser } from '../types.js';
 
 /** What opening the starting page sets. */
@@ -54,7 +54,7 @@ function openStartingPage(list: string[], feats: PublicFeatures, { setActiveTab,
   let parsed: { tab: string; slug: string; fromHash: boolean } = parsePublicLocation(location.pathname, location.hash);
   const moved = findTab(parsed.tab)?.movedTo?.(new URLSearchParams(location.search));
   if (moved) parsed = { ...moved, fromHash: true };
-  if (isPublicTabAllowed(parsed.tab, list, feats)) {
+  if (isPageName(parsed.tab) && isPublicTabAllowed(parsed.tab, list, feats)) {
     setActiveTab(parsed.tab);
     setActiveItemSlug(parsed.slug || '');
     if (parsed.fromHash) {
