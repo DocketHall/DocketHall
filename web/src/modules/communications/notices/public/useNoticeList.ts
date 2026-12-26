@@ -27,7 +27,7 @@ const NOTICES_PAGE_SIZE = 100;
 
 /** The accessible versions of notices' attachments, by where each stands. */
 interface Companions {
-  items?: { source_id: number | string }[];
+  items?: { source_id: number | string; web_only?: boolean }[];
   updating?: { source_id: number | string }[];
   archived?: { source_id: number | string; url: string }[];
 }
@@ -35,6 +35,7 @@ interface Companions {
 /** Published notices for the category and search, and which of them have an accessible version. */
 export function useNoticeList({ cat, q }: { cat: string; q: string }) {
   const [companionIds, setCompanionIds] = useState(() => new Set<number>());
+  const [webOnlyIds, setWebOnlyIds] = useState(() => new Set<number>());
   const [updatingIds, setUpdatingIds] = useState(() => new Set<number>());
   const [archivedEntries, setArchivedEntries] = useState(() => new Map<number, string>());
 
@@ -55,11 +56,12 @@ export function useNoticeList({ cat, q }: { cat: string; q: string }) {
     publicData('/api/pdf/public/companions?source_type=notice', { items: [] })
       .then((d: Companions) => {
         setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id))));
+        setWebOnlyIds(new Set((d.items || []).filter((c) => c.web_only).map((c) => Number(c.source_id))));
         setUpdatingIds(new Set((d.updating || []).map((c) => Number(c.source_id))));
         setArchivedEntries(new Map((d.archived || []).map((c) => [Number(c.source_id), c.url])));
       })
       .catch(() => setCompanionIds(new Set<number>()));
   }, []);
 
-  return { list, items, companionIds, updatingIds, archivedEntries };
+  return { list, items, companionIds, webOnlyIds, updatingIds, archivedEntries };
 }

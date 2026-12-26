@@ -39,7 +39,7 @@ export default function NoticesPublicTab({ me = null, features = {}, initialItem
   const [q, setQ] = useState('');
   const [expandedId, setExpandedId] = useState<number | null>(() => (initialItemId ? Number(initialItemId) || null : null));
   const response = useNoticeResponse(me);
-  const { list, items, companionIds, updatingIds, archivedEntries } = useNoticeList({ cat, q });
+  const { list, items, companionIds, webOnlyIds, updatingIds, archivedEntries } = useNoticeList({ cat, q });
   usePageTitle(items.find((n: Notice) => n.id === expandedId)?.title);
 
   useEffect(() => {
@@ -90,6 +90,7 @@ export default function NoticesPublicTab({ me = null, features = {}, initialItem
                 isOpen={expandedId === n.id}
                 onToggle={toggle}
                 companionIds={companionIds}
+                webOnly={webOnlyIds.has(n.id)}
                 updatingIds={updatingIds}
                 archiveEntry={archivedEntries.get(n.id)}
                 response={response}
