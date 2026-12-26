@@ -37,7 +37,7 @@ import { useRecordActions } from './useRecordActions.js';
 import { useRecordLists } from './useRecordLists.js';
 import { useSelectedRecord } from './useSelectedRecord.js';
 import {
-  EMPTY_FORM, PUBLISH_WITHOUT_FILE, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays,
+  EMPTY_FORM, PUBLISH_WITHOUT_FILE, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays, CategoriesContext,
 } from './recordFields.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
@@ -152,6 +152,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
   usePageTitle(selected ? selected.title : ({ repository: 'Repository', foia: 'FOIA Requests', add: 'New Record', notifications: 'Notifications' } as Record<string, string>)[tab]);
 
   return (
+    <CategoriesContext.Provider value={lists.categories}>
     <div ref={keepRef} className="stack-lg">
       <RecordsHeader tab={tab} setTab={setTab} foiaOn={foiaShown} canManage={canManage} items={items} hasMore={list.hasMore} />
 
@@ -203,5 +204,6 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
       )}
       {overrideDialog}
     </div>
+    </CategoriesContext.Provider>
   );
 }

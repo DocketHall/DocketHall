@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { createContext } from 'react';
 import type { RepositoryRecord } from './types.js';
 
 export interface RecordForm {
@@ -54,6 +55,11 @@ export const CATEGORIES = [
   'Policy',
   'Other',
 ];
+
+/** The usual categories, then any others that records already have, such as imported ones. */
+export const withCategories = (used: string[]) => [...CATEGORIES, ...used.filter((c) => c && !CATEGORIES.includes(c))];
+
+export const CategoriesContext = createContext<string[]>(CATEGORIES);
 
 export const STATUSES = ['active', 'pending', 'expired', 'archived', 'superseded'];
 

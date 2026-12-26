@@ -81,6 +81,12 @@ def public_record_facets(conn: Conn, *, today: date) -> list[Row]:
     ).fetchall()
 
 
+def record_categories(conn: Conn) -> list[str]:
+    """Every category a record has, also those only an import or an integration gave."""
+    rows = conn.execute("SELECT DISTINCT category FROM repository_documents WHERE category <> ''").fetchall()
+    return sorted((r["category"] for r in rows), key=str.lower)
+
+
 def staff_records(
     conn: Conn, *, category: str, status: str, words: str, expiring_on: date | None, limit: int, offset: int
 ) -> list[Row]:

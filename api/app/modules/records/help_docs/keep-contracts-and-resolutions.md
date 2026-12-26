@@ -22,7 +22,7 @@ Have the document files and their dates. Each file can be up to 50 MB. Decide wh
 
 1. Open [**Contracts & Resolutions**](/app/records-repo).
 2. Select **+ Add Record**.
-3. Fill in **Title**, **Category** and **Status**. Add the document number, counterparty, dates and tags if you have them. Residents filter public records by the year of **Effective Date**; without one, a record is listed as **Undated**.
+3. Fill in **Title**, **Category** and **Status**. Add the document number, counterparty, dates and tags if you have them. The category filter also lists any other category your records already have, such as one that came with imported records. Residents filter public records by the year of **Effective Date**; without one, a record is listed as **Undated**.
 4. Set **Renewal Notice (days)** to how early you want a warning before expiry.
 5. Check **Publish to public repository endpoint** only if the public may see it. **Auto-unpublish from Public Portal after Expiration Date** hides it when it expires.
 6. Select **Save Record**. A new record has no file yet, so publishing it at once asks you to confirm. To send subscribers to a file, save without publishing, add the file, then publish.

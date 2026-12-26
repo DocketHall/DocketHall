@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { CATEGORIES, STATUSES } from './recordFields.js';
+import { useContext } from 'react';
+import { CategoriesContext, STATUSES } from './recordFields.js';
 import type { RecordForm } from './recordFields.js';
 
 /** The grid of short fields on the new-record form. */
@@ -23,6 +24,7 @@ export default function NewRecordFields({ newForm, setNewForm }: {
   newForm: RecordForm;
   setNewForm: (form: RecordForm) => void;
 }) {
+  const categories = useContext(CategoriesContext);
   return (
     <div
       className="card-grid"
@@ -45,7 +47,7 @@ export default function NewRecordFields({ newForm, setNewForm }: {
           value={newForm.category}
           onChange={(e) => setNewForm({ ...newForm, category: e.target.value })}
         >
-          {CATEGORIES.map((c) => (
+          {categories.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>

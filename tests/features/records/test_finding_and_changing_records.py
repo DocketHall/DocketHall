@@ -236,3 +236,10 @@ def test_work_on_one_request_leaves_the_others_alone(admin_client, anon_client):
     ok(admin_client.delete(f"{url}/{made['second'][0]}"))
     assert [r["subject"] for r in ok(admin_client.get(url))] == ["first"]
     assert packet("first") == b"first"
+
+
+def test_the_staff_list_names_every_category_in_use(admin_client, shelf):
+    make(admin_client, "Spring", category="newsletter")
+    make(admin_client, "Hearing", category="Public Notice")
+    in_use = ok(admin_client.get("/api/records", params={"category": "Policy"}))["categories"]
+    assert in_use == ["Contract", "newsletter", "Policy", "Public Notice"]

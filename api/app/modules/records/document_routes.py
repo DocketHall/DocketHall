@@ -75,7 +75,8 @@ def list_records(
         )
         rows = cut_page(response, rows, limit, offset)
         items = documents.record_answers(conn, rows, include_internal=has_permission(user, "records.manage"))
-    return {"items": items, "expiring_count": expiring_count}
+        categories = documents.categories_in_use(conn)
+    return {"items": items, "expiring_count": expiring_count, "categories": categories}
 
 
 @router.post("", status_code=201)
