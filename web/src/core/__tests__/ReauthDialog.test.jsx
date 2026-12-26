@@ -46,6 +46,47 @@ describe('password re-confirmation', () => {
     expect(calls.filter(([u]) => u === '/api/users/3').map(([, b]) => b)).toEqual(['{"is_active":false}', '{"is_active":false}']);
   });
 
+  describe('with Microsoft 365', () => {
+    /** Opens the dialog over a half-filled form. `accounts` says who is signed in, each time somebody asks. */
+    const start = async (accounts) => {
+      const confirmed = { yet: false };
+      vi.stubGlobal('fetch', vi.fn(async (url) => {
+        if (url === '/api/auth/sso-providers') return jsonResponse({ o365_enabled: true });
+        if (url === '/api/me') {
+          const username = accounts.shift();
+          return username ? jsonResponse({ username }) : jsonResponse({}, 401);
+        }
+        return confirmed.yet ? jsonResponse({ saved: true }) : jsonResponse(REAUTH, 403);
+      }));
+      render(<ToastProvider><input aria-label="First name" /></ToastProvider>);
+      fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Robin' } });
+      let pending;
+      act(() => { pending = api('/api/users', { method: 'POST', body: '{}' }); });
+      pending.catch(() => {});
+      const link = await screen.findByRole('link', { name: /Confirm with Microsoft 365/ });
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('href', '/api/auth/o365/reauth?next=%2Fapi%2Fauth%2Fo365%2Fconfirmed');
+      expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+      link.addEventListener('click', (e) => e.preventDefault());
+      fireEvent.click(link);
+      confirmed.yet = true;
+      fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+      return pending;
+    };
+
+    it('confirms in another tab, so the form keeps what was typed', async () => {
+      await expect(start(['pat', 'pat'])).resolves.toEqual({ saved: true });
+      expect(screen.getByLabelText('First name')).toHaveValue('Robin');
+    });
+
+    it.each([[['pat', 'sam'], /signed in as sam, not pat/], [['pat', ''], /no longer signed in/]])('saves nothing for another account (%s)', async (accounts, words) => {
+      const saving = start(accounts);
+      saving.catch(() => {}); // refused once the page is gone
+      expect(await screen.findByText(words)).toHaveAttribute('role', 'alert');
+      expect(fetch.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(1);
+    });
+  });
+
   it('reports the original refusal when cancelled', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url) => (url === '/api/auth/sso-providers' ? jsonResponse({}) : jsonResponse(REAUTH, 403))));
     render(<ToastProvider><p>page</p></ToastProvider>);

@@ -63,7 +63,7 @@ def test_a_step_change_can_leave_staff_to_the_change_that_follows(people, sent, 
     ok(acting.patch(f"/api/permits/{permit['id']}/workflow/{step}", json=body))
     mail = [m for m in to(sent, watching["email"]) if "Workflow Step Updated" in m["subject"]]
     assert len(mail) == int(not quiet)
-    assert all("Step: Plan check. It is now in progress." in m["body"] for m in mail)
+    assert all("Step: Plan check. New status: in progress." in m["body"] for m in mail)
 
 
 def test_a_message_names_the_person_and_leads_to_the_permit(people, sent):

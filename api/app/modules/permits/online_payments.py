@@ -111,7 +111,7 @@ def _record_partial_permit_payment(
     conn.execute(
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
         "VALUES (%s, 'Partial Payment Received', 'stripe', %s)",
-        (item_id, f"Partial payment (${recorded_cents / 100:.2f}) received online via Stripe ({session_id})"),
+        (item_id, f"Partial payment (${recorded_cents / 100:,.2f}) received online via Stripe ({session_id})"),
     )
     return True
 

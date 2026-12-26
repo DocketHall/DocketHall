@@ -16,7 +16,8 @@
  */
 
 import React, { useState } from 'react';
-import SpotDiagram, { formatCents } from './SpotDiagram.jsx';
+import { formatCents } from '../../core/money.js';
+import SpotDiagram from './SpotDiagram.jsx';
 import { span, wallTime } from './saleDates.js';
 import LoadError from '../../core/LoadError.jsx';
 import type { PublicSpot, PublicSpotMap, PublicSpotPeriod } from './types.js';

@@ -119,11 +119,12 @@ interface AgendaListProps {
 
 export default function AgendaList({ list, pg, view, headingRef }: AgendaListProps) {
   const { loading, loadErr, loadAgendas, filtered, q, bodyFilter, yearFilter } = list;
+  const searching = Boolean(q || bodyFilter || yearFilter);
   const upcoming = upcomingFirst(filtered);
-  const sooner = useSoonerMeeting(upcoming[0]?.meeting_date, !q && !bodyFilter && !yearFilter);
+  const sooner = useSoonerMeeting(upcoming[0]?.meeting_date, !searching);
   // Past meetings stay closed until asked for, unless they are all there is or somebody is looking for one.
   const [asked, setAsked] = useState<boolean | null>(null);
-  const showPast = asked ?? (!upcoming.length || Boolean(q || bodyFilter || yearFilter));
+  const showPast = asked ?? (!upcoming.length || searching);
   const pastCount = pg.totalItems;
 
   return (
@@ -137,7 +138,9 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
           <button type="button" className="btn sm" onClick={loadAgendas}>Try Again</button>
         </div>
       ) : !filtered.length ? (
-        <EmptyState role="status">No finalized agendas are currently published.</EmptyState>
+        <EmptyState role="status">
+          {searching ? 'No published agendas match your search.' : 'No finalized agendas are currently published.'}
+        </EmptyState>
       ) : (
         <>
           <p className="field-hint" aria-hidden="true">Links marked ↗ open in a new tab.</p>

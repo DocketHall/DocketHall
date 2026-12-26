@@ -356,3 +356,21 @@ def test_image_comments_are_removed(ext, fmt):
     if extra:
         assert b"12 Elm St" in raw.getvalue()
     assert b"12 Elm St" not in strip_image_metadata(raw.getvalue(), ext, strict=True)
+
+
+@pytest.mark.parametrize("path", [
+    "/api/subscriptions/confirm", "/api/subscriptions/unsubscribe", "/api/calendar/reservations/public/confirm",
+    "/api/agendas/public/speaker-signups/cancel", "/api/calendar/spots/public/confirm",
+])
+@pytest.mark.parametrize("rest", ["", "?token=", "?token=abc"])
+def test_a_link_that_lost_its_end_opens_a_page_in_plain_words(browser, path, rest):
+    for answer in (browser.get(path + rest), browser.post(path + rest)):
+        assert answer.status_code == 404
+        assert answer.headers["content-type"].startswith("text/html") and "<h1" in answer.text
+
+
+@pytest.mark.parametrize("token", ["", "abc", "x" * 40])
+def test_a_bad_verification_link_is_explained_without_a_word_about_tokens(applicant_client, token):
+    refused = applicant_client.post("/api/email-verification/confirm", json={"token": token})
+    assert refused.status_code == 400
+    assert refused.json()["detail"] == "This link is incomplete, was used already or has expired. Ask for a new verification email."

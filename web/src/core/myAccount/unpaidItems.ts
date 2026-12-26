@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { OPEN_BILL_STATUSES, centsToAmount, remainingCents } from '../billPayments.js';
+import { OPEN_BILL_STATUSES, remainingCents } from '../billPayments.js';
+import { formatCents } from '../money.js';
 
 import type { AccountPart } from '../componentTypes.js';
 import type { AccountData, UnpaidItem } from './types.js';
@@ -30,7 +31,7 @@ const billItems = (data: AccountData): UnpaidItem[] => (data.bills || [])
     reference_number: b.reference_number,
     label: `${b.bill_type.toUpperCase()} ${b.reference_number}`,
     detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
-    fee_amount: `$${centsToAmount(remainingCents(b))}`,
+    fee_amount: `${formatCents(remainingCents(b))}`,
     service_address: b.service_address || '',
     view: { label: 'View / Pay', href: b.reference_number ? `/pay?ref=${encodeURIComponent(b.reference_number)}` : '/pay' },
   }));

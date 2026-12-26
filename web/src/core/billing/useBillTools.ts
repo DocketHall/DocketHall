@@ -19,7 +19,7 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { confirmAction } from '../ConfirmDialog.jsx';
 import { ApiError, api } from '../api.js';
-import { centsToAmount } from '../billPayments.js';
+import { formatCents } from '../money.js';
 import { useToast } from '../toast.jsx';
 import { BILL_TYPE_LABELS } from './constants.js';
 import type { Ledger } from './constants.js';
@@ -101,7 +101,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       }
       const ok = await confirmAction({
         title: 'Apply late fees?',
-        message: `Add late fees totaling $${centsToAmount(preview.fee_total_cents)} to ${preview.applied} overdue bill(s) of type "${typeLabel}"`
+        message: `Add late fees totaling ${formatCents(preview.fee_total_cents)} to ${preview.applied} overdue bill(s) of type "${typeLabel}"`
           + `${lateFeeEmails && !mailOff ? ` and email ${preview.emails} payer(s)` : ''}?`
           + `${mailOff ? ' Outgoing email is not set up, so no payer will be emailed.' : ''}`,
         confirmLabel: 'Apply late fees',

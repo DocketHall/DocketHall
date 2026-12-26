@@ -53,6 +53,12 @@ describe('policies and restore', () => {
     last_backup_warning: 'The archive is over the limit for a restore.',
   };
 
+  it('asks browsers not to fill a saved password into the restore form', async () => {
+    serve({ '/api/backup/policy': { policy, snapshots: [] } });
+    render(<BackupRestorePage reminderDays={30} />);
+    expect(await screen.findByLabelText(/^Archive Password/)).toHaveAttribute('autocomplete', 'new-password');
+  });
+
   it('has nothing unsaved until something is changed', async () => {
     serve({ '/api/backup/policy': { policy, snapshots: [] } });
     render(<BackupRestorePage reminderDays={30} />);

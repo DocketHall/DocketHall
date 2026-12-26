@@ -20,7 +20,8 @@ import type { ChangeEvent, FormEvent } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
-import { centsToAmount, remainingCents } from '../../core/billPayments.js';
+import { remainingCents } from '../../core/billPayments.js';
+import { formatCents } from '../../core/money.js';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { ApiError, formatApiError, validationError } from '../../core/http.js';
 import { publicRequest } from '../../core/publicRequest.js';
@@ -136,7 +137,7 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
         <p className="form-intro">You can contest a citation online only once, and you cannot change your request here after you send it.</p>
         <dl className="contest-answers">
           <Answer label="Citation" value={`${bill.reference_number}${bill.description ? `, ${bill.description}` : ''}`} />
-          <Answer label="Amount owed" value={`$${centsToAmount(remainingCents(bill))}`} />
+          <Answer label="Amount owed" value={`${formatCents(remainingCents(bill))}`} />
           <Answer label="Reason" value={trimmed.reason} onChange={change('reason')} />
           <Answer label="Email" value={trimmed.contact_email} onChange={change('contact_email')} />
           <Answer label="Phone" value={trimmed.contact_phone} onChange={change('contact_phone')} />

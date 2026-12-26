@@ -53,7 +53,9 @@ export default function PostsCard({ vm }: { vm: PostsVm }) {
       {list.loading && !items.length ? (
         <LoadingSkeleton variant="table" label="Loading posts…" />
       ) : items.length === 0 ? !list.error && (
-        <EmptyState>No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</EmptyState>
+        <EmptyState>
+          {q.trim() || catFilter ? 'No posts match your search or category.' : 'No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.'}
+        </EmptyState>
       ) : (
         <>
         <div role="region" tabIndex={0} aria-label="All Posts" className="scroll-x">

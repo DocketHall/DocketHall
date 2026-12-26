@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatCents } from './SpotDiagram.jsx';
+import { formatCents } from '../../core/money.js';
 import { periodToShow } from './periodToShow.js';
 import SpotsPublicSection from './SpotsPublicSection.jsx';
 import type { ComponentProps } from 'react';

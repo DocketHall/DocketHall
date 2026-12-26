@@ -125,7 +125,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
     """Lock the bill and its utility accounts, and refuse a change this person or this bill does not allow."""
     lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
     existing = conn.execute(
-        "SELECT bill_type, payment_status, amount_due_cents, amount_paid_cents, account_number, dispute_status, dispute_notes "
+        "SELECT bill_type, payment_status, amount_due_cents, amount_paid_cents, account_number, dispute_status, dispute_notes, due_date "
         "FROM municipal_bills WHERE id = %s FOR UPDATE",
         (bill_id,),
     ).fetchone()
@@ -332,11 +332,13 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
     """Change a bill. A changed payment is also kept in its transactions, and utility balances follow."""
     clean_due_amt = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False) if body.amount_due is not None else None
     clean_paid_amt = validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True) if body.amount_paid is not None else None
-    if body.due_date is not None:
-        validate_optional_iso_date(body.due_date, "due_date")
+    clean_due_date = validate_optional_iso_date(body.due_date, "due_date")
     normalized_dispute = _read_dispute_status(body.dispute_status)
     with pool.connection() as conn, conn.transaction():
         existing = _lock_bill_for_edit(conn, bill_id, body, user)
+        # An overdue bill keeps its date while something else about it is changed.
+        if clean_due_date != existing["due_date"]:
+            check_due_date(clean_due_date, city_today(conn))
         if clean_due_amt and (body.bill_type or existing["bill_type"]) == "citation":
             check_citation_amount(parse_fee_cents(clean_due_amt))
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
@@ -431,7 +433,7 @@ def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_st
         {
             "id": r["id"],
             "kind": r["kind"],
-            "amount": f"${r['amount_cents'] / 100:.2f}",
+            "amount": f"${r['amount_cents'] / 100:,.2f}",
             "amount_cents": r["amount_cents"],
             "payment_method": r["payment_method"],
             "payment_ref": r["payment_ref"],
@@ -479,7 +481,7 @@ def apply_bill_payment(
         raise HTTPException(
             status_code=409,
             detail=(
-                f"A payment of ${pay_cents / 100:.2f} is more than the ${remaining / 100:.2f} still owed on this bill. "
+                f"A payment of ${pay_cents / 100:,.2f} is more than the ${remaining / 100:,.2f} still owed on this bill. "
                 "Confirm the overpayment to record it."
             ),
         )
@@ -511,7 +513,7 @@ def apply_bill_payment(
     )
     follow_bill(conn, r, row)
     email_payment_receipt(conn, row["payer_email"] or "", bill_name(row["bill_type"], row["reference_number"]), pay_cents, method)
-    record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: +${pay_cents / 100:.2f} via {method}", conn=conn)
+    record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: +${pay_cents / 100:,.2f} via {method}", conn=conn)
     return row
 
 

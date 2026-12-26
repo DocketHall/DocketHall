@@ -274,3 +274,22 @@ def test_a_notice_of_violation_never_moves_a_case_back(stage, after):
     from app.modules.complaints.casework import _stage_after
 
     assert _stage_after("notice_of_violation", stage) == after
+
+
+@pytest.mark.parametrize("status", ["resolved", "dismissed"])
+@pytest.mark.parametrize("visit", [{"outcome": "non_compliant"}, {"outcome": "in_compliance", "resolve_if_compliant": True}])
+def test_the_result_of_a_visit_leaves_a_closed_case_as_it_ended(admin_client, case, status, visit):
+    closed = close(admin_client, case, status)
+    after = ok(admin_client.post(f"{case}/reinspections", json=visit), 201)
+    assert [r["outcome"] for r in after["reinspections"]] == [visit["outcome"]]
+    kept = ("status", "enforcement_stage", "final_resolution", "resolved_at")
+    assert [after[k] for k in kept] == [closed[k] for k in kept]
+    assert after["enforcement_stage"] == "closed"
+
+
+@pytest.mark.parametrize("outcome", ["scheduled", "extended"])
+def test_no_visit_is_planned_and_no_deadline_moved_on_a_closed_case(admin_client, case, outcome):
+    close(admin_client, case)
+    refused = admin_client.post(f"{case}/reinspections", json={"outcome": outcome, "inspect_date": day(5)})
+    assert refused.status_code == 409 and "This case is closed. Reopen it" in refused.text
+    assert ok(admin_client.get(case))["reinspections"] == []

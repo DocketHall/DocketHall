@@ -35,7 +35,7 @@ describe('contested citations', () => {
 
   it('shows the fine and sends an adjusted amount only when it changed', async () => {
     render(<CitationsContestsTab />);
-    expect(await screen.findByText('$1050.00')).toBeInTheDocument();
+    expect(await screen.findByText('$1,050.00')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Review/ }));
     expect(screen.getByLabelText(/Adjusted Fine Amount/)).toHaveValue(1050);
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));

@@ -68,7 +68,7 @@ def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str, to
     ).fetchall()
     for r in prows:
         ledger_c = int(r["ledger_paid_cents"] or 0)
-        paid_val = f"${ledger_c / 100:.2f}" if ledger_c > 0 else ""
+        paid_val = f"${ledger_c / 100:,.2f}" if ledger_c > 0 else ""
         items.append({
             "reference_number": r["permit_number"],
             "bill_type": "permit",

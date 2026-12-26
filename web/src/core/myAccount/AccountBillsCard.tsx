@@ -19,7 +19,8 @@ import React from 'react';
 import type { AccountUser, AccountBill } from '../componentTypes.js';
 import DataTable from '../DataTable.jsx';
 import { formatDateOnly } from '../api.js';
-import { centsToAmount, remainingCents } from '../billPayments.js';
+import { remainingCents } from '../billPayments.js';
+import { formatCents } from '../money.js';
 import { statusBadge } from './statusBadge.jsx';
 
 export default function AccountBillsCard({ user, bills }: { user: AccountUser; bills: AccountBill[] }) {
@@ -58,7 +59,7 @@ export default function AccountBillsCard({ user, bills }: { user: AccountUser; b
                   <td>{b.description || '—'}</td>
                   <td>
                     <strong>{b.amount_due}</strong>
-                    {b.payment_status === 'partial' && <div>Still due: ${centsToAmount(remainingCents(b))}</div>}
+                    {b.payment_status === 'partial' && <div>Still due: {formatCents(remainingCents(b))}</div>}
                   </td>
                   <td>{formatDateOnly(b.due_date, '—')}</td>
                   <td>{statusBadge(b.payment_status)}</td>

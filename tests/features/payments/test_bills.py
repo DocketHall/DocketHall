@@ -29,7 +29,7 @@ from app.payments.bill_fields import BillLineItemIn
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from tests.support.payments import account, make_account, make_bill, ok, post_bill, sql
+from tests.support.payments import account, days_ago, make_account, make_bill, ok, post_bill, sql
 from tests.support.rows import row
 
 
@@ -316,3 +316,28 @@ def test_a_due_date_without_dashes_is_refused(admin_client):
     res = admin_client.post("/api/payments/bills", json={
         "bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", "due_date": "20260701"})
     assert res.status_code == 400, res.text
+
+
+def test_a_due_date_cannot_be_moved_into_the_past(admin_client):
+    bill = make_bill(admin_client, due_date=days_ago(-5))
+    url = f"/api/payments/bills/{bill['id']}"
+    refused = admin_client.patch(url, json={"due_date": days_ago(1)})
+    assert refused.status_code == 400
+    assert [(e["loc"], e["msg"]) for e in refused.json()["detail"]] == [(["body", "due_date"], "The due date cannot be in the past")]
+    assert ok(admin_client.patch(url, json={"due_date": days_ago(0)}))["due_date"] == days_ago(0)
+
+
+def test_an_overdue_bill_can_be_changed_with_the_date_it_has(admin_client):
+    bill = make_bill(admin_client)
+    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", days_ago(9), bill["id"])
+    saved = ok(admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"due_date": days_ago(9), "notes": "Called"}))
+    assert (saved["due_date"], saved["notes"]) == (days_ago(9), "Called")
+
+
+def test_amounts_over_a_thousand_have_a_comma(admin_client):
+    bill = make_bill(admin_client, amount_due="1250.50")
+    url = f"/api/payments/bills/{bill['id']}"
+    more = admin_client.post(f"{url}/record-payment", json={"payment_amount": "2000"})
+    assert "A payment of $2,000.00 is more than the $1,250.50 still owed" in more.text
+    ok(admin_client.post(f"{url}/record-payment", json={"payment_amount": "1250.50"}))
+    assert [t["amount"] for t in ok(admin_client.get(f"{url}/transactions"))] == ["$1,250.50"]

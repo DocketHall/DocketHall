@@ -17,7 +17,8 @@
 
 import { confirmAction, useConfirmDialog } from '../ConfirmDialog.jsx';
 import { api } from '../api.js';
-import { centsToAmount, remainingCents } from '../billPayments.js';
+import { remainingCents } from '../billPayments.js';
+import { formatCents } from '../money.js';
 import { useToast } from '../toast.jsx';
 import type { BillRecord } from '../componentTypes.js';
 
@@ -50,7 +51,7 @@ export function useBillActions(loadBills: () => unknown) {
   };
 
   const handleSetStatus = async (bill: BillRecord, payment_status: string) => {
-    const owed = `$${centsToAmount(remainingCents(bill))}`;
+    const owed = `${formatCents(remainingCents(bill))}`;
     const ok = await confirmAction(payment_status === 'paid'
       ? {
         title: 'Mark as paid?',

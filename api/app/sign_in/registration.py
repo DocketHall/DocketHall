@@ -54,8 +54,11 @@ class RegisterIn(BaseModel):
         return value.strip()
 
 
+_BAD_LINK = "This link is incomplete, was used already or has expired. Ask for a new verification email."
+
+
 class EmailVerificationConfirmIn(BaseModel):
-    token: str = Field(..., min_length=16, max_length=256)
+    token: str = Field(..., max_length=256)
 
 
 def _checked_address(value: str) -> str:
@@ -180,8 +183,6 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
     """
     require_not_demo_mode("Email verification")
     raw_token = (body.token or "").strip()
-    if not raw_token:
-        raise HTTPException(status_code=400, detail="Verification token is required")
 
     thash = session_token_hash(raw_token)
     with pool.connection() as conn, conn.transaction():
@@ -194,7 +195,7 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
             (thash,),
         ).fetchone()
         if not trow:
-            raise HTTPException(status_code=400, detail="Invalid or expired email verification link")
+            raise HTTPException(status_code=400, detail=_BAD_LINK)
         uid, tok_email, uname, cur_email = trow["user_id"], (trow["token_email"] or "").strip(), trow["username"], (trow["email"] or "").strip()
         if uid != user["id"]:
             raise HTTPException(
@@ -204,7 +205,7 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
         if not cur_email or not tok_email or cur_email.lower() != tok_email.lower():
             raise HTTPException(status_code=400, detail="Email address has changed since this verification link was sent")
         if not session_queries.claim_verification_token(conn, thash):
-            raise HTTPException(status_code=400, detail="Invalid or expired email verification link")
+            raise HTTPException(status_code=400, detail=_BAD_LINK)
         account_writes.mark_email_verified(conn, uid, tok_email)
         session_queries.drop_verification_tokens(conn, uid)
 

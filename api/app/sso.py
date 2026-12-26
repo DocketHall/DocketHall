@@ -13,7 +13,7 @@ from typing import Literal, NamedTuple
 from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -24,6 +24,7 @@ from .auth.passwords import hash_password
 from .auth.session_queries import drop_verification_tokens, save_oidc_state, start_session, take_oidc_state
 from .integration_queries import delete_provider, save_provider
 from .user_queries import drop_reset_tokens, end_sessions, has_temporary_password, retire_password
+from .confirm_pages import email_link_page
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .mail import get_app_base_url
@@ -170,6 +171,7 @@ def list_sso_providers():
 _RETURN_PATH_RE = re.compile(r"/(?:app|permits|code)(?:/.*)?")
 _REWRITTEN_PATH_RE = re.compile(r"//|/\.{1,2}(?:/|$)|%2e|%2f", re.IGNORECASE)
 _CONFIRM_EMAIL_URL = "/?confirm_email=1"
+_CONFIRMED_URL = "/api/auth/o365/confirmed"
 
 
 def _sanitize_next_url(raw: str | None) -> str:
@@ -184,7 +186,7 @@ def _sanitize_next_url(raw: str | None) -> str:
     parsed = urlsplit(candidate)
     if parsed.scheme or parsed.netloc:
         return "/app"
-    if candidate == _CONFIRM_EMAIL_URL:
+    if candidate in (_CONFIRM_EMAIL_URL, _CONFIRMED_URL):
         return candidate
     if not _RETURN_PATH_RE.fullmatch(parsed.path) or _REWRITTEN_PATH_RE.search(parsed.path):
         return "/app"
@@ -251,6 +253,15 @@ def o365_reauth_start(
 ):
     """Force fresh interactive Microsoft 365 authentication for step-up reauth."""
     return o365_login_start(request, next=next, reauth=True)
+
+
+@router.get("/api/auth/o365/confirmed", response_class=HTMLResponse)
+def o365_confirmed_page():
+    """Where the tab opened to confirm a sign-in ends. It asks for no session: browsers hold back the new cookie here."""
+    return email_link_page(
+        "Microsoft 365 Has Confirmed You",
+        "Close this tab, go back to the page you were working on and select Continue. What you typed there is still in place.",
+    )
 
 
 def _o365_redirect(url: str) -> RedirectResponse:

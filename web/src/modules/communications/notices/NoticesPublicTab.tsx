@@ -55,7 +55,8 @@ export default function NoticesPublicTab({ me = null, features = {}, initialItem
     setExpandedId(initialItemId ? (Number(initialItemId) || null) : null);
   }, [initialItemId]);
 
-  const missing = useMissingNotice(list, initialItemId, q.trim() + cat);
+  const filter = q.trim() + cat;
+  const missing = useMissingNotice(list, initialItemId, filter);
 
   function toggle(nextId: number | null) {
     setExpandedId(nextId);
@@ -92,7 +93,7 @@ export default function NoticesPublicTab({ me = null, features = {}, initialItem
         {list.loading && !items.length ? (
           <LoadingSkeleton variant="table" label="Loading notices…" />
         ) : items.length === 0 ? !list.error && (
-          <EmptyState>No active notices, news, bids, or job postings right now.</EmptyState>
+          <EmptyState>{filter ? 'Nothing matches your search or category.' : 'No active notices, news, bids, or job postings right now.'}</EmptyState>
         ) : (
           <div className="stack">
             {items.map((n: Notice) => (

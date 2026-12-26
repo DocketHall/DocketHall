@@ -19,7 +19,8 @@ import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import { formatDateOnly } from '../../core/api.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
-import { BILL_STATUS_LABELS, billDocumentTitle, centsToAmount, remainingCents } from '../../core/billPayments.js';
+import { BILL_STATUS_LABELS, billDocumentTitle, remainingCents } from '../../core/billPayments.js';
+import { formatCents } from '../../core/money.js';
 import BillActions from './BillActions.jsx';
 import type { BillActionsShared } from './BillActions.jsx';
 import type { PublicBill } from './types.js';
@@ -46,7 +47,7 @@ function BillCells({ bill: b }: { bill: PublicBill }) {
       <td>
         <strong>{b.amount_due}</strong>
         {b.amount_paid && <div className="muted small-text">Paid: {b.amount_paid}</div>}
-        {b.payment_status === 'partial' && <div><strong>Still due: ${centsToAmount(remainingCents(b))}</strong></div>}
+        {b.payment_status === 'partial' && <div><strong>Still due: {formatCents(remainingCents(b))}</strong></div>}
       </td>
       <td>
         <span className={`badge ${b.payment_status === 'paid' ? 'active' : (b.payment_status === 'waived' ? 'draft' : 'disabled')}`}>

@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { amountToCents, centsToAmount, remainingCents } from '../../core/billPayments.js';
+import { formatCents } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
@@ -111,7 +112,7 @@ export default function CitationsContestsTab() {
     if (!reviewing) return;
     if (outcome === 'dismissed' && !(await confirmAction({
       title: `Dismiss citation ${reviewing.reference_number}?`,
-      message: `The $${centsToAmount(remainingCents(reviewing))} still owed will be waived. The decision and your notes are emailed to the resident, if there is an address.`,
+      message: `The ${formatCents(remainingCents(reviewing))} still owed will be waived. The decision and your notes are emailed to the resident, if there is an address.`,
       confirmLabel: 'Dismiss and waive',
       danger: true,
     }))) return;
