@@ -15,7 +15,7 @@
 
 """One connection cannot use up every place for comments on an agenda or responses to a posting."""
 
-import itertools
+import string
 
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.payments import ok, sql
@@ -83,12 +83,12 @@ def test_a_full_speaker_list_still_takes_a_few_from_each_connection(admin_client
     monkeypatch.setattr(live_meeting, "MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL", 2)
     agenda = finalize(admin_client, make_agenda(admin_client, meeting_date=COMING)["id"])["id"]
 
-    people = itertools.count()  # one person signs up only once
+    people = iter(string.ascii_uppercase)  # one person signs up only once
 
     def sign_up(address):
         monkeypatch.setattr(live_meeting, "get_client_ip", lambda request: address)
         return anon_client.post(f"/api/agendas/public/{agenda}/speakers", json={
-            "speaker_name": f"Speaker {next(people)}", "phone": "555-0100", "stance": "neutral"}).status_code
+            "speaker_name": f"Pat {next(people)} Doe", "phone": "555-0100", "stance": "neutral"}).status_code
 
     assert [sign_up("198.51.100.7") for _ in range(4)] == [201, 201, 201, 429]
     assert [sign_up("198.51.100.8") for _ in range(3)] == [201, 201, 429]

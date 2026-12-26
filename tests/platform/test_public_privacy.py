@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-import itertools
+import string
 import uuid
 
 import pytest
@@ -109,10 +109,10 @@ def test_cancelled_speakers_free_their_place_and_one_connection_is_limited(admin
     monkeypatch.setattr(board, "MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL", 1)
     monkeypatch.setattr(board, "get_client_ip", lambda request: "198.51.100.7")
 
-    people = itertools.count()  # one person signs up only once
+    people = iter(string.ascii_uppercase)  # one person signs up only once
 
     def sign_up():
-        return anon_client.post(url, json={"speaker_name": f"Speaker {next(people)}", "phone": "555-0100", "stance": "neutral"})
+        return anon_client.post(url, json={"speaker_name": f"Pat {next(people)} Doe", "phone": "555-0100", "stance": "neutral"})
 
     ids = [sign_up().json()["id"] for _ in range(2)]
     assert sign_up().status_code == 429
