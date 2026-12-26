@@ -275,7 +275,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
 
     # complaints
     case = new("complaints", complaint_number=f"C-{uid()}", complainant_user_id=owner["id"], complainant_username=owner["username"],
-               complainant_email=owner["email"])
+               complainant_email=owner["email"], subject_property_address="12 Elm St", ordinance_section="Sec. 4-2")
     paper("complaint_documents", complaint_id=case, uploaded_by=owner["username"], is_confidential=True)
     new("complaint_reinspections", complaint_id=case)
     new("municipal_assets")

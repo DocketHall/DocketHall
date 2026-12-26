@@ -29,7 +29,7 @@ from tests.support.payments import ok, sql
 def case(admin_client):
     """The address of a new complaint, in a city five or six hours behind UTC."""
     ok(admin_client.put("/api/branding", json={"city_timezone": "America/Chicago"}))
-    made = ok(admin_client.post("/api/complaints", json={"subject_property_address": "12 Elm St", "conduct_description": "Debris"}))
+    made = ok(admin_client.post("/api/complaints", json={"subject_property_address": "12 Elm St", "ordinance_section": "Sec. 4-2", "conduct_description": "Debris"}))
     return f"/api/complaints/{made['id']}"
 
 
@@ -157,3 +157,62 @@ def test_only_a_notice_with_a_fine_is_called_a_citation(admin_client, case, fine
     made = PdfReader(io.BytesIO(admin_client.get(f"{case}/nov-pdf").content))
     assert made.metadata.title.startswith(f"{title} — ")
     assert row in printed(admin_client, case)
+
+
+def a_case(client, **fields) -> str:
+    made = ok(client.post("/api/complaints", json={"conduct_description": "Debris", **fields}))
+    return f"/api/complaints/{made['id']}"
+
+
+@pytest.mark.parametrize(("fields", "refusal"), [
+    ({"subject_property_address": "12 Elm St"}, "Record the ordinance cited"),
+    ({"subject_property_address": "12 Elm St", "ordinance_section": "  "}, "Record the ordinance cited"),
+    ({"ordinance_section": "Sec. 4-2"}, "Record the property address or the person named"),
+])
+def test_a_notice_is_not_issued_nearly_blank(admin_client, fields, refusal):
+    case = a_case(admin_client, **fields)
+    refused = issue(admin_client, case)
+    assert refused.status_code == 409 and refused.json()["detail"].startswith(refusal)
+    after = ok(admin_client.get(case))
+    assert after["nov_issued_at"] in (None, "") and after["status"] == "submitted"
+
+
+@pytest.mark.parametrize(("fields", "shown", "left_off"), [
+    ({"subject_property_address": "12 Elm St"}, "Property / Location 12 Elm St", "Subject / Owner"),
+    ({"subject_person_name": "Lee Owner"}, "Subject / Owner Lee Owner", "Property / Location"),
+])
+def test_a_notice_names_a_property_or_a_person(admin_client, fields, shown, left_off):
+    case = a_case(admin_client, ordinance_section="Sec. 4-2", **fields)
+    ok(issue(admin_client, case))
+    text = printed(admin_client, case)
+    assert shown in text and left_off not in text and "Not recorded" not in text and "Sec. 4-2" in text
+
+
+def test_a_linked_code_section_counts_as_the_ordinance_cited(admin_client):
+    case = a_case(admin_client, subject_property_address="12 Elm St")
+    chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": "4", "title": "Nuisances"}), 201)
+    section = ok(admin_client.post("/api/codification/sections", json={
+        "chapter_id": chapter["id"], "section_number": "4-2", "title": "Weeds"}), 201)
+    ok(admin_client.patch(case, json={"code_section_id": section["id"]}))
+    ok(issue(admin_client, case))
+    assert "Ordinance Cited § 4-2 Weeds" in printed(admin_client, case)
+
+
+@pytest.mark.parametrize(("title", "shown"), [("Code Officer", "Dana Reed, Code Officer"), ("", "Dana Reed")])
+@pytest.mark.parametrize("typed", ["admin", "ADMIN", "Dana Reed"])
+def test_the_official_is_printed_by_name_and_title_and_not_by_sign_in_name(admin_client, case, typed, title, shown):
+    sql("UPDATE users SET first_name = 'Dana', last_name = 'Reed', title = %s WHERE username = 'admin'", title)
+    assert ok(issue(admin_client, case, issuing_official=typed))["nov_issuing_official"] == shown
+    assert f"Issuing Official {shown}" in printed(admin_client, case)
+
+
+@pytest.mark.parametrize("typed", ["admin", "officer@example.com"])
+def test_an_email_address_or_a_nameless_account_is_no_official(admin_client, case, typed):
+    sql("UPDATE users SET first_name = '', last_name = '' WHERE username = 'admin'")
+    refused = issue(admin_client, case, issuing_official=typed)
+    assert refused.status_code == 400 and refused.json()["detail"][0]["loc"][-1] == "issuing_official"
+    assert ok(admin_client.get(case))["nov_issued_at"] in (None, "")
+
+
+def test_someone_else_can_be_named_as_the_official(admin_client, case):
+    assert ok(issue(admin_client, case, issuing_official="Sam Ortiz, Inspector"))["nov_issuing_official"] == "Sam Ortiz, Inspector"

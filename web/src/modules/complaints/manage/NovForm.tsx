@@ -34,12 +34,16 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }: 
       className="box-error box-pad list-grid"
     >
       <strong>Issue Notice of Violation</strong>
+      <p className="muted small-text flush">
+        First save the case with the ordinance cited and the property or person named.
+      </p>
       <div className="field-row">
         <label>
           <div className="muted small-text">Issuing Official (required)</div>
           <input
             className="input"
             required
+            placeholder="Name and title"
             data-field="issuing_official"
             value={novForm.issuing_official}
             onChange={(e) => setNovForm({ ...novForm, issuing_official: e.target.value })}

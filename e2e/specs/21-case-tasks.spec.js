@@ -13,6 +13,7 @@ test('staff work a complaint case, issue a violation notice and print it', async
   await staff.goto('/app/complaints-manage');
   await staff.getByRole('button', { name: number }).click();
   await staff.getByLabel('Assigned Staff').fill('Officer Lee');
+  await staff.getByLabel('Ordinance Section').fill('Sec. 4-2');
   await staff.locator('select[data-field=status]').selectOption({ label: 'Investigating' });
   const saved = staff.waitForResponse((res) => res.request().method() === 'PATCH' && res.url().endsWith(`/api/complaints/${filed.id}`));
   await staff.getByRole('button', { name: 'Save Case' }).click();

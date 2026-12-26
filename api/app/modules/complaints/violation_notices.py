@@ -31,7 +31,7 @@ from ...pdf.letterhead import letterhead_html
 from ...pdf.lists import typed_html
 from ...pdf.ua import esc, kv_table_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
-from ...rows import Conn
+from ...rows import Conn, Row
 from . import queries
 from .case_view import load_staff_case, serialize_public
 from .city_code import linked_section
@@ -68,6 +68,35 @@ def _check_dates(conn: Conn, due: date, happened_at: datetime) -> None:
         )
 
 
+def _official(conn: Conn, typed: str, user: dict) -> str:
+    """The issuing official as the notice prints them: a person's name and title, never a sign-in name.
+
+    Staff who give only their own sign-in name or full name get the name and title on their account.
+    """
+    account = queries.account_name(conn, user["id"])
+    name = " ".join(part for part in (account["first_name"], account["last_name"]) if part) if account else ""
+    title = account["title"] if account else ""
+    own = typed.casefold() in {user["username"].casefold(), name.casefold()}
+    if own and name:
+        return f"{name}, {title}" if title else name
+    if own or "@" in typed:
+        raise field_error("Enter the issuing official's name and title", "issuing_official")
+    return typed
+
+
+def _check_case(row: Row) -> None:
+    """A notice must say which ordinance was broken, and where or by whom."""
+    if not (row["ordinance_section"] or "").strip() and not row["code_section_id"]:
+        raise HTTPException(
+            status_code=409, detail="Record the ordinance cited on the case and save it before issuing a notice"
+        )
+    if not (row["subject_property_address"] or "").strip() and not (row["subject_person_name"] or "").strip():
+        raise HTTPException(
+            status_code=409,
+            detail="Record the property address or the person named on the case and save it before issuing a notice",
+        )
+
+
 def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, request: Request) -> dict:
     official = body.issuing_official.strip()
     action = body.required_action.strip()
@@ -84,12 +113,14 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, reque
         _check_dates(conn, due, happened_at)
         hearing_days = load_complaint_settings(conn)["hearing_request_days"]
         with conn.transaction():
+            official = _official(conn, official, user)
             row = queries.record_notice(
                 conn, complaint_id, official=official, happened=happened, observed=observed, action=action,
                 deadline=deadline, hearing_days=hearing_days,
             )
             if not row:
                 raise HTTPException(status_code=404, detail="Complaint not found")
+            _check_case(row)  # refusing here undoes the notice just recorded
             queries.add_activity(
                 conn, complaint_id, "notice_of_violation", user["username"],
                 f"Notice of Violation issued by {official}; compliance deadline {deadline} ({hearing_days}-day public hearing request window).",
@@ -156,10 +187,12 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
     c = serialize_public(row, linked_code_section=section)
     fined = bool(row["citation_amount_cents"])
     title = "Administrative Citation & Notice of Violation" if fined else "Notice of Municipal Code Violation"
+    cited = c["ordinance_section"] or (f"§ {section['section_number']} {section['title']}" if section else "")
+    # A notice names a property, a person or both. The one it does not have is left off.
+    named = [("Property / Location", c["subject_property_address"]), ("Subject / Owner", c["subject_person_name"])]
     facts = [
-        ("Property / Location", c["subject_property_address"] or "Not recorded"),
-        ("Subject / Owner", c["subject_person_name"] or "Not recorded"),
-        ("Ordinance Cited", c["ordinance_section"] or "None cited"),
+        *[(label, value) for label, value in named if value],
+        ("Ordinance Cited", cited or "None cited"),
         ("Date of Violation", _in_words(c["nov_violation_datetime"]) or "Not recorded"),
         ("Compliance Deadline", _in_words(c["nov_compliance_deadline"]) or "None set"),
         ("Next Reinspection", _in_words(c["reinspection_date"]) or "None scheduled"),

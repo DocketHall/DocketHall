@@ -182,6 +182,14 @@ def record_notice(
     }, {"id": complaint_id}, _CASE_COLS)
 
 
+def account_name(conn: Conn, user_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name, "
+        "COALESCE(title, '') AS title FROM users WHERE id = %s",
+        (user_id,),
+    ).fetchone()
+
+
 def touch_case(conn: Conn, complaint_id: int) -> None:
     conn.execute("UPDATE complaints SET updated_at = now() WHERE id = %s", (complaint_id,))
 

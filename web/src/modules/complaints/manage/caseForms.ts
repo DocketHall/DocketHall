@@ -37,7 +37,8 @@ export type CaseEditForm = ReturnType<typeof caseToForm>;
 export type WorkOrderForm = ReturnType<typeof workOrderToForm>;
 
 export const emptyNov = (me?: UserPayload | null) => ({
-  issuing_official: me?.username || '',
+  // A person's name is printed on the notice, never a sign-in name. The server adds the title on their account.
+  issuing_official: [me?.first_name, me?.last_name].filter(Boolean).join(' '),
   violation_date: '',
   violation_time: '',
   observed_violation: '',
