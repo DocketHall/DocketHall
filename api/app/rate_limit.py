@@ -271,10 +271,6 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
     return None
 
 
-# What one mailbox may get in an hour from everything but buying a spot, which has only its own limit.
-_MAILBOX_LIMIT = 10
-
-
 def check_public_confirm_email_rate_limit(email: str, purpose: str, limit: int = 3, window_sec: int = 3600) -> bool:
     """Tenant-scoped rate limit for unauthenticated confirmation emails.
 
@@ -290,7 +286,9 @@ def check_public_confirm_email_rate_limit(email: str, purpose: str, limit: int =
     key = f"{tenant}:{mailbox}"
     allowed, _, _ = rate_limiter.check(f"confirm_email:{purpose}", key, limit, window_sec)
     if allowed and purpose != "spot":
-        allowed, _, _ = rate_limiter.check("confirm_email_all", key, _MAILBOX_LIMIT, window_sec)
+        # What one mailbox may get in an hour from everything but buying a spot, which has only its own limit.
+        most = 10
+        allowed, _, _ = rate_limiter.check("confirm_email_all", key, most, window_sec)
     return allowed
 
 
