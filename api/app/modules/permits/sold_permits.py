@@ -30,7 +30,7 @@ from ...civic_time import city_today
 from ...offers import PermitSales, SoldPermit
 from ...registry import permit_types_sold_by_modules
 from ...rows import Conn, Row, returned_row
-from .revocation import cancel_scheduled_inspections, waive_bill_of_renewed_license
+from .revocation import follow_permit_status
 
 
 def refuse_if_sold_by_module(conn: Conn, permit_type_id: int | None) -> None:
@@ -94,9 +94,13 @@ def revoke_sold_permit(
     found = conn.execute("SELECT permit_number, status FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
     if not found:
         return
-    conn.execute("UPDATE permits SET status = 'revoked', updated_at = now() WHERE id = %s", (permit_id,))
-    cancel_scheduled_inspections(conn, permit_id, actor=actor, permit_status="revoked")
-    waive_bill_of_renewed_license(conn, permit_id, actor=actor)
+    cancelled = f"The {source.lower()} was cancelled."
+    conn.execute(
+        "UPDATE permits SET status = 'revoked', revocation_reason = %s, revoked_from_status = '', updated_at = now() "
+        "WHERE id = %s",
+        (cancelled, permit_id),
+    )
+    follow_permit_status(conn, permit_id, "revoked", actor=actor)
     if found["status"] != "revoked":
         record_audit(
             actor, "permit.status_changed", "permits", found["permit_number"],
@@ -114,7 +118,7 @@ def revoke_sold_permit(
     conn.execute(
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
         "VALUES (%s, 'Revoked', %s, %s)",
-        (permit_id, actor, f"The {source.lower()} was cancelled."),
+        (permit_id, actor, cancelled),
     )
 
 

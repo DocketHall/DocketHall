@@ -177,7 +177,7 @@ def test_a_status_changed_on_screen_is_named_in_the_history(admin_client):
 
 
 def _import_permits(admin, *rows):
-    text = "\n".join(["permit_number,applicant_name,status,payment_status,permit_kind", *rows])
+    text = "\n".join(["permit_number,applicant_name,status,payment_status,permit_kind,revocation_reason", *rows])
     return ok(admin.post("/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
 
 
@@ -192,9 +192,27 @@ def _old_permit(number):
      "revoked", "withdrawn", "expired", "cancelled"],
 )
 def test_a_past_permit_keeps_the_status_in_the_spreadsheet(admin_client, status):
-    assert _import_permits(admin_client, f"OLD-1,Pat,{status.upper()},refunded,annual_license")["imported"] == 1
+    why = "Lapsed insurance" if status == "revoked" else ""
+    assert _import_permits(admin_client, f"OLD-1,Pat,{status.upper()},refunded,annual_license,{why}")["imported"] == 1
     # Only an issued or closed permit is given an issue date.
     assert _old_permit("OLD-1") == (status, "refunded", "annual_license", status in ("issued", "closed"))
+
+
+def test_a_past_revoked_permit_says_why(admin_client):
+    answer = _import_permits(
+        admin_client, "OLD-1,Pat,revoked,,,", "OLD-2,Pat,revoked,,,   ", f"OLD-3,Pat,revoked,,,{'x' * 2001}",
+        f"OLD-4,Pat,revoked,,,{'x' * 2000}", "OLD-5,Pat,closed,,,Not a revocation",
+    )
+    assert (answer["imported"], answer["skipped"]) == (2, 3)
+    assert answer["errors"] == [
+        f"Row {n}: a revoked permit needs a revocation_reason of at most 2000 characters" for n in (2, 3, 4)
+    ]
+    reasons = "SELECT revocation_reason, revoked_from_status FROM permits WHERE permit_number = %s"
+    assert tuple(sql(reasons, "OLD-4")) == ("x" * 2000, "")
+    assert tuple(sql(reasons, "OLD-5")) == ("", "")
+    logged = "SELECT count(*) FROM permit_activity_log l JOIN permits p ON p.id = l.permit_id WHERE p.permit_number = %s AND l.action = 'Revoked'"
+    assert (sql(logged, "OLD-4")[0], sql(logged, "OLD-5")[0]) == (1, 0)
+    assert sql("SELECT count(*) FROM core_audit_log WHERE summary LIKE 'OLD-4: imported as revoked. Reason: x%%'")[0] == 1
 
 
 def test_a_draft_cannot_be_imported(admin_client):

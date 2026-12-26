@@ -241,6 +241,18 @@ def check_submitted(args: dict, _planned: list[dict]) -> dict:
     return args
 
 
+def check_status_change(args: dict, planned: list[dict]) -> dict:
+    """Also refuse to revoke or reinstate: staff do both on the permit page, where they write why."""
+    check_submitted(args, planned)
+    permit = find_permit(text_arg(args, "permit_number"))
+    if text_arg(args, "status").lower() == "revoked" or (permit and permit["status"] == "revoked"):
+        raise HTTPException(
+            status_code=409,
+            detail="A permit is revoked or reinstated on its page, with a written reason. The assistant cannot do either.",
+        )
+    return args
+
+
 def update_permit_status_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     pnum = str(args.get("permit_number") or "").strip()
     permit = find_permit(pnum)

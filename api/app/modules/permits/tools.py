@@ -54,7 +54,7 @@ TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="update_permit_status",
-        description="Update the status of an existing permit by permit_number (e.g. PRM-2026-0001).",
+        description="Update the status of an existing permit by permit_number (e.g. PRM-2026-0001). It cannot revoke or reinstate a permit.",
         action=rest_action("update_permit_status", handlers.update_permit_status_tool),
         permissions=("permits.manage",),
         parameters={
@@ -68,7 +68,7 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Update permit {a.get('permit_number', '')} status to '{a.get('status', '')}'",
-        prepare=handlers.check_submitted,
+        prepare=handlers.check_status_change,
         audience=lambda _a: "The applicant can see the new status and the notes, and may be emailed them.",
     ),
     AssistantTool(

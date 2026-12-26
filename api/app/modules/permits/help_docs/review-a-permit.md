@@ -8,7 +8,7 @@ sort_order: 420
 routes: [permits-review]
 ---
 
-Take an application from submitted to issued, and later close it. You can also ask for changes or deny it.
+Take an application from submitted to issued, and later close it. You can also ask for changes, deny it or revoke it.
 
 ## Who can do this
 
@@ -40,6 +40,26 @@ The application has been submitted. To enter one for someone at the counter, sel
 3. Add each neighbor under **Abutting Property Owners** with **+ Add Neighbor**.
 4. Select **Save Planning & Zoning**, then **Download Neighbor Notice Letters PDF**. Letters are not printed until the date, time and place are saved. A hearing date that has passed cannot be saved, and letters are not printed for one.
 
+### Revoke a permit
+
+Only an **Approved** or **Issued** permit can be revoked.
+
+1. Open the permit. Under **More permit actions**, select **Revoke Permit**.
+2. Fill in **Reason for Revocation**. The applicant reads it, so write it for them. It is never shown to the public, who see only that the permit is revoked.
+3. Select **Revoke Permit**.
+
+The applicant is emailed the reason and sees it on the permit. It also goes in the permit's activity log and the audit log. Scheduled inspections are cancelled and no new one can be scheduled. An open bill to renew the license is waived, and so is the bill for the license that a revoked renewal renewed. Only staff can renew that license afterward. Money already received stays recorded, and refunds can still be recorded. A balance left on the permit is not paid online.
+
+A permit that came with a purchase, such as a reserved spot, has no **Revoke Permit**: cancel the purchase, and the permit is revoked with it.
+
+### Reinstate a permit that was revoked in error
+
+1. Open the permit. Under **More permit actions**, select **Reinstate Permit**.
+2. Fill in **Reason for Reinstatement**. Only staff read it.
+3. Select **Reinstate Permit**.
+
+The permit goes back to **Approved** or **Issued**, as it was, and the bills that the revocation waived are opened again. A reopened bill keeps its due date. Cancelled inspections stay cancelled, so schedule them again. The applicant is emailed that the revocation is withdrawn. A permit that followed a cancelled purchase, or was imported as revoked, has no **Reinstate Permit**.
+
 ## What happens next
 
 - The applicant is emailed when the status changes. A request for changes or a denial includes your notes.
@@ -57,7 +77,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 
 ## How to undo it
 
-Set **Status** back and select **Save Review**. Email already sent cannot be recalled. **Delete Permit** removes the permit with its documents, fees and history for good; to keep the record, use **Denied** or **Closed**.
+Set **Status** back and select **Save Review**. To undo a revocation, reinstate the permit as above. Email already sent cannot be recalled. **Delete Permit** removes the permit with its documents, fees and history for good; to keep the record, use **Denied** or **Closed**.
 
 ## If something goes wrong
 
@@ -65,6 +85,8 @@ Set **Status** back and select **Save Review**. Email already sent cannot be rec
 - **Approval Readiness Check** lists the required documents still missing. Add them under **Documents**, or check **Override readiness checks and approve anyway** and fill in **Reason for Override**. Issuing the permit later asks again.
 - "Balance due of $… remains unpaid": record the payment, or check **Override unpaid balance and close permit anyway**.
 - "Waiting on approved As-Built drawing.": it must be approved before closing.
+- "This permit is revoked. Its status changes only when it is reinstated, with a reason.": see above.
+- "Another renewal (…) of the same permit stands": a newer renewal was started after the revocation, so the old one cannot be reinstated.
 - A colleague cannot open the permit: the **Missing Permit Permission** warning means an administrator must give them access.
 
 ## Related

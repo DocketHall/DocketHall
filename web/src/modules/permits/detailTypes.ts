@@ -353,6 +353,12 @@ export interface PermitDetail {
   renewed_from_id: number | null;
   /** A renewal of this permit was revoked, so only staff can renew it. */
   renewal_revoked: boolean;
+  /** Why the permit was revoked, or blank. */
+  revocation_reason: string;
+  /** The status reinstating gives back. Blank when staff cannot reinstate it, and for applicants. */
+  revoked_from_status: PermitStatus | '';
+  /** It came with a purchase, so it is revoked by cancelling that. False for applicants. */
+  purchased: boolean;
   custom_data: CustomData;
   planning_data: PlanningData;
   as_built_status: 'not_required' | 'pending_submission' | 'under_review' | 'approved' | 'revision_requested';

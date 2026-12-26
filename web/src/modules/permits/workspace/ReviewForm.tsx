@@ -39,7 +39,14 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
     <div className="row form-row align-top">
       <div className="field field-grow">
         <label htmlFor="permitdetailworkspace-status">Status</label>
-        <select id="permitdetailworkspace-status" name="status" value={status} onChange={setReview('status')}>
+        <select
+          id="permitdetailworkspace-status"
+          name="status"
+          value={status}
+          onChange={setReview('status')}
+          disabled={permit.status === 'revoked'}
+          aria-describedby={permit.status === 'revoked' ? 'permitdetailworkspace-status-hint' : undefined}
+        >
           {KEPT_STATUSES.includes(permit.status) && <option value={permit.status}>{formatStatusLabel(permit.status)}</option>}
           <option value="submitted">Submitted</option>
           <option value="under_review">Under Review</option>
@@ -50,6 +57,9 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           <option value="closed">Closed</option>
           <option value="withdrawn">Withdrawn</option>
         </select>
+        {permit.status === 'revoked' && (
+          <span id="permitdetailworkspace-status-hint" className="muted fine-print">The status of a revoked permit changes only by reinstating it.</span>
+        )}
       </div>
       <div className="field field-grow">
         <div className="field-label"><h2 className="plain-heading">Active Reviewers</h2></div>

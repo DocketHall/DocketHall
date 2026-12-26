@@ -31,7 +31,7 @@ from .contractors import contractors_with_insurance
 from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents, owed_on_fee_line
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES
 from .workflow import effective_workflow_template
-from ...registry import is_feature_enabled, permit_types_sold_by_modules
+from ...registry import is_feature_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -207,6 +207,8 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
         "expires_at": r["expires_at"].isoformat() if r["expires_at"] else None,
         "permit_kind": r["permit_kind"] or "construction",
         "renewed_from_id": r["renewed_from_id"],
+        "revocation_reason": r["revocation_reason"],
+        "revoked_from_status": r["revoked_from_status"] if include_internal else "",
         "project_name": r["project_name"] or "",
         "custom_data": dict(r["custom_data"]) if isinstance(r["custom_data"], dict) else {},
         "planning_data": _visible_planning_data(r["planning_data"], include_internal),
@@ -242,6 +244,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     checklists = related.checklists_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     listed_fees = related.listed_fees_by_use(conn, [r["permit_use_id"] for r in rows]) if include_internal else {}
     renewal_revoked = related.revoked_renewals(conn, ids)
+    purchased = permits_sold_by_modules(conn) if include_internal else set()
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
     today = city_today(conn)
@@ -264,6 +267,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
         out.append({
             **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today),
             "renewal_revoked": r["id"] in renewal_revoked,
+            "purchased": r["id"] in purchased,
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
             "documents": documents,
@@ -394,7 +398,7 @@ _PERMIT_COLS = (
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
     "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
     "as_built_status, as_built_approved_by, as_built_approved_at, parcel_verified_by, "
-    "assessment_final_date, escrow_required_cents, certificate_override_at"
+    "assessment_final_date, escrow_required_cents, certificate_override_at, revocation_reason, revoked_from_status"
 )
 
 

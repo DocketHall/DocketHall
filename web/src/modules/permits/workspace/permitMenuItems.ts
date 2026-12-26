@@ -19,16 +19,21 @@
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
+import type { RevocationAction } from './RevocationDialog.jsx';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
 
+/** The server's REVOCABLE_PERMIT_STATUSES. */
+const REVOCABLE_STATUSES: string[] = ['approved', 'issued'];
+
 /** The entries of "More permit actions". */
-export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, askConfirm, onUpdated, onDeleted, showToast }: {
+export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, askConfirm, onUpdated, onDeleted, onRevocation, showToast }: {
   permit: PermitDetail;
   inspectionsEnabled?: boolean;
   isManager?: boolean;
   askConfirm: (options: { title: string; message: string; promptLabel: string; confirmLabel: string; danger: boolean }) => Promise<unknown>;
   onUpdated: (permit: PermitDetail) => void;
   onDeleted?: (permit: PermitDetail) => void;
+  onRevocation: (action: RevocationAction) => void;
   showToast: ShowToast;
 }) {
   return [
@@ -86,6 +91,18 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
         }
         window.open(`/api/permits/${permit.id}/certificate-of-occupancy`, '_blank', 'noopener,noreferrer');
       },
+    },
+    {
+      key: 'revoke',
+      label: 'Revoke Permit',
+      hidden: !isManager || permit.purchased || !REVOCABLE_STATUSES.includes(permit.status),
+      onClick: () => onRevocation('revoke'),
+    },
+    {
+      key: 'reinstate',
+      label: 'Reinstate Permit',
+      hidden: !isManager || permit.status !== 'revoked' || !permit.revoked_from_status,
+      onClick: () => onRevocation('reinstate'),
     },
     {
       key: 'delete',
