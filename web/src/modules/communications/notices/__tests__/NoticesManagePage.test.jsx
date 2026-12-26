@@ -46,6 +46,15 @@ describe('posts and files', () => {
   const file = () => new File(['x'], 'specs.docx');
   const choose = () => fireEvent.change(screen.getByLabelText('Upload notice attachment'), { target: { files: [file()] } });
 
+  it('does not call a post past its hide date published', async () => {
+    handlers['GET /api/notices'] = () => [notice(1, { past_hide_date: true }), notice(2), notice(3, { is_published: false, past_hide_date: true })];
+    render(<NoticesManagePage me={{ role: 'admin' }} />);
+    const row = async (name) => (await screen.findByRole('button', { name: `Edit notice ${name}` })).closest('tr');
+    expect(await row('Notice 1')).toHaveTextContent('Past Hide Date');
+    expect(await row('Notice 2')).toHaveTextContent('Published');
+    expect(await row('Notice 3')).toHaveTextContent('Draft');
+  });
+
   it('drops a chosen file when another post is opened', async () => {
     handlers['PATCH /api/notices/2'] = () => notice(2);
     render(<NoticesManagePage me={{ role: 'admin' }} />);

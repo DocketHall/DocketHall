@@ -79,13 +79,17 @@ def all_forms() -> list[dict]:
     with pool.connection() as conn:
         rows = queries.all_forms(conn)
         counts = queries.submissions_by_form(conn)
+        today = city_today(conn)
         return [
-            _form_dict(
-                r,
-                sub_count=counts.get(r["id"], 0),
-                results=poll_results(conn, r["id"], questions_on(r)) if r["form_kind"] == "poll" else None,
-                include_staff=True,
-            )
+            {
+                **_form_dict(
+                    r,
+                    sub_count=counts.get(r["id"], 0),
+                    results=poll_results(conn, r["id"], questions_on(r)) if r["form_kind"] == "poll" else None,
+                    include_staff=True,
+                ),
+                "is_closed": bool(r["closes_at"]) and r["closes_at"] < today,
+            }
             for r in rows
         ]
 
