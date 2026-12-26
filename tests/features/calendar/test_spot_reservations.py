@@ -361,7 +361,7 @@ def test_counter_sale_then_cancel_with_refund(admin_client, anon_client):
     assert _states(anon_client, period_id, map_id)["4"] == "open"
     revoked = admin_client.get(permit_url).json()
     assert (revoked["status"], revoked["payment_status"]) == ("revoked", "refunded")
-    assert (revoked["revocation_reason"], revoked["revoked_from_status"]) == ("The reservation was cancelled.", "")
+    assert (revoked["revocation_reason"], revoked["revoked_from_status"]) == ("The spot reservation was cancelled.", "")
     back = admin_client.post(f"{permit_url}/reinstate", json={"reason": "Cancelled by mistake."})
     assert back.status_code == 409
     assert admin_client.post(url, json={}).status_code == 409
