@@ -73,6 +73,18 @@ def has_paid_reservation(conn: Conn, facility_id: int) -> bool:
     ).fetchone() is not None
 
 
+def reservation_counts(conn: Conn, today: date) -> dict[int, Row]:
+    """By facility: how many reservations staff can see, and how many of those are still to come."""
+    shown, params = _with_status("")
+    rows = conn.execute(
+        "SELECT facility_id, COUNT(*) AS reservations, "
+        "COUNT(*) FILTER (WHERE event_date >= %s AND status IN ('unconfirmed', 'pending', 'approved')) AS upcoming "
+        "FROM facility_reservations WHERE " + shown + " GROUP BY facility_id",
+        (today, *params),
+    ).fetchall()
+    return {r["facility_id"]: r for r in rows}
+
+
 # ------------------------------------------------------------------ reading reservations
 
 

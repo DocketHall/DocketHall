@@ -133,6 +133,26 @@ describe('events and lists', () => {
     expect(dialog).not.toHaveTextContent('is emailed');
   });
 
+  it('offers only to reopen a declined request', async () => {
+    reservations = [reservation(7, { status: 'declined', event_date: '2099-05-05' })];
+    show('reservations');
+    const reopen = await findRowAction('Reopen reservation request RES-7');
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
+    expect(screen.queryByText('Cancel Reservation')).toBeNull();
+    fireEvent.click(reopen);
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'pending' });
+  });
+
+  it('gives no number of programs until they have loaded', async () => {
+    show('events');
+    await screen.findByRole('tab', { name: 'City Events & Closures (1)' });
+    const tab = screen.getByRole('tab', { name: 'Programs & Activities' });
+    reservations = [{ id: 1, title: 'Swim', category: 'Recreation', status: 'open', capacity: 5, start_date: '2099-06-01' }];
+    fireEvent.click(tab);
+    expect(await screen.findByRole('tab', { name: 'Programs & Activities (1)' })).toBeInTheDocument();
+  });
+
   it('lists upcoming reservations first, however many old ones there are', async () => {
     reservations = [...Array.from({ length: 520 }, (_, i) => reservation(i + 1)), reservation(900, { event_date: '2099-05-05' })];
     show('reservations');

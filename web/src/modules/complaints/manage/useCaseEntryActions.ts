@@ -89,7 +89,12 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
         setMsgText('');
         setMsgInternal(false);
       }
-      showToast(msgInternal ? 'Internal note added' : 'Message sent', 'ok');
+      showToast(
+        msgInternal ? 'Internal note added'
+          : updated.complainant_emailed === false ? 'Message saved, but nobody was emailed: there is no email address, or email is not set up'
+            : 'Message sent',
+        'ok',
+      );
       await loadAll();
     } catch (err) {
       setError('msg', err);

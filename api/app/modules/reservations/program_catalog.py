@@ -99,8 +99,8 @@ def list_programs(limit: int, offset: int) -> list[dict]:
 def _check_dates(start: date, end: date | None, deadline: date | None) -> None:
     if end and end < start:
         raise field_error("The end date is before the start date", "end_date")
-    if end and deadline and deadline > end:
-        raise field_error("The registration deadline is after the program ends", "registration_deadline")
+    if deadline and deadline > start:
+        raise field_error("The registration deadline is after the program starts", "registration_deadline")
 
 
 def create_program(body: ProgramIn) -> dict:

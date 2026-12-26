@@ -51,7 +51,7 @@ export default function FacilityFields({ form, setForm }: { form: FacilityDraft;
         </div>
         <div className="field min-xs">
           <label htmlFor="calendarprefspage-capacity-optional">Capacity (optional)</label>
-          <input id="calendarprefspage-capacity-optional" placeholder="e.g. 60 people" value={form.capacity} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, capacity: value })); }} />
+          <input id="calendarprefspage-capacity-optional" inputMode="numeric" placeholder="e.g. 60" value={form.capacity} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, capacity: value })); }} />
         </div>
       </div>
       <div className="row">

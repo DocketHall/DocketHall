@@ -39,11 +39,11 @@ Some fields are public. Keep anything that identifies the person who complained 
 - Files added before this was introduced were not changed. Before you make an old PDF, Office file or HEIC photo public, check its properties for a name or place.
 - **Reinspection & Deadlines** lists open cases with a date coming or passed.
 - The case shows in the public log book once its status is no longer **Submitted**.
-- The phone and counter form takes no email address, so tell those people yourself.
+- The phone and counter form takes no email address, so tell those people yourself. After a message, the screen says if nobody was emailed.
 
 ## How to undo it
 
-Change the fields and save again; set an earlier status to reopen. Sent email cannot be recalled. A file that was public may already have been copied. **Delete** removes a complaint or file for good.
+Change the fields and save again; set an earlier status to reopen. The old **Final Resolution** is then cleared and kept in the case history, unless you type a new one. Sent email cannot be recalled. A file that was public may already have been copied. **Delete** removes a complaint or file for good.
 
 ## If something goes wrong
 

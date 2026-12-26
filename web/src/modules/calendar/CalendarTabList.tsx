@@ -27,7 +27,8 @@ export default function CalendarTabList({
   programsOn: boolean;
   reservationCount: number;
   eventCount: number;
-  programCount: number;
+  /** Null until the programs have loaded, which is when their tab is first opened. */
+  programCount: number | null;
 }) {
   return (
     <div className="tabs" role="tablist" aria-label="Calendar management sections" onKeyDown={handleTabListKeyDown}>
@@ -43,7 +44,7 @@ export default function CalendarTabList({
       )}
       {programsOn && (
         <button role="tab" aria-selected={tab === 'programs'} tabIndex={tab === 'programs' ? 0 : -1} type="button" className={`btn sm${tab === 'programs' ? ' active' : ''}`} onClick={() => setTab('programs')}>
-          Programs &amp; Activities ({programCount})
+          Programs &amp; Activities{programCount === null ? '' : ` (${programCount})`}
         </button>
       )}
     </div>

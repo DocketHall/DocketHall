@@ -133,12 +133,23 @@ describe('the facility list', () => {
     await settle();
   });
 
+  it.each([
+    [1, 0, '1 reservation, none of them still to come'], [12, 3, '12 reservations, 3 of them still to come'],
+  ])('says how many reservations go with a facility (%i, %i to come)', async (total, upcoming, said) => {
+    await openPage([pavilion, { ...hall, reservation_count: total, upcoming_reservation_count: upcoming }]);
+    mockConfirm.mockResolvedValueOnce(false);
+    press('Delete facility Elm Hall');
+    await settle();
+    expect(mockConfirm).toHaveBeenCalledWith(`Delete "Elm Hall" and its ${said}? The people who made them are not emailed.`);
+    expect(writes()).toEqual([]);
+  });
+
   it('deletes a facility only after confirming that its reservations go too', async () => {
     const routes = await openPage([pavilion, hall]);
     mockConfirm.mockResolvedValueOnce(false);
     press('Delete facility Elm Hall');
     await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Delete "Elm Hall" and its reservations?');
+    expect(mockConfirm).toHaveBeenCalledWith('Delete "Elm Hall"? It has no reservations.');
     expect(writes()).toEqual([]);
     routes[`DELETE ${FACILITIES}/5`] = () => { routes[FACILITIES] = [pavilion]; return { deleted: true, id: 5 }; };
     press('Delete facility Elm Hall');

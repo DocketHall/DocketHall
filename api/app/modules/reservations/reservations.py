@@ -139,6 +139,25 @@ def _lock(conn: Conn, reservation_id: int, *, with_facility: bool) -> Row:
     return row
 
 
+# What staff may change each status to. A declined request goes back to pending first, so that it is looked at again.
+_NEXT_STATUSES = {
+    "unconfirmed": ("pending", "approved", "declined", "cancelled"),
+    "pending": ("approved", "declined", "cancelled"),
+    "approved": ("cancelled",),
+    "declined": ("pending",),
+    "cancelled": ("approved",),
+}
+
+
+def _require_sensible_move(before: str, after: str) -> None:
+    if after == before or after in _NEXT_STATUSES[before]:
+        return
+    if before == "declined":
+        raise HTTPException(status_code=409, detail="This request was declined. Reopen it before you change its status.")
+    went_to = "sent back for review" if after == "pending" else after
+    raise HTTPException(status_code=409, detail=f"This reservation is {before}, so it cannot be {went_to}.")
+
+
 def _require_no_conflict(conn: Conn, row: Row) -> None:
     conflict = find_reservation_conflict(
         conn, row["facility_id"], row["event_date"], row["rental_mode"], row["start_time"], row["end_time"], exclude_id=row["id"]
@@ -166,6 +185,8 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
     approving = body.status == "approved"
     with pool.connection() as conn, conn.transaction():
         before = _lock(conn, res_id, with_facility=approving)
+        if body.status:
+            _require_sensible_move(before["status"], body.status)
         if approving:
             _require_no_conflict(conn, before)
         if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:

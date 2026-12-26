@@ -131,6 +131,22 @@ def _hearing_changes(body: ComplaintPatchIn) -> Changes:
     return changes
 
 
+def reopening_changes(prev: Row, status: str) -> Changes:
+    """What to clear when a closed case is opened again: how it ended is no longer true, and the public log shows it.
+
+    The history keeps the old resolution; see ``reopening_note``.
+    """
+    if prev["status"] not in ("resolved", "dismissed") or status in ("resolved", "dismissed"):
+        return []
+    return [("final_resolution", ""), ("resolved_at", None)]
+
+
+def reopening_note(prev: Row) -> str:
+    """For the public history, which showed the resolution while the case was closed."""
+    was = (prev["final_resolution"] or "").strip()
+    return f"Case reopened. It was {prev['status']} before" + (f": {was}" if was else "")
+
+
 def _observed_changes(typed: str | None, prev: Row) -> Changes:
     """What the city observed, for a notice issued without it. A notice that says it already may have been delivered."""
     observed = (typed or "").strip()
@@ -216,6 +232,13 @@ def edit_complaint(
         if not prev:
             raise HTTPException(status_code=404, detail="Complaint not found")
         changes += _observed_changes(body.nov_observed_violation, prev)
+        reopened = reopening_changes(prev, dict(changes).get("status", prev["status"]))
+        # The form sends the old resolution back with the rest. New words typed with the change are kept.
+        typed = (body.final_resolution or "").strip()
+        if typed != (prev["final_resolution"] or "").strip():
+            changes = reopened + changes
+        else:
+            changes += reopened
         # The stage and the fine both set when the citation was issued, and SQL takes a column only once.
         row = queries.update_case(conn, complaint_id, list(dict(changes).items()))
         _check_explained(row, prev)  # refusing here undoes the change just made
@@ -229,6 +252,8 @@ def edit_complaint(
             _bill_fine(conn, row, fine or 0, user["username"])
         status_changed = row["status"] != prev["status"]  # asking for a hearing changes it too
         note = _what_changed(prev, row, status_changed=status_changed, hearing_requested=bool(body.hearing_requested))
+        if reopened:
+            queries.add_activity(conn, complaint_id, "updated", user["username"], reopening_note(prev))
         if note:
             queries.add_activity(conn, complaint_id, "updated", user["username"], note)
         record_audit(

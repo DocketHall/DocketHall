@@ -22,7 +22,7 @@ Have the dates, capacity and fee.
 
 1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations) and select the **Programs & Activities** tab.
 2. Enter **Program Title**, **Category**, **Age Group**, **Location**, **Instructor** and **Schedule Summary**.
-3. Set **Start Date**, and **End Date** and **Registration Deadline** if wanted.
+3. Set **Start Date**, and **End Date** and **Registration Deadline** if wanted. The deadline is the start date or earlier. Leave it empty to take registrations until the program ends.
 4. Set **Capacity**, or check **No limit**. Set **Fee Amount** and **Status**.
 5. Write **Description**, leave **Visible on the recreation portal** checked, and select **Create Program**.
 6. In the program's ⋯ menu, select **View page** or **Copy link** to check or share the sign-up page.
@@ -48,7 +48,7 @@ Set the program's **Status** to **Closed** to stop registrations or **Cancelled*
 ## If something goes wrong
 
 - "Enter a capacity of at least 1, or choose \"No limit\"": fill in one of them.
-- "The end date is before the start date" or "The registration deadline is after the program ends": correct the dates.
+- "The end date is before the start date" or "The registration deadline is after the program starts": correct the dates.
 - "Program is already at capacity": raise the capacity or cancel someone first.
 - "Cannot delete a program with paid registrations": close or cancel it instead.
 

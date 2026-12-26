@@ -80,15 +80,26 @@ def _row_to_wo(r: Row) -> dict:
     }
 
 
-def _asset_label(conn: Conn, body: WorkOrderIn) -> str:
-    """The asset as typed or, when nothing was, the tag of the linked asset."""
-    typed = body.asset_id.strip()
-    if body.asset_record_id is None:
-        return typed
-    tag = queries.asset_tag(conn, body.asset_record_id)
+def _asset_with_tag(conn: Conn, typed: str) -> dict:
+    """The columns that link an order to the asset with this tag, or to none when nothing was typed."""
+    if not typed:
+        return {"asset_id": "", "asset_record_id": None}
+    asset = queries.asset_by_tag(conn, typed)
+    if not asset:
+        raise field_error(
+            f"No asset has the tag “{typed}”. Check it under Assets & Preventive Maintenance, or leave this empty", "asset_id"
+        )
+    return {"asset_id": asset["asset_tag"], "asset_record_id": asset["id"]}
+
+
+def _linked_asset(conn: Conn, record_id: int | None, typed_tag: str) -> dict:
+    """The asset the order names by its record or, without one, by its tag."""
+    if record_id is None:
+        return _asset_with_tag(conn, typed_tag.strip())
+    tag = queries.asset_tag(conn, record_id)
     if tag is None:
         raise HTTPException(status_code=400, detail="Referenced municipal asset not found")
-    return typed or tag
+    return {"asset_id": tag, "asset_record_id": record_id}
 
 
 def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
@@ -103,7 +114,7 @@ def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
         "work_order_number": f"WO-{year}-{secrets.token_hex(4).upper()}",
         "source_complaint_id": body.source_complaint_id,
         "category": body.category.strip() or "Pothole / Street",
-        "asset_id": _asset_label(conn, body),
+        **_linked_asset(conn, body.asset_record_id, body.asset_id),
         "location": body.location.strip(),
         "description": desc,
         "priority": prio if prio in WO_PRIORITIES else "normal",
@@ -113,7 +124,6 @@ def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
         "reporter_email": body.reporter_email.strip(),
         "latitude": body.latitude,
         "longitude": body.longitude,
-        "asset_record_id": body.asset_record_id,
     }
     try:
         order_id = queries.insert_order(conn, values)
@@ -230,9 +240,8 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
     changes = _order_changes(body)
     next_status = changes.get("status")
     with pool.connection() as conn, conn.transaction():
-        # harmless: without this check the foreign key refuses an unknown asset with the same answer
-        if body.asset_record_id is not None and queries.asset_tag(conn, body.asset_record_id) is None:
-            raise HTTPException(status_code=400, detail="Referenced municipal asset not found")
+        if body.asset_record_id is not None or body.asset_id is not None:
+            changes |= _linked_asset(conn, body.asset_record_id, body.asset_id or "")
         try:
             row = queries.update_order(conn, wo_id, changes)
         except ForeignKeyViolation as exc:

@@ -670,7 +670,7 @@ def test_an_ended_or_past_deadline_program_shows_as_closed_and_ended_ones_last(a
     day = lambda n: (today + timedelta(days=n)).isoformat()  # noqa: E731
     ended = program(admin_client, title="Ended", start_date=day(-30), end_date=day(-1))
     late = program(admin_client, title="Late", start_date=day(10), registration_deadline=day(-1))
-    last_day = program(admin_client, title="Last day", start_date=day(-5), end_date=day(0), registration_deadline=day(0))
+    last_day = program(admin_client, title="Last day", start_date=day(0), end_date=day(0), registration_deadline=day(0))
     seen = ok(anon_client.get(f"{URL}/public"))
     assert [(p["id"], p["status"]) for p in seen] == [(last_day, "open"), (late, "closed"), (ended, "closed")]
     refused(join(anon_client, ended), 400, "This program has ended")
@@ -680,7 +680,8 @@ def test_an_ended_or_past_deadline_program_shows_as_closed_and_ended_ones_last(a
 
 @pytest.mark.parametrize(("dates", "field"), [
     ({"end_date": "2099-05-31"}, "end_date"),
-    ({"end_date": "2099-06-10", "registration_deadline": "2099-06-11"}, "registration_deadline"),
+    ({"registration_deadline": "2099-06-02"}, "registration_deadline"),
+    ({"end_date": "2099-06-10", "registration_deadline": "2099-06-02"}, "registration_deadline"),
 ])
 def test_impossible_program_dates_are_refused(admin_client, dates, field):
     res = admin_client.post(URL, json={"title": "Swim", "start_date": "2099-06-01", **dates})

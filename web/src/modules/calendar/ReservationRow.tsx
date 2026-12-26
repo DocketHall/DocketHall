@@ -122,7 +122,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
       </td>
       <td>
         <div className="actions">
-          {r.status !== 'approved' && r.status !== 'cancelled' && (
+          {(r.status === 'pending' || r.status === 'unconfirmed') && (
             <BusyButton
               type="button"
               className="btn sm primary"
@@ -146,6 +146,13 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 onClick: () => endReservation('declined', 'Decline'),
               },
               {
+                label: 'Reopen Request',
+                ariaLabel: `Reopen reservation request ${r.reservation_number}`,
+                hidden: r.status !== 'declined',
+                disabled: busyResId === r.id,
+                onClick: () => patchReservation(r, { status: 'pending' }, `${r.reservation_number} is waiting for review again`),
+              },
+              {
                 label: 'Restore Reservation',
                 ariaLabel: `Restore reservation ${r.reservation_number}`,
                 hidden: r.status !== 'cancelled',
@@ -164,7 +171,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
               },
               {
                 label: 'Cancel Reservation',
-                hidden: r.status === 'cancelled',
+                hidden: r.status === 'cancelled' || r.status === 'declined',
                 disabled: busyResId === r.id,
                 onClick: () => endReservation('cancelled', 'Cancel'),
               },

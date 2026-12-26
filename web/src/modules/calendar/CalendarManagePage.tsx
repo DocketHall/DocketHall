@@ -44,7 +44,7 @@ export default function CalendarManagePage({ initialTab = '' }: { initialTab?: s
     [rentalsOn, eventsOn, programsOn],
   );
   const [tab, setTab] = useUrlTab('calendar-manage', tabs, tabs[0], initialTab);
-  const [programCount, setProgramCount] = useState(0);
+  const [programCount, setProgramCount] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState('all');
   const [editingRes, setEditingRes] = useState<EditingReservation | null>(null);
   const [savingRes, setSavingRes] = useState(false);

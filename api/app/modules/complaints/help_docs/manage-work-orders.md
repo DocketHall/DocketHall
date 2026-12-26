@@ -39,7 +39,7 @@ Change the status back. Email already sent stays sent, and an asset's maintenanc
 ## If something goes wrong
 
 - The resident got no email: the request has no email address.
-- An order does not update its asset: typing an **Asset ID** by hand may not link it. Make the order from the asset instead.
+- "No asset has the tag": **Asset ID** must be the tag of an asset on [**Assets & Preventive Maintenance**](/app/complaints-manage/assets). The order is then linked to that asset. Leave it empty for none.
 
 ## Related
 

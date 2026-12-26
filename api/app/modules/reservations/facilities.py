@@ -16,16 +16,30 @@
 """The facilities staff offer for rent: listing, adding, changing and deleting them."""
 from __future__ import annotations
 
+import re
+
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ...civic_time import city_today
 from ...db import pool
+from ...field_errors import field_error
 from ...money import require_fee, require_plain_amount
 from ...rows import Conn, Row
 from . import queries
 from .models import FacilityIn, FacilityPatch
 
-_FEE_CHECKS = {"daily_fee": require_fee, "hourly_fee": require_plain_amount, "deposit_amount": require_plain_amount}
+
+def require_capacity(typed: str, field: str) -> None:
+    """How many people fit, or nothing."""
+    if typed.strip() and not re.fullmatch(r"[1-9][0-9]{0,5}", typed.strip()):
+        raise field_error("Enter how many people fit as a whole number, such as 60", field)
+
+
+_CHECKS = {
+    "daily_fee": require_fee, "hourly_fee": require_plain_amount, "deposit_amount": require_plain_amount,
+    "capacity": require_capacity,
+}
 
 
 def facility_dict(r: Row) -> dict:
@@ -50,8 +64,19 @@ def _cleaned(body: FacilityIn | FacilityPatch) -> dict:
 
 
 def list_facilities() -> list[dict]:
+    """For staff, each with the number of its reservations, which are deleted with it."""
     with pool.connection() as conn:
-        return [facility_dict(r) for r in queries.all_facilities(conn)]
+        counts = queries.reservation_counts(conn, city_today(conn))
+        rows = queries.all_facilities(conn)
+    none = {"reservations": 0, "upcoming": 0}
+    return [
+        {
+            **facility_dict(r),
+            "reservation_count": counts.get(r["id"], none)["reservations"],
+            "upcoming_reservation_count": counts.get(r["id"], none)["upcoming"],
+        }
+        for r in rows
+    ]
 
 
 def _name_in_use(conn: Conn, name: str) -> bool:
@@ -65,7 +90,7 @@ def create_facility(body: FacilityIn) -> dict:
     name = values["name"]
     if not name:
         raise HTTPException(status_code=400, detail="Facility name is required")
-    for field, check in _FEE_CHECKS.items():
+    for field, check in _CHECKS.items():
         check(getattr(body, field), field)
     values["daily_fee"] = values["daily_fee"] or "$0.00"
     with pool.connection() as conn:
@@ -79,10 +104,10 @@ def create_facility(body: FacilityIn) -> dict:
     return facility_dict(row)
 
 
-def _check_new_fees(body: FacilityPatch, stored: Row) -> None:
-    for field, check in _FEE_CHECKS.items():
+def _check_changed(body: FacilityPatch, stored: Row) -> None:
+    for field, check in _CHECKS.items():
         new = getattr(body, field)
-        # A fee saved before it was checked must not stop other changes.
+        # A fee or capacity saved before it was checked must not stop other changes.
         if new is not None and new.strip() != stored[field]:
             check(new, field)
 
@@ -96,7 +121,7 @@ def update_facility(facility_id: int, body: FacilityPatch) -> dict:
             with conn.transaction():
                 stored = queries.lock_facility(conn, facility_id)
                 if stored:
-                    _check_new_fees(body, stored)
+                    _check_changed(body, stored)
                     # Two that already differ only in capitals can still be edited.
                     name = changes.get("name", stored["name"])
                     if name.lower() != stored["name"].lower() and _name_in_use(conn, name):

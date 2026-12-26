@@ -694,6 +694,15 @@ describe('staff work on complaints', () => {
       await settle();
     });
 
+    it.each([[true, 'Message sent'], [false, 'Message saved, but nobody was emailed: there is no email address, or email is not set up']])('says whether the person was emailed (%s)', async (emailed, said) => {
+      const { change } = await openCase();
+      change(`POST ${CASE}/messages`, { complainant_emailed: emailed });
+      type(box, 'We visited today');
+      press('Send Message');
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith(said, 'ok'));
+      await settle();
+    });
+
     it('keeps the text, and that it is internal, when sending fails', async () => {
       await openCase({}, { [`POST ${CASE}/messages`]: new Error('Try later') });
       type(box, 'Call the owner');

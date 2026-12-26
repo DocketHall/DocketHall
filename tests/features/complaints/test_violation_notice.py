@@ -278,3 +278,30 @@ def test_the_enforcement_stage_follows_the_status(admin_client, case):
     closed = ok(admin_client.patch(case, json={"status": "resolved", "final_resolution": "Cleared"}))
     assert closed["enforcement_stage"] == "closed"
     assert ok(admin_client.patch(case, json={"status": "investigating"}))["enforcement_stage"] == "intake"
+
+
+def test_a_notice_on_a_closed_case_opens_it_again_everywhere(admin_client, anon_client, case):
+    ok(admin_client.patch(case, json={"status": "resolved", "final_resolution": "Owner cleared the lot"}))
+    ok(issue(admin_client, case))
+    (shown,) = ok(anon_client.get("/api/complaints/public-log"))["items"]
+    assert (shown["status"], shown["enforcement_stage"], shown["final_resolution"], shown["resolved_at"]) == (
+        "notice_of_violation", "formal_nov", "", "")
+    assert "Case reopened. It was resolved before: Owner cleared the lot" in [a["note"] for a in shown["activity"]]
+
+
+def test_a_notice_keeps_what_was_written_on_an_open_case(admin_client, case):
+    ok(admin_client.patch(case, json={"final_resolution": "Owner agreed to clear it"}))
+    issued = ok(issue(admin_client, case))
+    assert issued["final_resolution"] == "Owner agreed to clear it"
+    assert not any("reopened" in a["note"] for a in issued["activity"])
+
+
+def test_a_notice_needs_a_case(admin_client):
+    assert issue(admin_client, "/api/complaints/999999").status_code == 404
+
+
+@pytest.mark.parametrize(("days", "status"), [(-1, 400), (0, 200)])
+def test_a_deadline_is_today_or_later(admin_client, case, days, status):
+    from app.civic_time import city_today
+
+    assert issue(admin_client, case, compliance_deadline=(city_today() + timedelta(days=days)).isoformat()).status_code == status

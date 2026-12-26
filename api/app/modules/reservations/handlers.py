@@ -35,6 +35,7 @@ from ...tool_helpers import (
 )
 from ...untrusted_text import wrap_untrusted
 from . import queries
+from .facilities import require_capacity
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
 from .reservation_rules import compute_reservation_fee, find_reservation_conflict, parse_hhmm_minutes, require_bookable_hours
 from .reservations import edit_reservation
@@ -130,8 +131,9 @@ def create_facility_tool(call: ToolCall) -> ToolResult:
     try:
         require_fee(dfee, "daily_fee")
         require_plain_amount(hfee, "hourly_fee")
+        require_capacity(cap, "capacity")
     except HTTPException as exc:
-        # require_fee and require_plain_amount raise a list of field errors, not the usual string.
+        # These raise a list of field errors, not the usual string.
         problems = cast("list[dict[str, str]]", exc.detail)
         return {"ok": False, "error": problems[0]["msg"]}, None
     existing = conn.execute("SELECT id, name FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (fac_name,)).fetchone()

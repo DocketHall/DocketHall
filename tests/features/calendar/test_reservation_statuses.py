@@ -34,7 +34,7 @@ def test_the_tools_name_the_statuses_that_are_stored():
     stored = re.search(r"facility_reservations_status_allowed CHECK \(status IN \((.*?)\)\)", schema.TABLES, re.DOTALL)
     assert stored and set(re.findall(r"'(\w+)'", stored[1])) == set(RESERVATION_STATUSES) == _described("list_facility_reservations")
     chosen = set(get_args(get_args(ReservationPatch.model_fields["status"].annotation)[0]))
-    assert _described("decide_facility_reservation") == chosen - {"pending"} == set(RESERVATION_STATUSES) - {"pending", "unconfirmed"}
+    assert _described("decide_facility_reservation") == chosen == set(RESERVATION_STATUSES) - {"unconfirmed"}
 
 
 @pytest.mark.parametrize(("asked", "searched"), [("denied", "declined"), ("Declined", "declined"), ("all", ""), (None, "")])

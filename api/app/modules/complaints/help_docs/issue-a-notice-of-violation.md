@@ -32,6 +32,7 @@ A complaint exists. Have the date of the violation, what the city saw, what must
 ## What happens next
 
 - The case becomes **Notice of Violation**. Staff chosen for this notice type are emailed. The person who complained is emailed about the new status, if they gave an email address. They are emailed again at each later change of status.
+- A notice on a closed case opens it again. The old **Final Resolution** is cleared and kept in the case history.
 - The notice details and required action appear in the public log book. The observed violation is printed on the notice but not shown there.
 - Saving a fine creates or updates a citation bill, found under [citation billing](/app/citations-manage). A new bill is made out to the person named on the case. Check that it is there. If the bill cannot be made, the case is not saved.
 - A changed fine changes the bill while nothing has been paid on it. Clearing the fine, or entering 0, waives that bill. Once a bill is partly paid, paid, waived by staff or refunded, a different fine is refused.
@@ -49,6 +50,7 @@ There is no button to withdraw a notice. You can change the **Status** and **Enf
 - "This case is not ready for a notice": fill in the fields it lists on the case and select **Save Case**. The notice form then opens.
 - "The violation cannot be in the future" or "Compliance deadline cannot be in the past": correct the date.
 - "Compliance deadline cannot exceed … days from the Notice date": choose an earlier date, or see [Set up 311 and code enforcement](set-up-311-and-code-preferences.md).
+- "The result of a visit cannot be dated in the future": enter the day of the visit, or choose **Scheduled Reinspection** for one still to come.
 - "The new deadline must be after the current one": an extension must be later than the old date.
 
 ## Related

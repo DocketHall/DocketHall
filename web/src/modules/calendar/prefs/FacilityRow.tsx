@@ -29,6 +29,14 @@ import type { Facility } from '../types.js';
 
 type FeeTools = ReturnType<typeof useFacilityFees>;
 
+function deleteQuestion(fac: Facility) {
+  const total = fac.reservation_count || 0;
+  if (!total) return `Delete "${fac.name}"? It has no reservations.`;
+  const upcoming = fac.upcoming_reservation_count || 0;
+  return `Delete "${fac.name}" and its ${total} ${total === 1 ? 'reservation' : 'reservations'}, ${
+    upcoming || 'none'} of them still to come? The people who made them are not emailed.`;
+}
+
 export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, load }: FeeTools & {
   fac: Facility;
   load: () => Promise<void>;
@@ -116,7 +124,7 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
             data-focus-group="facility-remove"
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              if (!(await confirmAction(`Delete "${fac.name}" and its reservations?`))) return;
+              if (!(await confirmAction(deleteQuestion(fac)))) return;
               await api(`/api/calendar/facilities/${fac.id}`, { method: 'DELETE' });
               await load();
               announce(`Removed ${fac.name}`);

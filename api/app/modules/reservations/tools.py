@@ -66,7 +66,7 @@ TOOLS: list[AssistantTool] = [
                 "description": {"type": "STRING", "description": "Optional description"},
                 "daily_fee": {"type": "STRING", "description": "Optional daily fee (e.g. '$50.00')"},
                 "hourly_fee": {"type": "STRING", "description": "Optional hourly fee"},
-                "capacity": {"type": "STRING", "description": "Optional capacity"},
+                "capacity": {"type": "STRING", "description": "Optional number of people who fit, digits only (e.g. '60')"},
             },
             "required": ["name"],
         },
@@ -102,14 +102,14 @@ TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="decide_facility_reservation",
-        description="Approve, decline, or cancel a facility reservation request.",
+        description="Approve, decline, or cancel a facility reservation request, or reopen a declined one.",
         action=rest_action("decide_facility_reservation", handlers.decide_facility_reservation_tool),
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
             "properties": {
                 "reservation_id": {"type": "INTEGER", "description": "Reservation ID from list_facility_reservations"},
-                "status": {"type": "STRING", "description": "'approved', 'declined', or 'cancelled'"},
+                "status": {"type": "STRING", "description": "'approved', 'declined' or 'cancelled', or 'pending' to reopen a declined request"},
                 "staff_notes": {"type": "STRING", "description": "Optional staff notes"},
             },
             "required": ["reservation_id", "status"],

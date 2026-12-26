@@ -75,14 +75,15 @@ def complaint_link(row: Row) -> str:
     return f"/#complaints/{row['complaint_number']}"
 
 
-def _tell_complainant(conn: Conn, row: Row, text: str) -> None:
+def _tell_complainant(conn: Conn, row: Row, text: str) -> bool:
+    """Email the message. False when there is no address, or no mail can be sent."""
     email = (row["complainant_email"] or "").strip()
     if not email and row["complainant_user_id"]:
         email = queries.account_email(conn, row["complainant_user_id"])
     # Only the account that filed it can write back here, and only while the case is open.
     can_reply = row["complainant_user_id"] and row["status"] not in _TERMINAL_COMPLAINT_STATUSES
     reply = "open your complaint and send a message" if can_reply else "contact City Hall and give this number"
-    if "@" in email:
+    return bool(
         mail.send_direct_email(
             [email],
             f"[DocketHall] Update on Complaint {row['complaint_number']}",
@@ -90,6 +91,7 @@ def _tell_complainant(conn: Conn, row: Row, text: str) -> None:
             link_path=complaint_link(row),
             conn=conn,
         )
+    )
 
 
 def _tell_staff(conn: Conn, row: Row, text: str) -> None:
@@ -128,7 +130,7 @@ def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict) -> dic
             return case
         case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
         if not internal and user["id"] != row["complainant_user_id"]:
-            _tell_complainant(conn, row, text)
+            case["complainant_emailed"] = _tell_complainant(conn, row, text)
         return case
 
 
