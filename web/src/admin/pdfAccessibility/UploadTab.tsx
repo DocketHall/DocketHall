@@ -27,28 +27,36 @@ import type { useUploadActions, useUploadState } from './useUpload.js';
 
 type UploadProps = ReturnType<typeof useUploadState> & ReturnType<typeof useUploadActions>;
 
+/** Each thing the checks found, in words: what failed and how to correct it, then what to look at. */
+function Findings({ uploadCheck }: { uploadCheck: UploadCheckResult }) {
+  const warnings = (uploadCheck.checks || []).filter((c) => c.status === 'warn').map((c) => c.detail);
+  const found = [...(uploadCheck.problems || []), ...warnings];
+  if (!found.length) return null;
+  return <ul className="note-list">{found.map((text) => <li key={text}>{text}</li>)}</ul>;
+}
+
 function UploadCheck({ uploadCheck }: { uploadCheck: UploadCheckResult }) {
+  if (!uploadCheck.compliant) {
+    return (
+      <div role="status" className="box-warn box-pad small-text">
+        <strong>Upload-time check: {uploadCheck.summary}.</strong>
+        <Findings uploadCheck={uploadCheck} />
+        {uploadCheck.is_tagged === false && (
+          <>
+            This PDF is untagged. Consider replacing it with a tagged export from the source file, or
+            select <strong>Convert to a Web Page</strong> below.
+          </>
+        )}
+      </div>
+    );
+  }
+  const clean = !(uploadCheck.checks || []).some((c) => c.status === 'warn');
   return (
-    <>
-      {uploadCheck && !uploadCheck.compliant && (
-        <div
-          role="status"
-          className="box-warn box-pad small-text"
-        >
-          <strong>Upload-time check: {uploadCheck.summary}.</strong>{' '}
-          {uploadCheck.is_tagged === false && 'This PDF is untagged. '}
-          Consider replacing it with a tagged export from the source file, or select <strong>Convert to a Web Page</strong> below.
-        </div>
-      )}
-      {uploadCheck && uploadCheck.compliant && (
-        <div
-          role="status"
-          className="surface box-pad small-text"
-        >
-          <strong>Automatic checks found no problems.</strong> They cannot tell whether the file is accessible: a person must review it.
-        </div>
-      )}
-    </>
+    <div role="status" className="surface box-pad small-text">
+      <strong>{clean ? 'Automatic checks found no problems.' : 'Automatic checks found nothing that fails, but look at this:'}</strong>
+      <Findings uploadCheck={uploadCheck} />
+      {' '}Automatic checks cannot tell whether the file is accessible: a person must review it.
+    </div>
   );
 }
 
