@@ -23,7 +23,8 @@ export default function TransparencySummary({ summary: s, foia }: { summary: Par
     <div className="card flush-bottom">
       <div className="between gap-below">
         <p className="muted flush">
-          Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance.
+          Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance. These figures cover every
+          record on file; counts on the home page cover this year only.
         </p>
         <div className="actions">
           <a className="btn sm" href="/api/public/performance?download=1" download="dockethall-performance-metrics.json">

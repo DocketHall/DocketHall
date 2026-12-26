@@ -27,7 +27,7 @@ A row whose license number is already on file updates that contractor. A blank c
 1. Open [**Contractors & Licenses**](/app/contractors).
 2. To add one, select **+ Register Contractor**, fill in the form and select **Add Contractor License**. **Bond Amount** is one amount, such as $50,000, or empty.
 3. To change one, select **Edit**, then **Save License**.
-4. To approve an online registration, search for it with the status filter set to **Pending**, check the documents and that the person who registered works for that contractor, select **Edit**, set **Status** to **Active** and save.
+4. To approve an online registration, search for it with the status filter set to **Pending**, check the documents and that the person who registered works for that contractor, then select **Approve** on its row and confirm.
 5. To add a certificate or other file, pick its type and select **+ Upload / Replace Doc**. **Supersede** marks an old one; **Restore** brings it back.
 6. To remind contractors, select **Send 30-Day Renewal Reminders**.
 

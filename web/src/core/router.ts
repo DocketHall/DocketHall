@@ -54,8 +54,11 @@ export function beforeBackForward(handler: (event: PopStateEvent) => void): () =
 }
 
 /** Add a history entry. Nothing is told; see `announceNavigation`. */
+export const URL_PUSHED_EVENT = 'dockethall:url-pushed';
+
 export function pushUrl(url: string) {
   window.history.pushState(null, '', url);
+  window.dispatchEvent(new CustomEvent(URL_PUSHED_EVENT));
 }
 
 /** Change the address of the current history entry. */

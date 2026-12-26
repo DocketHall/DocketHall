@@ -19,7 +19,7 @@ def test_the_choices_come_from_every_public_record(admin_client, anon_client):
     make(admin_client, "Lapsed", category="Easement", effective_date="2002-01-01",
          expiration_date="2002-12-31", auto_unpublish_on_expire=True)
     assert ok(anon_client.get(FILTERS)) == {
-        "categories": ["agreement", "Contract", "Staff Report"], "years": ["2024", "2019", "2011"]}
+        "categories": ["agreement", "Contract", "Staff Report"], "years": ["2024", "2011", "Undated"]}
 
 
 def test_a_date_that_is_not_a_date_gives_no_year(admin_client, anon_client):

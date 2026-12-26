@@ -37,16 +37,24 @@ def _answers_in(row: Row) -> dict[str, Any]:
     return dict(row["responses"]) if isinstance(row["responses"], dict) else {}
 
 
+def _in_form_order(answers: dict[str, Any], questions: list[dict]) -> dict[str, Any]:
+    """The database keeps answers in an order of its own. Answers to questions since removed come last."""
+    asked = [q["key"] for q in questions if q["key"] in answers]
+    return {key: answers[key] for key in [*asked, *(k for k in answers if k not in asked)]}
+
+
 def page_of(form_id: int, response: Response, limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
         rows = cut_page(response, queries.submissions_page(conn, form_id, limit + 1, offset), limit, offset)
+        form = queries.title_and_fields(conn, form_id)
+    questions = questions_on(form) if form else []  # harmless: a form that is gone has no answers to put in order
     return [
         {
             "id": r["id"],
             "form_id": r["form_id"],
             "submitter_name": r["submitter_name"],
             "submitter_email": r["submitter_email"],
-            "responses": _answers_in(r),
+            "responses": _in_form_order(_answers_in(r), questions),
             "status": r["status"],
             "staff_notes": r["staff_notes"],
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,

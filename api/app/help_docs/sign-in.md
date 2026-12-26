@@ -26,7 +26,7 @@ Know your email address or username, and your password. No account yet? [Create 
 4. Select **Sign In**.
 5. If you are asked for an **Authenticator Code**, enter the 6 digits from your authenticator app.
 
-If your city offers it, you can select **Sign in with Microsoft** instead.
+If your city offers it and you have a city account, you can select **Sign in with Microsoft**, below the form, instead.
 
 If an administrator gave you a temporary password, DocketHall then shows **Choose Your Own Password**. Enter the temporary password under **Current password**, choose a new one, and select **Update Password**.
 

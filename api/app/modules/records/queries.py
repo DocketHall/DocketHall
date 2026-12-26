@@ -20,7 +20,6 @@ from datetime import date
 
 from psycopg import sql
 
-from ...civic_time import CITY_TIMEZONE_SQL
 from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
 
@@ -55,31 +54,29 @@ def _records_where(conn: Conn, clauses: list[tuple[str, list]], order: str, limi
 def public_records(
     conn: Conn, *, category: str, year: str, words: str, today: date, limit: int, offset: int
 ) -> list[Row]:
-    """Records residents may see. One without a date of its own counts under the year it was added."""
+    """Records residents may see. A year holds those dated in it; ``undated`` holds those without a date."""
     clauses: list[tuple[str, list]] = [
         ("is_public = TRUE", []),
         (_NOT_EXPIRED, [today.isoformat()]),
     ]
     if category:
         clauses.append(("category = %s", [category]))
-    if year:
-        clauses.append((
-            f"(effective_date LIKE %s OR (effective_date = '' AND to_char(created_at AT TIME ZONE {CITY_TIMEZONE_SQL}, 'YYYY-MM-DD') LIKE %s))",
-            [f"{year}%"] * 2,
-        ))
+    if year.lower() == "undated":
+        clauses.append(("effective_date = ''", []))
+    elif year:
+        clauses.append(("effective_date LIKE %s", [f"{year}%"]))
     if words:
         clauses.append((_HAS_WORDS, [f"%{words}%"] * 4))
     return _records_where(conn, clauses, "effective_date DESC, id DESC", limit, offset)
 
 
 def public_record_facets(conn: Conn, *, today: date) -> list[Row]:
-    """Each category and year among the records residents may see. The year is the one the list files a record under."""
+    """Each category and year among the records residents may see. A record with no date is ``Undated``."""
     return conn.execute(
         sql.SQL(
-            "SELECT DISTINCT category, LEFT(COALESCE(NULLIF(effective_date, ''), "
-            "to_char(created_at AT TIME ZONE {}, 'YYYY-MM-DD')), 4) AS year "
+            "SELECT DISTINCT category, CASE WHEN effective_date = '' THEN 'Undated' ELSE LEFT(effective_date, 4) END AS year "
             "FROM repository_documents WHERE is_public = TRUE AND {}"
-        ).format(sql.SQL(CITY_TIMEZONE_SQL), sql.SQL(_NOT_EXPIRED)),
+        ).format(sql.SQL(_NOT_EXPIRED)),
         (today.isoformat(),),
     ).fetchall()
 

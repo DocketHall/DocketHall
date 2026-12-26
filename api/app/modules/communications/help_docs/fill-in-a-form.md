@@ -28,7 +28,7 @@ Gather the details the form asks about.
 
 ## What happens next
 
-You see a thank-you message. City staff receive your answers. If you gave an email, you may get a confirmation. Submissions that use your verified email show under **Forms & Alerts** on [**My Account**](/app/my-account).
+You see a thank-you message with your confirmation number. City staff receive your answers. If you gave an email, you may get a confirmation. Submissions that use your verified email show under **Forms & Alerts** on [**My Account**](/app/my-account).
 
 ## How to undo it
 

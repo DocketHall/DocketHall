@@ -885,3 +885,11 @@ describe('Record Payment on the next step', () => {
     await act(async () => {});
   });
 });
+
+describe('a review request', () => {
+  it.each([['submitted', 1], ['approved', 1], ['closed', 0], ['denied', 0], ['withdrawn', 0]])('is offered on a %s permit: %i', async (status, offered) => {
+    render(<PermitDetailWorkspace permit={{ ...permit, status }} isManager onUpdated={vi.fn()} onBack={vi.fn()} />);
+    await act(async () => {});
+    expect(screen.queryAllByRole('button', { name: 'Request Review' })).toHaveLength(offered);
+  });
+});

@@ -113,6 +113,7 @@ interface PublicFooterProps {
   onSelectTab?: (tab: string) => void;
   isTabAllowed?: (tab: string) => boolean;
   features?: Record<string, Record<string, boolean>>;
+  signedIn?: boolean;
 }
 
 interface FooterLink {
@@ -123,7 +124,7 @@ interface FooterLink {
   onClick?: MouseEventHandler;
 }
 
-export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {} }: PublicFooterProps) {
+export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {}, signedIn = false }: PublicFooterProps) {
   const footerText = (branding?.footer_text || '').trim();
   const cityTitle = (branding?.city_title || '').trim();
   const websiteUrl = safeHttpUrl(branding?.city_website_url);
@@ -196,7 +197,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
         </div>
         <ul>
           <li><a href="/pages/accessibility-statement">Accessibility Statement</a></li>
-          <li><a href="/app">Portal Sign In</a></li>
+          <li><a href="/app">{signedIn ? 'My Portal' : 'Portal Sign In'}</a></li>
           <li><PoweredByDocketHall /></li>
         </ul>
       </div>

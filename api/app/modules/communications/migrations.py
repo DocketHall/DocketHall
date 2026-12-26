@@ -44,4 +44,14 @@ MIGRATIONS = (
         CREATE TRIGGER city_notices_attachment_stored_at BEFORE UPDATE OF attachment_key ON city_notices
             FOR EACH ROW WHEN (NEW.attachment_key IS DISTINCT FROM OLD.attachment_key) EXECUTE FUNCTION city_notices_attachment_stored_at();
     """),
+    # The example House Watch form took a return before the departure. A form staff have since changed keeps its rule.
+    Migration("0005", "house_watch_return_not_before_departure", """
+        UPDATE city_forms SET fields = (
+            SELECT jsonb_agg(
+                CASE WHEN question->>'key' = 'return_date' AND question->>'type' = 'date' AND NOT question ? 'not_before'
+                     THEN question || '{"not_before": "departure_date"}'::jsonb ELSE question END
+                ORDER BY place)
+            FROM jsonb_array_elements(fields) WITH ORDINALITY AS listed(question, place))
+        WHERE slug = 'house-watch' AND fields @> '[{"key": "departure_date", "type": "date"}]'::jsonb
+    """, repeat_on_restore=True),
 )

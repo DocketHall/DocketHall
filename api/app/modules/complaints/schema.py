@@ -256,6 +256,12 @@ DEFAULT_ORDINANCE_PRESETS = [
     "Other / Unknown",
 ]
 
+# The kinds of 311 request the public form and the assistant offer. The performance page names no other, since a
+# category is otherwise whatever was typed.
+REQUEST_CATEGORIES = (
+    "Pothole / Street", "Streetlight", "Water / Sewer", "Snow / Brush", "Snow / Ice", "Tree / Parks", "Parks / Facilities", "Other",
+)
+
 # Who hears an appeal of a Notice of Violation, and how many days there are to ask, until the city says otherwise.
 DEFAULT_HEARING_BODY = "City Council"
 DEFAULT_HEARING_DAYS = 10

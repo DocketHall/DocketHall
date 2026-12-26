@@ -23,7 +23,7 @@ from ...auth.roles import has_permission
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL
 from .city_code import published_sections
 from .notifications import complaint_items, work_order_items
-from .schema import load_complaint_settings
+from .schema import REQUEST_CATEGORIES, load_complaint_settings
 from ...dates import saved_date
 from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
 from ...notification_items import Bell, table_exists
@@ -67,33 +67,50 @@ def _code_section_groups(conn: Conn) -> tuple[list[str], list[str]]:
     return typed, labels
 
 
+def _request_groups(conn: Conn) -> tuple[list[str], list[str]]:
+    """Map each category typed on a 311 request to one the public form offers."""
+    known = {group_key(name): name for name in REQUEST_CATEGORIES}
+    typed = [r[0] for r in conn.execute("SELECT DISTINCT TRIM(category) FROM public_works_orders").fetchall()]
+    return typed, [known.get(group_key(text), OTHER_GROUP) for text in typed]
+
+
 def _resolution_times(conn: Conn) -> tuple[list[dict], float | None]:
-    """Cases and days to resolve, by kind of complaint."""
+    """Code cases and 311 requests, and days to resolve, by kind. A cancelled 311 request is left out."""
     rows = conn.execute(
-        "SELECT CASE WHEN TRIM(ordinance_section) = '' THEN 'General 311 / Code' "
-        "            ELSE COALESCE(grp.label, 'Other') END AS cat, "
+        "WITH cases AS ("
+        "  SELECT CASE WHEN TRIM(ordinance_section) = '' THEN 'General 311 / Code' "
+        "              ELSE COALESCE(grp.label, 'Other') END AS cat, "
+        "         status IN ('resolved', 'dismissed') AS done, "
+        "         COALESCE(resolved_at, updated_at) - created_at AS took "
+        "  FROM complaints "
+        "  LEFT JOIN unnest(%s::text[], %s::text[]) AS grp(typed, label) ON grp.typed = TRIM(ordinance_section) "
+        "  UNION ALL "
+        "  SELECT grp.label, status = 'completed', COALESCE(completed_at, updated_at) - created_at "
+        "  FROM public_works_orders "
+        "  JOIN unnest(%s::text[], %s::text[]) AS grp(typed, label) ON grp.typed = TRIM(category) "
+        "  WHERE status <> 'cancelled' AND %s "
+        ") "
+        "SELECT cat, GROUPING(cat) = 1 AS overall, "
         "       COUNT(*) AS total, "
-        "       COUNT(*) FILTER (WHERE status IN ('resolved', 'dismissed')) AS resolved, "
-        "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0) "
-        "             FILTER (WHERE status IN ('resolved', 'dismissed'))::numeric, 1) AS avg_days "
-        "FROM complaints "
-        "LEFT JOIN unnest(%s::text[], %s::text[]) AS grp(typed, label) ON grp.typed = TRIM(ordinance_section) "
-        "GROUP BY 1 ORDER BY 2 DESC, 1 ASC",
-        _code_section_groups(conn),
+        "       COUNT(*) FILTER (WHERE done) AS resolved, "
+        "       ROUND(AVG(EXTRACT(EPOCH FROM took) / 86400.0) FILTER (WHERE done)::numeric, 1) AS avg_days "
+        "FROM cases GROUP BY GROUPING SETS ((cat), ()) ORDER BY 3 DESC, 1 ASC",
+        (*_code_section_groups(conn), *_request_groups(conn), is_feature_enabled("complaints", "work_orders")),
     ).fetchall()
     out = []
+    average = None
     for r in rows:
+        days = float(r["avg_days"]) if r["avg_days"] is not None else None
+        if r["overall"]:
+            average = days
+            continue
         out.append({
             "category": r["cat"],
             "total_cases": int(r["total"]),
             "resolved_cases": int(r["resolved"]),
-            "avg_resolution_days": float(r["avg_days"]) if r["avg_days"] is not None else None,
+            "avg_resolution_days": days,
         })
-    ov = conn.execute(
-        "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
-        "FROM complaints WHERE status IN ('resolved', 'dismissed')"
-    ).fetchone()
-    return out, float(ov[0]) if ov and ov[0] is not None else None
+    return out, average
 
 
 PERFORMANCE = PerformanceReport(

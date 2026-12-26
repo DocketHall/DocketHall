@@ -37,7 +37,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
   permit: PermitDetail; isManager?: boolean; me?: Me | null; onUpdated: (permit: PermitDetail) => void;
 }) {
   const docs = permit.documents || [];
-  const [docCat, setDocCat] = useState('Other');
+  const [docCat, setDocCat] = useState('');
   // Worked out when the permit is opened or moves on, not after each upload: files sent in one reply share a round.
   const at = `${permit.id}:${permit.status}`;
   const [round, setRound] = useState(() => ({ at, value: suggestedRound(permit) }));
@@ -136,7 +136,8 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       )}
       <div className="row inline-row gap-above-sm">
         <label htmlFor={`ws-doc-category-${permit.id}`}>Document category</label>
-        <select id={`ws-doc-category-${permit.id}`} value={docCat} onChange={(e) => setDocCat(e.target.value)} className="inline-select">
+        <select id={`ws-doc-category-${permit.id}`} value={docCat} onChange={(e) => { setDocCat(e.target.value); setUploadError(''); }} className="inline-select">
+          <option value="">Choose a category…</option>
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="Design Plans">Design Plans</option>
           <option value="Land Survey / Photos">Land Survey / Photos</option>
@@ -162,7 +163,11 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
             input.value = '';
           }}
         />
-        <BusyButton type="button" className="btn sm" busy={uploading} onClick={() => document.getElementById(`ws-doc-file-${permit.id}`)?.click()}>
+        <BusyButton type="button" className="btn sm" busy={uploading} onClick={() => {
+          // Never filed under a category nobody chose.
+          if (!docCat) { setUploadError('Choose a document category first.'); document.getElementById(`ws-doc-category-${permit.id}`)?.focus(); return; }
+          document.getElementById(`ws-doc-file-${permit.id}`)?.click();
+        }}>
           {uploading ? 'Uploading…' : '+ Upload Document'}
         </BusyButton>
       </div>

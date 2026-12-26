@@ -20,6 +20,7 @@ import type { ReactNode } from 'react';
 import { announce } from './announce.js';
 import { ConfirmDialogHost } from './ConfirmDialog.jsx';
 import ReauthDialogHost from './ReauthDialog.jsx';
+import { URL_PUSHED_EVENT } from './router.js';
 
 interface ToastAction {
   label: string;
@@ -34,6 +35,8 @@ interface Toast {
   type: string | boolean;
   action: ToastAction | null;
   duration: number;
+  /** Which of the person's actions it answered. */
+  step: number;
 }
 
 const ToastContext = createContext<ShowToast>(() => {});
@@ -128,6 +131,29 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
 export function ToastProvider({ children }: { children?: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
+  // An error stays for the action that caused it. It goes once a later action succeeds or leads elsewhere.
+  const stepRef = useRef(0);
+  const dropEarlierErrors = useCallback(() => {
+    const now = stepRef.current;
+    setToasts((prev) => (prev.some((t) => t.type === 'error' && t.step < now)
+      ? prev.filter((t) => t.type !== 'error' || t.step >= now)
+      : prev));
+  }, []);
+  useEffect(() => {
+    const acted = () => { stepRef.current += 1; };
+    const wentBack = () => { acted(); dropEarlierErrors(); };
+    document.addEventListener('click', acted, true);
+    window.addEventListener(URL_PUSHED_EVENT, dropEarlierErrors);
+    window.addEventListener('popstate', wentBack);
+    window.addEventListener('hashchange', dropEarlierErrors);
+    return () => {
+      document.removeEventListener('click', acted, true);
+      window.removeEventListener(URL_PUSHED_EVENT, dropEarlierErrors);
+      window.removeEventListener('popstate', wentBack);
+      window.removeEventListener('hashchange', dropEarlierErrors);
+    };
+  }, [dropEarlierErrors]);
+
   const removeToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
@@ -140,8 +166,10 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
     else if (document.querySelector('[aria-modal="true"]')) announce(message, { assertive: true });
     const id = nextToastId++;
     const duration = action ? 6500 : 4500;
-    setToasts((prev) => [...prev, { id, message, type, action, duration }]);
-  }, []);
+    if (type === 'ok' || type === 'success') dropEarlierErrors();
+    const step = stepRef.current;
+    setToasts((prev) => [...prev, { id, message, type, action, duration, step }]);
+  }, [dropEarlierErrors]);
 
   // Safety net: a failed request that no caller handled must never look like success.
   useEffect(() => {

@@ -203,7 +203,8 @@ def public_filters(conn: Conn) -> dict:
     rows = public_record_facets(conn, today=city_today(conn))
     return {
         "categories": sorted({r["category"] for r in rows if r["category"]}, key=str.lower),
-        "years": sorted({r["year"] for r in rows if len(r["year"]) == 4 and r["year"].isdigit()}, reverse=True),
+        "years": sorted({r["year"] for r in rows if len(r["year"]) == 4 and r["year"].isdigit()}, reverse=True)
+        + (["Undated"] if any(r["year"] == "Undated" for r in rows) else []),
     }
 
 

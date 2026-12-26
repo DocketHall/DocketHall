@@ -122,6 +122,7 @@ _SEED_FORMS: list[dict[str, Any]] = [
                 "label": "Return Date",
                 "type": "date",
                 "required": True,
+                "not_before": "departure_date",
             },
             {
                 "key": "emergency_contact",
@@ -140,39 +141,11 @@ _SEED_FORMS: list[dict[str, Any]] = [
         ],
     },
     {
-        "slug": "data-request",
-        "title": "Public Data / Records Request",
-        "form_kind": "form",
-        "description": "Submit a formal request for municipal public records or government data.",
-        "sort_order": 3,
-        "fields": [
-            {
-                "key": "records_requested",
-                "section": "Request Details",
-                "label": "Describe the records or data you are requesting",
-                "type": "textarea",
-                "required": True,
-            },
-            {
-                "key": "delivery_format",
-                "section": "Request Details",
-                "label": "Preferred delivery method",
-                "type": "radio",
-                "required": True,
-                "options": [
-                    "Electronic / PDF via Email",
-                    "In-Person Inspection at City Hall",
-                    "Paper Copies (standard copy fees may apply)",
-                ],
-            },
-        ],
-    },
-    {
         "slug": "park-priorities-poll",
         "title": "Community Poll: 2026 Park & Trail Priorities",
         "form_kind": "poll",
         "description": "Share your top priority for city park and trail investments this year.",
-        "sort_order": 4,
+        "sort_order": 3,
         "fields": [
             {
                 "key": "top_priority",

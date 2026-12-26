@@ -142,7 +142,6 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       {demoMode && mode === 'login' && (
         <DemoSignIn busy={busy} setBusy={setBusy} setError={setError} setInfo={setInfo} nextUrl={nextUrl} safeNext={safeNext} />
       )}
-      {o365Enabled && mode === 'login' && <MicrosoftSignIn safeNext={safeNext} />}
       <form ref={formRef} onSubmit={handleSubmit}>
         <AuthFields
           mode={mode}
@@ -190,6 +189,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       <div className="muted-small gap-above">
         Fields marked with * are required.
       </div>
+      {/* Below the form: it is for city accounts, which most people here do not have. */}
+      {o365Enabled && mode === 'login' && <MicrosoftSignIn safeNext={safeNext} />}
       <AuthStepLinks
         mode={mode}
         setMode={setMode}

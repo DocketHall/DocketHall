@@ -27,7 +27,7 @@ If the poll asks, [sign in](sign-in.md). Your email must be verified on [**My Ac
 
 ## What happens next
 
-Your vote is recorded. Results show if the city chose to share them. Polls open to everyone are informal, not an official count.
+Your vote is recorded, and you see its confirmation number. Results show if the city chose to share them. Polls open to everyone are informal, not an official count.
 
 ## How to undo it
 

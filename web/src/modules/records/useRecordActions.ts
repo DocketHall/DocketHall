@@ -20,7 +20,7 @@ import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { editedFields } from '../../core/recordForm.js';
 import { warnPdf } from '../../core/warnPdf.js';
-import { renewalDays } from './recordFields.js';
+import { PUBLISH_WITHOUT_FILE, renewalDays } from './recordFields.js';
 import type { FormEvent } from 'react';
 import type { useToast } from '../../core/toast.jsx';
 import type { useSelectedRecord } from './useSelectedRecord.js';
@@ -48,6 +48,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
       showToast('No changes to save', 'ok');
       return;
     }
+    if (changes.is_public && !selected.files?.length && !(await confirmAction(PUBLISH_WITHOUT_FILE))) return;
     setSavingEdit(true);
     try {
       const updated = await api<RepositoryRecord>(`/api/records/${selected.id}`, {

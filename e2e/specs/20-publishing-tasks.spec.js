@@ -47,6 +47,7 @@ test('staff publish a record with its file, and the public opens the file', asyn
   await staff.getByLabel(/^Title/).fill(title);
   await staff.getByLabel('Publish to public repository endpoint').check();
   await staff.getByRole('button', { name: 'Save Record' }).click();
+  await staff.getByRole('button', { name: 'Publish without a file' }).click(); // the file is added next
   await expect(toast(staff, 'Record created')).toBeVisible();
   await staff.getByLabel('Upload record files').setInputFiles({ name: `contract-${tag}.pdf`, mimeType: 'application/pdf', buffer: pdf });
   await expect(staff.getByRole('button', { name: `Remove file contract-${tag}.pdf` })).toBeVisible();

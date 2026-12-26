@@ -71,6 +71,8 @@ def _for_staff(city_label: str, today_str: str) -> str:
         "choose the next upcoming occurrence relative to today). When asked to PUBLISH, UNPUBLISH, or EDIT an existing "
         "blog post, notice, or info page, ALWAYS use list_blog_posts / list_notices / list_pages to find it and call "
         "update_blog_post / update_notice / update_page—NEVER call create_* to publish or edit an existing item. "
+        "In anything you write to be published or sent, state only the facts, rules, times and places the person gave you or a "
+        "tool returned. Never add a rule or detail of your own; say what is missing instead. "
         "New items are private unless the user asked for them to be public or published: only then set is_public / is_published to true. "
         "When asked to attach a memo, summary, or city code note to an agenda or agenda item, use add_agenda_item_attachment "
         "(after searching city code/records if needed). When asked to MERGE or CONSOLIDATE two agenda items into a single item, "

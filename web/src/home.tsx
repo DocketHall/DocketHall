@@ -342,7 +342,7 @@ function PublicHomePage() {
       />
       {editor.homeEditOpen && <HomeTextDialog editor={editor} branding={branding} />}
       <FloatingTools activeTab={activeTab} enabledModules={enabledModules} publicFeatures={publicFeatures} />
-      <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={switches} />
+      <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={switches} signedIn={Boolean(me)} />
     </div>
   );
 }

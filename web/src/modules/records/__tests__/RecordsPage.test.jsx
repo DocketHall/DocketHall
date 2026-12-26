@@ -16,9 +16,10 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RecordsPage from '../RecordsPage.jsx';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { FeaturesContext } from '../../../core/features.js';
 
 const mockApi = vi.fn();
@@ -59,6 +60,38 @@ describe('editing and listing records', () => {
     render(<RecordsPage me={admin} />);
     expect(await screen.findByText(badge)).toBeInTheDocument();
   });
+
+  const PUBLISH = 'Publish to public repository endpoint';
+  const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+
+  it('warns before a new record with no file is published', async () => {
+    handlers['POST /api/records'] = () => ({ ...record, id: 9, title: 'Budget' });
+    render(<><ConfirmDialogHost /><RecordsPage me={admin} initialTab="add" /></>);
+    fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'Budget' } });
+    fireEvent.click(screen.getByLabelText(PUBLISH));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('This record has no file attached.');
+    await answer('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('POST', '/api/records')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await answer('Publish without a file');
+    await waitFor(() => expect(calls('POST', '/api/records')).toHaveLength(1));
+  });
+
+  it.each([[[], 1], [[{ id: 1, filename: 'a.pdf', title: 'a', size_bytes: 1, created_at: '2026-01-01' }], 0]])(
+    'warns before a saved record is published only while it has no file', async (files, asked) => {
+      handlers['GET /api/records'] = () => ({ items: [{ ...record, files }] });
+      handlers['PATCH /api/records/4'] = ({ body }) => ({ ...record, files, ...JSON.parse(body) });
+      render(<><ConfirmDialogHost /><RecordsPage me={admin} /></>);
+      fireEvent.click(await screen.findByRole('button', { name: 'Paving contract' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: /Publicly visible/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+      if (asked) await answer('Publish without a file');
+      await waitFor(() => expect(calls('PATCH', '/api/records/4')).toHaveLength(1));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    },
+  );
 
   it('sends only the edited field, so notes are left alone', async () => {
     handlers['PATCH /api/records/4'] = ({ body }) => ({ ...record, ...JSON.parse(body) });
