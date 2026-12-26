@@ -29,7 +29,7 @@ from .backup.offsite import offsite_failure_items
 from .db import pool
 from .module_answers import answer_of
 from .notification_items import Bell, snippet, table_exists
-from .payments.notifications import payment_reversal_items, unapplied_payment_items
+from .payments.notifications import card_refund_items, payment_reversal_items, stripe_key_items, unapplied_payment_items
 from .pdf_accessibility.companions import stale_companion_items
 from .pdf_accessibility.remediation_requests import remediation_request_items
 from .registry import get_all_registered_modules, get_enabled_modules
@@ -70,10 +70,17 @@ def mail_status(_: dict = Depends(auth_sessions.require_authenticated)) -> dict[
 
 
 def _payment_items(bell: Bell) -> list[dict]:
-    """Payments that could not be credited, were disputed, or were refunded in Stripe."""
+    """Card payments that staff have something to do about."""
     if bell.is_resident or not table_exists(bell.cur, "unapplied_payments"):
         return []
-    return [*unapplied_payment_items(bell.cur, bell.user), *payment_reversal_items(bell.cur, bell.user)]
+    items = [
+        *unapplied_payment_items(bell.cur, bell.user),
+        *payment_reversal_items(bell.cur, bell.user),
+        *card_refund_items(bell.cur, bell.user),
+    ]
+    if (bell.user.get("role") or "") == "admin":  # only an administrator can change the Stripe settings
+        items += stripe_key_items(bell.cur)
+    return items
 
 
 def _accessibility_items(bell: Bell) -> list[dict]:
@@ -153,7 +160,7 @@ def list_pending_notifications(request: Request):
 
 _MAX_USER_RESOLUTIONS = 1000
 # Of the items above. Each module adds its own.
-_SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-", "backup-")
+_SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-", "backup-", "payment-")
 _NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
 
 

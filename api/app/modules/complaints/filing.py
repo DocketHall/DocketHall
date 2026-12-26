@@ -122,7 +122,7 @@ def create_complaint_row(
                 f"[DocketHall] New Complaint {number}",
                 f"Complaint {number} ({shown_channel}) was filed"
                 + (f" regarding {address}" if address else "")
-                + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
+                + ".\n\n(Complainant identity is kept confidential per applicable public-records law.)",
                 link_path=f"/app#complaints-manage/{cid}",
                 request=request,
                 conn=conn,

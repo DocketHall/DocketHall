@@ -325,7 +325,7 @@ def test_the_applicant_staff_and_first_reviewer_are_told(admin_client, api_app, 
     assert f"Your permit application {number} ({what}) for 1 Main St has been received and is now in 'submitted' status." in body
     for part in ("Fee Amount: $7.00", "escrow deposit of $900.00", "Still needed: Design Plans."):
         assert part in body
-    assert "create a DocketHall account" not in body
+    assert "create an account" not in body
 
 
 def test_an_unproven_address_gets_no_mail(admin_client, applicant_client, mail):
@@ -336,7 +336,7 @@ def test_an_unproven_address_gets_no_mail(admin_client, applicant_client, mail):
 def test_a_person_at_the_counter_is_told_how_to_follow_the_permit(admin_client, mail):
     ok(admin_client.post(URL, json=application(choice(admin_client), applicant_email="pat@example.com")), 201)
     _, body = mail()["pat@example.com"]
-    assert "create a DocketHall account with this email address and verify it." in body
+    assert "create an account with this email address and verify it." in body
     assert "Fee Amount" not in body and "Still needed" not in body
 
 

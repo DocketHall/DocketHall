@@ -35,6 +35,8 @@ from .related_records import revoked_renewals
 from .notices import (
     applicant_notice_allowed,
     build_payment_context,
+    card_payments_on,
+    emailed_instructions,
     resolve_applicant_email,
     escrow_notice,
 )
@@ -389,7 +391,12 @@ def run_recurring_renewals(
     pending_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn, conn.transaction():
         items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
-        pay_note = (load_settings(conn).get("payment_instructions") or "").strip() if send_emails and items else ""
+        # A renewal is paid as a bill, by card when the city takes cards.
+        # harmless: the note is only used when an email is sent about an item
+        pay_note = (
+            emailed_instructions(conn, load_settings(conn), card_payments=card_payments_on(conn))
+            if send_emails and items else ""
+        )
         has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
         bills_ok = bool(has_bills and has_bills[0])
         created_bills = 0

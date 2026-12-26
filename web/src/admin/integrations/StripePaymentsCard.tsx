@@ -21,12 +21,15 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import SettingsLoadError from './SettingsLoadError.jsx';
 import StripeSecretFields from './StripeSecretFields.jsx';
-import { useStripeSettings } from './useStripeSettings.js';
+import { KEY_REJECTED, useStripeSettings } from './useStripeSettings.js';
 import type { ShowToast } from '../../core/toast.jsx';
 
 export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
   const stripe = useStripeSettings(showToast);
   const { cfg, extUrl, setExtUrl, enabled, setEnabled, busy, msg, error, loadError, load, handleSave } = stripe;
+  const on = Boolean(cfg?.enabled && cfg.has_secret_key);
+  const rejected = cfg?.last_status === KEY_REJECTED;
+  const unconfirmed = on && (rejected || !cfg?.validated_at);
 
   return (
     <div className="card">
@@ -38,13 +41,21 @@ export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
           </p>
         </div>
         {cfg && (
-          <span className={`badge ${cfg.enabled && cfg.has_secret_key ? 'active' : 'disabled'}`}>
-            {cfg.enabled && cfg.has_secret_key ? 'Enabled' : 'Not Configured'}
+          <span className={`badge ${on && !unconfirmed ? 'active' : 'disabled'}`}>
+            {!on ? 'Not Configured' : unconfirmed ? 'Key Not Confirmed' : 'Enabled'}
           </span>
         )}
       </div>
 
       <SettingsLoadError message={loadError} onRetry={load} />
+
+      {unconfirmed && (
+        <div className="error-msg" role="alert">
+          {rejected
+            ? 'Stripe rejected the secret key, so residents are not offered card payment. Enter a new secret key and save.'
+            : 'Stripe has not confirmed this secret key, so card payments may fail. Select Save & Validate Stripe to check it.'}
+        </div>
+      )}
 
       {cfg?.last_status && (
         <div className="muted small-text gap-below">

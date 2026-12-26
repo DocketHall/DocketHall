@@ -96,6 +96,7 @@ def _describe_spot_order(conn: Conn, item_id: int) -> PayableItem | None:
 
 SPOT_PAYMENTS = (
     PayableKind(
-        "spot_order", charge=_spot_order_charge, record_payment=_mark_spot_order_paid, describe=_describe_spot_order
+        "spot_order", charge=_spot_order_charge, record_payment=_mark_spot_order_paid, describe=_describe_spot_order,
+        sends_own_receipt=True,
     ),
 )

@@ -135,7 +135,7 @@ const saved = {
     available_models: ['gemini-3.8-flash', 'gemini-3.8-pro', 'muse-ember-1.1'],
     daily_spend_limit_usd: 5, today_spend_usd: 0.25, today_requests: 3, external_search_urls: ['https://library.oakridge.example/'],
   },
-  stripe: { enabled: true, has_secret_key: true, secret_key_masked: 'sk_t••••••••9999', publishable_key: 'pk_test_1', has_webhook_secret: true, currency: 'cad', external_payment_url: '', last_status: 'Validated (Test mode: Oakridge)' },
+  stripe: { enabled: true, has_secret_key: true, secret_key_masked: 'sk_t••••••••9999', publishable_key: 'pk_test_1', has_webhook_secret: true, currency: 'cad', external_payment_url: '', validated_at: '2026-01-05T15:00:00+00:00', last_status: 'Validated (Test mode: Oakridge)' },
   mail: {
     enabled: true, vendor: 'lob', api_url: 'https://api.lob.com/v1/letters', has_api_key: true, api_key_masked: 'live••••••••7777', has_webhook_secret: true, webhook_secret_masked: 'whse••••••••8888',
     from_name: 'Oakridge', from_address_line1: '1 Elm St', from_city: 'Oakridge', from_state: 'MN', from_zip: '55000', address_placement: 'top_first_page', color: true,
@@ -169,7 +169,7 @@ describe('saved secrets', () => {
   const googleBody = { project_id: 'oakridge-1', enabled: false, validate_key: true };
   const aiBody = { model: 'gemini-3.8-flash', daily_spend_limit_usd: 5, external_search_urls: ['https://library.oakridge.example/'] };
   const o365Body = { enabled: true, tenant_id: 'tenant-1', client_id: 'client-1', client_secret: '', allowed_domains: 'oakridge.example', auto_provision: true, default_role: 'read_only' };
-  const stripeBody = { publishable_key: 'pk_test_1', currency: 'cad', external_payment_url: '', enabled: true, validate_key: false };
+  const stripeBody = { publishable_key: 'pk_test_1', currency: 'cad', external_payment_url: '', enabled: true, validate_key: true };
   const mailBody = {
     enabled: true, vendor: 'lob', api_url: 'https://api.lob.com/v1/letters', from_name: 'Oakridge', from_address_line1: '1 Elm St',
     from_city: 'Oakridge', from_state: 'MN', from_zip: '55000', address_placement: 'top_first_page', color: true,
@@ -541,5 +541,19 @@ describe('Print & Mail', () => {
     press('Remove');
     expect(await screen.findByText('Not Enabled')).toBeInTheDocument();
     expect(screen.getByLabelText(/^Return Street Address/)).toHaveValue('');
+  });
+});
+
+describe('a Stripe key that Stripe has not accepted', () => {
+  it.each([
+    [{}, 'Enabled', null],
+    [{ validated_at: null }, 'Key Not Confirmed', /has not confirmed this secret key/],
+    [{ validated_at: null, last_status: 'Stripe rejected the secret key' }, 'Key Not Confirmed', /residents are not offered card payment/],
+    [{ enabled: false, validated_at: null }, 'Not Configured', null],
+  ])('%j is shown as %s', async (over, badge, warning) => {
+    await openTab('payments', { [paths.stripe]: { ...saved.stripe, ...over } });
+    expect(screen.getByText(badge, { selector: '.badge' })).toBeInTheDocument();
+    if (warning) expect(screen.getByRole('alert')).toHaveTextContent(warning);
+    else expect(screen.queryByRole('alert')).toBeNull();
   });
 });

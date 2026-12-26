@@ -245,8 +245,8 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
             sender,
             app_pw,
             recipients,
-            "DocketHall Test Notification",
-            "This is a test email from DocketHall confirming your outgoing SMTP notification settings work.",
+            "Test email",
+            "This test email confirms that your outgoing email settings work.",
             smtp_username=smtp_user,
         )
         msg = f"Test email sent to {', '.join(recipients)}."

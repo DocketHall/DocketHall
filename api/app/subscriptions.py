@@ -254,7 +254,7 @@ def _save_unconfirmed(email: str, topics: list[str], phone: str) -> tuple[list[t
 
 def _confirmation_lines(base: str, pending: list[tuple[int, str, str, bool]], confirm_token: str) -> list[str]:
     return [
-        f"Someone asked for DocketHall public email alerts ({base}) to be sent to this address:",
+        f"Someone asked for public email alerts ({base}) to be sent to this address:",
         "",
         *(f"- {_topic_label(t)}" for _, t, _, _ in pending),
         "",
@@ -277,7 +277,7 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
     active = [sub for sub in subs if sub[3]]
     if active:
         lines += [""] if lines else []
-        lines.append(f"You already receive these DocketHall public email alerts ({base}):")
+        lines.append(f"You already receive these public email alerts ({base}):")
         lines += [f"- {_topic_label(t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
     msg_body = "\n".join(lines)
 

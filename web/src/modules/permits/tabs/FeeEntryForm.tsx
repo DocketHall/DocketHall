@@ -78,6 +78,11 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
       }}
     >
       <FormError error={entryError} />
+      {(feeType === 'refund' || feeType === 'escrow_refund') && (
+        <p className="error-msg" role="note">
+          This only records the refund. No money is sent back to a card. If the money was paid by card, also refund it in Stripe or your card terminal.
+        </p>
+      )}
       <div className="field field-grow">
         <label htmlFor={`fee-entry-type-${permit.id}`}>Entry Type</label>
         <select id={`fee-entry-type-${permit.id}`} name="entry_type" value={feeType} onChange={(e) => setFeeType(e.target.value)}>

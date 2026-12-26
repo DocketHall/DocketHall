@@ -177,7 +177,7 @@ def _receipt_text(final_num: str, what: str, property_address: str, user: dict, 
     if result.get("missing_documents"):
         text += f"\n\nStill needed: {', '.join(result['missing_documents'])}. Your application cannot be fully reviewed without them."
     if has_permission(user, "permits.manage") and result.get("applicant_user_id") == user["id"]:
-        text += "\n\nTo follow this permit online, create a DocketHall account with this email address and verify it."
+        text += "\n\nTo follow this permit online, create an account with this email address and verify it."
     return text
 
 

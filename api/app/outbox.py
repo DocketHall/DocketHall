@@ -42,6 +42,7 @@ from .auth.sessions import require_admin
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .registry import is_module_enabled
+from .site_settings.queries import load_city_title_or_name
 from . import http_client, mail_server, tenancy, webhook_delivery
 from .rows import Conn, returned_row
 
@@ -104,6 +105,10 @@ def enqueue(
     """Save a message on ``conn``, so it is kept or rolled back with the caller's transaction."""
     if is_demo_mode():
         return
+    if kind in ("email", "sms"):
+        city = " ".join(load_city_title_or_name(conn).split())
+        subject = in_city_name(subject, city)
+        payload = _signed(payload, city)
     conn.execute(
         "INSERT INTO core_outbox (kind, label, module_id, recipient, subject, payload, expires_at) "
         "VALUES (%s, %s, %s, %s, %s, %s, now() + %s)",
@@ -111,6 +116,25 @@ def enqueue(
          expires_in or DEFAULT_LIFETIME),
     )
     _wake.set()
+
+
+def in_city_name(subject: str, city: str) -> str:
+    """The subject with the city's name in the tag that features write as [DocketHall]. Unchanged without a name."""
+    if city and subject.startswith("[DocketHall"):
+        return f"[{city}{subject.removeprefix('[DocketHall')}"
+    return subject
+
+
+def _signed(payload: dict, city: str) -> dict:
+    """The message as the city sends it: its name on the subject, and at the end of an email."""
+    if not city:
+        return payload
+    signed = dict(payload)
+    if "subject" in signed:
+        signed["subject"] = in_city_name(signed["subject"], city)
+    if "body" in signed:
+        signed["body"] = f"{signed['body']}\n\n{city}"
+    return signed
 
 
 # ------------------------------------------------------------------ sending

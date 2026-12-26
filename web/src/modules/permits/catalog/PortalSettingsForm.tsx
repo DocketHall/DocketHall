@@ -47,6 +47,7 @@ export default function PortalSettingsForm({ vm }: { vm: CatalogAdmin }) {
           <div className="field field-wide">
             <label htmlFor="permitcatalogadminpage-payment-instructions">Payment Instructions</label>
             <input id="permitcatalogadminpage-payment-instructions" name="payment_instructions" value={settings.payment_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, payment_instructions: value })); }} />
+            <small className="muted">While Stripe card payment is on and there is an external payment page, emails leave these out and ask the applicant to sign in and pay by card.</small>
           </div>
           <div className="field field-grow">
             <label htmlFor="permitcatalogadminpage-external-payment-url-optiona">External Payment URL (optional)</label>
