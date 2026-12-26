@@ -2,8 +2,8 @@
 
 Written by `scripts/matterhorn.py`. Do not edit it by hand.
 
-**Commit:** `1ee6b02d8`  
-**Put together:** `2026-12-26T05:11:51Z`  
+**Commit:** `8cbdf8882`  
+**Put together:** `2026-12-26T10:09:53Z`  
 **Conditions:** 137. Did not pass: 0, Not tested: 0, Passed: 76, Does not apply: 59, No test: 2.  
 **Each condition for each kind of PDF:** 2740 results. Did not pass: 0, Not tested: 0, Passed: 1211, Does not apply: 1489, No test: 40.  
 **AI judge:** Claude Opus 5.6 answered the conditions marked "AI judge". No person judged anything here, and no person has checked its answers.
