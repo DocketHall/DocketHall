@@ -7,6 +7,7 @@ import pytest
 from tests.support.email_links import request_host_links
 from tests.support.mailbox import working_mail
 from tests.support.payments import ok, sql
+from tests.support.website import staff_client
 
 HOSTS = ["127.0.0.1:8080", "localhost", "another-name.example"]
 PENDING = "/api/notifications/pending"
@@ -102,5 +103,17 @@ def test_failed_mail_is_counted_and_other_messages_are_not(admin_client):
     failed("email", "The first")
     failed("email", "The latest")
     failed("webhook", "Not an email")
+    sql("INSERT INTO core_outbox (kind, status, last_error, expires_at) VALUES ('email', 'pending', 'Will be tried again', now())")
     [item] = [i for i in ok(admin_client.get(PENDING))["items"] if i["key"].startswith("mail-failed-")]
     assert (item["title"], item["detail"]) == ("2 emails could not be sent", "The latest")
+
+
+def test_only_administrators_are_told_about_mail(admin_client, monkeypatch):
+    monkeypatch.setenv("APP_BASE_URL", "")
+    sql("INSERT INTO core_outbox (kind, status, last_error, expires_at) VALUES ('email', 'failed', 'Refused', now())")
+
+    def about_mail(client):
+        return [i["key"] for i in ok(client.get(PENDING))["items"] if i["category"] == "mail"]
+
+    assert len(about_mail(admin_client)) == 2
+    assert about_mail(staff_client(admin_client, "citations.manage")) == []
