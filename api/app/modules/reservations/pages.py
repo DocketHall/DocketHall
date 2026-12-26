@@ -16,13 +16,14 @@
 
 """What reservations add to the shared pages: the bell and My Account."""
 from ...civic_time import city_today
-from ...module_parts import AccountPage
+from ...module_parts import AccountItem, AccountPage
 from ...money import parse_fee_cents
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn
 from . import queries
 from .city_use import unplaced_meetings
+from .links import program_path
 from .program_roster import program_registration_items
 from .reservations import reservation_request_items
 
@@ -106,3 +107,26 @@ def reservation_totals(reservations: list[dict]) -> dict[str, int]:
             and parse_fee_cents(r["fee_amount"]) > 0
         ),
     }
+
+
+def account_registrations(page: AccountPage) -> list[AccountItem]:
+    """Program registrations made with this address."""
+    if not page.email or not is_feature_enabled("reservations", "programs"):
+        return []
+    rows = page.conn.execute(
+        "SELECT r.registration_number, r.participant_name, r.status, r.payment_status, r.fee_amount, "
+        "p.id AS program_id, p.title, p.status AS program_status, p.is_public "
+        "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
+        "WHERE LOWER(r.contact_email) = LOWER(%s) ORDER BY r.created_at DESC, r.id DESC LIMIT %s",
+        (page.email, page.limit),
+    ).fetchall()
+    items = []
+    for r in rows:
+        cancelled = r["program_status"] == "cancelled"
+        status = "cancelled" if cancelled else r["status"]
+        detail = f"{r['participant_name']}. Registration {r['registration_number']}."
+        if status == "confirmed" and r["payment_status"] == "unpaid" and parse_fee_cents(r["fee_amount"]) > 0:
+            detail += f" Fee {r['fee_amount']} not paid."
+        href = program_path(r["program_id"], r["title"]) if r["is_public"] and not cancelled else ""
+        items.append(AccountItem(r["title"], detail, status, href))
+    return items
