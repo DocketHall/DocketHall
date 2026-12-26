@@ -54,6 +54,9 @@ export const ENFORCEMENT_STAGES = [
   { value: 'closed', label: 'Closed / In Compliance' },
 ];
 
+/** Whether nothing more is to be done on a case. */
+export const isClosedStatus = (status?: string) => status === 'resolved' || status === 'dismissed';
+
 export function ComplaintStatusBadge({ status }: { status?: string }) {
   return <SharedStatusBadge status={status} label={COMPLAINT_STATUSES.find((s) => s.value === status)?.label} />;
 }

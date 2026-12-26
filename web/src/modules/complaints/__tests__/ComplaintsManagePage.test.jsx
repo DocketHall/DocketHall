@@ -493,6 +493,16 @@ describe('staff work on complaints', () => {
       await waitFor(() => expect(sent('PATCH', CASE)).toEqual({ subject_property_address: '9 Oak Ave', subject_person_name: 'Lee Owner', ordinance_section: 'Sec. 4-2' }));
     });
 
+    it('asks for a resolution only when the case is being closed', async () => {
+      await openCase();
+      const resolution = () => screen.getByLabelText(/^Final Resolution/);
+      expect(resolution()).not.toBeRequired();
+      type('Status', 'resolved');
+      expect(resolution()).toBeRequired();
+      type('Status', 'investigating');
+      expect(resolution()).not.toBeRequired();
+    });
+
     it('issues a notice of violation, or keeps the form when refused', async () => {
       const { change } = await openCase({}, { [`POST ${CASE}/nov`]: new Error('Compliance deadline cannot exceed 60 days from the Notice date') });
       press('Issue Notice of Violation');

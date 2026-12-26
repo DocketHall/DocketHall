@@ -27,7 +27,7 @@ import { pushAppUrl } from '../../core/useUrlTab.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
 import { usePagedList } from '../../core/usePagedList.js';
-import { COMPLAINT_STATUSES, ComplaintStatusBadge } from './constants.jsx';
+import { COMPLAINT_STATUSES, ComplaintStatusBadge, isClosedStatus } from './constants.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { isPdf } from '../../core/isPdf.js';
@@ -121,7 +121,7 @@ function LogTable({ rows, selectedId, onSelect }: LogTableProps) {
               {c.final_resolution ? (
                 <span>{c.final_resolution.slice(0, 80)}{c.final_resolution.length > 80 ? '…' : ''}</span>
               ) : (
-                <span className="muted">Pending</span>
+                <span className="muted">{isClosedStatus(c.status) ? 'None recorded' : 'Pending'}</span>
               )}
             </td>
           </tr>
