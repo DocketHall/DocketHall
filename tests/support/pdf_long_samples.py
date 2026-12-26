@@ -16,6 +16,7 @@ TYPED = (
     "Please do all of these:\n- Mow the front and back yard\n- Remove the old tires\n  - including those behind the shed\n"
     "1. Call the office\n2. Ask for a reinspection\n\nJ. Smith will visit."
 )
+TYPED_AS_READ = "\n".join(line.strip().removeprefix("- ") for line in TYPED.splitlines())
 LONG_NAME = "Christopherson-Vandenberghe Construction and Remodeling Company of Greater Oakridge"
 LONG_EMAIL = "accounts.payable.and.receivable.department@christopherson-vandenberghe-construction.example"
 UNBROKEN = "Wolfeschlegelsteinhausenbergerdorff" * 3
@@ -33,7 +34,8 @@ class Sample:
     words: tuple[str, ...] = ()  # said somewhere
     unsaid: tuple[str, ...] = ()
     no_table: bool = False
-    list_items: int = 0  # at least this many, for typed lists
+    typed: str = ""  # typed text as it must be read, without its bullets
+    times_typed: int = 0
 
 
 def _many_permits(admin, applicant, count: int, **template) -> list[dict]:
@@ -229,14 +231,14 @@ def typed_text(admin, applicant, anon) -> dict[str, Sample]:
         raise KeyError(_key)
 
     return {
-        "typed_violation_notice.pdf": Sample(_pdf(admin, f"/api/complaints/{complaint}/nov-pdf"), list_items=5),
-        "typed_permit_summary.pdf": Sample(_pdf(admin, f"{base}/pdf"), list_items=15),
-        "typed_form_submission.pdf": Sample(_pdf(admin, f"/api/forms/submissions/{sent['id']}/pdf"), list_items=5),
-        "typed_agenda_packet.pdf": Sample(build_agenda_packet_pdf(agenda, files, preferences=prefs), list_items=20),
-        "typed_minutes.pdf": Sample(build_minutes_pdf(agenda, files, preferences=prefs), list_items=15),
+        "typed_violation_notice.pdf": Sample(_pdf(admin, f"/api/complaints/{complaint}/nov-pdf"), typed=TYPED_AS_READ, times_typed=1),
+        "typed_permit_summary.pdf": Sample(_pdf(admin, f"{base}/pdf"), typed=TYPED_AS_READ, times_typed=3),
+        "typed_form_submission.pdf": Sample(_pdf(admin, f"/api/forms/submissions/{sent['id']}/pdf"), typed=TYPED_AS_READ, times_typed=1),
+        "typed_agenda_packet.pdf": Sample(build_agenda_packet_pdf(agenda, files, preferences=prefs), typed=TYPED_AS_READ, times_typed=4),
+        "typed_minutes.pdf": Sample(build_minutes_pdf(agenda, files, preferences=prefs), typed=TYPED_AS_READ, times_typed=4),
         "typed_resolution.pdf": Sample(render_legislative_document_pdf(
             city_name="Exampleville", doc_kind="resolution", doc_number="2027-01", title="Snow removal contract",
-            body=f"WHEREAS the city plows its streets;\n\n{TYPED}"), list_items=5),
+            body=f"WHEREAS the city plows its streets;\n\n{TYPED}"), typed=TYPED_AS_READ, times_typed=1),
         "empty_agenda_packet.pdf": Sample(build_agenda_packet_pdf(empty, files, preferences=plain), words=("No agenda items.",), no_table=True),
         "empty_minutes.pdf": Sample(build_minutes_pdf(empty, files, preferences=plain), words=("No agenda items recorded.",),
                                     unsaid=("Roll Call", "General Meeting Notes"), no_table=True),
@@ -289,7 +291,7 @@ def wide_tables() -> dict[str, Sample]:
             render_single_document_pdf(item, documents[1], sheets.getvalue()), [("Permit", "100"), ("Appeal", "125")],
             words=("(Empty sheet)", "No rows are shown under these column names")),
         "wide_agenda_packet.pdf": Sample(build_agenda_packet_pdf(agenda, stored.__getitem__, preferences={
-            "city_name": "Exampleville", "include_item_cover_sheets": True}), rows, more_rows=2, parts=3, list_items=5),
+            "city_name": "Exampleville", "include_item_cover_sheets": True}), rows, more_rows=2, parts=3, typed=TYPED_AS_READ, times_typed=1),
     }
 
 

@@ -98,6 +98,22 @@ def test_spreadsheet_rows_are_not_cut_by_the_foot_of_a_page_and_tall_ones_keep_t
     assert sample_problems(long.Sample(pdf, rows)) == []
 
 
+def test_notes_with_a_typed_list_are_read_in_order_and_leave_the_list_they_belong_to():
+    from app.modules.permits.printed import noted_list_html
+    from app.pdf.lists import typed_html
+    from app.pdf.ua import render_pdf_ua
+
+    html = noted_list_html([("Roof: passed", ""), ("Framing: failed", long.TYPED), ("Porch: failed", "- Rail"), ("Door: passed", "Two\nlocks")])
+    assert html.count("<ul>") == html.count("</ul>") == 6
+    assert html.startswith("<ul><li>Roof: passed</li><li>Framing: failed, with these notes:</li></ul><p>Please")
+    assert html.endswith("<ul><li>Rail</li></ul><ul><li>Door: passed — Two<br/>locks</li></ul>")
+    assert sample_problems(long.Sample(render_pdf_ua("Permit", html), typed=long.TYPED_AS_READ, times_typed=1)) == []
+    inside = f"<ul><li>Framing: failed — {typed_html(long.TYPED)}</li></ul>"
+    found = " ".join(sample_problems(long.Sample(render_pdf_ua("Permit", inside), typed=long.TYPED_AS_READ, times_typed=1)))
+    assert "a list item holds a /P" in found
+    assert "read in its order 0 times" in found
+
+
 def test_a_word_table_breaks_only_inside_a_tall_row():
     from app.modules.agendas.agenda_pdf.office_html import table_html
 

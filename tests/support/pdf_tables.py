@@ -1,6 +1,5 @@
 """Whether a PDF holds the rows it was made from: each once, under marked headers, on the page and not on top of others."""
 
-from collections import Counter
 from dataclasses import dataclass, field
 import io
 
@@ -97,6 +96,21 @@ def layout_problems(data: bytes) -> list[str]:
     return problems
 
 
+def tagged_words(data: bytes) -> str:
+    """The words in the order of the tags, as a screen reader says them, without the bullets."""
+    reader = PdfReader(io.BytesIO(data))
+    words = marked_words(data, reader)
+    return squeezed("".join(words.get(mark, "") for _, _, marks in elements(reader) for mark in marks)).translate(dict.fromkeys(map(ord, "•◦▪")))
+
+
+def list_problems(data: bytes) -> list[str]:
+    """PDF allows only a label and a body in a list item."""
+    return [
+        f"a list item holds a {role}" for element, above, _ in elements(PdfReader(io.BytesIO(data)))
+        if above and above[-1] == "/LI" and (role := str(element.get("/S"))) not in ("/Lbl", "/LBody")
+    ]
+
+
 def said_in(data: bytes) -> str:
     with pymupdf.open(stream=data, filetype="pdf") as pdf:
         return squeezed("".join(page.get_text() for page in pdf))
@@ -145,7 +159,6 @@ def sample_problems(sample) -> list[str]:
     problems += [f"{words!r} is said" for words in sample.unsaid if squeezed(words) in said]
     if sample.no_table and found:
         problems.append("there is a table, but nothing to put in it")
-    roles = Counter(str(element.get("/S")) for element, _, _ in elements(PdfReader(io.BytesIO(sample.pdf))))
-    if roles["/LI"] < sample.list_items:
-        problems.append(f"{roles['/LI']} list items are tagged, not {sample.list_items}")
-    return problems + layout_problems(sample.pdf)
+    if sample.typed and (times := tagged_words(sample.pdf).count(squeezed(sample.typed))) != sample.times_typed:
+        problems.append(f"the typed text is read in its order {times} times, not {sample.times_typed}")
+    return problems + list_problems(sample.pdf) + layout_problems(sample.pdf)

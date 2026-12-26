@@ -113,9 +113,22 @@ def overdue_text(due: date | None, today: date) -> str:
     return f" The next inspection was due {day_text(due)} and is overdue."
 
 
-def after_dash(notes: str) -> str:
-    """Notes that end a line of a list: a typed list of their own goes under it."""
-    return typed_html(notes) if has_typed_list(notes) else esc_lines(notes)
+def noted_list_html(lines: list[tuple[str, str]]) -> str:
+    """A list of facts, each as HTML with the notes typed about it.
+
+    Notes that hold a list or paragraphs of their own come under their line, outside the list. Inside it, a screen
+    reader would read the words after the typed list before it.
+    """
+    parts = []
+    in_list = False
+    for fact, notes in lines:
+        listed = has_typed_list(notes)
+        more = ", with these notes:" if listed else f" — {esc_lines(notes)}" if notes else ""
+        parts.append(f"{'' if in_list else '<ul>'}<li>{fact}{more}</li>")
+        in_list = not listed
+        if listed:
+            parts.append(f"</ul>{typed_html(notes)}")
+    return "".join(parts) + ("</ul>" if in_list else "")
 
 
 def code_words(code: object) -> str:
