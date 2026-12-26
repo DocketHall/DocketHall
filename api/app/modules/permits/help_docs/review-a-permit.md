@@ -30,7 +30,8 @@ The application has been submitted. To enter one for someone at the counter, sel
 7. When money is due, record it first under **Fees & Escrow**. The permit shows as paid once the recorded payments cover the fee. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 8. Select **Issue Permit**.
 9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)** and select **Save Review**.
-10. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**.
+10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. Its scheduled inspections are cancelled. Money already recorded stays on the permit.
+11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**.
 
 ### Print hearing letters for neighbors
 

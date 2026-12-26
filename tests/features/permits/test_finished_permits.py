@@ -106,3 +106,12 @@ def test_a_license_is_still_due_when_its_renewal_never_took_effect(admin_client,
     set_status(renewal, status)
     listed = ok(admin_client.get("/api/permits/renewals/upcoming?days=60"))["items"]
     assert any(i["category"] == "business_license" and i["source_id"] == permit_id for i in listed) == due
+
+
+def test_staff_record_an_application_as_withdrawn(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    url = f"/api/permits/{permit['id']}"
+    ok(admin_client.post(f"{url}/inspections", json={"inspection_type": "Final"}), 201)
+    after = ok(admin_client.patch(url, json={"status": "withdrawn"}))
+    assert (after["status"], [i["result"] for i in after["inspections"]]) == ("withdrawn", ["cancelled"])
+    assert applicant_client.post(f"{url}/messages", json={"body": "Hello"}).status_code == 400

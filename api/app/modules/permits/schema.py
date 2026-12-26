@@ -21,10 +21,10 @@ from ...env import settings as env_settings
 from ...rows import Conn
 from .sample import add_demo_data as add_demo_data
 
-PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
+PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed", "withdrawn")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
 # Everything the permits table allows. The other values are not chosen by staff, but an old permit may be recorded with one.
-STORED_PERMIT_STATUSES = (*PERMIT_STATUSES, "revoked", "withdrawn", "expired", "cancelled")
+STORED_PERMIT_STATUSES = (*PERMIT_STATUSES, "revoked", "expired", "cancelled")
 STORED_PAYMENT_STATUSES = (*PAYMENT_STATUSES, "refunded")
 # A permit with one of these is over: it is not open work, and the applicant cannot add to it. Staff still can
 # where records or money call for it. The web app keeps the same list in statuses.ts.

@@ -40,8 +40,8 @@ def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, perm
 
 def follow_permit_status(conn: Conn, permit_id: int, status: str, *, actor: str) -> None:
     """What else changes when staff move a permit to this status."""
-    # Nothing is authorized on a denied permit. A closed or expired one may still need its final visit.
-    if status == "denied":
+    # Nothing is authorized on a denied or withdrawn permit. A closed or expired one may still need its final visit.
+    if status in ("denied", "withdrawn"):
         cancel_scheduled_inspections(conn, permit_id, actor=actor, permit_status=status)
 
 
