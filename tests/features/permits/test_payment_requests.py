@@ -46,11 +46,8 @@ def test_build_external_payment_url_cpteller_prefill():
     assert qs["Account"] == ["~PRM-2026-0042"]
     assert qs["Comments"] == ["PRM-2026-0042"]
     assert qs["Amount"] == ["120.00"]
-    assert qs["FirstName"] == ["Jane"]
-    assert qs["LastName"] == ["Resident"]
-    assert qs["Address1"] == ["101 Oakridge Ln"]
-    assert qs["Email"] == ["jane@example.com"]
-    assert qs["Phone"] == ["651-555-0100"]
+    # The payer's own details never go in a web address, which logs and histories keep.
+    assert set(qs) == {"op", "Account", "Comments", "Amount"}
 
     # Complex fee string should omit Amount rather than guessing
     url2 = build_external_payment_url(
@@ -149,7 +146,7 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
         sent.clear()
         paid_upd = admin_client.post(
             f"/api/permits/{pid}/fees",
-            json={"entry_type": "payment", "description": "Check", "amount_dollars": 200.0},
+            json={"entry_type": "payment", "description": "Check", "amount_dollars": 200.0, "allow_overpayment": True},
         )
         assert paid_upd.status_code == 201, paid_upd.text
         assert paid_upd.json()["payment_status"] == "paid"

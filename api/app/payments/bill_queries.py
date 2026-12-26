@@ -17,10 +17,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from datetime import date
+from decimal import Decimal
 import json
 
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
+from ..money import format_dollars
 from ..writes import insert_row, insert_row_if_new, update_row
 from ..rows import Conn, Row, require_row
 
@@ -236,14 +240,70 @@ def roll_over_earlier_statements(conn: Conn, account_number: str, new_bill_id: i
     )
 
 
-def certify_open_statements(conn: Conn, account_number: str) -> None:
-    """Close the account's open utility bills, now collected with county property taxes."""
-    conn.execute(
-        "UPDATE municipal_bills SET payment_status = 'certified_to_tax', updated_at = now() "
-        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-        "AND payment_status IN ('unpaid', 'partial')",
-        (account_number,),
+CERTIFIED_LINE = "Past-due balance certified to property taxes"
+
+
+def _own_charge_cents(bill: Row) -> int:
+    """What a bill charges itself, leaving out the balance a utility statement brought forward."""
+    amount = bill["amount_due_cents"] or 0
+    if "previous_balance_display" not in (bill["statement_meta"] or {}):  # not a statement: nothing brought forward
+        return amount
+    charges = sum(
+        (Decimal(str(item.get("amount") or "0").replace("$", "").replace(",", "")) for item in bill["line_items"]
+         if item.get("label") != CERTIFIED_LINE),
+        Decimal("0"),
     )
+    return max(0, min(amount, int((charges * 100).to_integral_value())))
+
+
+def not_yet_due_cents(conn: Conn, account_numbers: Iterable[str], today: date) -> dict[str, int]:
+    """The charges not yet past due in each account's balance, by account number in capitals.
+
+    A statement rolled into a newer one still has its own due date. A bill with no due date is never past due.
+    """
+    rows = conn.execute(
+        "SELECT UPPER(account_number) AS number, amount_due_cents, line_items, statement_meta FROM municipal_bills "
+        "WHERE bill_type = 'utility' AND UPPER(account_number) = ANY(%s) "
+        "AND ((payment_status IN ('unpaid', 'partial') AND (COALESCE(due_date, '') = '' OR due_date >= %s)) "
+        "OR (payment_status = 'rolled_over' AND due_date >= %s))",
+        (sorted(n.upper() for n in account_numbers), today.isoformat(), today.isoformat()),
+    ).fetchall()
+    totals: dict[str, int] = {}
+    for r in rows:
+        totals[r["number"]] = totals.get(r["number"], 0) + _own_charge_cents(r)
+    return totals
+
+
+def certify_open_statements(conn: Conn, account_number: str, today: date, after_due: Callable[[int], str]) -> None:
+    """Move what is past due on the account's open utility bills to county property taxes.
+
+    A past-due bill is closed. One not yet due stays payable for its own charges: the balance it brought forward
+    comes off, and ``after_due`` gives its new amount if paid late.
+    """
+    bills = conn.execute(
+        "SELECT id, amount_due_cents, amount_paid_cents, due_date, line_items, statement_meta FROM municipal_bills "
+        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+        "AND payment_status IN ('unpaid', 'partial') ORDER BY id FOR UPDATE",
+        (account_number,),
+    ).fetchall()
+    for bill in bills:
+        owed = (bill["amount_due_cents"] or 0) - (bill["amount_paid_cents"] or 0)
+        brought_forward = max(0, owed - _own_charge_cents(bill))
+        past_due = bool(bill["due_date"]) and bill["due_date"] < today.isoformat()
+        if past_due or (brought_forward and brought_forward >= owed):
+            conn.execute(
+                "UPDATE municipal_bills SET payment_status = 'certified_to_tax', updated_at = now() WHERE id = %s",
+                (bill["id"],),
+            )
+        elif brought_forward:
+            amount = bill["amount_due_cents"] - brought_forward
+            items = [*bill["line_items"], {"label": CERTIFIED_LINE, "amount": format_dollars(Decimal(-brought_forward) / 100)}]
+            meta = {**(bill["statement_meta"] or {}), "after_due_date_amount": after_due(owed - brought_forward)}
+            conn.execute(
+                "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s, statement_meta = %s, "
+                "updated_at = now() WHERE id = %s",
+                (amount, Jsonb(items), Jsonb(meta), bill["id"]),
+            )
 
 
 def claim_for_mailing(conn: Conn, bill_id: int, vendor: str) -> bool:

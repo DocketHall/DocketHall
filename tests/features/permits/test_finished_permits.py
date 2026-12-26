@@ -23,8 +23,9 @@ FINISHED = ["denied", "closed", "revoked", "withdrawn", "expired", "cancelled"]
 PAYABLE_WHEN_FINISHED = ["denied", "closed", "withdrawn", "expired"]
 
 
-def entry(client, permit, kind, dollars):
-    return client.post(f"/api/permits/{permit['id']}/fees", json={"entry_type": kind, "description": kind, "amount_dollars": dollars})
+def entry(client, permit, kind, dollars, **more):
+    body = {"entry_type": kind, "description": kind, "amount_dollars": dollars, **more}
+    return client.post(f"/api/permits/{permit['id']}/fees", json=body)
 
 
 @pytest.mark.parametrize("status", ["revoked", "cancelled"])
@@ -44,7 +45,7 @@ def test_a_revoked_permit_takes_money_but_no_new_charges(admin_client, applicant
         admin_client.patch(url, json={"fee_amount": "$999.00"}),
     ):
         assert res.status_code == 409 and status in res.json()["detail"], res.text
-    ok(entry(admin_client, permit, "payment", 50), 201)
+    ok(entry(admin_client, permit, "payment", 50, allow_overpayment=True), 201)
     ok(entry(admin_client, permit, "refund", 20), 201)
     ok(entry(admin_client, permit, "waiver", 5), 201)
     ok(admin_client.patch(fee_url, json={"status": "waived"}))

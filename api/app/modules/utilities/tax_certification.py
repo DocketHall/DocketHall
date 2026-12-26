@@ -16,6 +16,7 @@
 """Certifying unpaid balances to the county tax roll."""
 
 import io
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -23,13 +24,15 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ...audit import record_audit
-from ...payments.bill_queries import certify_open_statements
+from ...payments.bill_queries import certify_open_statements, not_yet_due_cents
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...csv_utils import safe_csv_writer
 from ...db import pool
+from ...money import format_dollars
 from ...pdf.ua import blank, data_table_html, esc, render_pdf_ua
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_to_account, row_to_settings
+from .rates import late_fee_on
 from ...rows import Conn
 from ...pdf.file_names import named_for_title
 
@@ -78,6 +81,7 @@ def _load_tax_certification_rows(
 ) -> tuple[dict, list[dict], list[dict]]:
     """The settings, the delinquent accounts not yet certified for `year`, and those among them without a parcel ID.
 
+    Only what is past due is delinquent: charges of bills not yet due are left out of each balance.
     The county bills a parcel, so an account without one cannot be certified. It keeps its balance.
     """
     conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
@@ -101,9 +105,13 @@ def _load_tax_certification_rows(
     ).fetchall()
     items: list[dict] = []
     no_parcel: list[dict] = []
-    for r in rows:
-        a = row_to_account(r)
-        bal = round(float(a["previous_balance"]), 2)
+    accounts = [row_to_account(r) for r in rows]
+    not_due = not_yet_due_cents(conn, [a["account_number"] for a in accounts], city_today(conn))
+    for a in accounts:
+        cents = round(a["previous_balance"] * 100) - not_due.get(a["account_number"].upper(), 0)
+        if cents <= round(min_bal * 100):
+            continue
+        bal = cents / 100
         total = round(bal + admin_fee, 2)
         (items if (a["parcel_id"] or "").strip() else no_parcel).append({
             "account_id": a["id"],
@@ -254,12 +262,17 @@ def mark_tax_certification_applied(
     year: int | None = Query(default=None, ge=2000, le=2100),
     user: dict = Depends(require_utilities_staff),
 ):
-    """Mark eligible delinquent utility balances as certified to property taxes for `year` and zero utility ledger balances."""
+    """Certify past-due utility balances to property taxes for `year` and take them off the utility ledger."""
     require_not_demo_mode("Certifying delinquent utility balances to property taxes")
     certified_count = 0
     with pool.connection() as conn, conn.transaction():
         yr = year or city_today(conn).year
-        _, items, no_parcel = _load_tax_certification_rows(conn, yr, for_update=True)
+        settings, items, no_parcel = _load_tax_certification_rows(conn, yr, for_update=True)
+
+        def after_due(cents: int) -> str:
+            total = Decimal(cents) / 100
+            return format_dollars(total + late_fee_on(settings, total))
+
         for it in items:
             conn.execute(
                 "SELECT id FROM municipal_bills "
@@ -269,9 +282,9 @@ def mark_tax_certification_applied(
             ).fetchall()
             updated_acct = conn.execute(
                 "UPDATE utility_accounts SET tax_certified_year = %s, tax_certified_at = now(), "
-                "previous_balance = 0, updated_at = now() "
+                "previous_balance = previous_balance - %s, updated_at = now() "
                 "WHERE id = %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) RETURNING id",
-                (yr, it["account_id"], yr),
+                (yr, Decimal(str(it["utility_balance"])), it["account_id"], yr),
             ).fetchone()
             if not updated_acct:
                 continue
@@ -285,7 +298,7 @@ def mark_tax_certification_applied(
                     it["status"], round(it["utility_balance"] * 100), round(it["admin_fee"] * 100), user["username"],
                 ),
             )
-            certify_open_statements(conn, it["account_number"])
+            certify_open_statements(conn, it["account_number"], city_today(conn), after_due)
             certified_count += 1
     left_out = [it["account_number"] for it in no_parcel]
     record_audit(

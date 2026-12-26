@@ -30,7 +30,7 @@ interface PayItemControlProps {
   handlePayOnline: (item: UnpaidItem) => void;
 }
 
-export default function PayItemControl({ item, data, user, displayName, payingKey, handlePayOnline }: PayItemControlProps) {
+export default function PayItemControl({ item, data, payingKey, handlePayOnline }: PayItemControlProps) {
   if (data?.stripe_enabled) {
     return (
     <BusyButton
@@ -52,9 +52,6 @@ export default function PayItemControl({ item, data, user, displayName, payingKe
       href={buildItemPaymentUrl(data.external_payment_url, {
         reference_number: item.reference_number || (item.label.split(' ').slice(1).join(' ')),
         fee_amount: item.fee_amount,
-        applicant_name: displayName || user.username,
-        applicant_email: user.email,
-        service_address: item.service_address || '',
       })}
       target="_blank"
       rel="noreferrer"

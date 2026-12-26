@@ -120,6 +120,18 @@ def _paid_cents(amount_paid_dollars: float | None) -> int:
     return cents
 
 
+def _refuse_unconfirmed_overpayment(conn: Conn, permit_id: int, cents: int) -> None:
+    balance = get_permit_or_404(conn, permit_id)["fee_summary"]["balance_due_cents"]
+    if cents > balance:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"A payment of ${cents / 100:,.2f} is more than the ${balance / 100:,.2f} still owed on this permit. "
+                "Confirm the overpayment to record it."
+            ),
+        )
+
+
 def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn, username: str) -> int:
     # A fee entered as paid starts unpaid: the payment entered with it decides.
     status = "unpaid" if entry.entry_type == "fee" and entry.status == "paid" else entry.status
@@ -235,6 +247,8 @@ def record_fee_entry(
         _lock_mutable_permit(conn, permit_id, settles=etype in _SETTLING_ENTRY_TYPES)
         if etype != "fee":
             ensure_quoted_fee_entry(conn, permit_id, user["username"])
+        if etype == "payment" and not body.allow_overpayment:
+            _refuse_unconfirmed_overpayment(conn, permit_id, cents)
         if etype == "refund":
             received = get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
             if cents > received:
@@ -471,6 +485,7 @@ def get_permit_receipt_pdf(
         ("Waivers / Credits", f"${summary.get('waivers_cents', 0) / 100:,.2f}"),
         ("Payments Received", f"${summary.get('payments_cents', 0) / 100:,.2f}"),
         ("Balance Due", f"${summary.get('balance_due_cents', 0) / 100:,.2f}"),
+        *([("Overpaid", f"${summary['overpaid_cents'] / 100:,.2f}")] if summary.get("overpaid_cents") else []),
         ("Escrow Still Due", f"${summary.get('escrow_due_cents', 0) / 100:,.2f}"),
         ("Escrow Deposited", f"${summary.get('escrow_deposited_cents', 0) / 100:,.2f}"),
         ("Escrow Refunded / Released", f"${summary.get('escrow_refunded_cents', 0) / 100:,.2f}"),

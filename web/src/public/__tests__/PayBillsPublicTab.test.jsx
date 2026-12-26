@@ -70,6 +70,20 @@ describe('looking up and paying', () => {
     expect(JSON.parse(sent[1].body).document_url).toBe('/pay?ref=UTIL-1');
   });
 
+  it('offers one accessible version request for the list, after Pay Online', async () => {
+    const second = { ...BILL, id: 2, reference_number: 'UTIL-2' };
+    responses['/api/payments/bills/public-lookup'] = { body: [BILL, second] };
+    render(<PayBillsPublicTab />);
+    fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+    const pay = await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' });
+    expect(pay.compareDocumentPosition(screen.getByRole('link', { name: /PDF of bill UTIL-1/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const asks = screen.getAllByRole('button', { name: /Request an accessible version/ });
+    expect(asks).toHaveLength(1);
+    fireEvent.click(asks[0]);
+    expect(screen.getByLabelText(/Which document/)).toHaveTextContent('Bill UTIL-1Bill UTIL-2');
+  });
+
   it('explains what else an account lookup needs', async () => {
     responses['/api/payments/bills/public-lookup'] = { body: [] };
     window.history.replaceState(null, '', '/pay?ref=A-100');

@@ -66,3 +66,9 @@ it('links every part of a batch too large for one PDF', async () => {
   render(<UtilityBillingWorkspace initialTab="batch" />);
   expect(await findRowAction(/Statements 401 to 450 PDF for batch B1/)).toHaveAttribute('href', '/b1.pdf?limit=200&offset=400');
 });
+
+it('names the accounts the file created', async () => {
+  answers['/api/utilities/import-csv'] = { batch_id: 'B2', created_count: 2, new_accounts: ['A-100', 'A-101'], pdf_url: '/b2.pdf' };
+  importReadings();
+  expect(await screen.findByText(/New customer accounts created: A-100, A-101\./)).toBeInTheDocument();
+});

@@ -28,6 +28,7 @@ from .bills import (
 from .late_fees import router as late_fees_router, run_daily_late_fees_and_delinquency
 from .bill_pdfs import (
     render_bill_pdf,
+    online_pay_base,
     render_utility_batch_pdf,
     render_utility_statement_pdf,
     router as pdf_router,
@@ -50,6 +51,7 @@ __all__ = [
     "render_utility_statement_pdf",
     "render_bill_pdf",
     "render_utility_batch_pdf",
+    "online_pay_base",
     "row_to_bill",
     "router",
     "run_daily_late_fees_and_delinquency",

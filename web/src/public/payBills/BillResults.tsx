@@ -18,7 +18,8 @@
 import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import { formatDateOnly } from '../../core/api.js';
-import { BILL_STATUS_LABELS, centsToAmount, remainingCents } from '../../core/billPayments.js';
+import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
+import { BILL_STATUS_LABELS, billDocumentTitle, centsToAmount, remainingCents } from '../../core/billPayments.js';
 import BillActions from './BillActions.jsx';
 import type { BillActionsShared } from './BillActions.jsx';
 import type { PublicBill } from './types.js';
@@ -83,7 +84,13 @@ export default function BillResults({ results, citationsOnly = false, searched, 
       </p>
     );
   }
+  // One button for the whole list: on every row it outweighed Pay Online.
+  const documents = results.map((b) => {
+    const title = billDocumentTitle(b.payment_status, b.reference_number);
+    return { label: title, title, url: `/pay?ref=${encodeURIComponent(b.reference_number)}`, sourceType: '', sourceId: null };
+  });
   return (
+    <>
     <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} className="scroll-x">
       <DataTable>
         <caption className="sr-only">Public bills, citations, and fees</caption>
@@ -111,5 +118,7 @@ export default function BillResults({ results, citationsOnly = false, searched, 
         </tbody>
       </DataTable>
     </div>
+    <RequestAccessibleVersionButton me={actions.me} documents={documents} documentTitle={documents.length === 1 ? documents[0].title : 'a bill in this list'} />
+    </>
   );
 }

@@ -13,7 +13,11 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Links to the city's external payment page, filled in with what is owed."""
+"""Links to the city's external payment page, filled in with what is owed.
+
+Only the reference number and the amount go in the address. Addresses are kept in logs and histories, so a
+payer's name, street address, email and phone never do.
+"""
 import re
 import urllib.parse
 
@@ -33,19 +37,6 @@ def _fill_amount(params: dict, permit: dict) -> None:
         params["Amount"] = [f"{balance / 100:.2f}"]
 
 
-def _fill_payer(params: dict, permit: dict) -> None:
-    full_name = (permit.get("applicant_name") or "").strip()
-    if full_name:
-        parts = full_name.split(None, 1)
-        params["FirstName"] = [parts[0]]
-        if len(parts) > 1:
-            params["LastName"] = [parts[1]]
-    for name, column in (("Address1", "property_address"), ("Email", "applicant_email"), ("Phone", "applicant_phone")):
-        value = (permit.get(column) or "").strip()
-        if value:
-            params[name] = [value]
-
-
 def build_external_payment_url(base_url: str, permit: dict) -> str:
     """Build an external payment portal URL (with CP Teller query-string pre-fill when applicable)."""
     raw = (base_url or "").strip()
@@ -62,6 +53,5 @@ def build_external_payment_url(base_url: str, permit: dict) -> str:
         params["Account"] = [f"~{pnum}"]
         params["Comments"] = [pnum]
     _fill_amount(params, permit)
-    _fill_payer(params, permit)
     new_query = urllib.parse.urlencode(params, doseq=True)
     return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))

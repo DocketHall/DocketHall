@@ -39,7 +39,7 @@ def test_batches_are_listed_newest_first_with_what_is_paid(admin_client):
 
 def test_part_of_a_batch_is_printed_in_order(admin_client, monkeypatch):
     printed = []
-    monkeypatch.setattr("app.modules.utilities.billing.render_utility_batch_pdf", lambda bills, _other_format: printed.append(bills) or b"%PDF-")
+    monkeypatch.setattr("app.modules.utilities.billing.render_utility_batch_pdf", lambda bills, _other_format, _pay_page: printed.append(bills) or b"%PDF-")
     batch = import_batch(admin_client, rows=3)
     res = admin_client.get(batch["pdf_url"], params={"limit": 2, "offset": 1})
     assert (res.content, res.headers["content-type"], res.headers["cache-control"]) == (b"%PDF-", "application/pdf", "private, no-store")
