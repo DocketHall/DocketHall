@@ -98,7 +98,7 @@ def test_a_receipt_that_cannot_be_queued_does_not_undo_the_payment(admin_client,
     assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", bill["id"])[0] == "paid"
 
 
-def test_spots_send_their_own_confirmation_instead(monkeypatch):
+def test_spots_send_their_own_confirmation_instead(api_client, monkeypatch):
     from app.payments import stripe_routes
     from app.payments.bill_checkout import payable_kind
 
