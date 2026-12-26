@@ -96,10 +96,14 @@ def test_a_hidden_payment_card_closes_public_payment_but_not_to_the_owner_or_bil
     bill_checkout._require_bill_payer({"permissions": ["utilities.manage"]}, bill, "")
 
 
-def test_other_bill_types_need_the_owner_or_billing_staff(public_cards):
-    bill = _bill("license", email="owner@example.com")
-    assert _status(lambda: bill_checkout._require_bill_payer(None, bill, "CIT-1")) == 401
-    assert _status(lambda: bill_checkout._require_bill_payer(VERIFIED, bill, "CIT-1")) == 403
+def test_other_bills_are_paid_by_number_while_the_pay_bills_page_is_shown(public_cards):
+    bill = _bill("license", number="LIC-1", email="owner@example.com")
+    bill_checkout._require_bill_payer(None, bill, " lic-1 ")
+    assert _status(lambda: bill_checkout._require_bill_payer(None, bill, "LIC-2")) == 404
+    public_cards(False)
+    assert _status(lambda: bill_checkout._require_bill_payer(None, bill, "LIC-1")) == 404
+    assert _status(lambda: bill_checkout._require_bill_payer(VERIFIED, bill, "LIC-1")) == 404
+    bill_checkout._require_bill_payer({"permissions": ["licensing.manage"]}, bill, "")
 
 
 def test_an_unverified_address_does_not_make_someone_the_owner(public_cards):
