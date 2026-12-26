@@ -20,7 +20,7 @@ import io
 import os
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
@@ -123,7 +123,6 @@ def _record_attachment(
     obj_key: str,
     approval_status: str,
     copied_dst_key: str | None,
-    request: Request,
     user: dict,
 ) -> Row:
     """With the proposal locked: save the file's row, put it on the agenda item or ask staff to approve it."""
@@ -151,14 +150,13 @@ def _record_attachment(
             f"{user['username']} added the file '{file.filename}' to the accepted proposal '{sub_locked['title']}'. "
             "It is not on the agenda until staff approve it.",
             link_path="/app#agendas/queue",
-            request=request,
             conn=conn,
             not_to=user.get("email", ""),
         )
     return row
 
 
-def _store_attachment(sub_id: int, file: _Attachment, override_reason: str, request: Request, user: dict) -> dict:
+def _store_attachment(sub_id: int, file: _Attachment, override_reason: str, user: dict) -> dict:
     approval_status, attach_now, check = _check_attachment(sub_id, file, override_reason, user)
     obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{file.filename}")
     with staged_object(
@@ -171,7 +169,7 @@ def _store_attachment(sub_id: int, file: _Attachment, override_reason: str, requ
         try:
             with pool.connection() as conn, conn.transaction():
                 row = _record_attachment(
-                    conn, sub_id, file, obj_key, approval_status, copied_dst_key, request, user
+                    conn, sub_id, file, obj_key, approval_status, copied_dst_key, user
                 )
                 return {
                     "id": row["id"],
@@ -192,7 +190,6 @@ def _store_attachment(sub_id: int, file: _Attachment, override_reason: str, requ
 @router.post("/council/submissions/{sub_id}/documents", status_code=201)
 async def upload_council_submission_document(
     sub_id: int,
-    request: Request,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
     override_reason: str = Form("", max_length=500),
@@ -206,7 +203,7 @@ async def upload_council_submission_document(
     safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "document", data)
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     attachment = _Attachment(data, safe_name, content_type, doc_title, hashlib.sha256(data).hexdigest())
-    return await run_in_threadpool(_store_attachment, sub_id, attachment, override_reason, request, user)
+    return await run_in_threadpool(_store_attachment, sub_id, attachment, override_reason, user)
 
 
 @router.get("/council/submissions/{sub_id}/documents/{doc_id}/download")
@@ -276,7 +273,7 @@ def remove_council_submission_document(sub_id: int, doc_id: int, user: dict = De
 
 @router.post("/council/submissions/{sub_id}/documents/{doc_id}/approve")
 def approve_council_submission_document(
-    sub_id: int, doc_id: int, request: Request, user: dict = Depends(get_staff_user)
+    sub_id: int, doc_id: int, user: dict = Depends(get_staff_user)
 ):
     """Approve a pending post-acceptance attachment and add it to the agenda item."""
     with pool.connection() as conn:
@@ -337,7 +334,7 @@ def approve_council_submission_document(
                 conn, locked["submitted_by"],
                 f"[DocketHall] File Approved: {locked['proposal']}",
                 f"The file '{locked['filename']}' was approved and added to your agenda item '{locked['proposal']}'.",
-                link_path="/app#council", request=request,
+                link_path="/app#council",
             )
     except Exception:
         remove_storage_objects([dst_key])
@@ -347,7 +344,7 @@ def approve_council_submission_document(
 
 @router.post("/council/submissions/{sub_id}/documents/{doc_id}/decline")
 def decline_council_submission_document(
-    sub_id: int, doc_id: int, request: Request, body: DeclineSubmissionIn | None = None, user: dict = Depends(get_staff_user)
+    sub_id: int, doc_id: int, body: DeclineSubmissionIn | None = None, user: dict = Depends(get_staff_user)
 ):
     """Decline a pending post-acceptance attachment on a council submission."""
     note = body.review_note.strip() if body else ""
@@ -381,6 +378,6 @@ def decline_council_submission_document(
             f"[DocketHall] File Declined: {row['proposal']}",
             f"The file '{row['filename']}' was not added to your agenda item '{row['proposal']}'."
             + (f"\n\nReason: {note}" if note else " Ask the clerk if you need to know why."),
-            link_path="/app#council", request=request,
+            link_path="/app#council",
         )
     return {"status": "declined"}

@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, timedelta
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ...dates import date_and_time, in_words, long_date
 from ...audit import record_audit
@@ -99,7 +99,7 @@ def _check_case(row: Row) -> None:
         )
 
 
-def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, request: Request) -> dict:
+def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> dict:
     official = body.issuing_official.strip()
     action = body.required_action.strip()
     deadline = body.compliance_deadline.strip()
@@ -141,11 +141,10 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, reque
                 f"[DocketHall] Notice of Violation Issued: {case['complaint_number']}",
                 f"A Notice of Violation was issued for complaint {case['complaint_number']} by {official}. Compliance deadline: {in_words(deadline)}.",
                 link_path=f"/app#complaints-manage/{complaint_id}",
-                request=request,
                 conn=conn,
                 not_to=user.get("email", ""),
             )
-            tell_of_status(conn, row, request)
+            tell_of_status(conn, row)
     return case
 
 

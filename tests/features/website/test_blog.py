@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime, timedelta, UTC
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from app.modules.communications.blog import helpers as blog_helpers
@@ -188,7 +188,6 @@ class BlogTests(unittest.TestCase):
         self.assertEqual(pub_post["approved_comment_count"], 3)
 
     def test_blog_write_endpoints_enforce_demo_mode(self):
-        req = MagicMock()
         user = {"username": "demo"}
         demo = HTTPException(status_code=403, detail="demo")
         with (
@@ -202,10 +201,10 @@ class BlogTests(unittest.TestCase):
                 blog_routes.update_category(1, blog_routes.CategoryPatch(name="News"), user)
             self.assertEqual(c2.exception.status_code, 403)
             with self.assertRaises(HTTPException) as c3:
-                blog_routes.create_post(blog_routes.PostIn(category_id=1, title="Hello"), req, user)
+                blog_routes.create_post(blog_routes.PostIn(category_id=1, title="Hello"), user)
             self.assertEqual(c3.exception.status_code, 403)
             with self.assertRaises(HTTPException) as c4:
-                blog_routes.update_post(1, blog_routes.PostPatch(title="Hello"), req, user)
+                blog_routes.update_post(1, blog_routes.PostPatch(title="Hello"), user)
             self.assertEqual(c4.exception.status_code, 403)
             with self.assertRaises(HTTPException) as c5:
                 blog_routes.moderate_comment(1, blog_routes.CommentModerateIn(status="approved"), user)

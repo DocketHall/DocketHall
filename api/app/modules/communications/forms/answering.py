@@ -76,7 +76,7 @@ def _check_sender(conn: Conn, form: Row, name: str, email: str, phone: str, user
     return "", ""
 
 
-def _tell_staff(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
+def _tell_staff(conn: Conn, form: Row, answer: _Answer) -> None:
     if not _should_send_form_notification(form["id"]):
         return
     send_notification_email(
@@ -84,16 +84,15 @@ def _tell_staff(conn: Conn, form: Row, answer: _Answer, request: Request) -> Non
         f"[DocketHall] New Submission: {form['title']}",
         f"A new response was submitted for '{form['title']}' by {answer.name or 'Anonymous'}.",
         link_path="/app#forms-manage",
-        request=request,
         conn=conn,
     )
 
 
-def _forward(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
-    forwarding.forward(conn, form, answer.number, request)
+def _forward(conn: Conn, form: Row, answer: _Answer) -> None:
+    forwarding.forward(conn, form, answer.number)
 
 
-def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> bool:
+def _confirm(conn: Conn, form: Row, answer: _Answer) -> bool:
     """Thank the sender. Anyone can type someone else's address, so this repeats nothing that was typed.
 
     True when the limit for one address held the message back.
@@ -109,7 +108,6 @@ def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> bool:
         f"Hello,\n\nThank you for {did} '{form['title']}'. Your confirmation ID is #{answer.number}. "
         "You do not need to do anything more. If you have questions, contact City Hall and give that ID.",
         link_path="/#forms",
-        request=request,
         conn=conn,
     )
     return False
@@ -142,9 +140,9 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         })
         results = shown_results(conn, form)
         answer = _Answer(saved["id"], name, email, responses)
-        _tell_staff(conn, form, answer, request)
-        _forward(conn, form, answer, request)
-        held = _confirm(conn, form, answer, request)
+        _tell_staff(conn, form, answer)
+        _forward(conn, form, answer)
+        held = _confirm(conn, form, answer)
     return {
         "id": saved["id"],
         "form_id": form_id,

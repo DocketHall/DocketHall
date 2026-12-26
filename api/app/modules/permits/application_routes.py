@@ -53,11 +53,10 @@ router = APIRouter()
 @router.post("", status_code=201)
 def create_permit(
     body: PermitCreateIn,
-    request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     # audit-exempt: apply_for_permit calls record_audit()
-    return apply_for_permit(body, user, request=request)
+    return apply_for_permit(body, user)
 
 
 def _lock_editable_draft(conn: Conn, permit_id: int, user: dict) -> dict:
@@ -273,7 +272,6 @@ def resubmit_corrected_permit(
 @router.post("/{permit_id}/submit")
 def submit_draft_permit(
     permit_id: int,
-    request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     # audit-exempt: permit submission logged in permit_activity_log
@@ -324,7 +322,6 @@ def submit_draft_permit(
         applicant_email = resolve_applicant_email(conn, result)
         pay_ctx = build_payment_context(conn, result)
         send_submission_emails(
-            request,
             permit_id,
             result["permit_number"],
             t_row["name"],

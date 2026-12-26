@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -160,7 +160,7 @@ def _read_changes(body: ReservationPatch, username: str) -> dict:
     return {**changes, "reviewed_by": username, "updated_at": NOW}
 
 
-def edit_reservation(res_id: int, body: ReservationPatch, user: dict, *, request: Request | None = None) -> dict:
+def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
     """Change a facility reservation, and tell the requester of a new status."""
     require_not_demo_mode("Updating reservations")
     approving = body.status == "approved"
@@ -183,7 +183,7 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict, *, request
                 parse_fee_cents(updated["fee_amount"]),
             )
         if body.status and body.status != before["status"] and updated["requester_email"]:
-            tell_new_status(updated, request, conn=conn)
+            tell_new_status(updated, conn=conn)
         if approving:
             updated |= _warnings(conn, saved, city_today(conn))
     record_audit(

@@ -31,21 +31,17 @@ def test_public_and_staff_mail_links_to_the_configured_address(admin_client, ano
         assert links and set(links) == {"https://city.example"}
 
 
-@pytest.mark.parametrize("host", HOSTS)
-def test_every_way_to_queue_mail_ignores_the_request(api_client, monkeypatch, host):
+def test_every_way_to_queue_mail_links_to_the_configured_address(api_client, monkeypatch):
     from app import mail, subscriptions
-
-    from tests.support.accounts import request_to
 
     waiting = working_mail(monkeypatch)
     monkeypatch.setattr(mail, "resolve_event_recipients", lambda *_: ["staff@example.com"])
     sql("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES ('pat@example.com', 'agendas', 'tok-1', TRUE)")
-    asked = request_to(host=host, origin=f"http://{host}")
-    mail.send_direct_email(["pat@example.com"], "A", "Hello", link_path="/x", request=asked)
-    mail.send_notification_email("permit_submitted", "B", "Hello", link_path="/x", request=asked)
-    subscriptions.notify_topic_subscribers("agendas", "C", "Hello", link_path="/x", request=asked)
+    mail.send_direct_email(["pat@example.com"], "A", "Hello", link_path="/x")
+    mail.send_notification_email("permit_submitted", "B", "Hello", link_path="/x")
+    subscriptions.notify_topic_subscribers("agendas", "C", "Hello", link_path="/x")
     bodies = [body for _, _, body in waiting()]
-    assert len(bodies) == 3 and all("https://city.example/x" in body and host not in body for body in bodies)
+    assert len(bodies) == 3 and all("https://city.example/x" in body for body in bodies)
 
 
 def test_a_link_to_this_computer_counts_only_when_it_is_configured(monkeypatch):

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from . import queries
 from .attachments import ALT_REQUIRED, is_picture, uploaded_url
@@ -66,7 +66,7 @@ def _starts_sending(prev: Row | None, row: Row, *, scheduled: bool) -> bool:
     return scheduled and not (prev and prev["scheduled_publish_at"] and prev["notify_subscribers"])
 
 
-def add_notice(body: NoticeIn, user: dict, *, request: Request | None = None) -> dict:
+def add_notice(body: NoticeIn, user: dict) -> dict:
     """Add a notice, and tell subscribers if it is published."""
     title = body.title.strip()
     require_not_demo_mode("Creating notices")
@@ -94,7 +94,7 @@ def add_notice(body: NoticeIn, user: dict, *, request: Request | None = None) ->
         if _starts_sending(None, row, scheduled=publish_at is not None):
             require_confirmed(conn, body.confirmed_recipients)
         if body.is_published:
-            announce(conn, row, "A new", request, not_to=user.get("email", ""))
+            announce(conn, row, "A new", not_to=user.get("email", ""))
     record_audit(user["username"], "notice.create", "city_notices", str(row["id"]), f"[{body.category}] {title}")
     return shown_notice(row)
 
@@ -142,7 +142,7 @@ def _attachment_changes(body: NoticePatch, new_url: str | None, *, drop_file: bo
     return changes
 
 
-def edit_notice(notice_id: int, body: NoticePatch, user: dict, *, request: Request | None = None) -> dict:
+def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
     """Change a notice. A file it replaces is removed once the change is saved."""
     require_not_demo_mode("Updating notices")
     if body.category is not None:
@@ -167,7 +167,7 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict, *, request: Reque
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
             originals = forget_originals(conn, "notice", [notice_id])
         if row["is_published"] and not prev["is_published"]:
-            announce(conn, row, "A", request, not_to=user.get("email", ""))
+            announce(conn, row, "A", not_to=user.get("email", ""))
     if drop_file:
         remove_storage_objects([prev["attachment_key"], *originals])
     record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")

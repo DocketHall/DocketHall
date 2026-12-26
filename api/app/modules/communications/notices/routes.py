@@ -72,22 +72,20 @@ def count_notice_recipients(_: dict = Depends(require_permission("notices.manage
 @router.post("", status_code=201)
 def create_notice(
     body: NoticeIn,
-    request: Request,
     user: dict = Depends(require_permission("notices.manage")),
 ):
     # audit-exempt: add_notice calls record_audit()
-    return add_notice(body, user, request=request)
+    return add_notice(body, user)
 
 
 @router.patch("/{notice_id}")
 def update_notice(
     notice_id: int,
     body: NoticePatch,
-    request: Request,
     user: dict = Depends(require_permission("notices.manage")),
 ):
     # audit-exempt: edit_notice calls record_audit()
-    return edit_notice(notice_id, body, user, request=request)
+    return edit_notice(notice_id, body, user)
 
 
 @router.delete("/{notice_id}")

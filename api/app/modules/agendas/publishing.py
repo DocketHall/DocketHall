@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ... import webhooks
 from ...audit import record_audit
@@ -83,7 +83,7 @@ def finalize_agenda(
     return loaded, True
 
 
-def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = None, *, conn: Conn | None = None) -> None:
+def notify_agenda_finalized(agenda: dict, user: dict, *, conn: Conn | None = None) -> None:
     """Queue mail and webhooks about a newly finalized agenda. Call inside the transaction that finalized it."""
     agenda_id = agenda["id"]
     send_notification_email(
@@ -91,7 +91,6 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
         f"[DocketHall] Agenda Finalized: {agenda['title']}",
         f"Agenda '{agenda['title']}' ({agenda['body']}, {in_words(agenda['meeting_date'])}) was finalized by {user['username']}.",
         link_path=f"/app#agendas/{agenda_id}",
-        request=request,
         conn=conn,
         not_to=user.get("email", ""),
     )
@@ -100,13 +99,12 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
         f"[DocketHall] New Meeting Agenda Published: {agenda['title']}",
         f"A finalized agenda for {agenda['body']} ({agenda['title']}, {in_words(agenda['meeting_date'])}) has been published.",
         link_path=f"/#agendas/{agenda_id}",
-        request=request,
         conn=conn,
     )
     webhooks.dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"}, conn=conn)
 
 
-def run_scheduled_publishing(request: Request | None = None) -> int:
+def run_scheduled_publishing() -> int:
     """Auto-finalize agendas whose scheduled_publish_at timestamp has arrived."""
     if is_demo_mode() or not is_module_enabled("agendas"):
         return 0
@@ -125,5 +123,5 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
                 # Already in a finalized category, but never stamped: record it so it is not picked up again.
                 queries.stamp_finalized(conn, agenda_id)
         for agenda in published:
-            notify_agenda_finalized(agenda, system, request, conn=conn)
+            notify_agenda_finalized(agenda, system, conn=conn)
     return len(due)

@@ -23,7 +23,7 @@ from decimal import Decimal
 from itertools import chain, islice
 from typing import NamedTuple
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ..email_addresses import validate_optional_email
 from ..db import pool
@@ -159,7 +159,7 @@ def _update_balances(conn: Conn, accounts: set[str], owed_before: dict[str, int]
             carry_charge_forward(conn, number, Decimal(change) / 100)
 
 
-def import_bills(raw: bytes, user: dict, *, send_emails: bool, request: Request) -> dict:
+def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
     """Save every acceptable row, with its email, in one transaction. The others are reported back."""
     reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="replace")))
     saved: list[tuple[_ImportRow, _Saved]] = []
@@ -185,7 +185,7 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, request: Request)
             emailed += email_new_bill(
                 conn, email=bill.payer_email, name=bill.payer_name, bill_type=bill.bill_type,
                 reference_number=done.reference_number, amount_cents=done.amount_due_cents,
-                description=bill.description, due_date=bill.due_date, request=request,
+                description=bill.description, due_date=bill.due_date,
             )
     created = sum(done.is_new for _, done in saved)
     return {

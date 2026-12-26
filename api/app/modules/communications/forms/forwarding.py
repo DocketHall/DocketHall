@@ -21,7 +21,6 @@ lost and nobody can fill an inbox by answering a form over and over. ``forward_s
 """
 from datetime import timedelta
 
-from fastapi import Request
 
 from . import queries
 from .... import mail
@@ -56,20 +55,19 @@ def _as_text(form: Row, answer: Row) -> str:
     ])
 
 
-def _send(conn: Conn, form: Row, recipients: list[str], about: str, text: str, request: Request | None = None) -> str:
+def _send(conn: Conn, form: Row, recipients: list[str], about: str, text: str) -> str:
     """Queue one message. Returns the status of the answers in it."""
     queued = mail.send_direct_email(
         recipients,
         f"[DocketHall] Form Submission: {form['title']} ({about})",
         f"Form: {form['title']}\n{text}",
         link_path="/app#forms-manage",
-        request=request,
         conn=conn,
     )
     return "sent" if queued else "not_sent"
 
 
-def forward(conn: Conn, form: Row, answer_id: int, request: Request) -> None:
+def forward(conn: Conn, form: Row, answer_id: int) -> None:
     """Send the whole answer to the addresses set on the form, or leave it to wait when many have just been sent."""
     recipients = _recipients(form)
     if not recipients:
@@ -77,7 +75,7 @@ def forward(conn: Conn, form: Row, answer_id: int, request: Request) -> None:
     status = "waiting"
     if check_form_forward_email_rate_limit(form["id"]):
         answer = require_row(queries.submission_to_forward(conn, answer_id))
-        status = _send(conn, form, recipients, f"#{answer_id}", _as_text(form, answer), request)
+        status = _send(conn, form, recipients, f"#{answer_id}", _as_text(form, answer))
     queries.set_forward_status(conn, [answer_id], status)
 
 

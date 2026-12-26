@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """A contractor's own registration: signing up, changes and a new Certificate of Insurance."""
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.errors import UniqueViolation
@@ -102,7 +102,6 @@ def get_my_contractor_profile(user: dict = Depends(require_permission("permits.s
 @router.post("/contractors/mine", status_code=201)
 def self_register_contractor(
     body: ContractorSelfRegisterIn,
-    request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     """Allow a contractor account to submit a new contractor registration (pending staff approval)."""
@@ -153,7 +152,6 @@ def self_register_contractor(
             f"[DocketHall] New Contractor Registration Pending Review: {biz}",
             f"Contractor {biz} (License {lic}) was submitted by {user['username']} and is pending staff approval.",
             link_path="/app#contractors",
-            request=request,
             conn=conn,
             not_to=user.get("email", ""),
         )
@@ -165,7 +163,6 @@ def self_register_contractor(
                 "City staff will review it, and we will email you when it is approved.\n\n"
                 "If you have not sent your Certificate of Insurance yet, open your registration and select Upload COI.",
                 link_path="/app/my-account/contractor",
-                request=request,
                 conn=conn,
             )
     return {"contractor": c}
@@ -174,7 +171,6 @@ def self_register_contractor(
 @router.patch("/contractors/mine")
 def update_my_contractor_profile(
     body: ContractorSelfPatchIn,
-    request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     """Allow a contractor to update their registration; compliance-sensitive changes move status to pending."""
@@ -269,7 +265,6 @@ def update_my_contractor_profile(
                     f"[DocketHall] Contractor Registration Updated (Pending Review): {c['business_name']}",
                     f"Contractor {c['business_name']} ({c['license_number']}) updated license/insurance details and is pending review.",
                     link_path="/app#contractors",
-                    request=request,
                     conn=conn,
                     not_to=user.get("email", ""),
                 )
@@ -281,7 +276,6 @@ MAX_SELF_CONTRACTOR_DOCS = 20
 
 @router.post("/contractors/mine/coi", status_code=201)
 async def upload_my_contractor_coi(
-    request: Request,
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
@@ -336,6 +330,5 @@ async def upload_my_contractor_coi(
             f"[DocketHall] Contractor COI Uploaded (Pending Review): {c['business_name']}",
             f"Contractor {c['business_name']} ({c['license_number']}) uploaded a new Certificate of Insurance for verification.",
             link_path="/app#contractors",
-            request=request,
         )
     return {"contractor": c}

@@ -94,7 +94,6 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
                 f"[DocketHall] New Message on Permit {permit['permit_number']}",
                 f"{staff_name(conn, user['id'])} sent a message about permit {permit['permit_number']} ({permit['property_address']}):\n\n{text}",
                 link_path=f"/app#my-permits/{permit_id}",
-                request=request,
                 conn=conn,
             )
     return updated

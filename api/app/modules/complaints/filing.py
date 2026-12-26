@@ -125,7 +125,6 @@ def create_complaint_row(
                 + (f" regarding {address}" if address else "")
                 + ".\n\n(Complainant identity is kept confidential per applicable public-records law.)",
                 link_path=f"/app#complaints-manage/{cid}",
-                request=request,
                 conn=conn,
                 not_to=(user or {}).get("email", ""),
             )
@@ -136,7 +135,6 @@ def create_complaint_row(
             f"Hello,\n\nThe city received your code complaint. Its number is {number}.\n\n"
             "Keep this number: it is how you check on the complaint. We email you when its status changes.",
             f"/#complaints/{number}",
-            request,
             purpose="complaint",
         )
         webhooks.dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": number, "status": "submitted", "category": channel}, conn=conn)

@@ -71,13 +71,13 @@ def _announce(
 ) -> None:
     """Tell the holder and the webhooks, and the staff who follow permits. Sent once the change is saved."""
     change = _describe_status_change(conn, permit, status, notes=reason if status == "revoked" else None)
-    notify_permit_status_change(change, request=request, conn=conn)
+    notify_permit_status_change(change, conn=conn)
     notify_permit_staff(
         "permits_activity", permit, f"Permit {action}", f"Reason: {reason}", username, request=request, conn=conn
     )
 
 
-def _deny_waiting_renewals(conn: Conn, permit: dict, user: dict, request: Request) -> None:
+def _deny_waiting_renewals(conn: Conn, permit: dict, user: dict) -> None:
     """Deny each renewal of a revoked license that still waits for a decision, and tell its holder.
 
     One already approved or issued is a permit of its own, which staff revoke separately. A denied one stays
@@ -90,7 +90,7 @@ def _deny_waiting_renewals(conn: Conn, permit: dict, user: dict, request: Reques
     note = f"The license that this application renews, {permit['permit_number']}, was revoked."
     for row in waiting:
         change = apply_permit_status_change(conn, row["id"], "denied", user, review_notes=note)
-        notify_permit_status_change(change, request=request, conn=conn)
+        notify_permit_status_change(change, conn=conn)
 
 
 @router.post("/{permit_id}/revoke")
@@ -118,7 +118,7 @@ def revoke_permit(
         follow_permit_status(conn, permit_id, "revoked", actor=user["username"])
         _record(conn, permit, "revoked", "Revoked", reason, user["username"])
         _announce(conn, permit, "revoked", "Revoked", reason, user["username"], request)
-        _deny_waiting_renewals(conn, permit, user, request)
+        _deny_waiting_renewals(conn, permit, user)
         return get_permit_or_404(conn, permit_id)
 
 

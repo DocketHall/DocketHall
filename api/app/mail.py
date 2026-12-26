@@ -171,7 +171,6 @@ def send_notification_email(
     body: str,
     *,
     link_path: str = "",
-    request: Request | None = None,  # noqa: ARG001 - callers still pass it; links no longer depend on it
     conn: Conn | None = None,
     not_to: str | tuple[str, ...] = "",
 ) -> int:
@@ -205,7 +204,6 @@ def send_direct_email(
     body: str,
     *,
     link_path: str = "",
-    request: Request | None = None,  # noqa: ARG001 - callers still pass it; links no longer depend on it
     conn: Conn | None = None,
     expires_in: timedelta | None = None,
 ) -> int:

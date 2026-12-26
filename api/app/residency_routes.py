@@ -22,7 +22,7 @@ import urllib.parse
 import uuid
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from .dates import long_date
@@ -262,9 +262,9 @@ def read_proof(request_id: int, _: dict = Depends(require_permission("residents.
     )
 
 
-def _tell(conn: Conn, row: Row, subject: str, text: str, request: Request) -> None:
+def _tell(conn: Conn, row: Row, subject: str, text: str) -> None:
     if row["email"]:
-        send_direct_email([row["email"]], f"[DocketHall] {subject}", text, link_path="/app/my-account", request=request, conn=conn)
+        send_direct_email([row["email"]], f"[DocketHall] {subject}", text, link_path="/app/my-account", conn=conn)
 
 
 def _locked(conn: Conn, request_id: int, status: str, gone: str) -> Row:
@@ -280,7 +280,7 @@ _ANSWERED = "This request was already answered or withdrawn"
 
 
 @router.post("/requests/{request_id}/approve")
-def approve(request_id: int, body: ApproveIn, request: Request, user: dict = Depends(require_permission("residents.verify"))):
+def approve(request_id: int, body: ApproveIn, user: dict = Depends(require_permission("residents.verify"))):
     require_not_demo_mode("Verifying an address")
     with pool.connection() as conn, conn.transaction():
         row = _locked(conn, request_id, "waiting", _ANSWERED)
@@ -295,14 +295,14 @@ def approve(request_id: int, body: ApproveIn, request: Request, user: dict = Dep
         _tell(
             conn, row, "Your address is verified",
             f"The city has verified your address: {row['address_text']}.\nThis lasts until {long_date(until)}. "
-            "Changing the address on your account ends it.\n\nAny file you sent as proof is now being deleted.", request,
+            "Changing the address on your account ends it.\n\nAny file you sent as proof is now being deleted.",
         )
     remove_storage_objects(files)
     return {"expires_on": until.isoformat()}
 
 
 @router.post("/requests/{request_id}/decline")
-def decline(request_id: int, body: ReasonIn, request: Request, user: dict = Depends(require_permission("residents.verify"))):
+def decline(request_id: int, body: ReasonIn, user: dict = Depends(require_permission("residents.verify"))):
     require_not_demo_mode("Verifying an address")
     reason = _reason(body)
     with pool.connection() as conn, conn.transaction():
@@ -315,7 +315,7 @@ def decline(request_id: int, body: ReasonIn, request: Request, user: dict = Depe
         _tell(
             conn, row, "Your address could not be verified",
             f"The city could not verify your address: {row['address_text']}.\nReason: {reason}\n\n"
-            "You can ask again under My Account. Any file you sent as proof is now being deleted.", request,
+            "You can ask again under My Account. Any file you sent as proof is now being deleted.",
         )
     remove_storage_objects(files)
     return {"declined": True}
@@ -329,7 +329,7 @@ def _reason(body: ReasonIn) -> str:
 
 
 @router.post("/verified/{request_id}/end")
-def end_verification(request_id: int, body: ReasonIn, request: Request, user: dict = Depends(require_permission("residents.verify"))):
+def end_verification(request_id: int, body: ReasonIn, user: dict = Depends(require_permission("residents.verify"))):
     """For someone who moved away, or was approved by mistake."""
     require_not_demo_mode("Verifying an address")
     reason = _reason(body)
@@ -343,7 +343,7 @@ def end_verification(request_id: int, body: ReasonIn, request: Request, user: di
         _tell(
             conn, row, "Your address is no longer verified",
             f"The city no longer counts this address as verified: {row['address_text']}.\nReason: {reason}\n\n"
-            "If this is wrong, contact city hall or ask again under My Account.", request,
+            "If this is wrong, contact city hall or ask again under My Account.",
         )
     return {"ended": True}
 

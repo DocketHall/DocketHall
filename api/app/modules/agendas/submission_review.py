@@ -16,7 +16,7 @@
 """Staff's decision on a council member's proposed agenda item: put it on an agenda, or decline it."""
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ...dates import long_date
@@ -155,7 +155,7 @@ def _attach_files(conn: Conn, sub_id: int, item_id: int, copied_keys: dict[int, 
 
 
 def _mark_accepted(
-    conn: Conn, sub_id: int, sub: Row, agenda_id: int, item_id: int, user: dict, request: Request | None
+    conn: Conn, sub_id: int, sub: Row, agenda_id: int, item_id: int, user: dict
 ) -> None:
     conn.execute(
         "UPDATE council_submissions "
@@ -179,7 +179,7 @@ def _mark_accepted(
         f"onto the agenda for {_meeting_named(conn, agenda_id)}. "
         "You do not need to do anything more. To add a file to it, open it under My Submissions.",
         # The agenda itself is a staff screen; My Submissions is one its author can open.
-        link_path="/app#council", request=request,
+        link_path="/app#council",
     )
 
 
@@ -194,10 +194,7 @@ def _meeting_named(conn: Conn, agenda_id: int) -> str:
 def accept_submission(
     sub_id: int,
     body: AcceptSubmissionIn,
-    user: dict,
-    *,
-    request: Request | None = None,
-) -> dict:
+    user: dict) -> dict:
     """Put a pending submission on an agenda."""
     sub_docs_pre = _files_to_copy(sub_id)
     copied_keys: dict[int, str] = {}
@@ -213,7 +210,7 @@ def accept_submission(
             item_id = _add_item_from_submission(conn, agenda_id, sub)
             attached = _attach_files(conn, sub_id, item_id, copied_keys, user)
             touch_agenda(conn, agenda_id)
-            _mark_accepted(conn, sub_id, sub, agenda_id, item_id, user, request)
+            _mark_accepted(conn, sub_id, sub, agenda_id, item_id, user)
     except Exception:
         if copied_keys:
             remove_storage_objects(list(copied_keys.values()))
@@ -225,13 +222,13 @@ def accept_submission(
 
 @router.post("/council/submissions/{sub_id}/accept")
 def accept_council_submission(
-    sub_id: int, body: AcceptSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
+    sub_id: int, body: AcceptSubmissionIn, user: dict = Depends(get_staff_user)
 ):
     """Accept a pending council submission onto an existing or newly created agenda."""
-    return accept_submission(sub_id, body, user, request=request)
+    return accept_submission(sub_id, body, user)
 
 
-def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict, *, request: Request | None = None) -> dict:
+def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict) -> dict:
     """Decline a pending submission and tell its author."""
     with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
@@ -263,14 +260,14 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict, *, re
         msg += "\n\nYou can send in a new proposal, or ask the clerk if you have questions."
         email_submitter(
             conn, sub["submitted_by"], f"[DocketHall] Agenda Item Proposal Declined: {sub['title']}", msg,
-            link_path="/app#council", request=request,
+            link_path="/app#council",
         )
     return {"status": "declined"}
 
 
 @router.post("/council/submissions/{sub_id}/decline")
 def decline_council_submission(
-    sub_id: int, body: DeclineSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
+    sub_id: int, body: DeclineSubmissionIn, user: dict = Depends(get_staff_user)
 ):
     """Decline a pending council submission."""
-    return decline_submission(sub_id, body, user, request=request)
+    return decline_submission(sub_id, body, user)

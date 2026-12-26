@@ -107,5 +107,5 @@ def test_a_receipt_goes_only_to_an_email_address_within_its_limit(monkeypatch, a
     sent = []
     monkeypatch.setattr(module, "check_public_confirm_email_rate_limit", lambda _email, _purpose: allowed)
     monkeypatch.setattr(module.mail, "send_direct_email", lambda to, *_, **__: sent.append(to))
-    module.confirm_receipt(None, address, "Received", "Your number is 1", "/#complaints", None, purpose="complaint")
+    module.confirm_receipt(None, address, "Received", "Your number is 1", "/#complaints", purpose="complaint")
     assert sent == ([[address]] if mailed else [])

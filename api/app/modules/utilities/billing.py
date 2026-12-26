@@ -19,7 +19,7 @@ import uuid
 from decimal import Decimal, ROUND_HALF_UP
 from typing import NamedTuple
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from ... import mail
@@ -310,7 +310,7 @@ def list_batches() -> list[dict]:
     ]
 
 
-def release_statements(batch_id: str, bill_id: int | None, username: str, request: Request) -> dict:
+def release_statements(batch_id: str, bill_id: int | None, username: str) -> dict:
     """Email the customers of one batch, or of one bill, whose statements wait for it."""
     with pool.connection() as conn, conn.transaction():
         rows = queries.lock_held_statements(conn, batch_id, bill_id)
@@ -324,7 +324,7 @@ def release_statements(batch_id: str, bill_id: int | None, username: str, reques
             email_new_bill(
                 conn, email=r["payer_email"], name=r["payer_name"], bill_type="utility", reference_number=r["reference_number"],
                 amount_cents=(r["amount_due_cents"] or 0) - (r["amount_paid_cents"] or 0), description=r["description"],
-                due_date=r["due_date"], request=request,
+                due_date=r["due_date"],
             )
             for r in rows
         )
@@ -361,7 +361,7 @@ def late_fee_rule(conn: Conn) -> LateFeeRule:
     )
 
 
-def apply_utility_late_fees(request: Request, *, send_emails: bool, dry_run: bool = False, user: dict) -> dict:
+def apply_utility_late_fees(*, send_emails: bool, dry_run: bool = False, user: dict) -> dict:
     """Charge the city's late fee on overdue utility bills. The emails are saved with the fees."""
     deferred_emails: list[late_fees.LateFeeEmail] = []
     preview: dict | None = {} if dry_run else None
@@ -380,7 +380,7 @@ def apply_utility_late_fees(request: Request, *, send_emails: bool, dry_run: boo
             combine=rule.combine,
             preview=preview,
         )
-        emailed = late_fees.send_late_fee_emails(conn, deferred_emails, request)
+        emailed = late_fees.send_late_fee_emails(conn, deferred_emails)
     if preview is not None:
         return {"dry_run": True, "mode": mode, **preview}
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": rule.percent, "late_fee_flat": rule.flat_cents / 100.0}

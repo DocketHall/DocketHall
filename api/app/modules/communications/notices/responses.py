@@ -100,7 +100,6 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
                 f"[DocketHall] New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",
                 f"Submitted by {name} ({email or phone}).",
                 link_path=f"/app#notices-manage/{notice_id}",
-                request=request,
                 conn=conn,
             )
     return {

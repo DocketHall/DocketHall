@@ -18,7 +18,7 @@ from datetime import date, timedelta
 import logging
 from urllib.parse import quote
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -237,7 +237,7 @@ def list_for_staff(
     return rows, count_expiring(conn, today)
 
 
-def add_record(body: RecordCreateIn, user: dict, *, request: Request | None = None) -> dict:
+def add_record(body: RecordCreateIn, user: dict) -> dict:
     """Add a repository record, and tell subscribers if it is public."""
     require_not_demo_mode("Creating repository records")
     if not body.title.strip():
@@ -275,7 +275,6 @@ def add_record(body: RecordCreateIn, user: dict, *, request: Request | None = No
                 f"[DocketHall] New Public Record Published: {rec['title']}",
                 f"{rec['category']}: {rec['title']} ({rec['doc_number']}) has been published to Public Records.",
                 link_path=f"/#records/{quote(rec['doc_number'], safe='')}",
-                request=request,
                 conn=conn,
             )
     return rec

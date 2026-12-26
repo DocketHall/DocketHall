@@ -19,7 +19,7 @@ import json
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 from pydantic import BaseModel, Field
 
@@ -211,14 +211,14 @@ def _mark_reminded(conn: Conn, bill_id: int) -> None:
     )
 
 
-def send_late_fee_emails(conn: Conn, emails: list[LateFeeEmail], request: Request | None) -> int:
+def send_late_fee_emails(conn: Conn, emails: list[LateFeeEmail]) -> int:
     """Queue the late fee notices with the fees. Gives how many were really queued.
 
     A late fee notice is also the bill's reminder, so one run does not email a payer twice about it.
     """
     queued = 0
     for recipient, subj, body_txt, bill_id in emails:
-        if mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn):
+        if mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", conn=conn):
             _mark_reminded(conn, bill_id)
             queued += 1
     return queued
@@ -227,7 +227,6 @@ def send_late_fee_emails(conn: Conn, emails: list[LateFeeEmail], request: Reques
 @router.post("/bills/apply-late-fees", response_model=LateFeesOut, response_model_exclude_unset=True)
 def apply_late_fees(
     body: LateFeeIn,
-    request: Request,
     user: dict = Depends(require_billing_staff),
 ):
     # audit-exempt: apply_late_fees_impl calls record_audit()
@@ -255,7 +254,7 @@ def apply_late_fees(
             deferred_emails=deferred_emails,
             preview=preview,
         )
-        emailed = send_late_fee_emails(conn, deferred_emails, request)
+        emailed = send_late_fee_emails(conn, deferred_emails)
     if preview is not None:
         return {"dry_run": True, **preview}
     return {"applied": applied, "emailed": emailed}
@@ -376,7 +375,7 @@ def _rules_by_kind(conn: Conn, kinds: list[BillKind], rule: LateFeeRule) -> list
     return [*own, (others, rule)] if others else own
 
 
-def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int, request: Request | None) -> int:
+def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int) -> int:
     """Remind the payers who are due for it. A bill is marked as reminded only once its reminder is queued."""
     today = city_today(conn)
     delinq_cutoff = (today - timedelta(days=max(1, delinq_days))).isoformat()
@@ -403,7 +402,6 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
             f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {in_words(r['due_date'])}) has not been paid in full. "
             f"Current amount due: {format_cents(r['amount_due_cents'])}. Please pay it now.\n\n{_how_to_pay(r)}",
             link_path=pay_link(ref_num),
-            request=request,
             conn=conn,
         )
         if not queued:
@@ -432,7 +430,7 @@ def _charge_by_rule(
     return applied
 
 
-def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
+def run_daily_late_fees_and_delinquency() -> dict:
     """Apply configured automatic late fees and send delinquency notices for overdue bills."""
 
     if is_demo_mode():
@@ -455,6 +453,6 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
         send_emails = bool(cfg["send_emails"])
 
         applied = _charge_by_rule(conn, kinds, rule, send_emails, deferred_late_fee_emails)
-        emailed = send_late_fee_emails(conn, deferred_late_fee_emails, request)
-        delinq_sent = _send_delinquency_notices(conn, enabled_bill_types, delinq_days, request) if send_emails else 0
+        emailed = send_late_fee_emails(conn, deferred_late_fee_emails)
+        delinq_sent = _send_delinquency_notices(conn, enabled_bill_types, delinq_days) if send_emails else 0
     return {"enabled": True, "late_fees_applied": applied, "late_fee_emails": emailed, "delinquency_notices": delinq_sent}

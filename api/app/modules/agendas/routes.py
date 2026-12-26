@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -96,8 +96,8 @@ def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
 
 
 @router.patch("/{agenda_id}")
-def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dict = Depends(get_staff_user)):
-    edited = editing.edit_agenda(agenda_id, body, user, request)
+def update_agenda(agenda_id: int, body: AgendaPatch, user: dict = Depends(get_staff_user)):
+    edited = editing.edit_agenda(agenda_id, body, user)
     # Publishing and amendments are recorded in the transaction that makes them.
     title = edited.agenda["title"]
     if edited.reopened:

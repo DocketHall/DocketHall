@@ -19,7 +19,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
-from fastapi import Request
 
 from ...mail import send_direct_email, send_notification_email
 from ...money import parse_fee_cents
@@ -129,7 +128,7 @@ def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: 
     ))
 
 
-def tell_staff(conn: Conn, registration: Row, program: Row, request: Request, *, duplicate: bool) -> None:
+def tell_staff(conn: Conn, registration: Row, program: Row, *, duplicate: bool) -> None:
     send_notification_email(
         "calendar_program_registration",
         f"[DocketHall] New Program Registration: {registration['registration_number']} — {program['title']}",
@@ -137,6 +136,5 @@ def tell_staff(conn: Conn, registration: Row, program: Row, request: Request, *,
         f"Contact: {registration['contact_email'] or registration['contact_phone']}"
         + ("\nPossible duplicate: this name and contact are already registered." if duplicate else ""),
         link_path="/app#calendar-manage/programs",
-        request=request,
         conn=conn,
     )

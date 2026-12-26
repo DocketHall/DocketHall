@@ -234,7 +234,7 @@ def list_bills(
 
 
 @router.post("/bills", status_code=201, response_model=BillOut, response_model_exclude_unset=True)
-def create_bill(body: BillIn, request: Request, user: dict = Depends(require_billing_staff)):
+def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     require_bill_type_permission(user, body.bill_type)
     refuse_new_bills_while_off(body.bill_type)
     clean_amount_due = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
@@ -280,7 +280,7 @@ def create_bill(body: BillIn, request: Request, user: dict = Depends(require_bil
                 email_new_bill(
                     conn, email=values["payer_email"], name=values["payer_name"], bill_type=body.bill_type,
                     reference_number=ref, amount_cents=read_cents(clean_amount_due) or 0,
-                    description=values["description"], due_date=clean_due, request=request,
+                    description=values["description"], due_date=clean_due,
                 )
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None

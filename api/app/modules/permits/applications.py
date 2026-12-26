@@ -22,7 +22,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ...env import settings as env_settings
 from ...civic_time import city_today
@@ -176,7 +176,6 @@ def _receipt_text(final_num: str, what: str, property_address: str, user: dict, 
 
 
 def send_submission_emails(
-    request: Request | None,
     permit_id: int,
     final_num: str,
     type_name: str,
@@ -205,7 +204,6 @@ def send_submission_emails(
             f"[DocketHall] Permit {final_num} — Review Requested",
             f"New permit {final_num} ({property_address}) was assigned to you ({r_dept}) for review.\n\n{about}",
             link_path=f"/app#permits-review/{permit_id}",
-            request=request,
             conn=conn,
         )
     send_notification_email(
@@ -213,7 +211,6 @@ def send_submission_emails(
         f"[DocketHall] New Permit Application {final_num}",
         about,
         link_path=f"/app#permits-review/{permit_id}",
-        request=request,
         conn=conn,
         not_to=(own, *(address for address, _ in initial_reviewer_emails)),
     )
@@ -224,7 +221,6 @@ def send_submission_emails(
             f"[DocketHall] Permit Application Received: {final_num}",
             _receipt_text(final_num, f"{type_name} — {use_name}", property_address, user, result, pay_ctx),
             link_path=f"/app#my-permits/{permit_id}",
-            request=request,
             conn=conn,
         )
 
@@ -340,10 +336,7 @@ def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user:
 
 def apply_for_permit(
     body: PermitCreateIn,
-    user: dict,
-    *,
-    request: Request | None = None,
-) -> dict:
+    user: dict) -> dict:
     """Save a draft or submit an application, within the limits for applicants."""
     # audit-exempt: applicant/staff permit creation logged in permit_activity_log
     if not body.save_as_draft:
@@ -364,7 +357,6 @@ def apply_for_permit(
         )
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         send_submission_emails(
-            request,
             permit_id,
             number,
             checked.ptype["name"],

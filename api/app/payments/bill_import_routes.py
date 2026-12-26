@@ -17,7 +17,7 @@
 
 import io
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
@@ -54,7 +54,6 @@ def download_bills_csv_template(_: dict = Depends(require_billing_staff)):
 
 @router.post("/bills/import-csv", response_model=BillImportOut, response_model_exclude_unset=True)
 async def import_bills_csv(
-    request: Request,
     file: UploadFile = File(...),
     send_emails: bool = Form(False),
     user: dict = Depends(require_billing_staff),
@@ -68,7 +67,7 @@ async def import_bills_csv(
         raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
 
     def _import_and_audit() -> dict:
-        done = bill_imports.import_bills(raw, user, send_emails=send_emails, request=request)
+        done = bill_imports.import_bills(raw, user, send_emails=send_emails)
         counts = ", ".join(f"{key}={done[key]}" for key in ("created", "updated", "skipped", "emailed"))
         record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", counts)
         return done
