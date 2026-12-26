@@ -20,7 +20,7 @@ import logging
 import re
 from dataclasses import dataclass
 
-from ...pdf.separate_process import WORKER, run_job
+from ...separate_process import WORKER, run_job
 from ...rows import Conn
 
 logger = logging.getLogger(__name__)

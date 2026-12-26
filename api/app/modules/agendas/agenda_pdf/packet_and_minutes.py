@@ -21,7 +21,7 @@ from collections.abc import Callable
 
 from ....env import settings as env_settings
 from ....pdf.lists import has_typed_list, typed_html
-from ....pdf.separate_process import page_counts
+from ....separate_process import page_counts
 from ....pdf.ua import blank, divider, qr_img_html
 
 logger = logging.getLogger(__name__)

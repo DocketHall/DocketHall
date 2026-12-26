@@ -44,13 +44,13 @@ def test_a_paper_is_good_through_its_last_day_in_the_city(admin_client, monkeypa
 
 
 def test_a_permit_is_not_issued_to_a_contractor_whose_insurance_ended(admin_client, applicant_client, monkeypatch):
+    set_clock(monkeypatch, "2026-07-10T18:00:00+00:00")  # residents apply while the insurance is current
     contractor = make_contractor(admin_client, insurance_expires_at="2026-07-10")
     permits = [make_permit(admin_client, applicant_client, fee="", contractor_id=contractor["id"]) for _ in range(2)]
 
     def issue(permit, **over):
         return admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "issued", **over})
 
-    set_clock(monkeypatch, "2026-07-10T18:00:00+00:00")
     ok(issue(permits[0]))
     set_clock(monkeypatch, "2026-07-11T18:00:00+00:00")
     res = issue(permits[1])

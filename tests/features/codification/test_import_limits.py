@@ -180,7 +180,7 @@ def test_a_stored_pdf_over_the_limit_is_not_read(admin_client, monkeypatch):
     ("JOB_SECONDS", 0.01, 422, "too complex or damaged"), ("_WAIT_SECONDS", 0, 503, "busy"),
 ])
 def test_a_stored_pdf_that_cannot_be_read_in_time_is_reported(admin_client, monkeypatch, name, value, status, message):
-    from app.pdf import separate_process
+    from app import separate_process
 
     section = make_section(admin_client)
     attach_pdf(section)

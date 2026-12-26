@@ -42,7 +42,7 @@ from ..pdf.access import require_document_staff
 from ..pdf.check_report import format_page_list
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
-from ..pdf.separate_process import PdfJobError, UnreadablePdfError, run_job
+from ..separate_process import PdfJobError, UnreadablePdfError, run_job
 from ..rows import Conn
 from . import stored_files
 from .stored_audit import _audit_report, _check_slot, _load_audit_context, _scan_audit_targets

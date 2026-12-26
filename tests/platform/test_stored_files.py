@@ -20,6 +20,7 @@ import pytest
 from psycopg.errors import RaiseException
 
 from tests.support.agendas import make_agenda
+from tests.support.complaints import picture as picture_of
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.platform import (
     PDF,
@@ -412,4 +413,4 @@ def test_a_file_that_is_not_webp_is_refused_as_one(data):
 
     with pytest.raises(HTTPException):
         validate_document_upload("photo.webp", data)
-    assert validate_document_upload("photo.webp", b"RIFF0000WEBP") == "image/webp"
+    assert validate_document_upload("photo.webp", picture_of("WEBP")) == "image/webp"

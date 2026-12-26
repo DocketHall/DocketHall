@@ -31,6 +31,7 @@ from app.modules.records import documents, models, requests
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
 
 
@@ -495,7 +496,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
                 asyncio.run(
                     document_routes.upload_record_file(
                         doc_id=11,
-                        file=_FakeUpload("doc.pdf", b"%PDF-1.4\n%%EOF"),
+                        file=_FakeUpload("doc.pdf", small_pdf()),
                         title="Doc",
                         user={"username": "admin"},
                     )

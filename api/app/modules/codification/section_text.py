@@ -29,7 +29,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...pdf.separate_process import PdfJobError
+from ...separate_process import PdfJobError
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rate_limit import is_rate_limiting_enabled, rate_limiter

@@ -35,7 +35,7 @@ from ..tenancy import get_current_tenant_schema, tenant_context
 from ..untrusted_text import storable_text
 from .check_report import format_page_list
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
-from .separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
+from ..separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
 from .typesetting import normalize_pdf_text
 
 logger = logging.getLogger(__name__)

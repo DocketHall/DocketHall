@@ -25,9 +25,8 @@ import subprocess
 import tempfile
 from typing import Any
 
-from ..child_process import run_limited
+from ..child_process import minimal_env, run_limited
 from ..env import settings as env_settings
-from .typesetting import minimal_env
 
 logger = logging.getLogger(__name__)
 

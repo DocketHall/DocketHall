@@ -31,6 +31,7 @@ import unicodedata
 
 from fastapi import HTTPException
 
+from ..child_process import minimal_env
 from ..render_limits import RenderFailed
 
 logger = logging.getLogger(__name__)
@@ -77,12 +78,6 @@ def restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
 
 
 restricted_weasyprint_url_fetcher._fail_on_errors = False  # type: ignore[attr-defined]  # a WeasyPrint setting that a function object does not declare
-
-
-def minimal_env(*more: str) -> dict[str, str]:
-    """For a separate process: only what finding Python's packages and the fonts needs, and ``more``. No passwords."""
-    names = ("PATH", "LD_LIBRARY_PATH", "LANG", "HOME", "XDG_CACHE_HOME", *more)
-    return {k: os.environ[k] for k in names if k in os.environ}
 
 
 def _structure_objects(pdf) -> dict[int, dict]:

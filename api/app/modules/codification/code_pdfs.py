@@ -32,7 +32,7 @@ from ...env import settings as env_settings
 from ...mail import get_app_base_url
 from ...pdf import lists, typesetting, ua
 from ...pdf.lists import typed_html
-from ...pdf.separate_process import page_counts
+from ...separate_process import page_counts
 from ...pdf.ua import divider, esc, render_pdf_ua
 from ...registry import is_public_card_enabled
 from ...render_limits import render_gate

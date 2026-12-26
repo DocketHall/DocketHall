@@ -30,7 +30,7 @@ from .auth.roles import has_permission
 from .db import pool
 from .field_errors import error_text
 from .module_parts import PublicSection
-from .pdf.separate_process import WORKER, run_job
+from .separate_process import WORKER, run_job
 from .registry import is_public_card_enabled
 from .rows import Conn, Row
 from .slugs import slugify
