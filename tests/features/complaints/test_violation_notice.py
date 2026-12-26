@@ -216,3 +216,44 @@ def test_an_email_address_or_a_nameless_account_is_no_official(admin_client, cas
 
 def test_someone_else_can_be_named_as_the_official(admin_client, case):
     assert ok(issue(admin_client, case, issuing_official="Sam Ortiz, Inspector"))["nov_issuing_official"] == "Sam Ortiz, Inspector"
+
+
+@pytest.mark.parametrize(("email", "told"), [("robin@example.com", [["robin@example.com"]]), ("", [])])
+def test_the_person_who_complained_is_told_of_a_notice(admin_client, monkeypatch, email, told):
+    case = a_case(admin_client, subject_property_address="12 Elm St", ordinance_section="Sec. 4-2", complainant_email=email)
+    sent = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)))
+    ok(issue(admin_client, case))
+    assert [to for to, _, _ in sent] == told
+    for _, subject, body in sent:
+        assert "Status Updated: notice of violation" in subject and "notice of violation" in body
+
+
+@pytest.mark.parametrize(("change", "told"), [
+    ({"hearing_requested": True}, "hearing requested"), ({"internal_notes": "Called"}, ""),
+])
+def test_the_person_who_complained_is_told_only_of_a_new_status(admin_client, monkeypatch, change, told):
+    case = a_case(admin_client, complainant_email="robin@example.com")
+    sent = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, *_, **__: sent.append(subject))
+    ok(admin_client.patch(case, json=change))
+    assert [subject.split(": ")[-1] for subject in sent] == ([told] if told else [])
+
+
+def test_a_visit_that_closes_the_case_says_why_and_tells_the_person_who_complained(admin_client, monkeypatch):
+    case = a_case(admin_client, complainant_email="robin@example.com")
+    sent = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: sent.append(body))
+    visit = {"outcome": "in_compliance", "resolve_if_compliant": True, "inspect_date": "2026-03-04", "notes": "Gate code 4411"}
+    closed = ok(admin_client.post(f"{case}/reinspections", json=visit), 201)
+    assert closed["final_resolution"] == "Found in compliance at the reinspection on 2026-03-04."
+    assert len(sent) == 1 and closed["final_resolution"] in sent[0] and "4411" not in sent[0]
+    ok(admin_client.post(f"{case}/reinspections", json=visit), 201)
+    assert len(sent) == 1
+
+
+def test_a_visit_keeps_the_resolution_already_written(admin_client):
+    case = a_case(admin_client)
+    ok(admin_client.patch(case, json={"final_resolution": "Owner cleared the lot"}))
+    closed = ok(admin_client.post(f"{case}/reinspections", json={"outcome": "in_compliance", "resolve_if_compliant": True}), 201)
+    assert closed["final_resolution"] == "Owner cleared the lot"

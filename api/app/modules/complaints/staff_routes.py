@@ -57,10 +57,11 @@ def list_reinspection_queue(
 def add_reinspection(
     complaint_id: int,
     body: ReinspectionIn,
+    request: Request,
     user: dict = Depends(require_permission("complaints.manage")),
 ):
     # audit-exempt: add_visit calls record_audit()
-    return reinspections.add_visit(complaint_id, body, user)
+    return reinspections.add_visit(complaint_id, body, user, request)
 
 
 @router.delete("/{complaint_id}/reinspections/{reinsp_id}")

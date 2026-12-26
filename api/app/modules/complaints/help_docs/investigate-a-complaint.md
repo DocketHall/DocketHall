@@ -33,7 +33,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 
 ## What happens next
 
-- If the complaint has an email address, the person is emailed when the status changes, with the final resolution if there is one, and when you send a message that is not internal.
+- If the complaint has an email address, the person is emailed when the status changes (by **Save Case**, a notice of violation or a visit that closes the case), with the final resolution if there is one, and when you send a message that is not internal.
 - Staff are emailed about at most 20 new complaints and 20 new 311 requests an hour, and 5 of each from one internet connection. Every one is saved: look in **Complaint Queue** and [**Work Orders**](/app/complaints-manage/work_orders).
 - The place and camera saved in a photo are removed when it is added. So is the author's name saved in a PDF, .docx or .xlsx file that a resident sends, or that you add as **Evidence / Photo**. Files you add under another category keep theirs.
 - Files added before this was introduced were not changed. Before you make an old PDF, Office file or HEIC photo public, check its properties for a name or place.
