@@ -555,3 +555,11 @@ def test_a_request_is_not_fulfilled_with_nothing_to_open_or_read(admin_client, a
     assert next(r for r in listed if r["id"] == req["id"])["status"] == "open"
     assert admin_client.patch(url, json={"status": "declined"}).status_code == 200
     assert admin_client.patch(url, json={"status": "fulfilled", "resolution_note": "Mailed."}).status_code == 200
+
+
+def test_no_result_is_emailed_before_a_request_is_finished(admin_client, anon_client, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.pdf_accessibility.remediation_requests.send_result", lambda *a: sent.append(a) or True)
+    req = anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_email": "pat@example.com"}).json()
+    res = admin_client.patch(f"/api/pdf/remediation-requests/{req['id']}", json={"status": "in_progress"})
+    assert res.status_code == 200 and res.json()["result_emailed"] is False and sent == []
