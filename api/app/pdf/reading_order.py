@@ -16,19 +16,33 @@
 """The order in which to read words placed on a page."""
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right, insort
+
+# More than a page has lines. Only a file made to keep the server busy has more, and it is then read straight across.
+_MOST_CUTS = 300
+
 
 def _rows_of(words: list[dict]) -> list[list[dict]]:
     """Words side by side, each compared with the one before it, because a scan is seldom quite straight."""
     rows: list[list[dict]] = []
+    reach = max(w["y1"] - w["y0"] for w in words) / 2  # no word joins a line farther away than this
+    ends: list[tuple[float, int]] = []  # the middle of the last word of each line, from the top, and the line's number
     for word in sorted(words, key=lambda w: (w["x0"], w["y0"])):
-        def apart(row: list[dict], word: dict = word) -> float:
-            return abs(word["y0"] + word["y1"] - row[-1]["y0"] - row[-1]["y1"]) / 2
-
-        close = [row for row in rows if apart(row) <= max(word["y1"] - word["y0"], row[-1]["y1"] - row[-1]["y0"]) * 0.5]
+        middle = (word["y0"] + word["y1"]) / 2
+        near = ends[bisect_left(ends, (middle - reach, 0)):bisect_right(ends, (middle + reach, len(rows)))]
+        close = [
+            (abs(middle - end), number) for end, number in near
+            if abs(middle - end) <= max(word["y1"] - word["y0"], rows[number][-1]["y1"] - rows[number][-1]["y0"]) * 0.5
+        ]
         if close:
-            min(close, key=apart).append(word)
+            _, number = min(close)
+            last = rows[number][-1]
+            ends.remove(((last["y0"] + last["y1"]) / 2, number))
+            rows[number].append(word)
         else:
+            number = len(rows)
             rows.append([word])
+        insort(ends, (middle, number))
     return sorted(rows, key=lambda row: sum(w["y0"] + w["y1"] for w in row) / len(row))
 
 
@@ -69,10 +83,12 @@ def layout_order(words: list[dict]) -> list[list[dict]]:
     """
     lines: list[list[dict]] = []
     waiting = [words] if words else []  # the next region to read is last
+    cuts = 0
     while waiting:
         region = waiting.pop()
-        if parts := _parts(region):
+        if cuts < _MOST_CUTS and (parts := _parts(region)):
             waiting += reversed(parts)
+            cuts += 1
         else:
             lines += _rows_of(region)
     return lines
