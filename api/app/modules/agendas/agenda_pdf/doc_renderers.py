@@ -292,8 +292,8 @@ def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> s
     return "\n".join(p for p in parts if p)
 
 
-# A title that says nothing without the meeting it belongs to: one word, or "Exhibit A"
-_SAYS_LITTLE = re.compile(r"\S+|(exhibit|attachment|appendix|schedule|figure|document|file|map|page|part)\s+\S+", re.IGNORECASE)
+# One or two words, such as "Exhibit A" or "Staff report", say nothing without the matter they belong to
+_SAYS_LITTLE = re.compile(r"\S+(\s+\S+)?")
 
 
 def _file_title(item: dict, doc: dict) -> str:
