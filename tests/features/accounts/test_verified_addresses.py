@@ -172,9 +172,14 @@ def test_proof_can_be_shown_at_city_hall(resident, clerk):
     assert standing(resident, home)["is_resident"]
 
 
-@pytest.mark.parametrize("file", [("bill.exe", b"MZ", "application/pdf"), ("bill.pdf", b"not a pdf", "application/pdf")])
-def test_only_a_document_or_a_photo_is_taken(resident, file):
-    assert blamed(send(resident, add(resident), file=file)) == ["file"]
+@pytest.mark.parametrize(("file", "says"), [
+    (("bill.exe", b"MZ", "application/pdf"), "Send a PDF or a photo"),
+    (("bill.pdf", b"not a pdf", "application/pdf"), "not a valid PDF"),
+    (("bill.pdf", b"%PDF-1.4\n%%EOF", "application/pdf"), "PDF is damaged"),
+])
+def test_only_a_document_or_a_photo_is_taken(resident, file, says):
+    res = send(resident, add(resident), file=file)
+    assert blamed(res) == ["file"] and says in res.json()["detail"][0]["msg"]
 
 
 def test_a_file_that_is_too_large_is_refused(resident):
