@@ -427,6 +427,16 @@ class TenancyTests(unittest.TestCase):
         ):
             self.assertEqual(mail.email_base_url(), "https://oakridge.example.com")
 
+    def test_only_the_default_city_falls_back_to_the_platforms_address(self) -> None:
+        for slug, address in (("oakridge", ""), ("default", "https://platform.example.com"), (None, "https://platform.example.com")):
+            with (
+                self.subTest(slug=slug),
+                patch.dict(os.environ, {"MULTI_TENANT": "true", "APP_BASE_URL": "https://platform.example.com"}, clear=False),
+                patch("app.tenancy.resolve_tenant_base_url", return_value=""),
+                patch("app.tenancy.get_current_tenant_slug", return_value=slug),
+            ):
+                self.assertEqual(mail.email_base_url(), address)
+
     def test_a_made_up_host_gives_no_address(self):
         from app.mail import get_app_base_url
 
