@@ -31,6 +31,9 @@ import { receiptNote } from '../../../core/receiptNote.js';
 function takenText(name: string, day: string, slots: BookedSlot[], mode: string, hasHourly: boolean) {
   const whole = slots.some((b) => (b.rental_mode || 'full_day') === 'full_day' || !b.start_time || !b.end_time);
   const date = formatDateOnly(day);
+  if (whole && slots.every((b) => b.pending)) {
+    return `${name} is held on ${date} for a request that staff have not answered yet. Please choose another date.`;
+  }
   if (whole) return `${name} is taken all day on ${date}. Please choose another date.`;
   const hours = slots.map((b) => `${formatTime12h(b.start_time)}–${formatTime12h(b.end_time)}`).join(', ');
   if (mode === 'hourly') return `${name} is taken ${hours} on ${date}. Choose other hours or another date.`;

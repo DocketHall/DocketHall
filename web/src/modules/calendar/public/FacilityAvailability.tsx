@@ -24,14 +24,16 @@ import type { BookedSlot, Facility } from '../types.js';
 /** What is already taken on one day: '' when it is open, or the words to show and read out. */
 function takenText(slots: BookedSlot[], hourly: boolean) {
   if (!slots.length) return '';
-  if (!hourly || slots.some((b) => (b.rental_mode || 'full_day') === 'full_day' || !b.start_time || !b.end_time)) return 'Booked';
-  return `Taken ${slots.map((b) => `${formatTime12h(b.start_time)}–${formatTime12h(b.end_time)}`).join(', ')}`;
+  if (!hourly || slots.some((b) => (b.rental_mode || 'full_day') === 'full_day' || !b.start_time || !b.end_time)) {
+    return slots.every((b) => b.pending) ? 'Pending' : 'Booked';
+  }
+  return `Taken ${slots.map((b) => `${formatTime12h(b.start_time)}–${formatTime12h(b.end_time)}${b.pending ? ' (pending)' : ''}`).join(', ')}`;
 }
 
 function Day({ iso, dayNum, taken, past, selected, onPick }: {
   iso: string; dayNum: number; taken: string; past: boolean; selected: boolean; onPick: (iso: string) => void;
 }) {
-  const full = taken === 'Booked';
+  const full = taken === 'Booked' || taken === 'Pending';
   const state = past ? 'Past' : taken || 'Open';
   const className = `day${full || past ? ' closed' : taken ? ' part' : ''}`;
   if (full || past) {
@@ -66,7 +68,7 @@ export default function FacilityAvailability({ calendar, facility }: { calendar:
       </div>
       <div role="region" aria-label={`Open and booked days, ${monthLabel}`} tabIndex={0} className="scroll-x">
         <table>
-          <caption>Choose an open day. Requests that staff have not approved yet are not shown.</caption>
+          <caption>Choose an open day. A pending day is held for a request that staff have not answered yet.</caption>
           <thead>
             <tr>{WEEKDAYS.map((d) => <th key={d} scope="col"><span aria-hidden="true">{d.slice(0, 3)}</span><span className="sr-only">{d}</span></th>)}</tr>
           </thead>

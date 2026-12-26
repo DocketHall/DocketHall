@@ -39,6 +39,8 @@ export interface BookedSlot {
   rental_mode: 'full_day' | 'hourly';
   start_time: string;
   end_time: string;
+  /** Held by a request that staff have not answered yet. */
+  pending?: boolean;
 }
 
 /** A meeting, event or reservation on the public calendar. */

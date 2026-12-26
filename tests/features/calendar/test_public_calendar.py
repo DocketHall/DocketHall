@@ -74,7 +74,7 @@ def test_the_month_lists_everything_in_order_of_time(admin_client, anon_client):
         "start_time": "10:00", "end_time": "12:00", "location": "Hall", "category": "Facility Reserved", "description": ""}
     assert data["booked_slots"] == [{
         "facility_id": hall, "facility_name": "Hall", "event_date": "2030-01-15", "rental_mode": "hourly",
-        "start_time": "10:00", "end_time": "12:00"}]
+        "start_time": "10:00", "end_time": "12:00", "pending": False}]
     assert [f["name"] for f in data["facilities"]] == ["Hall"]
 
 
@@ -87,6 +87,15 @@ def test_the_month_leaves_out_what_is_not_public(admin_client, anon_client):
     sql("UPDATE reservable_facilities SET is_active = FALSE")
     data = month(anon_client)
     assert (data["items"], data["booked_slots"], data["facilities"]) == ([], [], [])
+
+
+def test_a_request_from_someone_we_know_shows_as_pending_and_not_as_an_event(anon_client):
+    hall, _ = book(status="pending", contact_verified=True)
+    data = month(anon_client)
+    assert data["items"] == []
+    assert data["booked_slots"] == [{
+        "facility_id": hall, "facility_name": "Hall", "event_date": "2030-01-15", "rental_mode": "full_day",
+        "start_time": "", "end_time": "", "pending": True}]
 
 
 def test_a_whole_day_booking_and_the_end_of_the_year(anon_client):

@@ -76,11 +76,11 @@ def has_paid_reservation(conn: Conn, facility_id: int) -> bool:
 # ------------------------------------------------------------------ reading reservations
 
 
-def approved_reservations(conn: Conn, start: date, end: date | None = None) -> list[Row]:
-    """From ``start`` until the day before ``end``, or with no end."""
+def holding_reservations(conn: Conn, start: date, end: date | None = None) -> list[Row]:
+    """What holds a place from ``start`` until the day before ``end``, or with no end: the same ones as `reservations_on`."""
     return conn.execute(
-        "SELECT id, facility_id, facility_name, event_date, rental_mode, start_time, end_time FROM facility_reservations "
-        "WHERE status = 'approved' AND event_date >= %s AND (%s::date IS NULL OR event_date < %s) "
+        "SELECT id, facility_id, facility_name, event_date, rental_mode, start_time, end_time, status FROM facility_reservations "
+        "WHERE (status = 'approved' OR (status = 'pending' AND contact_verified)) AND event_date >= %s AND (%s::date IS NULL OR event_date < %s) "
         "ORDER BY event_date ASC, start_time ASC, id ASC",
         (start, end, end),
     ).fetchall()

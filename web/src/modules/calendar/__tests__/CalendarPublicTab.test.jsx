@@ -131,6 +131,29 @@ describe('reservations and programs', () => {
     }
   });
 
+  it('does not offer a day held by a request that staff have not answered', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2030, 4, 10, 12) });
+    try {
+      const slot = (event_date, over = {}) => ({ facility_id: 1, event_date, rental_mode: 'full_day', start_time: '', end_time: '', pending: true, ...over });
+      const hours = { rental_mode: 'hourly', start_time: '09:00', end_time: '11:00' };
+      routes['/api/calendar/facilities/public'] = reply({
+        facilities: [{ ...facility, hourly_fee: '$10.00' }],
+        booked_slots: [slot('2030-05-20'), slot('2030-05-22', hours), slot('2030-05-23', hours), slot('2030-05-23', { pending: false })],
+      });
+      render(<CalendarPublicTab mode="facility" facilityId={1} />);
+      expect((await screen.findByText('Pending')).parentElement).toHaveTextContent('20Pending');
+      expect(screen.queryByRole('button', { name: /^20/ })).toBeNull();
+      expect(screen.getByRole('button', { name: /^22\s*Taken 9:00.*\(pending\)$/ })).toBeInTheDocument();
+      expect(screen.getByText('Booked').parentElement).toHaveTextContent('23Booked');
+      fireEvent.change(screen.getByLabelText(/^Event Date/), { target: { value: '2030-05-20' } });
+      expect(screen.getByRole('alert')).toHaveTextContent(/held on .* for a request that staff have not answered yet/);
+      fireEvent.change(screen.getByLabelText(/^Event Date/), { target: { value: '2030-05-23' } });
+      expect(screen.getByRole('alert')).toHaveTextContent('is taken all day');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says when the calendar cannot be loaded', async () => {
     const working = routes['/api/calendar/public'];
     routes['/api/calendar/public'] = reply({ detail: 'Busy' }, 503);

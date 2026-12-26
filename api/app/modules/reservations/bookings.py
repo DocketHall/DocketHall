@@ -29,12 +29,14 @@ from .facilities import facility_dict
 
 
 def _slot(r: Row) -> dict:
+    """The hours taken. ``pending`` while staff have not decided. Never who asked, or what for."""
     return {
         "facility_id": r["facility_id"],
         "event_date": r["event_date"].isoformat(),
         "rental_mode": r["rental_mode"] or "full_day",
         "start_time": r["start_time"] or "",
         "end_time": r["end_time"] or "",
+        "pending": r["status"] == "pending",
     }
 
 
@@ -74,7 +76,7 @@ def public_bookings(conn: Conn, start: date, end: date) -> Bookings:
     """The facilities, and what is booked from ``start`` until the day before ``end``. Empty while reservations are off."""
     if not is_feature_enabled("reservations", "reservations"):
         return Bookings()
-    booked = queries.approved_reservations(conn, start, end)
+    booked = queries.holding_reservations(conn, start, end)
     facilities = queries.active_facilities(conn)
     names = {f["id"]: f["name"] for f in facilities}
     taken = city_slots(conn, facilities, start, end - timedelta(days=1))
@@ -84,7 +86,7 @@ def public_bookings(conn: Conn, start: date, end: date) -> Bookings:
             *({**_slot(r), "facility_name": r["facility_name"]} for r in booked),
             *({**slot, "facility_name": names[slot["facility_id"]]} for slot in taken),
         ],
-        items=[_calendar_item(r) for r in booked],
+        items=[_calendar_item(r) for r in booked if r["status"] == "approved"],
         held=[_held_item(slot, names[slot["facility_id"]]) for slot in taken],
     )
 
@@ -94,7 +96,7 @@ def upcoming_bookings() -> dict:
     with pool.connection() as conn:
         facilities = queries.active_facilities(conn)
         today = city_today(conn)
-        booked = queries.approved_reservations(conn, today)
+        booked = queries.holding_reservations(conn, today)
         taken = city_slots(conn, facilities, today)
     return {"facilities": [facility_dict(r) for r in facilities], "booked_slots": [*(_slot(r) for r in booked), *taken]}
 
