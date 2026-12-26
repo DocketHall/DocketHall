@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { shownFee } from '../../../core/money.js';
 import type { Ref } from 'react';
 import type { PublicRegistration } from '../types.js';
 
@@ -61,7 +62,7 @@ export default function RegistrationMessage({ msgRef, regMsg, lastReg, showPay, 
           aria-disabled={paying || undefined}
           onClick={() => { if (!paying) startPayment(lastReg!); }}
         >
-          {paying ? 'Redirecting…' : `Pay Registration Fee (${lastReg!.fee_amount})`}
+          {paying ? 'Redirecting…' : `Pay Registration Fee (${shownFee(lastReg!.fee_amount)})`}
         </button>
       )}
     </div>

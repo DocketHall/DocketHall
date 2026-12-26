@@ -9,6 +9,7 @@ import CalendarPublicTab from '../calendar/CalendarPublicTab.jsx';
 import ProgramsPublicSection from '../calendar/ProgramsPublicSection.jsx';
 import { facilityPrice } from './reservePrices.js';
 import LoadFailed from './LoadFailed.jsx';
+import { shownFee } from '../../core/money.js';
 import type { ReactNode } from 'react';
 import type { LoadedRentalSource, Offered, RentalCard, RentedFacility, RentedProgram, Visitor } from './types.js';
 
@@ -69,7 +70,7 @@ export default function ReserveItem({
         <CalendarPublicTab key={slug} me={me} features={features} mode="facility" facilityId={facility?.id ?? null} />
       )}
 
-      {program && <ItemHeader name={program.title} description={program.description} price={program.fee_amount} />}
+      {program && <ItemHeader name={program.title} description={program.description} price={shownFee(program.fee_amount)} />}
       {kind === 'program' && source.on && (program || missing) && (
         <ProgramsPublicSection key={id} me={me} stripeEnabled={paymentsEnabled} programId={id} />
       )}

@@ -155,3 +155,14 @@ def test_program_registrations_get_a_number_nobody_can_guess(admin_client):
         numbers.append(res.json()["registration_number"])
     assert all(re.fullmatch(r"REG-\d{4}-\d{4,}-[0-9A-F]{8}", n) for n in numbers)
     assert numbers[0][-8:] != numbers[1][-8:]
+
+
+def test_fees_typed_without_a_dollar_sign_are_told_as_amounts(pavilion):
+    sql("UPDATE reservable_facilities SET daily_fee = '80', hourly_fee = '20', deposit_amount = '50' WHERE id = %s", pavilion)
+    [facility] = done("list_facilities")["facilities"]
+    assert [facility[fee] for fee in ("daily_fee", "hourly_fee", "deposit_amount")] == ["$80.00", "$20.00", "$50.00"]
+    query, params = book(pavilion)
+    sql(query, *params)
+    sql("UPDATE facility_reservations SET fee_amount = '80 + 50 deposit'")
+    [booked] = done("list_facility_reservations")["reservations"]
+    assert booked["fee_amount"] == "$80.00 + $50.00 deposit"

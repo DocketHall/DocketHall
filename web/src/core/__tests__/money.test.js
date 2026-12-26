@@ -17,11 +17,24 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../../tests/fixtures/fee_texts.json';
 import amounts from '../../../../tests/fixtures/amount_texts.json';
-import { dayPrice, feeCents, feeWithTotal, isOneAmount, moneyText } from '../money.js';
+import shownFees from '../../../../tests/fixtures/shown_fees.json';
+import { dayPrice, feeCents, feeWithTotal, isOneAmount, moneyText, shownFee } from '../money.js';
 
 describe('feeCents', () => {
   it.each(cases)('reads "$text" as the server does', ({ text, cents }) => {
     expect(feeCents(text)).toBe(cents);
+  });
+});
+
+describe('shownFee', () => {
+  it.each(shownFees)('shows "$text" as the server does', ({ text, shown }) => {
+    expect(shownFee(text)).toBe(shown);
+  });
+
+  it('is used in totals and daily prices', () => {
+    expect(feeWithTotal('100 + 50 deposit')).toBe('$100.00 + $50.00 deposit, $150.00 in all');
+    expect(feeWithTotal('100')).toBe('$100.00');
+    expect(dayPrice('75', '/day')).toBe('$75.00/day');
   });
 });
 

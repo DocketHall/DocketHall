@@ -144,6 +144,12 @@ describe('events and lists', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'pending' });
   });
 
+  it('shows a fee typed without a dollar sign as an amount', async () => {
+    reservations = [reservation(7, { fee_amount: '75 + 100 deposit' })];
+    show('reservations');
+    expect(await screen.findByText('$75.00 + $100.00 deposit')).toBeInTheDocument();
+  });
+
   it('gives no number of programs until they have loaded', async () => {
     show('events');
     await screen.findByRole('tab', { name: 'City Events & Closures (1)' });

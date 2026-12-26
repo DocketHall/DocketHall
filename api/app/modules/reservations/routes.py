@@ -28,6 +28,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...confirm_pages import email_link_page
+from ...money import shown_fee
 from ...paging import cut_page
 from ...registry import require_public_card_enabled
 from . import bookings, facilities, program_routes, reservation_requests, reservations
@@ -76,7 +77,7 @@ def confirm_reservation_page(token: str = Query(..., min_length=8, max_length=12
         return _confirm_link_invalid()
     return email_link_page(
         "Confirm Reservation Request",
-        f"Send your request to reserve {res['facility_name']} on {reservation_when(res)} (Fee: {res['fee_amount']}) to city staff?",
+        f"Send your request to reserve {res['facility_name']} on {reservation_when(res)} (Fee: {shown_fee(res['fee_amount'])}) to city staff?",
         action=reservation_requests.confirm_link(token.strip()),
         button="Confirm Request",
     )

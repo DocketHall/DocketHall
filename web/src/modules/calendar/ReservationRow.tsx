@@ -26,6 +26,7 @@ import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
 import type { Reservation } from './types.js';
 import { mailIsSetUp } from '../../core/mailStatus.js';
+import { shownFee } from '../../core/money.js';
 
 const CONSEQUENCE: Record<string, string> = {
   cancelled: 'The date opens to others at once.',
@@ -101,7 +102,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         )}
       </td>
       <td>
-        <div>{r.fee_amount}</div>
+        <div>{shownFee(r.fee_amount)}</div>
         <select
           aria-label={`Payment status for ${r.reservation_number}`}
           title="Saves when changed"

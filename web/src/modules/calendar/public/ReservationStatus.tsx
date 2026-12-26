@@ -20,7 +20,7 @@ import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
-import { feeWithTotal, hasPayableFee } from '../../../core/money.js';
+import { feeWithTotal, hasPayableFee, shownFee } from '../../../core/money.js';
 import LiveStatus from '../../../core/LiveStatus.jsx';
 import type { useReservationLookup } from './useReservationLookup.js';
 
@@ -53,7 +53,7 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
           <StatusBadge status={resLookupRes.status} />{' '}
           <span className="badge">
             {resLookupRes.payment_status === 'waived' && !hasPayableFee(resLookupRes.fee_amount)
-              ? 'No fee' : `${resLookupRes.payment_status} (${resLookupRes.fee_amount || '$0'})`}
+              ? 'No fee' : `${resLookupRes.payment_status} (${shownFee(resLookupRes.fee_amount) || '$0.00'})`}
           </span>
           {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
             && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (

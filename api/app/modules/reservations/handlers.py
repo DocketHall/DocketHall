@@ -26,7 +26,7 @@ from ...dates import long_date
 from ...email_addresses import validate_optional_email
 from ...civic_time import city_today
 from ...db import pool
-from ...money import require_fee, require_plain_amount
+from ...money import require_fee, require_plain_amount, shown_fee
 from ...rows import Conn, Row
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import (
@@ -86,7 +86,7 @@ def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
                     "requester_name": wrap_untrusted(r["requester_name"]),
                     "status": r["status"],
                     "payment_status": r["payment_status"],
-                    "fee_amount": r["fee_amount"],
+                    "fee_amount": shown_fee(r["fee_amount"]),
                 }
                 for r in rows
             ],
@@ -105,10 +105,10 @@ def list_facilities_tool(call: ToolCall) -> ToolResult:
                     "id": r["id"],
                     "name": r["name"],
                     "description": (r["description"] or "")[:200],
-                    "daily_fee": r["daily_fee"],
-                    "hourly_fee": r["hourly_fee"],
+                    "daily_fee": shown_fee(r["daily_fee"]),
+                    "hourly_fee": shown_fee(r["hourly_fee"]),
                     # Paid on top of the fee, and returned as the rules say.
-                    "deposit_amount": r["deposit_amount"],
+                    "deposit_amount": shown_fee(r["deposit_amount"]),
                     "rules": (r["rules"] or "")[:500],
                     "capacity": r["capacity"],
                 }

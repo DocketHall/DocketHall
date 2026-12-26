@@ -18,7 +18,7 @@
 from ...civic_time import city_today
 from ...dates import in_words
 from ...module_parts import AccountItem, AccountPage
-from ...money import parse_fee_cents
+from ...money import parse_fee_cents, shown_fee
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn
@@ -127,7 +127,7 @@ def account_registrations(page: AccountPage) -> list[AccountItem]:
         status = "cancelled" if cancelled else r["status"]
         detail = f"{r['participant_name']}. Registration {r['registration_number']}."
         if status == "confirmed" and r["payment_status"] == "unpaid" and parse_fee_cents(r["fee_amount"]) > 0:
-            detail += f" Fee {r['fee_amount']} not paid."
+            detail += f" Fee {shown_fee(r['fee_amount'])} not paid."
         href = program_path(r["program_id"], r["title"]) if r["is_public"] and not cancelled else ""
         items.append(AccountItem(r["title"], detail, status, href))
     return items
