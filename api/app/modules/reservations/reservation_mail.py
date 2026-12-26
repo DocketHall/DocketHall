@@ -21,8 +21,13 @@ from __future__ import annotations
 
 from fastapi import Request
 
+from ... import stripe_api
 from ...mail import send_direct_email, send_notification_email
+from ...money import format_cents, parse_fee_cents
+from ...payment_links import build_external_payment_url
+from ...registry import is_public_card_enabled
 from ...rows import Conn
+from ...site_settings.queries import load_site_settings
 from .links import facility_path
 from ...civic_time import clock_in_words
 from ...dates import in_words
@@ -77,6 +82,34 @@ def say_received(res: dict, request: Request, *, conn: Conn) -> None:
     )
 
 
+def _pay_online_line(conn: Conn, number: str, owed: str) -> str:
+    """How to pay online, or "" where the city offers no way that this email can point to."""
+    stripe = stripe_api.load_stripe_row(conn)
+    if stripe["enabled"] and stripe["has_secret_key"] and not stripe_api.key_rejected(conn):
+        if not is_public_card_enabled("reservations"):
+            return ""
+        return (
+            f"- Online: open the page linked below. Under 'Check Existing Reservation Status', enter {number}, "
+            "select Check Status, then select Pay Rental Fee Online.\n"
+        )
+    page = build_external_payment_url(stripe["external_payment_url"], {"permit_number": number, "fee_amount": owed})
+    return f"- Online: open {page} and check that the amount is {owed} and the reference number is {number}.\n" if page else ""
+
+
+def _how_to_pay(conn: Conn, res: dict) -> str:
+    """For an approved reservation with a fee still to pay."""
+    cents = parse_fee_cents(res["fee_amount"])
+    if res["status"] != "approved" or res["payment_status"] != "unpaid" or not cents:
+        return ""
+    number, owed = res["reservation_number"], format_cents(cents)
+    settings = load_site_settings(conn)
+    where = ", ".join(" ".join(str(v).split()) for v in (settings.get("office_address"), settings.get("office_phone")) if v)
+    return (
+        f"\n\nHow to pay {owed}:\n{_pay_online_line(conn, number, owed)}"
+        f"- In person or by mail: contact City Hall{f' ({where})' if where else ''} and give reservation number {number}."
+    )
+
+
 def tell_new_status(res: dict, request: Request | None, *, conn: Conn) -> None:
     send_direct_email(
         [res["requester_email"]],
@@ -90,12 +123,7 @@ def tell_new_status(res: dict, request: Request | None, *, conn: Conn) -> None:
             if res["status"] in ("cancelled", "declined") and res["payment_status"] == "paid"
             else ""
         )
-        + (
-            "\n\nTo see whether you can pay online, enter your reservation number under "
-            "'Check Existing Reservation Status' on the page linked below."
-            if res["status"] == "approved" and res["payment_status"] == "unpaid"
-            else ""
-        ),
+        + _how_to_pay(conn, res),
         link_path=facility_path(res["facility_id"], res["facility_name"]),
         request=request,
         conn=conn,
