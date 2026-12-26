@@ -66,3 +66,34 @@ def test_the_organization_of_a_speaker_the_clerk_adds_is_public(admin_client, an
 
 def test_a_name_on_two_lines_is_put_on_one(anon_client, agenda):
     assert ok(_sign_up(anon_client, agenda, "Pat\r\n Doe"), 201)["speaker_name"] == "Pat Doe"
+
+
+def test_the_place_a_speaker_is_told_is_the_one_in_the_list(admin_client, anon_client, agenda):
+    public, staff = f"/api/agendas/public/{agenda}/speakers", f"/api/agendas/{agenda}/speakers"
+
+    def places(client=anon_client, url=public):
+        return [(s["speaker_name"], s["queue_place"]) for s in ok(client.get(url))]
+
+    def set_status(speaker, status):
+        return ok(admin_client.patch(f"{staff}/{speaker['id']}", json={"status": status}))
+
+    ada, bea, cal = (ok(_sign_up(anon_client, agenda, name), 201) for name in ("Ada Poe", "Bea Poe", "Cal Poe"))
+    assert [s["queue_place"] for s in (ada, bea, cal)] == [1, 2, 3]
+    assert places() == [("Ada Poe", 1), ("Bea Poe", 2), ("Cal Poe", 3)]
+
+    ok(anon_client.post("/api/agendas/public/speaker-signups/cancel", params={"token": ada["cancel_token"]}))
+    assert ok(_sign_up(anon_client, agenda, "Dov Poe"), 201)["queue_place"] == 3
+    assert places() == [("Bea Poe", 1), ("Cal Poe", 2), ("Dov Poe", 3)]
+
+    assert set_status(cal, "speaking")["queue_place"] == 1  # called out of turn
+    assert places() == [("Cal Poe", 1), ("Bea Poe", 2), ("Dov Poe", 3)]
+    assert set_status(cal, "completed")["queue_place"] is None
+    assert ok(admin_client.post(staff, json={"speaker_name": "Eve Poe"}), 201)["queue_place"] == 3
+    assert places() == [("Bea Poe", 1), ("Dov Poe", 2), ("Eve Poe", 3), ("Cal Poe", None)]
+    assert places(admin_client, staff)[:3] == places()[:3]
+
+
+def test_a_place_counts_only_this_meeting(admin_client, anon_client, agenda):
+    other = finalize(admin_client, make_agenda(admin_client, "Roads", meeting_date=COMING)["id"])["id"]
+    ok(_sign_up(anon_client, other), 201)
+    assert ok(_sign_up(anon_client, agenda), 201)["queue_place"] == 1

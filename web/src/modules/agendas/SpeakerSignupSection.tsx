@@ -59,10 +59,10 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   const [err, setErr] = useState<string | Error>('');
   const [loadErr, setLoadErr] = useState(false);
 
-  const loadSpeakers = useCallback(async () => {
+  const loadSpeakers = useCallback(async (fresh = false) => {
     if (!agendaId) return;
     try {
-      const r = await publicRequest(`/api/agendas/public/${agendaId}/speakers`);
+      const r = await publicRequest(`/api/agendas/public/${agendaId}/speakers`, fresh ? { cache: 'reload' } : {});
       if (!r.ok) throw new Error('Speaker list unavailable');
       const d = await r.json();
       setSpeakers(Array.isArray(d) ? d : []);
@@ -115,9 +115,9 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       if (!r.ok) throw new ApiError(formatApiError(d, 'Could not submit speaker sign-up'), r.status, d?.detail);
       saveKnownContact({ name: speakerName, email, phone, organization });
       setCancelToken(d.cancel_token || '');
-      setMsg(`Signed up! You are #${d.queue_order} in the speaker queue. ${receiptNote(d.receipt_held_back, email)}`.trim());
+      setMsg(`Signed up! You are #${d.queue_place} in the speaker queue. ${receiptNote(d.receipt_held_back, email)}`.trim());
       setTopicNote('');
-      await loadSpeakers();
+      await loadSpeakers(true); // the browser may have kept the list from before the change
     } catch (ex) {
       // What a failed request or upload throws is an Error.
       setErr((ex as Error).message ? ex as Error : 'Sign-up failed');
@@ -133,7 +133,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       if (!r.ok) throw new Error('Your sign-up could not be cancelled. Contact the clerk.');
       setCancelToken('');
       setMsg('Your sign-up is cancelled.');
-      await loadSpeakers();
+      await loadSpeakers(true); // the browser may have kept the list from before the change
     } catch (ex) {
       setErr(ex as Error);
     }
@@ -145,7 +145,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       {loadErr && (
         <p role="alert" className="text-error small-text flush-top gap-below-sm">
           The speaker list could not be loaded.{' '}
-          <button type="button" className="btn sm" onClick={loadSpeakers}>Try Again</button>
+          <button type="button" className="btn sm" onClick={() => loadSpeakers()}>Try Again</button>
         </p>
       )}
       {speakers.length > 0 && (
@@ -166,7 +166,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
               }}
             >
               <span>
-                <strong>#{s.queue_order} {s.speaker_name}</strong>
+                <strong>{s.queue_place ? `#${s.queue_place} ` : ''}{s.speaker_name}</strong>
                 {s.organization ? ` (${s.organization})` : ''}
                 {s.item_title ? ` · ${s.item_title}` : ' · General Public Comment'}
               </span>

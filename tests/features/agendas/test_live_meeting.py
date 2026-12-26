@@ -208,7 +208,7 @@ class LiveMeetingTests(unittest.TestCase):
                 elif "INSERT INTO agenda_speakers" in s:
                     res.fetchone.return_value = row(id=55)
                 else:
-                    res.fetchone.return_value = row(id=55, agenda_id=1, agenda_item_id=10, speaker_name="Jordan Lee", organization="", email="", phone="", stance="neutral", topic_note="", queue_order=1, status="waiting", speaking_seconds=180, created_at=None, item_title="Budget", item_position=2)
+                    res.fetchone.return_value = row(id=55, agenda_id=1, agenda_item_id=10, speaker_name="Jordan Lee", organization="", email="", phone="", stance="neutral", topic_note="", queue_order=1, status="waiting", speaking_seconds=180, created_at=None, item_title="Budget", item_position=2, queue_place=1)
                 return res
 
         fake_pool.connection.return_value = _OwnedItemConn()

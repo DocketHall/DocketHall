@@ -37,9 +37,12 @@ describe('SpeakerQueuePanel', () => {
 
   it('shows staff what the speaker wrote', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse([
-      { id: 5, queue_order: 1, speaker_name: 'Ann Lee', status: 'waiting', organization: 'Elm Street', topic_note: 'Parking' },
+      { id: 5, queue_order: 4, queue_place: 1, speaker_name: 'Ann Lee', status: 'waiting', organization: 'Elm Street', topic_note: 'Parking' },
+      { id: 6, queue_order: 2, queue_place: null, speaker_name: 'Bo Diaz', status: 'completed' },
     ]));
     render(<SpeakerQueuePanel agendaId={1} />);
     expect(await screen.findByText('Elm Street · Parking')).toBeInTheDocument();
+    expect(screen.getByText('#1 Ann Lee')).toBeInTheDocument();
+    expect(screen.getByText('Bo Diaz')).toBeInTheDocument();
   });
 });

@@ -124,7 +124,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
               }}
             >
               <div>
-                <strong>#{s.queue_order} {s.speaker_name}</strong>
+                <strong>{s.queue_place ? `#${s.queue_place} ` : ''}{s.speaker_name}</strong>
                 {s.item_title ? <span className="muted"> · {s.item_title}</span> : null}
                 <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} gap-left`}>
                   {s.status}
