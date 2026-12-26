@@ -224,7 +224,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
         <input id={`tpl-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="field gap-below">
-        <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}) (required)</label>
+        <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}, {'{{passed_date}}'}, {'{{effective_clause}}'}, {'{{city_name_caps}}'}) (required)</label>
         <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
       <div className="actions wraps">

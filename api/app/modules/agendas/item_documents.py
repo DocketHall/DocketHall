@@ -45,6 +45,7 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from ...rows import returned_row
 from .agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
+from .agenda_pdf.legislative import passed_date
 from .helpers import (
     load_agenda,
     load_preferences,
@@ -258,6 +259,9 @@ def generate_document_from_template(
         .replace("{{title}}", doc_title)
         .replace("{{meeting_date}}", in_words(meeting_date_str) or "TBD")
         .replace("{{effective_date}}", in_words(eff_date or meeting_date_str) or "upon adoption")
+        .replace("{{effective_clause}}", f"on {in_words(eff_date)}" if eff_date else "from and after its passage and publication")
+        .replace("{{passed_date}}", passed_date(meeting_date_str))
+        .replace("{{city_name_caps}}", city_name.upper())
     )
 
     pdf_bytes = render_legislative_document_pdf(
