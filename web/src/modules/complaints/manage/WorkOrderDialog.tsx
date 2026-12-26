@@ -20,6 +20,8 @@ import FormError from '../../../core/FormError.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../core/ModalHeader.jsx';
 import { api } from '../../../core/api.js';
+import { validationError } from '../../../core/http.js';
+import { ONE_AMOUNT_MESSAGE, isOneAmount } from '../../../core/money.js';
 import { editedFields } from '../../../core/recordForm.js';
 import { workOrderToForm } from './caseForms.js';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
@@ -48,6 +50,10 @@ export default function WorkOrderDialog({
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!isOneAmount(editingWo.estimated_cost)) {
+      setError('wo', validationError([{ loc: ['body', 'estimated_cost'], msg: ONE_AMOUNT_MESSAGE }]));
+      return;
+    }
     setSavingWo(true);
     setError('wo', null);
     try {
@@ -100,7 +106,7 @@ export default function WorkOrderDialog({
             </div>
             <div className="field field-sm">
               <label htmlFor="wo-edit-cost">Estimated Cost (optional)</label>
-              <input id="wo-edit-cost" value={editingWo.estimated_cost} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f!, estimated_cost: value })); }} />
+              <input id="wo-edit-cost" inputMode="decimal" placeholder="e.g. $1,500" value={editingWo.estimated_cost} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f!, estimated_cost: value })); }} />
             </div>
           </div>
           <div className="field">

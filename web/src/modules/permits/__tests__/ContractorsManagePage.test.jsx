@@ -257,6 +257,17 @@ describe('registering a contractor', () => {
     fireEvent.click(screen.getByRole('tab', { name: '+ Register Contractor' }));
   };
 
+  it('does not send a bond that is not an amount', async () => {
+    serve({ [LIST]: () => [oakridge, sams] });
+    await openForm();
+    type('License Number (required)', 'PL-300');
+    type('Business / Contractor Name (required)', 'Elm Plumbing');
+    type('Bond Amount', 'abc');
+    click('Add Contractor License');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
+    expect(sentBodies(mockApi, 'POST', LIST)).toEqual([]);
+  });
+
   it('sends every field, without stray spaces, and returns to the directory', async () => {
     let rows = [oakridge, sams];
     serve({ [LIST]: () => rows, [`POST ${LIST}`]: () => { rows = [...rows, { ...oakridge, id: 3, business_name: 'Elm Plumbing' }]; return rows[2]; } });

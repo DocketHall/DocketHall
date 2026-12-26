@@ -37,6 +37,8 @@ Staff who watch a permit also get its updates.
 
 For new complaints, 311 requests and records requests from the public, at most 20 emails of each kind are sent in an hour, and 5 for one internet connection. The rest are saved without an email, so check the list itself after a busy day.
 
+Many emails end with a link. It says that sign-in is required when it opens a page that only signed-in people can see. The pages that an emailed confirmation or unsubscribe link opens show your city's name and logo, as set in your city's branding.
+
 So that nobody's mailbox can be flooded, one address gets at most 3 confirmation emails an hour of each kind, such as complaints, 311 requests, rentals, programs, forms, alert sign-ups and spots, and 10 in all. Emails about buying a spot have only their own 3, so sending in a report never stops a payment.
 
 Each new request for an accessible version of a document is emailed to the **Contact email** on the **Policy & SLA** tab of [**PDF Accessibility**](/app/pdf-accessibility). With none entered, no email is sent.
