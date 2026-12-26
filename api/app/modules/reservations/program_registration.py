@@ -246,6 +246,7 @@ def confirm(program_id: int, token: str) -> dict:
     return {
         "id": row["id"], "registration_number": row["registration_number"], "program_id": program_id,
         "status": row["status"], "program_title": row["title"], "hold_expires_at": hold_until(row),
+        "fee_amount": row["fee_amount"], "payment_status": row["payment_status"],
     }
 
 

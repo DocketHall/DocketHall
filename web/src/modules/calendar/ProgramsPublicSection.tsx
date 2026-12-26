@@ -97,11 +97,13 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   }, [loadPrograms]);
 
   const openedRef = useRef(false);
+  // Somebody who came to confirm a place has registered, so no form opens for them.
+  const cameToConfirm = useRef(Boolean(toConfirm));
   useEffect(() => {
     if (!single || openedRef.current || !programs.length) return;
     openedRef.current = true;
     const only = programs.find((p) => p.id === programId);
-    if (only?.status === 'open') setSelectedProg(only);
+    if (only?.status === 'open' && !cameToConfirm.current) setSelectedProg(only);
   }, [single, programId, programs]);
 
   const shown = single ? programs.filter((p) => p.id === programId) : programs;
@@ -121,6 +123,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         method: 'POST',
         body: JSON.stringify({ confirm_token: toConfirm!.token }),
       }, 'Your spot could not be confirmed');
+      setLastReg(d);
       setRegMsg({ isError: false, text: confirmedText(d), takeFocus: true });
       setLookupNum(d.registration_number);
       setToConfirm(null);

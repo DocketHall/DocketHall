@@ -251,7 +251,7 @@ def confirm_by_token(conn: Conn, program_id: int, token_hash: str, *, days_to_pa
         "updated_at = now() FROM recreation_programs p "
         "WHERE p.id = r.program_id AND r.program_id = %s AND r.confirm_token_hash = %s AND r.confirm_token_hash <> '' "
         "AND r.status IN ('confirmed', 'waitlisted') "
-        "RETURNING r.id, r.registration_number, r.status, r.payment_status, r.hold_expires_at, p.title",
+        "RETURNING r.id, r.registration_number, r.status, r.fee_amount, r.payment_status, r.hold_expires_at, p.title",
         (days_to_pay, program_id, token_hash),
     ).fetchone()
 

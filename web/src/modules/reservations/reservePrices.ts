@@ -3,11 +3,12 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
+import { dayPrice } from '../../core/money.js';
 import { formatDateOnly } from '../../core/api.js';
 import type { RentedFacility, RentedProgram } from './types.js';
 
 export const facilityPrice = (f: RentedFacility) => [
-  `${f.daily_fee || 'Free'} per day`,
+  dayPrice(f.daily_fee, ' per day'),
   f.hourly_fee ? `${f.hourly_fee} per hour` : '',
   f.deposit_amount ? `${f.deposit_amount} deposit` : '',
 ].filter(Boolean).join(' · ');

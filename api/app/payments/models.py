@@ -206,6 +206,8 @@ class VerifySessionOut(PublicAnswer):
     credited: bool
     item_type: str | None
     item_id: int
+    # The number of what was paid for, to tell the payer.
+    reference: str
 
 
 class WebhookOut(PublicAnswer):

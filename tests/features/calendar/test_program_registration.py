@@ -712,3 +712,11 @@ def test_my_account_lists_the_registrations_of_its_address(admin_client, api_app
     ok(admin_client.patch(f"{URL}/{pid}", json={"status": "cancelled"}))
     [item] = listed()
     assert (item["status"], item["href"], item["detail"]) == ("cancelled", "", f"Sam. Registration {mine['registration_number']}.")
+
+
+def test_confirming_by_email_answers_what_is_left_to_pay(admin_client, anon_client, mail):
+    number = program(admin_client)
+    made = ok(join(anon_client, number, email="pat@example.com", phone=""), 201)
+    link = next(m for m in mail() if "confirm_registration=" in m[2])
+    kept = ok(open_link(anon_client, number, link), 201)
+    assert (kept["id"], kept["fee_amount"], kept["payment_status"]) == (made["id"], "$25.00", "unpaid")

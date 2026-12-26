@@ -37,6 +37,16 @@ export function feeCents(text: string | null | undefined) {
   return total;
 }
 
+/** A fee as it is written, with the total when it adds more than one amount, such as a deposit. */
+export function feeWithTotal(text: string) {
+  return text.includes('+') && feeCents(text) > 0 ? `${text}, ${formatMoney(feeCents(text) / 100)} in all` : text;
+}
+
+/** The price of a day of something rented, such as "$50.00 per day", or "Free". */
+export function dayPrice(fee: string | null | undefined, unit: string) {
+  return /^(\$?0+(\.0+)?|free)?$/i.test(String(fee || '').trim()) ? 'Free' : `${fee}${unit}`;
+}
+
 /** True when a fee text asks for a payment. */
 export function hasPayableFee(text: string | null | undefined) {
   return feeCents(text) > 0;
