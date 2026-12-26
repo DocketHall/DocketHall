@@ -198,7 +198,7 @@ class UsersTests(unittest.TestCase):
     def test_update_my_profile_requires_recent_reauth_for_email_change(self):
         req = MagicMock()
         user = {"id": 7, "username": "resident", "role": "applicant"}
-        conn = _FakeConn([[row(email="old@example.com", phone="", preferred_contact="")]])
+        conn = _FakeConn([[row(email="old@example.com")]])
         conn.transaction = nullcontext
 
         @contextmanager
@@ -338,8 +338,8 @@ class UsersTests(unittest.TestCase):
                 if "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE" in s:
                     res.fetchone.return_value = row(id=2, role="applicant", email="old@example.com")
                     return res
-                if "SELECT email, phone, preferred_contact FROM users" in s:
-                    res.fetchone.return_value = row(email="old@example.com", phone="", preferred_contact="")
+                if "SELECT email FROM users" in s:
+                    res.fetchone.return_value = row(email="old@example.com")
                     return res
                 if "SELECT 1 FROM users WHERE LOWER(email)" in s:
                     res.fetchone.return_value = None

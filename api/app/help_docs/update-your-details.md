@@ -21,7 +21,7 @@ For a new password, know your current one.
 ## Steps
 
 1. Open [**My Account**](/app/my-account).
-2. Under **Profile**, change **First Name**, **Last Name**, **Email address**, **Phone** or **Best way to reach you**.
+2. Under **Profile**, change **First Name**, **Last Name**, **Email address** or **Phone**.
 3. Select **Save Profile**.
 4. If you are asked to confirm your password, enter it and select **Confirm**.
 5. If you changed your email, select **Verify Email**, then open the link we send you.

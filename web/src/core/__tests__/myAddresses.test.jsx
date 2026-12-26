@@ -33,7 +33,7 @@ let answers;
 function open(addresses, user = {}) {
   mockApi.mockImplementation((path, options) => (path === '/api/my-account/summary'
     ? Promise.resolve({
-      user: { id: 1, username: 'pat', role: 'applicant', email: 'pat@example.com', phone: '', preferred_contact: '', ...user, addresses },
+      user: { id: 1, username: 'pat', role: 'applicant', email: 'pat@example.com', phone: '', ...user, addresses },
       enabled_modules: [], counts: {}, bills: [], subscriptions: [],
     })
     : answers(path, options)));
@@ -124,13 +124,13 @@ it('stops offering another address at the limit', async () => {
   expect(screen.getByText(/You can save up to 10 addresses/)).toBeInTheDocument();
 });
 
-it('saves the phone number and the way to be reached', async () => {
+it('saves the phone number, and does not ask for a preference that nothing uses', async () => {
   await open([]);
+  expect(screen.queryByLabelText(/Best way to reach you/)).toBeNull();
   type('Phone (optional)', ' 651-555-0142 ');
-  type('Best way to reach you', 'text');
   answers.mockResolvedValue({});
   fireEvent.click(button('Save Profile'));
-  await waitFor(() => expect(writes()).toEqual([['PUT', '/api/my-account/profile', { phone: '651-555-0142', preferred_contact: 'text' }]]));
+  await waitFor(() => expect(writes()).toEqual([['PUT', '/api/my-account/profile', { phone: '651-555-0142' }]]));
 });
 
 it('passes axe-core with the list and with the form open', async () => {

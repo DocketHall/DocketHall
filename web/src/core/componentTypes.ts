@@ -350,7 +350,7 @@ export interface FrontendModule {
   ResidentTool?: { feature: string; Tool: ComponentType<{ activeTab: string }> };
 }
 
-/** first_name, last_name, email, phone and preferred_contact. */
+/** first_name, last_name, email and phone. */
 export type Profile = Record<string, string>;
 
 /** The help guide editor's fields. */

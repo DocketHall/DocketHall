@@ -35,6 +35,7 @@ _ACCOUNT_TABLES = {"users", "user_addresses", "address_verifications"}
 # that would be sent again after a restore.
 _CORE_TABLES: list[BackupTable] = [
     (
+        # Nothing reads preferred_contact any more. It is kept so that a backup holds every column.
         "users",
         ["id", "username", "email", "first_name", "last_name", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled", "totp_last_step", "phone", "preferred_contact"],
         {"permissions"},
