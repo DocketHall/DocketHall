@@ -66,6 +66,18 @@ describe('BlogManagePage', () => {
     });
   });
 
+  it('asks before a post is taken off the public site', async () => {
+    show();
+    fireEvent.click(await findRowAction('Unpublish post Trail update'));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Unpublish "Trail update"?' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(await findRowAction('Unpublish post Trail update'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Unpublish' }));
+    await waitFor(() => expect(writes().map(([, o]) => JSON.parse(o.body))).toEqual([{ is_published: false }]));
+  });
+
   it('sends only the changed field and leaves the item address after saving', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));

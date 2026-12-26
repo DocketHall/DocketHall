@@ -62,9 +62,14 @@ describe('PagesManagePage', () => {
     await waitFor(() => expect(calls('DELETE')).toHaveLength(1));
   });
 
-  it('says that seeded pages still have to be reviewed', async () => {
+  it('asks before pages are seeded, and says that they still have to be reviewed', async () => {
     show('pages');
     fireEvent.click(await screen.findByRole('button', { name: /Seed Legal/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('POST')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /Seed Legal/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Drafts' }));
     expect(await screen.findByText(/hidden draft pages?\. Review each one/)).toBeInTheDocument();
   });
 

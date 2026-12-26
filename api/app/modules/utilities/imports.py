@@ -111,7 +111,7 @@ def _num_field(row: dict, key: str, default: float = 0.0) -> float:
     try:
         val = float(raw)
     except ValueError:
-        return default
+        raise ValueError(f'Invalid {key} "{raw[:40]}"; expected a number') from None
     if not math.isfinite(val) or abs(val) > 1_000_000_000:
         raise ValueError(f"Invalid numeric value for {key}")
     return val

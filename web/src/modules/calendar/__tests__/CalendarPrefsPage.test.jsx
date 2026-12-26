@@ -124,6 +124,11 @@ describe('the facility list', () => {
   it('hides a facility from residents and shows it again', async () => {
     const routes = await openPage([pavilion, hall]);
     routes[`PATCH ${FACILITIES}/4`] = () => { routes[FACILITIES] = [{ ...pavilion, is_active: false }, hall]; return {}; };
+    mockConfirm.mockResolvedValueOnce(false);
+    press('Hide facility Oakridge Pavilion');
+    await settle();
+    expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Hide "Oakridge Pavilion"?' }));
+    expect(writes()).toEqual([]);
     press('Hide facility Oakridge Pavilion');
     await waitFor(() => expect(within(row('Oakridge Pavilion')).getByText('Hidden')).toBeInTheDocument());
     expect(rowAction('Enable facility Oakridge Pavilion')).toHaveTextContent('Enable');

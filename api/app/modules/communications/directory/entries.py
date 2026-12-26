@@ -188,8 +188,17 @@ def seats() -> list[dict]:
         return [shown.seat(r) for r in queries.all_seats(conn)]
 
 
+def _check_holder(seat: dict | Row) -> None:
+    """A seat says who holds it, or which seat is vacant."""
+    if seat["is_vacant"] and not seat["seat_name"] and not seat["member_name"]:
+        raise field_error("Enter which seat is vacant", "seat_name")
+    if not seat["is_vacant"] and not seat["member_name"]:
+        raise field_error("Enter the member's name, or mark the seat as vacant", "member_name")
+
+
 def add_seat(body: BoardMemberIn) -> dict:
     values = _typed(body, "board_name", "Board / Commission name is required")
+    _check_holder(values)
     _check_term(values["term_start"], values["term_end"])
     with pool.connection() as conn:
         return shown.seat(queries.insert_seat(conn, values))
@@ -199,8 +208,11 @@ def change_seat(seat_id: int, body: BoardMemberPatch) -> dict:
     changes = _typed(body, "board_name", "Board / Commission name is required")
     with pool.connection() as conn:
         row = _found(queries.update_seat(conn, seat_id, changes), "Board member not found")
+        # Raising rolls the change back.
+        if {"seat_name", "member_name", "is_vacant"} & changes.keys():
+            _check_holder(row)
         if {"term_start", "term_end"} & changes.keys():
-            _check_term(row["term_start"], row["term_end"])  # raising rolls the change back
+            _check_term(row["term_start"], row["term_end"])
         return shown.seat(row)
 
 

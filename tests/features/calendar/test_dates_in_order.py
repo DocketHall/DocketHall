@@ -45,7 +45,7 @@ def test_a_change_that_ends_an_event_before_it_starts_is_not_kept(admin_client):
 
 
 def test_a_board_term_cannot_end_before_it_starts(admin_client):
-    seat = {"board_name": "Parks", "term_start": "2030-01-01", "term_end": "2029-12-31"}
+    seat = {"board_name": "Parks", "member_name": "Pat Lee", "term_start": "2030-01-01", "term_end": "2029-12-31"}
     assert admin_client.post(SEATS, json=seat).status_code == 400
     made = ok(admin_client.post(SEATS, json={**seat, "term_end": "2030-01-01"}), 201)
     assert admin_client.patch(f"{SEATS}/{made['id']}", json={"term_start": "2031-01-01"}).status_code == 400
