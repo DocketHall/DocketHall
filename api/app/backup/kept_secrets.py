@@ -87,8 +87,9 @@ class KeptSecrets:
         noted = manifest.get("secrets_left_out")
         self._recorded = isinstance(noted, dict)
         self._noted: dict = noted if isinstance(noted, dict) else {}
+        # As dicts, like the archived rows they are compared with.
         self._integrations = {
-            r["provider"]: r
+            r["provider"]: dict(r)
             for r in conn.execute("SELECT provider, api_key, project_id, config FROM core_integrations").fetchall()
         }
         self._webhooks = {
@@ -96,7 +97,7 @@ class KeptSecrets:
             for r in conn.execute("SELECT target_url, secret FROM outbound_webhooks WHERE secret <> ''").fetchall()
         }
         self._two_factor = {
-            _person(r): r
+            _person(dict(r)): dict(r)
             for r in conn.execute(
                 "SELECT username, email, totp_secret, totp_last_step FROM users WHERE totp_enabled AND totp_secret <> ''"
             ).fetchall()

@@ -22,6 +22,7 @@ import { scrollBehavior } from '../../../../core/a11y.js';
 import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import RowActions from '../../../../core/RowActions.jsx';
 import type { RefObject } from 'react';
+import type { CityForm } from '../../types.js';
 import type { FormsVm, LoadSubmissions } from './useFormsEditor.js';
 
 function statusOf(frm: CityForm) {
