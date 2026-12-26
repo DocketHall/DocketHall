@@ -120,7 +120,7 @@ BACKUP_TABLES: list[BackupTable] = [
     ),
     (
         "city_form_submissions",
-        ["id", "form_id", "submitter_name", "submitter_email", "responses", "status", "staff_notes", "created_at", "voter_user_key", "voter_email_key", "forward_status"],
+        ["id", "form_id", "submitter_name", "submitter_email", "responses", "status", "staff_notes", "created_at", "voter_user_key", "voter_email_key", "forward_status", "submitter_phone"],
         {"responses"},
         True,
     ),

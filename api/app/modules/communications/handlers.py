@@ -411,7 +411,7 @@ def list_form_submissions_tool(call: ToolCall) -> ToolResult:
     lim = max(1, min(int(args.get("limit") or 15), 30))
     rows = form_queries.submissions_page(conn, fid, lim, 0)
     return (
-        {"ok": True, "submissions": [{"id": r["id"], "submitter_name": wrap_untrusted(r["submitter_name"]), "submitter_email": wrap_untrusted(r["submitter_email"]), "responses": wrap_untrusted(json.dumps(r["responses"])) if r["responses"] is not None else "", "status": r["status"], "created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows]},
+        {"ok": True, "submissions": [{"id": r["id"], "submitter_name": wrap_untrusted(r["submitter_name"]), "submitter_email": wrap_untrusted(r["submitter_email"]), "submitter_phone": wrap_untrusted(r["submitter_phone"]), "responses": wrap_untrusted(json.dumps(r["responses"])) if r["responses"] is not None else "", "status": r["status"], "created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows]},
         None,
     )
 

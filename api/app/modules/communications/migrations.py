@@ -68,4 +68,14 @@ MIGRATIONS = (
           AND EXISTS (SELECT 1 FROM core_modules WHERE module_id = 'records' AND enabled
                       AND COALESCE((features->>'foia_requests')::boolean, TRUE))
     """, repeat_on_restore=True),
+    # A form that asks who is sending it takes a phone number in place of an email.
+    Migration(
+        "0008", "form_answer_phone",
+        "ALTER TABLE city_form_submissions ADD COLUMN submitter_phone TEXT NOT NULL DEFAULT ''",
+    ),
+    # The example volunteer application could be sent with no way to reply. A form staff have since changed is left alone.
+    Migration("0009", "volunteers_say_how_to_reply", """
+        UPDATE city_forms SET allow_anonymous = FALSE
+        WHERE slug = 'commission-application' AND created_by = 'system' AND updated_at = created_at
+    """, repeat_on_restore=True),
 )

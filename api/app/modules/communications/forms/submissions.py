@@ -54,6 +54,7 @@ def page_of(form_id: int, response: Response, limit: int, offset: int) -> list[d
             "form_id": r["form_id"],
             "submitter_name": r["submitter_name"],
             "submitter_email": r["submitter_email"],
+            "submitter_phone": r["submitter_phone"],
             "responses": _in_form_order(_answers_in(r), questions),
             "status": r["status"],
             "staff_notes": r["staff_notes"],
@@ -83,12 +84,12 @@ def as_csv(form_id: int) -> tuple[bytes, str, int]:
     questions = [q for q in questions_on(form) if isinstance(q, dict) and q.get("key")]
     buf = io.StringIO()
     w = safe_csv_writer(buf)
-    w.writerow(["ID", "Submitted", "Name", "Email", "Status", *[q.get("label", q["key"]) for q in questions]])
+    w.writerow(["ID", "Submitted", "Name", "Email", "Phone", "Status", *[q.get("label", q["key"]) for q in questions]])
     for r in rows:
         answers = _answers_in(r)
         w.writerow([
             r["id"], r["created_at"].isoformat() if r["created_at"] else "", r["submitter_name"], r["submitter_email"],
-            r["status"], *[answer_text(answers.get(q["key"], "")) for q in questions],
+            r["submitter_phone"], r["status"], *[answer_text(answers.get(q["key"], "")) for q in questions],
         ])
     return buf.getvalue().encode("utf-8"), form["title"], len(rows)
 
@@ -121,6 +122,7 @@ def as_pdf(sub_id: int) -> tuple[bytes, str]:
     meta_rows = [
         ("Submitter", row["submitter_name"] or "Anonymous"),
         ("Email", row["submitter_email"] or "Not given"),
+        *([("Phone", row["submitter_phone"])] if row["submitter_phone"] else []),
         ("Submitted", _in_words(row["created_at"], zone) if row["created_at"] else "Not recorded"),
     ]
     # Questions in the order of the form, then answers to those it no longer has.

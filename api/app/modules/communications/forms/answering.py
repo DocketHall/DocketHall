@@ -64,14 +64,15 @@ class _Answer:
     responses: dict[str, Any]
 
 
-def _check_sender(conn: Conn, form: Row, name: str, email: str, user: dict | None) -> tuple[str, str]:
+def _check_sender(conn: Conn, form: Row, name: str, email: str, phone: str, user: dict | None) -> tuple[str, str]:
     """Refuse a sender the form does not accept. Returns the keys that recognise a voter, empty for a form."""
     allow_anonymous = bool(form["allow_anonymous"])
     if form["form_kind"] == "poll":
         return check_voter(conn, form["id"], allow_anonymous, user)
-    if not allow_anonymous and (not name or not email):
-        missing = [f for f, v in (("submitter_name", name), ("submitter_email", email)) if not v]
-        raise field_error("Name and email are required for this form", *missing)
+    if not allow_anonymous and not name:
+        raise field_error("Enter your name", "submitter_name")
+    if not allow_anonymous and not (email or phone):
+        raise field_error("Enter an email or a phone number, so the city can reply to you", "submitter_email", "submitter_phone")
     return "", ""
 
 
@@ -116,10 +117,11 @@ def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> bool:
 def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Request) -> dict:
     """Check and save an answer, and queue the emails about it with it."""
     name, email = body.submitter_name.strip(), body.submitter_email.strip()
+    phone = body.submitter_phone
     with pool.connection() as conn, conn.transaction():
         form = lock_open_form(conn, form_id)
         questions = questions_on(form)
-        user_key, email_key = _check_sender(conn, form, name, email, user)
+        user_key, email_key = _check_sender(conn, form, name, email, phone, user)
         refuse_oversized(body.responses)
         responses = known_answers(questions, body.responses)
         require_answers(questions, responses)
@@ -132,6 +134,7 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
             "form_id": form_id,
             "submitter_name": name,
             "submitter_email": email,
+            "submitter_phone": phone,
             "responses": json.dumps(responses),
             "voter_user_key": user_key,
             "voter_email_key": email_key,

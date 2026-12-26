@@ -39,6 +39,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
       <td className="small-text">
         <strong>{s.submitter_name || 'Anonymous'}</strong>
         {s.submitter_email && <div className="muted">{s.submitter_email}</div>}
+        {s.submitter_phone && <div className="muted">{s.submitter_phone}</div>}
         {NOT_FORWARDED[s.forward_status] && <div><span className="badge">{NOT_FORWARDED[s.forward_status]}</span></div>}
       </td>
       <td className="small-text">

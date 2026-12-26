@@ -113,7 +113,7 @@ def test_staff_read_the_answers_in_the_pdf_and_spreadsheet(admin_client, anon_cl
     form = make_form(admin_client, *FIELDS)
     made = ok(answer(anon_client, form, ANSWERS, submitter_name="Pat"), 201)
     header, *lines = admin_client.get(f"/api/forms/{form}/submissions.csv").text.splitlines()
-    assert header == "ID,Submitted,Name,Email,Status,Name,Story,Count,Day,Color,Park,Before,Surfaces"
+    assert header == "ID,Submitted,Name,Email,Phone,Status,Name,Story,Count,Day,Color,Park,Before,Surfaces"
     assert "yes: Twice" in lines[-1] and '{""Garage"": {""existing"": ""200""}}' in lines[-1]
     text = pdf_text(admin_client.get(f"/api/forms/submissions/{made['id']}/pdf").content)
     for part in ("Survey", f"Submission#{made['id']}", "Pat", "YES—Twice", "Garage"):
@@ -172,14 +172,27 @@ def test_a_required_question_must_be_answered(admin_client, anon_client, kind, b
     refused(anon_client, form, {}, message, ["responses", "q"])
 
 
-def test_a_form_that_is_not_anonymous_needs_a_name_and_address(admin_client, anon_client, applicant_client):
+def test_a_form_that_is_not_anonymous_needs_a_name_and_a_way_to_reply(admin_client, anon_client, applicant_client):
     form = make_form(admin_client, allow_anonymous=False)
-    message = "Name and email are required for this form"
+    no_reply = "Enter an email or a phone number, so the city can reply to you"
     for client in (anon_client, applicant_client):
-        refused(client, form, {}, message, ["submitter_name"], ["submitter_email"], submitter_name=" ")
-    refused(anon_client, form, {}, message, ["submitter_email"], submitter_name="Pat")
-    refused(anon_client, form, {}, message, ["submitter_name"], submitter_email="pat@example.com")
+        refused(client, form, {}, "Enter your name", ["submitter_name"], submitter_name=" ", submitter_email="pat@example.com")
+        refused(client, form, {}, no_reply, ["submitter_email"], ["submitter_phone"], submitter_name="Pat", submitter_phone=" ")
     ok(answer(anon_client, form, submitter_name="Pat", submitter_email="pat@example.com"), 201)
+    ok(answer(anon_client, form, submitter_name="Pat", submitter_phone=" 651-555-0142 "), 201)
+    assert sql("SELECT submitter_email, submitter_phone FROM city_form_submissions ORDER BY id DESC LIMIT 1") == ("", "651-555-0142")
+    assert answer(anon_client, form, submitter_name="Pat", submitter_phone="call me").status_code == 422
+
+
+def test_staff_see_the_phone_number_wherever_they_read_an_answer(admin_client, anon_client, mail):
+    from tests.support.permits import pdf_text
+
+    form = make_form(admin_client, forward_emails="clerk@example.com")
+    made = ok(answer(anon_client, form, submitter_name="Pat", submitter_phone="651-555-0142"), 201)
+    assert ok(admin_client.get(f"/api/forms/{form}/submissions"))[0]["submitter_phone"] == "651-555-0142"
+    assert "Pat,,651-555-0142,new" in admin_client.get(f"/api/forms/{form}/submissions.csv").text
+    assert "651-555-0142" in pdf_text(admin_client.get(f"/api/forms/submissions/{made['id']}/pdf").content)
+    assert ["Submitted By: Pat (651-555-0142)" in body for to, _, body in mail() if to == "clerk@example.com"] == [True]
 
 
 @pytest.mark.parametrize("over", [{"is_public": False}, {"closes_at": "2020-01-01"}, None])

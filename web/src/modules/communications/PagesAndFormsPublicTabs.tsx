@@ -372,6 +372,8 @@ interface Draft {
   setSubName: (name: string) => void;
   subEmail: string;
   setSubEmail: (email: string) => void;
+  subPhone: string;
+  setSubPhone: (phone: string) => void;
   responses: Record<string, unknown>;
   setResponses: Dispatch<SetStateAction<Record<string, unknown>>>;
 }
@@ -387,7 +389,8 @@ interface ResponseFormProps {
 }
 
 function ResponseForm({ form, signedIn, needsSignIn, draft, msg, busy, onSubmit }: ResponseFormProps) {
-  const { subName, setSubName, subEmail, setSubEmail, responses, setResponses } = draft;
+  const { subName, setSubName, subEmail, setSubEmail, subPhone, setSubPhone, responses, setResponses } = draft;
+  const noReply = !form.allow_anonymous && !subEmail.trim() && !subPhone.trim();
   return (
     <form className="form-stack" onSubmit={onSubmit}>
       {form.form_kind === 'poll' && (
@@ -402,10 +405,16 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, msg, busy, onSubmit 
           <Field label={form.allow_anonymous ? 'Your Name (optional)' : 'Your Name'} required={!form.allow_anonymous}>
             <input name="submitter_name" autoComplete="name" maxLength={160} value={subName} onChange={(e) => setSubName(e.target.value)} />
           </Field>
-          <Field label={form.allow_anonymous ? 'Email (optional)' : 'Email'} required={!form.allow_anonymous}>
+          <Field label={form.allow_anonymous ? 'Email (optional)' : 'Email'}>
             <input name="submitter_email" type="email" autoComplete="email" maxLength={200} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
           </Field>
+          <Field label={form.allow_anonymous ? 'Phone (optional)' : 'Phone'}>
+            <input name="submitter_phone" type="tel" autoComplete="tel" maxLength={60} value={subPhone} onChange={(e) => setSubPhone(e.target.value)} />
+          </Field>
         </div>
+      )}
+      {form.form_kind !== 'poll' && noReply && (
+        <p className="field-hint">Enter an email or a phone number, so the city can reply to you.</p>
       )}
 
       <CustomFieldsRenderer fields={form.fields || []} value={responses} onChange={setResponses} />
@@ -466,6 +475,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
   const [activeFormId, setActiveFormId] = useState<number | null>(() => (initialItemId ? Number(initialItemId) || null : null));
   const [subName, setSubName] = useState(initialContact.name);
   const [subEmail, setSubEmail] = useState(initialContact.email);
+  const [subPhone, setSubPhone] = useState(initialContact.phone);
   useEffect(() => {
     const email = me?.email;
     if (email) setSubEmail((prev) => prev || email.trim());
@@ -525,6 +535,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
         body: JSON.stringify({
           submitter_name: subName.trim(),
           submitter_email: subEmail.trim(),
+          submitter_phone: activeForm.form_kind === 'poll' ? '' : subPhone.trim(),
           responses,
         }),
       }, 'Submission failed');
@@ -533,7 +544,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
       setMsg({ text: thanks, isError: false });
       announce(thanks);
       saveKnownContact(contactFromAnswers(formFields, responses));
-      saveKnownContact({ name: subName, email: subEmail });
+      saveKnownContact({ name: subName, email: subEmail, phone: subPhone });
       setResponses(fillKnown({}));
       setSubmitted(true);
       if (data.poll_results) {
@@ -572,7 +583,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
           form={activeForm}
           signedIn={Boolean(me)}
           needsSignIn={needsSignIn}
-          draft={{ subName, setSubName, subEmail, setSubEmail, responses, setResponses }}
+          draft={{ subName, setSubName, subEmail, setSubEmail, subPhone, setSubPhone, responses, setResponses }}
           msg={msg}
           busy={busy}
           onSubmit={handleSubmit}

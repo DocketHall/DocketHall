@@ -138,7 +138,7 @@ def insert_submission(conn: Conn, values: dict) -> Row:
 
 def submissions_page(conn: Conn, form_id: int, limit: int, offset: int) -> list[Row]:
     return conn.execute(
-        "SELECT id, form_id, submitter_name, submitter_email, responses, status, staff_notes, created_at, forward_status "
+        "SELECT id, form_id, submitter_name, submitter_email, submitter_phone, responses, status, staff_notes, created_at, forward_status "
         "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",
         (form_id, limit, offset),
     ).fetchall()
@@ -146,7 +146,7 @@ def submissions_page(conn: Conn, form_id: int, limit: int, offset: int) -> list[
 
 def submissions_to_export(conn: Conn, form_id: int) -> list[Row]:
     return conn.execute(
-        "SELECT id, submitter_name, submitter_email, responses, status, created_at "
+        "SELECT id, submitter_name, submitter_email, submitter_phone, responses, status, created_at "
         "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT 10000",
         (form_id,),
     ).fetchall()
@@ -154,7 +154,7 @@ def submissions_to_export(conn: Conn, form_id: int) -> list[Row]:
 
 def submission_with_form(conn: Conn, sub_id: int) -> Row | None:
     return conn.execute(
-        "SELECT s.id, s.submitter_name, s.submitter_email, s.responses, s.status, s.created_at, "
+        "SELECT s.id, s.submitter_name, s.submitter_email, s.submitter_phone, s.responses, s.status, s.created_at, "
         "       f.title, f.form_kind, f.fields "
         "FROM city_form_submissions s JOIN city_forms f ON f.id = s.form_id WHERE s.id = %s",
         (sub_id,),
@@ -193,14 +193,14 @@ def give_up_forwarding(conn: Conn, older_than: timedelta) -> None:
 
 def submission_to_forward(conn: Conn, sub_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, submitter_name, submitter_email, responses FROM city_form_submissions WHERE id = %s", (sub_id,)
+        "SELECT id, submitter_name, submitter_email, submitter_phone, responses FROM city_form_submissions WHERE id = %s", (sub_id,)
     ).fetchone()
 
 
 def lock_waiting_submissions(conn: Conn, form_id: int, limit: int) -> list[Row]:
     """The answers that have waited longest to be forwarded."""
     return conn.execute(
-        "SELECT id, submitter_name, submitter_email, responses FROM city_form_submissions "
+        "SELECT id, submitter_name, submitter_email, submitter_phone, responses FROM city_form_submissions "
         "WHERE form_id = %s AND forward_status = 'waiting' ORDER BY id LIMIT %s FOR UPDATE",
         (form_id, limit),
     ).fetchall()

@@ -261,7 +261,7 @@ class FormsTests(unittest.TestCase):
         conn_csv = _FakeConn([
             [row(title="Test Form", fields=fields)],
             [row(
-                id=1, submitter_name="Alice", submitter_email="a@example.com",
+                id=1, submitter_name="Alice", submitter_email="a@example.com", submitter_phone="",
                 responses={"name": "Alice", "imp": {"roof": 1200}}, status="new", created_at=now,
             )],
         ])

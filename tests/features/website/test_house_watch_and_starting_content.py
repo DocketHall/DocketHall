@@ -117,3 +117,26 @@ def test_the_old_records_form_comes_down_where_records_requests_are_taken(api_cl
     with pool.connection() as conn:
         added.apply(conn)
     assert sql("SELECT is_public FROM city_forms")[0] is public
+
+
+def test_the_example_volunteer_application_asks_how_to_reply(anon_client, seeded):
+    assert _form(anon_client, "commission-application")["allow_anonymous"] is False
+
+
+@pytest.mark.parametrize(("change", "anonymous"), [
+    ("SELECT 1", False),
+    ("UPDATE city_forms SET slug = 'join-a-board'", True),
+    ("UPDATE city_forms SET created_by = 'clerk'", True),
+    ("UPDATE city_forms SET updated_at = created_at + interval '1 day'", True),
+])
+def test_an_existing_volunteer_application_asks_how_to_reply(api_client, change, anonymous):
+    from app.db import pool
+    from app.modules.communications.migrations import MIGRATIONS
+
+    sql("INSERT INTO city_forms (slug, title, created_by) VALUES ('commission-application', 'Volunteer', 'system')")
+    sql(change)
+    added = next(m for m in MIGRATIONS if m.name == "volunteers_say_how_to_reply")
+    assert added.repeat_on_restore, "a backup made before this keeps the old form"
+    with pool.connection() as conn:
+        added.apply(conn)
+    assert sql("SELECT allow_anonymous FROM city_forms")[0] is anonymous
