@@ -238,7 +238,11 @@ jobs:
             -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
             -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e ALLOW_DEV_ENCRYPTION_KEY=true -e RATE_LIMIT_ENABLED=false \
             civicdesk-api:ci
-          docker run -d --name web --network ci-net -p 8080:8080 civicdesk-web:ci
+          # Like RATE_LIMIT_ENABLED above: these tests all come from one address, and together would use up what one visitor may ask for.
+          sed 's/zone=public_api:10m rate=30r\/m/zone=public_api:10m rate=100r\/s/' web/nginx_http_common.conf > "$RUNNER_TEMP/nginx_http_common.conf"
+          grep -q 'zone=public_api:10m rate=100r/s' "$RUNNER_TEMP/nginx_http_common.conf"
+          docker run -d --name web --network ci-net -p 8080:8080 \
+            -v "$RUNNER_TEMP/nginx_http_common.conf:/etc/nginx/nginx_http_common.conf:ro" civicdesk-web:ci
           for i in $(seq 1 30); do curl -sf http://localhost:8080/api/health >/dev/null && break; sleep 2; done
       - name: Install Playwright
         id: playwright
