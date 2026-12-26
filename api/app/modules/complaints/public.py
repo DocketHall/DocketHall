@@ -121,8 +121,11 @@ def my_complaints(
     response: Response, limit: Limit = 200, offset: Offset = 0,
     user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
 ):
-    """Complaints filed by the current logged-in user."""
-    return {"items": cut_page(response, listings.filed_by(user, limit + 1, offset), limit, offset)}
+    """Complaints filed by the current logged-in user, and the 311 requests sent with their verified email."""
+    return {
+        "items": cut_page(response, listings.filed_by(user, limit + 1, offset), limit, offset),
+        "service_requests": listings.service_requests_of(user, limit),
+    }
 
 
 @router.get("")

@@ -21,7 +21,7 @@ import re
 
 from ...auth.roles import has_permission
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL
-from . import queries
+from . import queries, work_order_queries
 from .city_code import published_sections
 from .notifications import complaint_items, work_order_items
 from .schema import REQUEST_CATEGORIES, load_complaint_settings
@@ -212,11 +212,7 @@ def account_orders(page: AccountPage) -> list[AccountItem]:
     """311 requests sent with the person's verified email address."""
     if not page.email:
         return []
-    rows = page.conn.execute(
-        "SELECT work_order_number, category, location, status FROM public_works_orders "
-        "WHERE LOWER(TRIM(reporter_email)) = LOWER(%s) ORDER BY id DESC LIMIT %s",
-        (page.email, page.limit),
-    ).fetchall()
+    rows = work_order_queries.reported_by(page.conn, page.email, page.limit)
     return [
         AccountItem(
             f"311 request {r['work_order_number']}",

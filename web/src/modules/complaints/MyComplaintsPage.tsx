@@ -25,11 +25,19 @@ import { usePagedList } from '../../core/usePagedList.js';
 import { ComplaintStatusBadge } from './constants.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import type { Complaint } from './types.js';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import type { Complaint, WorkOrder } from './types.js';
+
+type ServiceRequest = Pick<WorkOrder, 'work_order_number' | 'category' | 'location' | 'status'>;
 
 export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate: (section: string) => void; initialId?: number }) {
   const showToast = useToast();
-  const loadMine = useCallback(async (): Promise<Complaint[]> => (await api<{ items?: Complaint[] }>('/api/complaints/mine')).items || [], []);
+  const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  const loadMine = useCallback(async (): Promise<Complaint[]> => {
+    const data = await api<{ items?: Complaint[]; service_requests?: ServiceRequest[] }>('/api/complaints/mine');
+    setRequests(data.service_requests || []);
+    return data.items || [];
+  }, []);
   const mine = usePagedList(loadMine, { pageSize: Infinity });
   const { loading } = mine;
   const setItems = mine.setItems;
@@ -51,7 +59,7 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
         <div>
           <h1 className="flush">My Reports</h1>
           <p className="muted gap-above-sm flush-bottom">
-            Code complaints you filed with your name, signed in or with your verified email address. Anonymous complaints can be followed in the public Complaint Log Book. 311 requests sent with your verified email are listed on My Account.
+            Code complaints you filed with your name, signed in or with your verified email address. Anonymous complaints can be followed in the public Complaint Log Book. 311 requests sent with your verified email address are listed below them.
           </p>
         </div>
         <button type="button" className="btn primary" onClick={() => onNavigate('complaints-file')}>
@@ -151,6 +159,21 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
           </div>
         )}
       </div>
+
+      {requests.length > 0 && (
+        <div className="card stack">
+          <h2 className="flush">311 Service Requests</h2>
+          {requests.map((r) => (
+            <div key={r.work_order_number} className="panel box-pad between">
+              <div>
+                <h3 className="plain-heading">{r.work_order_number}</h3>
+                <div className="muted small-text">{[r.category, r.location].filter(Boolean).join(' · ')}</div>
+              </div>
+              <StatusBadge status={r.status} />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

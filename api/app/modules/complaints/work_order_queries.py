@@ -77,6 +77,15 @@ def order_by_number(conn: Conn, number: str) -> Row | None:
     ).fetchone()
 
 
+def reported_by(conn: Conn, email: str, limit: int) -> list[Row]:
+    """What someone may see of the requests sent with this email address, newest first."""
+    return conn.execute(
+        "SELECT work_order_number, category, location, status FROM public_works_orders "
+        "WHERE LOWER(TRIM(reporter_email)) = LOWER(%s) ORDER BY id DESC LIMIT %s",
+        (email, limit),
+    ).fetchall()
+
+
 def update_order(conn: Conn, order_id: int, changes: dict) -> Row | None:
     return update_row(conn, "public_works_orders", changes, {"id": order_id}, _ORDER_COLS)
 
