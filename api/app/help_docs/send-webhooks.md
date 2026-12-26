@@ -35,7 +35,7 @@ DocketHall sends each chosen event. **Recent Deliveries** shows the results. Req
 
 ## How to undo it
 
-Turn the endpoint off, or select **Delete** in its ⋯ menu. Data already sent stays with the other system.
+Turn the endpoint off, or select **Delete** on its row. Data already sent stays with the other system.
 
 ## If something goes wrong
 

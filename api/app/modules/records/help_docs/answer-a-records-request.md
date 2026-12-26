@@ -41,7 +41,7 @@ Staff with permission to manage documents. Records requests must be turned on.
 
 ## How to undo it
 
-Change the status back, or use **Replace** to upload a different file. Emails and downloaded files cannot be recalled. **Delete**, in the row's ⋯ menu, removes the request and its response file for good.
+Change the status back, or use **Replace** to upload a different file. Emails and downloaded files cannot be recalled. **Delete**, on its row, removes the request and its response file for good.
 
 ## If something goes wrong
 
