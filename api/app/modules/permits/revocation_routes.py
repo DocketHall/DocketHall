@@ -25,8 +25,13 @@ from ...rows import Conn
 from .loading import get_permit_or_404
 from .notices import notify_permit_staff
 from .revocation import follow_permit_status, reopen_license_bills
-from .schema import FAILED_RENEWAL_STATUSES, REVOCABLE_PERMIT_STATUSES, REVOCATION_REASON_LIMIT
-from .status_changes import _describe_status_change, notify_permit_status_change
+from .schema import (
+    DECIDED_PERMIT_STATUSES,
+    FAILED_RENEWAL_STATUSES,
+    REVOCABLE_PERMIT_STATUSES,
+    REVOCATION_REASON_LIMIT,
+)
+from .status_changes import _describe_status_change, apply_permit_status_change, notify_permit_status_change
 
 router = APIRouter()
 
@@ -72,6 +77,22 @@ def _announce(
     )
 
 
+def _deny_waiting_renewals(conn: Conn, permit: dict, user: dict, request: Request) -> None:
+    """Deny each renewal of a revoked license that still waits for a decision, and tell its holder.
+
+    One already approved or issued is a permit of its own, which staff revoke separately. A denied one stays
+    denied if the license is reinstated: the license is then due again, and can be renewed afresh.
+    """
+    waiting = conn.execute(
+        "SELECT id FROM permits WHERE renewed_from_id = %s AND status <> ALL(%s) ORDER BY id",
+        (permit["id"], list(DECIDED_PERMIT_STATUSES)),
+    ).fetchall()
+    note = f"The license that this application renews, {permit['permit_number']}, was revoked."
+    for row in waiting:
+        change = apply_permit_status_change(conn, row["id"], "denied", user, review_notes=note)
+        notify_permit_status_change(change, request=request, conn=conn)
+
+
 @router.post("/{permit_id}/revoke")
 def revoke_permit(
     permit_id: int,
@@ -97,6 +118,7 @@ def revoke_permit(
         follow_permit_status(conn, permit_id, "revoked", actor=user["username"])
         _record(conn, permit, "revoked", "Revoked", reason, user["username"])
         _announce(conn, permit, "revoked", "Revoked", reason, user["username"], request)
+        _deny_waiting_renewals(conn, permit, user, request)
         return get_permit_or_404(conn, permit_id)
 
 
