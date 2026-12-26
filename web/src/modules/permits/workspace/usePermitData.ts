@@ -71,6 +71,7 @@ function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch
   const [staffUsers, setStaffUsers] = useState<StaffUser[]>([]);
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
   const [externalPayUrl, setExternalPayUrl] = useState('');
+  const [payInstructions, setPayInstructions] = useState('');
   const [aiState, setAiState] = useState(AI_OFF);
   const [aiError, setAiError] = useState('');
 
@@ -91,9 +92,10 @@ function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch
         .catch(() => setAiState(AI_OFF)); // AI review is an extra: without an answer it stays hidden
     }
     if (!isManager) {
-      watch('the payment link', api<{ settings?: { payment_url?: string } }>('/api/permits/public/catalog')
+      watch('the payment link', api<{ settings?: { payment_url?: string; payment_instructions?: string } }>('/api/permits/public/catalog')
         .then((cat) => {
           if (cat?.settings?.payment_url) setExternalPayUrl(cat.settings.payment_url);
+          setPayInstructions((cat?.settings?.payment_instructions || '').trim());
         }));
       watch('payment options', api<PaymentConfig>('/api/payments/config')
         .then((cfg) => {
@@ -106,7 +108,7 @@ function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch
     }
   }, [isManager, permit, watch]);
 
-  return { staffUsers, paymentsEnabled, setPaymentsEnabled, externalPayUrl, aiState, setAiState, aiError, setAiError };
+  return { staffUsers, paymentsEnabled, setPaymentsEnabled, externalPayUrl, payInstructions, aiState, setAiState, aiError, setAiError };
 }
 
 /** Choices about one status change or one permit, cleared when that changes. */

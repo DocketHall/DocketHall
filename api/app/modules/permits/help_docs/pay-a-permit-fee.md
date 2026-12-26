@@ -27,6 +27,8 @@ A fee must have been set on your permit. You can still pay a balance on a closed
 
 You can also select **Pay Online** beside the permit on [**My Account**](/app/my-account).
 
+The permit also shows **Other ways to pay**, by check or in person, with any payment instructions from your city. Use these if paying online does not work.
+
 ## What happens next
 
 After an online card payment you return to the site and see a confirmation. A payment made on another site, or in person, shows after city staff record it.

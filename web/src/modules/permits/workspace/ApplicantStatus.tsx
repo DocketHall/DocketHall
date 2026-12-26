@@ -41,12 +41,13 @@ interface Payment {
   permit: PermitDetail;
   paymentsEnabled?: boolean;
   externalPayUrl?: string;
+  payInstructions?: string;
   amountDue?: string | null;
   busy?: boolean;
   startPermitCheckout: () => void;
 }
 
-function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, startPermitCheckout }: Payment) {
+function PayFee({ permit, paymentsEnabled, externalPayUrl, payInstructions, amountDue, busy, startPermitCheckout }: Payment) {
   // Checkout refuses these; a balance still owed is settled with the city.
   if (UNPAYABLE_STATUSES.includes(permit.status)) return null;
   return (
@@ -73,6 +74,13 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, star
           >
             Pay Fee Online ({amountDue})
           <span className="sr-only"> (opens in new tab)</span></a>
+        </div>
+      )}
+      {/* Shown whether or not paying online is offered, since it can fail. */}
+      {amountDue && (
+        <div className="surface box-pad-sm gap-above-sm keep-lines">
+          <strong>Other ways to pay:</strong> by check or in person at City Hall. Give your permit number, {permit.permit_number}.
+          {payInstructions && <div>{payInstructions}</div>}
         </div>
       )}
     </>
