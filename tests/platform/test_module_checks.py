@@ -64,7 +64,7 @@ def _bill(**about):
     ({"assistant_tools": _tool(features=("sell",))}, "not in its features: sell"),
     ({"billing": _bill(late_fee_feature="late")}, "not in its features: late"),
     ({"alerts": Alerts(groups=("shed",))}, "need these permissions: shed.manage"),
-    ({"assistant_tools": _tool(public_section=PublicSection("sheds", ("sheds.manage",)))}, "not in its cards: sheds"),
+    ({"assistant_tools": _tool(public_section=PublicSection("sheds", ("sheds.manage",)))}, "no module has these sections of the home page: sheds"),
     ({"billing": _bill(public_card="sheds")}, "not in its cards: sheds"),
     ({"billing": _bill(module="utilities")}, "name another module: shed"),
     ({"files": Files(stored=(StoredFiles("sheds", "plan_key", "Shed"),))}, "not in its backup_tables: sheds.plan_key"),
@@ -75,6 +75,12 @@ def test_a_module_that_contradicts_itself_is_refused(change, problem):
     with pytest.raises(RuntimeError, match="The modules cannot be used:\n  sheds: ") as refused:
         module_checks.check([replace(SHEDS, **change)])
     assert problem in str(refused.value)
+
+
+def test_an_assistant_tool_may_follow_the_section_of_another_module():
+    barns = CivicModule(id="barns", name="Barns", description="Barns.", public=PublicSite(cards=(PublicCard("barns"),)))
+    sheds = replace(SHEDS, assistant_tools=_tool(public_section=PublicSection("barns", ("sheds.manage",))))
+    assert module_checks.problems([sheds, barns]) == []
 
 
 @pytest.mark.parametrize(("change", "what"), [

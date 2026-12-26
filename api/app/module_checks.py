@@ -16,6 +16,7 @@
 """Mistakes in what the modules supply, found when the server starts rather than when somebody opens a page.
 
 Each module must hold together whichever others are in the app, so a permission of another module is not a mistake here.
+An assistant tool may also follow another module's section of the home page, as spot rentals follow Reservations.
 ``unknown_permissions`` looks for those with all the modules present, in tests/platform/test_module_checks.py.
 """
 from collections.abc import Callable, Iterable, Iterator
@@ -31,7 +32,7 @@ def check(modules: Iterable[CivicModule]) -> None:
 
 def problems(modules: list[CivicModule]) -> list[str]:
     found = [f"{m.id}: {problem}" for m in modules for part in _WITHIN_ONE for problem in part(m)]
-    return [*found, *_supplied_twice(modules)]
+    return [*found, *_tool_sections(modules), *_supplied_twice(modules)]
 
 
 def _cards(m: CivicModule) -> list[str]:
@@ -72,7 +73,6 @@ def _sections(m: CivicModule) -> Iterator[str]:
     named = {
         *(kind.public_card for kind in m.files.pdfs),
         *(kind.public_card for kind in m.billing.bill_kinds),
-        *(tool.public_section.card for tool in m.assistant_tools if tool.public_section),
     }
     if unknown := named - set(_cards(m)) - {""}:
         yield f"these sections of the home page are not in its cards: {_listed(unknown)}"
@@ -121,6 +121,13 @@ _NAMES: dict[str, Callable[[CivicModule], Iterable[str]]] = {
     "table in the backup": lambda m: (table for table, _, _, _ in m.backup_tables),
     "kind of offer": lambda m: (type(offer).__name__ for offer in m.offers if not offer.from_several),
 }
+
+
+def _tool_sections(modules: list[CivicModule]) -> Iterator[str]:
+    cards = {card for m in modules for card in _cards(m)}
+    for m in modules:
+        if unknown := {tool.public_section.card for tool in m.assistant_tools if tool.public_section} - cards:
+            yield f"{m.id}: no module has these sections of the home page: {_listed(unknown)}"
 
 
 def _supplied_twice(modules: list[CivicModule]) -> Iterator[str]:
