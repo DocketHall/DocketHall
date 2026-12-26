@@ -22,12 +22,12 @@ import { api, formatMoney } from '../../../core/api.js';
 import { openAtCertificate } from './issuanceIssues.js';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
 
-/** Shown once every inspection of an issued permit has passed. */
+/** Shown once every inspection of an issued permit has passed, the final one included. */
 export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy, setBusy, onUpdated, showToast }: {
   permit: PermitDetail; inspectionsEnabled?: boolean; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; showToast: ShowToast;
 }) {
   const escrowBalance = Number(permit.fee_summary?.escrow_held_cents || 0) / 100;
-  if (!inspectionsEnabled) return null;
+  if (!inspectionsEnabled || permit.closing_inspection_issues?.length) return null;
   const open = openAtCertificate(permit);
   return (
     <div

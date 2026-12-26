@@ -117,7 +117,7 @@ def test_an_applicant_reads_what_staff_send_but_not_their_notes(admin_client, ap
 def test_an_applicant_is_emailed_only_about_what_staff_send_them(admin_client, api_app, monkeypatch):
     person = sign_up(api_app)
     permit = make_permit(admin_client, person)
-    own = make_permit(admin_client, admin_client)
+    entered = make_permit(admin_client, admin_client)  # by staff, for someone else
     sql("UPDATE permits SET applicant_email = 'alex@example.com'")
     sent = catch_mail(monkeypatch)
 
@@ -129,7 +129,7 @@ def test_an_applicant_is_emailed_only_about_what_staff_send_them(admin_client, a
     assert len(emailed(admin_client, permit)) == 1
     assert emailed(admin_client, permit, is_internal=True) == []
     assert emailed(person, permit) == []
-    assert emailed(admin_client, own) == []
+    assert len(emailed(admin_client, entered)) == 1
 
 
 def test_only_working_staff_watch_a_permit(admin_client, applicant_client, api_app):

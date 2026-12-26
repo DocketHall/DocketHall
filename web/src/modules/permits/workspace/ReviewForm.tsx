@@ -180,9 +180,19 @@ function UnpaidBalanceWarning({ balanceCents, overrideUnpaidBalance, setOverride
   );
 }
 
+/** Whether staff agreed to close the permit with these inspections unfinished. Other issues need a new answer. */
+function useInspectionsOverride(permit: PermitDetail, status: string) {
+  const [agreedTo, setAgreedTo] = useState('');
+  const issues = (status === 'closed' && permit.status !== 'closed' && permit.closing_inspection_issues) || [];
+  const key = `${permit.id}:${issues.join(' ')}`;
+  const override = issues.length > 0 && agreedTo === key;
+  return { issues, override, waiting: issues.length > 0 && !override, setOverride: (agreed: boolean) => setAgreedTo(agreed ? key : '') };
+}
+
 function UnfinishedInspectionsWarning({ issues, override, setOverride }: {
   issues: string[]; override: boolean; setOverride: (override: boolean) => void;
 }) {
+  if (!issues.length) return null;
   return (
     <div role="alert" className="notice warning">
       <strong>Unfinished Inspections:</strong>
@@ -278,17 +288,13 @@ export default function ReviewForm(props: Review) {
   // What a denied permit left unpaid is due again once it is closed instead.
   const balanceCents = Number(permit.fee_summary?.balance_due_cents || 0) + Number(permit.fee_summary?.not_collected_cents || 0);
   const unpaidClose = status === 'closed' && balanceCents > 0;
-  const unfinished = (status === 'closed' && permit.status !== 'closed' && permit.closing_inspection_issues) || [];
-  // What was agreed to is these issues of this permit: others need a new answer.
-  const unfinishedKey = `${permit.id}:${unfinished.join(' ')}`;
-  const [overriddenKey, setOverriddenKey] = useState('');
-  const overrideInspections = overriddenKey === unfinishedKey;
+  const inspections = useInspectionsOverride(permit, status);
   const awaitingAsBuilt = status === 'closed' && permit.requires_as_built && permit.as_built_status !== 'approved';
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        saveReview(props, unfinished.length > 0 && overrideInspections);
+        saveReview(props, inspections.override);
       }}
     >
       <FormError error={reviewError} />
@@ -301,11 +307,7 @@ export default function ReviewForm(props: Review) {
       {unpaidClose && (
         <UnpaidBalanceWarning balanceCents={balanceCents} overrideUnpaidBalance={overrideUnpaidBalance} setOverrideUnpaidBalance={setOverrideUnpaidBalance} />
       )}
-      {unfinished.length > 0 && (
-        <UnfinishedInspectionsWarning
-          issues={unfinished} override={overrideInspections} setOverride={(agreed) => setOverriddenKey(agreed ? unfinishedKey : '')}
-        />
-      )}
+      <UnfinishedInspectionsWarning {...inspections} />
       <BusyButton
         type="submit"
         className="btn primary"
@@ -314,7 +316,7 @@ export default function ReviewForm(props: Review) {
           busy
           || (issuanceIssues.length > 0 && !overrideChecks)
           || (unpaidClose && !overrideUnpaidBalance)
-          || (unfinished.length > 0 && !overrideInspections)
+          || inspections.waiting
           || awaitingAsBuilt
         }
       >

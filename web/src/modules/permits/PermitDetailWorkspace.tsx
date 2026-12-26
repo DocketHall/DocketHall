@@ -82,7 +82,6 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
     isManager
     && permit.status === 'issued'
     && permit.certificate_of_occupancy === 'passed'
-    && !permit.closing_inspection_issues?.length
   );
 
   return (

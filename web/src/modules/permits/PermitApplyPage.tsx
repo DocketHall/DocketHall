@@ -86,7 +86,7 @@ interface PermitApplyPageProps {
   me?: UserPayload | null;
 }
 
-export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, fromQueue = false, onNavigate, me = null }: PermitApplyPageProps) {
+export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, fromQueue, onNavigate, me = null }: PermitApplyPageProps) {
   const keepRef = useKeepFocus();
   // Staff enter applications for other people, so nothing of their own is filled in.
   const forSomeoneElse = hasPermission(me, 'permits.manage');
