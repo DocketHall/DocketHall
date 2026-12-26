@@ -66,7 +66,7 @@ def compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, dail
         base = format_dollars(rate * hours / 100) if rate else (hourly_fee or "$0.00")
         day = parse_plain_cents(daily_fee)
         # Some hours never cost more than the whole day.
-        if rate and day and rate * hours > day:
+        if rate and day and rate * hours > day:  # harmless: at exactly the day rate both give the same amount
             base = format_dollars(day / 100)
     else:
         base = daily_fee or "$0.00"

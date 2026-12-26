@@ -251,3 +251,13 @@ def test_hours_the_city_holds_a_facility_are_explained(admin_client, anon_client
     (held,) = month(anon_client, "2030-01")["items"]
     assert (held["title"], held["event_date"], held["start_time"], held["end_time"]) == (
         "Hall — In use by the city", "2030-01-16", "18:00", "21:00")
+
+
+def test_a_hold_is_explained_only_by_that_days_entry_at_that_place():
+    from app.modules.calendar.public_month import _unexplained
+
+    items = [{"event_date": "2031-05-01", "location": "Town Hall, Room 2"}]
+    named = {"event_date": "2031-05-01", "location": "town hall"}
+    elsewhere = {"event_date": "2031-05-01", "location": "Park Pavilion"}
+    another_day = {"event_date": "2031-05-02", "location": "Town Hall"}
+    assert _unexplained([named, elsewhere, another_day], items) == [elsewhere, another_day]
