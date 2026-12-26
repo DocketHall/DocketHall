@@ -16,7 +16,7 @@
 """Who is told about what, by email and under the staff bell."""
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -84,7 +84,7 @@ def _staff_who_may_be_told(conn: Conn, group: str) -> list[Row]:
 
 
 @router.get("/notification-users")
-def list_notification_users(module_id: str, user: dict = Depends(_require_alert_manager)):
+def list_notification_users(module_id: str = Query(max_length=64), user: dict = Depends(_require_alert_manager)):
     """The active staff who can be chosen for a group of events, without their addresses."""
     _require_module_pref_access(module_id, user)
     with pool.connection() as conn:

@@ -18,6 +18,7 @@
 
 import pytest
 
+from app.registry import permission_label
 from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.payments import ok
 from tests.support.platform import sign_up
@@ -74,6 +75,6 @@ def test_agenda_staff_need_the_right_to_publish_in_the_code_or_the_records(admin
     body = {"chapter_id": chapter, "section_number": "9-1", "body": "Text", "ordinance_number": "12"}
     refused = sign_up("non_admin_staff", "agendas.manage").post(url, json=body)
     assert refused.status_code == 403
-    assert permission in refused.json()["detail"]
+    assert permission_label(permission) in refused.json()["detail"]
     allowed = sign_up("non_admin_staff", "agendas.manage", permission).post(url, json=body)
     assert allowed.status_code in (200, 201), allowed.text

@@ -113,7 +113,7 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
                   onChange={() => onToggleUser(ev.key, u.id)}
                 />
                 <span>
-                  {u.username}{!u.has_email && <span className="muted"> (no email — gavel only)</span>}
+                  {u.username}{!u.has_email && <> <span className="muted">(no email — gavel only)</span></>}
                 </span>
               </label>
             ))}
