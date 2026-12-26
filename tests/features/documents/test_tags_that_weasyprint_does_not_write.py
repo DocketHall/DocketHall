@@ -165,3 +165,25 @@ def test_a_statement_without_an_address_has_no_empty_paragraph():  # 01-006
 
     pdf = render_pdf_ua("Statement", _utility_statement_section_html({"amount_due": "$5.00"}))
     assert all(tag.get("/K") for tag in tags(pdf, "P"))
+
+
+def test_a_first_column_that_does_not_name_every_row_is_not_made_headers():
+    def cell(text, **span):
+        return {"html": text, **span}
+
+    plain = [[cell("Name"), cell("Paid")], [cell("Alpha"), cell("5")], [cell("Total", colspan=2)]]
+    one_column = [[cell("Name")], [cell("Alpha")]]
+    for rows in (plain, one_column):
+        assert '<th scope="row"' not in table_html(rows, 1)
+
+
+def test_a_narrow_csv_of_numbers_has_no_row_headers_and_no_caption():
+    from app.modules.agendas.agenda_pdf.doc_renderers import render_csv_body_html
+
+    html = render_csv_body_html(b"Year,Total\n2028,5\n")
+    assert "<td>2028</td>" in html and "<caption>" not in html
+
+
+def test_a_code_table_names_its_rows_only_when_the_first_of_several_columns_does():
+    for body in ("| Year | Total |\n|---|---|\n| 2028 | 5 |", "| Zone |\n|---|\n| North |"):
+        assert '<th scope="row"' not in "".join(code_body_html(body))
