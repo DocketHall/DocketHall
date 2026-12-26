@@ -72,7 +72,7 @@ describe('the staff menu around the submission backlog', () => {
   });
 
   it('highlights Manage Agendas when the menu has no entry for the backlog', async () => {
-    staffItems = STAFF.filter((it) => it.section !== 'agendas/queue');
+    staffItems = items(['agendas', 'Manage Agendas'], ['agendas-other', 'Another Page']);
     openPage('/app/agendas/queue/add');
     await screen.findByRole('heading', { level: 1, name: 'Submission Backlog' });
     expect(highlighted()).toEqual(['Manage Agendas']);
