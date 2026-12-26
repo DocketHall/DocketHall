@@ -18,6 +18,7 @@
 import csv
 import io
 import math
+import re
 import uuid
 from itertools import islice
 from typing import NamedTuple
@@ -36,6 +37,7 @@ from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_emails import waits_for_release
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
+from ...payments.mailing_addresses import split_city_line
 from ...payments.schema import normalize_date
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
 from .billed_periods import BilledUsage, Usage, usage_of_row
@@ -54,6 +56,9 @@ _CSV_HEADERS = [
     "customer_email",
     "mailing_address_line1",
     "mailing_address_line2",
+    "mailing_city",
+    "mailing_state",
+    "mailing_zip",
     "service_address",
     "billing_cycle",
     "billing_date",
@@ -79,12 +84,12 @@ def download_utility_csv_template(_: dict = Depends(require_utilities_staff)):
     writer = safe_csv_writer(buf)
     writer.writerow(_CSV_HEADERS)
     writer.writerow([
-        "1001-01", "JANE DOE", "jane.doe@example.com", "123 MAPLE AVE", "OAKDALE, MN 55000",
+        "1001-01", "JANE DOE", "jane.doe@example.com", "123 MAPLE AVE", "", "OAKDALE", "MN", "55000",
         "123 MAPLE AVE", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
         "", "0.00", "0.00", "10000001", "2026-08-16", "2026-11-16", "100000", "105400", "5400", "",
     ])
     writer.writerow([
-        "1001-02", "JOHN SMITH", "john.smith@example.com", "456 OAK ST", "OAKDALE, MN 55000",
+        "1001-02", "JOHN SMITH", "john.smith@example.com", "456 OAK ST", "APT 4", "OAKDALE", "MN", "55000",
         "456 OAK ST", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
         "", "0.00", "0.00", "10000002", "2026-08-16", "2026-11-16", "50200", "54100", "", "",
     ])
@@ -165,6 +170,27 @@ class _RowProblem(ValueError):
     """Why one row of an import was left out."""
 
 
+def _imported_address(row: dict) -> dict:
+    """The mailing address in the file, as statements and accounts keep it.
+
+    Its city, state and ZIP come from their own columns, or else from a second line such as "Oakdale, MN 55000". They are taken
+    together, so that a new city never joins the old ZIP on the account.
+    """
+    city, state, zip_code = (row.get(f"mailing_{part}", "") for part in ("city", "state", "zip"))
+    if not (city or state or zip_code):
+        city, state, zip_code = split_city_line(row.get("mailing_address_line2", ""))
+    elif not (city and state and zip_code):
+        raise _RowProblem("Fill in mailing_city, mailing_state and mailing_zip together, or leave all three blank")
+    elif not re.fullmatch(r"[A-Za-z]{2}", state):
+        raise _RowProblem("Invalid mailing_state; expected two letters, such as MN")
+    elif not re.fullmatch(r"[0-9]{5}(-[0-9]{4})?", zip_code):
+        raise _RowProblem("Invalid mailing_zip; expected 5 digits, such as 55000, or 55000-1234. A spreadsheet can drop a first 0")
+    return {
+        "mailing_address_line1": row.get("mailing_address_line1", ""), "mailing_address_line2": row.get("mailing_address_line2", ""),
+        "mailing_city": city, "mailing_state": state.upper(), "mailing_zip": zip_code,
+    }
+
+
 class _ImportRow(NamedTuple):
     """One row that passed every check, with what was worked out from it."""
 
@@ -178,6 +204,7 @@ class _ImportRow(NamedTuple):
     total_cons: float
     calc: dict
     usage: Usage
+    address: dict
     moved: bool  # to the other side of the city limits, or added outside them
 
 
@@ -196,6 +223,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
     except ValueError:
         raise _RowProblem("Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from None
 
+    address = _imported_address(row)
     try:
         prev_read = _num_field(row, "prev_read", 0.0)
         cur_read = _num_field(row, "cur_read", 0.0)
@@ -229,7 +257,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
         raise _RowProblem("Calculated total due cannot be negative")
     return _ImportRow(
         account_number, customer_name, customer_email, due_date, prev_read, cur_read, meter_cons, total_cons, calc,
-        usage, moved=outside_city != stored,
+        usage, address, moved=outside_city != stored,
     )
 
 
@@ -279,8 +307,7 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
         "late_penalty_pct": settings["late_penalty_pct"],
         "late_fee_label": late_fee_label(settings),
         "customer_name": customer_name,
-        "mailing_address_line1": row.get("mailing_address_line1", ""),
-        "mailing_address_line2": row.get("mailing_address_line2", ""),
+        **checked.address,
         "billing_date": billing_date,
         "due_date": due_date,
         "account_number": account_number,
@@ -346,13 +373,17 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
     saved = returned_row(conn.execute(
         "INSERT INTO utility_accounts "
         "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+        "mailing_city, mailing_state, mailing_zip, "
         "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, outside_city) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
         "ON CONFLICT (UPPER(account_number)) DO UPDATE SET "
         "customer_name=EXCLUDED.customer_name, "
         "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
         "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
         "mailing_address_line2=COALESCE(NULLIF(EXCLUDED.mailing_address_line2, ''), utility_accounts.mailing_address_line2), "
+        "mailing_city=COALESCE(NULLIF(EXCLUDED.mailing_city, ''), utility_accounts.mailing_city), "
+        "mailing_state=COALESCE(NULLIF(EXCLUDED.mailing_state, ''), utility_accounts.mailing_state), "
+        "mailing_zip=COALESCE(NULLIF(EXCLUDED.mailing_zip, ''), utility_accounts.mailing_zip), "
         "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
         "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
         "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
@@ -362,8 +393,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
             account_number,
             customer_name,
             customer_email,
-            row.get("mailing_address_line1", ""),
-            row.get("mailing_address_line2", ""),
+            *checked.address.values(),
             service_addr,
             cycle,
             meter_id,

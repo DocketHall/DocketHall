@@ -22,7 +22,7 @@ import time
 
 import pytest
 
-from tests.support.payments import import_batch, ok, sql
+from tests.support.payments import import_batch, make_account, ok, sql, uid, upload
 
 SETTINGS = "/api/integrations/print-mail"
 WEBHOOK = "/api/utilities/mail-webhook"
@@ -240,6 +240,41 @@ def test_the_webhook_secret_is_shown_only_masked(admin_client, mail_on):
     assert seen["webhook_secret_masked"] and SECRET not in str(seen)
 
 
+@pytest.mark.parametrize(("typed", "saved", "sent"), [
+    # The columns of the file.
+    ({"mailing_address_line2": "Apt 4", "mailing_city": "Oakridge", "mailing_state": "mn", "mailing_zip": "55000-1234"}, None,
+     ("Apt 4", "Oakridge", "MN", "55000-1234")),
+    # They replace what the account had.
+    ({"mailing_address_line2": "", "mailing_city": "Oakridge", "mailing_state": "MN", "mailing_zip": "55000"}, ("Elmwood", "WI", "54000"),
+     (None, "Oakridge", "MN", "55000")),
+    # So does a second line that holds the city.
+    ({"mailing_address_line2": "Oakridge, MN 55000"}, ("Elmwood", "WI", "54000"), (None, "Oakridge", "MN", "55000")),
+    # A file that names no city leaves the account's.
+    ({"mailing_address_line2": "Apt 4"}, ("Elmwood", "WI", "54000"), ("Apt 4", "Elmwood", "WI", "54000")),
+])
+def test_an_imported_statement_is_mailed_to_the_address_in_the_file(admin_client, mail_on, monkeypatch, typed, saved, sent):
+    from app.modules.utilities import mailing as utility_mailing
+
+    if saved:
+        number = make_account(admin_client, mailing_city=saved[0], mailing_state=saved[1], mailing_zip=saved[2])["account_number"]
+    else:
+        number = f"NEW-{uid()}"
+    found = []
+    find_address = utility_mailing._resolve_bill_mailing_address
+    monkeypatch.setattr(utility_mailing, "_resolve_bill_mailing_address", lambda *args: found.append(find_address(*args)) or found[-1])
+    monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", lambda *_args: "ltr_1")
+    columns = {"customer_name": "Pat Payer", "mailing_address_line1": "1 Main St", **typed}
+    text = f"account_number,{','.join(columns)}\n{number}," + ",".join(f'"{v}"' for v in {**columns}.values())
+    # The mailed batch needs something owed.
+    text = text.replace("customer_name,", "customer_name,previous_balance,", 1).replace('"Pat Payer",', '"Pat Payer","10",', 1)
+    batch = ok(upload(admin_client, "/api/utilities/import-csv", text), 201)
+    assert batch["errors"] == []
+    assert ok(mail(admin_client, batch))["sent_count"] == 1
+    to = found[0][0]
+    assert (to.get("address_line2"), to["address_city"], to["address_state"], to["address_zip"]) == sent
+    assert sql("SELECT mailing_city, mailing_state, mailing_zip FROM utility_accounts WHERE account_number = %s", number) == sent[1:]
+
+
 @pytest.mark.parametrize(("line2", "sent"), [
     ("Apt 4", "Apt 4"),
     ("PO Box 12345", "PO Box 12345"),
@@ -257,10 +292,7 @@ def test_the_second_address_line_is_mailed_unless_it_is_the_city_line(admin_clie
         return io.BytesIO(b'{"id": "ltr_1"}')
 
     monkeypatch.setattr(http_client, "public_urlopen", answer)
-    batch = import_batch(admin_client, mailing_address_line2=line2)
-    # The import file has no columns for these: staff type them on the account.
-    sql("UPDATE utility_accounts SET mailing_city = 'Oakridge', mailing_state = 'MN', mailing_zip = '55000' WHERE UPPER(account_number) IN "
-        "(SELECT UPPER(account_number) FROM municipal_bills WHERE statement_meta->>'batch_id' = %s)", str(batch["batch_id"]))
+    batch = import_batch(admin_client, mailing_address_line2=line2, mailing_city="Oakridge", mailing_state="MN", mailing_zip="55000")
     assert ok(mail(admin_client, batch))["sent_count"] == 1
     [request] = requests
     field = b'name="to[address_line2]"\r\n\r\n'
