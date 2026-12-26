@@ -64,3 +64,11 @@ def test_an_early_due_date_saved_before_does_not_stop_other_changes(admin_client
     ok(admin_client.patch(f"/api/records/requests/{request_number}", json={"due_date": "2020-01-01", "assigned_to": "Lee"}))
     ok(admin_client.patch(f"/api/records/requests/{request_number}", json={"due_date": ""}))
     assert saved() == ""
+
+
+def test_a_due_date_is_compared_with_its_own_request(admin_client, anon_client, request_number):
+    ok(anon_client.post("/api/records/requests/public", json={"requester_name": "Kim", "subject": "Maps"}), 201)
+    sql("UPDATE public_records_requests SET created_at = '2020-01-01T12:00:00Z' WHERE id <> %s", request_number)
+    sql("UPDATE public_records_requests SET created_at = '2026-03-02T18:00:00Z' WHERE id = %s", request_number)
+    res = admin_client.patch(f"/api/records/requests/{request_number}", json={"due_date": "2026-02-01"})
+    assert res.status_code == 400, res.text
