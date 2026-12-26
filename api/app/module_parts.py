@@ -383,6 +383,8 @@ class PublicSection:
     card: str
     # Who still sees what is in it on the staff screens while it is hidden. Anyone with one of these does.
     staff: tuple[str, ...]
+    # The module whose card this is, when it is not the tool's own and may be left out of an installation.
+    owner: str = ""
 
 
 @dataclass(frozen=True)

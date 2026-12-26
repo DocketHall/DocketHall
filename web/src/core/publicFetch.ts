@@ -16,6 +16,7 @@
  */
 
 import { ApiError, formatApiError } from './api.js';
+import { refusalFallback } from './http.js';
 import { publicRequest } from './publicRequest.js';
 import type { JsonAnswer } from './types.js';
 
@@ -41,7 +42,7 @@ export async function publicFetch<T = JsonAnswer>(
     throw new ApiError('Network error. Check your connection and try again.');
   }
   const data = await r.json().catch(() => null);
-  if (!r.ok) throw new ApiError(formatApiError(data, fallback), r.status, data?.detail);
+  if (!r.ok) throw new ApiError(formatApiError(data, refusalFallback(r.status) || fallback), r.status, data?.detail);
   if (data === null) throw new ApiError(fallback, r.status);
   return data;
 }

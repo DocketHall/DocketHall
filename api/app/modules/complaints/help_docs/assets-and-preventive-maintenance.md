@@ -24,7 +24,7 @@ Have each asset's name, location and how often it needs service.
 2. Select **+ Add Asset**, fill in **Asset Name**, category, location, status and condition, and set **PM Interval (Days, 0 = none)** and **Last Maintained**. Select **Add Asset**.
 3. To change one, select **Edit**, then **Save Asset**.
 4. Check **PM Due Only** to see what is due.
-5. Select **Generate Due PM Work Orders** to create orders for everything due.
+5. Select **Generate Due PM Work Orders** to create orders for everything due. The number on the button counts what is due and has no unfinished order.
 6. For a one-off job, select **+ Work Order** on the asset.
 
 ## What happens next
@@ -40,6 +40,7 @@ Edit the asset, or set its status to **Retired** to stop maintenance. Delete unw
 ## If something goes wrong
 
 - "Asset tag '…' already exists": use another tag, or leave **Asset Tag** blank to get one.
+- "Last Maintained cannot be a date in the future": enter the day the work was done.
 - Nothing is generated: nothing is due, or each due asset already has an open order.
 - The **Work Orders** column is missing: the work orders feature is off.
 

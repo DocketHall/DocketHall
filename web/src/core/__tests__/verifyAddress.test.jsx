@@ -73,6 +73,18 @@ it('asks for no file when proof is shown at City Hall, and keeps the form when i
   expect(onChange).not.toHaveBeenCalled();
 });
 
+it('says the limit for a file that is too big, without sending it', async () => {
+  show();
+  fireEvent.click(button('Verify Home'));
+  fireEvent.change(screen.getByLabelText(/^What shows/), { target: { value: 'lease' } });
+  const file = new File(['%PDF-'], 'lease.pdf', { type: 'application/pdf' });
+  Object.defineProperty(file, 'size', { value: 8 * 1024 * 1024 + 1 });
+  fireEvent.change(screen.getByLabelText(/^File/), { target: { files: [file] } });
+  fireEvent.submit(button('Send to the City').closest('form'));
+  expect(await screen.findByText(/The file must be 8 MB or smaller/)).toBeInTheDocument();
+  expect(mockApi).not.toHaveBeenCalled();
+});
+
 it('withdraws a request after asking', async () => {
   show({ ...HOME, verification: { ...NEVER, waiting: true } });
   expect(screen.getByText(/The city is checking this address/)).toBeInTheDocument();
@@ -92,6 +104,15 @@ it.each([
 ])('says where an address stands: %o', (verification, said) => {
   show({ ...HOME, verification: { ...NEVER, ...verification } });
   expect(screen.getByText(said)).toBeInTheDocument();
+});
+
+it.each([
+  { state: 'declined', reason: 'The bill is old' },
+  { state: 'ended', reason: 'The bill is old' },
+])('does not repeat an old reason while a new request waits: %o', (verification) => {
+  show({ ...HOME, verification: { ...NEVER, ...verification, waiting: true } });
+  expect(screen.getByText(/The city is checking this address/)).toBeInTheDocument();
+  expect(screen.queryByText(/The bill is old/)).not.toBeInTheDocument();
 });
 
 it('offers verification only where the city does it, and renewal only near the end', () => {

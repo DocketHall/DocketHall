@@ -213,6 +213,8 @@ export interface AssetSummaryData {
   operational: number;
   needs_attention: number;
   pm_due: number;
+  /** Those due that have no unfinished work order. */
+  pm_to_order: number;
 }
 
 export interface QueueStatsData {
