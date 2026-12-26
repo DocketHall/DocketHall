@@ -15,6 +15,7 @@
 """Properties that are inspected again and again: the next day, who is reminded, the certificate, and who may do what."""
 
 import pytest
+from app.dates import in_words
 
 from tests.support.clock import set_clock
 from tests.support.payments import clerk, ok, sql
@@ -71,7 +72,7 @@ def test_an_inspection_is_due_30_days_ahead_and_late_after_its_day(admin_client,
     assert (listed["id"], listed["due_status"]) == (made["id"], due)
     mail = catch_mail(monkeypatch)
     assert ok(admin_client.post(f"{URL}/send-reminders"))["sent_count"] == len(mail) == (due in ("overdue", "due_soon"))
-    assert all("12 Elm St" in body and next_day in body for _, _, body in mail)
+    assert all("12 Elm St" in body and in_words(next_day) in body for _, _, body in mail)
 
 
 def test_the_certificate_says_what_was_inspected(admin_client):
@@ -80,7 +81,7 @@ def test_the_certificate_says_what_was_inspected(admin_client):
     inspect(admin_client, made, "passed", inspector="Ida Inspector")
     text = pdf_text(admin_client.get(f"{URL}/{made['id']}/certificate").content)
     for part in ("CertificateofCompliance—FIRESAFETY", f"CMP-2028-{made['id']:04d}", "12ElmSt", "PAR-7/4unit(s)", "OliveOwner",
-                 "AlAgent(555-010-0100)", "January31,2028(Passed)", "IdaInspector", "January31,2029", "StatusActive"):
+                 "AlAgent(555-010-0100)", "31Jan2028(Passed)", "IdaInspector", "31Jan2029", "StatusActive"):
         assert part in text, part
 
 
@@ -139,7 +140,7 @@ def test_a_property_that_failed_is_reminded_of_its_reinspection(admin_client, mo
     mail = catch_mail(monkeypatch)
     assert ok(admin_client.post(f"{URL}/send-reminders"))["recipients"] == ["agent@example.com"]
     (_, subject, body), = mail
-    assert "Reinspection Due" in subject and "reinspection for 12 Elm St is due soon" in body and "2028-03-01" in body
+    assert "Reinspection Due" in subject and "reinspection for 12 Elm St is due soon" in body and "1 Mar 2028" in body
 
 
 @pytest.mark.parametrize(("dates", "detail"), [
@@ -171,7 +172,7 @@ def test_a_late_reinspection_is_overdue(admin_client, status, next_day, due):
 
 
 @pytest.mark.parametrize(("status", "next_day", "says"), [
-    ("active", "2030-01-14", "ThenextinspectionwasdueJanuary14,2030andisoverdue."),
+    ("active", "2030-01-14", "Thenextinspectionwasdue14Jan2030andisoverdue."),
     ("suspended", "2030-02-01", "programforthispropertyissuspended."),
     ("inactive", "2030-02-01", "programforthispropertyisinactive."),
     ("active", "2030-01-15", "")])
