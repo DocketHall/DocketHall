@@ -214,3 +214,10 @@ def test_a_case_closed_with_no_resolution_can_still_be_edited(admin_client, case
     sql("UPDATE complaints SET status = 'resolved' WHERE id = %s", number)
     assert change(admin_client, case, internal_notes="Filed away")["internal_notes"] == "Filed away"
     assert admin_client.patch(case, json={"status": "dismissed"}).status_code == 400
+
+
+@pytest.mark.parametrize(("stage", "after"), [("intake", "formal_nov"), ("closed", "formal_nov"), ("citation", "citation")])
+def test_a_notice_of_violation_never_moves_a_case_back(stage, after):
+    from app.modules.complaints.casework import _stage_after
+
+    assert _stage_after("notice_of_violation", stage) == after
