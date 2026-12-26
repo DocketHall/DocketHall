@@ -28,7 +28,7 @@ from fastapi.responses import Response, StreamingResponse
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...dates import in_words
+from ...dates import in_words, passed_date
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...storage import (
@@ -45,7 +45,6 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from ...rows import returned_row
 from .agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
-from .agenda_pdf.legislative import passed_date
 from .helpers import (
     load_agenda,
     load_preferences,

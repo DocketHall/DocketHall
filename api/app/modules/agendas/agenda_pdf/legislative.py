@@ -25,7 +25,6 @@ The template holds every word above the signatures. A paragraph says how it is s
 
 The models are at lmc.org/handbook7. They use 12pt Times New Roman on Letter paper with 1 inch margins.
 """
-from datetime import date
 import re
 
 from ....pdf.lists import has_typed_list, typed_html
@@ -53,16 +52,6 @@ _CSS = """
     .line span { overflow-wrap: anywhere; min-width: 0; max-width: 3in; }
     .line div { flex: 1; border-bottom: 0.75pt solid #000; height: 18pt; }
 """
-
-
-def passed_date(meeting_date: str) -> str:
-    """The day a council passed something, as the models write it, with blanks when no day is set."""
-    try:
-        day = date.fromisoformat(meeting_date)
-    except ValueError:
-        return "_____ day of ______________, ______"
-    ending = "th" if 10 < day.day % 100 < 14 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
-    return f"{day.day}{ending} day of {day:%B}, {day.year}"
 
 
 def _marked(escaped: str) -> str:

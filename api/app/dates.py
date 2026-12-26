@@ -96,6 +96,15 @@ def in_words(value: date | str | None) -> str:
     return long_date(day)
 
 
+def passed_date(value: str) -> str:
+    """The day something was passed, as a resolution says it: "26th day of December, 2026", or blanks to fill in."""
+    day = saved_date(value)
+    if not day:
+        return "[insert day here] day of [insert month here], [insert year here]"
+    ending = "th" if 10 < day.day % 100 < 14 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
+    return f"{day.day}{ending} day of {day:%B}, {day.year}"
+
+
 def add_months(start: date, months: int) -> date:
     """The same day `months` later, or the last day of that month when it is shorter."""
     month_index = (start.month - 1) + months
