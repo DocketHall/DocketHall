@@ -18,6 +18,7 @@
 import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
+import { todayIso } from '../../core/api.js';
 import type { ComplianceForm } from './types.js';
 
 export const PROGRAM_TYPES = [
@@ -98,7 +99,7 @@ export default function ComplianceProgramForm({ form, setForm, editId, headingRe
           </div>
           <div className="field field-sm">
             <label htmlFor="cp-last">Last Inspected</label>
-            <input id="cp-last" type="date" value={form.last_inspected_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, last_inspected_date: value })); }} />
+            <input id="cp-last" type="date" max={todayIso()} value={form.last_inspected_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, last_inspected_date: value })); }} />
           </div>
           <div className="field field-sm">
             <label htmlFor="cp-next">Next Inspection Due</label>

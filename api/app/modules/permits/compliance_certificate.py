@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The Certificate of Compliance of a recurring program, and leave to print one without a pass."""
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from psycopg import sql
@@ -32,7 +34,7 @@ from .certificates import qr_verification_html, verify_url
 from .compliance_rows import row_to_comp_program
 from .licensing_staff import require_licensing_staff
 from .models import CertificateOverrideIn
-from .printed import agent_text, day_text, last_inspection_text
+from .printed import agent_text, day_text, last_inspection_text, overdue_text
 from .queries import _COMP_COLS
 
 router = APIRouter()
@@ -47,7 +49,16 @@ def _has_passed(p: dict | Row) -> bool:
     return p["last_result"] == "passed" and p["status"] != "non_compliant"
 
 
-def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, other_format: str = "") -> bytes:
+def _warnings(p: dict, today: date) -> str:
+    """What has stopped holding since the property passed."""
+    due = date.fromisoformat(p["next_inspection_date"]) if p["next_inspection_date"] else None
+    text = overdue_text(due, today)
+    if p["status"] in ("suspended", "inactive"):
+        text += f" The city's inspection program for this property is {p['status']}."
+    return f"<p><strong>{esc(text.strip())}</strong></p>" if text else ""
+
+
+def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, today: date, other_format: str = "") -> bytes:
     """Build the tagged PDF certificate for one compliance program row."""
     cert_num = p["certificate_number"] or f"PROG-{p['id']}"
     tbl_rows = [
@@ -65,7 +76,7 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, other_form
     body = (
         f"{letterhead}<h1>Certificate of Compliance — {esc(p['program_type'].upper())}</h1>"
         f'<p class="meta">Certificate Number: <strong>{esc(cert_num)}</strong></p>'
-        f"{'' if _has_passed(p) else f'<p>{esc(_NOT_PASSED_TEXT)}</p>'}"
+        f"{'' if _has_passed(p) else f'<p>{esc(_NOT_PASSED_TEXT)}</p>'}{_warnings(p, today)}"
         f"{kv_table_html(tbl_rows, caption='Compliance Program Details')}"
         f"{qr_verification_html(verify_label, check_url, alt="QR code to verify this certificate online") if check_url else ''}{other_format}"
     )
@@ -121,7 +132,8 @@ def get_compliance_certificate_pdf(
             )
         letterhead, other_format = letterhead_html(conn), other_format_html(conn)
         check_url = verify_url(conn, "recurring_compliance_programs", prog_id, tenancy.resolve_tenant_base_url())
-    pdf_bytes = _render_certificate_pdf(row_to_comp_program(row, city_today()), letterhead, check_url, other_format)
+        today = city_today(conn)
+    pdf_bytes = _render_certificate_pdf(row_to_comp_program(row, today), letterhead, check_url, today, other_format)
     return Response(
         content=pdf_bytes, media_type="application/pdf",
         headers={
