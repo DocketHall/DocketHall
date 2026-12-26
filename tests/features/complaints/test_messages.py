@@ -109,3 +109,16 @@ def test_a_receipt_goes_only_to_an_email_address_within_its_limit(monkeypatch, a
     monkeypatch.setattr(module.mail, "send_direct_email", lambda to, *_, **__: sent.append(to))
     module.confirm_receipt(None, address, "Received", "Your number is 1", "/#complaints", purpose="complaint")
     assert sent == ([[address]] if mailed else [])
+
+
+@pytest.mark.parametrize(("address", "mail_works", "emailed"), [
+    ("pat@example.com", True, True), ("", True, False), ("pat@example.com", False, False)])
+def test_staff_learn_whether_anybody_was_emailed(admin_client, anon_client, address, mail_works, emailed):
+    from tests.support.outbox import mail_settings
+
+    if mail_works:
+        mail_settings()
+    complaint = file_complaint(anon_client, complainant_email=address)
+    assert ok(say(admin_client, complaint, "We will look"), 201)["complainant_emailed"] is emailed
+    assert messages(complaint) == 1
+    assert "complainant_emailed" not in ok(say(admin_client, complaint, "Call the owner", is_internal=True), 201)

@@ -28,6 +28,9 @@ export interface Facility {
   rules: string;
   is_active: boolean;
   sort_order: number;
+  /** These two are in the staff list only. Deleting the facility deletes its reservations. */
+  reservation_count?: number;
+  upcoming_reservation_count?: number;
 }
 
 /** A time a facility is taken. */

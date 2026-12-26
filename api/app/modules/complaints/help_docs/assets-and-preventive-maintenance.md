@@ -40,7 +40,7 @@ Edit the asset, or set its status to **Retired** to stop maintenance. Delete unw
 ## If something goes wrong
 
 - "Asset tag '…' already exists": use another tag, or leave **Asset Tag** blank to get one.
-- "Last Maintained cannot be a date in the future": enter the day the work was done.
+- "Last Maintained cannot be a date in the future" or "Installed Date cannot be a date in the future": enter the day it was done.
 - Nothing is generated: nothing is due, or each due asset already has an open order.
 - The **Work Orders** column is missing: the work orders feature is off.
 

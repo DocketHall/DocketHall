@@ -114,12 +114,20 @@ _WHAT_HAPPENED = {
 PAYMENT_WORDS = {"unpaid": "not paid yet", "paid": "paid", "waived": "nothing to pay"}
 
 
+def _fee_line(res: dict) -> str:
+    """The fee, unless the reservation ended before it was paid: then nobody owes it."""
+    if res["status"] in ("cancelled", "declined") and res["payment_status"] != "paid":
+        return ""
+    return f"\nFee: {res['fee_amount']} ({PAYMENT_WORDS[res['payment_status']]})"
+
+
 def tell_new_status(res: dict, *, conn: Conn) -> None:
     send_direct_email(
         [res["requester_email"]],
         f"[DocketHall] Reservation {res['reservation_number']} {res['status'].title()}",
         f"Your reservation ({res['reservation_number']}) for {res['facility_name']} on {reservation_when(res)} "
-        f"{_WHAT_HAPPENED[res['status']]}.\nFee: {res['fee_amount']} ({PAYMENT_WORDS[res['payment_status']]})"
+        f"{_WHAT_HAPPENED[res['status']]}."
+        + _fee_line(res)
         + (f"\nNote: {res['staff_notes']}" if res["staff_notes"] else "")
         + (
             "\n\nYou have paid for this reservation. Cancelling it does not return the money by itself, and this "

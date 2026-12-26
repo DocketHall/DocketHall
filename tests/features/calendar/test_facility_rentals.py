@@ -245,12 +245,40 @@ def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     assert "/reserve/facility-" in body
 
 
-@pytest.mark.parametrize(("status", "said_so"), [
-    ("pending", "is waiting for city staff to review it."), ("declined", "was declined."), ("cancelled", "is cancelled.")])
-def test_a_new_status_is_put_in_plain_words(admin_client, mail, status, said_so):
-    ok(change(admin_client, make_reservation(status="approved"), status=status))
+def test_a_reopened_request_is_waiting_again(admin_client, mail):
+    ok(change(admin_client, make_reservation(status="declined"), status="pending"))
     ((_, _, body),) = mail()
-    assert f"(Full Day / 24hrs) {said_so}\nFee: " in body and "(not paid yet)" in body and "marked" not in body
+    assert "(Full Day / 24hrs) is waiting for city staff to review it.\nFee: $80.00 (not paid yet)" in body
+
+
+@pytest.mark.parametrize(("status", "said_so"), [("declined", "was declined."), ("cancelled", "is cancelled.")])
+def test_an_ended_reservation_mentions_its_fee_only_when_it_was_paid(admin_client, mail, status, said_so):
+    for payment in ("unpaid", "waived", "paid"):
+        ok(change(admin_client, make_reservation(status="pending", payment_status=payment), status=status, staff_notes="Sorry"))
+    unpaid, waived, paid = (body for _, _, body in mail())
+    for body in (unpaid, waived):
+        assert f"(Full Day / 24hrs) {said_so}\nNote: Sorry" in body and "Fee" not in body and "$80.00" not in body
+    assert f"(Full Day / 24hrs) {said_so}\nFee: $80.00 (paid)\nNote: Sorry" in paid
+
+
+@pytest.mark.parametrize(("before", "allowed"), [
+    ("unconfirmed", {"pending", "approved", "declined", "cancelled"}), ("pending", {"approved", "declined", "cancelled"}),
+    ("approved", {"cancelled"}), ("declined", {"pending"}), ("cancelled", {"approved"})])
+def test_a_status_changes_only_to_one_that_makes_sense(admin_client, before, allowed):
+    for after in ("pending", "approved", "declined", "cancelled"):
+        res = change(admin_client, make_reservation(status=before), status=after)
+        assert res.status_code == (200 if after in allowed | {before} else 409), after
+
+
+def test_a_refused_status_says_why(admin_client):
+    declined, approved, cancelled = (make_reservation(status=s) for s in ("declined", "approved", "cancelled"))
+    assert refusal(change(admin_client, declined, status="approved")) == (
+        409, "This request was declined. Reopen it before you change its status.")
+    assert refusal(change(admin_client, approved, status="declined")) == (
+        409, "This reservation is approved, so it cannot be declined.")
+    assert refusal(change(admin_client, cancelled, status="pending")) == (
+        409, "This reservation is cancelled, so it cannot be sent back for review.")
+    assert ok(change(admin_client, declined, staff_notes="Called back"))["status"] == "declined"
 
 
 def approved_mail(admin, mail, **made):
@@ -380,6 +408,39 @@ def test_facilities_staff_keep(admin_client, anon_client):
     assert [refusal(r) for r in refused] == [
         (400, "Facility name is required"), (409, "Facility 'Hall' already exists"), (400, "Facility name cannot be empty"),
         (409, "A facility with that name already exists"), (404, "Facility not found"), (404, "Facility not found")]
+
+
+@pytest.mark.parametrize("typed", ["many", "0", "-5", "12.5", "60 people"])
+def test_a_capacity_is_a_whole_number(admin_client, hall, typed):
+    message = "Enter how many people fit as a whole number, such as 60"
+    assert refusal(admin_client.post(f"{URL}/facilities", json={"name": "Barn", "capacity": typed})) == (400, message)
+    res = admin_client.patch(f"{URL}/facilities/{hall}", json={"capacity": typed})
+    assert refusal(res) == (400, message) and res.json()["detail"][0]["loc"][-1] == "capacity"
+
+
+def test_a_capacity_saved_in_words_does_not_stop_other_changes(admin_client, hall):
+    sql("UPDATE reservable_facilities SET capacity = '60 people' WHERE id = %s", hall)
+    kept = ok(admin_client.patch(f"{URL}/facilities/{hall}", json={"capacity": "60 people", "rules": "Quiet"}))
+    assert (kept["capacity"], kept["rules"]) == ("60 people", "Quiet")
+    assert ok(admin_client.patch(f"{URL}/facilities/{hall}", json={"capacity": ""}))["capacity"] == ""
+
+
+def test_the_staff_list_counts_the_reservations_that_go_with_a_facility(admin_client, hall):
+    made = [("approved", 0), ("pending", 1), ("unconfirmed", 2), ("declined", 3), ("cancelled", 4), ("approved", -1), ("unconfirmed", 5)]
+    for n, (status, days) in enumerate(made):
+        sql("INSERT INTO facility_reservations (facility_id, facility_name, reservation_number, event_date, requester_name, status, "
+            "confirm_expires_at) VALUES (%s, 'Hall', %s, %s, 'Kim', %s, now() + interval '1 day')",
+            hall, f"RES-{n}", _city_day(days), status)
+    sql("UPDATE facility_reservations SET confirm_expires_at = now() - interval '1 day' WHERE reservation_number = 'RES-6'")
+    empty = add_hall(admin_client, "Annex")
+    counts = {f["id"]: (f["reservation_count"], f["upcoming_reservation_count"]) for f in ok(admin_client.get(f"{URL}/facilities"))}
+    assert counts == {hall: (6, 3), empty: (0, 0)}
+
+
+def _city_day(days):
+    from app.civic_time import city_today
+
+    return city_today() + timedelta(days=days)
 
 
 def test_a_facility_with_a_paid_reservation_stays(admin_client):

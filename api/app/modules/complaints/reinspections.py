@@ -24,6 +24,7 @@ from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...civic_time import city_today
 from ...db import pool
+from ...field_errors import field_error
 from ...rows import Conn
 from . import queries
 from .case_view import load_staff_case
@@ -68,6 +69,19 @@ def _check_extension(new_deadline: str, today: str, nov_deadline: str, reinspect
     return parsed
 
 
+def _check_visited(typed: str, today: str) -> str:
+    """The day of a visit that was made. Without one, it was today."""
+    if not typed:
+        return today
+    try:
+        visited = date.fromisoformat(typed).isoformat()
+    except ValueError:
+        raise field_error("Enter the date of the visit", "inspect_date") from None
+    if visited > today:
+        raise field_error("The result of a visit cannot be dated in the future", "inspect_date")
+    return visited
+
+
 def _move_case_on(conn: Conn, complaint_id: int, outcome: str, visit_date: str, *, resolve: bool) -> None:
     if outcome == "scheduled":
         queries.schedule_visit(conn, complaint_id, visit_date)
@@ -92,6 +106,8 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
             raise HTTPException(status_code=404, detail="Complaint not found")
         if outcome == "extended":
             visit_date = _check_extension(visit_date, today, dates["nov_compliance_deadline"], dates["reinspection_date"])
+        elif outcome != "scheduled":
+            visit_date = _check_visited(visit_date, today)
         visit_date = visit_date or today
         queries.insert_reinspection(
             conn, complaint_id, inspect_date=visit_date, inspector=body.inspector.strip() or user["username"],

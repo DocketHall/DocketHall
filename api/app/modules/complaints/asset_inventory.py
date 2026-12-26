@@ -47,10 +47,11 @@ def _read_date(body: AssetIn | AssetPatch, field: str) -> date | None:
     return parse_optional_date(getattr(body, field), f"Invalid {field} (expected YYYY-MM-DD)")
 
 
-def _refuse_future_maintenance(done: date | None, today: date) -> None:
-    """The next date is worked out from this one, so a day still to come would hide maintenance that is due."""
-    if done and done > today:
-        raise field_error("Last Maintained cannot be a date in the future", "last_maintained_at")
+def _refuse_future_dates(dates: dict, today: date) -> None:
+    """The next maintenance is worked out from these, so a day still to come would hide what is due."""
+    for field, label in (("last_maintained_at", "Last Maintained"), ("installed_date", "Installed Date")):
+        if dates.get(field) and dates[field] > today:
+            raise field_error(f"{label} cannot be a date in the future", field)
 
 
 def _row_to_asset(r: Row, today: date) -> dict:
@@ -110,7 +111,7 @@ def add_asset(body: AssetIn) -> dict:
         raise HTTPException(status_code=400, detail="Asset name is required")
     dates = {field: _read_date(body, field) for field in _DATES}
     today = city_today()
-    _refuse_future_maintenance(dates["last_maintained_at"], today)
+    _refuse_future_dates(dates, today)
     tag = body.asset_tag.strip()
     with pool.connection() as conn, conn.transaction():
         try:
@@ -150,7 +151,7 @@ def _asset_changes(body: AssetPatch) -> dict:
 def edit_asset(asset_id: int, body: AssetPatch, user: dict) -> dict:
     changes = _asset_changes(body)
     with pool.connection() as conn, conn.transaction():
-        _refuse_future_maintenance(changes.get("last_maintained_at"), city_today(conn))
+        _refuse_future_dates(changes, city_today(conn))
         saved = queries.lock_maintenance(conn, asset_id)
         if not saved:
             raise HTTPException(status_code=404, detail="Asset not found")

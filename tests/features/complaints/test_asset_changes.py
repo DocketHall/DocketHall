@@ -113,3 +113,14 @@ def test_maintenance_cannot_be_recorded_as_done_in_the_future(admin_client):
     made = make_asset(admin_client, last_maintained_at=city_today().isoformat())["id"]
     assert admin_client.patch(f"{URL}/{made}", json={"last_maintained_at": tomorrow}).status_code == 400
     ok(admin_client.patch(f"{URL}/{made}", json={"last_maintained_at": city_today().isoformat()}))
+
+
+def test_an_asset_cannot_be_installed_in_the_future(admin_client):
+    today, tomorrow = (city_today() + timedelta(days=n) for n in (0, 1))
+    made = make_asset(admin_client, installed_date=today.isoformat())["id"]
+    for refused in (admin_client.post(URL, json={"name": "Pump", "installed_date": tomorrow.isoformat()}),
+                    admin_client.patch(f"{URL}/{made}", json={"installed_date": tomorrow.isoformat()})):
+        [problem] = refused.json()["detail"]
+        assert (refused.status_code, problem["loc"][-1], problem["msg"]) == (
+            400, "installed_date", "Installed Date cannot be a date in the future")
+    assert sql("SELECT array_agg(installed_date) FROM municipal_assets") == ([today],)

@@ -139,12 +139,64 @@ def test_a_fine_that_is_not_an_amount_is_refused_in_plain_words(admin_client, ca
     ({"outcome": "in_compliance", "resolve_if_compliant": True}, "resolved", "closed"),
 ])
 def test_what_a_visit_does_to_the_case(admin_client, case, visit, status, stage):
-    after = ok(admin_client.post(f"{case}/reinspections", json={**visit, "inspect_date": day(3)}), 201)
+    # Only a visit still to come has a later date.
+    when = day(3) if visit["outcome"] == "scheduled" else day(0)
+    after = ok(admin_client.post(f"{case}/reinspections", json={**visit, "inspect_date": when}), 201)
     assert (after["status"], after["enforcement_stage"]) == (status, stage)
-    assert after["reinspection_date"] == (day(3) if visit["outcome"] == "scheduled" else "")
+    assert after["reinspection_date"] == (when if visit["outcome"] == "scheduled" else "")
     assert bool(after["resolved_at"]) == (status == "resolved")
-    assert [(r["inspect_date"], r["inspector"]) for r in after["reinspections"]] == [(day(3), "admin")]
-    assert after["activity"][0]["note"] == f"Reinspection ({day(3)}): {visit['outcome'].replace('_', ' ')}"
+    assert [(r["inspect_date"], r["inspector"]) for r in after["reinspections"]] == [(when, "admin")]
+    assert after["activity"][0]["note"] == f"Reinspection ({when}): {visit['outcome'].replace('_', ' ')}"
+
+
+@pytest.mark.parametrize("outcome", ["in_compliance", "non_compliant"])
+def test_a_visit_has_no_result_before_it_is_made(admin_client, case, outcome):
+    for typed, message in ((day(1), "The result of a visit cannot be dated in the future"), ("soon", "Enter the date of the visit")):
+        res = admin_client.post(f"{case}/reinspections", json={"outcome": outcome, "inspect_date": typed, "resolve_if_compliant": True})
+        assert (res.status_code, res.json()["detail"][0]["msg"]) == (400, message)
+    after = ok(admin_client.get(case))
+    assert (after["status"], after["reinspections"]) == ("submitted", [])
+    made = ok(admin_client.post(f"{case}/reinspections", json={"outcome": outcome, "inspect_date": day(-1)}), 201)
+    assert made["reinspections"][0]["inspect_date"] == day(-1)
+
+
+def close(admin, case, status="resolved"):
+    return change(admin, case, status=status, final_resolution="Owner mowed")
+
+
+@pytest.mark.parametrize("status", ["resolved", "dismissed"])
+@pytest.mark.parametrize("resent", [{}, {"final_resolution": "Owner mowed "}])
+def test_reopening_a_case_takes_back_how_it_ended_but_keeps_it_in_the_history(admin_client, case, status, resent):
+    close(admin_client, case, status)
+    reopened = change(admin_client, case, status="investigating", **resent)
+    assert (reopened["final_resolution"], reopened["resolved_at"]) == ("", "")
+    assert [a["note"] for a in reopened["activity"]][:2] == [
+        "Status set to investigating", f"Case reopened. It was {status} before: Owner mowed"]
+
+
+def test_new_words_typed_while_reopening_a_case_are_kept(admin_client, case):
+    close(admin_client, case)
+    reopened = change(admin_client, case, status="investigating", final_resolution="Grass is back")
+    assert (reopened["final_resolution"], reopened["resolved_at"]) == ("Grass is back", "")
+
+
+def test_asking_for_a_hearing_reopens_a_closed_case(admin_client, case):
+    sql("UPDATE complaints SET status = 'dismissed', resolved_at = now()")
+    asked = change(admin_client, case, hearing_requested=True)
+    assert (asked["status"], asked["resolved_at"]) == ("hearing_requested", "")
+    assert asked["activity"][1]["note"] == "Case reopened. It was dismissed before"
+
+
+def test_a_closed_case_that_stays_closed_keeps_how_it_ended(admin_client, case):
+    closed = close(admin_client, case)
+    after = change(admin_client, case, internal_notes="Called")
+    assert (after["final_resolution"], after["resolved_at"]) == ("Owner mowed", closed["resolved_at"])
+    assert not any("reopened" in a["note"] for a in after["activity"])
+
+
+def test_words_saved_early_on_an_open_case_stay(admin_client, case):
+    change(admin_client, case, final_resolution="Will mow by Friday")
+    assert change(admin_client, case, status="investigating")["final_resolution"] == "Will mow by Friday"
 
 
 def test_a_visit_needs_a_known_outcome_and_can_be_deleted(admin_client, case):

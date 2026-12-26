@@ -141,3 +141,35 @@ def test_staff_are_emailed_where_the_pin_is(anon_client, monkeypatch, pin, line)
         assert f"\n{line}\n" in body
     else:
         assert "Map pin" not in body
+
+
+ASSETS = "/api/complaints/assets"
+
+
+def make_asset(admin, tag):
+    return ok(admin.post(ASSETS, json={"name": "Hydrant", "asset_tag": tag}), 201)["id"]
+
+
+def test_an_order_cannot_name_an_asset_that_does_not_exist(admin_client):
+    make_asset(admin_client, "HYD-1")
+    order = make_order(admin_client)
+    for res in (admin_client.post(URL, json={"description": "Leak", "asset_id": "HYD-9"}),
+                admin_client.patch(f"{URL}/{order['id']}", json={"asset_id": "HYD-9"})):
+        [problem] = res.json()["detail"]
+        assert (res.status_code, problem["loc"][-1]) == (400, "asset_id")
+        assert problem["msg"].startswith("No asset has the tag “HYD-9”")
+    assert sql("SELECT array_agg(asset_id) FROM public_works_orders") == ([""],)
+
+
+def test_typing_a_tag_links_the_asset_and_clearing_it_unlinks_it(admin_client):
+    lower, upper = make_asset(admin_client, "hyd-1"), make_asset(admin_client, "HYD-1")
+    pump = make_asset(admin_client, "Pump-2")
+    named = lambda o: (o["asset_id"], o["asset_record_id"])  # noqa: E731
+    order = make_order(admin_client, asset_id=" HYD-1 ")
+    assert named(order) == ("HYD-1", upper)
+    change = lambda **fields: named(ok(admin_client.patch(f"{URL}/{order['id']}", json=fields)))  # noqa: E731
+    assert change(asset_id="hyd-1") == ("hyd-1", lower)
+    assert change(asset_id=" PUMP-2") == ("Pump-2", pump)
+    assert change(assigned_crew="Streets") == ("Pump-2", pump)
+    assert change(asset_record_id=upper) == ("HYD-1", upper)
+    assert change(asset_id="") == ("", None)

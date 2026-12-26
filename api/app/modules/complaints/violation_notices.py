@@ -32,10 +32,10 @@ from ...pdf.letterhead import letterhead_html
 from ...pdf.lists import typed_html
 from ...pdf.ua import esc, kv_table_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
-from ...rows import Conn, Row
+from ...rows import Conn, Row, require_row
 from . import queries
 from .case_view import load_staff_case, serialize_public
-from .casework import tell_of_status
+from .casework import reopening_changes, reopening_note, tell_of_status
 from .city_code import linked_section
 from .models import NoticeOfViolationIn
 from .schema import load_complaint_settings
@@ -116,13 +116,18 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
         hearing_days = load_complaint_settings(conn)["hearing_request_days"]
         with conn.transaction():
             official = _official(conn, official, user)
-            row = queries.record_notice(
+            prev = queries.lock_before_change(conn, complaint_id)
+            if not prev:
+                raise HTTPException(status_code=404, detail="Complaint not found")
+            row = require_row(queries.record_notice(
                 conn, complaint_id, official=official, happened=happened, observed=observed, action=action,
                 deadline=deadline, hearing_days=hearing_days,
-            )
-            if not row:
-                raise HTTPException(status_code=404, detail="Complaint not found")
+            ))
             _check_case(row)  # refusing here undoes the notice just recorded
+            reopened = reopening_changes(prev, row["status"])
+            if reopened:
+                row = queries.update_case(conn, complaint_id, reopened)
+                queries.add_activity(conn, complaint_id, "updated", user["username"], reopening_note(prev))
             queries.add_activity(
                 conn, complaint_id, "notice_of_violation", user["username"],
                 f"Notice of Violation issued by {official}; compliance deadline {in_words(deadline)} ({hearing_days}-day public hearing request window).",

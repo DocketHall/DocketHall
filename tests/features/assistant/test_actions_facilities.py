@@ -70,3 +70,7 @@ def test_a_booking_can_be_proposed_with_the_facility_it_needs():
 def test_the_assistant_books_no_hours_too_short_to_rent():
     assert refused("create_facility_reservation", facility_name="Lodge", event_date="2099-06-01",
                    start_time="10:00", end_time="10:29") == "An hourly rental is at least 30 minutes"
+
+
+def test_a_capacity_in_words_is_not_saved():
+    assert refused("create_facility", name="Barn", capacity="many") == "Enter how many people fit as a whole number, such as 60"

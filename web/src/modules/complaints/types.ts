@@ -135,6 +135,8 @@ export interface Complaint extends ComplaintPayload {
   can_view_private?: boolean;
   /** Sent to staff only. */
   restricted_document_count?: number;
+  /** Only in the answer to a public message from staff: whether the person who complained was emailed. */
+  complainant_emailed?: boolean;
   /** Given once, to whoever filed without an account, for adding attachments. */
   upload_token?: string;
 }
