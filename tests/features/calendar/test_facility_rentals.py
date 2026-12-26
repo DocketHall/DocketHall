@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
+from app.dates import in_words
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_reservation, ok, sql
 from tests.support.permits import sign_up
@@ -431,7 +432,7 @@ def test_the_status_email_of_an_hourly_rental_gives_the_hours(admin_client, hall
                   requester_email="pat@example.com"), 201)
     ok(change(admin_client, made, status="approved"))
     body = [b for _, subject, b in mail() if "Approved" in subject][0]
-    assert f"for Hall on {day()} (10:00–12:00) has been marked 'approved'." in body
+    assert f"for Hall on {in_words(day())} (10:00–12:00) has been marked 'approved'." in body
 
 
 def test_staff_are_told_when_a_rental_falls_on_a_federal_holiday(admin_client, hall):
