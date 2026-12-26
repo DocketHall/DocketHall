@@ -305,7 +305,7 @@ class LateFeesTests(unittest.TestCase):
 
         def _fake_apply_impl(conn, **kwargs):
             self.assertIsNotNone(kwargs.get("deferred_emails"))
-            kwargs["deferred_emails"].append(("r@example.com", "Subj", "Body"))
+            kwargs["deferred_emails"].append(("r@example.com", "Subj", "Body", 1))
             return 1
 
         def _fake_send(*args, **kwargs):
