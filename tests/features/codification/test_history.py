@@ -16,6 +16,6 @@ def test_each_change_shows_the_text_before_and_after_newest_first(admin_client):
 
 
 def test_a_section_shows_only_its_own_history(admin_client):
-    first, second = make_section(admin_client, body="One."), make_section(admin_client, body="Two.")
+    first, second = make_section(admin_client, body="One."), make_section(admin_client, number="1-2", body="Two.")
     ok(admin_client.patch(f"/api/codification/sections/{first}", json={"body": "Uno."}))
     assert "Uno." not in [r["new_body"] for r in ok(admin_client.get(f"/api/codification/sections/{second}/revisions"))]
