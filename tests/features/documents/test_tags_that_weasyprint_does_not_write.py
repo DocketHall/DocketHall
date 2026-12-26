@@ -195,3 +195,13 @@ def test_a_row_is_kept_on_one_page_unless_a_cell_is_long_or_holds_a_picture():
     assert _row_tag([{"html": "a" * 300}]) == '<tr class="short">'
     for tall in ("a" * 301, '<img src="seal.png" alt="Seal">'):
         assert _row_tag([{"html": tall}]) == "<tr>"
+
+
+def test_a_very_tall_cell_is_cut_only_past_twenty_lines():
+    from app.pdf.ua import _pieces
+
+    twenty_wrapped = "a " * 100  # exactly twenty lines of ten letters, kept as typed
+    assert _pieces(twenty_wrapped, 10) == [twenty_wrapped]
+    twenty = "\n".join("x" * 20)
+    assert _pieces(twenty, 10) == [twenty]
+    assert _pieces(f"{twenty}\ny", 10) == [twenty, "y"]
