@@ -241,8 +241,63 @@ def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Reservation {made['number']} Approved")
     assert f"Your reservation ({made['number']}) for Hall on {said(0)} (Full Day / 24hrs) has been marked 'approved'." in body
     assert "Fee: $80.00 (unpaid)\nNote: Bring the key back" in body
-    assert "To see whether you can pay online" in body
+    assert f"How to pay $80.00:\n- In person or by mail: contact City Hall and give reservation number {made['number']}." in body
     assert "/reserve/facility-" in body
+
+
+def approved_mail(admin, mail, **made):
+    """The email about an approval, and the number of its reservation."""
+    res = make_reservation(status="pending", **made)
+    ok(change(admin, res, status="approved"))
+    return mail()[-1][2], res["number"]
+
+
+def take_payments(enabled=True, status="", page=""):
+    from app.crypto import encrypt_secret
+
+    sql("INSERT INTO core_integrations (provider, enabled, api_key, last_status, config) VALUES ('stripe', %s, %s, %s, %s::jsonb)",
+        enabled, encrypt_secret("sk_test_1"), status, json.dumps({"external_payment_url": page}))
+
+
+def test_an_approval_says_how_to_pay_by_card_and_where_city_hall_is(admin_client, mail):
+    take_payments(page="https://pay.example/city")
+    ok(admin_client.put("/api/branding", json={"office_address": "1 Town Sq\nOakridge", "office_phone": "651-555-0100"}))
+    body, number = approved_mail(admin_client, mail, fee="$80.00 + $50.00 deposit")
+    assert (
+        "How to pay $130.00:\n"
+        f"- Online: open the page linked below. Under 'Check Existing Reservation Status', enter {number}, "
+        "select Check Status, then select Pay Rental Fee Online.\n"
+        f"- In person or by mail: contact City Hall (1 Town Sq Oakridge, 651-555-0100) and give reservation number {number}."
+    ) in body
+    assert "pay.example" not in body
+
+
+@pytest.mark.parametrize("card", [{"enabled": False}, {"status": "Stripe rejected the secret key"}])
+def test_without_card_payment_an_approval_gives_the_citys_payment_page(admin_client, mail, card):
+    take_payments(page="https://pay.example/city", **card)
+    body, number = approved_mail(admin_client, mail)
+    assert (
+        f"- Online: open https://pay.example/city and check that the amount is $80.00 and the reference number is {number}.\n- In person"
+    ) in body
+    assert "Pay Rental Fee Online" not in body
+
+
+def test_an_approval_does_not_send_anyone_to_a_page_that_is_hidden(admin_client, mail, monkeypatch):
+    take_payments()
+    monkeypatch.setattr("app.registry.get_hidden_home_cards", lambda: {"reservations"})
+    body, _ = approved_mail(admin_client, mail)
+    assert "How to pay $80.00:\n- In person or by mail" in body
+
+
+@pytest.mark.parametrize("made", [{"fee": "Free"}, {"payment_status": "paid"}, {"payment_status": "waived"}])
+def test_an_approval_with_nothing_to_pay_says_nothing_about_paying(admin_client, mail, made):
+    assert "How to pay" not in approved_mail(admin_client, mail, **made)[0]
+
+
+def test_a_declined_request_is_not_asked_to_pay(admin_client, mail):
+    made = make_reservation(status="pending")
+    ok(change(admin_client, made, status="declined"))
+    assert "How to pay" not in mail()[0][2]
 
 
 # ------------------------------------------------------------------ staff

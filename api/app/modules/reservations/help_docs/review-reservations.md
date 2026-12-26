@@ -29,7 +29,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 ## What happens next
 
-- When the status changes, the requester is emailed, if email is set up. The email includes your staff notes, so write them for the requester to read.
+- When the status changes, the requester is emailed, if email is set up. The email includes your staff notes, so write them for the requester to read. An approval with a fee still to pay says how to pay it: online, if the city takes payment online, or through City Hall.
 - Changing only the payment or the fee sends no email.
 - A **Pending** request holds its date: the public calendar shows the day as Pending, without a name, and nobody else can ask for it. Decline requests you will not accept, so the day opens again. The exception is a row that says "This request does not hold the date", because the contact details were not verified.
 - **Waiting for Email Confirmation** means the requester has not confirmed their email yet. The request does not hold the date.
