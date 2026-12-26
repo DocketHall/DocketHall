@@ -412,7 +412,7 @@ def test_a_new_request_is_emailed_to_the_accessibility_contact(admin_client, ano
 def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_client, monkeypatch):
     sent: list[str] = []
     monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(b) or 1)
-    monkeypatch.setattr("app.mail.get_app_base_url", lambda *a, **kw: "https://city.example")
+    monkeypatch.setattr("app.mail.email_base_url", lambda: "https://city.example")
     record = admin_client.post("/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}).json()["id"]
     try:
         res = admin_client.post(
