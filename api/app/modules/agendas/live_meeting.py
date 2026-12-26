@@ -281,7 +281,7 @@ def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str, requ
     Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
     """
     base = get_app_base_url(request, require_configured=True)
-    if not email or not check_public_confirm_email_rate_limit(email):
+    if not email or not check_public_confirm_email_rate_limit(email, "speaker"):
         return
     meeting = returned_row(conn.execute("SELECT title, meeting_date, meeting_time FROM agendas WHERE id = %s", (agenda_id,)))
     when = " ".join(part for part in (long_date(meeting["meeting_date"]) if meeting["meeting_date"] else "", meeting["meeting_time"]) if part)
