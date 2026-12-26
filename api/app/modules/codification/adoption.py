@@ -21,7 +21,7 @@ from fastapi import HTTPException
 from ...offers import AdoptedText, CodeAdoption
 from ...rows import Conn, returned_row
 from .published import section_publicly_visible
-from .services import announce_section_update, require_number_free
+from .services import announce_section_update, require_number_free, require_text_to_publish
 
 
 def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[int, str]:
@@ -67,6 +67,8 @@ def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[i
         "VALUES (%s, %s, %s, %s, %s, %s, %s)",
         (section_id, text.ordinance_number, text.effective_date, text.change_summary, previous_body, new_body, edited_by),
     )
+    if text.is_published:
+        require_text_to_publish(conn, section_id)
     # Subscribers hear of it as they do of an edit made in the City Code editor.
     if section_publicly_visible(conn, section_id):
         saved = returned_row(conn.execute("SELECT section_number, title FROM code_sections WHERE id = %s", (section_id,)))

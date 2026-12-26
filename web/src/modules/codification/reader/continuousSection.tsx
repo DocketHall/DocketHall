@@ -17,8 +17,8 @@
 
 import React from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
-import { formatDateOnly } from '../../../core/api.js';
 import { StructuredCodeBody } from '../codeHelpers.jsx';
+import EffectiveDate from './EffectiveDate.jsx';
 import SectionPdfLink from './SectionPdfLink.jsx';
 import { useReaderAccount } from './readerAccount.js';
 import { withChapter } from './format.js';
@@ -54,7 +54,7 @@ function SectionDates({ sec }: { sec: CodeSection }) {
     <div className="muted small-text gap-around">
       {sec.ordinance_ref && <>Ordinance: <strong>{sec.ordinance_ref}</strong></>}
       {sec.ordinance_ref && sec.effective_date && ' · '}
-      {sec.effective_date && <>Effective: <strong>{formatDateOnly(sec.effective_date)}</strong></>}
+      {sec.effective_date && <EffectiveDate date={sec.effective_date} />}
     </div>
   );
 }

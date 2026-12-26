@@ -18,7 +18,7 @@ The daily compliance summary is also not sent while nobody is chosen for it, and
 
 ## Staff notices
 
-Staff notices go only to the people chosen for that notice. With no one chosen, no email is sent. There are three exceptions, so that nothing the public sends in goes unseen: **New Complaint Filed**, **New 311 / Public Works Order Submitted** and **Citation Contested / Hearing Requested** are emailed to everyone with permission for them while no user is ticked and no address is entered. Choose recipients where the table says, then select **Save Notification Routing**.
+Staff notices go only to the people chosen for that notice. With no one chosen, no email is sent. There are four exceptions, so that nothing sent in for an answer goes unseen: **New Complaint Filed**, **New 311 / Public Works Order Submitted**, **Citation Contested / Hearing Requested** and **New Council Submission** are emailed to everyone with permission for them while no user is ticked and no address is entered. Choose recipients where the table says, then select **Save Notification Routing**.
 
 Staff notices leave out the person whose own action they report.
 
@@ -57,7 +57,8 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Password reset requested | The account owner. The link lasts 30 minutes |
 | Alert signup | The person, to confirm |
 | Public speaker sign-up | The person, with a link to cancel |
-| Agenda finalized, City Code changed, public record published | Confirmed subscribers |
+| Agenda finalized, or withdrawn before its meeting; public record published | Confirmed subscribers |
+| City Code changed, unless its email box is unticked | Confirmed subscribers |
 | Notice or blog post published, while its email box is ticked | Confirmed subscribers |
 | Contractor registration received, or approved. The second says what is missing when permits still cannot be issued | The contractor |
 | Bulletin sent | Confirmed subscribers |

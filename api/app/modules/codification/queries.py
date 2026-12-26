@@ -326,3 +326,13 @@ def published_sections(conn: Conn) -> list[tuple[str, str]]:
 
 
 CODE_CITATIONS = CodeCitations(sections=cited_sections, published=published_sections)
+
+
+def sections_without_text(conn: Conn, section_ids: list[int]) -> list[Row]:
+    """Which of these have nothing to read: no text, no PDF and nothing under them. A heading, such as an article, may."""
+    return conn.execute(
+        "SELECT s.id, s.section_number FROM code_sections s "
+        "WHERE s.id = ANY(%s) AND s.node_type = 'section' AND s.body !~ '\\S' AND s.object_key = '' AND s.source_pdf_url = '' "
+        "AND NOT EXISTS (SELECT 1 FROM code_sections c WHERE c.parent_id = s.id) ORDER BY s.sort_order, s.id",
+        (section_ids,),
+    ).fetchall()

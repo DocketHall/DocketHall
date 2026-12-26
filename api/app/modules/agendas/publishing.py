@@ -23,17 +23,19 @@ from fastapi import HTTPException
 from ... import webhooks
 from ...audit import record_audit
 from ...auth.config import is_demo_mode
+from ...civic_time import city_today, clock_in_words
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_notification_email
 from ...registry import is_module_enabled
 from ...rows import Conn
+from ...site_settings.contact import city_hall
 from ...subscriptions import notify_topic_subscribers
 from ...writes import NOW
 from . import packet_queue, queries
 from .helpers import load_preferences, log_agenda_event, require_image_descriptions, require_media_accessibility
 from .services import loaded_agenda
-from ...dates import in_words
+from ...dates import in_words, saved_date
 
 
 def named_finalized(status: str | None) -> bool:
@@ -83,7 +85,18 @@ def finalize_agenda(
     return loaded, True
 
 
-def notify_agenda_finalized(agenda: dict, user: dict, *, conn: Conn | None = None) -> None:
+def _when_and_where(conn: Conn, agenda: dict) -> str:
+    """The date, time and place, a line for each that is known."""
+    settings = load_preferences(conn)
+    known = (
+        ("Date", in_words(agenda["meeting_date"])),
+        ("Time", clock_in_words(agenda["meeting_time"] or settings["meeting_time"])),
+        ("Place", settings["meeting_location"].strip()),
+    )
+    return "\n".join(f"{label}: {value}" for label, value in known if value)
+
+
+def notify_agenda_finalized(agenda: dict, user: dict, *, conn: Conn) -> None:
     """Queue mail and webhooks about a newly finalized agenda. Call inside the transaction that finalized it."""
     agenda_id = agenda["id"]
     send_notification_email(
@@ -97,11 +110,30 @@ def notify_agenda_finalized(agenda: dict, user: dict, *, conn: Conn | None = Non
     notify_topic_subscribers(
         "agendas",
         f"[DocketHall] New Meeting Agenda Published: {agenda['title']}",
-        f"A finalized agenda for {agenda['body']} ({agenda['title']}, {in_words(agenda['meeting_date'])}) has been published.",
+        f"The agenda for {agenda['body']} ({agenda['title']}) has been published.\n\n{_when_and_where(conn, agenda)}",
         link_path=f"/#agendas/{agenda_id}",
         conn=conn,
     )
     webhooks.dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"}, conn=conn)
+
+
+def notify_agenda_withdrawn(conn: Conn, agenda: dict) -> None:
+    """Tell the people who hear of new agendas that this one is no longer public. Call inside the transaction.
+
+    Nobody is told about a meeting that is over: staff reopen its agenda to correct the record.
+    """
+    day = saved_date(agenda["meeting_date"])
+    if day and day < city_today(conn):
+        return
+    notify_topic_subscribers(
+        "agendas",
+        f"[DocketHall] Meeting Agenda Withdrawn: {agenda['title']}",
+        f"The city has withdrawn the agenda it published for {agenda['body']} ({agenda['title']}). "
+        "A corrected agenda may follow. This does not say that the meeting is cancelled: "
+        f"contact {city_hall(conn)} to ask.\n\n{_when_and_where(conn, agenda)}",
+        link_path="/#agendas",
+        conn=conn,
+    )
 
 
 def run_scheduled_publishing() -> int:

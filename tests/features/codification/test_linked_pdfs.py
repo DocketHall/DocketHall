@@ -30,7 +30,7 @@ def test_readers_are_sent_only_to_sites_the_city_trusts(admin_client, anon_clien
     monkeypatch.setenv("CODIFICATION_ALLOWED_PDF_HOSTS", "files.example.com, other.example.com")
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning", "is_published": True}), 201)["id"]
     section = ok(admin_client.post("/api/codification/sections", json={
-        "chapter_id": chapter, "section_number": "1-1", "title": "Setbacks", "is_published": True}), 201)["id"]
+        "chapter_id": chapter, "section_number": "1-1", "title": "Setbacks", "body": "Text", "is_published": True}), 201)["id"]
     sql("UPDATE code_sections SET source_pdf_url = %s WHERE id = %s", link, section)
     res = anon_client.get(f"/api/codification/sections/{section}/pdf", follow_redirects=False)
     assert (res.status_code, res.headers.get("location")) == ((302, link) if followed else (200, None))

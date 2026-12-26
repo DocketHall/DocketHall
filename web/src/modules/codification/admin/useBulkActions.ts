@@ -55,7 +55,7 @@ const KEPT_IN_HISTORY = 'The text before the change stays in each section’s re
 function bulkQuestion(action: BulkAction, what: string, chapter: CodeChapter | undefined) {
   const nested = 'This includes every sub-section nested underneath.';
   return {
-    publish: { title: `Publish ${what}?`, message: `The text becomes public on the city website, wherever the chapter and parent section are published too. ${nested}`, confirmLabel: 'Publish' },
+    publish: { title: `Publish ${what}?`, message: `The text becomes public on the city website, wherever the chapter and parent section are published too. City Code subscribers get one email about it. ${nested}`, confirmLabel: 'Publish' },
     unpublish: { title: `Set ${what} to draft?`, message: `Residents will no longer be able to read the text on the city website. ${nested}`, confirmLabel: 'Set to Draft', danger: true },
     split: { title: `Split ${what} into sub-sections?`, message: `Numbered parts of the text become sections of their own, and there is no single step to join them again. ${nested}`, confirmLabel: 'Split', danger: true },
     reformat: { title: `Clean and format ${what}?`, message: `The saved text is rewritten. ${KEPT_IN_HISTORY} ${nested}`, confirmLabel: 'Clean & Format', danger: true },

@@ -24,6 +24,7 @@ export type SaveStatus = ReturnType<typeof useSaveStatus>;
 /** Whether the editor is busy, and what the last save or PDF read had to say. */
 export function useSaveStatus() {
   const [changeSummary, setChangeSummary] = useState('');
+  const [emailSubscribers, setEmailSubscribers] = useState(true);
   const [busy, setBusy] = useState(false);
   const [saveErr, setSaveErr] = useState<{ message: string; stale: boolean } | null>(null);
   const [fieldError, setFieldError] = useState<unknown>(null);
@@ -41,7 +42,7 @@ export function useSaveStatus() {
   };
 
   return {
-    changeSummary, setChangeSummary, busy, setBusy, saveErr, setSaveErr, fieldError, setFieldError,
+    changeSummary, setChangeSummary, emailSubscribers, setEmailSubscribers, busy, setBusy, saveErr, setSaveErr, fieldError, setFieldError,
     notices, setNotices, saveWarnings, setSaveWarnings, showFailure,
   };
 }

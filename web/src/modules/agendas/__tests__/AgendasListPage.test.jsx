@@ -211,6 +211,16 @@ describe('agenda actions', () => {
   };
   const listed = () => screen.queryAllByRole('button', { name: /^Open agenda / }).map((b) => b.getAttribute('aria-label').replace('Open agenda ', ''));
 
+  it('says why no agenda matches when the dates are the wrong way round', async () => {
+    await open('agendas', 'Open agenda June Meeting');
+    const hint = /From Date is after To Date/;
+    fill('From Date', '2090-07-01');
+    fill('To Date', '2090-07-01');
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    fill('To Date', '2090-06-01');
+    expect(screen.getByText(hint)).toHaveAttribute('role', 'status');
+  });
+
   it('narrows the list by text, body, category and dates, and clears the filters', async () => {
     await open('agendas', 'Open agenda June Meeting');
     fill('Search', 'planning');
@@ -335,6 +345,14 @@ describe('agenda actions', () => {
       const select = screen.getByLabelText(target);
       expect(select).toHaveValue('2');
       expect(within(select).getAllByRole('option').map((o) => o.value)).toEqual(['1', '2', '__new__']);
+    });
+
+    it('offers the next meeting first when none was requested', async () => {
+      // The server lists the newest meeting first.
+      agendas = [row(2, 'July Meeting', { meeting_date: '2090-07-01' }), row(1, 'June Meeting'), row(5, 'Old Meeting', { meeting_date: '2020-01-01' })];
+      subs[0].target_date = null;
+      await open('queue', ACCEPT);
+      expect(screen.getByLabelText(target)).toHaveValue('1');
     });
 
     it('sends the agenda it shows when the requested one has been finalized since', async () => {

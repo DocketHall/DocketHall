@@ -29,6 +29,7 @@ from ...storage import remove_storage_objects
 from .bulk_workers import _reextract_single_section, _split_or_reformat_row
 from .pictures import collect_section_image_keys
 from .published import publicly_visible_ids
+from .queries import sections_without_text
 from .services import announce_published_sections
 
 router = APIRouter()
@@ -72,6 +73,8 @@ def _with_descendants(conn: Conn, raw_ids: list[int]) -> list[int]:
 
 def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list[int], user: dict) -> dict:
     pub_val = action == "publish"
+    empty = sections_without_text(conn, target_ids) if pub_val else []
+    target_ids = sorted(set(target_ids) - {r["id"] for r in empty})
     visible_before = publicly_visible_ids(conn, target_ids) if pub_val else set()
     # The history of each section that changes says when, and by whom.
     conn.execute(
@@ -95,7 +98,10 @@ def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list
         f"Bulk {action}: {affected} section(s) affected",
         conn=conn,
     )
-    return _outcome(action, affected)
+    return _outcome(action, affected, failed=[
+        {"id": r["id"], "section_number": r["section_number"], "error": "It has no text and no PDF, so it was not published"}
+        for r in empty
+    ])
 
 
 def _delete_sections(conn: Conn, raw_ids: list[int], user: dict) -> tuple[int, list[str]]:

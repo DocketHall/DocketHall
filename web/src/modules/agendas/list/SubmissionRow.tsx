@@ -17,7 +17,7 @@
 
 import React, { useState } from 'react';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
-import { api, formatDateOnly } from '../../../core/api.js';
+import { api, formatDateOnly, todayIso } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -27,13 +27,17 @@ import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import SubmissionFileLink from './SubmissionFileLink.jsx';
 import type { AgendaCategory, AgendaSummary, Submission, SubmissionDoc } from '../types.js';
 
-/** The agenda a proposal is offered first: the requested one, else one on the requested date. */
+/** The agenda a proposal is offered first: the requested one, else one on the requested date, else the next meeting. */
 function defaultAssignment(sub: Submission, targetOptions: AgendaSummary[]) {
   // The requested agenda may have been finalized since; then it is no longer in the list.
   if (targetOptions.some(a => a.id === sub.target_agenda_id)) return String(sub.target_agenda_id);
   const dated = sub.target_date ? targetOptions.find(a => a.meeting_date === sub.target_date) : null;
   if (dated) return String(dated.id);
-  return targetOptions.length ? String(targetOptions[0].id) : '__new__';
+  const today = todayIso();
+  const coming = targetOptions.filter(a => a.meeting_date && a.meeting_date >= today);
+  const next = coming.reduce<AgendaSummary | undefined>((best, a) => (best && best.meeting_date! <= a.meeting_date! ? best : a), undefined);
+  const offered = next || targetOptions[0];
+  return offered ? String(offered.id) : '__new__';
 }
 
 /** What the submitter asked for, in words. */

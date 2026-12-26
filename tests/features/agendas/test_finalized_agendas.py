@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
+from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.payments import ok
 from tests.support.platform import sign_up
 
@@ -68,7 +68,7 @@ def test_agenda_staff_need_the_right_to_publish_in_the_code_or_the_records(admin
     agenda = make_agenda(admin_client, "Ordinance 12")
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": "9", "title": "Zoning"}), 201)["id"]
     finalize(admin_client, agenda["id"])
-    patch_agenda(admin_client, agenda["id"], minutes_status="approved")
+    patch_agenda(admin_client, agenda["id"], meeting_date=HELD, minutes_status="approved")
     admin_client.patch(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json={"minutes_action": "Passed"})
     url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/{path}"
     body = {"chapter_id": chapter, "section_number": "9-1", "body": "Text", "ordinance_number": "12"}

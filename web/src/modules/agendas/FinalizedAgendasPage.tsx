@@ -22,14 +22,19 @@ import { safeHttpUrl } from '../../core/safeUrl.js';
 import LoadError from '../../core/LoadError.jsx';
 import SearchForm from '../../core/SearchForm.jsx';
 import RowActions from '../../core/RowActions.jsx';
+import { useFeature } from '../../core/features.js';
+import { hasPermission } from '../../core/roles.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import type { UserPayload } from '../../core/types.js';
 import type { AgendaSummary } from './types.js';
 
 interface FinalizedAgendasPageProps {
+  me?: UserPayload | null;
   onNavigate?: (hash: string) => void;
 }
 
-export default function FinalizedAgendasPage({ onNavigate }: FinalizedAgendasPageProps) {
+export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgendasPageProps) {
+  const proposalsOn = useFeature('agendas', 'council_submissions');
   const [agendas, setAgendas] = useState<AgendaSummary[]>([]);
   const [search, setSearch] = useState('');
   const [bodyFilter, setBodyFilter] = useState('');
@@ -74,7 +79,7 @@ export default function FinalizedAgendasPage({ onNavigate }: FinalizedAgendasPag
     <section id="section-finalized-agendas">
       <div className="between wraps-head">
         <h1 className="flush">Finalized Agendas</h1>
-        {onNavigate && (
+        {onNavigate && proposalsOn && hasPermission(me, 'agendas.submit') && (
           <button type="button" className="btn sm primary" onClick={() => onNavigate('#council')}>
             Propose Agenda Item &rarr;
           </button>

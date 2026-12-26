@@ -31,7 +31,7 @@ interface SaveAreaProps {
 
 export default function SaveArea({ form, status, onReload, reloadSection }: SaveAreaProps) {
   const { published, setPublished } = form;
-  const { changeSummary, setChangeSummary, notices, saveWarnings, fieldError, saveErr } = status;
+  const { changeSummary, setChangeSummary, emailSubscribers, setEmailSubscribers, notices, saveWarnings, fieldError, saveErr } = status;
   return (
     <>
       <div className="row row-end">
@@ -43,6 +43,12 @@ export default function SaveArea({ form, status, onReload, reloadSection }: Save
           <input type="checkbox" className="fit-width" checked={published} onChange={(e) => setPublished(e.target.checked)} />
           <span>Published in Public City Code</span>
         </label>
+        {published && (
+          <label className="check-option">
+            <input type="checkbox" className="fit-width" checked={emailSubscribers} onChange={(e) => setEmailSubscribers(e.target.checked)} />
+            <span>Email City Code subscribers about this change</span>
+          </label>
+        )}
       </div>
 
       {notices.length > 0 && (

@@ -17,7 +17,7 @@
 
 import pytest
 
-from tests.support.agendas import finalize, make_agenda, patch_agenda
+from tests.support.agendas import HELD, finalize, make_agenda, patch_agenda
 from tests.support.payments import ok, sql
 
 
@@ -44,7 +44,7 @@ def test_packets_are_found_once_the_agenda_is_published(admin_client, anon_clien
 def test_minutes_are_found_only_while_they_are_approved(admin_client, anon_client, agenda):
     finalize(admin_client, agenda)
     assert _found(anon_client, "zeppelin") == []
-    patch_agenda(admin_client, agenda, minutes_status="approved")
+    patch_agenda(admin_client, agenda, meeting_date=HELD, minutes_status="approved")
     assert _found(anon_client, "zeppelin") == [agenda]
     sql("UPDATE agendas SET minutes_status = 'draft' WHERE id = %s", agenda)
     assert _found(anon_client, "zeppelin") == []

@@ -19,7 +19,7 @@ import json
 
 import pytest
 
-from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
+from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
 
@@ -74,7 +74,7 @@ def test_earlier_sign_in_names_are_not_shown_to_the_public(admin_client, anon_cl
     if not named:
         _unnamed()
     finalize(admin_client, agenda)
-    patch_agenda(admin_client, agenda, minutes_status="approved")
+    patch_agenda(admin_client, agenda, meeting_date=HELD, minutes_status="approved")
 
     page, board = (anon_client.get(f"/api/agendas/public/{agenda}{path}") for path in ("", "/live-board"))
     assert ok(page)["items"][0]["presenter"] == presenter
@@ -91,7 +91,7 @@ def test_earlier_sign_in_names_are_not_printed(admin_client, anon_client, member
     agenda = make_agenda(admin_client, "Budget")["id"]
     _record_sign_in_name(agenda, member.sign_in_name)
     finalize(admin_client, agenda)
-    patch_agenda(admin_client, agenda, minutes_status="approved")
+    patch_agenda(admin_client, agenda, meeting_date=HELD, minutes_status="approved")
     res = anon_client.get(f"/api/agendas/public/{agenda}/{path}")
     assert res.status_code == 200, res.text
     with fitz.open(stream=res.content, filetype="pdf") as doc:
@@ -114,7 +114,7 @@ def test_an_upgrade_puts_names_in_agendas_whose_minutes_are_open(admin_client, m
     open_minutes, approved = (make_agenda(admin_client, "Budget", "Roads")["id"] for _ in range(2))
     for agenda in (open_minutes, approved):
         _record_sign_in_name(agenda, member.sign_in_name)
-    patch_agenda(admin_client, approved, minutes_status="approved")
+    patch_agenda(admin_client, approved, meeting_date=HELD, minutes_status="approved")
     (migration,) = (m for m in MIGRATIONS if m.name == "names_of_members")
     with pool.connection() as conn:
         migration.apply(conn)

@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
+from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok
 
@@ -30,7 +30,7 @@ def clerk(api_app):
 
 
 def finish(admin, agenda, kind):
-    return finalize(admin, agenda["id"]) if kind == "packet" else patch_agenda(admin, agenda["id"], minutes_status="approved")
+    return finalize(admin, agenda["id"]) if kind == "packet" else patch_agenda(admin, agenda["id"], meeting_date=HELD, minutes_status="approved")
 
 
 def upload_pdf(client, agenda, kind):
@@ -67,7 +67,7 @@ def test_only_an_administrator_deletes_a_finished_agenda(admin_client, clerk, ki
 
 def test_a_draft_does_not_replace_approved_minutes(admin_client):
     agenda = make_agenda(admin_client, "Budget")
-    patch_agenda(admin_client, agenda["id"], minutes_status="approved", minutes_notes="Final")
+    patch_agenda(admin_client, agenda["id"], meeting_date=HELD, minutes_status="approved", minutes_notes="Final")
     assert admin_client.post(f"/api/agendas/{agenda['id']}/generate-minutes-draft").status_code == 409
     assert get_agenda(admin_client, agenda["id"])["minutes_notes"] == "Final"
 

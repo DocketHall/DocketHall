@@ -29,7 +29,7 @@ const agendasModule = {
   id: 'agendas',
   menuEntries: { backlog: 'agendas', preferences: 'preferences-agenda' },
   advancedSections: ['preferences-agenda'],
-  featurePages: [[/^council$/, 'council_submissions']],
+  featurePages: [[/^(council|agendas\/queue\/propose)$/, 'council_submissions']],
   badges: [{
     name: 'backlog',
     permission: 'agendas.manage',
@@ -56,6 +56,12 @@ const agendasModule = {
       },
       permission: 'agendas.manage',
       component: AgendasListPage,
+    },
+    {
+      // The members' form, for staff who enter a proposal: it belongs to the staff menu.
+      match: (hash: string) => (hash === 'agendas/queue/propose' ? { staffView: true } : null),
+      permission: 'agendas.manage',
+      component: CouncilPage,
     },
     {
       match: (hash: string) => (hash === 'backlog' || hash === 'backlog/add' ? { initialTab: 'queue' } : null),

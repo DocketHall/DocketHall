@@ -19,6 +19,8 @@ import uuid
 
 # A meeting that the public can still write about and sign up to speak at.
 COMING = "2090-03-01"
+# A meeting that has taken place, so its minutes can be approved.
+HELD = "2026-03-01"
 
 
 def make_agenda(client, *item_titles, **fields):

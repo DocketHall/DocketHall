@@ -40,7 +40,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
     saved, current, body, setBody, noteSaved, fillBlankMetadata,
   } = form;
   const {
-    changeSummary, setChangeSummary, setBusy, setSaveErr, setFieldError, setNotices, setSaveWarnings, showFailure,
+    changeSummary, setChangeSummary, emailSubscribers, setEmailSubscribers, setBusy, setSaveErr, setFieldError, setNotices, setSaveWarnings, showFailure,
   } = status;
 
   const refreshAfterSave = async () => {
@@ -59,6 +59,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
       showToast('No changes to save', 'ok');
       return;
     }
+    if (current.is_published && !emailSubscribers) changes.notify_subscribers = false;
     setBusy(true);
     try {
       const res = await api(`/api/codification/sections/${section.id}`, {
@@ -67,6 +68,8 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
       });
       noteSaved(current, res?.updated_at);
       setChangeSummary('');
+      // Someone who saves again while correcting the text does not email everyone each time.
+      if (res?.subscribers_emailed) setEmailSubscribers(false);
       setNotices([]);
       setSaveWarnings(res?.warnings || []);
       showToast(`Saved Section ${current.section_number}`, 'ok');

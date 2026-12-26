@@ -5,7 +5,7 @@ import io
 import pytest
 from pypdf import PdfReader
 
-from tests.support.agendas import make_agenda, patch_agenda
+from tests.support.agendas import HELD, make_agenda, patch_agenda
 
 
 def _pages(client, agenda, kind) -> list[str]:
@@ -48,7 +48,7 @@ def test_only_approved_minutes_carry_the_clerks_attestation(admin_client):
     agenda = make_agenda(admin_client, "Repair the bridge")
     draft = " ".join(_pages(admin_client, agenda, "minutes"))
     assert "DRAFT" in draft and "Attestation" not in draft
-    patch_agenda(admin_client, agenda["id"], minutes_status="approved")
+    patch_agenda(admin_client, agenda["id"], meeting_date=HELD, minutes_status="approved")
     approved = " ".join(_pages(admin_client, agenda, "minutes"))
     assert "DRAFT" not in approved and "Official Clerk Attestation" in approved and f"Meeting ID #{agenda['id']}" in approved
 

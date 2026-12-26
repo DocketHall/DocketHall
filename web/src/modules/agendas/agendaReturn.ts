@@ -15,5 +15,5 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The agenda to return focus to when the list reappears after "All Agendas" or Back. */
+/** The agenda to return focus to when the list reappears after "All Agendas" or Back. 0 is the heading of the list. */
 export const agendaReturn: { id: number | null } = { id: null };

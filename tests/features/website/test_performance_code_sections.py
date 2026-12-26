@@ -26,7 +26,7 @@ def test_the_performance_page_names_only_sections_the_public_can_open(admin_clie
     parent = None
     for number, title in (("77", "Article"), ("77.1", "Part"), ("77.1.5", "Zebrafish")):
         parent = ok(admin_client.post("/api/codification/sections", json={
-            "chapter_id": chapter, "parent_id": parent, "section_number": number, "title": title, "is_published": True}), 201)["id"]
+            "chapter_id": chapter, "parent_id": parent, "section_number": number, "title": title, "body": "Text", "is_published": True}), 201)["id"]
     ok(admin_client.post("/api/complaints", json={"conduct_description": "Too many fish", "ordinance_section": "77.1.5"}))
     if hidden:
         sql("UPDATE code_sections SET is_published = FALSE WHERE title = %s", hidden)
@@ -40,7 +40,7 @@ def test_the_performance_page_without_the_city_code(admin_client, anon_client, m
     chapter = ok(admin_client.post("/api/codification/chapters", json={
         "code_prefix": uid(), "title": "Animals", "is_published": True}), 201)["id"]
     ok(admin_client.post("/api/codification/sections", json={
-        "chapter_id": chapter, "section_number": "78.1.5", "title": "Zebrafish", "is_published": True}), 201)
+        "chapter_id": chapter, "section_number": "78.1.5", "title": "Zebrafish", "body": "Text", "is_published": True}), 201)
     ok(admin_client.post("/api/complaints", json={"conduct_description": "Too many fish", "ordinance_section": "78.1.5"}))
     take_away(monkeypatch, "codification")
     cases = ok(anon_client.get("/api/public/performance"))["complaints_by_category"]

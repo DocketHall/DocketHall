@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import { FeaturesContext } from '../../../core/features.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FinalizedAgendasPage from '../FinalizedAgendasPage.jsx';
 
@@ -54,5 +55,20 @@ describe('finalized agendas', () => {
     render(<FinalizedAgendasPage />);
     expect(await screen.findByText('Offline')).toBeInTheDocument();
     expect(screen.queryByText(/No finalized agendas/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['may propose items', ['agendas.view', 'agendas.submit'], {}, true],
+    ['may only read agendas', ['agendas.view'], {}, false],
+    ['works for a city without proposals', ['agendas.view', 'agendas.submit'], { agendas: { council_submissions: false } }, false],
+  ])('offers to propose an item only to someone who can: %s', async (_who, permissions, features, offered) => {
+    routes['GET /api/agendas/council'] = () => [];
+    render(
+      <FeaturesContext.Provider value={features}>
+        <FinalizedAgendasPage me={{ permissions }} onNavigate={vi.fn()} />
+      </FeaturesContext.Provider>,
+    );
+    await screen.findByText(/No finalized agendas/);
+    expect(screen.queryAllByRole('button', { name: /Propose Agenda Item/ })).toHaveLength(offered ? 1 : 0);
   });
 });

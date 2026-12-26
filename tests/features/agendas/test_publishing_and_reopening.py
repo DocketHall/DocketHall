@@ -18,7 +18,7 @@ import datetime as dt
 
 import pytest
 
-from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
+from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import staff
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
@@ -216,7 +216,7 @@ def test_every_changed_detail_of_a_published_agenda_is_recorded(clerk, admin_cli
 @pytest.mark.parametrize("fields", [{"title": " "}, {"title": "June"}, {"minutes_notes": "Called to order"},
                                     {"minutes_attendance": "All"}, {"minutes_status": "approved"}, {}])
 def test_other_changes_do_not_mark_a_published_agenda_as_amended(admin_client, fields):
-    agenda = make_agenda(admin_client, title="June")["id"]
+    agenda = make_agenda(admin_client, title="June", meeting_date=HELD)["id"]
     finalize(admin_client, agenda)
     saved = patch_agenda(admin_client, agenda, **fields)
     assert (saved["title"], saved["amended_at"]) == ("June", None)
@@ -245,7 +245,7 @@ LOCKED = (403, "Only an administrator can modify approved minutes")
 
 
 def test_approved_minutes_are_changed_only_by_an_administrator(clerk, admin_client):
-    agenda = make_agenda(admin_client, title="June")["id"]
+    agenda = make_agenda(admin_client, title="June", meeting_date=HELD)["id"]
     patch_agenda(clerk, agenda, minutes_notes=" Called to order ", minutes_attendance=" All ")
     approved = patch_agenda(clerk, agenda, minutes_status="approved")
     assert (approved["minutes_notes"], approved["minutes_attendance"]) == ("Called to order", "All")
@@ -259,7 +259,7 @@ def test_approved_minutes_are_changed_only_by_an_administrator(clerk, admin_clie
                    {"meeting_date": "2027-07-01"}, {"meeting_time": "03:00"}):
         assert refused(clerk, agenda, **fields) == LOCKED
     # What stays the same, or is not printed, can be sent.
-    patch_agenda(clerk, agenda, title=" June ", meeting_date="2027-03-01", body="City Council", media_transcript="Text")
+    patch_agenda(clerk, agenda, title=" June ", meeting_date=HELD, body="City Council", media_transcript="Text")
     assert finalize(clerk, agenda)["finalized_at"]
 
     assert patch_agenda(admin_client, agenda, minutes_notes="Corrected", title="July")["minutes_status"] == "approved"
@@ -269,7 +269,7 @@ def test_approved_minutes_are_changed_only_by_an_administrator(clerk, admin_clie
 
 
 def test_the_first_reason_for_refusing_is_the_one_given(clerk, admin_client):
-    agenda = make_agenda(admin_client)["id"]
+    agenda = make_agenda(admin_client, meeting_date=HELD)["id"]
     patch_agenda(admin_client, agenda, status=FINAL, minutes_status="approved")
     everything = {"status": DRAFTS, "minutes_status": "draft", "minutes_notes": "X", "media_url": "nowhere",
                   "scheduled_publish_at": "soon", "title": "X"}

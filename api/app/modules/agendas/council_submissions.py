@@ -194,7 +194,7 @@ def create_council_submission(
             "agendas_council_submission",
             f"[DocketHall] New Council Submission: {title}",
             f"{user['username']} submitted a proposed agenda item: {title}.",
-            link_path="/app#council",
+            link_path="/app#agendas/queue",
             conn=conn,
             not_to=proposer_email,
         )

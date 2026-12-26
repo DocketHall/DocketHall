@@ -23,10 +23,10 @@ export type ImportSettings = ReturnType<typeof useImportOptions>;
 /** The parsing and publishing options, and the upload request they make. */
 export function useImportOptions() {
   const [importTargetChapId, setImportTargetChapId] = useState('');
-  const [importOverwrite, setImportOverwrite] = useState(true);
+  const [importOverwrite, setImportOverwrite] = useState(false);
   const [importSplitChildren, setImportSplitChildren] = useState(true);
   const [importEnableOcr, setImportEnableOcr] = useState(true);
-  const [importPublishImmediately, setImportPublishImmediately] = useState(true);
+  const [importPublishImmediately, setImportPublishImmediately] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
 
   const uploadForm = (files: File[], commit: boolean) => {

@@ -338,6 +338,20 @@ describe('running an agenda from its page', () => {
       expect(screen.getByLabelText('Agenda Category')).toHaveValue('In-Progress Agendas');
     });
 
+    it.each([
+      ['a coming meeting', '2090-06-20', true],
+      ['a past meeting', '2020-06-20', false],
+    ])('says whether subscribers are emailed when the agenda of %s is withdrawn', async (_, meeting_date, emailed) => {
+      finalize();
+      agenda.meeting_date = meeting_date;
+      await open();
+      fill('Agenda Category', 'In-Progress Agendas');
+      fireEvent.click(button('Save: Agenda Category'));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog.textContent.includes('Subscribers are emailed that the agenda has been withdrawn.')).toBe(emailed);
+      await answer('Cancel');
+    });
+
     it('warns before a finalized agenda is reopened and shows a refusal', async () => {
       finalize();
       routes[`PATCH ${PAGE}`] = new ApiError('Only an administrator can un-finalize a finalized agenda', 403);

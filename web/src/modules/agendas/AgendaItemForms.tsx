@@ -17,7 +17,7 @@
 
 
 import React, { useState } from 'react';
-import { api } from '../../core/api.js';
+import { api, formatDateOnly, todayIso } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -341,6 +341,11 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
         <textarea aria-describedby={`agendaitemforms-adopted-hint-${item.id}`} id={`agendaitemforms-adopted-code-text-${item.id}`} rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
         <span id={`agendaitemforms-adopted-hint-${item.id}`} className="muted small-text">Required for a new section. Leave blank to keep the text of an existing section.</span>
       </div>
+      {effectiveDate > todayIso() && (
+        <p role="status" className="box-pad box-warn gap-below">
+          Residents see this text as soon as you adopt it, marked as not in effect until {formatDateOnly(effectiveDate)}. To keep the current text on the website until then, adopt it on that day.
+        </p>
+      )}
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Adopt &amp; Tag City Code</BusyButton>
       {statusMsg && <div className="ok-msg">{statusMsg}</div>}
       <FormError error={err} fields={{ chapter_id: `agendaitemforms-code-chapter-${item.id}`, section_number: `agendaitemforms-section-number-${item.id}`, ordinance_number: `agendaitemforms-ordinance-number-${item.id}`, section_title: `agendaitemforms-code-section-title-${item.id}`, effective_date: `agendaitemforms-effective-date-${item.id}`, body: `agendaitemforms-adopted-code-text-${item.id}` }} />

@@ -40,10 +40,10 @@ def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_clien
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning", "is_published": True}), 201)
     for n in range(3):
         section = ok(admin_client.post("/api/codification/sections", json={
-            "chapter_id": chapter["id"], "section_number": f"{n}-{uid()}", "title": f"Map {n}", "is_published": True, "sort_order": n}), 201)
+            "chapter_id": chapter["id"], "section_number": f"{n}-{uid()}", "title": f"Map {n}", "sort_order": n}), 201)
         key = f"codification/{uid()}.pdf"
         document_storage().put_object(document_bucket(), key, io.BytesIO(data), length=len(data))
-        sql("UPDATE code_sections SET object_key = %s WHERE id = %s", key, section["id"])
+        sql("UPDATE code_sections SET object_key = %s, is_published = TRUE WHERE id = %s", key, section["id"])
 
     def counted():
         res = anon_client.get("/api/codification/public/full.pdf")

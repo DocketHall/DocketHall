@@ -41,7 +41,7 @@ const AGENDA_NOTIFICATION_EVENTS = [
   {
     key: 'agendas_council_submission',
     label: 'New Council Submission',
-    description: 'Triggered when a councilmember submits a proposed agenda item.',
+    description: 'Triggered when a proposed agenda item is submitted. Until you choose someone, everyone who manages agendas is emailed.',
   },
   {
     key: 'agendas_public_comment',

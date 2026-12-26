@@ -50,7 +50,7 @@ def make_code(admin):
     parent = None
     for title in ("Article", "Part", WORD):
         parent = ok(admin.post("/api/codification/sections", json={
-            "chapter_id": chapter, "parent_id": parent, "section_number": uid(), "title": title, "is_published": True}), 201)["id"]
+            "chapter_id": chapter, "parent_id": parent, "section_number": uid(), "title": title, "body": "Text", "is_published": True}), 201)["id"]
 
 
 FAR_PAST = "2020-01-01"

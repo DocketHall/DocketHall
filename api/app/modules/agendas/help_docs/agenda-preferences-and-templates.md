@@ -26,11 +26,11 @@ Staff with permission to manage agendas. Agendas must be turned on.
 3. In **Open-Meeting Posting Notice Window**, enter the number of hours your city requires. Enter 0 to turn the warning off.
 4. Select **Save Preferences**.
 5. Open **Bodies, Sections & Categories**. Add boards with **Add Body** and headings with **Add Section**.
-6. Under **Agenda Categories**, keep at least one category marked **Final**. Moving an agenda into a **Final** category publishes it.
+6. Under **Agenda Categories**, keep at least one category marked **Final**. Moving an agenda into a **Final** category publishes it. After that, items can no longer be added or removed, and a change to an item's wording marks the agenda Amended.
 7. Select **Save Preferences** again.
 8. To make a meeting template, open an agenda under [**Manage Agendas**](/app/agendas), open **More Actions** and select **Save as Template**. Your templates are listed under **Meeting Templates**.
 9. For resolution, ordinance, proclamation and memo wording, stay on the **Meeting Templates** tab and edit the entries under **Document Templates**.
-10. On **Email Notifications**, choose who is told about proposals, comments, speaker sign-ups and finalized agendas. Then select **Save Notification Routing**.
+10. On **Email Notifications**, choose who is told about proposals, comments, speaker sign-ups and finalized agendas. Then select **Save Notification Routing**. While nobody is chosen for proposals, everyone who manages agendas is emailed.
 
 ## What happens next
 
@@ -44,6 +44,7 @@ Change the setting and save again. A deleted template cannot be recovered; save 
 
 ## If something goes wrong
 
+- "is already on the list": the board, section or category has been added before.
 - A template name "already exists": give each meeting and document template its own name.
 - A new agenda cannot use a board: add the board under **Governing Bodies** and save.
 - "Body must be one of the configured agenda bodies": the board was removed or renamed. Choose a listed one.

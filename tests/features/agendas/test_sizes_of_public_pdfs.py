@@ -18,7 +18,7 @@ import pytest
 
 from app.modules.agendas import packets
 from tests.features.agendas.test_uploaded_agenda_files import remove, send
-from tests.support.agendas import finalize, make_agenda, patch_agenda
+from tests.support.agendas import HELD, finalize, make_agenda, patch_agenda
 from tests.support.payments import ok, sql
 
 
@@ -48,7 +48,7 @@ def test_the_list_gives_the_size_of_each_pdf_once_it_is_made(published, api_clie
 
 def test_the_size_of_the_minutes_is_given_once_they_are_approved(published, admin_client, api_client):
     packets.make_waiting_packets()
-    patch_agenda(admin_client, published, minutes_status="approved")
+    patch_agenda(admin_client, published, meeting_date=HELD, minutes_status="approved")
     size = public_pdf(api_client, published, "minutes.pdf")
     assert sizes(api_client, published)["minutes"] == size
 

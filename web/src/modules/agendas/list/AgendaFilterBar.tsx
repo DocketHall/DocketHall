@@ -123,6 +123,11 @@ export default function AgendaFilterBar({ filters, agendas, categories }: Agenda
           Clear Filters
         </button>
       </div>
+      {dateFrom && dateTo && dateFrom > dateTo && (
+        <p role="status" className="box-pad box-warn gap-below">
+          From Date is after To Date, so no agenda can match. Change one of them.
+        </p>
+      )}
     </>
   );
 }

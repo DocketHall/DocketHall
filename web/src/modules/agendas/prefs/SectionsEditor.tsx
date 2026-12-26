@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { holdFocus } from '../../../core/holdFocus.js';
+import AddName from './AddName.jsx';
 import type usePrefsForm from './usePrefsForm.js';
 
 interface SectionsEditorProps {
@@ -48,37 +49,16 @@ export default function SectionsEditor({ prefs }: SectionsEditorProps) {
           </span>
         ))}
       </div>
-      <div className="row gap-below">
-        <div className="field field-lg">
-          <label className="labelled-field">
-            <span>Add section</span>
-            <input aria-label="Add section (e.g. Executive Session)"
-              placeholder="Add section (e.g. Executive Session)"
-              value={newSection}
-              onChange={(e) => setNewSection(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  const v = newSection.trim();
-                  if (v && !sections.includes(v)) setSections(prev => [...prev, v]);
-                  setNewSection('');
-                }
-              }}
-            />
-          </label>
-        </div>
-        <button
-          type="button"
-          className="btn sm"
-          onClick={() => {
-            const v = newSection.trim();
-            if (v && !sections.includes(v)) setSections(prev => [...prev, v]);
-            setNewSection('');
-          }}
-        >
-          Add Section
-        </button>
-      </div>
+      <AddName
+        kind="section"
+        label="Add section"
+        hint="Add section (e.g. Executive Session)"
+        buttonLabel="Add Section"
+        value={newSection}
+        onChange={setNewSection}
+        names={sections}
+        onAdd={(name) => setSections(prev => [...prev, name])}
+      />
     </>
   );
 }

@@ -237,6 +237,18 @@ def list_for_staff(
     return rows, count_expiring(conn, today)
 
 
+def _announce(conn: Conn, rec: dict) -> None:
+    """Tell subscribers about a record that has become public, and where to find it without a link."""
+    notify_topic_subscribers(
+        "records",
+        f"[DocketHall] New Public Record Published: {rec['title']}",
+        f"{rec['category']}: {rec['title']} has been published. "
+        f"Find it under Public Records on the city's website by its number, {rec['doc_number']}.",
+        link_path=f"/#records/{quote(rec['doc_number'], safe='')}",
+        conn=conn,
+    )
+
+
 def add_record(body: RecordCreateIn, user: dict) -> dict:
     """Add a repository record, and tell subscribers if it is public."""
     require_not_demo_mode("Creating repository records")
@@ -270,13 +282,7 @@ def add_record(body: RecordCreateIn, user: dict) -> dict:
         rec = get_record_or_404(conn, doc_id)
         record_audit(user["username"], "records.created", "repository_documents", doc_id, f"Created record {rec['doc_number']}: {rec['title']}", conn=conn)
         if rec["is_public"]:
-            notify_topic_subscribers(
-                "records",
-                f"[DocketHall] New Public Record Published: {rec['title']}",
-                f"{rec['category']}: {rec['title']} ({rec['doc_number']}) has been published to Public Records.",
-                link_path=f"/#records/{quote(rec['doc_number'], safe='')}",
-                conn=conn,
-            )
+            _announce(conn, rec)
     return rec
 
 
@@ -318,7 +324,7 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
             require_dates_in_order(rec["effective_date"], rec["expiration_date"])
         record_audit(user["username"], "records.updated", "repository_documents", doc_id, f"Updated record {rec['doc_number']}: {rec['title']}", conn=conn)
         if not prev["is_public"] and rec["is_public"]:
-            notify_topic_subscribers("records", f"New Public Record: {rec['title']}", f"{rec['category']} — {rec['title']}", link_path=f"/#records/{quote(rec['doc_number'], safe='')}", conn=conn)
+            _announce(conn, rec)
     return rec
 
 

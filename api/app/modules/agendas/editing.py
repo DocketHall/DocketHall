@@ -27,7 +27,10 @@ from typing import NamedTuple
 from fastapi import HTTPException
 
 from ...audit import record_audit
+from ...civic_time import city_today
+from ...dates import in_words
 from ...db import pool
+from ...field_errors import field_error
 from ...rows import Conn, Row, require_row
 from ...writes import NOW
 from . import queries
@@ -35,7 +38,9 @@ from .helpers import (
     load_preferences, log_agenda_event, media_row, media_text_problem, require_image_descriptions, validate_media,
 )
 from .models import AgendaPatch
-from .publishing import finalize_agenda, named_finalized, notify_agenda_finalized, require_meeting_date
+from .publishing import (
+    finalize_agenda, named_finalized, notify_agenda_finalized, notify_agenda_withdrawn, require_meeting_date,
+)
 from .services import loaded_agenda, rental_warning, require_configured_body
 
 
@@ -124,6 +129,14 @@ def _require_approved_minutes_unchanged(body: AgendaPatch) -> None:
         raise HTTPException(status_code=403, detail="Only an administrator can revert approved minutes")
     if body.minutes_notes is not None or body.minutes_attendance is not None:
         raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
+
+
+def _require_meeting_held(conn: Conn, day: date | None) -> None:
+    """Minutes say what a meeting did, so there is nothing to approve before its day."""
+    if day and day > city_today(conn):
+        raise field_error(
+            f"This meeting is on {in_words(day)}. Its minutes can be approved once it has taken place.", "minutes_status"
+        )
 
 
 def _recording_changes(body: AgendaPatch, before: _Recording, url: str | None, kind: str | None) -> dict:
@@ -248,6 +261,8 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         if minutes_locked and details != before:
             # These details are printed at the top of the approved minutes.
             raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
+        if body.minutes_status == "approved" and prev["minutes_status"] != "approved":
+            _require_meeting_held(conn, details.meeting_date)
         amended = _amendments(before, details) if category.stays_final else ""
         changes = {
             **details._asdict(), **_recording_changes(body, recording, url, kind), **_minutes_changes(body),
@@ -259,6 +274,8 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         if amended:
             _record_amendment(conn, agenda_id, amended, user["username"])
         agenda = _move(conn, agenda_id, prev["status"], category, user)
+        if category.reopens and prev["finalized_at"] is not None:  # Only then were subscribers told of it.
+            notify_agenda_withdrawn(conn, agenda)
         rescheduled = (details.meeting_date, details.meeting_time) != (before.meeting_date, before.meeting_time)
         warning = rental_warning(conn, details.meeting_date, details.meeting_time) if rescheduled else ""
         agenda = {**agenda, "rental_warning": warning}

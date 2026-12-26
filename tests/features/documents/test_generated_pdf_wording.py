@@ -80,7 +80,8 @@ def test_the_apps_stand_in_for_a_description_is_reported_as_missing(alt):
 def test_a_section_with_no_text_does_not_point_to_a_book_that_has_none_either(admin_client):
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": "1", "title": "Streets"}), 201)["id"]
     section = ok(admin_client.post("/api/codification/sections", json={
-        "chapter_id": chapter, "section_number": "1.1", "title": "Signs", "is_published": True}), 201)["id"]
+        "chapter_id": chapter, "section_number": "1.1", "title": "Signs"}), 201)["id"]
+    sql("UPDATE code_sections SET is_published = TRUE WHERE id = %s", section)
     text = pdf_text(admin_client.get(f"/api/codification/sections/{section}/pdf").content)
     assert "Nobodytextrecorded." in text and "officialCityCodePDF" not in text
 

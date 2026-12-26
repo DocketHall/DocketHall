@@ -20,7 +20,7 @@ import io
 import pytest
 from pypdf import PdfWriter
 
-from tests.support.agendas import finalize, make_agenda, patch_agenda
+from tests.support.agendas import HELD, finalize, make_agenda, patch_agenda
 from tests.support.integrations import during, staff, stored
 from tests.support.payments import ok, sql
 
@@ -53,7 +53,7 @@ def finalize_as_adopted(admin, agenda):
     patch_agenda(admin, agenda, status="Adopted")
 
 
-CLOSED = [("packet", finalize), ("packet", finalize_as_adopted), ("minutes", lambda admin, agenda: patch_agenda(admin, agenda, minutes_status="approved"))]
+CLOSED = [("packet", finalize), ("packet", finalize_as_adopted), ("minutes", lambda admin, agenda: patch_agenda(admin, agenda, meeting_date=HELD, minutes_status="approved"))]
 
 
 @pytest.fixture()

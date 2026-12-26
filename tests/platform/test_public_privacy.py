@@ -25,7 +25,7 @@ from app import stripe_api
 from app.db import pool
 
 from tests.support.accounts import choose_own_password
-from tests.support.agendas import COMING, finalize, make_agenda, patch_agenda
+from tests.support.agendas import COMING, HELD, finalize, make_agenda, patch_agenda
 from tests.support.rows import row
 
 
@@ -129,7 +129,7 @@ def test_only_administrators_change_items_behind_approved_minutes(admin_client, 
     agenda = make_agenda(admin_client, "First", "Second", meeting_date=COMING)
     aid, (first, second) = agenda["id"], [i["id"] for i in agenda["items"]]
     assert clerk_client.patch(f"/api/agendas/{aid}/items/{first}", json={"title": "Renamed"}).status_code == 200
-    patch_agenda(admin_client, aid, minutes_status="approved")
+    patch_agenda(admin_client, aid, meeting_date=HELD, minutes_status="approved")
 
     base = f"/api/agendas/{aid}"
     refused = {

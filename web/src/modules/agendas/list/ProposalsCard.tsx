@@ -40,7 +40,7 @@ export default function ProposalsCard({ submissions, subsErr, agendas, categorie
           <h2 className="flush">Council &amp; Staff Proposals</h2>
           <span className="badge draft">{submissions.length} pending</span>
         </div>
-        <button type="button" className="btn sm" onClick={() => onNavigate('#council')}>
+        <button type="button" className="btn sm" onClick={() => onNavigate('#agendas/queue/propose')}>
           + Submit Proposal
         </button>
       </div>

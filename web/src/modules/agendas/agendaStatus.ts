@@ -16,7 +16,7 @@
  */
 
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { toTimeInputValue } from '../../core/api.js';
+import { toTimeInputValue, todayIso } from '../../core/api.js';
 import type { Agenda, AgendaCategory, AgendaSummary } from './types.js';
 
 function isFinalCategory(name: string, categories: AgendaCategory[]) {
@@ -33,6 +33,11 @@ function postingNoticeWarning(agenda: Agenda | AgendaSummary, noticeHours: numbe
   return ` Open-Meeting Posting Warning: This meeting is ${when}, which is less than the configured ${noticeHours}-hour posting notice window.`;
 }
 
+/** Whether subscribers who were told that the agenda was published will be emailed that it is withdrawn. */
+function withdrawalIsEmailed(agenda: Agenda | AgendaSummary, nextStatus: string, categories: AgendaCategory[]) {
+  return !!agenda.finalized_at && !isFinalCategory(nextStatus, categories) && !(agenda.meeting_date && agenda.meeting_date < todayIso());
+}
+
 interface CategoryChange {
   agenda: Agenda | AgendaSummary;
   nextStatus: string;
@@ -45,7 +50,8 @@ interface CategoryChange {
 export async function confirmCategoryChange({ agenda, nextStatus, categories, noticeHours, defaultMeetingTime }: CategoryChange) {
   if (categories.some((c) => c.name === agenda.status && c.warn_on_leave)) {
     const dest = nextStatus ? ` and moving it to "${nextStatus}"` : '';
-    if (!(await confirmAction(`Warning: "${agenda.title}" is in "${agenda.status}". Removing it from "${agenda.status}"${dest} may affect published/distributed materials. Continue?`))) {
+    const emailed = withdrawalIsEmailed(agenda, nextStatus, categories) ? ' Subscribers are emailed that the agenda has been withdrawn.' : '';
+    if (!(await confirmAction(`Warning: "${agenda.title}" is in "${agenda.status}". Removing it from "${agenda.status}"${dest} may affect published/distributed materials.${emailed} Continue?`))) {
       return false;
     }
   }
