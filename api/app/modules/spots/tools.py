@@ -27,6 +27,6 @@ TOOLS: list[AssistantTool] = [
         parameters={"type": "OBJECT", "properties": {}},
         changes_data=False,
         public=True,
-        public_section=PublicSection("reservations", staff=("calendar.manage",)),
+        public_section=PublicSection("reservations", staff=("calendar.manage",), owner="reservations"),
     ),
 ]
