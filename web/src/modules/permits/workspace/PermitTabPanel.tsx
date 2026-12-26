@@ -46,7 +46,7 @@ export default function PermitTabPanel({ tab, permit, me, isManager, inspections
         />
       )}
 
-      {inspectionsEnabled && tab === 'inspections' && <PermitInspectionsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
+      {inspectionsEnabled && tab === 'inspections' && <PermitInspectionsTab permit={permit} isManager={isManager} staffUsers={staffUsers} onUpdated={onUpdated} />}
 
       {tab === 'documents' && <PermitDocumentsTab permit={permit} me={me} isManager={isManager} onUpdated={onUpdated} />}
     </>

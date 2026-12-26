@@ -30,13 +30,13 @@ type SetReview = (key: keyof ReviewValues) => (e: ChangeEvent<HTMLInputElement |
 type Tags = { id: number; label: string }[];
 
 /** Statuses a permit can have that staff cannot move it to. The list offers one only while the permit has it. */
-const KEPT_STATUSES = ['draft', 'revoked', 'withdrawn', 'expired', 'cancelled'];
+const KEPT_STATUSES = ['draft', 'revoked', 'expired', 'cancelled'];
 
 function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSendReviewOpen }: {
   permit: PermitDetail; status: string; setReview: SetReview; outstandingTags: Tags; setSendReviewOpen: (open: boolean) => void;
 }) {
   return (
-    <div className="row form-row">
+    <div className="row form-row align-top">
       <div className="field field-grow">
         <label htmlFor="permitdetailworkspace-status">Status</label>
         <select id="permitdetailworkspace-status" name="status" value={status} onChange={setReview('status')}>
@@ -48,6 +48,7 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           <option value="issued">Issued</option>
           <option value="denied">Denied</option>
           <option value="closed">Closed</option>
+          <option value="withdrawn">Withdrawn</option>
         </select>
       </div>
       <div className="field field-grow">
@@ -79,7 +80,7 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
   const { fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, assessment_final_date: finalDate, review_notes: notes } = form;
   return (
     <>
-      <div className="row form-row">
+      <div className="row form-row align-top">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-assessed-fee">Assessed Fee</label>
           <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" name="fee_amount" value={fee} onChange={setReview('fee_amount')} aria-describedby="permitdetailworkspace-assessed-fee-hint" />
@@ -96,7 +97,7 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
           <span id="permitdetailworkspace-payment-status-hint" className="muted fine-print">A permit shows as paid once payments under Fees &amp; Escrow cover the fee.</span>
         </div>
       </div>
-      <div className="row form-row">
+      <div className="row form-row align-top">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-expiration-date-optional">Expiration Date (optional)</label>
           <input id="permitdetailworkspace-expiration-date-optional" type="date" name="expires_at" value={expiresAt} onChange={setReview('expires_at')} />

@@ -19,7 +19,7 @@ import pytest
 
 from tests.support.clock import set_clock
 from tests.support.payments import ok, sql
-from tests.support.permits import permit_with_status
+from tests.support.permits import pdf_text, permit_with_status
 
 # Wednesday the 11th of March 2026 in the city.
 WEDNESDAY = "2026-03-11T18:00:00+00:00"
@@ -71,6 +71,83 @@ def test_a_day_nobody_inspects_is_refused(applicant_client, permit, day, why):
 
 def test_staff_may_schedule_any_day(admin_client, permit):
     ok(ask(admin_client, permit, "2026-03-14"), 201)
+
+
+@pytest.mark.parametrize(("day", "status"), [("2026-03-10", 400), ("2026-03-11", 201)])
+def test_staff_do_not_set_a_visit_for_a_day_that_has_passed(admin_client, permit, day, status):
+    assert ask(admin_client, permit, day).status_code == status
+
+
+def test_staff_record_a_visit_that_was_made(admin_client, permit):
+    ok(ask(admin_client, permit, "2026-03-02", result="passed"), 201)
+
+
+@pytest.mark.parametrize(("change", "status"), [
+    ({"scheduled_date": "2026-03-10"}, 400), ({"scheduled_date": "2026-03-11"}, 200),
+    ({"scheduled_date": "2026-03-10", "result": "passed"}, 200), ({"notes": "Gate code 12"}, 200)])
+def test_a_visit_is_not_moved_to_a_day_that_has_passed(admin_client, permit, change, status):
+    made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
+    res = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json=change)
+    assert res.status_code == status, res.text
+
+
+def test_a_visit_already_past_is_saved_with_its_date_unchanged(admin_client, permit):
+    made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
+    sql("UPDATE permit_inspections SET scheduled_date = '2026-03-02'")
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}",
+                          json={"scheduled_date": "2026-03-02", "notes": "No one home"}))
+
+
+@pytest.mark.parametrize("key", ["public_hearing_date", "planning_commission_date", "council_hearing_date"])
+def test_a_hearing_is_not_set_for_a_day_that_has_passed(admin_client, permit, key):
+    url = f"/api/permits/{permit['id']}"
+    refused = admin_client.patch(url, json={"planning_data": {key: "2026-03-10"}})
+    assert (refused.status_code, "has passed" in refused.text) == (400, True), refused.text
+    ok(admin_client.patch(url, json={"planning_data": {key: "2026-03-11"}}))
+
+
+def test_a_hearing_already_past_stays_on_file_and_gets_no_letters(admin_client, permit, monkeypatch):
+    url = f"/api/permits/{permit['id']}"
+    data = {"public_hearing_date": "2026-03-12", "hearing_time": "18:30", "hearing_place": "Town Hall",
+            "hearing_comments_to": "clerk@example.com", "abutting_owners": [{"name": "Alex"}]}
+    ok(admin_client.patch(url, json={"planning_data": data}))
+    assert admin_client.get(f"{url}/neighbor-notices-pdf").status_code == 200
+    set_clock(monkeypatch, "2026-03-12T18:00:00+00:00")  # the day of the hearing
+    assert admin_client.get(f"{url}/neighbor-notices-pdf").status_code == 200
+    set_clock(monkeypatch, "2026-03-13T18:00:00+00:00")
+    ok(admin_client.patch(url, json={"planning_data": {**data, "zoning_district": "R1"}}))
+    refused = admin_client.get(f"{url}/neighbor-notices-pdf")
+    assert (refused.status_code, "has passed" in refused.text) == (400, True), refused.text
+
+
+@pytest.mark.parametrize("result", ["failed", "partial", "passed"])
+def test_the_email_after_a_visit_that_did_not_pass_lists_the_corrections(admin_client, permit, sent, result):
+    checklist = [{"item": "Footing depth", "status": "fail", "note": "12 inches short"}, {"item": "Rebar", "status": "fail", "note": ""},
+                 {"item": "Forms", "status": "pass", "note": "Good"}]
+    made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
+    sent.clear()
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}",
+                          json={"result": result, "checklist": checklist, "notes": "Call when dug."}))
+    ok(ask(admin_client, permit, "2026-03-12", result=result, checklist=checklist, notes="Call when dug."), 201)
+    wanted = "Corrections needed:\n- Footing depth: 12 inches short\n- Rebar\nCall when dug."
+    assert len(sent) == 2 and all((wanted in body) == (result != "passed") and "Forms" not in body for body in sent)
+
+
+def test_the_applicants_own_words_are_not_sent_back_as_corrections(admin_client, applicant_client, permit, sent):
+    asked = ok(ask(applicant_client, permit, "2026-03-16", notes="Gate is locked"), 201)["inspections"][-1]
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{asked['id']}", json={"result": "failed", "checklist": []}))
+    assert "Corrections needed" not in sent[-1]
+
+
+def test_the_printed_permit_calls_a_request_a_request(admin_client, applicant_client, permit):
+    ok(ask(applicant_client, permit, "2026-03-16"), 201)
+
+    def printed():
+        return pdf_text(admin_client.get(f"/api/permits/{permit['id']}/pdf").content)
+
+    assert "requested,awaitingstaff" in printed()
+    sql("UPDATE permit_inspections SET inspector = 'Lee'")
+    assert "requested,awaitingstaff" not in printed() and "scheduled" in printed()
 
 
 def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client, applicant_client, permit, sent):

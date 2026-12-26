@@ -93,6 +93,58 @@ def test_applicant_corrects_adds_a_document_and_sends_back(admin_client, applica
     assert applicant_client.post(f"{url}/resubmit").status_code == 400
 
 
+@pytest.mark.parametrize("move", ["resubmit", "resume", "new_notes"])
+def test_an_answered_request_leaves_the_permit(admin_client, applicant_client, move):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    _ok(admin_client.patch(url, json={"status": "needs_info", "review_notes": "Please add plans."}))
+    if move == "resubmit":
+        _ok(applicant_client.post(f"{url}/resubmit"))
+    else:
+        notes = {"review_notes": "Plans received."} if move == "new_notes" else {}
+        _ok(admin_client.patch(url, json={"status": "under_review", **notes}))
+    after = _ok(admin_client.get(url))
+    assert after["review_notes"] == ("Plans received." if move == "new_notes" else "")
+    closed = [e["note"] for e in after["activity_log"] if e["action"] == "Change Request Closed"]
+    assert closed == ([] if move == "new_notes" else ["Please add plans."])
+
+
+def test_notes_stay_until_a_request_for_changes_is_answered(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    _ok(admin_client.patch(url, json={"review_notes": "Looks complete."}))
+    assert _ok(admin_client.patch(url, json={"project_name": "Deck"}))["review_notes"] == "Looks complete."
+    _ok(admin_client.patch(url, json={"status": "needs_info", "review_notes": "Add plans."}))
+    assert _ok(admin_client.patch(url, json={"project_name": "Porch"}))["review_notes"] == "Add plans."
+    _ok(admin_client.patch(url, json={"review_notes": ""}))
+    after = _ok(admin_client.patch(url, json={"status": "under_review"}))
+    assert [e for e in after["activity_log"] if e["action"] == "Change Request Closed"] == []
+
+
+def test_a_denial_keeps_what_was_asked_for(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    _ok(admin_client.patch(url, json={"status": "needs_info", "review_notes": "Please add plans."}))
+    assert _ok(admin_client.patch(url, json={"status": "denied"}))["review_notes"] == "Please add plans."
+
+
+def test_a_denial_says_why(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    refused = admin_client.patch(url, json={"status": "denied"})
+    assert refused.status_code in (400, 422) and "reason for the denial" in refused.text, refused.text
+    assert _ok(admin_client.patch(url, json={"status": "denied", "review_notes": "Too close to the lake."}))["status"] == "denied"
+
+
+def test_a_question_does_not_send_the_application_back(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    _ask_for_changes(admin_client, permit)
+    asked = _ok(applicant_client.post(f"{url}/messages", json={"body": "How far from the lake?"}))
+    assert (asked["status"], asked["workflow_steps"][0]["status"]) == ("needs_info", "revisions_required")
+    assert _ok(applicant_client.post(f"{url}/resubmit"))["status"] == "under_review"
+
+
 def test_corrections_cannot_change_the_permit_type_or_drop_required_answers(admin_client, applicant_client):
     permit, other = _apply(applicant_client, admin_client, fee="$50.00"), _apply(applicant_client, admin_client)
     url = f"/api/permits/{permit['id']}"
@@ -169,3 +221,15 @@ def test_export_of_permits_needing_city_action(admin_client):
     _ask_for_changes(admin_client, waiting)
     exported = admin_client.get("/api/permits/export.csv?status=needs_action").text
     assert open_permit["permit_number"] in exported and waiting["permit_number"] not in exported
+
+
+def test_sending_one_permit_back_leaves_another_permits_request(admin_client, applicant_client):
+    waiting, answered = _apply(applicant_client, admin_client), _apply(applicant_client, admin_client)
+    for permit, notes in ((waiting, "Add a site plan."), (answered, "Show the setback.")):
+        _ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "needs_info", "review_notes": notes}))
+
+    _ok(applicant_client.post(f"/api/permits/{answered['id']}/resubmit"))
+
+    assert _ok(admin_client.get(f"/api/permits/{waiting['id']}"))["review_notes"] == "Add a site plan."
+    log = _ok(admin_client.get(f"/api/permits/{answered['id']}"))["activity_log"]
+    assert [e["note"] for e in log if e["action"] == "Change Request Closed"] == ["Show the setback."]

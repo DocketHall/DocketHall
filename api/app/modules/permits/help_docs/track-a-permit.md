@@ -33,7 +33,7 @@ Without signing in, go to [Check Permit Status](/permits#permit-status) and sear
 
 ## What happens next
 
-City staff can read your message. You also get email when the status changes, if the city has email set up.
+City staff can read your message. A message does not send your application back: if the city asked for changes, it stays **Needs Info** until you select **Send Back to City**. You also get email when the status changes, if the city has email set up.
 
 ## How to undo it
 
@@ -44,7 +44,7 @@ Nothing to undo. A message cannot be taken back once sent.
 - Your permit is not listed: check that you signed in with the account you applied from.
 - "Your permits could not be loaded.": select **Try Again**.
 - There is no **Renew** button and the list says "To renew, contact City Hall.": a renewal of this permit was revoked. Only city staff can start another one.
-- You want to withdraw an application you already sent: there is no button for this. Contact City Hall.
+- You want to withdraw an application you already sent: there is no button for this. Contact City Hall, where staff can mark it **Withdrawn**.
 
 ## Related
 

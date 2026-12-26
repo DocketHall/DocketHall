@@ -55,6 +55,7 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
       <td className="small-text">
         <div>Next Due: <strong>{formatDateOnly(p.next_inspection_date, '—')}</strong> ({p.cycle_months}m)</div>
         <div>
+          {p.due_status === 'overdue' && p.status === 'non_compliant' && <span className="badge disabled">Non-Compliant</span>}{' '}
           {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(Number(p.days_until_due))}d)</span>}
           {p.due_status === 'due_soon' && <span className="badge draft">Due in {p.days_until_due}d</span>}
           {p.due_status === 'ok' && <span className="badge active">On Schedule</span>}

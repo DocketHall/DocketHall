@@ -28,7 +28,6 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import city_today
 from ...db import pool
 from ...env import settings as env_settings
 from ...mail import send_direct_email
@@ -174,9 +173,9 @@ def _file_uploaded_survey(conn: Conn, permit: dict, doc: _Upload, user: dict) ->
     s_type = "as_built" if doc.is_as_built else "boundary"
     conn.execute(
         "INSERT INTO property_surveys "
-        "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
-        "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
-        (prop_id, doc.permit_id, s_type, city_today(conn), doc.filename, doc.content_type, doc.size, doc.object_key, doc.title, user["username"]),
+        "(property_id, permit_id, survey_type, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+        "VALUES (%s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
+        (prop_id, doc.permit_id, s_type, doc.filename, doc.content_type, doc.size, doc.object_key, doc.title, user["username"]),
     )
 
 

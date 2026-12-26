@@ -148,3 +148,40 @@ def test_storage_cleanup_knows_a_survey_is_in_use(admin_client):
 def test_a_document_is_saved_under_one_of_the_offered_categories(admin_client, applicant_client, sent, saved):
     permit = make_permit(admin_client, applicant_client)
     assert [d["doc_category"] for d in ok(attach(applicant_client, permit, sent), 201)["documents"]] == [saved]
+
+
+def test_an_uploaded_drawing_is_given_no_survey_date(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    ok(attach(admin_client, permit, "Land Survey / Photos"), 201)
+    assert sql("SELECT count(*), count(survey_date) FROM property_surveys") == (1, 0)
+
+
+def test_a_drawing_filed_when_the_parcel_is_confirmed_is_given_no_survey_date(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    ok(attach(applicant_client, permit, "Land Survey / Photos"), 201)
+    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
+    assert sql("SELECT count(*), count(survey_date) FROM property_surveys") == (1, 0)
+
+
+@pytest.mark.parametrize(("category", "kind"), [("Survey", "boundary"), ("As-Built", "as_built")])
+def test_a_filed_document_is_listed_as_the_kind_it_is(admin_client, applicant_client, category, kind):
+    parcel_id = f"P-{uid()}"
+    parcel = make_parcel(admin_client, parcel_id)
+    permit = permit_with_status(admin_client, applicant_client, "issued", parcel_id=parcel_id)
+    sql("UPDATE permits SET parcel_verified_by = 'admin' WHERE id = %s", permit["id"])
+    ok(attach(admin_client, permit, category), 201)
+    assert sql("SELECT survey_type FROM property_surveys WHERE property_id = %s", parcel["id"]) == (kind,)
+
+
+@pytest.mark.parametrize(("category", "filed_as"), [("Site Survey", "boundary"), ("As-Built", "as_built")])
+def test_a_permits_drawing_is_filed_on_its_parcel_as_what_it_is(admin_client, applicant_client, category, filed_as):
+    from app.db import pool
+    from app.modules.permits.loading import get_permit_or_404
+    from app.modules.permits.surveys import file_permit_surveys
+
+    permit = make_permit(admin_client, applicant_client)
+    sql("INSERT INTO permit_documents (permit_id, doc_category, filename, object_key) VALUES (%s, %s, 'plan.pdf', %s)",
+        permit["id"], category, uid())
+    with pool.connection() as conn, conn.transaction():
+        assert file_permit_surveys(conn, get_permit_or_404(conn, permit["id"]), "clerk") == 1
+    assert sql("SELECT survey_type FROM property_surveys WHERE permit_id = %s", permit["id"])[0] == filed_as

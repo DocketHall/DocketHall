@@ -19,12 +19,13 @@ from datetime import date
 def row_to_comp_program(r, today: date) -> dict:
     next_d = r["next_inspection_date"]
     days_until = (next_d - today).days if next_d else None
-    if r["status"] != "active":
+    # A reinspection that is late is as overdue as any other visit.
+    if days_until is not None and days_until < 0 and r["status"] in ("active", "non_compliant"):
+        due_status = "overdue"
+    elif r["status"] != "active":
         due_status = r["status"]
     elif days_until is None:
         due_status = "unscheduled"
-    elif days_until < 0:
-        due_status = "overdue"
     elif days_until <= 30:
         due_status = "due_soon"
     else:

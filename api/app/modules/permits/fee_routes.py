@@ -146,6 +146,19 @@ def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn
     ))[0]
 
 
+def _require_escrow_covers_releases(conn: Conn, permit_id: int) -> None:
+    """No more escrow is given back than was deposited. The caller's transaction is undone when it would be."""
+    rows = conn.execute(
+        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s", (permit_id,)
+    ).fetchall()
+    totals = compute_permit_ledger_cents(rows)
+    over = totals["escrow_refunded_cents"] - totals["escrow_deposited_cents"]
+    if over > 0:
+        raise HTTPException(
+            status_code=400, detail=f"Escrow releases would be ${over / 100:,.2f} more than was deposited.",
+        )
+
+
 def _pay_fee_line(
     conn: Conn, permit_id: int, fee_id: int, cents: int, *, method: str, reference: str, username: str
 ) -> None:
@@ -179,13 +192,6 @@ def _announce_entry(
     conn: Conn, permit: dict, entry: _NewEntry, username: str, request: Request | None
 ) -> None:
     """Tell the permit's staff, and ask the applicant to pay a new fee that leaves a balance."""
-    is_fee = entry.entry_type == "fee"
-    applicant_email = resolve_applicant_email(conn, permit) if is_fee else ""
-    pay_ctx = (
-        build_payment_context(conn, permit)
-        if is_fee and permit["fee_summary"]["balance_due_cents"] > 0
-        else {"payable": False}
-    )
     notify_permit_staff(
         "permits_activity",
         permit,
@@ -195,16 +201,20 @@ def _announce_entry(
         request=request,
         conn=conn,
     )
-    if is_fee and applicant_email and pay_ctx["payable"]:
-        bal_cents = permit["fee_summary"]["balance_due_cents"]
-        send_permit_payment_request(
-            applicant_email,
-            permit,
-            pay_ctx,
-            request=request,
-            balance_due_text=f"${bal_cents / 100:,.2f}",
-            conn=conn,
-        )
+    if entry.entry_type == "fee":
+        _ask_for_payment(conn, permit, request)
+
+
+def _ask_for_payment(conn: Conn, permit: dict, request: Request | None) -> None:
+    """Email the applicant what is now owed, when a new charge leaves a balance the city can take."""
+    cents = permit["fee_summary"]["balance_due_cents"]
+    if cents <= 0:  # harmless: the payment context is not payable without a balance, so nothing is sent either way
+        return
+    applicant_email = resolve_applicant_email(conn, permit)
+    pay_ctx = build_payment_context(conn, permit)
+    send_permit_payment_request(
+        applicant_email, permit, pay_ctx, request=request, balance_due_text=f"${cents / 100:,.2f}", conn=conn,
+    )
 
 
 def record_fee_entry(
@@ -230,6 +240,8 @@ def record_fee_entry(
             if cents > received:
                 raise HTTPException(status_code=400, detail=f"Refund is more than the ${received / 100:,.2f} received")
         entry_id = _insert_entry(conn, permit_id, entry, body, user["username"])
+        if etype == "escrow_refund":
+            _require_escrow_covers_releases(conn, permit_id)
         if paid_fee:
             _pay_fee_line(
                 conn, permit_id, entry_id, paid_cents,
@@ -345,6 +357,8 @@ def update_fee_entry(
             ).fetchone())
         if existing["entry_type"] in ("waiver", "adjustment") and new_cents not in (None, existing["amount_cents"]):
             reopen_paid_fees(conn, permit_id)
+        if existing["entry_type"] in ("escrow_deposit", "escrow_refund") and new_cents not in (None, existing["amount_cents"]):
+            _require_escrow_covers_releases(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
         if marks_paid:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
@@ -391,6 +405,8 @@ def delete_fee_entry(
             (entry_id, permit_id),
         )
         description, amount_cents = existing["description"], existing["amount_cents"]
+        if existing["entry_type"] == "escrow_deposit":
+            _require_escrow_covers_releases(conn, permit_id)
         if takes_back_credit:
             reopen_paid_fees(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
@@ -543,4 +559,5 @@ def calculate_permit_fees(
             request=request,
             conn=conn,
         )
+        _ask_for_payment(conn, updated, request)
     return updated

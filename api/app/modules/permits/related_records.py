@@ -98,6 +98,13 @@ def links_by_permit(conn: Conn, ids: list[int], include_internal: bool, owners: 
     return links_by_permit
 
 
+def listed_fees_by_use(conn: Conn, use_ids: list[int]) -> dict[int, str]:
+    """The fee each catalog item shows the public."""
+    # harmless: the fee is looked up by item id, so reading more items changes nothing
+    rows = conn.execute("SELECT id, fee_amount FROM permit_uses WHERE id = ANY(%s)", (use_ids,)).fetchall()
+    return {r["id"]: r["fee_amount"] for r in rows}
+
+
 def checklists_by_use(conn: Conn, use_ids: list[int]) -> dict[int, list[dict]]:
     """For each catalog item, every document it asks for. `word` is set on the three built-in ones."""
     if not use_ids:

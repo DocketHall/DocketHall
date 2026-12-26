@@ -208,6 +208,8 @@ def apply_permit_status_change(
             override_gates=override_gates,
             override_unpaid_balance=override_unpaid_balance,
         )
+    if new_status == "denied" and not (notes or permit["review_notes"]):
+        raise field_error("Enter the reason for the denial in Review Notes, which the applicant reads.", "review_notes")
     reason = _reason_for_override(new_status, overridden, override_reason)
     new_exp = None
     if changed and new_status == "issued" and set_expiration and not permit.get("expires_at"):

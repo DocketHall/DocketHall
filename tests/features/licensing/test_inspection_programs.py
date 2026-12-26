@@ -23,6 +23,12 @@ from tests.support.permits import catch_mail, pdf_text
 URL = "/api/permits/compliance-programs"
 
 
+@pytest.fixture(autouse=True)
+def after_the_inspections(monkeypatch):
+    """A day after every inspection these tests record, as one cannot be dated ahead."""
+    set_clock(monkeypatch, "2030-01-15T18:00:00+00:00")
+
+
 def program(admin, **over):
     return ok(admin.post(URL, json={"property_address": "12 Elm St", **over}), 201)
 
@@ -134,3 +140,58 @@ def test_a_property_that_failed_is_reminded_of_its_reinspection(admin_client, mo
     assert ok(admin_client.post(f"{URL}/send-reminders"))["recipients"] == ["agent@example.com"]
     (_, subject, body), = mail
     assert "Reinspection Due" in subject and "reinspection for 12 Elm St is due soon" in body and "2028-03-01" in body
+
+
+@pytest.mark.parametrize(("dates", "detail"), [
+    ({"last_inspected_date": "2030-01-16"}, "The last inspection date cannot be in the future."),
+    ({"last_inspected_date": "2029-06-01", "next_inspection_date": "2029-05-31"}, "The next inspection cannot be due before the last one."),
+])
+def test_impossible_dates_are_refused(admin_client, dates, detail):
+    made = program(admin_client, last_inspected_date="2030-01-15", next_inspection_date="2030-01-15")
+    for res in (admin_client.post(URL, json={"property_address": "9 Elm St", **dates}),
+                admin_client.patch(f"{URL}/{made['id']}", json=dates)):
+        assert res.status_code in (400, 422) and detail in res.text, res.text
+    assert len(ok(admin_client.get(URL))) == 1
+    res = admin_client.post(f"{URL}/{made['id']}/record-inspection", json={"result": "passed", "inspected_date": "2030-01-16"})
+    assert res.status_code in (400, 422) and "cannot be in the future" in res.text, res.text
+
+
+def test_dates_saved_before_they_were_checked_do_not_stop_another_change(admin_client):
+    made = program(admin_client)
+    sql("UPDATE recurring_compliance_programs SET last_inspected_date = '2031-01-01' WHERE id = %s", made["id"])
+    assert ok(admin_client.patch(f"{URL}/{made['id']}", json={"notes": "Called"}))["notes"] == "Called"
+
+
+@pytest.mark.parametrize(("status", "next_day", "due"), [
+    ("non_compliant", "2030-01-14", "overdue"), ("non_compliant", "2030-01-15", "non_compliant"),
+    ("suspended", "2030-01-14", "suspended")])
+def test_a_late_reinspection_is_overdue(admin_client, status, next_day, due):
+    program(admin_client, status=status, next_inspection_date=next_day)
+    assert ok(admin_client.get(URL))[0]["due_status"] == due
+
+
+@pytest.mark.parametrize(("status", "next_day", "says"), [
+    ("active", "2030-01-14", "ThenextinspectionwasdueJanuary14,2030andisoverdue."),
+    ("suspended", "2030-02-01", "programforthispropertyissuspended."),
+    ("inactive", "2030-02-01", "programforthispropertyisinactive."),
+    ("active", "2030-01-15", "")])
+def test_the_certificate_and_its_check_page_say_what_no_longer_holds(
+    admin_client, anon_client, monkeypatch, status, next_day, says
+):
+    made = program(admin_client, last_result="passed", status=status, next_inspection_date=next_day)
+    text = pdf_text(admin_client.get(f"{URL}/{made['id']}/certificate").content)
+    assert (says in text) if says else ("overdue" not in text and "programforthisproperty" not in text)
+    code = sql("SELECT verify_code FROM recurring_compliance_programs WHERE id = %s", made["id"])[0]
+    page = anon_client.get("/api/permits/public/verify", params={"code": code}).text
+    assert "Last inspection: Passed (date not recorded)." in page
+    assert ("is overdue" in page) == (next_day < "2030-01-15")
+
+
+def test_an_older_inspection_does_not_replace_a_later_result(admin_client):
+    made = program(admin_client)
+    inspect(admin_client, made, "failed", "2029-06-02")
+    res = admin_client.post(f"{URL}/{made['id']}/record-inspection", json={"result": "passed", "inspected_date": "2029-06-01"})
+    assert res.status_code in (400, 422) and "An inspection on 2029-06-02 is already recorded" in res.text, res.text
+    listed, = ok(admin_client.get(URL))
+    assert (listed["status"], listed["last_result"], listed["last_inspected_date"]) == ("non_compliant", "failed", "2029-06-02")
+    assert inspect(admin_client, made, "passed", "2029-06-02")["status"] == "active"

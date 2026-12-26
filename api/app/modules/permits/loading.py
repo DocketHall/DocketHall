@@ -24,6 +24,7 @@ from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
 from ...civic_time import city_today
+from ...money import parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
@@ -159,6 +160,16 @@ def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     return fee_summary
 
 
+def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str]) -> str:
+    """The fee the item lists, when the permit has been charged nothing: staff may still have to assess it."""
+    if r["status"] in ("draft", *FINISHED_PERMIT_STATUSES) or r["payment_status"] == "waived":
+        return ""
+    if any(e["entry_type"] == "fee" for e in f_entries) or parse_fee_cents(r["fee_amount"]):
+        return ""
+    cents = parse_fee_cents(listed_fees.get(r["permit_use_id"]))
+    return f"${cents / 100:,.2f}" if cents else ""
+
+
 def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date) -> dict:
     """The values that come from the permit row itself and its type."""
     return {
@@ -229,6 +240,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     watchers = related.watchers_by_permit(conn, ids) if include_internal else {}
     type_meta = related.type_settings_by_id(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
     checklists = related.checklists_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
+    listed_fees = related.listed_fees_by_use(conn, [r["permit_use_id"] for r in rows]) if include_internal else {}
     renewal_revoked = related.revoked_renewals(conn, ids)
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
@@ -264,11 +276,20 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             ),
             "messages": msgs_by_permit.get(r["id"], []),
             "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],
+            "as_built_note": _revision_note(r["as_built_status"], logs_by_permit.get(r["id"], [])),
             "fee_entries": f_entries,
             "fee_summary": fee_summary,
+            "unassessed_listed_fee": _unassessed_fee(r, f_entries, listed_fees),
             "watchers": watchers.get(r["id"], []) if include_internal else [],
         })
     return out
+
+
+def _revision_note(as_built_status: str, log: list[dict]) -> str:
+    """What the reviewer asked to have changed in the as-built drawing, while that is awaited."""
+    if as_built_status != "revision_requested":
+        return ""
+    return next((e["note"] for e in reversed(log) if e["action"] == "As-Built Revisions Requested"), "")
 
 
 def _visible_planning_data(raw: Any, include_internal: bool) -> dict:

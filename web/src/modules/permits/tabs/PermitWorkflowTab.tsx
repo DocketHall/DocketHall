@@ -23,10 +23,12 @@ import WorkflowActiveReviews from './WorkflowActiveReviews.jsx';
 import WorkflowStepForm from './WorkflowStepForm.jsx';
 import WorkflowStepsTable from './WorkflowStepsTable.jsx';
 import PermitMessages from './PermitMessages.jsx';
+import { FINISHED_STATUSES } from '../statuses.js';
 import type { PermitDetail, StaffUser } from '../detailTypes.js';
 
-export function outstandingReviewTags(permit: Partial<Pick<PermitDetail, 'workflow_steps'>> | null | undefined) {
-  const steps = permit?.workflow_steps || [];
+export function outstandingReviewTags(permit: Partial<Pick<PermitDetail, 'status' | 'workflow_steps'>> | null | undefined) {
+  // Nothing is waited for on a finished permit, whatever its steps were left at.
+  const steps = FINISHED_STATUSES.includes(permit?.status || '') ? [] : permit?.workflow_steps || [];
   return steps
     .filter((w) => w.status === 'in_progress' && (w.department || w.assigned_to))
     .map((w) => {
@@ -53,7 +55,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
 
   const workflow = permit.workflow_steps || [];
   const changesStep = workflow.find((w) => w.id === changesStepId);
-  const activeReviews = workflow.filter((w) => w.status === 'in_progress');
+  const activeReviews = FINISHED_STATUSES.includes(permit.status) ? [] : workflow.filter((w) => w.status === 'in_progress');
 
   async function patchStepStatus(stepId: number, nextStatus: string) {
     // The applicant has to be told what to change.

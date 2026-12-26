@@ -90,6 +90,12 @@ describe('permit workspace', () => {
     await act(async () => {});
   });
 
+  it('lets staff record an application as withdrawn', async () => {
+    render(show(permit));
+    expect(screen.getByRole('option', { name: 'Withdrawn' })).toBeInTheDocument();
+    await act(async () => {});
+  });
+
   it('offers Paid only while the permit is already paid', async () => {
     const { rerender } = render(show(permit));
     expect(screen.queryByRole('option', { name: 'Paid' })).not.toBeInTheDocument();
@@ -571,7 +577,8 @@ describe('staff actions', () => {
   });
 
   describe('as-built drawings', () => {
-    const waiting = { ...issued, requires_as_built: true, as_built_status: 'under_review' };
+    const drawing = { id: 9, doc_category: 'As-Built', title: 'Drawing', filename: 'drawing.pdf', is_superseded: false };
+    const waiting = { ...issued, requires_as_built: true, as_built_status: 'under_review', documents: [drawing] };
     const REVIEW = `${PERMIT}/as-built/review`;
 
     it.each([

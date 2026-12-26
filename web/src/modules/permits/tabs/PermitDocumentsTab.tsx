@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
@@ -26,13 +26,24 @@ import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import type { ChecklistItem, Me, PermitDetail, PermitDocument } from '../detailTypes.js';
 
+/** The round a new file most likely belongs to: the next one after a request for changes, once something was sent. */
+function suggestedRound(permit: PermitDetail) {
+  const docs = permit.documents || [];
+  const latest = docs.reduce((mx, d) => Math.max(mx, Number(d.revision_round || 1)), 1);
+  return permit.status === 'needs_info' && docs.length ? Math.min(4, latest + 1) : latest;
+}
+
 export default function PermitDocumentsTab({ permit, isManager, me = null, onUpdated }: {
   permit: PermitDetail; isManager?: boolean; me?: Me | null; onUpdated: (permit: PermitDetail) => void;
 }) {
   const docs = permit.documents || [];
-  const maxRound = docs.reduce((mx, d) => Math.max(mx, Number(d.revision_round || 1)), 1);
   const [docCat, setDocCat] = useState('Other');
-  const [docRound, setDocRound] = useState(() => (permit.status === 'needs_info' ? Math.min(4, maxRound + 1) : maxRound));
+  // Worked out when the permit is opened or moves on, not after each upload: files sent in one reply share a round.
+  const at = `${permit.id}:${permit.status}`;
+  const [round, setRound] = useState(() => ({ at, value: suggestedRound(permit) }));
+  if (round.at !== at) setRound({ at, value: suggestedRound(permit) });
+  const docRound = round.value;
+  const setDocRound = (value: number) => setRound({ at, value });
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const showToast = useToast();
@@ -68,11 +79,6 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
     if (files.length > failed.length) showToast(`${files.length - failed.length} document(s) uploaded`, 'ok');
   };
 
-  useEffect(() => {
-    const mx = (permit.documents || []).reduce((m, d) => Math.max(m, Number(d.revision_round || 1)), 1);
-    setDocRound(permit.status === 'needs_info' ? Math.min(4, mx + 1) : mx);
-  }, [permit.id, permit.status, permit.documents]);
-
   return (
     <div className="card">
       <h2>Documents</h2>
@@ -86,7 +92,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
           {docs.map((d) => (
             <li key={d.id} className={d.is_superseded ? 'muted' : undefined}>
               <span>
-                <span className="badge text">{d.doc_category}</span>{' '}
+                <span className="badge text">{d.doc_category === 'Other' && d.checklist_item ? d.checklist_item : d.doc_category}</span>{' '}
                 <span className="badge neutral">v{d.revision_round || 1}</span>{' '}
                 {d.is_superseded && <span className="badge disabled">Superseded</span>}{' '}
                 <span>{d.is_superseded ? <s>{d.title}</s> : d.title}</span>{' '}

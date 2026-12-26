@@ -113,6 +113,31 @@ def _require_visit_day(conn: Conn, asked: str) -> None:
         )
 
 
+def _require_day_to_come(conn: Conn, asked: str) -> None:
+    """A visit still to be made cannot be set for a day that has passed. One already made is recorded with its result."""
+    day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
+    if day and day < city_today(conn):
+        raise HTTPException(status_code=400, detail="Choose today or a later date for the inspection.")
+
+
+def _corrections(result: str, checklist: list[dict], notes: str) -> str:
+    """What the applicant has to put right after a visit that did not pass: the failed items and the inspector's notes."""
+    if result not in ("failed", "partial"):
+        return ""
+    lines = [f"- {c['item']}" + (f": {c['note']}" if c.get("note") else "") for c in checklist if c.get("status") == "fail"]
+    if notes and not notes.startswith(APPLICANT_NOTE):
+        lines.append(notes)
+    return "\n\nCorrections needed:\n" + "\n".join(lines) if lines else ""
+
+
+def _check_asked_day(conn: Conn, by_staff: bool, result: str, day: str) -> None:
+    """The day of a new inspection: an applicant asks for a working day, and staff do not set a visit in the past."""
+    if not by_staff:
+        _require_visit_day(conn, day)
+    elif result == "scheduled":
+        _require_day_to_come(conn, day)
+
+
 def _added(result: str, by_staff: bool) -> str:
     """What the history says of a new inspection. An applicant only asks for one."""
     if not by_staff:
@@ -152,7 +177,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     status_code=429,
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
-            _require_visit_day(conn, body.scheduled_date)
+        _check_asked_day(conn, is_mgr, result, body.scheduled_date)
         applicant_email = resolve_applicant_email(conn, permit)
         notes = body.notes.strip()
         if notes and not is_mgr:
@@ -199,7 +224,8 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                 f"[DocketHall] Inspection {result.title()} — Permit {permit['permit_number']}",
                 f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']}) is {result}"
                 + (f" for {body.scheduled_date.strip()}" if body.scheduled_date.strip() else "")
-                + ".",
+                + "."
+                + _corrections(result, checklist, notes),
                 link_path="/app#my-permits",
                 request=request,
                 conn=conn,
@@ -231,6 +257,9 @@ def edit_inspection(
             "SELECT result, scheduled_date, requested_window, inspector FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",  # harmless: the update below refuses another permit's inspection, so nothing read here is used
             (insp_id, permit_id),
         ).fetchone()
+        new_day = (body.scheduled_date or "").strip()
+        if before and new_day and new_day != before["scheduled_date"] and (body.result or before["result"]) == "scheduled":
+            _require_day_to_come(conn, new_day)
         applicant_email = resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")
         if body.result in ("passed", "failed", "partial"):
@@ -248,7 +277,7 @@ def edit_inspection(
                 "checklist = COALESCE(%s::jsonb, checklist), "
                 "signature_data = COALESCE(%s, signature_data), "
                 "signed_by = COALESCE(%s, signed_by){} "
-                "WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, requested_window, inspector"
+                "WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, requested_window, inspector, checklist, notes"
             ).format(comp_clause),
             (
                 body.scheduled_date.strip() if body.scheduled_date is not None else None,
@@ -296,7 +325,8 @@ def edit_inspection(
                 f"[DocketHall] Inspection Updated ({row['result'].title()}) — Permit {permit['permit_number']}",
                 f"Inspection '{row['inspection_type']}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row['result']}'"
                 + (f" for {row['scheduled_date']}" + (f" ({row['requested_window']})" if row["requested_window"] else "") if row["result"] == "scheduled" and row["scheduled_date"] else "")
-                + ".",
+                + "."
+                + _corrections(row["result"], row["checklist"], row["notes"]),
                 link_path="/app#my-permits",
                 request=request,
                 conn=conn,

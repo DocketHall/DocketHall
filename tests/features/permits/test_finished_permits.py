@@ -106,3 +106,45 @@ def test_a_license_is_still_due_when_its_renewal_never_took_effect(admin_client,
     set_status(renewal, status)
     listed = ok(admin_client.get("/api/permits/renewals/upcoming?days=60"))["items"]
     assert any(i["category"] == "business_license" and i["source_id"] == permit_id for i in listed) == due
+
+
+def test_staff_record_an_application_as_withdrawn(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    url = f"/api/permits/{permit['id']}"
+    ok(admin_client.post(f"{url}/inspections", json={"inspection_type": "Final"}), 201)
+    after = ok(admin_client.patch(url, json={"status": "withdrawn"}))
+    assert (after["status"], [i["result"] for i in after["inspections"]]) == ("withdrawn", ["cancelled"])
+    assert applicant_client.post(f"{url}/messages", json={"body": "Hello"}).status_code == 400
+
+
+def test_no_more_escrow_is_released_than_was_deposited(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    url = f"/api/permits/{permit['id']}/fees"
+    deposit = ok(entry(admin_client, permit, "escrow_deposit", 30), 201)["fee_entries"][-1]["id"]
+    release = ok(entry(admin_client, permit, "escrow_refund", 20), 201)["fee_entries"][-1]["id"]
+    for res in (
+        entry(admin_client, permit, "escrow_refund", 10.01),
+        admin_client.patch(f"{url}/{release}", json={"amount_dollars": 30.01}),
+        admin_client.patch(f"{url}/{deposit}", json={"amount_dollars": 19.99}),
+        admin_client.delete(f"{url}/{deposit}"),
+    ):
+        assert res.status_code == 400 and "more than was deposited" in res.json()["detail"], res.text
+    ok(admin_client.patch(f"{url}/{release}", json={"amount_dollars": 30}))
+    assert ok(admin_client.get(f"/api/permits/{permit['id']}"))["fee_summary"]["escrow_held_cents"] == 0
+    ok(admin_client.delete(f"{url}/{release}"))
+    ok(admin_client.delete(f"{url}/{deposit}"))
+
+
+def test_a_note_on_an_entry_is_saved_where_more_escrow_was_once_released(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    deposit = ok(entry(admin_client, permit, "escrow_deposit", 30), 201)["fee_entries"][-1]["id"]
+    ok(entry(admin_client, permit, "escrow_refund", 30), 201)
+    sql("UPDATE permit_fee_entries SET amount_cents = 100 WHERE id = %s", deposit)
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/fees/{deposit}", json={"notes": "Check 12"}))
+
+
+def test_one_permits_escrow_does_not_cover_another_permits_release(admin_client, applicant_client):
+    deposited, other = make_permit(admin_client, applicant_client), make_permit(admin_client, applicant_client)
+    ok(entry(admin_client, deposited, "escrow_deposit", 100), 201)
+    refused = entry(admin_client, other, "escrow_refund", 50)
+    assert refused.status_code == 400 and "more than was deposited" in refused.json()["detail"], refused.text

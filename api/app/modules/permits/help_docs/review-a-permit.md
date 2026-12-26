@@ -29,19 +29,22 @@ The application has been submitted. To enter one for someone at the counter, sel
 6. When the review is finished, select **Approve Application** or **Approve and Request Payment**. Neither is offered while a required document is missing.
 7. When money is due, record it first under **Fees & Escrow**. The permit shows as paid once the recorded payments cover the fee. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 8. Select **Issue Permit**.
-9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)** and select **Save Review**.
-10. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**.
+9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)**, which a denial requires, and select **Save Review**.
+10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. Its scheduled inspections are cancelled. Money already recorded stays on the permit.
+11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**.
 
 ### Print hearing letters for neighbors
 
 1. Open **Planning & Zoning** and enter the **Public Hearing Date**, **Hearing Time** and **Hearing Place**.
 2. Under **Send Written Comments To**, enter an address or email. Leave it blank to use the city's office address.
 3. Add each neighbor under **Abutting Property Owners** with **+ Add Neighbor**.
-4. Select **Save Planning & Zoning**, then **Download Neighbor Notice Letters PDF**. Letters are not printed until the date, time and place are saved.
+4. Select **Save Planning & Zoning**, then **Download Neighbor Notice Letters PDF**. Letters are not printed until the date, time and place are saved. A hearing date that has passed cannot be saved, and letters are not printed for one.
 
 ## What happens next
 
-- The applicant is emailed when the status changes. A request for changes or a denial includes your notes. An approval includes how to pay, when a fee is due.
+- The applicant is emailed when the status changes. A request for changes or a denial includes your notes.
+- Once the application is sent back or moves on from **Needs Info**, the request for changes is taken off the permit. Its words stay in the permit's activity log.
+- The permit PDF shows the expiration date, if there is one. An approval includes how to pay, when a fee is due.
 - A colleague you send it to is emailed a link. A **Submitted** permit moves to **Under Review**.
 - Approving a step starts the next one and emails its assignee.
 - Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
@@ -50,7 +53,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 - What an applicant writes when asking for an inspection starts with **From the applicant:** and is not printed on the certificate.
 - Certificates of occupancy and hearing letters end with how to get another format. The words come from the accessibility contact in [**PDF Accessibility**](/app/pdf-accessibility). Until that has a phone number or email, they give City Hall's phone number, and are left out if there is none.
 - The QR code on a printed permit opens a public page with its number, address and status now.
-- For an as-built drawing, the approver selects **Approve As-Built** or **Request Revisions**.
+- For an as-built drawing, the approver selects **Approve As-Built** or **Request Revisions**. Only the approver set for the category, or an administrator, is offered these, and there is no **Approve As-Built** until a drawing has been uploaded. The note with a request for revisions shows on the permit, where the applicant can read it, until a new drawing arrives.
 
 ## How to undo it
 

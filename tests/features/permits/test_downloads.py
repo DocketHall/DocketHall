@@ -46,7 +46,7 @@ def test_permit_reports_download_privately(admin_client, name):
 def test_permit_papers_download_privately_with_a_plain_name(admin_client, applicant_client, name):
     permit = permit_with_status(admin_client, applicant_client, "closed")
     sql("UPDATE permits SET permit_number = %s, planning_data = %s::jsonb WHERE id = %s", f'P "x"/{uid()}', json.dumps({
-        "abutting_owners": [{"name": "Alex"}], "public_hearing_date": "2027-01-12", "hearing_time": "18:30", "hearing_place": "Town Hall",
+        "abutting_owners": [{"name": "Alex"}], "public_hearing_date": "2099-01-12", "hearing_time": "18:30", "hearing_place": "Town Hall",
         "hearing_comments_to": "PO Box 1"}), permit["id"])
     ok(admin_client.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": "Final", "result": "passed"}), 201)
     res = admin_client.get(f"/api/permits/{permit['id']}/{name}")

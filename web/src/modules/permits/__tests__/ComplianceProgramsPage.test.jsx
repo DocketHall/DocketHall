@@ -56,4 +56,15 @@ describe('ComplianceProgramsPage', () => {
     expect(await screen.findByRole('menuitem', { name: /Delete/ })).toBeInTheDocument();
     expect(screen.queryByText('Issue Certificate Anyway')).not.toBeInTheDocument();
   });
+
+  it('says that an address of only spaces will not do', async () => {
+    render(<ComplianceProgramsPage />);
+    fireEvent.click(screen.getByRole('tab', { name: '+ Register Property' }));
+    const address = screen.getByLabelText('Property Address (required)');
+    fireEvent.change(address, { target: { value: '   ' } });
+    fireEvent.submit(address.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter the property address');
+    expect(address).toHaveAttribute('aria-invalid', 'true');
+    expect(callsTo('/api/permits/compliance-programs', 'POST')).toHaveLength(0);
+  });
 });

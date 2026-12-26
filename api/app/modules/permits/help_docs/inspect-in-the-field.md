@@ -20,7 +20,7 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 
 ## Steps
 
-1. To schedule, open the permit from [**Permit Review Queue**](/app/permits-review), open **Inspections**, enter the **Inspection Type**, date, **Preferred Window** and **Inspector** (use their username), and select **Schedule Inspection**. An applicant's request has no inspector: it waits in Action Items as **Inspection Request** until you type a name under **Inspector** on the permit's **Inspections** tab.
+1. To schedule, open the permit from [**Permit Review Queue**](/app/permits-review), open **Inspections**, enter the **Inspection Type**, date, **Preferred Window** and **Inspector** (choose their username; a name that no staff account has is marked, as the visit is then in nobody's **Assigned to Me** list), and select **Schedule Inspection**. A visit still to be made cannot be dated in the past. An applicant's request has no inspector: it waits in Action Items as **Inspection Request** until you type a name under **Inspector** on the permit's **Inspections** tab.
 2. In the office, open [**Field Inspector Mode**](/app/field-inspector) while connected. Leave the page open.
 3. Choose **Today's Queue**, **Assigned to Me**, **All Scheduled** or **Route Map**, and select **Inspect**. A visit whose date has passed with no result is marked **Overdue**.
 4. Mark each checklist item **Pass**, **Fail** or **N/A**.
@@ -33,8 +33,8 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 ## What happens next
 
 - The result appears on the permit, and staff who follow activity are told.
-- The applicant is emailed when an inspection is scheduled by staff and when its result or time changes.
-- When a permit is denied or revoked, its scheduled inspections are cancelled and leave the list of visits. They stay on the permit's **Inspections** tab, and no separate email is sent about them. If the permit is reinstated, schedule them again.
+- The applicant is emailed when an inspection is scheduled by staff and when its result or time changes. For a **Failed** or **Partial** result the email lists the items marked **Fail** and the field notes.
+- When a permit is denied, withdrawn or revoked, its scheduled inspections are cancelled and leave the list of visits. They stay on the permit's **Inspections** tab, and no separate email is sent about them. If the permit is reinstated, schedule them again.
 - When the latest inspection of every type has passed, an issued permit is ready to close.
 
 ## How to undo it
