@@ -122,7 +122,7 @@ def row_to_contractor(r, today: date) -> dict:
     ins_exp = r["insurance_expires_at"]
     bond_exp = r["bond_expires_at"]
     if status != "active":
-        issues.append(f"License status is '{status}'")
+        issues.append("The registration is waiting for city review" if status == "pending" else f"The registration is {status}")
     if lic_exp is not None and lic_exp < today:
         issues.append(f"License expired on {long_date(lic_exp)}")
     if _insurance_expired(ins_exp, today):

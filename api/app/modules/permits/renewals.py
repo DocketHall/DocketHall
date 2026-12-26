@@ -37,8 +37,8 @@ from .notices import (
     build_payment_context,
     card_payments_on,
     emailed_instructions,
+    received_text,
     resolve_applicant_email,
-    escrow_notice,
 )
 from .licensing_staff import require_licensing_staff
 from .loading import check_permit_access, get_permit_or_404, load_settings
@@ -197,13 +197,9 @@ def renew_permit(
         if applicant_email and applicant_notice_allowed(applicant_email):
             email_body = (
                 f"Your renewal application {final_num} ({t_row['name']} — {u_row['name']}) "
-                f"from {src['permit_number']} has been received and is now in 'submitted' status."
+                f"from {src['permit_number']} has been received and is waiting for review."
+                + received_text(result, pay_ctx)
             )
-            if pay_ctx["payable"]:
-                email_body += f"\n\nFee Amount: {result['fee_amount']}"
-                if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
-                    email_body += f"\nPay online: {pay_ctx['pay_url']}"
-            email_body += escrow_notice(result)
             send_direct_email(
                 [applicant_email],
                 f"[DocketHall] Renewal Application Received: {final_num}",

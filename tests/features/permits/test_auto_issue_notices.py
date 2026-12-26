@@ -58,7 +58,7 @@ def pay(how, permit, admin, anon):
 
 def status_emails(person):
     return sql("SELECT array_agg(subject) FROM core_outbox WHERE kind = 'email' AND recipient = %s "
-               "AND subject LIKE '%%Status Updated%%'", person.user["email"])[0] or []
+               "AND subject LIKE '%%%%: Issued'", person.user["email"])[0] or []
 
 
 def status_webhooks():
@@ -72,7 +72,7 @@ HOW = pytest.mark.parametrize("how", ["ledger", "marked paid", "online"])
 def test_the_applicant_and_the_webhooks_hear_once(admin_client, anon_client, applicant, how):
     permit = instant_permit(admin_client, applicant)
     pay(how, permit, admin_client, anon_client)
-    assert status_emails(applicant) == [f"[DocketHall] Permit {permit['permit_number']} Status Updated: Issued"]
+    assert status_emails(applicant) == [f"[DocketHall] Permit {permit['permit_number']}: Issued"]
     assert status_webhooks() == 1
 
 

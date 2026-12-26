@@ -240,11 +240,11 @@ def test_the_person_who_complained_is_told_of_a_notice(admin_client, monkeypatch
     ok(issue(admin_client, case))
     assert [to for to, _, _ in sent] == told
     for _, subject, body in sent:
-        assert "Status Updated: notice of violation" in subject and "notice of violation" in body
+        assert subject.endswith(": Notice of Violation Issued") and "has issued a Notice of Violation about your complaint" in body
 
 
 @pytest.mark.parametrize(("change", "told"), [
-    ({"hearing_requested": True}, "hearing requested"), ({"internal_notes": "Called"}, ""),
+    ({"hearing_requested": True}, "Hearing Requested"), ({"internal_notes": "Called"}, ""),
 ])
 def test_the_person_who_complained_is_told_only_of_a_new_status(admin_client, monkeypatch, change, told):
     case = a_case(admin_client, complainant_email="robin@example.com")

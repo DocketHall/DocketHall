@@ -175,7 +175,8 @@ def _mark_accepted(
         conn, sub["submitted_by"],
         f"[DocketHall] Agenda Item Proposal Accepted: {sub['title']}",
         f"Your proposed agenda item '{sub['title']}' has been accepted by {user['username']} "
-        f"onto the agenda for {_meeting_named(conn, agenda_id)}.",
+        f"onto the agenda for {_meeting_named(conn, agenda_id)}. "
+        "You do not need to do anything more. To add a file to it, open it under My Submissions.",
         # The agenda itself is a staff screen; My Submissions is one its author can open.
         link_path="/app#council", request=request,
     )
@@ -258,6 +259,7 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict, *, re
         msg = f"Your proposed agenda item '{sub['title']}' was declined by {user['username']}."
         if note:
             msg += f"\n\nReview note: {note}"
+        msg += "\n\nYou can send in a new proposal, or ask the clerk if you have questions."
         email_submitter(
             conn, sub["submitted_by"], f"[DocketHall] Agenda Item Proposal Declined: {sub['title']}", msg,
             link_path="/app#council", request=request,

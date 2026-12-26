@@ -204,7 +204,8 @@ def create_council_submission(
             send_direct_email(
                 [proposer_email],
                 f"[DocketHall] Agenda Item Proposal Received: {title}",
-                f"Your proposed agenda item '{title}' has been submitted and is pending clerk review.",
+                f"Your proposed agenda item '{title}' has been submitted and is waiting for the clerk's review. "
+                "You do not need to do anything now. We will email you when it is decided.",
                 link_path="/app#council",
                 request=request,
                 conn=conn,

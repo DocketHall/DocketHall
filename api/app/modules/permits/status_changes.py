@@ -31,6 +31,7 @@ from .loading import get_permit_or_404
 from .notices import applicant_notice_allowed, resolve_applicant_email
 from .revocation import follow_permit_status
 from .schema import PERMIT_STATUSES
+from .status_emails import status_news
 from .workflow import maybe_trigger_as_built_pending
 from ... import webhooks
 from ...rows import Conn
@@ -315,22 +316,22 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
         conn=conn,
     )
     if change.get("applicant_email"):
-        label = change["status"].replace("_", " ")
-        paragraphs = [f"Your permit application {change['permit_number']} ({change['property_address']}) status was updated to '{label}'."]
-        if change.get("previous_status") == "revoked":
-            paragraphs.append("The revocation of this permit has been withdrawn.")
+        headline, happened, next_step = status_news(
+            change["status"], change.get("previous_status") or "", f"{change['permit_number']} ({change['property_address']})"
+        )
+        paragraphs = [happened]
         if change.get("applicant_note"):
             heading = "Reason for the revocation" if change["status"] == "revoked" else "Notes from the city"
             paragraphs.append(f"{heading}:\n{change['applicant_note']}")
-        if change["status"] == "needs_info":
-            paragraphs.append("Open the application under My Permits to correct it, add documents and send it back.")
         if payment_text:
             paragraphs.append(payment_text)
+        if next_step:
+            paragraphs.append(next_step)
         if change["status"] == "issued":
             paragraphs.extend(change.get("issued_lines") or [])
         send_direct_email(
             [change["applicant_email"]],
-            f"[DocketHall] Permit {change['permit_number']} Status Updated: {label.title()}",
+            f"[DocketHall] Permit {change['permit_number']}: {headline}",
             "\n\n".join(paragraphs),
             link_path=f"/app#my-permits/{change['id']}",
             request=request,

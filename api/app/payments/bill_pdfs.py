@@ -26,6 +26,7 @@ from ..civic_time import city_timezone
 from ..db import pool
 from ..rows import Conn
 from ..stripe_api import get_external_payment_url
+from .bill_emails import citations_site
 from .bill_kinds import public_bill_types
 from .bills import (
     _BILL_COLS,
@@ -38,8 +39,8 @@ from .bills import (
 )
 from ..pdf.letterhead import letterhead_html
 from ..pdf.ua import data_table_html, esc, esc_lines, kv_table_html, render_pdf_ua
-from ..registry import is_feature_enabled, is_public_card_enabled
-from ..site_settings.queries import load_site_settings
+from ..registry import is_feature_enabled
+from ..site_settings.contact import city_hall
 from ..pdf_accessibility.status import other_format_html
 from ..pdf.file_names import named_for_title
 
@@ -263,24 +264,20 @@ def _citation_instructions_html(conn: Conn, bill: dict) -> str:
     if bill.get("bill_type") != "citation" or bill.get("payment_status") not in ("unpaid", "partial"):
         return ""
     ref = esc(bill["reference_number"])
-    settings = load_site_settings(conn)
-    city_hall = ", ".join(
-        " ".join(str(value).split()) for value in (settings.get("office_address"), settings.get("office_phone")) if value
-    )
-    city_hall = f"City Hall ({esc(city_hall)})" if city_hall else "City Hall"
-    site = mail.email_base_url() if is_public_card_enabled("citations") else ""
+    where = esc(city_hall(conn))
+    site = citations_site()
     look_up = (
         f"go to {esc(site)}/citations and enter citation number {ref} with a second detail it asks for, "
         "such as your street number or last name"
     )
     pay = f"<p>To pay online, {look_up}.</p>" if site else ""
-    pay += f"<p>To pay in person or ask how to pay by mail, contact {city_hall}. Give citation number {ref}.</p>"
+    pay += f"<p>To pay in person or ask how to pay by mail, contact {where}. Give citation number {ref}.</p>"
     if bill.get("dispute_status"):
-        contest = f"<p>A contest of this citation is on record. Ask {city_hall} about it.</p>"
+        contest = f"<p>A contest of this citation is on record. Ask {where} about it.</p>"
     elif site and is_feature_enabled("citations", "online_contest"):
-        contest = f"<p>To contest it or ask for a hearing, {look_up}, then select Contest. Or contact {city_hall}.</p>"
+        contest = f"<p>To contest it or ask for a hearing, {look_up}, then select Contest. Or contact {where}.</p>"
     else:
-        contest = f"<p>To contest it or ask for a hearing, contact {city_hall}.</p>"
+        contest = f"<p>To contest it or ask for a hearing, contact {where}.</p>"
     return f"<h2>How to Pay</h2>{pay}<h2>How to Contest</h2>{contest}"
 
 

@@ -222,7 +222,7 @@ def test_the_email_after_a_visit_is_made_gives_no_date_to_come(admin_client, per
     made = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]
     sent.clear()
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": "passed"}))
-    assert "is now marked 'passed'." in sent[-1]
+    assert " passed.\n\nYou do not need to do anything more" in sent[-1]
 
 
 def test_a_visit_cannot_be_confirmed_until_it_has_a_date(admin_client, applicant_client, permit):
@@ -237,7 +237,7 @@ def test_a_change_to_an_unconfirmed_visit_says_staff_have_not_confirmed_it():
     before = {"result": "scheduled", "scheduled_date": "2026-03-13", "requested_window": ""}
     after = {**before, "scheduled_date": "2026-03-16", "inspection_type": "Framing", "awaiting_confirmation": True}
     notice = _change_notice({"permit_number": "P-1", "property_address": "1 Elm St"}, before, after, confirmed=False)
-    assert notice.endswith("is now asked for March 16, 2026. City staff have not confirmed it yet.")
+    assert notice.endswith("is now asked for March 16, 2026. City staff have not confirmed it yet. We will email you when they do.")
 
 
 def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, applicant_client, permit):

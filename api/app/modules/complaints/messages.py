@@ -79,11 +79,14 @@ def _tell_complainant(conn: Conn, row: Row, text: str, request: Request) -> None
     email = (row["complainant_email"] or "").strip()
     if not email and row["complainant_user_id"]:
         email = queries.account_email(conn, row["complainant_user_id"])
+    # Only the account that filed it can write back here, and only while the case is open.
+    can_reply = row["complainant_user_id"] and row["status"] not in _TERMINAL_COMPLAINT_STATUSES
+    reply = "open your complaint and send a message" if can_reply else "contact City Hall and give this number"
     if "@" in email:
         mail.send_direct_email(
             [email],
             f"[DocketHall] Update on Complaint {row['complaint_number']}",
-            f"City staff posted an update regarding complaint {row['complaint_number']}:\n\n{text}",
+            f"City staff posted an update regarding complaint {row['complaint_number']}:\n\n{text}\n\nTo reply, {reply}.",
             link_path=complaint_link(row),
             request=request,
             conn=conn,

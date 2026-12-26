@@ -20,12 +20,33 @@ from .. import mail
 from ..dates import shown_date
 from ..money import format_cents
 from ..rows import Conn
+from ..registry import is_feature_enabled, is_public_card_enabled
+from ..site_settings.contact import city_hall
 from .bill_access import lookup_hint, pay_link
 
 
 def waits_for_release(email: str, amount_cents: int | None) -> bool:
     """Whether a utility bill has an email that staff are still to send, after checking the bill."""
     return bool(email) and (amount_cents or 0) > 0
+
+
+_SUBJECTS = {"citation": "Citation", "utility": "Utility Bill", "license": "License Bill", "misc": "Bill"}
+
+
+def citations_site() -> str:
+    """The city's site, when people can look up a citation there without signing in."""
+    return mail.email_base_url() if is_public_card_enabled("citations") else ""
+
+
+def _how_to_contest(conn: Conn, reference_number: str) -> str:
+    where = city_hall(conn)
+    site = citations_site()
+    if site and is_feature_enabled("citations", "online_contest"):
+        return (
+            f"To contest it or ask for a hearing, go to {site}/citations and look up citation number {reference_number}, "
+            f"then select Contest. Or contact {where}."
+        )
+    return f"To contest it or ask for a hearing, contact {where}. Give citation number {reference_number}."
 
 
 def email_new_bill(
@@ -43,15 +64,20 @@ def email_new_bill(
     """Queue the notice of a new bill. Nothing is sent without an address or with nothing to pay."""
     if not email or amount_cents <= 0:
         return False
-    body = (
-        f"Hello {name or 'Resident'},\n\nA municipal statement ({reference_number}) for {format_cents(amount_cents)} "
-        f"has been issued ({description or bill_type}). Due date: {shown_date(due_date) or 'Upon receipt'}.\n\n"
-        f"{lookup_hint(bill_type, reference_number)}"
-    )
+    citation = bill_type == "citation"
+    about = f" for {description}" if description else ""
+    paragraphs = [
+        f"Hello {name or 'Resident'},",
+        f"The city has issued {'citation' if citation else 'bill'} {reference_number}{about}. "
+        f"Amount due: {format_cents(amount_cents)}. Due date: {shown_date(due_date) or 'Upon receipt'}.",
+        f"{lookup_hint(bill_type, reference_number)} Or contact City Hall to pay.",
+    ]
+    if citation:
+        paragraphs.append(_how_to_contest(conn, reference_number))
     return bool(mail.send_direct_email(
         [email],
-        f"[DocketHall] New {bill_type.title()} Statement — {reference_number}",
-        body,
+        f"[DocketHall] New {_SUBJECTS[bill_type]} — {reference_number}",
+        "\n\n".join(paragraphs),
         link_path=pay_link(reference_number),
         request=request,
         conn=conn,

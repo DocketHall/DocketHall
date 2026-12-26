@@ -218,7 +218,7 @@ def test_status_change_emails_the_applicant_once(admin_client, sent):
     p = _permit(admin_client)
     sent.clear()
     _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "under_review"}))
-    assert [m["subject"] for m in sent if "Status Updated" in m["subject"]] == [f"[DocketHall] Permit {p['permit_number']} Status Updated: Under Review"]
+    assert [m["subject"] for m in sent if f"Permit {p['permit_number']}: " in m["subject"]] == [f"[DocketHall] Permit {p['permit_number']}: Under Review"]
 
 
 @pytest.mark.parametrize("blocker", ["contractor", "prerequisite", None])

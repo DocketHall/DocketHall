@@ -36,6 +36,7 @@ from .city_code import section_exists
 from .messages import complaint_link
 from .models import ComplaintPatchIn
 from .schema import VALID_ENFORCEMENT_STAGES, VALID_STATUSES
+from .status_emails import complaint_news
 
 _MAX_FINE_CENTS = 100_000_000
 _TEXTS = (
@@ -188,11 +189,11 @@ def tell_of_status(conn: Conn, row: Row, request: Request | None) -> None:
     """Email the person who complained, if they gave an address, what the case's status is now."""
     if not row["complainant_email"]:
         return
-    status = row["status"].replace("_", " ")
+    headline, text = complaint_news(row["status"], row["complaint_number"], row["final_resolution"] or "")
     mail.send_direct_email(
         [row["complainant_email"]],
-        f"[DocketHall] Code Complaint {row['complaint_number']} Status Updated: {status}",
-        f"Your complaint {row['complaint_number']} status has been updated to: {status}.\n\n{row['final_resolution'] or ''}".strip(),
+        f"[DocketHall] Code Complaint {row['complaint_number']}: {headline}",
+        text,
         link_path=complaint_link(row),
         request=request,
         conn=conn,

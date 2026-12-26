@@ -182,7 +182,7 @@ def test_the_holder_the_staff_and_the_webhooks_hear_of_it(admin_client, issued, 
 
     ok(revoke(admin_client, issued))
     [mail] = holders()
-    assert "status was updated to 'revoked'" in mail
+    assert "the city has revoked the permit" in mail
     assert f"Reason for the revocation:\n{WHY}" in mail
     assert "withdrawn" not in mail
     [(subject, body)] = staffs()
@@ -192,8 +192,7 @@ def test_the_holder_the_staff_and_the_webhooks_hear_of_it(admin_client, issued, 
     sent.clear()
     ok(reinstate(admin_client, issued))
     [mail] = holders()
-    assert "status was updated to 'issued'" in mail
-    assert "The revocation of this permit has been withdrawn." in mail
+    assert "The city has withdrawn the revocation of your permit" in mail and "It is issued again." in mail
     assert BACK not in mail and WHY not in mail
     [(subject, body)] = staffs()
     assert subject.endswith("Permit Reinstated") and f"Reason: {BACK}" in body
@@ -336,7 +335,7 @@ def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_clien
     assert [e["amount_cents"] for e in denied["fee_entries"] if e["entry_type"] == "payment"] == [10000]
     assert f"{renewal['permit_number']}: {waiting} -> denied" in audited(renewal)
     assert logged(renewal, "Status -> denied") == [("admin", note)]
-    [mail] = [body for _, subject, body in sent if subject.endswith(f"Permit {renewal['permit_number']} Status Updated: Denied")]
+    [mail] = [body for _, subject, body in sent if subject.endswith(f"Permit {renewal['permit_number']}: Denied")]
     assert f"Notes from the city:\n{note}" in mail
     assert stored(others)[0] == "submitted"
 

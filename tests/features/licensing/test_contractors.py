@@ -301,7 +301,7 @@ def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch)
     assert made.status_code == 201, made.text
     url = f"/api/permits/contractors/{made.json()['id']}"
     assert made.json()["compliant"] is False
-    assert "License status is 'revoked'" in made.json()["compliance_issues"]
+    assert "The registration is revoked" in made.json()["compliance_issues"]
     assert reminded() == []
     assert admin_client.get("/api/permits/contractors/registered").json() == []
 

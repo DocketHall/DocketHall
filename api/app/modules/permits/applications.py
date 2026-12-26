@@ -34,7 +34,7 @@ from ...mail import send_direct_email, send_notification_email
 from . import application_queries as queries
 from .sold_permits import refuse_if_sold_by_module
 from .loading import get_permit_or_404, link_counter_applications
-from .notices import applicant_notice_allowed, build_payment_context, resolve_applicant_email, escrow_notice
+from .notices import applicant_notice_allowed, build_payment_context, received_text, resolve_applicant_email
 from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
 from .value_fees import VALUATION_MODE, charge_by_value
 from .contractors import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
@@ -169,13 +169,7 @@ def _receipt_text(final_num: str, what: str, property_address: str, user: dict, 
         f"Your permit application {final_num} ({what}) for {property_address} "
         f"has been received and is waiting for review."
     )
-    if pay_ctx["payable"]:
-        text += f"\n\nFee Amount: {result['fee_amount']}"
-        if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
-            text += f"\nPay online: {pay_ctx['pay_url']}"
-    text += escrow_notice(result)
-    if result.get("missing_documents"):
-        text += f"\n\nStill needed: {', '.join(result['missing_documents'])}. Your application cannot be fully reviewed without them."
+    text += received_text(result, pay_ctx)
     if has_permission(user, "permits.manage") and result.get("applicant_user_id") == user["id"]:
         text += "\n\nTo follow this permit online, create an account with this email address and verify it."
     return text
