@@ -37,3 +37,47 @@ describe('finding the permit for a described project', () => {
     expect(ids('beach')).toEqual([7]);
   });
 });
+
+describe('a height or a place in the description', () => {
+  const heights = {
+    types: [{ id: 3, name: 'Zoning Permit' }],
+    uses: [
+      { id: 1, permit_type_id: 3, name: 'Fence (over 7 feet)' },
+      { id: 2, permit_type_id: 3, name: 'Fence (under 7 feet)' },
+      { id: 3, permit_type_id: 3, name: 'Residential Garage' },
+    ],
+  };
+  const found = (text) => findUses(text, heights).map((u) => u.id);
+
+  it.each([
+    ['Put up a 6-foot cedar fence along my back lot line', [2]],
+    ['a fence 8 ft high', [1]],
+    ["a 6' fence", [2]],
+    ['80 ft long fence, 8 feet tall', [1]],
+    ['a 6 foot fence, 3 feet from the line', [2]],
+    ['a 7 foot fence', [1, 2]],
+    ['a fence', [1, 2]],
+    ['a fence 90 feet long', [1, 2]],
+    ['fence panels of 6 ft and 8 ft', [1, 2]],
+  ])('picks by the height in "%s"', (text, ids) => {
+    expect(found(text)).toEqual(ids);
+  });
+
+  it('reads a limit written after the number, which takes in the limit itself', () => {
+    const worded = { types: [], uses: [{ id: 1, permit_type_id: 1, name: 'Fence (7 feet or under)' }, { id: 2, permit_type_id: 1, name: 'Fence (over 7 feet)' }] };
+    expect(findUses('a 7 foot fence', worded).map((u) => u.id)).toEqual([1, 2]);
+    expect(findUses('a 9 foot fence', worded).map((u) => u.id)).toEqual([2]);
+  });
+
+  it.each([
+    'Sauna next to my garage', 'sauna beside the detached garage', 'a sauna behind garage', 'a sauna by my garage',
+    'sauna in front of the old garage',
+  ])('does not take where it goes for what it is: "%s"', (text) => {
+    expect(found(text)).toEqual([]);
+  });
+
+  it('still finds work on the thing itself', () => {
+    expect(found('rebuild my garage')).toEqual([3]);
+    expect(found('a fence by the garage')).toEqual([1, 2]);
+  });
+});
