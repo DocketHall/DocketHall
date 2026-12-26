@@ -17,7 +17,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import io
 import os
+import threading
 
 from fastapi import HTTPException
 
@@ -147,23 +149,68 @@ def _content_problem(ext: str, raw: bytes) -> str | None:
     return None
 
 
+_DAMAGED_PDF = "This PDF is damaged and cannot be opened. Save or export it again, then add the new copy."
+_DAMAGED_PICTURE = "This picture is damaged or too large to open. Save it again, or take a new photo."
+_PICTURE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
+
+
+# Held while Pillow is told not to forgive a cut-short picture, which is a setting of the whole process.
+_strict_pictures = threading.Lock()
+
+
+def _picture_opens(raw: bytes) -> bool:
+    # Imported here: slow to load.
+    from PIL import Image, ImageFile
+
+    with _strict_pictures:
+        # WeasyPrint, once loaded, has Pillow fill in whatever a cut-short picture lacks.
+        forgiving = ImageFile.LOAD_TRUNCATED_IMAGES
+        ImageFile.LOAD_TRUNCATED_IMAGES = False
+        try:
+            with Image.open(io.BytesIO(raw)) as img:
+                # A JPEG is read through at about an eighth of its size, so that a large photo takes little memory.
+                img.draft(img.mode, (max(1, img.width // 8), max(1, img.height // 8)))
+                img.load()
+        except Exception:  # Pillow raises many kinds of error for a damaged file
+            return False
+        finally:
+            ImageFile.LOAD_TRUNCATED_IMAGES = forgiving
+    return True
+
+
+def _damage(ext: str, raw: bytes) -> str | None:
+    """Why a file that starts as it should still cannot be opened, or None."""
+    if ext in _PICTURE_EXTS:
+        return None if _picture_opens(raw) else _DAMAGED_PICTURE
+    if ext != ".pdf":
+        return None
+    # Imported here: it needs modules that need this one.
+    from ..separate_process import PdfJobError, opens_as_pdf
+
+    try:
+        return None if opens_as_pdf(raw) else _DAMAGED_PDF
+    except PdfJobError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
 def validate_document_upload(
     filename: str,
     raw: bytes,
     *,
     allowed_exts: frozenset[str] | set[str] | None = None,
 ) -> str:
-    """Validate uploaded document extension and leading magic bytes.
+    """Validate uploaded document extension and leading magic bytes, and that a PDF or picture opens.
 
     Returns a canonical MIME type derived from the verified extension, or raises
-    HTTP 400 if the file extension is disallowed or magic bytes do not match.
+    HTTP 400 if the file extension is disallowed, magic bytes do not match or the file is damaged. A PDF is opened
+    in a separate process, so call this from a thread, not from an ``async`` function.
     """
 
     exts = allowed_exts if allowed_exts is not None else ALLOWED_DOCUMENT_EXTS
     ext = os.path.splitext(os.path.basename(filename or ""))[1].lower()
     if not ext or ext not in exts:
         raise HTTPException(status_code=400, detail="Unsupported document file type")
-    problem = _content_problem(ext, raw)
+    problem = _content_problem(ext, raw) or _damage(ext, raw)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
     return _CANONICAL_EXT_MIME.get(ext, "application/octet-stream")

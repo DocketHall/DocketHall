@@ -30,6 +30,7 @@ from app.modules.agendas.agenda_pdf import build_minutes_pdf
 from PIL import Image as PILImage
 from pypdf import PdfReader
 from tests.support.agendas import finalize
+from tests.support.pdf_files import small_pdf
 
 
 def _agenda_with_item(client) -> tuple[int, int]:
@@ -225,7 +226,7 @@ def test_permit_certificate_of_occupancy_and_foia_fulfillment_upload(anon_client
 
     up = admin_client.post(
         f"/api/records/requests/{req_id}/fulfillment-file",
-        files={"file": ("response.pdf", b"%PDF-1.4\n%test\n", "application/pdf")},
+        files={"file": ("response.pdf", small_pdf("test"), "application/pdf")},
     )
     assert up.status_code == 200, up.text
 

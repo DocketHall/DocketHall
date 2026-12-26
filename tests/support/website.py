@@ -21,6 +21,7 @@ import uuid
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 
+from tests.support.accounts import choose_own_password
 from tests.support.payments import ok, sql
 from tests.support.waiting import blocked_sessions, wait_until
 
@@ -95,7 +96,7 @@ def staff_client(admin, *permissions):
     made = ok(admin.post("/api/users", json={
         "username": name, "role": "non_admin_staff", "email": f"{name}@example.com", "permissions": list(permissions)}), 201)
     client = TestClient(admin.app, headers={"X-Requested-With": "test"})
-    ok(client.post("/api/login", json={"username": name, "password": made["generated_password"]}))
+    choose_own_password(client, name, made["generated_password"])
     return client
 
 

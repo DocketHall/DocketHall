@@ -23,6 +23,7 @@ import pytest
 from app import stripe_api
 from app.db import pool
 
+from tests.support.accounts import choose_own_password
 from tests.support.agendas import COMING, finalize, make_agenda, patch_agenda
 from tests.support.rows import row
 
@@ -48,8 +49,7 @@ def clerk_client(admin_client, api_app):
     )
     assert made.status_code == 201, made.text
     client = TestClient(api_app, headers={"X-Requested-With": "test"})
-    res = client.post("/api/login", json={"username": name, "password": made.json()["generated_password"]})
-    assert res.status_code == 200, res.text
+    choose_own_password(client, name, made.json()["generated_password"])
     return client
 
 

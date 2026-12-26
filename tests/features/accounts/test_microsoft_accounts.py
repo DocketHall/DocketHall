@@ -461,3 +461,23 @@ def test_linking_a_staff_account_keeps_its_password(linking, anon_client):
     linking.sign_in(anon_client, email=user["email"])
     assert signed_in_as(anon_client) == user["username"]
     assert user_field(user["id"], "password_hash") == user["password_hash"]
+
+
+@pytest.mark.parametrize("temporary", [True, False])
+def test_signing_in_with_microsoft_ends_a_temporary_password_and_no_other(linking, anon_client, temporary):
+    user = make_user("admin_staff", email_verified=True, is_default_password=temporary)
+    earlier = sign_in(user["username"])
+    linking.sign_in(anon_client, email=user["email"])
+    assert signed_in_as(anon_client) == user["username"]
+    assert ok(anon_client.get("/api/me"))["must_change_password"] is False
+    assert user_field(user["id"], "is_default_password") is False
+    assert (user_field(user["id"], "password_hash") != user["password_hash"]) is temporary
+    assert signed_in_as(earlier) == (None if temporary else user["username"])
+
+
+def test_the_built_in_accounts_first_password_survives_a_microsoft_sign_in(linking, anon_client):
+    before = sql("UPDATE users SET email = 'boss@example.com', is_default_password = TRUE WHERE username = 'admin' "
+                 "RETURNING password_hash")[0]
+    linking.sign_in(anon_client, email="boss@example.com")
+    assert signed_in_as(anon_client) == "admin"
+    assert sql("SELECT password_hash FROM users WHERE username = 'admin'")[0] == before

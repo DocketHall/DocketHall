@@ -31,6 +31,7 @@ from app.modules.records import documents, models, requests
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
 
 
@@ -121,7 +122,7 @@ def test_foia_created_at_and_whitespace_fulfilled(admin_client):
     reqs = admin_client.get("/api/records/requests", params={"q": data["request_number"]}).json()
     req_id = reqs[0]["id"]
     try:
-        upd = admin_client.patch(f"/api/records/requests/{req_id}", json={"status": "  FULFILLED  "})
+        upd = admin_client.patch(f"/api/records/requests/{req_id}", json={"status": "  FULFILLED  ", "response_notes": "No matching records."})
         assert upd.status_code == 200
         assert upd.json()["status"] == "fulfilled"
         assert upd.json()["fulfilled_at"] is not None
@@ -495,7 +496,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
                 asyncio.run(
                     document_routes.upload_record_file(
                         doc_id=11,
-                        file=_FakeUpload("doc.pdf", b"%PDF-1.4\n%%EOF"),
+                        file=_FakeUpload("doc.pdf", small_pdf()),
                         title="Doc",
                         user={"username": "admin"},
                     )

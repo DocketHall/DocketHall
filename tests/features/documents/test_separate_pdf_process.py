@@ -27,7 +27,8 @@ import pytest
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject
 
-from app.pdf import document_worker, separate_process
+from app import separate_process
+from app.pdf import document_worker
 from app.pdf.ocr import extract_pdf_document
 from app.pdf.ua import data_table_html, render_pdf_ua
 from app.pdf_accessibility import remediate, repair_worker

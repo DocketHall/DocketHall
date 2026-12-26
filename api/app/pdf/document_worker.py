@@ -65,6 +65,21 @@ def page_counts(data: bytes, sizes: list[int]) -> tuple[list[int | None], bytes]
     return counts, b""
 
 
+def readable(data: bytes) -> tuple[bool, bytes]:
+    """Whether the PDF opens and has pages. One locked with a password cannot be looked into, so it counts as readable."""
+    # Imported here: slow to load.
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(data))
+    if reader.is_encrypted and not reader.decrypt(""):
+        return True, b""
+    pages = 0
+    for page in reader.pages:
+        page.get_contents()
+        pages += 1
+    return pages > 0, b""
+
+
 def _open(**source: Any) -> Any:
     # Imported here: slow to load.
     import pymupdf
@@ -230,4 +245,4 @@ def serve(jobs: dict[str, Job]) -> None:
 
 
 if __name__ == "__main__":
-    serve({"page_counts": page_counts, "text": text, "plain_text": plain_text, "page_image": page_image})
+    serve({"page_counts": page_counts, "readable": readable, "text": text, "plain_text": plain_text, "page_image": page_image})

@@ -24,6 +24,8 @@ import uuid
 from datetime import date, timedelta
 
 from app.db import pool
+from tests.support.accounts import choose_own_password
+from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
 
 
@@ -148,7 +150,7 @@ def test_contractor_self_service_registration_and_coi_update(admin_client, appli
     # 6. Upload COI via self-service endpoint
     coi = applicant_client.post(
         "/api/permits/contractors/mine/coi",
-        files={"file": ("coi-2029.pdf", b"%PDF-1.4 mock coi", "application/pdf")},
+        files={"file": ("coi-2029.pdf", small_pdf("mock coi"), "application/pdf")},
     )
     assert coi.status_code == 201, coi.text
     assert coi.json()["contractor"]["coi_on_file"] is True
@@ -218,8 +220,7 @@ def test_contractor_auto_link_requires_verified_email(admin_client, anon_client)
     with pool.connection() as conn:
         conn.execute("UPDATE users SET email_verified = FALSE WHERE username = %s", (uname,))
 
-    login = anon_client.post("/api/login", json={"username": uname, "password": pw})
-    assert login.status_code == 200, login.text
+    choose_own_password(anon_client, uname, pw)
 
     mine = anon_client.get("/api/permits/contractors/mine")
     assert mine.status_code == 200

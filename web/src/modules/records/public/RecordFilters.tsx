@@ -18,13 +18,14 @@
 import React from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
-export default function RecordFilters({ q, setQ, category, setCategory, year, setYear, yearOptions, features, showFoia, setShowFoia }: {
+export default function RecordFilters({ q, setQ, category, setCategory, year, setYear, categoryOptions, yearOptions, features, showFoia, setShowFoia }: {
   q: string;
   setQ: (q: string) => void;
   category: string;
   setCategory: (category: string) => void;
   year: string;
   setYear: (year: string) => void;
+  categoryOptions: string[];
   yearOptions: string[];
   features: Record<string, boolean>;
   showFoia: boolean;
@@ -39,7 +40,7 @@ export default function RecordFilters({ q, setQ, category, setCategory, year, se
         <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} className="field-md" />
         <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} className="inline-select">
           <option value="">All Categories</option>
-          {['Contract', 'Resolution', 'Ordinance', 'Agreement', 'Easement', 'Policy', 'Other'].map((c) => (
+          {categoryOptions.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>

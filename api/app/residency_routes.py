@@ -71,10 +71,14 @@ def _read_proof(file: UploadFile | None) -> tuple[str, bytes, str] | None:
     if len(raw) > MAX_PROOF_BYTES:
         raise field_error("The file must be 8 MB or smaller", "file", status_code=413)
     name = os.path.basename(file.filename)[:200]
+    wrong_kind = "Send a PDF or a photo (JPG, PNG, WebP or HEIC)"
+    if os.path.splitext(name)[1].lower() not in PROOF_EXTS:
+        raise field_error(wrong_kind, "file")
     try:
         return name, raw, validate_document_upload(name, raw, allowed_exts=PROOF_EXTS)
-    except HTTPException:
-        raise field_error("Send a PDF or a photo (JPG, PNG, WebP or HEIC)", "file") from None
+    except HTTPException as exc:
+        # The kind is one that is taken, so say what is wrong with this file.
+        raise field_error(str(exc.detail), "file", status_code=exc.status_code) from None
 
 
 def _ask(user_id: int, username: str, address_id: int, values: dict) -> dict:

@@ -30,3 +30,15 @@ def end_sessions(conn: Conn, user_id: int) -> None:
 
 def drop_reset_tokens(conn: Conn, user_id: int) -> None:
     conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
+
+
+def has_temporary_password(conn: Conn, user_id: int) -> bool:
+    """Whether an administrator chose the password. The built-in `admin` account's first password is its own."""
+    return bool(conn.execute(
+        "SELECT 1 FROM users WHERE id = %s AND is_default_password AND username <> 'admin'", (user_id,)
+    ).fetchone())
+
+
+def retire_password(conn: Conn, user_id: int, unused_hash: str) -> None:
+    """Replace a password with one that nobody knows."""
+    conn.execute("UPDATE users SET password_hash = %s, is_default_password = FALSE WHERE id = %s", (unused_hash, user_id))

@@ -112,6 +112,7 @@ def list_registered_contractors(
             "license_type": c["license_type"],
             "coi_on_file": c["coi_on_file"],
             "compliant": c["compliant"],
+            "insurance_expired": bool(c["insurance_expires_at"]) and c["insurance_expires_at"] < today.isoformat(),
         })
     return out
 

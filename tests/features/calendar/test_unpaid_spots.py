@@ -11,6 +11,7 @@ from tests.support.complaints import audits
 from tests.support.integrations import staff, stored
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql, uid
+from tests.support.pdf_files import small_pdf
 from tests.support.permits import sign_up
 
 SPOTS = "/api/calendar/spots"
@@ -66,7 +67,7 @@ def hold(client, period, spots, email=""):
 def apply(client, order, *, file=False):
     return ok(client.post(
         f"{ORDERS}/{order['order_number']}/details", data={"payload": "{}"},
-        files={"file": ("proof.pdf", b"%PDF-1.4 proof", "application/pdf")} if file else None))
+        files={"file": ("proof.pdf", small_pdf("proof"), "application/pdf")} if file else None))
 
 
 def pay_later(client, order):
@@ -417,7 +418,7 @@ def test_the_file_of_an_expired_order_goes_once_no_payment_can_arrive(admin_clie
     assert stored() == {order_row(o)[2] for o in (recent, paid, held)}
     # A late payment for the recent one still finds its file.
     ok(admin_client.post(f"{SPOTS}/orders/{recent['id']}/payment", json={"payment_ref": "10"}))
-    assert admin_client.get(f"{SPOTS}/orders/{recent['id']}/attachment").content == b"%PDF-1.4 proof"
+    assert admin_client.get(f"{SPOTS}/orders/{recent['id']}/attachment").content == small_pdf("proof")
 
 
 def test_deleting_a_period_deletes_the_files_of_abandoned_orders(admin_client, anon_client, rack):

@@ -185,8 +185,8 @@ def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
 
 def _insert_user(conn: Conn, body: CreateUserIn, username: str, email: str, permissions: list[str], password: str) -> Row:
     return returned_row(conn.execute(
-        "INSERT INTO users (username, email, first_name, last_name, title, password_hash, role, permissions, email_verified) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE) "
+        "INSERT INTO users (username, email, first_name, last_name, title, password_hash, role, permissions, email_verified, "
+        "is_default_password) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE, TRUE) "
         "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
         "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name",
         (
@@ -360,7 +360,7 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
         if target["role"] == "admin":
             raise HTTPException(status_code=403, detail="Cannot reset an administrator account's password")
         conn.execute(
-            "UPDATE users SET password_hash = %s, is_default_password = FALSE WHERE id = %s",
+            "UPDATE users SET password_hash = %s, is_default_password = TRUE WHERE id = %s",
             (hash_password(password), user_id),
         )
         user_queries.end_sessions(conn, user_id)

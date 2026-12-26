@@ -110,6 +110,7 @@ GET /api/public/share-card
 GET /api/public/transparency
 GET /api/ready
 GET /api/records/public
+GET /api/records/public/filters
 GET /api/records/public/files/{file_id}/download
 POST /api/records/requests/public
 GET /api/records/requests/public-download/{request_number}

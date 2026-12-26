@@ -166,6 +166,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     # Needs the code printed on a permit: its number, address and status
     ("GET", "/api/permits/public/verify"),
     ("GET", "/api/records/public"),
+    ("GET", "/api/records/public/filters"),
     ("GET", "/api/records/public/files/{file_id}/download"),
     # Accessibility help: city contact details, and the list of published documents marked exempt
     ("GET", "/api/pdf/public/accessibility-contact"),

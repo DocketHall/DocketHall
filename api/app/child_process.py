@@ -33,6 +33,12 @@ class TooMuchOutput(Exception):
     """The program answered with more than it may, and was stopped."""
 
 
+def minimal_env(*more: str) -> dict[str, str]:
+    """For a separate process: only what finding Python's packages and the fonts needs, and ``more``. No passwords."""
+    names = ("PATH", "LD_LIBRARY_PATH", "LANG", "HOME", "XDG_CACHE_HOME", *more)
+    return {k: os.environ[k] for k in names if k in os.environ}
+
+
 def _give_way(pid: int) -> None:
     """When memory runs out, Linux ends this process and not the web server. The site's visitors go first on the processor."""
     with contextlib.suppress(OSError):
