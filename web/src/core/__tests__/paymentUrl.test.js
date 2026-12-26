@@ -3,7 +3,7 @@ import { hasPayableFee } from '../money.js';
 import { buildItemPaymentUrl, buildPermitPaymentUrl, payableAmount } from '../paymentUrl.js';
 
 describe('buildPermitPaymentUrl', () => {
-  it('pre-fills CP Teller portal query parameters for flat fees', () => {
+  it('pre-fills only the reference and the amount for flat fees', () => {
     const base = 'https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP';
     const out = buildPermitPaymentUrl(base, {
       permit_number: 'PRM-2026-0042',
@@ -18,11 +18,8 @@ describe('buildPermitPaymentUrl', () => {
     expect(parsed.searchParams.get('Account')).toBe('~PRM-2026-0042');
     expect(parsed.searchParams.get('Comments')).toBe('PRM-2026-0042');
     expect(parsed.searchParams.get('Amount')).toBe('120.00');
-    expect(parsed.searchParams.get('FirstName')).toBe('Jane');
-    expect(parsed.searchParams.get('LastName')).toBe('Resident');
-    expect(parsed.searchParams.get('Address1')).toBe('101 Oakridge Ln');
-    expect(parsed.searchParams.get('Email')).toBe('jane@example.com');
-    expect(parsed.searchParams.get('Phone')).toBe('651-555-0100');
+    // The payer's own details never go in a web address, which logs and histories keep.
+    expect([...parsed.searchParams.keys()].sort()).toEqual(['Account', 'Amount', 'Comments', 'op']);
   });
 
   it('leaves Amount blank when fee_amount is multi-part or valuation-based', () => {

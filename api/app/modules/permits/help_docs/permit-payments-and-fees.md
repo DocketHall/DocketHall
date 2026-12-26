@@ -29,6 +29,7 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
    - **Escrow Deposit**: a refundable deposit received.
    - **Escrow Refund / Release**: a deposit you gave back.
    - **Payment Refund / Correction**: money you returned, or a payment entered by mistake.
+   A **Payment Received** larger than the balance asks you to confirm with **Record overpayment**. The amount over then shows under **Balance Due**.
 4. When money for one fee arrives, select **Mark Paid** on it. **Amount Paid ($)** starts at what is still owed on the fee. Enter **How It Was Paid** and **Reference Number**, then select **Record Payment**. A smaller amount leaves the rest owing.
 5. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**.
 6. To give the payer proof, select **Download Receipt or Fee Statement PDF**. It is titled as a fee statement until money is received, and says when a permit is partly paid.

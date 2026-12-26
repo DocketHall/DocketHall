@@ -39,7 +39,7 @@ from ...crypto import decrypt_config_secrets, decrypt_secret
 from ...db import pool
 from ...env import constant_time_equal, read_env_or_file
 from ...integration_queries import saved_providers
-from ...payments import _BILL_COLS, render_utility_statement_pdf, row_to_bill
+from ...payments import _BILL_COLS, online_pay_base, render_utility_statement_pdf, row_to_bill
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
 from ...tenancy import is_multi_tenant
@@ -259,7 +259,9 @@ def preview_utility_batch_mail(batch_id: str, _: dict = Depends(require_utilitie
 @router.post("/batches/{batch_id}/mail")
 def mail_utility_batch(
     batch_id: str,
+    *,
     limit: Annotated[int, Query(ge=1, le=200)] = 200,
+    request: Request,
     user: dict = Depends(require_utilities_staff),
 ):
     require_not_demo_mode("Mailing utility statements")
@@ -282,6 +284,7 @@ def mail_utility_batch(
             raise HTTPException(status_code=404, detail="No utility statements found for this batch")
         bills = [row_to_bill(r, include_private=True) for r in rows]
         other_format = other_format_html(conn)
+        pay_page = online_pay_base(conn, request)
         resolved_addrs: list[tuple[dict, dict | None]] = []
         for b in bills:
             to_addr, _reason = _resolve_bill_mailing_address(conn, b)
@@ -306,7 +309,7 @@ def mail_utility_batch(
             skipped_count += 1
             continue
         try:
-            pdf_bytes = render_utility_statement_pdf(b, other_format)
+            pdf_bytes = render_utility_statement_pdf(b, other_format, pay_page)
             job_id = _send_letter_to_print_mail_api(
                 vendor,
                 api_key,

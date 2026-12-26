@@ -47,6 +47,16 @@ const ITEM_LABELS: Record<string, string> = {
   program_registration: 'Program registration',
 };
 
+type BillAmounts = { payment_status: string; amount_due?: string | null; amount_paid?: string | null };
+
+/** Whether money is still to be paid on a bill. An open statement can total $0.00. */
+export const isOwed = (bill: BillAmounts) => OPEN_BILL_STATUSES.includes(bill.payment_status) && remainingCents(bill) > 0;
+
+/** The status shown for a bill. A status with no label of its own is shown as it is. */
+export const billStatusLabel = (bill: BillAmounts) => (
+  bill.payment_status === 'unpaid' && remainingCents(bill) === 0 ? 'Nothing due' : BILL_STATUS_LABELS[bill.payment_status] || bill.payment_status
+);
+
 /** What an online payment was for, such as "Bill UTIL-1", or "Garden plot #3" for something a module sells. */
 export function paidItemLabel({ item_type: type, item_id: id, reference_number: reference }: {
   item_type: string; item_id: number | string | null; reference_number?: string | null;
@@ -87,12 +97,12 @@ export function confirmPayment(item: string, amount: string) {
 
 /**
  * POST a payment, asking first when the server says it is more than the bill needs.
- * Resolves false if staff decide not to record the overpayment.
+ * Resolves false if staff decide not to record the overpayment, and otherwise what the server answered.
  */
-export async function postPayment(path: string, payload: object) {
-  const send = (extra: object) => api(path, { method: 'POST', body: JSON.stringify({ ...payload, ...extra }) });
+export async function postPayment<T = unknown>(path: string, payload: object): Promise<T | true | false> {
+  const send = async (extra: object) => ((await api(path, { method: 'POST', body: JSON.stringify({ ...payload, ...extra }) })) ?? true) as T | true;
   try {
-    await send({});
+    return await send({});
   } catch (caught) {
     const err = caught as ApiError;  // what api() throws
     if (err?.status !== 409 || !/more than .* still owed/i.test(err.message || '')) throw err;
@@ -103,7 +113,6 @@ export async function postPayment(path: string, payload: object) {
       danger: false,
     });
     if (!ok) return false;
-    await send({ allow_overpayment: true });
+    return await send({ allow_overpayment: true });
   }
-  return true;
 }

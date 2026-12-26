@@ -36,7 +36,7 @@ from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
-from .balances import lock_utility_accounts
+from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
 from .common import INSIDE, OUTSIDE, _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .queries import is_outside_city
 from .rates import OutsideRatesMissing, late_fee_label, calculate_utility_charges, rates_note
@@ -79,12 +79,12 @@ def download_utility_csv_template(_: dict = Depends(require_utilities_staff)):
     writer.writerow([
         "1001-01", "JANE DOE", "jane.doe@example.com", "123 MAPLE AVE", "OAKDALE, MN 55000",
         "123 MAPLE AVE", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
-        "185.00", "185.00", "0.00", "10000001", "2026-08-16", "2026-11-16", "100000", "105400", "5400", "",
+        "", "0.00", "0.00", "10000001", "2026-08-16", "2026-11-16", "100000", "105400", "5400", "",
     ])
     writer.writerow([
         "1001-02", "JOHN SMITH", "john.smith@example.com", "456 OAK ST", "OAKDALE, MN 55000",
         "456 OAK ST", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
-        "0.00", "0.00", "0.00", "10000002", "2026-08-16", "2026-11-16", "50200", "54100", "", "",
+        "", "0.00", "0.00", "10000002", "2026-08-16", "2026-11-16", "50200", "54100", "", "",
     ])
     return Response(
         content=buf.getvalue(),
@@ -145,17 +145,18 @@ def _imported_side(row: dict, stored: bool) -> bool:
 
 
 def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> float:
-    """The balance in the file, or else the one on the account."""
-    prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
-    if prev_bal_raw:
-        prev_bal = _num_field(row, "previous_balance", 0.0)
-    else:
-        ex_acct = conn.execute(
-            "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
-            (account_number,),
-        ).fetchone()
-        prev_bal = float(ex_acct[0] or 0) if ex_acct else 0.0
-    return prev_bal
+    """The balance in the file, or else the one on the account. A lower figure in the file would drop debt."""
+    ex_acct = conn.execute(
+        "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
+        (account_number,),
+    ).fetchone()
+    owed = float(ex_acct[0] or 0) if ex_acct else 0.0
+    if not str(row.get("previous_balance", "") or "").strip():
+        return owed
+    typed = _num_field(row, "previous_balance", 0.0)
+    if drops_debt(typed, owed):
+        raise _RowProblem(dropped_debt_message(typed, owed))
+    return typed
 
 
 class _RowProblem(ValueError):
@@ -197,6 +198,8 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict) -> _ImportRow:
         cur_read = _num_field(row, "cur_read", 0.0)
         meter_cons = max(0.0, cur_read - prev_read)
         total_cons_raw = row.get("total_consumption", "")
+        if cur_read < prev_read and not total_cons_raw:
+            raise _RowProblem(f"{BACKWARDS_READING} For a replaced or rolled-over meter, enter the usage in total_consumption.")
         total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
         prev_bal = _imported_previous_balance(conn, row, account_number)
         pmt = _num_field(row, "payments", 0.0)
@@ -325,15 +328,15 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
     return bill
 
 
-def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings: dict) -> None:
-    """Create or update the account the statement belongs to."""
+def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings: dict) -> bool:
+    """Create or update the account the statement belongs to. True when it was created."""
     calc, account_number, cur_read = checked.calc, checked.account_number, checked.cur_read
     customer_name, customer_email = checked.customer_name, checked.customer_email
     service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
     cycle = row.get("billing_cycle") or "1"
     meter_id = row.get("meter_id", "")
     cur_date = row.get("cur_date") or row.get("service_period_to", "")
-    conn.execute(
+    saved = conn.execute(
         "INSERT INTO utility_accounts "
         "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
         "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, outside_city) "
@@ -346,7 +349,8 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
         "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
         "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
         "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
-        "previous_balance=EXCLUDED.previous_balance, outside_city=EXCLUDED.outside_city, updated_at=now()",
+        "previous_balance=EXCLUDED.previous_balance, outside_city=EXCLUDED.outside_city, updated_at=now() "
+        "RETURNING (xmax = 0) AS created",
         (
             account_number,
             customer_name,
@@ -362,7 +366,8 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
             settings["gl_account_code"],
             calc["outside_city"],
         ),
-    )
+    ).fetchone()
+    return bool(saved["created"])
 
 
 def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
@@ -370,6 +375,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
     reader, account_numbers = _read_utility_csv(raw_bytes)
     batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
     created_bills: list[dict] = []
+    new_accounts: list[str] = []
     errors: list[dict] = []
 
     with pool.connection() as conn:
@@ -392,7 +398,8 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                     errors.append({"row": row_num, "account_number": account_number, "error": str(problem)})
                     continue
                 created_bills.append(_save_imported_bill(conn, row, checked, settings, batch_id, username))
-                _save_imported_account(conn, row, checked, settings)
+                if _save_imported_account(conn, row, checked, settings):
+                    new_accounts.append(checked.account_number)
                 if checked.moved:
                     side = (OUTSIDE if checked.calc["outside_city"] else INSIDE).lower()
                     record_audit(
@@ -403,6 +410,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
     return {
         "batch_id": batch_id,
         "created_count": len(created_bills),
+        "new_accounts": new_accounts,
         "errors": errors,
         "bills": created_bills,
         "pdf_url": f"/api/utilities/batches/{batch_id}/statements.pdf",
@@ -426,7 +434,8 @@ async def import_utility_csv(
             "utilities.import_csv",
             "utility_batch",
             result["batch_id"],
-            f"Imported {result['created_count']} utility statements in {result['batch_id']}",
+            f"Imported {result['created_count']} utility statements in {result['batch_id']}"
+            + (f"; created {len(result['new_accounts'])} new account(s)" if result["new_accounts"] else ""),
         )
         return result
 

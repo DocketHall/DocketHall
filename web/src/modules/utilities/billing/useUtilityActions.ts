@@ -73,8 +73,9 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
       });
       setBatchResult(data);
       const failed = data.errors?.length || 0;
+      const created = data.new_accounts?.length || 0;
       showToast(
-        `Generated ${data.created_count} utility statements (${data.batch_id})${failed ? `; ${failed} row(s) not billed` : ''}`,
+        `Generated ${data.created_count} utility statements (${data.batch_id})${failed ? `; ${failed} row(s) not billed` : ''}${created ? `; ${created} new account(s) created` : ''}`,
         failed ? 'error' : 'ok',
       );
       if (csvInputRef.current) csvInputRef.current.value = '';

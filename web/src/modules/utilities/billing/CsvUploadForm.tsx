@@ -41,6 +41,11 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
         <div className="box-success box-pad cluster-between">
           <div>
             <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
+            {(batchResult.new_accounts?.length || 0) > 0 && (
+              <p className="flush">
+                New customer accounts created: {batchResult.new_accounts!.join(', ')}. Check each number. A mistyped one makes a second account.
+              </p>
+            )}
           </div>
           <div className="actions">
             {statementParts(safeHttpUrl(batchResult.pdf_url), batchResult.created_count).map(({ href, range }) => (

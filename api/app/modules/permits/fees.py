@@ -165,6 +165,7 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:
         "payments_cents": net_payments,
         "refunds_cents": refunds,
         "balance_due_cents": balance_due,
+        "overpaid_cents": max(0, net_payments - max(0, fees_assessed - waivers)),
         "escrow_deposited_cents": escrow_dep,
         "escrow_refunded_cents": escrow_ref,
         "escrow_held_cents": max(0, escrow_dep - escrow_ref),

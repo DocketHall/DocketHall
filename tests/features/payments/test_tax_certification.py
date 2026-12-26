@@ -16,7 +16,7 @@
 
 import pytest
 
-from tests.support.payments import account, make_account, make_bill, meanwhile, ok, sql
+from tests.support.payments import account, days_ago, make_account, make_bill, meanwhile, ok, sql
 
 CERTIFY = "/api/utilities/tax-certification/certify"
 
@@ -27,7 +27,7 @@ def certified(made):
 
 def test_certifying_moves_the_debt_to_the_tax_roll_once(admin_client):
     made = make_account(admin_client, parcel_id="PAR-1")
-    bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"])
+    bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date=days_ago(3))
     ok(admin_client.post(f"{CERTIFY}?year=2030"))
     assert certified(made) == (10000,)
     assert account(made["id"])["previous_balance"] == 0

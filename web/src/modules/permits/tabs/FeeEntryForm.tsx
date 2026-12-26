@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { api } from '../../../core/api.js';
+import { postPayment } from '../../../core/billPayments.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -61,17 +61,15 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
         if (!feeDesc.trim() || Number.isNaN(amt) || amt <= 0) return;
         setBusy(true);
         try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees`, {
-            method: 'POST',
-            body: JSON.stringify({
-              entry_type: feeType,
-              category: feeType === 'fee' ? feeCategory : 'other',
-              description: feeDesc.trim(),
-              amount_dollars: amt,
-              payment_method: feeMethod.trim(),
-              reference_number: feeRef.trim(),
-            }),
+          const updated = await postPayment<PermitDetail>(`/api/permits/${permit.id}/fees`, {
+            entry_type: feeType,
+            category: feeType === 'fee' ? feeCategory : 'other',
+            description: feeDesc.trim(),
+            amount_dollars: amt,
+            payment_method: feeMethod.trim(),
+            reference_number: feeRef.trim(),
           });
+          if (typeof updated === 'boolean') return;
           setFeeDesc('');
           setFeeAmt('');
           setFeeMethod('');

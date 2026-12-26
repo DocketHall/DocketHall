@@ -217,14 +217,10 @@ def _seconds_left(order: Row) -> int:
 
 
 def _payment_url(base_url: str, order: Row) -> str:
-    """The city's payment page with this order's amount, reference number and buyer filled in."""
+    """The city's payment page with this order's amount and reference number filled in."""
     return build_external_payment_url(base_url, {
         "permit_number": order["order_number"],
         "fee_amount": f"${order['total_cents'] / 100:.2f}",
-        "applicant_name": order["buyer_name"],
-        "property_address": order["buyer_address"],
-        "applicant_email": order["buyer_email"],
-        "applicant_phone": order["buyer_phone"],
     })
 
 

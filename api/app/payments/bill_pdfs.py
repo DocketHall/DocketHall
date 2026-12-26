@@ -20,8 +20,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
 from fastapi.responses import Response
 
+from .. import mail
 from ..auth.sessions import current_user
 from ..db import pool
+from ..rows import Conn
+from ..stripe_api import get_external_payment_url
 from .bill_kinds import public_bill_types
 from .bills import (
     _BILL_COLS,
@@ -30,6 +33,7 @@ from .bills import (
     row_to_bill,
     load_verified_public_bill,
     may_open_online,
+    pay_link,
 )
 from ..pdf.letterhead import letterhead_html
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
@@ -47,6 +51,30 @@ def _display_date(value: str) -> str:
         return str(value or "")
 
 
+def _display_dates_in(text: str) -> str:
+    """Every stored date within a line of text, such as a service period, printed like the others."""
+    return re.sub(r"\b\d{4}-\d{2}-\d{2}\b", lambda found: _display_date(found[0]), str(text or ""))
+
+
+def _pay_online_html(bill: dict, pay_page: str) -> str:
+    """Where to pay this statement online. Nothing when the city takes no online payment or nothing is owed."""
+    reference = bill.get("reference_number")
+    amount = str(bill.get("amount_due") or "").replace("$", "").replace(",", "")
+    if not pay_page or not reference or bill.get("payment_status") not in ("unpaid", "partial") or float(amount or 0) <= 0:
+        return ""
+    return f"<p><strong>Pay online:</strong> {esc(pay_page + pay_link(reference))}</p>"
+
+
+def online_pay_base(conn: Conn, request: Request | None = None) -> str:
+    """This site's address, when a resident can look up a utility bill on it and pay online. Else empty."""
+    if "utility" not in public_bill_types():
+        return ""
+    stripe = conn.execute("SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'").fetchone()
+    if not (stripe and stripe["enabled"] and stripe["api_key"]) and not get_external_payment_url(conn):
+        return ""
+    return mail.get_app_base_url(request)
+
+
 def _no_dash(amount: object) -> str:
     """No adjustment is stored as a dash, which a screen reader says as "em dash"."""
     return "None" if amount in (None, "", "—") else str(amount)
@@ -60,7 +88,7 @@ def _statement_mark(bill: dict) -> str:
     return f"{name}, account {account}" if account else name
 
 
-def _utility_statement_section_html(bill: dict, *, page_break: bool = False, other_format: str = "") -> str:
+def _utility_statement_section_html(bill: dict, *, page_break: bool = False, other_format: str = "", pay_page: str = "") -> str:
     """Build semantic accessible HTML for one utility billing statement page."""
 
     meta = bill.get("statement_meta") or {}
@@ -83,13 +111,13 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
     )
     details = [
         (k, v) for k, v in (
-            ("Billing Date", meta.get("billing_date") or ""),
+            ("Billing Date", _display_date(meta.get("billing_date") or "")),
             ("Due Date", _display_date(bill.get("due_date") or meta.get("due_date") or "")),
             ("Account Number", bill.get("account_number") or meta.get("account_number") or ""),
             ("Reference Number", bill.get("reference_number") or ""),
             ("Billing Cycle", str(meta.get("billing_cycle") or "")),
             ("Service Address", bill.get("service_address") or meta.get("service_address") or ""),
-            ("Service Period", meta.get("service_period") or ""),
+            ("Service Period", _display_dates_in(meta.get("service_period") or "")),
             ("Rates Applied", meta.get("rates_applied") or ""),
         ) if v
     ]
@@ -105,8 +133,8 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         m_rows = [
             [
                 m_row.get("meter_id") or "",
-                m_row.get("prev_date") or "",
-                m_row.get("cur_date") or "",
+                _display_date(m_row.get("prev_date") or ""),
+                _display_date(m_row.get("cur_date") or ""),
                 m_row.get("prev_read_display") or m_row.get("prev_read") or "",
                 m_row.get("cur_read_display") or m_row.get("cur_read") or "",
                 m_row.get("consumption_display") or m_row.get("consumption") or "",
@@ -161,7 +189,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         f"{meters_html}"
         "<h2>Current Charges</h2>"
         f"{data_table_html(['Charge Description', 'Amount'], c_rows)}"
-        f"{after_due}{promo}{other_format}"
+        f"{_pay_online_html(bill, pay_page)}{after_due}{promo}{other_format}"
         '<div class="stub">'
         '<h2 style="border:none;font-size:10.5pt;color:#0f172a;">Payment Remittance Stub — Return This Portion With Payment</h2>'
         f"{payable}"
@@ -180,16 +208,16 @@ _STATEMENT_CSS = (
 )
 
 
-def render_utility_statement_pdf(bill: dict, other_format: str = "") -> bytes:
+def render_utility_statement_pdf(bill: dict, other_format: str = "", pay_page: str = "") -> bytes:
     """Render a single-page tagged PDF/UA utility statement."""
-    return render_utility_batch_pdf([bill], other_format)
+    return render_utility_batch_pdf([bill], other_format, pay_page)
 
 
-def render_utility_batch_pdf(bills: list[dict], other_format: str = "") -> bytes:
+def render_utility_batch_pdf(bills: list[dict], other_format: str = "", pay_page: str = "") -> bytes:
     """Render a combined multi-page tagged PDF/UA containing one utility statement per page."""
 
     body = "".join(
-        _utility_statement_section_html(bill, page_break=(idx > 0), other_format=other_format)
+        _utility_statement_section_html(bill, page_break=(idx > 0), other_format=other_format, pay_page=pay_page)
         for idx, bill in enumerate(bills)
     )
     return render_pdf_ua(_statements_title(bills), body, margin="0.5in", extra_css=_STATEMENT_CSS)
@@ -198,7 +226,7 @@ def render_utility_batch_pdf(bills: list[dict], other_format: str = "") -> bytes
 def _statement_period(bill: dict) -> str:
     meta = bill.get("statement_meta") or {}
     if meta.get("service_period"):
-        return str(meta["service_period"])
+        return _display_dates_in(meta["service_period"])
     if meta.get("billing_date"):
         return f"billed {_display_date(meta['billing_date'])}"
     due = bill.get("due_date") or meta.get("due_date")
@@ -220,10 +248,10 @@ def _statements_title(bills: list[dict]) -> str:
     return ", ".join(part for part in parts if part)
 
 
-def render_bill_pdf(bill: dict, letterhead: str = "", other_format: str = "") -> bytes:
+def render_bill_pdf(bill: dict, letterhead: str = "", other_format: str = "", pay_page: str = "") -> bytes:
     # Citations and fees also keep bookkeeping values in statement_meta.
     if bill.get("statement_meta") and bill.get("bill_type") == "utility":
-        return render_utility_statement_pdf(bill, other_format)
+        return render_utility_statement_pdf(bill, other_format, pay_page)
 
     details = [
         ("Reference #", bill["reference_number"]),
@@ -253,6 +281,9 @@ def render_bill_pdf(bill: dict, letterhead: str = "", other_format: str = "") ->
         "<h2>Itemized Charges</h2>"
         f"{data_table_html(['Description', 'Amount'], rows)}"
     )
+    # A resident's copy of a utility statement leaves out the statement details, so it is printed as a plain bill.
+    if bill.get("bill_type") == "utility":
+        body += _pay_online_html(bill, pay_page)
     return render_pdf_ua(f"{heading} — {bill['reference_number']}", body)
 
 
@@ -263,7 +294,7 @@ def _bill_file_name(bill: dict, pdf: bytes, fallback: str) -> str:
 
 
 @router.get("/bills/{bill_id}/receipt.pdf")
-def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_staff)):
+def download_staff_bill_pdf(bill_id: int, request: Request, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         r = conn.execute(
             sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
@@ -275,7 +306,8 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
         bill = row_to_bill(r, include_private=True)
         letterhead = letterhead_html(conn)
         other_format = other_format_html(conn)
-    pdf = render_bill_pdf(bill, letterhead, other_format)
+        pay_page = online_pay_base(conn, request)
+    pdf = render_bill_pdf(bill, letterhead, other_format, pay_page)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,
@@ -294,10 +326,11 @@ def download_public_bill_pdf(reference_number: str, request: Request, verify: st
         row = load_verified_public_bill(conn, reference_number, verify, request)
         letterhead = letterhead_html(conn)
         other_format = other_format_html(conn)
+        pay_page = online_pay_base(conn, request)
     if not may_open_online(current_user(request), row, public_bill_types()):
         raise HTTPException(status_code=404, detail="Bill not found")
     bill = row_to_bill(row, include_private=False)
-    pdf = render_bill_pdf(bill, letterhead, other_format)
+    pdf = render_bill_pdf(bill, letterhead, other_format, pay_page)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,

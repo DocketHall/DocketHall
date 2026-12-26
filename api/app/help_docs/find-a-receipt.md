@@ -35,7 +35,7 @@ For a utility bill, citation, license renewal or other city fee:
 
 After you pay online, the bill and its **PDF** are shown when you come back.
 
-If you cannot use the PDF, select **Request an accessible version** beside it.
+If you cannot use the PDF, select **Request an accessible version** below the list, and choose the bill.
 
 For a license renewal or other fee, the second detail is your street number or last name (for a business, its full name). If you are signed in, you can also open **My Account** and select **View / Pay** beside the bill.
 

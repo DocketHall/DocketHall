@@ -28,8 +28,8 @@ export interface PayableItem {
 /**
  * Build an external payment portal URL for a permit.
  * When pointing at IntelliPay / CP Teller (cpteller.com/terminal/portal/),
- * appends query parameters to pre-fill Account (~permit_number), Amount (if flat),
- * FirstName, LastName, Address1, Email, and Phone.
+ * appends query parameters to pre-fill Account (~permit_number) and Amount (if flat).
+ * The payer's name, address, email and phone are never put in the address.
  */
 export function buildPermitPaymentUrl(baseUrl: string | null | undefined, permit: PayableItem | null | undefined) {
   const raw = safeHttpUrl(baseUrl);
@@ -57,27 +57,6 @@ export function buildPermitPaymentUrl(baseUrl: string | null | undefined, permit
   if (amtMatch) {
     url.searchParams.set('Amount', amtMatch[1].replace(/,/g, ''));
   }
-
-  const fullName = String(permit.applicant_name || '').trim();
-  if (fullName) {
-    const spaceIdx = fullName.search(/\s+/);
-    if (spaceIdx === -1) {
-      url.searchParams.set('FirstName', fullName);
-    } else {
-      url.searchParams.set('FirstName', fullName.slice(0, spaceIdx));
-      const rest = fullName.slice(spaceIdx).trim();
-      if (rest) url.searchParams.set('LastName', rest);
-    }
-  }
-
-  const addr = String(permit.property_address || '').trim();
-  if (addr) url.searchParams.set('Address1', addr);
-
-  const email = String(permit.applicant_email || '').trim();
-  if (email) url.searchParams.set('Email', email);
-
-  const phone = String(permit.applicant_phone || '').trim();
-  if (phone) url.searchParams.set('Phone', phone);
 
   return url.toString();
 }
@@ -119,9 +98,5 @@ export function buildItemPaymentUrl(baseUrl: string | null | undefined, item: Pa
     permit_number: item.reference_number || item.permit_number || item.reservation_number || '',
     fee_amount: remainingAmount(item),
     fee_summary: item.fee_summary,
-    applicant_name: item.applicant_name || item.payer_name || item.requester_name || '',
-    property_address: item.property_address || item.service_address || '',
-    applicant_email: item.applicant_email || item.payer_email || item.requester_email || '',
-    applicant_phone: item.applicant_phone || item.requester_phone || '',
   });
 }

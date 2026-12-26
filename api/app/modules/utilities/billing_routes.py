@@ -53,12 +53,13 @@ def list_utility_batches(_: dict = Depends(require_utilities_staff)):
 @batches_router.get("/batches/{batch_id}/statements.pdf")
 def download_utility_batch_pdf(
     batch_id: str,
+    request: Request,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,
     _: dict = Depends(require_utilities_staff),
 ):
     batch = batch_id.strip()
-    pdf = billing.batch_pdf(batch, limit, offset)
+    pdf = billing.batch_pdf(batch, limit, offset, request)
     safe_batch = re.sub(r"[^A-Za-z0-9._-]+", "_", batch).strip("._") or "batch"
     return Response(
         content=pdf,

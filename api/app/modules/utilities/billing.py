@@ -26,12 +26,13 @@ from ...email_addresses import checked_email
 from ...db import pool
 from ...money import format_dollars, read_cents
 from ...payable import LateFeeRule
-from ...payments import _BILL_COLS, render_utility_batch_pdf, row_to_bill, late_fees
+from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, row_to_bill, late_fees
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
 from ...rows import Conn, Row
 from . import queries
+from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt
 from .common import _BAD_EMAIL, to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
 from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, OutsideRatesMissing, calculate_utility_charges, rates_note
@@ -113,6 +114,11 @@ def _usage(body: GenerateBillIn) -> _Usage:
     meter_rows = []
     total = Decimal("0")
     for reading in body.meter_readings:
+        if reading.cur_read < reading.prev_read and reading.consumption is None and body.total_consumption is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{BACKWARDS_READING} For a replaced or rolled-over meter, enter the usage as the consumption.",
+            )
         used = _consumption(reading)
         total += used
         meter_rows.append({
@@ -133,6 +139,8 @@ def _balance_brought_forward(body: GenerateBillIn, account: dict | None) -> floa
     """The balance typed, or else what the account owes. Below zero is a credit."""
     if account and body.previous_balance == 0.0:
         return account["previous_balance"]
+    if account and drops_debt(body.previous_balance, account["previous_balance"]):
+        raise HTTPException(status_code=400, detail=dropped_debt_message(body.previous_balance, account["previous_balance"]))
     return body.previous_balance
 
 
@@ -293,13 +301,14 @@ def list_batches() -> list[dict]:
     ]
 
 
-def batch_pdf(batch_id: str, limit: int, offset: int) -> bytes:
+def batch_pdf(batch_id: str, limit: int, offset: int, request: Request | None = None) -> bytes:
     with pool.connection() as conn:
         rows = queries.statements_in_batch(conn, batch_id, limit, offset)
         other_format = other_format_html(conn)
+        pay_page = online_pay_base(conn, request)
     if not rows:
         raise HTTPException(status_code=404, detail="No utility statements found for this batch")
-    return render_utility_batch_pdf([row_to_bill(r, include_private=True) for r in rows], other_format)
+    return render_utility_batch_pdf([row_to_bill(r, include_private=True) for r in rows], other_format, pay_page)
 
 
 # ------------------------------------------------------------------ late fees

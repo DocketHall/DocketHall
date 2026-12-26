@@ -497,6 +497,8 @@ class FeeEntryIn(BaseModel):
     payment_method: str = Field(default="", max_length=1000)
     reference_number: str = Field(default="", max_length=500)
     notes: str = Field(default="", max_length=20000)
+    # A payment larger than the balance is refused unless this confirms it.
+    allow_overpayment: bool = False
     # Required with status "paid" on a fee: what was paid toward it.
     amount_paid_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
 

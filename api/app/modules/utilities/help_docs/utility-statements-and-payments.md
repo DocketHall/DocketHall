@@ -53,7 +53,7 @@ Use **Refund** to reverse a payment, or **Reopen** to make a bill owed again. A 
 
 ## If something goes wrong
 
-- No **Record Payment** button: the bill is not open. Check its status.
+- No **Record Payment** button: the bill is not open, or shows **Nothing due**. Check its status.
 - A bill says **Rolled over to next statement**: record the payment on the newest statement.
 - "This bill was paid online. Record a refund instead of reopening it.": use **Refund**.
 - A bill certified to property tax cannot be refunded here.
