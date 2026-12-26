@@ -41,11 +41,30 @@ test.describe('resident tasks', evidenceFor('4.1.2', '4.1.3'), () => {
     }
   });
 
-  test('asking for an accessible version: the request number, while its window is still open', async ({ page, voiceOver, speech, report }) => {
-    await open(page, voiceOver, '/pages/accessibility-statement', 'Request an accessible version');
+  test('asking for an accessible version: every field, a missing address, and the request number', async ({ page, voiceOver, speech, report }) => {
+    await open(page, voiceOver, '/pages/accessibility-statement');
+    const opener = page.getByRole('button', { name: 'Request an accessible version' }).first();
+    report(missing('4.1.2', await speech.during(press(page, opener)), /Request an Accessible Version/i, /dialog/i, /Your name \(?optional/i));
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Email').fill('resident@example.com');
-    report(missing('4.1.3', await speech.during(press(page, dialog.getByRole('button', { name: 'Submit Request' })), FOR_A_MESSAGE), /request number \d+ received/i, /We aim to answer by/i));
+    await expect(dialog.getByLabel(/^Your name/), 'where the form begins').toBeFocused();
+    await page.keyboard.type('Pat Doe');
+    const typeIn = async (label, text, ...words) => {
+      const field = dialog.getByLabel(label);
+      const said = await speech.during(async () => {
+        for (let presses = 0; presses < 6 && !(await field.evaluate((el) => el === document.activeElement)); presses++) await page.keyboard.press('Tab');
+      });
+      await expect(field, 'Tab reaches it').toBeFocused();
+      report(missing('4.1.2', said, ...words));
+      if (text) await page.keyboard.type(text);
+    };
+    const submit = press(page, dialog.getByRole('button', { name: 'Submit Request' }));
+    await typeIn('Email', '', /Email/i, /Give an email address or a phone number/i);
+    await typeIn('Phone', '', /Phone/i, /Give an email address or a phone number/i);
+    await typeIn(/^Format or accommodation/, 'Large print', /Format or accommodation details/i, /For example/i);
+    report(missing('4.1.3', await speech.during(submit, FOR_A_MESSAGE), /Give an email address or a phone number/i));
+    await expect(dialog.getByLabel('Email'), 'the first field to correct').toBeFocused();
+    await page.keyboard.type('resident@example.com');
+    report(missing('4.1.3', await speech.during(submit, FOR_A_MESSAGE), /request #?(number )?\d+ received/i, /We aim to answer by/i));
   });
 
   test('a 311 request: the missing description and the number', async ({ page, voiceOver, speech, report }) => {
