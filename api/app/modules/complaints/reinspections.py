@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -27,6 +27,7 @@ from ...db import pool
 from ...rows import Conn
 from . import queries
 from .case_view import load_staff_case
+from .casework import tell_of_status
 from .models import ReinspectionIn
 from .schema import VALID_REINSPECTION_OUTCOMES
 
@@ -73,12 +74,12 @@ def _move_case_on(conn: Conn, complaint_id: int, outcome: str, visit_date: str, 
     elif outcome == "extended":
         queries.extend_dates(conn, complaint_id, visit_date)
     elif outcome == "in_compliance" and resolve:
-        queries.close_as_compliant(conn, complaint_id)
+        queries.close_as_compliant(conn, complaint_id, f"Found in compliance at the reinspection on {visit_date}.")
     elif outcome == "non_compliant":
         queries.return_to_reinspection(conn, complaint_id)
 
 
-def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
+def add_visit(complaint_id: int, body: ReinspectionIn, user: dict, request: Request) -> dict:
     """Record a visit, or a later deadline, and move the case on."""
     outcome = body.outcome.strip().lower()
     if outcome not in VALID_REINSPECTION_OUTCOMES:
@@ -108,7 +109,10 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
             f"Added reinspection ({outcome}) on {visit_date}",
             conn=conn,
         )
-        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        row = queries.case_row(conn, complaint_id)
+        if row and row["status"] != dates["status"]:
+            tell_of_status(conn, row, request)
+        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
 
 
 def delete_visit(complaint_id: int, reinspection_id: int, user: dict) -> dict:

@@ -31,7 +31,7 @@ A complaint exists. Have the date of the violation, what the city saw, what must
 
 ## What happens next
 
-- The case becomes **Notice of Violation**. Staff chosen for this notice type are emailed. The person who complained is not told by this step, but is emailed about later status changes made with **Save Case**.
+- The case becomes **Notice of Violation**. Staff chosen for this notice type are emailed. The person who complained is emailed about the new status, if they gave an email address. They are emailed again at each later change of status.
 - The notice details and required action appear in the public log book. The observed violation is printed on the notice but not shown there.
 - Saving a fine creates or updates a citation bill, found under [citation billing](/app/citations-manage). A new bill is made out to the person named on the case. Check that it is there. If the bill cannot be made, the case is not saved.
 - A changed fine changes the bill while nothing has been paid on it. Clearing the fine, or entering 0, waives that bill. Once a bill is partly paid, paid, waived by staff or refunded, a different fine is refused.

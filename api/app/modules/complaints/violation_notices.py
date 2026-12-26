@@ -34,6 +34,7 @@ from ...pdf_accessibility.status import other_format_html
 from ...rows import Conn, Row
 from . import queries
 from .case_view import load_staff_case, serialize_public
+from .casework import tell_of_status
 from .city_code import linked_section
 from .models import NoticeOfViolationIn
 from .schema import load_complaint_settings
@@ -142,6 +143,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, reque
                 request=request,
                 conn=conn,
             )
+            tell_of_status(conn, row, request)
     return case
 
 
