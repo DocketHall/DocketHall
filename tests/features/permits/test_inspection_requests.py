@@ -19,7 +19,7 @@ import pytest
 
 from tests.support.clock import set_clock
 from tests.support.payments import ok, sql
-from tests.support.permits import permit_with_status
+from tests.support.permits import pdf_text, permit_with_status
 
 # Wednesday the 11th of March 2026 in the city.
 WEDNESDAY = "2026-03-11T18:00:00+00:00"
@@ -109,6 +109,36 @@ def test_a_hearing_already_past_stays_on_file_and_gets_no_letters(admin_client, 
     ok(admin_client.patch(url, json={"planning_data": {**data, "zoning_district": "R1"}}))
     refused = admin_client.get(f"{url}/neighbor-notices-pdf")
     assert (refused.status_code, "has passed" in refused.text) == (400, True), refused.text
+
+
+@pytest.mark.parametrize("result", ["failed", "partial", "passed"])
+def test_the_email_after_a_visit_that_did_not_pass_lists_the_corrections(admin_client, permit, sent, result):
+    checklist = [{"item": "Footing depth", "status": "fail", "note": "12 inches short"}, {"item": "Rebar", "status": "fail", "note": ""},
+                 {"item": "Forms", "status": "pass", "note": "Good"}]
+    made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
+    sent.clear()
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}",
+                          json={"result": result, "checklist": checklist, "notes": "Call when dug."}))
+    ok(ask(admin_client, permit, "2026-03-12", result=result, checklist=checklist, notes="Call when dug."), 201)
+    wanted = "Corrections needed:\n- Footing depth: 12 inches short\n- Rebar\nCall when dug."
+    assert len(sent) == 2 and all((wanted in body) == (result != "passed") and "Forms" not in body for body in sent)
+
+
+def test_the_applicants_own_words_are_not_sent_back_as_corrections(admin_client, applicant_client, permit, sent):
+    asked = ok(ask(applicant_client, permit, "2026-03-16", notes="Gate is locked"), 201)["inspections"][-1]
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{asked['id']}", json={"result": "failed", "checklist": []}))
+    assert "Corrections needed" not in sent[-1]
+
+
+def test_the_printed_permit_calls_a_request_a_request(admin_client, applicant_client, permit):
+    ok(ask(applicant_client, permit, "2026-03-16"), 201)
+
+    def printed():
+        return pdf_text(admin_client.get(f"/api/permits/{permit['id']}/pdf").content)
+
+    assert "requested,awaitingstaff" in printed()
+    sql("UPDATE permit_inspections SET inspector = 'Lee'")
+    assert "requested,awaitingstaff" not in printed() and "scheduled" in printed()
 
 
 def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client, applicant_client, permit, sent):

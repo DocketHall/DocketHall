@@ -116,6 +116,14 @@ def test_a_denial_keeps_what_was_asked_for(admin_client, applicant_client):
     assert _ok(admin_client.patch(url, json={"status": "denied"}))["review_notes"] == "Please add plans."
 
 
+def test_a_denial_says_why(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    refused = admin_client.patch(url, json={"status": "denied"})
+    assert refused.status_code in (400, 422) and "reason for the denial" in refused.text, refused.text
+    assert _ok(admin_client.patch(url, json={"status": "denied", "review_notes": "Too close to the lake."}))["status"] == "denied"
+
+
 def test_a_question_does_not_send_the_application_back(admin_client, applicant_client):
     permit = _apply(applicant_client, admin_client)
     url = f"/api/permits/{permit['id']}"
