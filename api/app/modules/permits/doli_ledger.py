@@ -97,7 +97,7 @@ def normalize_ledger_config(raw: dict | None) -> dict:
     }
 
 
-def _load_ledger_config(conn: Conn) -> dict:
+def load_ledger_config(conn: Conn) -> dict:
     try:
         with conn.transaction():
             row = conn.execute("SELECT ledger_config FROM permit_portal_settings WHERE id = 1").fetchone()
@@ -239,7 +239,7 @@ def _ledger_totals(rows: list[dict]) -> dict:
 
 
 def build_doli_report(conn: Conn, year: int, quarter: int | None = None) -> dict:
-    cfg = _load_ledger_config(conn)
+    cfg = load_ledger_config(conn)
     tz = city_timezone(conn)
     q = quarter if quarter in (1, 2, 3, 4) else None
     start_date, end_date, period_label = _period(year, q, tz)

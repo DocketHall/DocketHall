@@ -26,7 +26,7 @@ from ...rows import Conn
 from . import status_changes
 from .fees import compute_permit_ledger_cents
 from .notices import resolve_applicant_email
-from .schema import UNPAYABLE_PERMIT_STATUSES
+from .schema import UNCREDITED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 
 
 def permit_balance_cents(conn: Conn, permit_id: int, fallback_fee_amount: str) -> int:
@@ -51,7 +51,7 @@ def _record_full_permit_payment(
         "WHERE id = %s AND payment_status = 'unpaid' "
         "AND status <> ALL(%s) "
         "RETURNING permit_number",
-        (item_id, list(UNPAYABLE_PERMIT_STATUSES)),
+        (item_id, list(UNCREDITED_PERMIT_STATUSES)),
     ).fetchone()
     if not row:
         return False
@@ -91,7 +91,7 @@ def _record_partial_permit_payment(
         "WHERE id = %s AND payment_status = 'unpaid' "
         "AND status <> ALL(%s) "
         "RETURNING permit_number",
-        (item_id, list(UNPAYABLE_PERMIT_STATUSES)),
+        (item_id, list(UNCREDITED_PERMIT_STATUSES)),
     ).fetchone()
     if not row:
         return False
@@ -123,7 +123,7 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
         "WHERE id = %s AND payment_status = 'unpaid' "
         "AND status <> ALL(%s) "
         "FOR UPDATE",
-        (item_id, list(UNPAYABLE_PERMIT_STATUSES)),
+        (item_id, list(UNCREDITED_PERMIT_STATUSES)),
     ).fetchone()
     if not prev:
         return None

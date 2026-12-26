@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
+from ...money import money_text
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...civic_time import city_timezone
@@ -47,8 +48,8 @@ def _summary_rows(permit: dict, tz: ZoneInfo) -> list[tuple[str, str]]:
         ("Building / Suite", pair_text(permit["building_name"], permit["suite_name"], ("Building", "Suite"), "none listed")),
         ("Parcel ID / Owner", pair_text(permit["parcel_id"], permit["owner_name"], ("Parcel ID", "Owner"))),
         ("Contractor", contractor_text(permit["contractor_name"], permit["contractor_license"])),
-        ("Estimated Value", permit["estimated_value"] or "Not given"),
-        ("Fee / Payment", f"{permit['fee_amount'] or 'TBD'} ({payment_text(permit)})"),
+        ("Estimated Value", money_text(permit["estimated_value"]) or "Not given"),
+        ("Fee / Payment", f"{money_text(permit['fee_amount']) or 'TBD'} ({payment_text(permit)})"),
         ("Submitted", moment_text(permit["created_at"], tz) or "Not recorded"),
         ("Issued", moment_text(permit["issued_at"], tz) or "Not issued"),
         ("Expires", day_text(permit["expires_at"]) or "No expiration date"),

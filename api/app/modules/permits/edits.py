@@ -25,7 +25,7 @@ from psycopg import sql
 from ...civic_time import city_today
 from ...dates import in_words, parse_optional_date
 from ...field_errors import field_error
-from ...money import require_fee
+from ...money import money_text, require_fee
 from ...phone_numbers import validate_optional_phone
 from .loading import clean_planning_data, get_permit_or_404, link_counter_applications
 from .notices import (
@@ -122,6 +122,9 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         require_fee(next_fee, "fee_amount")
         if override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"]):
             next_fee = None  # the ledger has set the formatted total
+        elif cur["payment_status"] == "paid":
+            # No payment is recorded, so a new fee is owed.
+            conn.execute("UPDATE permits SET payment_status = 'unpaid' WHERE id = %s", (permit_id,))
     conn.execute(
         sql.SQL(
             "UPDATE permits SET "
@@ -257,8 +260,8 @@ def describe_decision_changes(
         changes.append(f"Payment -> {saved['payment_status']}")
         email_changes.append(f"Payment Status: {saved['payment_status'].replace('_', ' ')} (was {cur['payment_status'].replace('_', ' ')})")
     if body.fee_amount is not None and saved["fee_amount"] != cur["fee_amount"]:
-        changes.append(f"Fee -> {body.fee_amount.strip()}")
-        email_changes.append(f"Fee Amount: {body.fee_amount.strip()}")
+        changes.append(f"Fee -> {money_text(body.fee_amount)}")
+        email_changes.append(f"Fee Amount: {money_text(body.fee_amount)}")
     if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
         changes.append(f"Assigned -> {body.assigned_to.strip()}")
         email_changes.append(f"Assigned To: {body.assigned_to.strip() or '(unassigned)'}")

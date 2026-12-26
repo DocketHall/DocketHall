@@ -67,14 +67,14 @@ def edit(admin, permit, **body):
     return ok(admin.patch(f"{URL}/{permit['id']}", json=body))
 
 
-BILL = [("Calculated Permit Fee (Valuation $8,000)", 15325), ("Plan Review Fee (65%)", 9961), ("State Building Permit Surcharge", 100)]
+BILL = [("Calculated Permit Fee (Valuation $8,000)", 15325), ("Plan Review Fee (65%)", 9961), ("State Building Permit Surcharge", 400)]
 
 
 def test_the_bill_is_the_calculators(admin_client, applicant_client):
     permit = apply(applicant_client, choice(admin_client))
     assert fee_lines(permit) == BILL
     assert "Fees Replaced" not in [a["action"] for a in seen(admin_client, permit)["activity_log"]]
-    assert (permit["fee_amount"], permit["payment_status"], permit["fee_summary"]["balance_due_cents"]) == ("$253.86", "unpaid", 25386)
+    assert (permit["fee_amount"], permit["payment_status"], permit["fee_summary"]["balance_due_cents"]) == ("$256.86", "unpaid", 25686)
     quote = ok(admin_client.post(f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000}))
     assert (quote["base_fee_dollars"], quote["plan_review_fee_dollars"]) == (153.25, 99.61)
     again = ok(admin_client.post(f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000, "add_to_ledger": True}))
@@ -83,7 +83,7 @@ def test_the_bill_is_the_calculators(admin_client, applicant_client):
 
 def test_work_that_needs_no_plans_pays_no_plan_review(admin_client, applicant_client):
     permit = apply(applicant_client, choice(admin_client, use={"requires_plans": False}))
-    assert fee_lines(permit) == [("Calculated Permit Fee (Valuation $8,000)", 15325), ("State Building Permit Surcharge", 100)]
+    assert fee_lines(permit) == [("Calculated Permit Fee (Valuation $8,000)", 15325), ("State Building Permit Surcharge", 400)]
 
 
 def test_a_type_with_no_surcharge_adds_none(admin_client, applicant_client):
@@ -171,8 +171,8 @@ def test_correcting_the_value_bills_it_again(admin_client, applicant_client, sta
     sql("UPDATE permits SET status = %s WHERE id = %s", status, permit["id"])
     changed = edit(admin_client, permit, estimated_value="$3,000")
     assert fee_lines(changed) == [
-        ("Calculated Permit Fee (Valuation $3,000)", 8325), ("Plan Review Fee (65%)", 5411), ("State Building Permit Surcharge", 100)]
-    assert changed["fee_amount"] == "$138.36"
+        ("Calculated Permit Fee (Valuation $3,000)", 8325), ("Plan Review Fee (65%)", 5411), ("State Building Permit Surcharge", 150)]
+    assert changed["fee_amount"] == "$138.86"
     assert fee_lines(seen(admin_client, other)) == BILL
 
 
@@ -180,7 +180,7 @@ def test_the_applicants_own_correction_bills_it_again(admin_client, applicant_cl
     permit = apply(applicant_client, choice(admin_client))
     sql("UPDATE permits SET status = 'needs_info' WHERE id = %s", permit["id"])
     changed = ok(applicant_client.patch(f"{URL}/{permit['id']}/draft", json={"estimated_value": "$3,000"}))
-    assert changed["fee_amount"] == "$138.36"
+    assert changed["fee_amount"] == "$138.86"
 
 
 def test_saving_the_same_value_changes_no_fee(admin_client, applicant_client):
@@ -228,3 +228,25 @@ def test_a_settled_fee_is_not_worked_out_again(admin_client, applicant_client, s
     before = fee_lines(seen(admin_client, permit))
     assert fee_lines(edit(admin_client, permit, estimated_value="$3,000")) == before
     assert fee_lines(seen(admin_client, other)) == BILL
+
+
+@pytest.mark.parametrize(("value", "least", "rate", "cents"), [
+    ("$12,000", 100, 0.0005, 600),
+    ("$1,000", 100, 0.0005, 100),  # the type's amount is the least
+    ("$3,001", 100, 0.0005, 150),
+    ("$3,010", 100, 0.0005, 151),
+    ("$12,000", 100, 0, 100),
+    ("$12,000", 100, 0.001, 1200),
+])
+def test_the_surcharge_follows_the_value(admin_client, applicant_client, value, least, rate, cents):
+    ok(admin_client.put("/api/permits/reports/doli/config", json={"surcharge_rate": rate}))
+    permit = apply(applicant_client, choice(admin_client, state_surcharge_cents=least), estimated_value=value)
+    assert dict(fee_lines(permit))["State Building Permit Surcharge"] == cents
+
+
+def test_a_corrected_value_leaves_other_surcharges_alone(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    sql("INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, status) "
+        "VALUES (%s, 'fee', 'state_surcharge', 'Plumbing surcharge', 100, 'unpaid')", permit["id"])
+    changed = dict(fee_lines(edit(admin_client, permit, estimated_value="$3,000")))
+    assert (changed["Plumbing surcharge"], changed["State Building Permit Surcharge"]) == (100, 150)

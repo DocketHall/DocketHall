@@ -19,6 +19,7 @@
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
+import { openAtCertificate } from './issuanceIssues.js';
 import type { RevocationAction } from './RevocationDialog.jsx';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
 
@@ -67,10 +68,11 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
       // Without a pass or a reason given, only a manager can get it, by giving the reason.
       hidden: !inspectionsEnabled || !permit.certificate_of_occupancy || (!isManager && permit.certificate_of_occupancy === 'needs_reason'),
       onClick: async () => {
+        const open = isManager ? openAtCertificate(permit) : '';
         if (permit.certificate_of_occupancy === 'needs_reason') {
           const reason = await askConfirm({
             title: 'Issue the certificate anyway?',
-            message: 'Not every inspection on this permit has passed. The certificate will say so, and your name and reason are kept in the audit log.',
+            message: `Not every inspection on this permit has passed. The certificate will say so, and your name and reason are kept in the audit log.${open ? ` ${open}` : ''}`,
             promptLabel: 'Reason for issuing it',
             confirmLabel: 'Issue Certificate',
             danger: true,
@@ -88,6 +90,8 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
             showToast((err as Error).message, 'error');
             return;
           }
+        } else if (open && !(await confirmAction({ message: `Open the certificate? ${open}`, confirmLabel: 'Open Certificate' }))) {
+          return;
         }
         window.open(`/api/permits/${permit.id}/certificate-of-occupancy`, '_blank', 'noopener,noreferrer');
       },
@@ -110,7 +114,7 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
       hidden: !isManager || !onDeleted,
       onClick: async () => {
         if (!(await confirmAction({
-          message: `Delete permit ${permit.permit_number}? Its documents, fees and history are deleted permanently. To keep the record, set its status to Denied or Closed instead.`,
+          message: `Delete permit ${permit.permit_number}? Its documents, fees and history are deleted permanently. To keep the record, set its status to Withdrawn or Closed instead. A permit with money on record cannot be deleted.`,
           confirmLabel: 'Delete',
           danger: true,
         }))) return;

@@ -21,7 +21,7 @@ from fastapi import HTTPException
 from typing import Any
 
 from ...money import exact, parse_fee_cents, round_dollars
-from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES
+from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
 from ...rows import Conn
 
 def normalize_valuation_brackets(raw: Any) -> list[dict]:
@@ -47,6 +47,20 @@ def normalize_valuation_brackets(raw: Any) -> list[dict]:
         return [dict(b) for b in DEFAULT_VALUATION_BRACKETS]
     cleaned.sort(key=lambda b: (b["max_valuation"] is None, b["max_valuation"] or 0.0))
     return cleaned
+
+
+def check_bracket_order(limits: list[float | None]) -> None:
+    """Refuse brackets that do not go from the lowest maximum to the highest, with the open-ended one last."""
+    for number, (before, limit) in enumerate(zip(limits, limits[1:], strict=False), start=2):
+        if before is None or (limit is not None and limit <= before):
+            shown = "no maximum" if before is None else f"a maximum of ${before:,.0f}"
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Bracket {number} must have a higher Max Valuation than bracket {number - 1}, which has {shown}. "
+                    "List the brackets from the lowest to the highest, with the open-ended one last."
+                ),
+            )
 
 
 def compute_valuation_fee(val: float, brackets: list[dict]) -> float:
@@ -170,6 +184,12 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:
         "escrow_refunded_cents": escrow_ref,
         "escrow_held_cents": max(0, escrow_dep - escrow_ref),
     }
+
+
+def asked_for(summary: dict[str, int], status: str) -> dict[str, int]:
+    """The totals of a permit with this status. What a denied or revoked permit left unpaid is not collected, so not due."""
+    dropped = summary["balance_due_cents"] if status in UNCOLLECTED_PERMIT_STATUSES else 0
+    return {**summary, "balance_due_cents": summary["balance_due_cents"] - dropped, "not_collected_cents": dropped}
 
 
 def with_quoted_fee(entries: list[dict], fee_amount: str, payment_status: str) -> list[dict]:

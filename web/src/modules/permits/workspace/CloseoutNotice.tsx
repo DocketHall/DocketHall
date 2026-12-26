@@ -19,6 +19,7 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api, formatMoney } from '../../../core/api.js';
+import { openAtCertificate } from './issuanceIssues.js';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
 
 /** Shown once every inspection of an issued permit has passed. */
@@ -27,13 +28,15 @@ export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy
 }) {
   const escrowBalance = Number(permit.fee_summary?.escrow_held_cents || 0) / 100;
   if (!inspectionsEnabled) return null;
+  const open = openAtCertificate(permit);
   return (
     <div
       className="notice success between"
     >
       <div>
-        <strong>All Inspections Passed — Ready for Closeout:</strong>{' '}
+        <strong>{open ? 'All Inspections Passed:' : 'All Inspections Passed — Ready for Closeout:'}</strong>{' '}
         Download the {permit.certificate_name || 'Certificate of Occupancy'} PDF or close this permit.
+        {open && <strong> {open}</strong>}
         {escrowBalance > 0 && (
           <span> (Note: {formatMoney(escrowBalance)} remaining in escrow.)</span>
         )}

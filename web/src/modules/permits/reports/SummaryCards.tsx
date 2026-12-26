@@ -48,6 +48,7 @@ export default function SummaryCards({ data, onNavigate }: { data: ReportSummary
             {fmtMoney(rv.balance_due_cents)}
           </div>
           <div className="muted figure-detail">Escrow Held: {fmtMoney(rv.escrow_held_cents)}</div>
+          {(rv.not_collected_cents || 0) > 0 && <div className="muted figure-detail">Not Collected: {fmtMoney(rv.not_collected_cents)}</div>}
         </div>
       </div>
 

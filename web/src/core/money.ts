@@ -60,6 +60,12 @@ export function isOneAmount(text: string | null | undefined) {
   return ONE_AMOUNT.test(String(text || '').trim());
 }
 
+/** An amount somebody typed, such as "12000", as "$12,000.00". Other text, such as "$50 per hour", stays as written. */
+export function moneyText(text: string | null | undefined) {
+  const clean = String(text || '').trim();
+  return clean && isOneAmount(clean) ? formatMoney(clean.replace(/[$,\s]/g, '')) : clean;
+}
+
 export const ONE_AMOUNT_MESSAGE = 'Enter one amount, such as $1,500, or leave it empty';
 
 /** "$1,234.50" from a dollar amount. */

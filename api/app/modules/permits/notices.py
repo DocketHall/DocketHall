@@ -17,6 +17,7 @@
 import logging
 from fastapi import Request
 
+from ...money import money_text
 from ... import tenancy
 from ...payment_links import build_external_payment_url
 from ...auth.roles import effective_permissions, has_permission
@@ -175,7 +176,7 @@ def _payment_amount_text(permit: dict) -> str:
     summary = permit.get("fee_summary") or {}
     if summary.get("payments_cents") or summary.get("waivers_cents"):
         return f"${int(summary.get('balance_due_cents') or 0) / 100:,.2f}"
-    return (permit.get("fee_amount") or "").strip()
+    return money_text(permit.get("fee_amount"))
 
 
 def _payment_instruction_lines(pay_ctx: dict) -> list[str]:
@@ -202,7 +203,7 @@ def received_text(permit: dict, pay_ctx: dict) -> str:
     """What follows "we received your application": its fee and how to pay it, what is still needed and what to do next."""
     text = ""
     if pay_ctx["payable"]:
-        text += f"\n\nFee Amount: {permit['fee_amount']}\n"
+        text += f"\n\nFee Amount: {money_text(permit['fee_amount'])}\n"
         if pay_ctx["stripe_enabled"]:
             text += "Pay by card on the permit's page."
         elif pay_ctx["pay_url"]:

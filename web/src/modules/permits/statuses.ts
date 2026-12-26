@@ -25,5 +25,5 @@ export const FINISHED_STATUSES: string[] = ['denied', 'closed', 'revoked', 'with
 /** Nor does one with these wait for a decision. */
 export const DECIDED_STATUSES: string[] = ['approved', 'issued', ...FINISHED_STATUSES];
 
-/** Checkout refuses these. Another finished permit can still pay what it owes. */
-export const UNPAYABLE_STATUSES: string[] = ['draft', 'revoked', 'cancelled'] satisfies PermitStatus[];
+/** Checkout refuses these. A closed or expired permit can still pay what it owes. */
+export const UNPAYABLE_STATUSES: string[] = ['draft', 'denied', 'revoked', 'withdrawn', 'cancelled'] satisfies PermitStatus[];

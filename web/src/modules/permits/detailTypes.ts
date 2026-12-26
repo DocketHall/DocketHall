@@ -256,6 +256,8 @@ export interface FeeSummary {
   waivers_cents: number;
   refunds_cents: number;
   balance_due_cents: number;
+  /** What a denied, withdrawn, revoked or cancelled permit left unpaid. The city does not ask for it. */
+  not_collected_cents?: number;
   escrow_deposited_cents: number;
   escrow_refunded_cents: number;
   escrow_held_cents: number;
@@ -323,6 +325,8 @@ export interface PermitDetail {
   permit_number: string;
   applicant_user_id: number | null;
   applicant_username: string;
+  /** The member of staff who entered it for somebody else. Only staff are told. */
+  entered_by?: string;
   permit_type_id: number | null;
   permit_use_id: number | null;
   permit_type_name: string;

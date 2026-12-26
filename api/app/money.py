@@ -95,6 +95,14 @@ def format_cents(cents: int | None) -> str:
     return "" if cents is None else format_dollars(Decimal(cents) / 100)
 
 
+def money_text(text: str | None) -> str:
+    """An amount somebody typed, such as "12000", as "$12,000.00". Other text, such as "$50 per hour", stays as written."""
+    try:
+        return format_cents(read_cents(text))
+    except ValueError:
+        return str(text).strip()
+
+
 def parse_estimate_dollars(text: str | None) -> float:
     """The first number in a valuation or estimate typed as free text; 0 when it has none.
 

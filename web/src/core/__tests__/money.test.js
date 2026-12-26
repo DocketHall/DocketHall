@@ -17,7 +17,7 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../../tests/fixtures/fee_texts.json';
 import amounts from '../../../../tests/fixtures/amount_texts.json';
-import { dayPrice, feeCents, feeWithTotal, isOneAmount } from '../money.js';
+import { dayPrice, feeCents, feeWithTotal, isOneAmount, moneyText } from '../money.js';
 
 describe('feeCents', () => {
   it.each(cases)('reads "$text" as the server does', ({ text, cents }) => {
@@ -29,6 +29,12 @@ describe('isOneAmount', () => {
   it.each(amounts)('reads "$text" as the server does', ({ text, one }) => {
     expect(isOneAmount(text)).toBe(one);
   });
+});
+
+describe('moneyText', () => {
+  it.each([['12000', '$12,000.00'], [' $1,234.5 ', '$1,234.50'], ['0', '$0.00'], ['', ''], [undefined, ''], ['$50 per hour', '$50 per hour']])(
+    'shows %j as %j', (typed, shown) => { expect(moneyText(typed)).toBe(shown); },
+  );
 });
 
 describe('what a resident is told a rental costs', () => {

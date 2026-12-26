@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
@@ -63,11 +63,19 @@ describe('the fee ledger', () => {
     const [, first, second] = screen.getAllByRole('row');
     expect(within(first).getAllByRole('cell').map((c) => c.textContent).slice(1, 6)).toEqual(['FeeEngineer', 'Plan review', 'unpaid', '—', '$125.50']);
     expect(within(second).getAllByRole('cell').map((c) => c.textContent).slice(1, 6)).toEqual(['Payment', 'Counter payment', '—', 'Check · 1042', '$50.00']);
-    for (const [label, amount] of [['Fees Assessed', '$251.00'], ['Payments & Waivers', '$51.00'], ['Balance Due', '$200.00']]) {
+    for (const [label, amount] of [['Fees Assessed', '$251.00'], ['Paid', '$50.00'], ['Waived', '$1.00'], ['Balance Due', '$200.00']]) {
       expect(screen.getByText(label, { selector: 'div' }).parentElement).toHaveTextContent(`${label}${amount}`);
     }
     expect(screen.getByText('$300.00')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Download Receipt or Fee Statement PDF/ })).toHaveAttribute('href', '/api/permits/42/receipt');
+  });
+
+  it('says what a denied permit left unpaid', async () => {
+    await show();
+    expect(screen.queryByText(/not collected/)).toBeNull();
+    cleanup();
+    await show({}, { ...permit, fee_summary: { ...permit.fee_summary, balance_due_cents: 0, not_collected_cents: 20000 } });
+    expect(screen.getByText('$200.00 was unpaid and is not collected')).toBeInTheDocument();
   });
 
   it('can only be read by applicants', async () => {

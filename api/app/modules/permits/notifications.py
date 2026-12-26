@@ -16,6 +16,7 @@
 """Action items about permits for the notification bell."""
 from __future__ import annotations
 
+from ...money import money_text
 from ...dates import in_words
 from ...notification_items import permit_label, snippet
 from ...rows import Cursor
@@ -52,12 +53,12 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
         ptype = row["permit_type_name"]
         status = row["status"]
         pay_status = row["payment_status"]
-        fee = row["fee_amount"]
+        fee = money_text(row["fee_amount"])
         updated_at = row["updated_at"]
         label = permit_label(pnum, addr, ptype)
         ts = updated_at.isoformat() if updated_at else ""
         if status == "approved" and pay_status == "unpaid":
-            fee_txt = f" ({fee})" if (fee or "").strip() else ""
+            fee_txt = f" ({fee})" if fee else ""
             items.append({
                 "key": f"permit-pay-{pid}",
                 "category": "permits",

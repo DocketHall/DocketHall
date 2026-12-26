@@ -24,8 +24,8 @@ import ApplicantStatus from '../workspace/ApplicantStatus.jsx';
 import FeeStrip from '../workspace/FeeStrip.jsx';
 
 const FINISHED = ['denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled'];
-const PAYABLE = ['denied', 'closed', 'withdrawn', 'expired'];
-const UNPAYABLE = ['revoked', 'cancelled'];
+const PAYABLE = ['closed', 'expired'];
+const UNPAYABLE = ['denied', 'withdrawn', 'revoked', 'cancelled'];
 
 const permit = (status, id = 1) => ({
   id,

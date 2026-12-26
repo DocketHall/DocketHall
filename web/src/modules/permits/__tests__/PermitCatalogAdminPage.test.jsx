@@ -364,7 +364,7 @@ describe('permit items', () => {
     serveCatalog();
     await open();
     expect(rows().map((r) => cells(r).slice(0, 4))).toEqual([
-      ['Deck', '$75Charged on submission: $150.00', '100-32100', 'COI, Plans'],
+      ['Deck', '$75.00Charged on submission: $150.00', '100-32100', 'COI, Plans'],
       ['Garage', '—Charged on submission: $150.00', '—', 'None'],
     ]);
   });
@@ -432,7 +432,7 @@ describe('permit items', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Permit use not found'));
     expect(within(rows()[0]).getByLabelText('Fee')).toHaveValue('$80');
     click('Cancel editing Deck');
-    expect(cells(rows()[0])[1]).toBe('$75Charged on submission: $150.00');
+    expect(cells(rows()[0])[1]).toBe('$75.00Charged on submission: $150.00');
   });
 
   it('deletes an item only after confirmation', async () => {
@@ -474,6 +474,13 @@ describe('valuation fee brackets', () => {
         { max_valuation: null, base_fee: 0, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: true },
       ],
     }]);
+  });
+
+  it('puts a new bracket above the open-ended one', async () => {
+    serveCatalog({ settings: { ...portal, valuation_brackets: [tier, { ...tier, max_valuation: null, base_fee: 77 }] } });
+    await show();
+    click('+ Add Bracket');
+    expect([1, 2, 3].map((n) => screen.getByLabelText(`Bracket ${n} base fee`).value)).toEqual([String(tier.base_fee), '0', '77']);
   });
 
   it('asks before the standard preset replaces them, and does not save by itself', async () => {

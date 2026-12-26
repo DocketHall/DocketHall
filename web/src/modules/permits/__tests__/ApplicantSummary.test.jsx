@@ -24,6 +24,27 @@ describe('a contractor’s certificate of insurance on a permit', () => {
   });
 });
 
+describe('who applied and what the work is worth', () => {
+  const show = (over) => render(<ApplicantSummary permit={{ ...permit, applicant_name: 'Jane Resident', ...over }} contractorCheck={contractorCheck} confirmParcel={() => {}} />);
+
+  it('names the staff member who entered it as that, not as the applicant', () => {
+    show({ applicant_username: 'front_desk', entered_by: 'front_desk' });
+    expect(screen.getByText('Entered by:').parentElement).toHaveTextContent('Entered by: front_desk');
+    expect(screen.queryByText(/\(front_desk\)/)).toBeNull();
+  });
+
+  it('shows the account of an applicant who applied', () => {
+    show({ applicant_username: 'jane', entered_by: '' });
+    expect(screen.getByText(/Jane Resident \(jane\)/)).toBeInTheDocument();
+    expect(screen.queryByText('Entered by:')).toBeNull();
+  });
+
+  it('writes a typed value as money', () => {
+    show({ estimated_value: '12000' });
+    expect(screen.getByText('Est. Value:').parentElement).toHaveTextContent('Est. Value: $12,000.00');
+  });
+});
+
 describe('a compliant contractor’s standing on a permit', () => {
   const standing = (insured) => render(
     <ApplicantSummary permit={permit} contractorCheck={{ ...contractorCheck, contractor: { id: 7, insured } }} confirmParcel={() => {}} />,

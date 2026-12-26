@@ -38,6 +38,18 @@ def test_the_audit_log_names_who_issued_past_a_prerequisite_and_unpaid_escrow(ad
     ]
 
 
+def test_the_audit_log_says_what_was_unpaid_when_a_permit_was_issued_past_a_check(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client, fee="$1,250.00")
+    sql("UPDATE permits SET escrow_required_cents = 50000 WHERE id = %s", permit["id"])
+    patch(admin_client, permit, "issued", override_gates=True, override_reason="Council said so")
+    assert overrides_noted(permit) == [
+        "Council said so (Overrode: escrow deposit of $500.00 not received; a balance of $1,250.00 was unpaid)"]
+    assert "a balance of $1,250.00 was unpaid" in " ".join(summaries("permits.gates_override"))
+    approved = make_permit(admin_client, applicant_client)
+    patch(admin_client, approved, "issued")  # an unpaid fee alone holds nothing
+    assert overrides_noted(approved) is None
+
+
 def test_a_gate_override_that_overrode_nothing_is_not_recorded(admin_client, applicant_client):
     clear, _ = held_permit(admin_client, applicant_client)
     patch(admin_client, clear, "issued", override_gates=True)

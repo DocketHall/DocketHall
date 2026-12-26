@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Fees of permit types priced by project value, worked out as the staff calculator does."""
-from ...money import read_cents
+from ...money import exact, read_cents, round_dollars
 from ...rows import Conn
 from .fees import (
     PLAN_REVIEW_PCT,
@@ -24,9 +24,11 @@ from .fees import (
     remove_superseded_fees,
     sync_permit_fee_totals,
 )
+from .doli_ledger import load_ledger_config
 from .loading import load_settings
 
 VALUATION_MODE = "valuation"
+SURCHARGE_DESCRIPTION = "State Building Permit Surcharge"
 _UNDECIDED = ("submitted", "under_review", "needs_info")
 
 
@@ -58,6 +60,24 @@ def charge_by_value(conn: Conn, permit_id: int, username: str) -> bool:
     return True
 
 
+def surcharge_by_value(conn: Conn, permit_id: int) -> int:
+    """The state surcharge in cents for the permit's value, at the rate the fee report uses. 0 for a type without one.
+
+    The amount set on the type is the least that is charged.
+    """
+    row = conn.execute(
+        "SELECT p.estimated_value, t.state_surcharge_cents FROM permits p "
+        "JOIN permit_types t ON t.id = p.permit_type_id WHERE p.id = %s",
+        (permit_id,),
+    ).fetchone()
+    least = int(row["state_surcharge_cents"] or 0) if row else 0
+    if not row or least <= 0:
+        return 0
+    rate = load_ledger_config(conn)["surcharge_rate"]
+    dollars = round_dollars(exact(_value_cents(row["estimated_value"])) / 100 * exact(rate))
+    return max(least, int(round(dollars * 100)))
+
+
 def recharge_after_value_change(conn: Conn, permit_id: int, username: str) -> None:
     """Work the fee out again when the value of an undecided application is corrected.
 
@@ -73,4 +93,9 @@ def recharge_after_value_change(conn: Conn, permit_id: int, username: str) -> No
         (permit_id, VALUATION_MODE, list(_UNDECIDED)),
     ).fetchone()
     if applies and charge_by_value(conn, permit_id, username):
+        conn.execute(
+            "UPDATE permit_fee_entries SET amount_cents = %s, status = 'unpaid', paid_at = NULL "
+            "WHERE permit_id = %s AND entry_type = 'fee' AND category = 'state_surcharge' AND description = %s",
+            (surcharge_by_value(conn, permit_id), permit_id, SURCHARGE_DESCRIPTION),
+        )
         sync_permit_fee_totals(conn, permit_id)

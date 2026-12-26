@@ -65,6 +65,8 @@ def payment_text(permit: dict) -> str:
     received = summary["payments_cents"] + summary["escrow_deposited_cents"] > 0
     if summary["balance_due_cents"] + summary["escrow_due_cents"] > 0:
         return "Partly paid" if received else "Unpaid"
+    if summary["not_collected_cents"]:
+        return "Partly paid, the rest is not collected" if received else "Not collected"
     if received or permit["payment_status"] == "paid":
         return "Paid"
     if summary["waivers_cents"] or permit["payment_status"] == "waived":
