@@ -836,7 +836,7 @@ def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client
 
     draft = admin_client.post(f"/api/agendas/{aid}/generate-minutes-draft")
     assert draft.status_code == 200
-    assert draft.json()["minutes_attendance"] == "Present: Member A, Member B, Member C"
+    assert draft.json()["minutes_attendance"] == "Present: Mayor, Councilmembers A, B, C"  # as typed, not the roll call
     assert draft.json()["minutes_status"] == "draft"
 
     # Approve minutes
