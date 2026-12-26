@@ -65,6 +65,7 @@ def apply_fees(admin):
 
 def test_late_fees_staff_apply(admin_client, mail):
     make_bill(admin_client, payer_email="pat@example.com", due_date="2020-01-01")
+    sql("DELETE FROM core_outbox")  # entering the bill emailed it
     ok(apply_fees(admin_client))
     assert waiting() == 1 and mail == []
 
@@ -81,6 +82,7 @@ def test_the_daily_late_fees_and_reminders(admin_client, mail):
     from app.payments.late_fees import run_daily_late_fees_and_delinquency
 
     make_bill(admin_client, payer_email="pat@example.com", due_date="2020-01-01")
+    sql("DELETE FROM core_outbox")  # entering the bill emailed it
     sql("INSERT INTO billing_automation_settings (id, auto_late_fees_enabled, send_emails) VALUES (1, TRUE, TRUE) "
         "ON CONFLICT (id) DO UPDATE SET auto_late_fees_enabled = TRUE, send_emails = TRUE")
     done = run_daily_late_fees_and_delinquency()

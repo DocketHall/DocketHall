@@ -40,7 +40,7 @@ def work_order(anon, admin):
 def contest(anon, admin):
     ref = make_bill(admin, service_address="9 Pine St", reference_number=f"CIT-{uid()}")["reference_number"]
     ok(anon.post("/api/payments/public/bills/contest", json={
-        "reference_number": ref, "reason": "Not my car", "contact_email": "pat@example.com", "verify": "9 Pine St"}))
+        "reference_number": ref, "reason": "Not my car", "contact_email": "pat@example.com", "verify": "Payer"}))
 
 
 INCOMING = [("complaints", "complaints.manage", "complaints_submitted", complaint),

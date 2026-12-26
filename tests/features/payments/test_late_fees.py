@@ -135,6 +135,7 @@ def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, mon
     contested = _create_bill(admin_client, due_date=due, payer_email="a@example.com")
     plain = _create_bill(admin_client, due_date=due, payer_email="b@example.com")
     admin_client.patch(f"/api/payments/bills/{contested['id']}", json={"dispute_status": "contested"})
+    sent.clear()  # entering the bills emailed them
     cfg = {"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00", "delinquency_notice_days": 7, "send_emails": True}
     assert admin_client.put("/api/payments/automation-settings", json=cfg).status_code == 200
     try:

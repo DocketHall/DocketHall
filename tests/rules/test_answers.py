@@ -21,6 +21,8 @@ GET /api/agendas/public/{agenda_id}/captions.vtt
 GET /api/agendas/public/{agenda_id}/documents/{doc_id}/file
 GET /api/agendas/public/{agenda_id}/minutes.pdf
 GET /api/agendas/public/{agenda_id}/packet.pdf
+GET /api/agendas/public/speaker-signups/cancel
+POST /api/agendas/public/speaker-signups/cancel
 POST /api/ai/public/command/stream
 GET /api/auth/o365/callback
 GET /api/auth/o365/login
