@@ -22,9 +22,11 @@ from datetime import date
 from ... import audit
 from ...auth import config as auth_config
 from ...auth.roles import has_permission
+from ...civic_time import city_today
 from ...tool_call import ToolCall, ToolResult
+from .coming_up import meetings_and_events, next_meeting
 from .editing import rental_warning
-from .queries import delete_event, insert_event, search_events, update_event
+from .queries import delete_event, insert_event, update_event
 
 
 def create_calendar_event_tool(call: ToolCall) -> ToolResult:
@@ -49,19 +51,26 @@ def create_calendar_event_tool(call: ToolCall) -> ToolResult:
     )
 
 
+def _told(r: dict) -> dict:
+    return {
+        "id": r["id"], "agenda_id": r["agenda_id"], "title": r["title"], "event_date": r["event_date"].isoformat(),
+        "start_time": r["start_time"], "location": r["location"], "category": r["category"], "description": r["description"][:200],
+    }
+
+
 def list_calendar_events_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     from_raw = str(args.get("from_date") or "").strip()
-    from_d = date.fromisoformat(from_raw) if from_raw else None
-    rows = search_events(conn, q, from_d, public_only=not has_permission(user, "calendar.manage"), limit=20)
+    # Without words or a day, what is still to come: the list is cut at 20, and past events would fill it.
+    from_d = date.fromisoformat(from_raw) if from_raw else None if q else city_today(conn)
+    rows = meetings_and_events(conn, q, from_d, public_only=not has_permission(user, "calendar.manage"))
+    upcoming = next_meeting(conn)
     return (
         {
             "ok": True,
-            "events": [
-                {"id": r["id"], "title": r["title"], "event_date": r["event_date"].isoformat() if r["event_date"] else None, "start_time": r["start_time"], "location": r["location"], "category": r["category"], "description": (r["description"] or "")[:200]}
-                for r in rows
-            ],
+            "next_meeting": _told(upcoming) if upcoming else None,
+            "events": [_told(r) for r in rows],
         },
         None,
     )

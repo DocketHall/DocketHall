@@ -35,7 +35,7 @@ WRITTEN_BY_STAFF = {
     "agendas.search_agendas_tool": "body id meeting_date status title",
     "ai_assistant._list_audit_log": "action actor_username created_at id target_type",
     "ai_assistant._list_users": "email id is_active role username",
-    "calendar.list_calendar_events_tool": "category description event_date id location start_time title",
+    "calendar._told": "agenda_id category description event_date id location start_time title",
     "citations.list_citations_tool": "amount_due_cents due_date payment_status reference_number",
     "codification.get_city_code_section_tool": "chapter section_number title",
     "codification.search_city_code_tool": "chapter section_number title",
