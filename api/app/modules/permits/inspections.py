@@ -228,7 +228,7 @@ def edit_inspection(
     with pool.connection() as conn, conn.transaction():
         permit = get_permit_or_404(conn, permit_id)
         before = conn.execute(
-            "SELECT result, scheduled_date, requested_window, inspector FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
+            "SELECT result, scheduled_date, requested_window, inspector FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",  # harmless: the update below refuses another permit's inspection, so nothing read here is used
             (insp_id, permit_id),
         ).fetchone()
         applicant_email = resolve_applicant_email(conn, permit)

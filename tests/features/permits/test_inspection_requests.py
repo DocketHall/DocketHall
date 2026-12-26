@@ -114,3 +114,16 @@ def test_naming_an_inspector_with_a_result_sends_one_email(admin_client, applica
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{number}", json={"inspector": "Lee", "result": "passed"}))
     [body] = sent
     assert "passed" in body
+
+
+def test_a_change_touches_only_the_inspection_it_names_on_its_own_permit(admin_client, applicant_client, permit):
+    first = ok(ask(admin_client, permit), 201)["inspections"][-1]["id"]
+    second = ok(ask(admin_client, permit), 201)["inspections"][-1]["id"]
+    other = permit_with_status(admin_client, applicant_client, "issued")
+
+    wrong = admin_client.patch(f"/api/permits/{other['id']}/inspections/{first}", json={"inspector": "Lee"})
+    assert wrong.status_code == 404, wrong.text
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{second}", json={"inspector": "Sam"}))
+
+    assert sql("SELECT inspector FROM permit_inspections WHERE id = %s", first)[0] == ""
+    assert sql("SELECT inspector FROM permit_inspections WHERE id = %s", second)[0] == "Sam"
