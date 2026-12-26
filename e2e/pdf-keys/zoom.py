@@ -19,7 +19,8 @@ import viewers
 
 LIKE = 0.75  # how much a word on the screen must look like the word on the page: 1 is the same
 SHARP = 0.5  # of the sharpness of the page drawn at that size. A page drawn for 100% has under 0.15 at 200%
-SHRINK = 4
+SURE = 0.2  # how much a whole view must look like its place on the page: an empty view gets 0.1, a blurred one 0.3, a good one 0.6
+SHRINK = 2
 
 
 def edges(picture: np.ndarray) -> np.ndarray:
@@ -43,8 +44,10 @@ class Page:
         self.sharp = [0.0] * len(self.words)
         self.edges = small(edges(self.image))
 
-    def place(self, shot: np.ndarray, near: tuple[int, int, int, int]) -> tuple[int, int]:
+    def place(self, shot: np.ndarray, near: tuple[int, int, int, int]) -> tuple[int, int] | None:
         """Where on the page the top left corner of the screenshot is, as (x, y). It may be above or left of the page.
+
+        Nothing if no place looks like it, as when the view is empty.
 
         ``near`` is the least and most x, and the least and most y, that the last scroll can have led to.
         """
@@ -54,19 +57,26 @@ class Page:
         xs = np.arange(near[0] // SHRINK, near[1] // SHRINK + 1)
         ys = np.arange(near[2] // SHRINK, near[3] // SHRINK + 1)
         part = match[np.ix_(ys % size[0], xs % size[1])]
-        row, column = np.unravel_index(int(part.argmax()), part.shape)
-        x, y = int(xs[column]) * SHRINK, int(ys[row]) * SHRINK
-        best = (-1.0, x, y)
+        best = (-1.0, 0, 0)
         fine_page, fine_shot = edges(self.image), edges(shot)
-        for down in range(y - 5, y + 6):
-            for right in range(x - 5, x + 6):
-                one, other = overlap(fine_page, fine_shot, right, down)
-                if one.size:
-                    best = max(best, (float((one * other).sum()), right, down))
-        return best[1], best[2]
+        # The rows of a table look much alike from afar, so look closely at the best few places
+        for _ in range(6):
+            row, column = np.unravel_index(int(part.argmax()), part.shape)
+            x, y = int(xs[column]) * SHRINK, int(ys[row]) * SHRINK
+            for down in range(y - 2, y + 3):
+                for right in range(x - 2, x + 3):
+                    one, other = overlap(fine_page, fine_shot, right, down)
+                    if one.size:
+                        best = max(best, (float((one * other).sum()), right, down))
+            part[max(0, row - 4):row + 5, max(0, column - 4):column + 5] = -np.inf
+        one, other = overlap(fine_page, fine_shot, best[1], best[2])
+        return (best[1], best[2]) if one.size and likeness(one, other) >= SURE else None
 
-    def look(self, shot: np.ndarray, near: tuple[int, int, int, int]) -> tuple[int, int]:
-        left, top = self.place(shot, near)
+    def look(self, shot: np.ndarray, near: tuple[int, int, int, int]) -> tuple[int, int] | None:
+        at = self.place(shot, near)
+        if at is None:
+            return None
+        left, top = at
         rows, columns = shot.shape
         for number, ((x0, y0, x1, y1), _) in enumerate(self.words):
             if x0 - left < 0 or y0 - top < 0 or x1 - left > columns or y1 - top > rows:
@@ -78,7 +88,7 @@ class Page:
             if like > self.seen[number]:
                 self.seen[number] = like
                 self.sharp[number] = float(edges(edges(screen)).std() / max(1e-6, edges(edges(page)).std()))
-        return left, top
+        return at
 
 
 def overlap(page: np.ndarray, shot: np.ndarray, left: int, top: int) -> tuple[np.ndarray, np.ndarray]:
@@ -109,16 +119,17 @@ class Window:
         self.width, self.height = area[2] - area[0], area[3] - area[1]
         self.views = 0
         self.clicks = {"right": 4, "down": 4}
-        self.learned: set[str] = set()
+        self.step: dict[str, float] = {}  # how far one click goes, in pixels. Viewers differ
         self.screen = self.shot()
         save.mkdir(parents=True, exist_ok=True)
         subprocess.run(["xdotool", "mousemove", str((area[0] + area[2]) // 2), str((area[1] + area[3]) // 2)], check=True)
         self.far_left()
-        self.left, self.top = self.look((-self.width // 2, self.width // 2, -self.height // 2, self.height // 2))
+        self.left, self.top = self.look((-self.width // 2, self.width // 2, -self.height // 2, self.height // 2)) or (0, 0)
         self.start = self.left
 
     def shot(self) -> Image.Image:
-        return viewers.settled(limit=5, pause=0.3).crop(self.area)
+        """The whole screen: two empty parts of a page differ only in the viewer's scrollbars."""
+        return viewers.settled(limit=5, pause=0.3).convert("RGB")
 
     def far_left(self) -> None:
         before = None
@@ -127,10 +138,11 @@ class Window:
             wheel("left", 80)
             self.screen = self.shot()
 
-    def look(self, near: tuple[int, int, int, int]) -> tuple[int, int]:
+    def look(self, near: tuple[int, int, int, int]) -> tuple[int, int] | None:
         self.views += 1
-        self.screen.save(self.save / f"view-{self.views:03d}.png")
-        return self.page.look(np.asarray(self.screen.convert("L"), dtype=np.float32), near)
+        view = self.screen.crop(self.area)
+        view.save(self.save / f"view-{self.views:03d}.png")
+        return self.page.look(np.asarray(view.convert("L"), dtype=np.float32), near)
 
     def move(self, way: str) -> bool:
         """One step right or down. False if nothing moved, so this is the end."""
@@ -138,18 +150,20 @@ class Window:
         before, self.screen = self.screen, self.shot()
         if self.screen.tobytes() == before.tobytes():
             return False
+        old, side = (self.left, self.width) if way == "right" else (self.top, self.height)
         if way == "right":
-            old, side = self.left, self.width
-            self.left, self.top = self.look((old, old + side, self.top - 8, self.top + 8))
-            moved = self.left - old
+            at = self.look((old - side // 2, old + side, self.top - 8, self.top + 8))
         else:
-            old, side = self.top, self.height
-            self.left, self.top = self.look((self.start - 8, self.start + 8, old, old + side))
-            moved = self.top - old
-        # Viewers differ in how far a click goes. Learn it from the first move: a later one may stop at the page's edge
-        if moved > 0 and way not in self.learned:
-            self.learned.add(way)
-            self.clicks[way] = max(1, min(30, int(self.clicks[way] * 0.45 * side / moved)))
+            self.left = self.start
+            at = self.look((self.start - 8, self.start + 8, old - side // 2, old + side))
+        if at is None:  # an empty part of the page: go by the wheel
+            moved = round(self.clicks[way] * self.step.get(way, 0))
+            at = (old + moved, self.top) if way == "right" else (self.left, old + moved)
+        elif way not in self.step and (moved := (at[0] if way == "right" else at[1]) - old) > 0:
+            # Learn this from the first move: a later one may stop at the page's edge
+            self.step[way] = moved / self.clicks[way]
+            self.clicks[way] = max(1, min(30, int(0.45 * side / self.step[way])))
+        self.left, self.top = at
         return True
 
 
