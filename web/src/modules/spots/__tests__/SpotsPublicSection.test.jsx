@@ -54,7 +54,7 @@ describe('SpotsPublicSection', () => {
     expect(screen.getByRole('button', { name: 'Spot 2 taken, North' })).toBeDisabled();
     fireEvent.click(open);
     expect(screen.getByRole('button', { name: 'Spot 1 selected, North' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Hold for 10 minutes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue and hold for 10 minutes' })).toBeInTheDocument();
   });
 
   it('offers the open spots as a list', async () => {
@@ -272,7 +272,7 @@ describe('reserving spots, step by step', () => {
     press('Spot 3 open, North');
     fireEvent.change(screen.getByLabelText(/^Your name/), { target: { value: 'Pat' } });
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '651-555-0100' } });
-    press('Hold for 10 minutes');
+    press('Continue and hold for 10 minutes');
     await focused('Your details');
 
     const second = within(screen.getByRole('group', { name: /spot 3/ }));
@@ -299,12 +299,12 @@ describe('reserving spots, step by step', () => {
     });
     render(<SpotsPublicSection stripeEnabled />);
     fireEvent.click(await screen.findByRole('button', { name: 'Spot 1 open, North' }));
-    press('Hold for 10 minutes');
+    press('Continue and hold for 10 minutes');
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
     await waitFor(() => expect(screen.getByLabelText('Email')).toHaveFocus());
     expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
     table['POST /orders'] = heldOrder();
-    press('Hold for 10 minutes');
+    press('Continue and hold for 10 minutes');
     await heading('Your details');
     table['POST /details'] = { status: 400, detail: [{ loc: ['body', 'answers', 'answers.2.boat'], msg: 'Boat name is required for spot 3' }] };
     // Past the browser's own check, which the blank field would not pass.
@@ -320,7 +320,7 @@ describe('reserving spots, step by step', () => {
     const taken = openMap();
     taken.groups[0].spots[0] = { ...taken.groups[0].spots[0], state: 'taken' };
     table['GET /maps/3'] = taken;
-    press('Hold for 10 minutes');
+    press('Continue and hold for 10 minutes');
     expect(await screen.findByRole('button', { name: 'Spot 1 taken, North' })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('Spot 1 was just taken');
     expect(screen.getByText('No spots selected yet.')).toBeInTheDocument();
@@ -358,7 +358,7 @@ describe('reserving spots, step by step', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('What you typed is kept');
     expect(await screen.findByRole('button', { name: 'Spot 1 selected, North' })).toBeInTheDocument();
     table['POST /orders'] = heldOrder({ order_number: 'SPT-10', bookings: [booking(21, 11, '1'), booking(22, 13, '3')] });
-    press('Hold for 10 minutes');
+    press('Continue and hold for 10 minutes');
     await heading('Your details');
     expect(within(screen.getByRole('group', { name: /spot 1/ })).getByLabelText(/^Boat name/)).toHaveValue('Heron');
   });

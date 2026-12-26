@@ -52,7 +52,7 @@ function HoldForm({ period, buyer, setBuyer, error, busy, onSubmit }: {
       </div>
       <FormError error={error} />
       <div className="form-actions">
-        <BusyButton type="submit" className="btn primary" busy={busy}>Hold for {period.hold_minutes} minutes</BusyButton>
+        <BusyButton type="submit" className="btn primary" busy={busy}>Continue and hold for {period.hold_minutes} minutes</BusyButton>
       </div>
     </form>
   );
