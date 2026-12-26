@@ -57,6 +57,8 @@ _MAX_PRINT_MAIL_ERR_BYTES = 65536
 
 
 _CSZ_RE = re.compile(r"^(.+?),\s*([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$")
+# A line that ends in a state and ZIP is the city line, with or without its comma.
+_CITY_LINE_RE = re.compile(r"\b[A-Za-z]{2}\s+\d{5}(?:-\d{4})?$")
 
 
 def _parse_city_state_zip(line2: str) -> tuple[str, str, str]:
@@ -102,9 +104,11 @@ def _resolve_bill_mailing_address(conn: Conn, bill: dict) -> tuple[dict | None, 
         zip_code = zip_code or pz
     if not (line1 and city and state and zip_code):
         return None, "missing_address"
+    unit = "" if _CITY_LINE_RE.search(line2) else line2
     return {
         "name": (bill.get("payer_name") or meta.get("customer_name") or "Utility Customer").strip()[:40],
         "address_line1": line1,
+        **({"address_line2": unit} if unit else {}),
         "address_city": city,
         "address_state": state,
         "address_zip": zip_code,
