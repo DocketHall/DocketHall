@@ -37,6 +37,7 @@ An agenda item can also be saved here: on the agenda, open **Archive to Public R
 - People subscribed to records alerts are emailed when a record is first made public.
 - Records near or past their expiry date are flagged. Select **Filter Expiring / Expired** to see them.
 - If you leave the document number empty, one is assigned.
+- A public record that has expired and is set to auto-unpublish is marked **Hidden: expired** in the list.
 
 ## How to undo it
 
@@ -46,6 +47,8 @@ Open the record, uncheck **Publicly visible** and select **Save Changes**. This 
 
 - A file is refused: check its type and size.
 - "Title is required": fill in the title.
+- "Another record already has the number": each record needs its own document number.
+- "The expiration date cannot be before the effective date": correct one of the two.
 - An expired record is still public: turn on auto-unpublish, or uncheck **Publicly visible**.
 
 ## Related

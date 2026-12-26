@@ -23,6 +23,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
+from ...field_errors import field_error
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row
 from ...storage import remove_storage_objects
@@ -39,6 +40,7 @@ from .queries import (
     insert_record,
     lock_record,
     newest_records_with,
+    number_in_use,
     number_record,
     public_record_facets,
     public_records,
@@ -98,6 +100,10 @@ def record_answers(conn: Conn, rows: list[Row], *, include_internal: bool = True
             "tags": r["tags"],
             "notes": r["notes"] if include_internal else "",
             "is_public": bool(r["is_public"]),
+            # Marked public, but taken off the public list because it has expired.
+            "hidden_as_expired": bool(r["is_public"]) and not is_publicly_visible(
+                {name: r[name] for name in _DECIDES_VISIBILITY}, today
+            ),
             "auto_unpublish_on_expire": bool(r["auto_unpublish_on_expire"]),
             "created_by": r["created_by"] if include_internal else "",
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
@@ -124,6 +130,18 @@ def optional_iso_date(val: str | None, field_name: str) -> str:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"Invalid {field_name} (expected YYYY-MM-DD)") from exc
     return clean
+
+
+def require_new_number(conn: Conn, number: str, *, but_record: int = 0) -> None:
+    """Refuse a document number that another record has, so that a number names one record."""
+    if number and number_in_use(conn, number, but_record=but_record):
+        raise HTTPException(status_code=409, detail=f"Another record already has the number {number}.")
+
+
+def require_dates_in_order(effective: str, expiration: str) -> None:
+    # Both are blank or YYYY-MM-DD, which sorts as dates do.
+    if effective and expiration and expiration < effective:
+        raise field_error("The expiration date cannot be before the effective date.", "expiration_date")
 
 
 def is_publicly_visible(rec: dict, today: date | None = None) -> bool:
@@ -221,8 +239,10 @@ def add_record(body: RecordCreateIn, user: dict, *, request: Request | None = No
         raise HTTPException(status_code=400, detail="Invalid status")
     eff_date = optional_iso_date(body.effective_date, "effective_date")
     exp_date = optional_iso_date(body.expiration_date, "expiration_date")
+    require_dates_in_order(eff_date, exp_date)
 
     with pool.connection() as conn, conn.transaction():
+        require_new_number(conn, body.doc_number.strip())
         doc_id = insert_record(conn, {
             "doc_number": body.doc_number.strip(),
             "category": body.category.strip() or "Resolution",
@@ -261,7 +281,9 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
         raise HTTPException(status_code=400, detail="Invalid status")
     eff_date = optional_iso_date(body.effective_date, "effective_date") if body.effective_date is not None else None
     exp_date = optional_iso_date(body.expiration_date, "expiration_date") if body.expiration_date is not None else None
-    # A number, category or title cannot be emptied. None leaves a value as it is.
+    if body.title is not None and not body.title.strip():
+        raise field_error("Title is required", "title")
+    # A number or category cannot be emptied. None leaves a value as it is.
     changes = {
         "doc_number": (body.doc_number or "").strip() or None,
         "category": (body.category or "").strip() or None,
@@ -280,8 +302,14 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
         prev = lock_record(conn, doc_id)
         if not prev:
             raise HTTPException(status_code=404, detail="Repository record not found")
+        number = changes["doc_number"]
+        # Records that already share a number can still be edited, so that one of them can be renumbered.
+        if number and number.lower() != prev["doc_number"].lower():
+            require_new_number(conn, number, but_record=doc_id)
         change_record(conn, doc_id, {name: value for name, value in changes.items() if value is not None})
         rec = get_record_or_404(conn, doc_id)
+        if eff_date is not None or exp_date is not None:
+            require_dates_in_order(rec["effective_date"], rec["expiration_date"])
         record_audit(user["username"], "records.updated", "repository_documents", doc_id, f"Updated record {rec['doc_number']}: {rec['title']}", conn=conn)
         if not prev["is_public"] and rec["is_public"]:
             notify_topic_subscribers("records", f"New Public Record: {rec['title']}", f"{rec['category']} — {rec['title']}", link_path="/#records", conn=conn)

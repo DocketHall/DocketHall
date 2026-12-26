@@ -137,6 +137,13 @@ def share_lock_record(conn: Conn, doc_id: int) -> Row | None:
     return conn.execute("SELECT id FROM repository_documents WHERE id = %s FOR SHARE", (doc_id,)).fetchone()
 
 
+def number_in_use(conn: Conn, number: str, *, but_record: int = 0) -> bool:
+    """Whether another record has this number, whatever its capitals."""
+    return conn.execute(
+        "SELECT 1 FROM repository_documents WHERE LOWER(doc_number) = LOWER(%s) AND id <> %s", (number, but_record)
+    ).fetchone() is not None
+
+
 def insert_record(conn: Conn, values: dict) -> int:
     return insert_row(conn, "repository_documents", values)["id"]
 
