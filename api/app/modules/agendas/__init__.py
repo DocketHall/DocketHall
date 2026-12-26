@@ -81,7 +81,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "agenda_id", "agenda_item_id", "speaker_name", "organization",
             "email", "phone", "stance", "topic_note", "queue_order", "status",
-            "speaking_seconds", "created_at", "updated_at", "client_key",
+            "speaking_seconds", "created_at", "updated_at", "client_key", "cancel_token_hash",
         ],
         set(),
         True,

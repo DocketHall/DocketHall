@@ -167,7 +167,7 @@ def _receipt_text(final_num: str, what: str, property_address: str, user: dict, 
     """What the applicant is told about the application the city has received."""
     text = (
         f"Your permit application {final_num} ({what}) for {property_address} "
-        f"has been received and is now in 'submitted' status."
+        f"has been received and is waiting for review."
     )
     if pay_ctx["payable"]:
         text += f"\n\nFee Amount: {result['fee_amount']}"
@@ -196,7 +196,10 @@ def send_submission_emails(
     *,
     conn: Conn | None = None,
 ) -> None:
+    own = (user.get("email") or "").strip()
     for r_email, r_dept in initial_reviewer_emails:
+        if r_email.lower() == own.lower():
+            continue
         send_direct_email(
             [r_email],
             f"[DocketHall] Permit {final_num} — Review Requested",
@@ -212,6 +215,7 @@ def send_submission_emails(
         link_path=f"/app#permits-review/{permit_id}",
         request=request,
         conn=conn,
+        not_to=own,
     )
     webhooks.dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"}, conn=conn)
     if applicant_email and applicant_notice_allowed(applicant_email):
@@ -219,7 +223,7 @@ def send_submission_emails(
             [applicant_email],
             f"[DocketHall] Permit Application Received: {final_num}",
             _receipt_text(final_num, f"{type_name} — {use_name}", property_address, user, result, pay_ctx),
-            link_path="/app#my-permits",
+            link_path=f"/app#my-permits/{permit_id}",
             request=request,
             conn=conn,
         )

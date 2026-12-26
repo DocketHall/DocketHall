@@ -34,11 +34,13 @@ const COMPLAINT_NOTIFICATION_EVENTS = [
     key: 'complaints_submitted',
     label: 'New Complaint Filed',
     description: 'Triggered when a resident or staff member submits a new complaint.',
+    everyone: true,
   },
   {
     key: 'complaints_work_order',
     label: 'New 311 / Public Works Order Submitted',
     description: 'Triggered when a resident submits a public 311 service request or work order.',
+    everyone: true,
   },
   {
     key: 'complaints_escalated',

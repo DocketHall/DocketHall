@@ -16,6 +16,7 @@
 """Contracts, resolutions and other documents: who may see them, and adding, changing and deleting them."""
 from datetime import date, timedelta
 import logging
+from urllib.parse import quote
 
 from fastapi import HTTPException, Request
 
@@ -268,7 +269,7 @@ def add_record(body: RecordCreateIn, user: dict, *, request: Request | None = No
                 "records",
                 f"[DocketHall] New Public Record Published: {rec['title']}",
                 f"{rec['category']}: {rec['title']} ({rec['doc_number']}) has been published to Public Records.",
-                link_path="/#records",
+                link_path=f"/#records/{quote(rec['doc_number'], safe='')}",
                 request=request,
                 conn=conn,
             )
@@ -313,7 +314,7 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
             require_dates_in_order(rec["effective_date"], rec["expiration_date"])
         record_audit(user["username"], "records.updated", "repository_documents", doc_id, f"Updated record {rec['doc_number']}: {rec['title']}", conn=conn)
         if not prev["is_public"] and rec["is_public"]:
-            notify_topic_subscribers("records", f"New Public Record: {rec['title']}", f"{rec['category']} — {rec['title']}", link_path="/#records", conn=conn)
+            notify_topic_subscribers("records", f"New Public Record: {rec['title']}", f"{rec['category']} — {rec['title']}", link_path=f"/#records/{quote(rec['doc_number'], safe='')}", conn=conn)
     return rec
 
 

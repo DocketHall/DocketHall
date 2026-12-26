@@ -522,6 +522,9 @@ class Alerts:
     webhooks: dict[str, str] = field(default_factory=dict)
     # How the names of its emails and webhook events start. Those still waiting are not sent once the module is off.
     own_events: tuple[str, ...] = ()
+    # Events about something a member of the public sent in, which someone must see, with the permission for it. While
+    # staff have chosen nobody for one, everyone with that permission is emailed.
+    everyone_unless_chosen: dict[str, str] = field(default_factory=dict)
     bell: BellItems | None = None
     # Work that should be finished in some number of days, for the deadline alerts and their daily email.
     deadlines: tuple[DeadlineRule, ...] = ()

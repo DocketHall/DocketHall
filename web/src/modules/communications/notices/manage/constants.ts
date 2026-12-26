@@ -43,6 +43,7 @@ export const EMPTY_FORM: NoticeDraft = {
   expires_at: '',
   is_pinned: false,
   is_published: true,
+  notify_subscribers: true,
 };
 
 export const noticeToForm = (n: Notice): NoticeDraft => ({
@@ -58,6 +59,7 @@ export const noticeToForm = (n: Notice): NoticeDraft => ({
   expires_at: n.expires_at || '',
   is_pinned: Boolean(n.is_pinned),
   is_published: Boolean(n.is_published),
+  notify_subscribers: n.notify_subscribers !== false,
 });
 
 export const IMAGE_FILE_RE = /\.(png|jpe?g|webp|gif)$/i;

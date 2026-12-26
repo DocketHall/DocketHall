@@ -86,6 +86,23 @@ describe('SpeakerSignupSection', () => {
     expect(screen.getByRole('textbox', { name: /^Your Name/ })).toHaveValue('Sam Roe');
   });
 
+  it('offers to cancel right after signing up', async () => {
+    const cancel = '/api/agendas/public/speaker-signups/cancel?token=abc123';
+    const calls = serveFetch({
+      [`GET ${URL}`]: () => reply([]),
+      [`POST ${URL}`]: () => reply({ queue_order: 1, cancel_token: 'abc123' }, 201),
+      [`POST ${cancel}`]: () => reply({}),
+    });
+    render(<SpeakerSignupSection agendaId={4} />);
+    type(/^Your Name/, 'Sam Roe');
+    type('Phone', '555-0100');
+    signUp();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel My Sign-Up' }));
+    expect(await screen.findByText('Your sign-up is cancelled.')).toBeInTheDocument();
+    expect(calls.some((c) => c.key === `POST ${cancel}`)).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Cancel My Sign-Up' })).not.toBeInTheDocument();
+  });
+
   it('asks for an email address or a phone number before sending', async () => {
     const calls = serveFetch({ [`GET ${URL}`]: () => reply([]) });
     render(<SpeakerSignupSection agendaId={4} />);

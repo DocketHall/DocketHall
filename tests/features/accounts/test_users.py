@@ -133,6 +133,7 @@ def test_h3_email_verification_flow_and_swap_protection(admin_client, anon_clien
         },
     )
     assert bill_res.status_code == 201, bill_res.text
+    sent_messages.clear()  # the notice of the new bill
 
     # Self-register with email -> registration automatically sends verification link
     reg = anon_client.post(

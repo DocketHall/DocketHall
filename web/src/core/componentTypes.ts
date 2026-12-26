@@ -373,6 +373,8 @@ export interface NotificationEvent {
   key: string;
   label: string;
   description?: string;
+  /** Emailed to everyone with the module's permission while nobody is chosen. */
+  everyone?: boolean;
 }
 
 export interface NotificationUser {

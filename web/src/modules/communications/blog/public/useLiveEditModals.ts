@@ -66,7 +66,7 @@ export function useLiveEditModals({
       is_featured: false,
       is_published: true,
       include_in_rss: true,
-      notify_subscribers: false,
+      notify_subscribers: true,
     });
   };
 
@@ -87,7 +87,7 @@ export function useLiveEditModals({
       is_featured: Boolean(post.is_featured),
       is_published: live,
       include_in_rss: Boolean(post.include_in_rss),
-      notify_subscribers: Boolean(post.notify_on_publish),
+      notify_subscribers: live || scheduled ? Boolean(post.notify_on_publish) : true,
       goLiveLabel,
     };
     setPostModal({ ...form, original: postModalPayload(form) });

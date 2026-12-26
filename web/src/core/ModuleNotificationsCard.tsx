@@ -135,8 +135,8 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
           <h2 className="flush">{title}</h2>
           <p className="muted subtitle">
             Choose whether each event triggers an in-app Gavel notification, an Email, both, or neither,
-            and select which DocketHall users (or leave unchecked for all staff with module permission in Gavel)
-            and additional email addresses receive it. Outgoing email is set up under Site &amp; Access → Email &amp; Integrations.
+            and select which DocketHall users and additional email addresses receive it. With no user ticked, the Gavel
+            notification reaches all staff with module permission. Outgoing email is set up under Site &amp; Access → Email &amp; Integrations.
           </p>
         </div>
       </div>

@@ -34,7 +34,7 @@ from . import queries
 from .buying import attachment_bucket, bookings_for_order, clean_answers, create_held_order
 from .links import spot_order_page
 from .models import CancelIn, PaymentIn, StaffOrderIn
-from .orders import PERMIT_SOURCE, confirm_order, expire_holds
+from .orders import PERMIT_SOURCE, confirm_order, expire_holds, paid_text
 from .periods import get_period
 
 MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
@@ -106,7 +106,8 @@ def record_payment(order_id: int, body: PaymentIn, username: str) -> dict:
                 [result["buyer_email"]],
                 f"[DocketHall] Payment received: {result['order_number']}",
                 "Your reservation is confirmed: "
-                + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"]),
+                + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"])
+                + f"\n{paid_text(conn, order_id)}",
                 link_path=spot_order_page(conn, order_id),
                 conn=conn,
             )

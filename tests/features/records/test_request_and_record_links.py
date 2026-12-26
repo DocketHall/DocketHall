@@ -1,0 +1,57 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Records emails lead to the request or record they are about."""
+
+import pytest
+
+from tests.support.mail import SITE, collect, to
+from tests.support.payments import ok, sql, uid
+from tests.support.website import subscribe
+
+
+@pytest.fixture()
+def sent(api_client, monkeypatch):
+    return collect(monkeypatch)
+
+
+@pytest.mark.parametrize("with_file", [True, False])
+@pytest.mark.parametrize("status", ["in_review", "ready", "fulfilled"])
+def test_the_requester_is_told_where_the_file_is(admin_client, anon_client, sent, status, with_file):
+    number = ok(anon_client.post("/api/records/requests/public", json={
+        "requester_name": "Noor", "requester_email": "noor@example.com", "subject": "Minutes"}), 201)["request_number"]
+    if with_file:
+        sql("UPDATE public_records_requests SET fulfillment_filename = 'packet.pdf' WHERE request_number = %s", number)
+    sent.clear()
+    request_id = sql("SELECT id FROM public_records_requests WHERE request_number = %s", number)[0]
+    notes = {"response_notes": "Handed over at City Hall."} if status == "fulfilled" and not with_file else {}
+    ok(admin_client.patch(f"/api/records/requests/{request_id}", json={"status": status, **notes}))
+    if status == "in_review":  # only an answer is emailed
+        assert to(sent, "noor@example.com") == []
+        return
+    (mail,) = to(sent, "noor@example.com")
+    assert f"{SITE}/#records/{number}" in mail["body"]
+    assert "_" not in mail["body"].split("now marked")[1].split(".")[0]
+    assert ("A file is waiting for you" in mail["body"]) == with_file
+
+
+@pytest.mark.parametrize("public_from_the_start", [True, False])
+def test_a_published_record_is_linked(admin_client, sent, public_from_the_start):
+    reader = subscribe("records")
+    made = ok(admin_client.post("/api/records", json={"title": f"Budget {uid()}", "is_public": public_from_the_start}), 201)
+    if not public_from_the_start:
+        ok(admin_client.patch(f"/api/records/{made['id']}", json={"is_public": True}))
+    (mail,) = to(sent, reader)
+    assert f"{SITE}/#records/{made['doc_number']}" in mail["body"]

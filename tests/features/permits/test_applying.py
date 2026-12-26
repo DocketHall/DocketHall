@@ -246,7 +246,7 @@ def test_an_expired_contractor_is_noted_for_reviewers(admin_client, applicant_cl
     contractor = make_contractor(admin_client, license_expires_at=expires)
     made = ok(applicant_client.post(URL, json=application(choice(admin_client), contractor_id=contractor["id"])), 201)
     noted = rows("SELECT note FROM permit_activity_log WHERE permit_id = %s AND action = 'Contractor Compliance Warning'", made["id"])
-    assert noted == ([["License expired on 2020-01-01"]] if expires == "2020-01-01" else [])
+    assert noted == ([["License expired on January 1, 2020"]] if expires == "2020-01-01" else [])
 
 
 def test_linked_permits_are_joined_and_give_the_project_its_name(admin_client, applicant_client):
@@ -322,7 +322,7 @@ def test_the_applicant_staff_and_first_reviewer_are_told(admin_client, api_app, 
     assert f"Permit {number} ({what}) was submitted by {applicant.user['username']} for 1 Main St." in body
     subject, body = sent[applicant.user["email"]]
     assert subject == f"[DocketHall] Permit Application Received: {number}"
-    assert f"Your permit application {number} ({what}) for 1 Main St has been received and is now in 'submitted' status." in body
+    assert f"Your permit application {number} ({what}) for 1 Main St has been received and is waiting for review." in body
     for part in ("Fee Amount: $7.00", "escrow deposit of $900.00", "Still needed: Design Plans."):
         assert part in body
     assert "create an account" not in body

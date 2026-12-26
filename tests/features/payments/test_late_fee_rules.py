@@ -50,7 +50,9 @@ def sent(admin_client, monkeypatch):
     mails = []
 
     def send(_to, subject, *_a, conn=None, **_k):
-        mails.append((subject.split("] ")[1].split(" —")[0], conn is not None))
+        kind = subject.split("] ")[1].split(" —")[0]
+        if not kind.startswith("New "):  # the notice of each bill made here is not what these tests are about
+            mails.append((kind, conn is not None))
         return 1
 
     mail_settings()
@@ -370,6 +372,7 @@ def test_the_notices_name_what_is_owed(admin_client, monkeypatch, bill_type, nou
     monkeypatch.setattr("app.mail.send_direct_email", lambda _to, _subject, body, **_k: bodies.append(body) or True)
     bill = overdue(admin_client, bill_type)
     charged = overdue(admin_client, bill_type)
+    bodies.clear()  # the notices of the new bills
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged["id"])
     automatic(admin_client)
     payments.run_daily_late_fees_and_delinquency()

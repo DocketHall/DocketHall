@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import LoadError from '../../core/LoadError.jsx';
@@ -29,7 +29,14 @@ import { useRecordList } from './public/useRecordList.js';
 import type { UserPayload } from '../../core/types.js';
 import type { RepositoryRecord } from './types.js';
 
-export default function RecordsPublicTab({ me = null, features = {} }: { me?: UserPayload | null; features?: Record<string, boolean> }) {
+interface RecordsPublicTabProps {
+  me?: UserPayload | null;
+  features?: Record<string, boolean>;
+  /** From an emailed link: a request number to check, or a record number to show. */
+  initialItemId?: string;
+}
+
+export default function RecordsPublicTab({ me = null, features = {}, initialItemId = '' }: RecordsPublicTabProps) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [year, setYear] = useState('');
@@ -37,6 +44,19 @@ export default function RecordsPublicTab({ me = null, features = {} }: { me?: Us
   const foia = useFoiaRequest(me);
   const { updatingIds, list, items, categoryOptions, yearOptions } = useRecordList({ q, category, year });
   const pg = usePagination(items, 25);
+  const openRequest = foia.openRequest;
+  // Once for each link: openRequest is new on every render.
+  const opened = useRef('');
+  useEffect(() => {
+    if (!initialItemId || opened.current === initialItemId) return;
+    opened.current = initialItemId;
+    if (/^PRR-/i.test(initialItemId)) {
+      setShowFoia(true);
+      openRequest(initialItemId);
+    } else {
+      setQ(initialItemId);
+    }
+  }, [initialItemId, openRequest]);
   useResultAnnouncement(`${q}|${category}|${year}`, list.loading ? null : countFound(items.length, 'record'));
 
   return (

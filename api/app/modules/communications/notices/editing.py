@@ -77,6 +77,7 @@ def add_notice(body: NoticeIn, user: dict, *, request: Request | None = None) ->
         "deadline_at": deadline,
         "is_pinned": body.is_pinned,
         "is_published": body.is_published,
+        "notify_subscribers": body.notify_subscribers,
         "created_by": user["username"],
     }
     with pool.connection() as conn, conn.transaction():
@@ -96,7 +97,7 @@ def _sent_changes(body: NoticePatch) -> dict:
     publish_at = _publish_time(body.publish_at)
     if publish_at is not None:
         changes["publish_at"] = publish_at
-    for field in ("category", "is_pinned", "is_published"):
+    for field in ("category", "is_pinned", "is_published", "notify_subscribers"):
         if getattr(body, field) is not None:
             changes[field] = getattr(body, field)
     return changes

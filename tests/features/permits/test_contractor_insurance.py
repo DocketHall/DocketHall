@@ -20,6 +20,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pytest
+from app.dates import long_date
 from app.modules.permits.contractors import row_to_contractor
 from tests.support.pdf_files import small_pdf
 
@@ -48,7 +49,7 @@ def test_a_contractor_is_insured_only_with_a_current_date_or_a_certificate(expir
     found = row_to_contractor(registration, _TODAY)
     assert (found["insured"], found["compliant"]) == (insured, insured)
     missing = ["No liability insurance on record"] if expires is None and not certificate else []
-    lapsed = [f"Liability insurance expired on {expires.isoformat()}"] if expires and not insured else []
+    lapsed = [f"Liability insurance expired on {long_date(expires)}"] if expires and not insured else []
     assert found["compliance_issues"] == missing + lapsed
 
 

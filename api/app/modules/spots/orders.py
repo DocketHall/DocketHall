@@ -23,6 +23,8 @@ from __future__ import annotations
 from psycopg.errors import ExclusionViolation
 
 from ...civic_time import city_timezone
+from ...dates import long_date
+from ...money import format_cents
 from ... import mail, registry
 from ...offers import PermitSales, SoldPermit
 from ...db import pool
@@ -172,6 +174,20 @@ def order_email(conn: Conn, order_id: int) -> tuple[str, str, str]:
     return head["buyer_email"], head["order_number"], f"{head['name']}: " + ", ".join(f"{line['name']} #{line['label']}" for line in lines)
 
 
+def paid_text(conn: Conn, order_id: int) -> str:
+    """What was paid and for which season, for the buyer's records."""
+    row = conn.execute(
+        "SELECT o.total_cents, p.name, p.starts_at, p.ends_at FROM spot_orders o "
+        "JOIN spot_periods p ON p.id = o.period_id WHERE o.id = %s",
+        (order_id,),
+    ).fetchone()
+    if not row:
+        return ""
+    zone = city_timezone(conn)
+    first, last = (long_date(row[column].astimezone(zone).date()) for column in ("starts_at", "ends_at"))
+    return f"Amount paid: {format_cents(row['total_cents'])}\nSeason: {row['name']} ({first} to {last})"
+
+
 def send_confirmation(order_id: int, *, conn: Conn) -> None:
     """Queue mail to the buyer and staff after an order is paid online, in the payment's transaction."""
 
@@ -190,7 +206,7 @@ def send_confirmation(order_id: int, *, conn: Conn) -> None:
         mail.send_direct_email(
             [email],
             f"[DocketHall] Your reservation is confirmed: {number}",
-            f"{summary}\nReference number: {number}",
+            f"{summary}\nReference number: {number}\n{paid_text(conn, order_id)}",
             link_path=page,
             conn=conn,
         )

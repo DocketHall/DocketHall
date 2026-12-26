@@ -27,14 +27,15 @@ Staff with the **Manage City News, Public Notices, Bids & Jobs** permission. The
 4. To attach a file, upload it or enter a web address under **Attachment / PDF (URL or Upload)**. A picture also needs an **Image description**. Fix any accessibility warning about a PDF, Word or Excel file. For a Word or Excel file, the list of posts also shows an **Accessibility warning** that opens to say what is wrong.
 5. For bids and jobs, set **Deadline Date (Bids/Jobs)**. Set **Auto-Hide After Date** if the post should disappear.
 6. Choose **Pin to top** if it should stay first.
-7. Leave **Published on Public Portal** checked, or clear it to save a draft. Select **Publish Post**.
+7. Leave **Email News, Notices & Bids Subscribers When Published** checked to email the people signed up for that alert, or clear it.
+8. Leave **Published on Public Portal** checked, or clear it to save a draft. Select **Publish Post**.
 
 To see who answered a bid or job, open the ⋯ menu on its row and select **Responses**. **Export CSV** downloads the list. After 500 responses, only an internet connection that has sent fewer than 5 can send more.
 
 ## What happens next
 
 - A published post appears on the [public notices page](/notices).
-- Staff chosen under the **Email Notifications** tab are told. Residents are not emailed.
+- Staff chosen under the **Email Notifications** tab are told. **News, Notices & Bids** subscribers are emailed if you left the box checked. Editing a published post emails nobody.
 - Residents can respond to bids and jobs until the deadline passes. They must give an email address or a phone number.
 
 ## How to undo it

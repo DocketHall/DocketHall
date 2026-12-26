@@ -34,6 +34,7 @@ from ...email_addresses import checked_email
 from ...csv_utils import safe_csv_writer
 from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill
+from ...payments.bill_emails import email_new_bill
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
@@ -325,6 +326,10 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
     )
     bill = row_to_bill(br, include_private=True)
     roll_over_earlier_statements(conn, account_number, br["id"])
+    email_new_bill(
+        conn, email=customer_email, name=customer_name, bill_type="utility", reference_number=ref,
+        amount_cents=read_cents(calc["total_due_display"]) or 0, description=desc, due_date=due_date,
+    )
     return bill
 
 
