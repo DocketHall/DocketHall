@@ -139,8 +139,11 @@ def edit_post(post_id: int, body: PostPatch, user: dict, *, request: Request | N
         was_pending = prev["pending_announcement"] or ""
         if "notify_subscribers" in body.model_fields_set:
             send_subscribers = body.notify_subscribers
-        else:
+        elif was_pending:
             send_subscribers = was_pending == "subscribers"
+        else:
+            # A draft published without saying: subscribers are told, as for a new post.
+            send_subscribers = not prev["is_published"]
         pending = ""
         if post["computed_status"] == "scheduled":
             pending = "subscribers" if send_subscribers else "staff"

@@ -31,7 +31,8 @@ describe('staff next step', () => {
     render(<PermitNextStep permit={{ id: 5, status: 'under_review', workflow_steps: [step(2, 'in_progress')], fee_summary: { balance_due_cents: 5000 } }} onUpdated={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Approve and Request Payment' }));
     await waitFor(() => expect(bodies()).toEqual([
-      ['/api/permits/5/workflow/2', { status: 'approved' }],
+      // The permit's own email says it was approved, so the step does not send a second one.
+      ['/api/permits/5/workflow/2', { status: 'approved', notify_staff: false }],
       ['/api/permits/5', { status: 'approved' }],
     ]));
   });
@@ -53,6 +54,12 @@ describe('staff next step', () => {
     render(<PermitNextStep permit={{ id: 5, status: 'approved', workflow_steps: [], unassessed_listed_fee: '$100.00' }} onUpdated={vi.fn()} />);
     expect(screen.getByText(/This item lists a fee of \$100\.00, and none has been assessed\./)).toBeInTheDocument();
     expect(screen.queryByText(/Ready to issue/)).toBeNull();
+  });
+
+  it('lets the step send its own email when more steps wait', async () => {
+    render(<PermitNextStep permit={{ id: 5, status: 'under_review', workflow_steps: [step(1, 'in_progress'), step(2, 'pending')] }} onUpdated={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Approve/ }));
+    await waitFor(() => expect(bodies()).toEqual([['/api/permits/5/workflow/1', { status: 'approved' }]]));
   });
 
   it('asks the applicant for changes with a message', async () => {

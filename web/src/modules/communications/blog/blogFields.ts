@@ -77,7 +77,7 @@ export const EMPTY_POST: PostForm = {
   is_published: true,
   include_in_rss: true,
   comment_policy_override: 'inherit',
-  notify_subscribers: false,
+  notify_subscribers: true,
   image_mode: '',
   image_alt: '',
 };
@@ -109,7 +109,8 @@ export function postToForm(p: BlogPost): PostForm {
     is_published: Boolean(p.is_published),
     include_in_rss: Boolean(p.include_in_rss),
     comment_policy_override: p.comment_policy_override || 'inherit',
-    notify_subscribers: Boolean(p.notify_on_publish),
+    // A draft starts ticked, as a new post does. Once published, ticking it would send the email again.
+    notify_subscribers: p.is_published ? Boolean(p.notify_on_publish) : true,
     image_mode: p.image_decorative ? 'decorative' : (p.image_alt ? 'describe' : ''),
     image_alt: p.image_alt || '',
   };

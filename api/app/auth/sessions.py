@@ -261,6 +261,11 @@ def require_all_permissions(*perms: str):
 EMAIL_VERIFICATION_TTL = timedelta(hours=24)
 
 
+def _first_name(conn: Conn, user_id: int) -> str:
+    row = conn.execute("SELECT first_name FROM users WHERE id = %s", (user_id,)).fetchone()
+    return row["first_name"] if row else ""
+
+
 def issue_email_verification_token(
     conn: Conn,
     user_id: int,
@@ -281,11 +286,12 @@ def issue_email_verification_token(
         (session_token_hash(raw_token), user_id, clean_email, EMAIL_VERIFICATION_TTL),
     )
     verify_url = f"{base_url.rstrip('/')}/#verify_email={raw_token}"  # a browser does not send what follows the #
+    first_name = _first_name(conn, user_id)
     return (
         [clean_email],
         "[DocketHall] Verify Your Email Address",
         (
-            f"Hello {username},\n\n"
+            f"Hello{' ' + first_name if first_name else ''},\n\n"
             "Please confirm this email address for your account.\n"
             f"Open this link within 24 hours, sign in as {username}, and choose Confirm:\n{verify_url}\n\n"
             "If you did not create this account, do not confirm it. You can safely ignore this email."

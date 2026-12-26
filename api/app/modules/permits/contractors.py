@@ -20,6 +20,7 @@ from psycopg import sql
 
 from ...auth.roles import has_permission
 from ...civic_time import city_today
+from ...dates import long_date
 from ...field_errors import field_error
 from ...rows import Conn
 
@@ -85,11 +86,11 @@ def row_to_contractor(r, today: date) -> dict:
     if status != "active":
         issues.append(f"License status is '{status}'")
     if lic_exp is not None and lic_exp < today:
-        issues.append(f"License expired on {lic_exp.isoformat()}")
+        issues.append(f"License expired on {long_date(lic_exp)}")
     if _insurance_expired(ins_exp, today):
-        issues.append(f"Liability insurance expired on {ins_exp.isoformat()}")
+        issues.append(f"Liability insurance expired on {long_date(ins_exp)}")
     if bond_exp is not None and bond_exp < today:
-        issues.append(f"Surety bond expired on {bond_exp.isoformat()}")
+        issues.append(f"Surety bond expired on {long_date(bond_exp)}")
     expiring_soon = False
     for d in (lic_exp, ins_exp, bond_exp):
         if d is not None and today <= d <= today + timedelta(days=30):

@@ -58,7 +58,7 @@ TOOLS: list[AssistantTool] = [
             },
             "required": ["title", "body"],
         },
-        title=lambda a: f"{'Publish' if a.get('is_public') else 'Create draft'} notice '{a.get('title', '')}' ({a.get('category') or 'general'})",
+        title=lambda a: f"{'Publish' if a.get('is_public') else 'Create draft'} notice '{a.get('title', '')}' ({a.get('category') or 'general'}){' and email subscribers' if a.get('is_public') else ''}",
         publishes="is_public",
         defaults={"category": "Notice"},
         new_title=NewTitle("city_notices", "notice", "update_notice", has_slug=False),

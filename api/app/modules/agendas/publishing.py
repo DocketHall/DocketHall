@@ -98,7 +98,7 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
         "agendas",
         f"[DocketHall] New Meeting Agenda Published: {agenda['title']}",
         f"A finalized agenda for {agenda['body']} ({agenda['title']}, {in_words(agenda['meeting_date'])}) has been published.",
-        link_path="/#agendas",
+        link_path=f"/#agendas/{agenda_id}",
         request=request,
         conn=conn,
     )

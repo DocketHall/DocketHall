@@ -36,6 +36,7 @@ class NoticeIn(BaseModel):
     publish_at: str | None = Field(default=None, max_length=64)
     is_pinned: bool = False
     is_published: bool = True
+    notify_subscribers: bool = True
 
 
 class NoticePatch(BaseModel):
@@ -52,6 +53,7 @@ class NoticePatch(BaseModel):
     publish_at: str | None = Field(default=None, max_length=64)
     is_pinned: bool | None = None
     is_published: bool | None = None
+    notify_subscribers: bool | None = None
 
 
 class NoticeResponseIn(BaseModel):

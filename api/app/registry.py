@@ -207,6 +207,11 @@ def module_of_event(name: str) -> str:
     return next((m.id for m in _REGISTERED.values() if m.alerts.own_events and name.startswith(m.alerts.own_events)), "")
 
 
+def staff_permission_for_unchosen(event_key: str) -> str:
+    """The permission whose holders are all emailed about this event while nobody is chosen for it, or ""."""
+    return next((m.alerts.everyone_unless_chosen[event_key] for m in _REGISTERED.values() if event_key in m.alerts.everyone_unless_chosen), "")
+
+
 def modules_of_city(conn: Conn) -> list[CivicModule]:
     """The modules this city can switch on and off: all but the city-only ones it was not given."""
     given = {r["module_id"] for r in conn.execute("SELECT module_id FROM core_modules").fetchall()}

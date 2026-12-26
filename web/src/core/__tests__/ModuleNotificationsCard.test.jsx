@@ -34,6 +34,14 @@ beforeEach(() => {
 describe('ModuleNotificationsCard', () => {
   const events = [{ key: 'permits_new', label: 'New permit' }];
 
+  it('says truly who is emailed while nobody is chosen', async () => {
+    const rule = { gavel_enabled: true, email_enabled: true, user_ids: [], extra_emails: '' };
+    serve({ '/api/integrations/notifications/permits': { rules: { permits_new: rule, incoming: rule } }, '/api/integrations/notification-users': [] });
+    render(<ModuleNotificationsCard moduleId="permits" title="Alerts" events={[...events, { key: 'incoming', label: 'Sent in', everyone: true }]} />);
+    expect(await screen.findByText('Gavel only (no one chosen for email)')).toBeInTheDocument();
+    expect(screen.getByText('Gavel + Email')).toBeInTheDocument();
+  });
+
   it('does not offer Save when the settings did not load', async () => {
     serve({ '/api/integrations/notifications/permits': new Error('Down') });
     render(<ModuleNotificationsCard moduleId="permits" title="Alerts" events={events} />);

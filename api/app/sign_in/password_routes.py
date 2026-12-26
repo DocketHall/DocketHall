@@ -88,14 +88,14 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
 
 def _reset_email(conn: Conn, base_url: str, account: Row) -> tuple[list[str], str, str]:
     """A new one-time link for an account, as the message that carries it."""
-    uname, uemail = account["username"], account["email"]
+    uemail, first_name = account["email"], account["first_name"]
     raw_token = session_queries.new_reset_token(conn, account["id"], uemail, PASSWORD_RESET_TTL)
     reset_url = f"{base_url}/#reset={raw_token}"  # a browser does not send what follows the #
     return (
         [uemail],
         "[DocketHall] Password Reset Request",
         (
-            f"Hello {uname},\n\n"
+            f"Hello{' ' + first_name if first_name else ''},\n\n"
             "A password reset was requested for your account.\n"
             f"Open this link within 30 minutes to set a new password:\n{reset_url}\n\n"
             "If you did not request this, you can safely ignore this email."
@@ -118,7 +118,7 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
     pending_emails: list[tuple[list[str], str, str]] = []
     with pool.connection() as conn, conn.transaction():
         rows = conn.execute(
-            "SELECT id, username, email FROM users "
+            "SELECT id, first_name, email FROM users "
             "WHERE is_active = TRUE AND email <> '' "
             "  AND (lower(username) = lower(%s) OR lower(email) = lower(%s)) "
             "ORDER BY id ASC LIMIT 5",

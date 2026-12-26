@@ -75,6 +75,11 @@ def applicant_notice_allowed(email: str) -> bool:
     return allowed
 
 
+def own_address(conn: Conn, username: str) -> str:
+    row = conn.execute("SELECT email FROM users WHERE username = %s", (username,)).fetchone()
+    return (row["email"] or "").strip() if row else ""
+
+
 def notify_permit_staff(
     event_key: str,
     permit: dict,
@@ -105,6 +110,8 @@ def notify_permit_staff(
     subject = f"[DocketHall] Permit {pnum} — {action_label}"
     body_text = "\n".join(body_lines)
     link = f"/app#permits-review/{permit['id']}"
+    # Nobody needs an email about what they have just done themselves.
+    actor_email = own_address(conn, actor)
     send_notification_email(
         event_key,
         subject,
@@ -112,9 +119,10 @@ def notify_permit_staff(
         link_path=link,
         request=request,
         conn=conn,
+        not_to=actor_email,
     )
 
-    group_emails = {e.lower() for e in mail.resolve_event_recipients(conn, event_key)}
+    group_emails = {e.lower() for e in mail.resolve_event_recipients(conn, event_key)} | {actor_email.lower()}
     w_rows = conn.execute(
         "SELECT u.email FROM permit_watchers pw "
         "JOIN users u ON u.id = pw.user_id "
@@ -222,7 +230,7 @@ def send_permit_payment_request(
         [applicant_email],
         f"[DocketHall] Payment Request for Permit {pnum}: {amt_label}",
         "\n\n".join(lines),
-        link_path="/app#my-permits",
+        link_path=f"/app#my-permits/{permit['id']}",
         request=request,
         conn=conn,
     )

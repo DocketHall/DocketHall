@@ -36,7 +36,7 @@ Photos and files: the place and camera saved in a photo, and the author's name s
 
 ## What happens next
 
-Staff are told, if the city has set up that notice. Staff review attachments before anyone else can see them, and may then add them to the public log. If you gave an email and did not file anonymously, you get a message with the complaint number.
+Staff are told. Staff review attachments before anyone else can see them, and may then add them to the public log. If you gave an email and did not file anonymously, you get a message with the complaint number.
 
 If you file anonymously, or give no email or phone, the city cannot reply to you. An anonymous complaint does not show under **My Reports**.
 

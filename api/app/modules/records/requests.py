@@ -118,11 +118,16 @@ def email_requester(row: Row, *, conn: Conn) -> None:
     """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
     if not row["requester_email"] or "@" not in row["requester_email"]:
         return
+    status = row["status"].replace("_", " ")
+    waiting = (
+        "\n\nA file is waiting for you. Open the link below and select Download."
+        if row["fulfillment_filename"] and row["status"] in ("ready", "fulfilled") else ""
+    )
     mail.send_direct_email(
         [row["requester_email"]],
-        f"[DocketHall] Public Records Request {row['request_number']} — {row['status'].replace('_', ' ').title()}",
-        f"Hello{' ' + row['requester_name'] if row['requester_name'] else ''},\n\nYour public records request ({row['request_number']}: {row['subject']}) is now marked '{row['status']}'.\n\n{row['response_notes'] or ''}",
-        link_path="/#records",
+        f"[DocketHall] Public Records Request {row['request_number']} — {status.title()}",
+        f"Hello{' ' + row['requester_name'] if row['requester_name'] else ''},\n\nYour public records request ({row['request_number']}: {row['subject']}) is now marked '{status}'.\n\n{row['response_notes'] or ''}".rstrip() + waiting,
+        link_path=f"/#records/{row['request_number']}",
         conn=conn,
     )
 

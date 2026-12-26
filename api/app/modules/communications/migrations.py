@@ -54,4 +54,9 @@ MIGRATIONS = (
             FROM jsonb_array_elements(fields) WITH ORDINALITY AS listed(question, place))
         WHERE slug = 'house-watch' AND fields @> '[{"key": "departure_date", "type": "date"}]'::jsonb
     """, repeat_on_restore=True),
+    # Whether publishing this notice emails the people signed up for notices, kept until the scheduler publishes it.
+    Migration(
+        "0006", "notice_subscriber_choice",
+        "ALTER TABLE city_notices ADD COLUMN notify_subscribers BOOLEAN NOT NULL DEFAULT TRUE",
+    ),
 )

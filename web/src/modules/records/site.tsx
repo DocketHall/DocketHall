@@ -46,7 +46,7 @@ export default {
       category: 'city_info',
       launcher: { order: 80, label: 'Records' },
       Page: RecordsPublicTab,
-      props: ({ me, features }: { me?: UserPayload | null; features?: Record<string, boolean> }) => ({ me, features }),
+      props: ({ me, features, slug }: { me?: UserPayload | null; features?: Record<string, boolean>; slug?: string }) => ({ me, features, initialItemId: slug }),
     },
   ],
   footer: [

@@ -25,6 +25,7 @@ from fastapi.responses import RedirectResponse
 
 from .. import registry
 from ..civic_time import city_timezone, city_today
+from ..dates import long_date
 from ..db import pool
 from ..field_errors import field_error
 from ..rows import Conn
@@ -59,10 +60,6 @@ def withdraw(conn: Conn, source_type: str, source_ids: list[int]) -> None:
         "WHERE source_type = %s AND source_id = ANY(%s) AND triage_status = 'archived_exempt'",
         (source_type, source_ids),
     )
-
-
-def long_date(day: date) -> str:
-    return f"{day:%B} {day.day}, {day.year}"
 
 
 def checked(

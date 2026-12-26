@@ -387,7 +387,7 @@ def update_fee_entry(
             "permits_activity",
             updated,
             "Fee Ledger Entry Updated",
-            f"{row['description']} (${row['amount_cents'] / 100:,.2f}, {row['status']})",
+            f"{row['description']} (${row['amount_cents'] / 100:,.2f}, {row['status'].replace('_', ' ')})",
             user["username"],
             request=request,
             conn=conn,

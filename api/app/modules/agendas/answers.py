@@ -119,6 +119,8 @@ class PublicSpeakerOut(PublicAnswer):
     created_at: str | None
     item_title: str
     item_position: int | None
+    # Only in the answer to the person who has just signed up: it takes the sign-up back.
+    cancel_token: str | None = None
 
 
 class VoteTallyOut(PublicAnswer):

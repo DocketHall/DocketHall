@@ -54,6 +54,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   const [topicNote, setTopicNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
+  const [cancelToken, setCancelToken] = useState('');
   const [err, setErr] = useState<string | Error>('');
   const [loadErr, setLoadErr] = useState(false);
 
@@ -112,6 +113,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new ApiError(formatApiError(d, 'Could not submit speaker sign-up'), r.status, d?.detail);
       saveKnownContact({ name: speakerName, email, phone, organization });
+      setCancelToken(d.cancel_token || '');
       setMsg(`Signed up! You are #${d.queue_order} in the speaker queue.`);
       setTopicNote('');
       await loadSpeakers();
@@ -120,6 +122,19 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       setErr((ex as Error).message ? ex as Error : 'Sign-up failed');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function cancelSignup() {
+    setErr('');
+    try {
+      const r = await publicRequest(`/api/agendas/public/speaker-signups/cancel?token=${encodeURIComponent(cancelToken)}`, { method: 'POST' });
+      if (!r.ok) throw new Error('Your sign-up could not be cancelled. Contact the clerk.');
+      setCancelToken('');
+      setMsg('Your sign-up is cancelled.');
+      await loadSpeakers();
+    } catch (ex) {
+      setErr(ex as Error);
     }
   }
 
@@ -209,6 +224,11 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
           </p>
           <FormError error={err} />
           {msg && <div role="status" className="text-success small-text">{msg}</div>}
+          {cancelToken && (
+            <div className="form-actions">
+              <button type="button" className="btn sm" onClick={cancelSignup}>Cancel My Sign-Up</button>
+            </div>
+          )}
           <div className="form-actions">
             <BusyButton type="submit" className="btn primary" busy={submitting}>
               {submitting ? 'Submitting…' : 'Sign Up to Speak'}

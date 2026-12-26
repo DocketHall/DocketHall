@@ -18,7 +18,9 @@ The daily compliance summary is also not sent while nobody is chosen for it, and
 
 ## Staff notices
 
-Staff notices go only to the people chosen for that notice. With no one chosen, no email is sent. Choose recipients where the table says, then select **Save Notification Routing**.
+Staff notices go only to the people chosen for that notice. With no one chosen, no email is sent. There are three exceptions, so that nothing the public sends in goes unseen: **New Complaint Filed**, **New 311 / Public Works Order Submitted** and **Citation Contested / Hearing Requested** are emailed to everyone with permission for them while no user is ticked and no address is entered. Choose recipients where the table says, then select **Save Notification Routing**.
+
+Permit notices leave out the person whose own action they report.
 
 | Notice | Choose recipients on |
 | --- | --- |
@@ -41,17 +43,21 @@ Many emails end with a link. It says that sign-in is required when it opens a pa
 
 So that nobody's mailbox can be flooded, one address gets at most 3 confirmation emails an hour of each kind, such as complaints, 311 requests, rentals, programs, forms, alert sign-ups and spots, and 10 in all. Emails about buying a spot have only their own 3, so sending in a report never stops a payment.
 
-Each new request for an accessible version of a document is emailed to the **Contact email** on the **Policy & SLA** tab of [**PDF Accessibility**](/app/pdf-accessibility). With none entered, no email is sent.
+Each new request for an accessible version of a document is emailed to the **Contact email** on the **Policy & SLA** tab of [**PDF Accessibility**](/app/pdf-accessibility). It names the document, or the page of your site the person asked from. With none entered, no email is sent.
 
 ## Messages to residents and users
 
 | When | Who gets it |
 | --- | --- |
 | Account created, or verification resent | The account owner |
+| Password changed | The account owner |
 | Request for an accessible version received, fulfilled or declined | The person who asked, if they gave an email address |
 | Password reset requested | The account owner. The link lasts 30 minutes |
 | Alert signup | The person, to confirm |
-| Agenda finalized, City Code changed, public record, notice or blog post published | Confirmed subscribers |
+| Public speaker sign-up | The person, with a link to cancel |
+| Agenda finalized, City Code changed, public record published | Confirmed subscribers |
+| Notice or blog post published, while its email box is ticked | Confirmed subscribers |
+| Contractor registration received or approved | The contractor |
 | Bulletin sent | Confirmed subscribers |
 | Permit received, status changed, revisions required, inspection, message, payment request, renewal, As-Built decision | The applicant |
 | Review requested | The reviewer |
@@ -66,7 +72,7 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Program registration, or a waitlist opening | The person registered |
 | Spot reservation payment due, received or confirmed | The buyer |
 | Form sent | The submitter, and anyone the form forwards to |
-| New utility statement, late fee or overdue notice. A late fee notice counts as the overdue notice, so one bill does not get both on the same day | The payer |
+| New bill entered or utility statement made, late fee or overdue notice. A late fee notice counts as the overdue notice, so one bill does not get both on the same day | The payer, when the bill has an email address |
 | Accessibility request received and answered | The requester |
 
 ## When a message does not arrive

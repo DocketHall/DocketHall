@@ -23,6 +23,7 @@ from ....db import pool
 from ....mail import send_notification_email
 from ....registry import is_module_enabled
 from ....rows import Conn, Row
+from ....subscriptions import notify_topic_subscribers
 
 
 def announce(conn: Conn, notice: Row, article: str, request: Request | None) -> None:
@@ -31,10 +32,19 @@ def announce(conn: Conn, notice: Row, article: str, request: Request | None) -> 
         "notices_published",
         f"[DocketHall] {notice['title']}",
         f"{article} {notice['category'].replace('_', ' ')} was published: {notice['title']}\n\n{notice['summary'] or ''}",
-        link_path="/#notices",
+        link_path=f"/#notices/{notice['id']}",
         request=request,
         conn=conn,
     )
+    if notice["notify_subscribers"]:
+        notify_topic_subscribers(
+            "notices",
+            f"[DocketHall] {notice['title']}",
+            f"{notice['title']}\n\n{notice['summary'] or ''}".strip(),
+            link_path=f"/#notices/{notice['id']}",
+            request=request,
+            conn=conn,
+        )
 
 
 def run_scheduled_publishing(request: Request | None = None) -> int:

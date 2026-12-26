@@ -21,8 +21,9 @@ from urllib.parse import urlparse
 
 from .env import settings as env_settings
 from . import mail_server, outbox, tenancy
+from .auth.roles import effective_permissions, has_permission
 from .db import pool
-from .registry import module_of_event
+from .registry import module_of_event, staff_permission_for_unchosen
 from .rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -49,11 +50,22 @@ def should_show_gavel_event(routing: dict, event_key: str, user_id: int, has_def
     return True
 
 
+def _staff_with(conn: Conn, permission: str) -> list[str]:
+    """The addresses of the active staff who have this permission."""
+    rows = conn.execute(
+        "SELECT email, role, permissions FROM users WHERE is_active = TRUE AND email <> '' "
+        "AND role NOT IN ('applicant', 'read_only') ORDER BY id"
+    ).fetchall()
+    return [
+        r["email"].strip() for r in rows
+        if has_permission({"permissions": effective_permissions(r["role"], r["permissions"])}, permission)
+    ]
+
+
 def resolve_event_recipients(conn: Conn, event_key: str) -> list[str]:
     routing = load_notification_routing(conn)
-    ev = routing.get(event_key)
-    if not isinstance(ev, dict):
-        return []
+    saved = routing.get(event_key)
+    ev = saved if isinstance(saved, dict) else {}
     if ev.get("email_enabled") is False:
         return []
 
@@ -79,6 +91,9 @@ def resolve_event_recipients(conn: Conn, event_key: str) -> list[str]:
             seen.add(clean.lower())
             recipients.append(clean)
 
+    permission = staff_permission_for_unchosen(event_key)
+    if permission and not user_ids and not (ev.get("extra_emails") or "").strip():
+        return _staff_with(conn, permission)
     return recipients
 
 
@@ -195,19 +210,26 @@ def send_notification_email(
     link_path: str = "",
     request: Request | None = None,
     conn: Conn | None = None,
+    not_to: str = "",
 ) -> int:
     """Queue an email notification routed per-module/event to selected users & emails.
 
     With ``conn`` the message is saved in the caller's transaction and any error is raised.
     Without it, this is best effort. Returns how many recipients it was queued for
-    (0 when email is off or nobody is selected).
+    (0 when email is off or nobody is selected). ``not_to`` is an address left out, for the person
+    whose own action this reports.
     """
     body = _with_link(body, link_path, request)
+
+    def queue(on: Conn) -> int:
+        to = [e for e in resolve_event_recipients(on, event_key) if e.lower() != not_to.strip().lower()]
+        return _queue_email(on, to, subject, body, label=event_key)
+
     if conn is not None:
-        return _queue_email(conn, resolve_event_recipients(conn, event_key), subject, body, label=event_key)
+        return queue(conn)
     try:
         with pool.connection() as own:
-            return _queue_email(own, resolve_event_recipients(own, event_key), subject, body, label=event_key)
+            return queue(own)
     except Exception:
         logger.warning("Could not queue notification email for event %s", event_key, exc_info=True)
         return 0

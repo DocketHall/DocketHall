@@ -113,4 +113,8 @@ MIGRATIONS = (
         CREATE TRIGGER agendas_uploaded_minutes_stored_at BEFORE UPDATE OF uploaded_minutes_key ON agendas
             FOR EACH ROW WHEN (NEW.uploaded_minutes_key IS DISTINCT FROM OLD.uploaded_minutes_key) EXECUTE FUNCTION agendas_uploaded_minutes_stored_at();
     """),
+    Migration(
+        "0007", "speaker_cancel_links",
+        "ALTER TABLE agenda_speakers ADD COLUMN cancel_token_hash TEXT NOT NULL DEFAULT ''",
+    ),
 )

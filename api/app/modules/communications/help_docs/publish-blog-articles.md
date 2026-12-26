@@ -27,14 +27,14 @@ Staff with the **Manage Blog Categories, Posts & Comments** permission. The webs
 4. To post later, set **Start Display Date / Time**. To take it down on a date, set **Stop Display Date (optional)**.
 5. For a picture, choose a file under **Featured Cover Image**. Then choose **Describe this image** and write the description, or **Decorative (adds no information)**.
 6. Choose **Comment Setting Override** if this article needs different comment rules.
-7. Check **Notify Blog Subscribers When Published** to email subscribers.
+7. **Notify Blog Subscribers When Published** is checked for a new article. Clear it if subscribers should not be emailed.
 8. Leave **Published on Public Portal** checked and select **Save & Publish Post**. To keep it private, clear the box and select **Save Draft**.
 
 ## What happens next
 
 - The home page lists the newest articles first, so a featured older one does not come before them there. An article with no summary shows the start of its text, or its picture.
 - A published article appears on the [public blog](/blog), at once or at its start date. A category that is not **Visible on Public Portal** stays hidden.
-- Staff chosen for **Blog Post Published** are told when it goes live. Subscribers are emailed only if you checked the box and the category allows subscriptions.
+- Staff chosen for **Blog Post Published** are told when it goes live. Subscribers are emailed only if the box is checked and the category allows subscriptions.
 - Email must be set up for any email to be sent.
 
 ## How to undo it

@@ -286,7 +286,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                 + (f" for {in_words(body.scheduled_date.strip())}" if body.scheduled_date.strip() else "")
                 + "."
                 + _corrections(result, checklist, notes),
-                link_path="/app#my-permits",
+                link_path=f"/app#my-permits/{permit_id}",
                 request=request,
                 conn=conn,
             )
@@ -392,7 +392,7 @@ def edit_inspection(
                 [applicant_email],
                 f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + row['result'].title() + ')'} — Permit {permit['permit_number']}",
                 notice,
-                link_path="/app#my-permits",
+                link_path=f"/app#my-permits/{permit_id}",
                 request=request,
                 conn=conn,
             )

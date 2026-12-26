@@ -49,6 +49,13 @@ def public_author_name(name: str | None) -> str:
     return clean
 
 
+def staff_name(conn: Conn, user_id: int) -> str:
+    """What a message from a staff member calls them: their name, never the name they sign in with."""
+    row = conn.execute("SELECT first_name, last_name FROM users WHERE id = %s", (user_id,)).fetchone()
+    name = f"{row['first_name']} {row['last_name']}" if row else ""
+    return STAFF_BYLINE if public_author_name(name) == ANONYMOUS_NAME else public_author_name(name)
+
+
 def public_byline(author_name: str | None, created_by: str | None) -> str:
     """Who a post is by. Posts saved without a byline kept the writer's sign-in name, which is not published."""
     clean = " ".join((author_name or "").split())

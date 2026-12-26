@@ -27,7 +27,7 @@ The agenda must be published. Written comments close when the meeting starts. Sp
 
 ## What happens next
 
-You see your place in the speaker queue. The speaker list and comments are public, so others can read your name, your stance and any written comment. If you gave an organization with your sign-up, it is shown once you are called to speak. Only city staff see your email, phone and topic.
+You see your place in the speaker queue. If you gave an email address, you get a message with a link to cancel. You can also select **Cancel My Sign-Up** right after signing up, while the page is still open. Otherwise ask the clerk. The speaker list and comments are public, so others can read your name, your stance and any written comment. If you gave an organization with your sign-up, it is shown once you are called to speak. Only city staff see your email, phone and topic.
 
 ## How to undo it
 

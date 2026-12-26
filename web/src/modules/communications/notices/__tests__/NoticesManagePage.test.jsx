@@ -55,6 +55,20 @@ describe('posts and files', () => {
     expect(await row('Notice 3')).toHaveTextContent('Draft');
   });
 
+  it('emails subscribers unless the box is cleared', async () => {
+    handlers['POST /api/notices'] = ({ body }) => notice(9, JSON.parse(body));
+    render(<NoticesManagePage me={{ role: 'admin_staff' }} />);
+    await screen.findByText('Notice 1');
+    fireEvent.click(screen.getByRole('button', { name: '+ Create Post' }));
+    fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: 'Water off' } });
+    const box = screen.getByRole('checkbox', { name: 'Email News, Notices & Bids Subscribers When Published' });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Publish Post' }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0][1].notify_subscribers).toBe(false);
+  });
+
   it('drops a chosen file when another post is opened', async () => {
     handlers['PATCH /api/notices/2'] = () => notice(2);
     render(<NoticesManagePage me={{ role: 'admin' }} />);

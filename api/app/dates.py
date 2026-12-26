@@ -45,6 +45,17 @@ def saved_date(raw: str | None) -> date | None:
         return None
 
 
+def long_date(day: date) -> str:
+    """A date as people read it, such as "March 5, 2027"."""
+    return f"{day:%B} {day.day}, {day.year}"
+
+
+def shown_date(raw: str | None) -> str:
+    """Stored date text as people read it, or the text as it is when it is not a date."""
+    day = saved_date(raw)
+    return long_date(day) if day else str(raw or "").strip()
+
+
 def parse_date(raw: str, error: str) -> date:
     """A date that must be there."""
     day = parse_optional_date(raw, error)

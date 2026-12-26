@@ -76,6 +76,13 @@ describe('BlogManagePage', () => {
     await screen.findByRole('button', { name: '+ New Post' });
   });
 
+  it('has the subscriber email ticked for a new post', async () => {
+    show();
+    await screen.findByRole('button', { name: 'Edit post Trail update' });
+    fireEvent.click(screen.getByRole('button', { name: '+ New Post' }));
+    expect(screen.getByLabelText('Notify Blog Subscribers When Published')).toBeChecked();
+  });
+
   it('opens a linked post once and does not reopen it after Cancel', async () => {
     history.replaceState(null, '', '/app/blog-manage/posts/5');
     show({ initialTab: 'posts', initialItemId: 5 });

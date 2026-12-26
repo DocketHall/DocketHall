@@ -27,6 +27,7 @@ from ...db import pool
 from ...mail import send_direct_email
 from .notices import (
     notify_permit_staff,
+    own_address,
     resolve_applicant_email,
 )
 from .loading import get_permit_or_404
@@ -87,7 +88,7 @@ def send_review_request_email(
     *,
     conn: Conn | None = None,
 ) -> None:
-    if not target_email:
+    if not target_email or (conn is not None and target_email.lower() == own_address(conn, actor_username).lower()):
         return
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
     addr = permit.get("property_address") or ""
@@ -330,7 +331,7 @@ def add_workflow_step(
             "permits_activity",
             updated,
             "Workflow Step Added",
-            f"Step: {body.step_name.strip()} ({body.status})",
+            f"Step: {body.step_name.strip()} ({body.status.replace('_', ' ')})",
             user["username"],
             request=request,
             conn=conn,
@@ -507,15 +508,16 @@ def update_workflow_step(
             applicant_email = _ask_for_revisions(conn, cur_permit, row["step_name"], user["username"], applicant_message)
         _sync_assigned_to_from_workflow(conn, permit_id)
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-        notify_permit_staff(
-            "permits_activity",
-            updated,
-            "Workflow Step Updated",
-            f"Step: {row['step_name']} -> {row['status']}",
-            user["username"],
-            request=request,
-            conn=conn,
-        )
+        if body.notify_staff:
+            notify_permit_staff(
+                "permits_activity",
+                updated,
+                "Workflow Step Updated",
+                f"Step: {row['step_name']} -> {row['status'].replace('_', ' ')}",
+                user["username"],
+                request=request,
+                conn=conn,
+            )
         if reviewer.email:
             send_review_request_email(
                 reviewer.email,

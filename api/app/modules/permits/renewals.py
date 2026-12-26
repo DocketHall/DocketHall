@@ -207,7 +207,7 @@ def renew_permit(
                 [applicant_email],
                 f"[DocketHall] Renewal Application Received: {final_num}",
                 email_body,
-                link_path="/app#my-permits",
+                link_path=f"/app#my-permits/{new_id}",
                 request=request,
                 conn=conn,
             )

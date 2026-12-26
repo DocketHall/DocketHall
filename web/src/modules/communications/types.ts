@@ -209,6 +209,7 @@ export interface Notice {
   created_by?: string;
   /** Staff list only. */
   past_hide_date?: boolean;
+  notify_subscribers?: boolean;
 }
 
 /** A post as the editor holds it. */
@@ -225,6 +226,7 @@ export interface NoticeDraft {
   expires_at: string;
   is_pinned: boolean;
   is_published: boolean;
+  notify_subscribers: boolean;
 }
 
 /** A job application or a bidder's registration. */

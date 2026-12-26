@@ -94,12 +94,17 @@ export function useFoiaRequest(me?: UserPayload | null) {
     }
   }
 
-  async function lookUpFoia(e?: FormEvent<HTMLFormElement>) {
+  function openRequest(number: string) {
+    setFoiaLookupNum(number);
+    lookUpFoia(undefined, number);
+  }
+
+  async function lookUpFoia(e?: FormEvent<HTMLFormElement>, named?: string) {
     e?.preventDefault?.();
     if (foiaLookupBusy) return;
     setFoiaLookupErr(null);
     setFoiaLookupRes(null);
-    const number = foiaLookupNum.trim();
+    const number = (named ?? foiaLookupNum).trim();
     if (!number) {
       const msg = 'Enter the request number you were given.';
       setFoiaLookupErr({ message: msg, detail: [{ loc: ['query', 'request_number'], msg }] });
@@ -123,6 +128,6 @@ export function useFoiaRequest(me?: UserPayload | null) {
 
   return {
     foiaForm, setFoiaForm, foiaResult, foiaErr, foiaSubmitting, submitFoia,
-    foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia,
+    foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia, openRequest,
   };
 }

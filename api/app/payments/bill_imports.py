@@ -25,10 +25,9 @@ from typing import NamedTuple
 
 from fastapi import HTTPException, Request
 
-from .. import mail
 from ..email_addresses import validate_optional_email
 from ..db import pool
-from ..money import format_cents, read_cents
+from ..money import read_cents
 from ..registry import is_feature_enabled
 from ..rows import Conn
 from .account_balances import carry_charge_forward, lock_utility_accounts
@@ -37,9 +36,9 @@ from .bill_queries import (
     bill_by_reference, insert_numbered_bill, open_utility_cents, upsert_open_bill, utility_accounts_billed,
 )
 from .bill_access import refuse_new_bills_while_off
-from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, read_bill_amount, require_bill_type_permission
+from .bill_emails import email_new_bill
+from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, read_bill_amount, require_bill_type_permission
 from .schema import normalize_date
-from ..dates import in_words
 
 
 MAX_BILLS_CSV_ROWS = 5000
@@ -143,18 +142,6 @@ def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     return _Saved(bill.reference_number, not existing, kept["amount_due_cents"])
 
 
-def _email_text(bill: _ImportRow, saved: _Saved) -> tuple[str, str]:
-    """The subject and body that tell the customer about the bill."""
-    reference_number = saved.reference_number
-    subject = f"[DocketHall] New {bill.bill_type.title()} Statement — {reference_number}"
-    body = (
-        f"Hello {bill.payer_name or 'Resident'},\n\nA municipal statement ({reference_number}) for {format_cents(saved.amount_due_cents)} "
-        f"has been issued ({bill.description or bill.bill_type}). Due date: {in_words(bill.due_date) or 'Upon receipt'}.\n\n"
-        f"{lookup_hint(bill.bill_type, reference_number)}"
-    )
-    return subject, body
-
-
 def _lock_accounts(conn: Conn, rows: list[dict]) -> set[str]:
     """Lock every utility account the file names, or that a bill it names belongs to now. Returns their numbers."""
     billed = utility_accounts_billed(conn, [_text(r, "reference_number").upper() for r in rows])
@@ -195,8 +182,11 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, request: Request)
         to_email = [(bill, done) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
         emailed = 0
         for bill, done in to_email:
-            subject, body = _email_text(bill, done)
-            emailed += bool(mail.send_direct_email([bill.payer_email], subject, body, link_path=pay_link(done.reference_number), request=request, conn=conn))
+            emailed += email_new_bill(
+                conn, email=bill.payer_email, name=bill.payer_name, bill_type=bill.bill_type,
+                reference_number=done.reference_number, amount_cents=done.amount_due_cents,
+                description=bill.description, due_date=bill.due_date, request=request,
+            )
     created = sum(done.is_new for _, done in saved)
     return {
         "created": created, "updated": len(saved) - created, "skipped": len(errors),

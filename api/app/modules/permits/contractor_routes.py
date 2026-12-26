@@ -28,6 +28,7 @@ from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...db import pool
+from ...mail import send_direct_email
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import returned_row
 from ...storage import remove_storage_objects
@@ -277,6 +278,14 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="Contractor license number already exists") from None
         follow_contractor_status(conn, contractor_id, new_status or cur["status"], actor=user["username"])
+        if cur["status"] == "pending" and row["status"] == "active" and row["email"]:
+            send_direct_email(
+                [row["email"]],
+                "[DocketHall] Your contractor registration is approved",
+                f"The city approved the contractor registration for {row['business_name']} (license {row['license_number']}).",
+                link_path="/app/my-account/contractor",
+                conn=conn,
+            )
         record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), contractor_update_summary(contractor_id, cur["status"], row["status"]), conn=conn)
     return row_to_contractor(row, city_today())
 

@@ -322,7 +322,7 @@ def test_the_applicant_staff_and_first_reviewer_are_told(admin_client, api_app, 
     assert f"Permit {number} ({what}) was submitted by {applicant.user['username']} for 1 Main St." in body
     subject, body = sent[applicant.user["email"]]
     assert subject == f"[DocketHall] Permit Application Received: {number}"
-    assert f"Your permit application {number} ({what}) for 1 Main St has been received and is now in 'submitted' status." in body
+    assert f"Your permit application {number} ({what}) for 1 Main St has been received and is waiting for review." in body
     for part in ("Fee Amount: $7.00", "escrow deposit of $900.00", "Still needed: Design Plans."):
         assert part in body
     assert "create an account" not in body

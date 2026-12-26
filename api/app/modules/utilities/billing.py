@@ -28,6 +28,7 @@ from ...money import format_dollars, read_cents
 from ...payable import LateFeeRule
 from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, row_to_bill, late_fees
 from ...pdf_accessibility.status import other_format_html
+from ...payments.bill_emails import email_new_bill
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
 from ...rows import Conn, Row
@@ -279,6 +280,11 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
         bill = _insert_statement(conn, customer, charges, statement_meta, username)
         if account:
             _carry_forward_on_account(conn, account, bill, usage.meter_rows)
+        email_new_bill(
+            conn, email=customer.email, name=customer.name, bill_type="utility",
+            reference_number=bill["reference_number"], amount_cents=bill["amount_due_cents"],
+            description=bill["description"], due_date=due_date,
+        )
     return row_to_bill(bill, include_private=True)
 
 

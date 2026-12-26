@@ -27,7 +27,7 @@ Staff with the **Issue & Manage Municipal Citations** permission. The citations 
 4. Write the outcome in **Hearing Decision & Notes**.
 5. Select **Uphold Citation** or **Dismiss & Waive Citation**. To dismiss, read the amount to be waived and select **Dismiss and waive**.
 
-To be told about new contests, set up **Citation Contested / Hearing Requested** under **Citation Notifications** at the bottom of the screen, then save.
+With no one chosen, everyone who manages citations is emailed about a new contest. To send it to certain people, set up **Citation Contested / Hearing Requested** under **Citation Notifications** at the bottom of the screen, then save.
 
 ## What happens next
 

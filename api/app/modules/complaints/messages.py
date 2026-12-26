@@ -68,6 +68,13 @@ def _resident_case(conn: Conn, row: Row, user: dict) -> dict:
     )
 
 
+def complaint_link(row: Row) -> str:
+    """Where the person who filed reads this complaint: their own reports, or its entry in the public log."""
+    if row["complainant_user_id"]:
+        return f"/app#my-complaints/{row['id']}"
+    return f"/#complaints/{row['complaint_number']}"
+
+
 def _tell_complainant(conn: Conn, row: Row, text: str, request: Request) -> None:
     email = (row["complainant_email"] or "").strip()
     if not email and row["complainant_user_id"]:
@@ -77,7 +84,7 @@ def _tell_complainant(conn: Conn, row: Row, text: str, request: Request) -> None
             [email],
             f"[DocketHall] Update on Complaint {row['complaint_number']}",
             f"City staff posted an update regarding complaint {row['complaint_number']}:\n\n{text}",
-            link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints/log",
+            link_path=complaint_link(row),
             request=request,
             conn=conn,
         )

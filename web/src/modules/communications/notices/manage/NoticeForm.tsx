@@ -107,6 +107,17 @@ export default function NoticeForm({ vm }: { vm: NoticesVm }) {
             />
             <span>Pin to top</span>
           </label>
+          {(!editingId || !vm.baseForm.is_published) && (
+            <label className="check-option">
+              <input
+                type="checkbox"
+                className="keep-size"
+                checked={form.notify_subscribers}
+                onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, notify_subscribers: checked })); }}
+              />
+              <span>Email News, Notices &amp; Bids Subscribers When Published</span>
+            </label>
+          )}
         </div>
 
         <FormError error={saveErr} fields={{ title: 'notice-title', category: 'notice-cat', department: 'notice-dept', summary: 'notice-summary', body: 'notice-body', contact_info: 'notice-contact', attachment_url: 'notice-url', attachment_alt: 'notice-alt', alt_text: 'notice-alt', deadline_at: 'notice-deadline', expires_at: 'notice-expires' }} />

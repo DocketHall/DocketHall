@@ -33,6 +33,7 @@ from ...storage import remove_storage_objects
 from . import queries
 from .case_view import load_staff_case
 from .city_code import section_exists
+from .messages import complaint_link
 from .models import ComplaintPatchIn
 from .schema import VALID_ENFORCEMENT_STAGES, VALID_STATUSES
 
@@ -192,7 +193,7 @@ def tell_of_status(conn: Conn, row: Row, request: Request | None) -> None:
         [row["complainant_email"]],
         f"[DocketHall] Code Complaint {row['complaint_number']} Status Updated: {status}",
         f"Your complaint {row['complaint_number']} status has been updated to: {status}.\n\n{row['final_resolution'] or ''}".strip(),
-        link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints/log",
+        link_path=complaint_link(row),
         request=request,
         conn=conn,
     )

@@ -27,7 +27,7 @@ from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...db import pool
-from ...mail import send_notification_email
+from ...mail import send_direct_email, send_notification_email
 from ...rows import Conn, Row, returned_row
 from .contractor_uploads import store_contractor_document
 from .contractors import (
@@ -156,6 +156,16 @@ def self_register_contractor(
             request=request,
             conn=conn,
         )
+        if c["email"]:
+            send_direct_email(
+                [c["email"]],
+                "[DocketHall] We received your contractor registration",
+                f"We received the contractor registration for {biz} (license {lic}). "
+                "City staff will review it, and we will email you when it is approved.",
+                link_path="/app/my-account/contractor",
+                request=request,
+                conn=conn,
+            )
     return {"contractor": c}
 
 

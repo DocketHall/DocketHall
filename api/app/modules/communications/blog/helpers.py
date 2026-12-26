@@ -74,7 +74,7 @@ class PostIn(BaseModel):
     comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] = "inherit"
     image_alt: str = Field(default="", max_length=500)
     image_decorative: bool = False
-    notify_subscribers: bool = False
+    notify_subscribers: bool = True
 
 
 class PostPatch(BaseModel):

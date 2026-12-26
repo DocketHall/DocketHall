@@ -47,6 +47,7 @@ from .bill_access import (
     require_bill_type_permission,
     require_billing_staff,
 )
+from .bill_emails import email_new_bill
 from .bill_fields import (
     BillIn,
     BillPatchIn,
@@ -232,7 +233,7 @@ def list_bills(
 
 
 @router.post("/bills", status_code=201, response_model=BillOut, response_model_exclude_unset=True)
-def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
+def create_bill(body: BillIn, request: Request, user: dict = Depends(require_billing_staff)):
     require_bill_type_permission(user, body.bill_type)
     refuse_new_bills_while_off(body.bill_type)
     clean_amount_due = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
@@ -271,6 +272,11 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
                 row = insert_bill(conn, values, _BILL_COLS)
             if body.bill_type == "utility" and body.account_number.strip():
                 carry_charge_forward(conn, body.account_number.strip(), Decimal(read_cents(clean_amount_due) or 0) / 100)
+            email_new_bill(
+                conn, email=values["payer_email"], name=values["payer_name"], bill_type=body.bill_type,
+                reference_number=ref, amount_cents=read_cents(clean_amount_due) or 0,
+                description=values["description"], due_date=clean_due, request=request,
+            )
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None
     record_audit(user["username"], "bill.created", "municipal_bills", row["id"], f"Created {body.bill_type} bill {ref}")

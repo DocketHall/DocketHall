@@ -187,6 +187,7 @@ MODULE = CivicModule(
     ),
     alerts=Alerts(
         groups=("complaints",),
+        everyone_unless_chosen={"complaints_submitted": "complaints.manage", "complaints_work_order": "complaints.manage"},
         webhooks={
             "complaint.created": "311 / Code Complaint Filed",
             "work_order.created": "Public Works Order Created",

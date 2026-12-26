@@ -52,6 +52,7 @@ def shown_notice(r: Row, public_only: bool = False, today: date | None = None) -
         out["deadline_passed"] = r["deadline_at"] is not None and r["deadline_at"] < today
     if not public_only:
         out["created_by"] = r["created_by"]
+        out["notify_subscribers"] = bool(r["notify_subscribers"])
     return out
 
 
