@@ -36,6 +36,16 @@ def test_each_kind_of_paragraph_is_set_as_the_model_sets_it():
     assert _paragraph("[indent]Alternate <1>.") == '<p class="indent">Alternate &lt;1&gt;.</p>'
     assert _paragraph("Passed by the Council.") == '<p class="passed">Passed by the Council.</p>'
     assert _paragraph("Plain.") == "<p>Plain.</p>"
+    assert _paragraph("- salt\n- sand") == "<ul><li>salt</li><li>sand</li></ul>"
+
+
+@pytest.mark.parametrize(("body", "read"), [
+    ("It snows.", "RESOLUTION NO. 7 SNOW It snows."),
+    ("[center]NUMBER 7[/center]\n\nIt snows.", "NUMBER 7 SNOW It snows."),
+])
+def test_a_template_with_no_title_line_is_given_one_under_the_number(body, read):
+    pdf = render_legislative_document_pdf(city_name="Oakridge", doc_kind="resolution", doc_number="7", title="Snow", body=body)
+    assert words(pdf).startswith(read)
 
 
 @pytest.mark.parametrize(("kind", "attested"), [("resolution", "Attested City Clerk:"), ("ordinance", "Attested: City Clerk:")])
@@ -66,6 +76,10 @@ def test_a_generated_ordinance_fills_in_the_models_blanks(admin_client):
     assert "Effective on " in generate("2027-01-01")
 
 
+def _bodies(conn) -> dict[str, str]:
+    return {r["name"]: r["body_template"] for r in conn.execute("SELECT name, body_template FROM document_templates").fetchall()}
+
+
 def test_an_upgrade_rewords_only_templates_the_city_has_not_changed(admin_client):
     from app.db import pool
 
@@ -86,6 +100,15 @@ def test_an_upgrade_rewords_only_templates_the_city_has_not_changed(admin_client
         conn.execute("UPDATE document_templates SET body_template = %s WHERE name = 'Amending an Existing Ordinance'", (first,))
         conn.execute("UPDATE document_templates SET body_template = 'Ours' WHERE name = 'Standard Ordinance'")
         migrations._use_league_wording(conn)
-        now = {r["name"]: r["body_template"] for r in conn.execute("SELECT name, body_template FROM document_templates").fetchall()}
+        now = _bodies(conn)
     assert now["Amending an Existing Ordinance"] == bodies["Amending an Existing Ordinance"]
     assert now["Standard Ordinance"] == "Ours"
+
+    # The same first wording under another name, or in a template that is the city's own, is left alone.
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("UPDATE document_templates SET body_template = %s WHERE name = 'Standard Ordinance'", (first,))
+        conn.execute(
+            "UPDATE document_templates SET body_template = %s, is_system = FALSE WHERE name = 'Amending an Existing Ordinance'", (first,))
+        migrations._use_league_wording(conn)
+        now = _bodies(conn)
+    assert now["Standard Ordinance"] == first and now["Amending an Existing Ordinance"] == first

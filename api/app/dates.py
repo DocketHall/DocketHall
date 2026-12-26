@@ -101,7 +101,7 @@ def passed_date(value: str) -> str:
     day = saved_date(value)
     if not day:
         return "[insert day here] day of [insert month here], [insert year here]"
-    ending = "th" if 10 < day.day % 100 < 14 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
+    ending = "th" if 11 <= day.day <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
     return f"{day.day}{ending} day of {day:%B}, {day.year}"
 
 
