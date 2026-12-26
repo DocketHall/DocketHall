@@ -199,6 +199,13 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Compliance program not found")
+        # The latest visit is what the property's status says, so an older one does not replace it.
+        latest = cur["last_inspected_date"]
+        if latest and insp_d < latest:
+            raise field_error(
+                f"An inspection on {latest.isoformat()} is already recorded, so one dated before it cannot replace its result.",
+                "inspected_date",
+            )
         cycle_months = cur["cycle_months"] or 12
         next_d = add_months(insp_d, max(1, cycle_months)) if res == "passed" else (insp_d + timedelta(days=30))
         next_status = "active" if res == "passed" else ("non_compliant" if res == "failed" else cur["status"])
