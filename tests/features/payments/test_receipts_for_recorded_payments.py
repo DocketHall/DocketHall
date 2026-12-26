@@ -102,6 +102,7 @@ def test_a_rental_marked_paid_is_receipted_once(admin_client, sent):
     ok(admin_client.patch(url, json={"staff_notes": "Called"}))
     assert receipts(sent) == []
     ok(admin_client.patch(url, json={"payment_status": "paid"}))
+    assert len(receipts(sent)) == 1  # sent by the change to paid, not by saying it again
     ok(admin_client.patch(url, json={"payment_status": "paid"}))
     [body] = receipts(sent)
     assert said("$80.00", f"reservation {hall['number']}") in body
