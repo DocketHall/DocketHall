@@ -223,3 +223,56 @@ def test_the_email_after_a_visit_is_made_gives_no_date_to_come(admin_client, per
     sent.clear()
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": "passed"}))
     assert "is now marked 'passed'." in sent[-1]
+
+
+def test_a_visit_cannot_be_confirmed_until_it_has_a_date(admin_client, applicant_client, permit):
+    made = ok(ask(applicant_client, permit), 201)["inspections"][-1]
+    res = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"confirm": True})
+    assert (res.status_code, res.json()["detail"]) == (400, "Choose the date of the visit before you confirm it.")
+
+
+def test_a_change_to_an_unconfirmed_visit_says_staff_have_not_confirmed_it():
+    from app.modules.permits.inspections import _change_notice
+
+    before = {"result": "scheduled", "scheduled_date": "2026-03-13", "requested_window": ""}
+    after = {**before, "scheduled_date": "2026-03-16", "inspection_type": "Framing", "awaiting_confirmation": True}
+    notice = _change_notice({"permit_number": "P-1", "property_address": "1 Elm St"}, before, after, confirmed=False)
+    assert notice.endswith("is now asked for March 16, 2026. City staff have not confirmed it yet.")
+
+
+def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, applicant_client, permit):
+    from app.db import pool
+    from app.module_parts import AccountPage
+    from app.modules.permits.pages import account_inspections
+
+    for kind, result, awaiting in (("Asked", "scheduled", True), ("Seen", "failed", True), ("Set", "scheduled", False)):
+        sql("INSERT INTO permit_inspections (permit_id, inspection_type, result, awaiting_confirmation) VALUES (%s, %s, %s, %s)",
+            permit["id"], kind, result, awaiting)
+    owner = sql("SELECT applicant_user_id FROM permits WHERE id = %s", permit["id"])[0]
+    with pool.connection() as conn:
+        found = account_inspections(AccountPage(conn=conn, user={"id": owner}, email="", limit=10, offset=0))
+    assert {i["inspection_type"]: i["status"] for i in found} == {"Asked": "requested", "Seen": "failed", "Set": "scheduled"}
+
+
+def test_upcoming_inspections_are_those_still_to_come(api_app, monkeypatch):
+    from app.modules.permits.pages import inspection_totals
+
+    set_clock(monkeypatch, WEDNESDAY)
+    visits = [("scheduled", "2026-03-11"), ("requested", ""), ("passed", "2026-03-20"), ("scheduled", "2026-03-10")]
+    totals = inspection_totals([{"status": status, "scheduled_date": day} for status, day in visits])
+    assert totals == {"upcoming_inspections": 2}
+
+
+@pytest.mark.parametrize(("name", "title"), [
+    ("Certificate of Occupancy", "Certificate of Occupancy &amp; Completion"),
+    ("Certificate of Completion", "Certificate of Completion"),
+])
+def test_only_an_occupancy_certificate_also_says_completion(api_app, name, title):
+    from collections import defaultdict
+
+    from app.db import pool
+    from app.modules.permits.certificates import _certificate_html
+
+    permit = defaultdict(str, certificate_name=name, inspections=[])
+    with pool.connection() as conn:
+        assert f"<h1>{title}</h1>" in _certificate_html(conn, permit, passed=True)
