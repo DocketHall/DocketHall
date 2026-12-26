@@ -410,6 +410,16 @@ def _refusal(exc: Exception) -> str:
     return f" ({code}{f' on {step}' if step else ''})" if code else ""
 
 
+def _failure_message(exc: Exception, bucket: str) -> str:
+    """What to show staff, with what to change when the storage service refused the access key."""
+    if _error_code(exc) == "AccessDenied":
+        return (
+            f"Offsite backup failed{_refusal(exc)}. The saved access key is not allowed to use the bucket{bucket and " " + bucket}: "
+            "in your storage service, let the key's account add, list and delete files there."
+        )
+    return f"Offsite backup failed{_refusal(exc)}; check server logs."
+
+
 def offsite_failure_items(conn: Conn) -> list[dict]:
     """The action item for the latest offsite backup having failed. A later copy that works clears it."""
     cfg, _ = load_backup_policy(conn)
@@ -456,7 +466,7 @@ def _upload_snapshot(cfg: dict, secret: str, archive_password: str, actor_userna
             logger.warning("Could not delete old offsite backups", exc_info=True)
             problems.append(f"The new copy was saved, but older copies could not be deleted{_refusal(exc)}.")
     except Exception as exc:
-        safe_msg = f"Offsite backup failed{_refusal(exc)}; check server logs."
+        safe_msg = _failure_message(exc, str(cfg.get("s3_bucket") or ""))
         _record_offsite_error(actor_username=actor_username, error_msg=safe_msg)
         raise
     finally:

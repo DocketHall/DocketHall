@@ -157,3 +157,17 @@ def test_spots_that_must_be_paid_by_card_are_not_held_on_a_rejected_key(admin_cl
     res = anon_client.post("/api/calendar/spots/public/orders", json={
         "period_id": period, "spot_ids": [layout["groups"][0]["spots"][0]["id"]], "name": "Pat", "email": "pat@example.com"})
     assert (res.status_code, "Online reservations are not available" in res.json()["detail"]) == (400, True)
+
+
+@pytest.mark.parametrize("answer, is_offered, then", [
+    (b'{"id": "acct_1"}', True, ("Validated (Test mode: acct_1)", True)),
+    (401, False, ("Stripe rejected the secret key", False)),
+    (500, True, ("Saved without validation", False)),
+])
+def test_a_key_never_confirmed_is_checked_before_a_resident_is_offered_it(
+    admin_client, anon_client, answers, answer, is_offered, then
+):
+    switch_on(admin_client)
+    answers["answer"] = answer
+    assert offered(anon_client) is is_offered
+    assert saved() == then

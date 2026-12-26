@@ -102,6 +102,7 @@ TOOLS: list[AssistantTool] = [
             "properties": {
                 "query": {"type": "STRING", "description": "Optional search by address, permit number, or type"},
                 "status": {"type": "STRING", "description": "Optional status filter"},
+                "oldest_first": {"type": "BOOLEAN", "description": "Sort by the date submitted, longest waiting first. Set it to find who has waited longest."},
             },
         },
         changes_data=False,

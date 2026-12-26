@@ -20,14 +20,16 @@ from __future__ import annotations
 import json
 import logging
 import math
+from datetime import datetime
 
 from fastapi import HTTPException
 
 from ... import db, registry, storage
+from ...civic_time import city_timezone
 from ...db import pool
 from ...offers import MeetingItem, MeetingItems
 from ...registry import is_feature_enabled
-from ...rows import Row
+from ...rows import Conn, Row
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import (
     INSPECTION_RESULT_ALIASES,
@@ -118,13 +120,18 @@ def read_permit_document_tool(args: dict) -> tuple[dict, None]:
     return _extract_permit_docs_from_storage(permit["permit_number"], doc_rows)
 
 
+def _day(conn: Conn, moment: datetime | None) -> str:
+    """The city's date of a moment, or "" without one."""
+    return moment.astimezone(city_timezone(conn)).date().isoformat() if moment else ""
+
+
 def list_permits_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    rows = queries.search_permits(conn, q, st_f, limit=12)
+    rows = queries.search_permits(conn, q, st_f, limit=12, oldest_first=bool(args.get("oldest_first")))
     return (
-        {"ok": True, "permits": [{"permit_number": r["permit_number"], "type": r["permit_type_name"], "use": r["permit_use_name"], "address": wrap_untrusted(r["property_address"]), "status": r["status"], "fee": r["fee_amount"]} for r in rows]},
+        {"ok": True, "permits": [{"permit_number": r["permit_number"], "type": r["permit_type_name"], "use": r["permit_use_name"], "address": wrap_untrusted(r["property_address"]), "status": r["status"], "fee": r["fee_amount"], "submitted_on": _day(conn, r["submitted_at"])} for r in rows]},
         None,
     )
 
@@ -152,6 +159,7 @@ def get_permit_details_tool(call: ToolCall) -> ToolResult:
                 "project_description": wrap_untrusted(row["project_description"]),
                 "estimated_value": wrap_untrusted(row["estimated_value"]),
                 "status": row["status"],
+                "submitted_on": _day(conn, row["submitted_at"]),
                 "fee_amount": row["fee_amount"],
                 "payment_status": row["payment_status"],
                 "review_notes": row["review_notes"],

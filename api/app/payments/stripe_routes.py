@@ -53,6 +53,7 @@ from .bills import bill_ledger_route
 from .models import CheckoutOut, PaymentConfigOut, StripeSettingsOut, VerifySessionOut, WebhookOut
 from .bill_checkout import payable_kind
 from .reversals import is_for_this_city, record_reversals
+from .stripe_key import account_status, confirm_saved_key
 from ..dates import in_words
 
 
@@ -126,14 +127,6 @@ def _require_secrets_to_enable(body: StripeConfigIn, cur: _StripeSettings, secre
         )
 
 
-def _account_status(secret_key: str) -> str:
-    """Ask Stripe whose key this is, which also proves that it works."""
-    acct = stripe_api.stripe_request("GET", "/v1/account", secret_key)
-    mode = "Live" if secret_key.startswith("sk_live_") else "Test"
-    acct_name = (acct.get("settings") or {}).get("dashboard", {}).get("display_name") or acct.get("id") or "Stripe"
-    return f"Validated ({mode} mode: {acct_name})"
-
-
 def _clean_external_url(raw: str) -> str:
     if any(ord(c) < 32 or c == "\x7f" for c in raw) or "\\" in raw or "%5c" in raw.lower():
         raise HTTPException(status_code=400, detail="External payment URL contains invalid characters")
@@ -164,7 +157,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
     if body.secret_key is None and new_enabled and "validate_key" in body.model_fields_set and body.validate_key:
         # "Save & Validate" with the key field left blank checks the key already saved.
         try:
-            new_status = _account_status(new_sk)
+            new_status = account_status(new_sk)
             validated_now = True
         except stripe_api.StripeKeyRejected:
             validated_at, new_status = None, stripe_api.KEY_REJECTED
@@ -176,7 +169,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             validated_at = None
             new_status = ""
         elif body.validate_key:
-            new_status = _account_status(new_sk)
+            new_status = account_status(new_sk)
             validated_now = True
         else:
             validated_at = None
@@ -209,6 +202,8 @@ def get_public_payment_config():
         ext_url = get_external_payment_url(conn)
     with pool.connection() as conn:
         rejected = stripe_api.key_rejected(conn)
+    if secrets and not rejected:
+        rejected = not confirm_saved_key(secrets[0])
     if not secrets or rejected:
         return {"enabled": False, "currency": "usd", "external_payment_url": ext_url}
     return {"enabled": True, "currency": secrets[2], "external_payment_url": ext_url}

@@ -35,7 +35,9 @@ def permit_by_number(conn: Conn, number: str) -> Row | None:
     return conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_use_name, applicant_name, applicant_email, "
         "applicant_phone, owner_name, property_address, parcel_id, project_description, estimated_value, "
-        "status, fee_amount, payment_status, review_notes, custom_data, planning_data "
+        "status, fee_amount, payment_status, review_notes, custom_data, planning_data, "
+        "CASE WHEN status <> 'draft' THEN COALESCE((SELECT MIN(a.created_at) FROM permit_activity_log a "
+        "WHERE a.permit_id = permits.id AND a.action = 'Submitted'), permits.created_at) END AS submitted_at "
         "FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
         (number,),
     ).fetchone()
@@ -51,13 +53,22 @@ def received_permits(conn: Conn, *, limit: int, offset: int) -> list[Row]:
     ).fetchall()
 
 
-def search_permits(conn: Conn, text: str, status: str, *, limit: int) -> list[Row]:
+# When the application was sent in. One entered without that step counts from when it was made.
+_SUBMITTED_AT = (
+    "CASE WHEN status <> 'draft' THEN COALESCE((SELECT MIN(a.created_at) FROM permit_activity_log a "
+    "WHERE a.permit_id = permits.id AND a.action = 'Submitted'), permits.created_at) END AS submitted_at"
+)
+
+
+def search_permits(conn: Conn, text: str, status: str, *, limit: int, oldest_first: bool = False) -> list[Row]:
     """Permits by address, number or type, newest first, for staff. Drafts are left out unless that is the status."""
     like = f"%{text}%"
     return conn.execute(
-        "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, fee_amount "
-        "FROM permits WHERE (%s = '' OR property_address ILIKE %s OR permit_number ILIKE %s OR permit_type_name ILIKE %s) "
-        "AND ((%s = '' AND status <> 'draft') OR status = %s) ORDER BY id DESC LIMIT %s",
+        sql.SQL(
+            "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, fee_amount, {} "
+            "FROM permits WHERE (%s = '' OR property_address ILIKE %s OR permit_number ILIKE %s OR permit_type_name ILIKE %s) "
+            "AND ((%s = '' AND status <> 'draft') OR status = %s) ORDER BY {} LIMIT %s"
+        ).format(sql.SQL(_SUBMITTED_AT), sql.SQL("submitted_at, id" if oldest_first else "id DESC")),
         (text, like, like, like, status, status, limit),
     ).fetchall()
 

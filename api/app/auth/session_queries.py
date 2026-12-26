@@ -31,6 +31,8 @@ def start_session(conn: Conn, user_id: int, *, signed_in_ago: int = 0) -> str:
         "VALUES (%s, %s, now() + %s, now() - make_interval(secs => %s))",
         (session_token_hash(token), user_id, SESSION_TTL, signed_in_ago),
     )
+    # Every way of signing in ends here, registering included, so the Users list is never wrong about it.
+    conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (user_id,))
     return token
 
 

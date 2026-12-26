@@ -22,7 +22,7 @@ Know roughly what you are looking for: a person, a record number or an action.
 
 1. Open [**Audit Log**](/app/audit).
 2. Type a name, action or summary word in **Search Actor, Action, or Summary**.
-3. Narrow the list with **Category**.
+3. Narrow the list with **Category**. An older entry that saved a description instead of a category is filed under the start of its action.
 4. Select **Next** under the list to go further back. On the last page it loads older events.
 5. Select **Refresh** to see new events.
 
