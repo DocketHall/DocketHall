@@ -96,3 +96,28 @@ def test_311_requests_are_listed_on_the_account_with_the_verified_address(anon_c
     assert listed() == [
         {"title": f"311 request {number}", "detail": "Streetlight · 4 Birch Rd", "status": "open", "href": ""}
     ]
+
+
+def test_my_reports_lists_the_311_requests_sent_with_the_verified_address(anon_client):
+    email = an_address()
+    send = lambda **over: ok(anon_client.post("/api/complaints/work-orders/public", json={  # noqa: E731
+        "category": "Streetlight", "location": "4 Birch Rd", "description": "Lamp out", **over}), 201)
+    first = send(reporter_email=email)["work_order_number"]
+    newest = send(reporter_email=email.upper())["work_order_number"]
+    send(reporter_email=an_address())
+    send()
+    user = make_user(email=email)
+    client = sign_in(user["username"])
+
+    def listed(**params):
+        return ok(client.get("/api/complaints/mine", params=params))["service_requests"]
+
+    assert listed() == []
+    sql("UPDATE users SET email_verified = TRUE WHERE id = %s", user["id"])
+    assert listed() == [
+        {"work_order_number": number, "category": "Streetlight", "location": "4 Birch Rd", "status": "open"}
+        for number in (newest, first)
+    ]
+    assert [r["work_order_number"] for r in listed(limit=1)] == [newest]
+    sql("UPDATE users SET email = '' WHERE id = %s", user["id"])
+    assert listed() == []

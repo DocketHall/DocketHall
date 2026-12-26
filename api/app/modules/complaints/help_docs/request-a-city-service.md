@@ -33,7 +33,7 @@ Know where the problem is.
 
 City staff are told. If you gave an email, you get a message with the work order number right away, and again when work starts, when it is done, or if it is cancelled.
 
-To check later, enter the number under **Track 311 Work Order #** and select **Check 311 Status**. You see any answer staff wrote. These requests do not appear under **My Reports**. If you have an account, **My Account** lists the requests sent with its verified email address.
+To check later, enter the number under **Track 311 Work Order #** and select **Check 311 Status**. You see any answer staff wrote. If you have an account, **My Reports** and **My Account** list the requests sent with its verified email address.
 
 ## How to undo it
 
