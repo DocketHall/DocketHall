@@ -25,6 +25,7 @@ from ...money import parse_fee_cents
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
+from ...search_words import each_word
 from .fees import compute_permit_ledger_cents
 from .loading import link_counter_applications
 from .notifications import (
@@ -44,9 +45,9 @@ def search(conn: Conn, like: str) -> list[dict]:
     for r in conn.execute(
         "SELECT t.name AS type_name, u.name AS use_name, u.fee_amount FROM permit_uses u "
         "JOIN permit_types t ON t.id = u.permit_type_id "
-        "WHERE t.is_active = TRUE AND u.is_active = TRUE AND (t.name ILIKE %s OR u.name ILIKE %s) "
+        "WHERE t.is_active = TRUE AND u.is_active = TRUE AND concat_ws(' ', t.name, u.name) ILIKE ALL(%s) "
         "ORDER BY t.sort_order ASC, u.sort_order ASC LIMIT 6",
-        (like, like),
+        (each_word(like),),
     ).fetchall():
         results.append({
             "module_id": "permits",

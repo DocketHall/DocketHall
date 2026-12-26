@@ -25,16 +25,17 @@ from .notices import notice_response_items
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled, is_public_card_enabled
 from ...rows import Conn, returned_row
+from ...search_words import each_word
 
 
 def _search_pages(conn: Conn, like: str) -> list[dict]:
     """City pages and quick links."""
     results: list[dict] = []
     for r in conn.execute(
-        "SELECT title, summary, category FROM city_pages "
-        "WHERE is_public = TRUE AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) "
+        "SELECT title, summary, category, slug FROM city_pages "
+        "WHERE is_public = TRUE AND concat_ws(' ', title, summary, body) ILIKE ALL(%s) "
         "ORDER BY sort_order ASC, title ASC LIMIT 6",
-        (like, like, like),
+        (each_word(like),),
     ).fetchall():
         results.append({
             "module_id": "pages",
@@ -43,12 +44,13 @@ def _search_pages(conn: Conn, like: str) -> list[dict]:
             "title": r["title"],
             "subtitle": r["summary"] or r["category"] or "",
             "tab": "pages",
+            "slug": r["slug"],
         })
     for r in conn.execute(
         "SELECT label, description, url FROM city_quick_links "
-        "WHERE is_public = TRUE AND (label ILIKE %s OR description ILIKE %s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', label, description) ILIKE ALL(%s) "
         "ORDER BY sort_order ASC LIMIT 4",
-        (like, like),
+        (each_word(like),),
     ).fetchall():
         results.append({
             "module_id": "pages",
@@ -66,11 +68,11 @@ def _search_notices(conn: Conn, like: str) -> list[dict]:
     """Published notices and news."""
     results: list[dict] = []
     for r in conn.execute(
-        "SELECT title, summary, category FROM city_notices "
+        "SELECT id, title, summary, category FROM city_notices "
         f"WHERE is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
-        "AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) AND NOT (category = ANY(%s)) "
+        "AND concat_ws(' ', title, summary, body) ILIKE ALL(%s) AND NOT (category = ANY(%s)) "
         "ORDER BY is_pinned DESC, publish_at DESC LIMIT 6",
-        (like, like, like, off_notice_categories()),
+        (each_word(like), off_notice_categories()),
     ).fetchall():
         results.append({
             "module_id": "notices",
@@ -79,6 +81,7 @@ def _search_notices(conn: Conn, like: str) -> list[dict]:
             "title": r["title"],
             "subtitle": r["summary"] or r["category"].replace("_", " ").title(),
             "tab": "notices",
+            "slug": str(r["id"]),
         })
     return results
 
@@ -91,9 +94,9 @@ def _search_blog(conn: Conn, like: str) -> list[dict]:
         "JOIN blog_categories c ON c.id = p.category_id "
         "WHERE c.is_public = TRUE AND p.is_published = TRUE "
         f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
-        "AND (p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s) "
+        "AND concat_ws(' ', p.title, p.lead_in, p.body, p.tags::text) ILIKE ALL(%s) "
         "ORDER BY p.is_featured DESC, p.publish_at DESC LIMIT 6",
-        (like, like, like, like),
+        (each_word(like),),
     ).fetchall():
         results.append({
             "module_id": "blog",
@@ -111,11 +114,11 @@ def _search_forms(conn: Conn, like: str) -> list[dict]:
     """Open public forms and polls."""
     results: list[dict] = []
     for r in conn.execute(
-        "SELECT title, description, form_kind FROM city_forms "
+        "SELECT id, title, description, form_kind FROM city_forms "
         f"WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) "
-        "AND (title ILIKE %s OR description ILIKE %s) "
+        "AND concat_ws(' ', title, description) ILIKE ALL(%s) "
         "ORDER BY sort_order ASC LIMIT 6",
-        (like, like),
+        (each_word(like),),
     ).fetchall():
         results.append({
             "module_id": "forms",
@@ -123,18 +126,19 @@ def _search_forms(conn: Conn, like: str) -> list[dict]:
             "title": r["title"],
             "subtitle": r["description"] or "",
             "tab": "forms",
+            "slug": str(r["id"]),
         })
     return results
 
 
 def _search_directory(conn: Conn, like: str) -> list[dict]:
-    """Contacts, FAQs, community resources and board seats."""
+    """Contacts, FAQs, community resources, parks and other places, and board seats."""
     results: list[dict] = []
     for r in conn.execute(
         "SELECT name, title_role, department FROM city_directory_entries "
-        "WHERE is_public = TRUE AND (name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', name, title_role, department) ILIKE ALL(%s) "
         "ORDER BY is_elected DESC, sort_order ASC LIMIT 5",
-        (like, like, like),
+        (each_word(like),),
     ).fetchall():
         results.append({
             "module_id": "directory",
@@ -145,9 +149,9 @@ def _search_directory(conn: Conn, like: str) -> list[dict]:
         })
     for r in conn.execute(
         "SELECT question, category FROM city_faqs "
-        "WHERE is_public = TRUE AND (question ILIKE %s OR answer ILIKE %s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', question, answer) ILIKE ALL(%s) "
         "ORDER BY sort_order ASC LIMIT 5",
-        (like, like),
+        (each_word(like),),
     ).fetchall():
         results.append({
             "module_id": "directory",
@@ -159,9 +163,9 @@ def _search_directory(conn: Conn, like: str) -> list[dict]:
     if is_feature_enabled("communications", "resources"):
         for r in conn.execute(
             "SELECT name, category, address FROM city_community_resources "
-            "WHERE is_public = TRUE AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s) "
+            "WHERE is_public = TRUE AND concat_ws(' ', name, category, description, address) ILIKE ALL(%s) "
             "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 5",
-            (like, like, like, like),
+            (each_word(like),),
         ).fetchall():
             results.append({
                 "module_id": "directory",
@@ -171,10 +175,23 @@ def _search_directory(conn: Conn, like: str) -> list[dict]:
                 "tab": "directory",
             })
     for r in conn.execute(
+        "SELECT name, category, address FROM city_locations "
+        "WHERE is_public = TRUE AND concat_ws(' ', name, category, description, address, amenities) ILIKE ALL(%s) "
+        "ORDER BY sort_order ASC, name ASC LIMIT 5",
+        (each_word(like),),
+    ).fetchall():
+        results.append({
+            "module_id": "directory",
+            "module_label": "Location",
+            "title": r["name"],
+            "subtitle": " · ".join(x for x in (r["category"], r["address"]) if x),
+            "tab": "directory",
+        })
+    for r in conn.execute(
         "SELECT board_name, seat_name, member_name, is_vacant FROM city_board_members "
-        "WHERE is_public = TRUE AND (board_name ILIKE %s OR seat_name ILIKE %s OR member_name ILIKE %s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', board_name, seat_name, member_name) ILIKE ALL(%s) "
         "ORDER BY board_name ASC, sort_order ASC LIMIT 5",
-        (like, like, like),
+        (each_word(like),),
     ).fetchall():
         results.append({
             "module_id": "directory",

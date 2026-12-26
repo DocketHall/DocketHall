@@ -23,6 +23,7 @@ from ...module_parts import AccountPage
 from ...notification_items import Bell, snippet, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, Cursor, returned_row
+from ...search_words import each_word
 
 logger = logging.getLogger(__name__)
 
@@ -35,9 +36,9 @@ def search(conn: Conn, like: str) -> list[dict]:
     for r in conn.execute(
         "SELECT title, category, doc_number, expiration_date, auto_unpublish_on_expire "
         "FROM repository_documents WHERE is_public = TRUE "
-        "AND (title ILIKE %s OR tags ILIKE %s OR doc_number ILIKE %s) "
+        "AND concat_ws(' ', title, tags, doc_number) ILIKE ALL(%s) "
         "ORDER BY id DESC LIMIT 12",
-        (like, like, like),
+        (each_word(like),),
     ).fetchall():
         if r["auto_unpublish_on_expire"] and r["expiration_date"]:
             try:

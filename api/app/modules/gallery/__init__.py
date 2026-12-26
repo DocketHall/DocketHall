@@ -16,7 +16,7 @@
 """Photo Gallery module definition."""
 from ...module_parts import BackupTable, Files, PublicCard, PublicSite, StoredFiles
 from ...registry import CivicModule
-from . import public_routes, routes, schema
+from . import public_routes, routes, schema, search
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -69,7 +69,7 @@ MODULE = CivicModule(
         ("GET", "/api/gallery/public/photos/*/image", 60, 60),
         ("POST", "/api/gallery/public/photos/*/like", 60, 60),
     ],
-    public=PublicSite(cards=(PublicCard("gallery", "/gallery"),)),
+    public=PublicSite(cards=(PublicCard("gallery", "/gallery"),), search=search.search),
     files=Files(
         stored=(
             StoredFiles("photo_items", "object_key", "Photo gallery: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),

@@ -49,6 +49,11 @@ def has_every_word(text: str, words: str) -> bool:
     return all(word in low or (len(word) > 3 and word.endswith("s") and word[:-1] in low) for word in words.lower().split())
 
 
+def each_word(like: str) -> list[str]:
+    """For ``ILIKE ALL``: a pattern for each word of the pattern ``like``. A plural also finds the singular."""
+    return [f"%{word[:-1] if len(word) > 3 and word.lower().endswith('s') else word}%" for word in like[1:-1].split()]
+
+
 def relevance(hit: dict, searches: list[str]) -> int:
     """How well a hit matches: the words together in its title, then all in its title, then all in what is shown of it."""
     title = str(hit.get("title") or "")
