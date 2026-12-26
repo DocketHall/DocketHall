@@ -23,13 +23,13 @@ Staff with permission to manage agendas.
 
 1. Open [**Manage Agendas**](/app/agendas), open the meeting and select **Meeting & Minutes**.
 2. Keep **Live Clerk Console** selected.
-3. Select **Call to Order** to note the time.
-4. To show the current item and votes to the public, select **Broadcast Board**. **Open Voting Board** shows the board itself.
+3. Select **Call to Order** to note the time. **Adjourn** works only after this.
+4. To show the current item and votes to the public, select **Broadcast Board**. **Open Voting Board** shows the board itself. It opens once the agenda is finalized, and residents see nothing until then.
 5. Move between items with **Prev Item**, **Next Item** or the item list.
 6. For public comment, find the **Speaker Queue**. It shows the organization and topic that people typed when they signed up. The public sees the organization once you call the speaker up, and never the topic. Add people who sign up at the meeting with **Add walk-in speaker** and **Add**. Select **Call Up** to start their time, then **Done** or **Skip**.
 7. You can also run the **Public Comment Speaker Timer** yourself with **Start**, **Pause** and **Reset**.
 8. Fill in **Motion By** and **Second By**.
-9. For each member, press aye, nay, abstain or absent. **Vote Tally** fills in. Type the result in **Action / Outcome**.
+9. For each member, press aye, nay, abstain or absent. **Vote Tally** fills in. Type the result in **Action / Outcome**. A result such as Passed or Approved is saved only with more ayes than nays: a tie fails. The same person cannot make and second a motion.
 10. Select **Save Vote & Action** or **Save & Next Item**.
 11. At the end, select **Adjourn**.
 12. Select **Compile Draft Minutes**.
@@ -46,6 +46,8 @@ Select the item, change what is wrong and save again. Select **Live Board On** t
 
 ## If something goes wrong
 
+- "A motion passes only with more ayes than nays": check the votes, or record another result, such as Failed. If your rules need more than a simple majority, the app does not check that for you.
+- "The person who made the motion cannot also second it": change **Motion By** or **Second By**.
 - "Unsaved changes": save before you leave the page, or the entries are lost.
 - "Live Voting Board:" followed by an error: select **Try again**. Your recorded votes are saved separately.
 - Roll call shows the name a member signs in with: their account has no first and last name. Add them under **Manage Users**. Until then, the public sees "Council Member".
