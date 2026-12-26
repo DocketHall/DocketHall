@@ -23,7 +23,10 @@ import BusyButton from '../BusyButton.jsx';
 import Field from '../Field.jsx';
 import FormError from '../FormError.jsx';
 import { api } from '../api.js';
+import { validationError } from '../http.js';
 import { PROOF_KINDS, addressText } from '../savedAddresses.js';
+
+const MAX_PROOF_BYTES = 8 * 1024 * 1024; // as in api/app/residency_routes.py
 
 /** Asks the city to verify `address`. `onSaved` gets every address of the account. */
 interface VerifyAddressFormProps {
@@ -46,6 +49,10 @@ export default function VerifyAddressForm({ address, checks, headingRef, onSaved
     e.preventDefault();
     if (sending) return;
     setError(null);
+    if (!inPerson && file && file.size > MAX_PROOF_BYTES) {
+      setError(validationError([{ loc: ['body', 'file'], msg: 'The file must be 8 MB or smaller' }]));
+      return;
+    }
     setSending(true);
     const body = new FormData();
     body.append('proof_kind', kind);

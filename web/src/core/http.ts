@@ -95,6 +95,11 @@ export function formatApiError(data: unknown, fallback = 'Request failed'): stri
  * An error for checks a form makes itself, in the shape the server uses, so FormError shows
  * and marks them the same way: `validationError([{ loc: ['body', 'latitude'], msg: '…' }])`.
  */
+/** What to say when a refusal has no words of its own, as when the web server turns an upload away before the app sees it. */
+export function refusalFallback(status: number) {
+  return status === 413 ? 'The file is too large.' : undefined;
+}
+
 export function validationError(detail: { loc: string[]; msg: string }[]) {
   return new ApiError(formatApiError({ detail }), 0, detail);
 }
@@ -194,7 +199,7 @@ export async function api<T = JsonAnswer>(path: string, opts: ApiOptions = {}): 
   const r = await apiFetch(path, opts);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
-    throw new ApiError(formatApiError(data), r.status, data?.detail);
+    throw new ApiError(formatApiError(data, refusalFallback(r.status)), r.status, data?.detail);
   }
   return data;
 }
