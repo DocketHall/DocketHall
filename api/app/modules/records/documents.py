@@ -40,6 +40,7 @@ from .queries import (
     lock_record,
     newest_records_with,
     number_record,
+    public_record_facets,
     public_records,
     staff_records,
     stored_files_of,
@@ -177,6 +178,15 @@ def list_public(conn: Conn, *, category: str, year: str, words: str, limit: int,
     return public_records(
         conn, category=category.strip(), year=year.strip(), words=words.strip(), today=city_today(conn), limit=limit, offset=offset
     )
+
+
+def public_filters(conn: Conn) -> dict:
+    """What residents can narrow the public list by: only what would find something."""
+    rows = public_record_facets(conn, today=city_today(conn))
+    return {
+        "categories": sorted({r["category"] for r in rows if r["category"]}, key=str.lower),
+        "years": sorted({r["year"] for r in rows if len(r["year"]) == 4 and r["year"].isdigit()}, reverse=True),
+    }
 
 
 def public_answers(conn: Conn, rows: list[Row]) -> list[dict]:

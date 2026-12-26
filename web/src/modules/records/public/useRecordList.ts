@@ -15,15 +15,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { publicData } from '../../../core/publicRequest.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { usePagedList } from '../../../core/usePagedList.js';
+import { CATEGORIES } from '../recordFields.js';
 import type { RepositoryRecord } from '../types.js';
 
 const RECORDS_PAGE_SIZE = 200;
 
-/** Published records for the search and category, and the loaded ones narrowed to a year. */
+/** What the list can be narrowed by: the categories and years that published records have. */
+function useRecordFilterOptions() {
+  const [options, setOptions] = useState<{ categories: string[]; years: string[] }>({ categories: CATEGORIES, years: [] });
+  useEffect(() => {
+    publicData('/api/records/public/filters', null)
+      .then((d: { categories?: string[]; years?: string[] } | null) => {
+        // Without an answer, the usual categories still narrow the list.
+        if (d?.categories && d.years) setOptions({ categories: d.categories, years: d.years });
+      })
+      .catch(() => {});
+  }, []);
+  return options;
+}
+
+/** Published records for the search, category and year. */
 export function useRecordList({ q, category, year }: { q: string; category: string; year: string }) {
   const [updatingIds, setUpdatingIds] = useState(() => new Set<number>());
 
@@ -37,27 +52,16 @@ export function useRecordList({ q, category, year }: { q: string; category: stri
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (category) params.set('category', category);
+    if (year) params.set('year', year);
     if (offset) params.set('offset', String(offset));
     const qs = params.toString();
     const d = await publicFetch(`/api/records/public${qs ? `?${qs}` : ''}`, { fallback: 'Public records could not be loaded.' });
     return Array.isArray(d) ? d : (d.items || []);
-  }, [q, category]);
+  }, [q, category, year]);
   const list = usePagedList(loadPage, { pageSize: RECORDS_PAGE_SIZE, delay: q ? 200 : 0 });
   const items: RepositoryRecord[] = list.items;
 
-  const yearOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const r of items) {
-      const y = (r.effective_date || r.created_at || '').slice(0, 4);
-      if (/^\d{4}$/.test(y)) set.add(y);
-    }
-    return [...set].sort((a, b) => b.localeCompare(a));
-  }, [items]);
+  const { categories: categoryOptions, years: yearOptions } = useRecordFilterOptions();
 
-  const visibleItems = useMemo(() => {
-    if (!year) return items;
-    return items.filter((r) => (r.effective_date || r.created_at || '').startsWith(year));
-  }, [items, year]);
-
-  return { updatingIds, list, items, yearOptions, visibleItems };
+  return { updatingIds, list, items, categoryOptions, yearOptions };
 }

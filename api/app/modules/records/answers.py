@@ -37,6 +37,11 @@ class RecordFileOut(PublicAnswer):
     archive_url: str | None = None
 
 
+class RecordFiltersOut(PublicAnswer):
+    categories: list[str]
+    years: list[str]
+
+
 class RecordOut(PublicAnswer):
     id: int
     doc_number: str | None
