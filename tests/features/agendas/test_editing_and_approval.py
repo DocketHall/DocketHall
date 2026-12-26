@@ -582,3 +582,11 @@ def test_a_new_item_joins_its_section_instead_of_going_last(admin_client):
     items = res.json()["items"]
     assert [i["title"] for i in items] == ["Call to order", "Reports", "Salt contract", "Adjournment"]
     assert [i["position"] for i in items] == [1, 2, 3, 4]
+
+
+def test_an_unfinished_roll_call_entry_is_not_attendance():
+    """A member with no vote, or a vote with nobody named, shows nobody as there."""
+    from app.modules.agendas.minutes import _attendance_from_roll_calls
+
+    entries = [{"member": "Ito", "vote": ""}, {"member": "", "vote": "aye"}]
+    assert _attendance_from_roll_calls([{"minutes_roll_call": entries}]) == ""
