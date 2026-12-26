@@ -49,8 +49,8 @@ DONE_BY = {
     "tags hold what reflow needs, not that any PDF viewer shows it: none was tried.",
     "reflow_judge": "An AI model compared that narrow page with the PDF's pages and found nothing lost that a reader needs.",
     "keyboard": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, "
-    "and watched the screen. Preview and Safari on a Mac did not move the keyboard to any link, in these files or in "
-    "one DocketHall did not make.",
+    "and watched the screen. On a Mac, Preview and Safari did not move the keyboard to any link in the two of these "
+    "files tried, or in one DocketHall did not make.",
 }
 # What each script check shows when it finds nothing
 FOUND_NOTHING = {
