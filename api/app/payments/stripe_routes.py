@@ -455,7 +455,17 @@ def verify_checkout_session(body: VerifySessionIn):
         )
         # "duplicate" says only that the webhook got here first, not what it could do with the money.
         credited = outcome == "applied" or (outcome == "duplicate" and not _is_held_for_staff(sid))
-    return {"paid": paid and is_ours, "credited": credited, "item_type": item_type, "item_id": item_id}
+    return {
+        "paid": paid and is_ours, "credited": credited, "item_type": item_type, "item_id": item_id,
+        "reference": _reference_of(item_type, item_id) if paid and is_ours else "",
+    }
+
+
+def _reference_of(item_type: str, item_id: int) -> str:
+    kind = payable_kind(item_type)
+    with pool.connection() as conn:
+        item = kind.describe(conn, item_id) if kind else None
+    return item.reference if item else ""
 
 
 def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:

@@ -29,7 +29,7 @@ export function holdText(reg: Partial<PublicRegistration> | null) {
   }
   if (hasPayableFee(reg.fee_amount)) return `Your spot is held until ${until}. Pay the fee online or at City Hall to keep it.`;
   if (reg.confirmation_emailed) return `Your spot is held until ${until}. Open the link we emailed you to confirm it.`;
-  return `Your spot is held until ${until}. Confirm it from the link in your email, or contact the city.`;
+  return `Your spot is held until ${until}. Contact the city to confirm it.`;
 }
 
 // What the emailed link did.

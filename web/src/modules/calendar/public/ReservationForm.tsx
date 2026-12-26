@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { dayPrice } from '../../../core/money.js';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
@@ -39,7 +40,7 @@ function WhenFields({ calendar, request, single }: { calendar: Calendar; request
         <select name="facility_id" value={facId} onChange={(e) => setFacId(e.target.value)}>
           {data.facilities.map((f) => (
             <option key={f.id} value={f.id}>
-              {f.name} ({f.daily_fee}/day{f.hourly_fee ? `, ${f.hourly_fee}/hr` : ''})
+              {f.name} ({dayPrice(f.daily_fee, '/day')}{f.hourly_fee ? `, ${f.hourly_fee}/hr` : ''})
             </option>
           ))}
         </select>
@@ -90,7 +91,7 @@ function FacilityTerms({ facility: selectedFac, single }: { facility: Facility |
       {selectedFac && (selectedFac.description || selectedFac.rules || selectedFac.capacity || selectedFac.hourly_fee || selectedFac.deposit_amount) && (
         <div className="surface box-pad">
           <div>
-            <strong>{selectedFac.name}</strong> — {selectedFac.daily_fee}/24hrs
+            <strong>{selectedFac.name}</strong> — {dayPrice(selectedFac.daily_fee, '/24hrs')}
             {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}/hr` : ''}
             {selectedFac.deposit_amount ? ` + ${selectedFac.deposit_amount} deposit` : ''}
             {selectedFac.capacity ? ` · Capacity: ${selectedFac.capacity}` : ''}
