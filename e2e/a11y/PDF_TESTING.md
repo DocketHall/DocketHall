@@ -253,6 +253,16 @@ one, so it does not count. Firefox's 2.4.3 answers rest on the planted wrong ord
 The answers are saved in `pdf_keyboard_answers.json`. To try some files only:
 `e2e/pdf-keys/run.sh "$WORK" firefox samples out memo`, then read `$WORK/out/results.json` and the screenshots.
 
+**The driver behind the answers of 2026-12-25**, by commit. A group kept from an earlier one did not run the code
+that changed later.
+
+| Files | Driver |
+|---|---|
+| The 4 samples with links, both viewers, and 35 without links in Chromium | 2a5157ce |
+| The 37 samples without links in Firefox, and 2 in Chromium | 366bd757 |
+| Planted: cropped, dead, order, off page, unsized, untabbed | 2a5157ce, with the files of 264da080 |
+| Planted: keyboard trap (Chromium), held field (Firefox), Shift+Tab (Chromium), control (both) | 977e0688 |
+
 **Preview and Safari** are tried in the virtual machine, with VoiceOver off:
 
 ```bash
