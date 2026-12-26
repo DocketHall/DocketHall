@@ -269,7 +269,6 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
       const res = await api('/api/codification/admin');
       const list = res?.chapters || [];
       setChapters(list);
-      if (list.length && !chapterId) setChapterId(String(list[0].id));
     } catch (error) {
       setLoaded(false);
       setErr(error);

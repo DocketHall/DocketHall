@@ -393,6 +393,7 @@ def test_codifying_with_blank_text_keeps_the_existing_section(admin_client, chap
     admin_client.patch(
         f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json={"description": "Agenda summary"}
     )
+    record_outcome(admin_client, agenda["id"], agenda["items"][0]["id"], minutes_action="Passed")
     assert adopt(admin_client, agenda, chapter_id).status_code == 400
     res = adopt(admin_client, agenda, chapter_id, body="Fences may be six feet.", section_title="Fences", is_published=False)
     assert res.status_code == 200, res.text
@@ -406,6 +407,9 @@ def test_codifying_with_blank_text_keeps_the_existing_section(admin_client, chap
 
 def test_codifying_does_not_change_approved_minutes(admin_client, chapter_id):
     agenda = make_agenda(admin_client, "Ordinance on signs")
+    record_outcome(
+        admin_client, agenda["id"], agenda["items"][0]["id"], minutes_roll_call=[{"member": "A", "vote": "aye"}]
+    )
     patch_agenda(admin_client, agenda["id"], minutes_status="approved")
     assert adopt(admin_client, agenda, chapter_id, body="Signs.").status_code == 200
     item = get_agenda(admin_client, agenda["id"])["items"][0]

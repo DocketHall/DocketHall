@@ -30,12 +30,15 @@ Have the chapter prefix, section number, title and adopted text.
 8. Select **Formatted Preview** to check the layout.
 9. Select **Save Section**.
 
-An adopted ordinance can also be added from its agenda item: open **Adopt Ordinance & Tag in City Code**. That needs permission for both agendas and the city code.
+An adopted ordinance can also be added from its agenda item: open **Adopt Ordinance & Tag in City Code**. Record the passing vote on the item first, as an action such as Passed or as the votes. Then choose the **Code Chapter** and select **Adopt & Tag City Code**. That needs permission for both agendas and the city code.
+
+Each section number can be used once in the whole code, because links and citations go by the number. Articles, divisions and series may repeat from chapter to chapter.
 
 ## What happens next
 
 - A section added here starts as a draft. The public cannot see it. See [Amend and publish the city code](amend-and-publish-the-city-code.md).
 - A new section added from an agenda item is public at once, if its chapter is public. An existing section keeps its published or draft setting.
+- People subscribed to city code alerts are emailed when adoption adds or changes a section the public can see.
 
 ## How to undo it
 
@@ -43,7 +46,8 @@ Select **Delete** next to a section or chapter (for a section, it is in the row'
 
 ## If something goes wrong
 
-- "Section number ... already exists in this chapter": use another number, or edit the existing section.
+- "Section number ... already exists in this chapter" or "already exists in chapter ...": use another number, or edit the existing section.
+- "No passing vote is recorded for this item": record the vote in the **Live Clerk Console** or in **Full Minutes & PDF**, then adopt it.
 - "Chapter prefix ... already exists": pick that chapter from the list.
 - "The recorded outcome shows this item did not pass": check the item's minutes before adopting it.
 
