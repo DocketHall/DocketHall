@@ -187,9 +187,9 @@ def qr_verification_html(label: str, verify_url: str, *, alt: str) -> str:
         'display:flex;justify-content:space-between;align-items:center;gap:12pt;">'
         '<div style="font-size:8.5pt;min-width:0;overflow-wrap:anywhere;">'
         '<h2 style="margin:0;border:none;padding:0;font-size:8.5pt;color:inherit;">Official Verification</h2>'
-        f"{esc(label)}<br/>"
+        f'<div data-tag="P">{esc(label)}<br/>'
         f"Authorized Official: {blank('14em', 'Signature')}<br/>"
-        f"Verify: {esc(verify_url)}"
+        f"Verify: {esc(verify_url)}</div>"
         "</div>"
         f"{qr_img}"
         "</div>"

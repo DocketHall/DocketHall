@@ -274,7 +274,7 @@ def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> s
     parts = [_logo_html(logo_bytes, prefs.get("city_name") or prefs.get("city_title") or "")]
     header_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
     if header_parts:
-        parts.append(f'<div class="kicker">{escape_html(" — ".join(header_parts))}</div>')
+        parts.append(f'<div class="kicker" data-tag="P">{escape_html(" — ".join(header_parts))}</div>')
     parts.append(f'<h1>{escape_html(agenda["title"])}</h1>')
     meta_parts = []
     if agenda.get("meeting_date"):
@@ -368,6 +368,7 @@ def _render_table_html(
         )
         thead = "".join(f'<th scope="col">{_cell_html(header[i])}</th>' for i in columns)
         # A split table repeats the first column so that each part's rows have a name
+        named = len(groups) > 1 or names_the_rows([row[0] for row in body])
         tbody = "".join("<tr>" + "".join(
             f'<th scope="row">{_cell_html(row[i])}</th>' if i == 0 and named else f"<td>{_cell_html(row[i])}</td>"
             for i in columns) + "</tr>" for row in body)
@@ -379,7 +380,6 @@ def _render_table_html(
         parts.append(
             f"<p><strong>Only the first {_MAX_TABLE_COLS} columns are shown. "
             "Ask the City Clerk for the original file.</strong></p>"
-        named = len(groups) > 1 or names_the_rows([row[0] for row in body])
         )
     if truncated:
         parts.append(f"<p>(Table truncated to first {len(trimmed)} rows)</p>")
@@ -490,10 +490,12 @@ def render_csv_body_html(data: bytes) -> str:
 
 
 def render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+    table = render_csv_body_html(data)
+    caption = ' data-tag="Caption"' if "<table" in table else ""
     parts = [
         f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
-        f'<p class="meta">CSV file: {escape_html(doc["filename"])}</p>',
-        render_csv_body_html(data),
+        f'<p class="meta"{caption}>CSV file: {escape_html(doc["filename"])}</p>',
+        table,
     ]
     return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
@@ -542,12 +544,8 @@ def image_attachment_html(doc: dict, data: bytes, style: str = "max-width:100%;m
 
 
 def render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
-        f'<p class="meta">Image: {escape_html(doc["filename"])}</p>',
-    ]
     try:
-        parts.append(image_attachment_html(doc, data, "max-width:6.8in;max-height:8.2in;"))
+        picture, caption = image_attachment_html(doc, data, "max-width:6.8in;max-height:8.2in;"), ' data-tag="Caption"'
     except Exception:
         logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
         picture, caption = "<p>[Unable to embed image attachment]</p>", ""
