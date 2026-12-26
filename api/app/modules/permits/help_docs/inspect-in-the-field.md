@@ -20,7 +20,7 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 
 ## Steps
 
-1. To schedule, open the permit from [**Permit Review Queue**](/app/permits-review), open **Inspections**, enter the **Inspection Type**, date, **Preferred Window** and **Inspector** (use their username), and select **Schedule Inspection**. A visit still to be made cannot be dated in the past. An applicant's request has no inspector: it waits in Action Items as **Inspection Request** until you type a name under **Inspector** on the permit's **Inspections** tab.
+1. To schedule, open the permit from [**Permit Review Queue**](/app/permits-review), open **Inspections**, enter the **Inspection Type**, date, **Preferred Window** and **Inspector** (choose their username; a name that no staff account has is marked, as the visit is then in nobody's **Assigned to Me** list), and select **Schedule Inspection**. A visit still to be made cannot be dated in the past. An applicant's request has no inspector: it waits in Action Items as **Inspection Request** until you type a name under **Inspector** on the permit's **Inspections** tab.
 2. In the office, open [**Field Inspector Mode**](/app/field-inspector) while connected. Leave the page open.
 3. Choose **Today's Queue**, **Assigned to Me**, **All Scheduled** or **Route Map**, and select **Inspect**. A visit whose date has passed with no result is marked **Overdue**.
 4. Mark each checklist item **Pass**, **Fail** or **N/A**.

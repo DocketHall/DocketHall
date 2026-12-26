@@ -57,8 +57,8 @@ export function applicationAnswers(
   { labels, selectedType, selectedUse, showProperty, forSomeoneElse }: Shown & { selectedUse?: PermitUse | null; forSomeoneElse: boolean },
 ): { id: string; title: string; fixed?: boolean; answers: Answer[] }[] {
   const files = [
-    ...form.draftDocs.map((d): Answer => [d.category, d.name]),
-    ...form.queuedDocs.map((q): Answer => [q.category, q.file.name]),
+    ...form.draftDocs.map((d): Answer => [d.item || d.category, d.name]),
+    ...form.queuedDocs.map((q): Answer => [q.item || q.category, q.file.name]),
   ];
   return [
     {

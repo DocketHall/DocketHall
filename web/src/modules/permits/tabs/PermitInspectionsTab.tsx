@@ -22,10 +22,16 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import InspectionScheduling from './InspectionScheduling.jsx';
 import InspectionChecklist from './InspectionChecklist.jsx';
-import type { Inspection, InspectionChanges, PermitDetail } from '../detailTypes.js';
+import type { Inspection, InspectionChanges, PermitDetail, StaffUser } from '../detailTypes.js';
 
-export default function PermitInspectionsTab({ permit, isManager, onUpdated }: {
-  permit: PermitDetail; isManager?: boolean; onUpdated: (permit: PermitDetail) => void;
+/** A visit is in someone's Assigned to Me list when its inspector holds their username. */
+function namesNobody(inspector: string, staff: StaffUser[]) {
+  const name = inspector.toLowerCase();
+  return Boolean(name) && staff.length > 0 && !staff.some((s) => name.includes(s.username.toLowerCase()));
+}
+
+export default function PermitInspectionsTab({ permit, isManager, staffUsers = [], onUpdated }: {
+  permit: PermitDetail; isManager?: boolean; staffUsers?: StaffUser[]; onUpdated: (permit: PermitDetail) => void;
 }) {
   const [openChecklistId, setOpenChecklistId] = useState<number | null>(null);
   const [newCheckItem, setNewCheckItem] = useState('');
@@ -45,6 +51,11 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }: {
     <div className="card">
       <h2>Inspections &amp; Field Checklists</h2>
       {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them, and an inspector when you leave the box.</p>}
+      {isManager && (
+        <datalist id="permit-inspector-names">
+          {staffUsers.filter((s) => s.can_manage_permits).map((s) => <option key={s.id} value={s.username} />)}
+        </datalist>
+      )}
       <InspectionScheduling permit={permit} isManager={isManager} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
 
       {!inspections.length ? (
@@ -74,6 +85,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }: {
                         <input aria-label={`Inspector of ${ins.inspection_type}`}
                           key={ins.inspector}
                           className="inline-select"
+                          list="permit-inspector-names"
                           placeholder="Not assigned"
                           maxLength={1000}
                           defaultValue={ins.inspector || ''}
@@ -84,6 +96,9 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }: {
                           }}
                         />
                       ) : (ins.inspector || '—')}
+                      {isManager && namesNobody(ins.inspector || '', staffUsers) && (
+                        <div className="text-warn fine-print">No staff account has this name, so the visit is in nobody’s Assigned to Me list.</div>
+                      )}
                     </td>
                     <td>
                       <button
