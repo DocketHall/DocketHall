@@ -168,7 +168,7 @@ def render_pdf_ua(
         if show_page_numbers
         else ""
     )
-    wm_html = f'<div class="draft-watermark">{esc(watermark_text)}</div>' if watermark_text else ""
+    wm_html = f'<div class="draft-watermark" data-tag="Watermark">{esc(watermark_text)}</div>' if watermark_text else ""
     full_html = f"""<!doctype html>
 <html lang="{esc(lang)}">
 <head>

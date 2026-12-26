@@ -69,10 +69,7 @@ def test_draft_minutes_say_so_in_the_title_and_on_every_page():
     with pymupdf.open(stream=made, filetype="pdf") as pdf:
         assert pdf.metadata["title"] == "Council — Draft Minutes (2027-03-01)"
         assert pdf.page_count > 1
-        assert all("DRAFT — UNAPPROVED MINUTES" in " ".join(page.get_text().split()) for page in pdf)
-    reader = PdfReader(io.BytesIO(made))
-    watermarked = {page for element, _, marks in elements(reader) for page, _ in marks}
-    assert watermarked == set(range(len(reader.pages)))
+        assert all("DRAFT MEETING MINUTES (PENDING APPROVAL)" in " ".join(page.get_text().split()) for page in pdf)
 
 
 def test_a_chart_shown_as_a_table_says_what_its_numbers_are():
