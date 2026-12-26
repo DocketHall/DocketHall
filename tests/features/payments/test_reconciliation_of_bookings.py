@@ -53,6 +53,12 @@ def test_rental_and_program_fees_are_counted(admin_client):
     assert len(lines(admin_client, bill_type="reservation", date_from="2000-01-01")) == 4
     [total] = ok(admin_client.get(REPORT, params={"bill_type": "reservation"}))["summary"]
     assert (total["billed"], total["collected"]) == ("$185.00", "$80.00")
+    # A card payment is shown as one, and counts on the day it was made.
+    sql("INSERT INTO stripe_processed_sessions (session_id, item_type, item_id) "
+        "SELECT 'cs_hall', 'reservation', id FROM facility_reservations WHERE reservation_number = %s", paid["number"])
+    sql("UPDATE stripe_processed_sessions SET processed_at = '1999-06-01T12:00:00Z' WHERE session_id = 'cs_hall'")
+    [card] = lines(admin_client, bill_type="reservation", date_to="2000-01-01").values()
+    assert (card["Reference #"], card["Payment Method"], card["Payment Ref"]) == (paid["number"], "card", "cs_hall")
 
 
 def test_spot_sales_are_counted_less_what_was_refunded(admin_client):

@@ -100,7 +100,10 @@ class ReservationsTests(unittest.TestCase):
 
         fake_conn = MagicMock()
         fake_conn.transaction.return_value = nullcontext()
-        fake_conn.execute.side_effect = UniqueViolation("duplicate key value")
+        # The name is free when looked up, and taken by the time it is saved.
+        free = MagicMock()
+        free.fetchone.return_value = None
+        fake_conn.execute.side_effect = [free, UniqueViolation("duplicate key value")]
 
         with (
             patch.object(routes, "require_not_demo_mode"),
