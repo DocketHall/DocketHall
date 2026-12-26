@@ -125,8 +125,14 @@ _NAMES: dict[str, Callable[[CivicModule], Iterable[str]]] = {
 
 def _tool_sections(modules: list[CivicModule]) -> Iterator[str]:
     cards = {card for m in modules for card in _cards(m)}
+    installed = {m.id for m in modules}
     for m in modules:
-        if unknown := {tool.public_section.card for tool in m.assistant_tools if tool.public_section} - cards:
+        named = {
+            tool.public_section.card
+            for tool in m.assistant_tools
+            if tool.public_section and (not tool.public_section.owner or tool.public_section.owner in installed)
+        }
+        if unknown := named - cards:
             yield f"{m.id}: no module has these sections of the home page: {_listed(unknown)}"
 
 

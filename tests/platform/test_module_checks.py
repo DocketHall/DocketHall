@@ -83,6 +83,13 @@ def test_an_assistant_tool_may_follow_the_section_of_another_module():
     assert module_checks.problems([sheds, barns]) == []
 
 
+def test_an_assistant_tool_may_follow_a_module_that_is_not_installed():
+    sheds = replace(SHEDS, assistant_tools=_tool(public_section=PublicSection("barns", ("sheds.manage",), owner="barns")))
+    assert module_checks.problems([sheds]) == []
+    barns = CivicModule(id="barns", name="Barns", description="Barns.")
+    assert "no module has these sections of the home page: barns" in module_checks.problems([sheds, barns])[0]
+
+
 @pytest.mark.parametrize(("change", "what"), [
     ({"permissions": SHEDS.permissions}, "permission is named 'sheds.manage'"),
     ({"public": PublicSite(cards=(PublicCard("sheds"),))}, "section of the home page is named 'sheds'"),
