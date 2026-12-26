@@ -156,6 +156,9 @@ def _format_time(val: str | None) -> str:
     return s
 
 
+DRAFT_MINUTES = "DRAFT MEETING MINUTES (PENDING APPROVAL)"
+
+
 def html_to_pdf_bytes(
     body_html: str,
     title: str = "DocketHall Document",
@@ -169,7 +172,8 @@ def html_to_pdf_bytes(
         '@bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; color: #475569; }'
         if include_page_numbers else ""
     )
-    watermark_html = '<div class="draft-watermark">DRAFT — UNAPPROVED MINUTES</div>' if watermark_draft else ""
+    # A mark across each page is not in the tags, so it says only what the first line of the minutes says too.
+    watermark_html = f'<div class="draft-watermark" data-tag="Watermark">{DRAFT_MINUTES}</div>' if watermark_draft else ""
     full_html = f"""<!DOCTYPE html>
 <html lang="{escape_html(lang)}">
 <head>

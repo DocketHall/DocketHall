@@ -41,6 +41,7 @@ MINUTES_DRAFT_END = "[End of auto-generated draft]"
 
 
 from .doc_renderers import (
+    DRAFT_MINUTES,
     agenda_header_html,
     escape_html,
     esc_multiline,
@@ -441,7 +442,7 @@ def build_minutes_pdf(
     prefs = preferences or {}
     logo_bytes = _city_logo(prefs, fetch_doc_bytes)
 
-    kicker_text = "DRAFT MEETING MINUTES (PENDING APPROVAL)" if watermark_draft else "MEETING MINUTES (APPROVED)"
+    kicker_text = DRAFT_MINUTES if watermark_draft else "MEETING MINUTES (APPROVED)"
     parts = [
         f'<p class="kicker" style="color: #1d4ed8;">{escape_html(kicker_text)}</p>',
         agenda_header_html(agenda, prefs, logo_bytes),
