@@ -171,3 +171,17 @@ def test_a_filed_document_is_listed_as_the_kind_it_is(admin_client, applicant_cl
     sql("UPDATE permits SET parcel_verified_by = 'admin' WHERE id = %s", permit["id"])
     ok(attach(admin_client, permit, category), 201)
     assert sql("SELECT survey_type FROM property_surveys WHERE property_id = %s", parcel["id"]) == (kind,)
+
+
+@pytest.mark.parametrize(("category", "filed_as"), [("Site Survey", "boundary"), ("As-Built", "as_built")])
+def test_a_permits_drawing_is_filed_on_its_parcel_as_what_it_is(admin_client, applicant_client, category, filed_as):
+    from app.db import pool
+    from app.modules.permits.loading import get_permit_or_404
+    from app.modules.permits.surveys import file_permit_surveys
+
+    permit = make_permit(admin_client, applicant_client)
+    sql("INSERT INTO permit_documents (permit_id, doc_category, filename, object_key) VALUES (%s, %s, 'plan.pdf', %s)",
+        permit["id"], category, uid())
+    with pool.connection() as conn, conn.transaction():
+        assert file_permit_surveys(conn, get_permit_or_404(conn, permit["id"]), "clerk") == 1
+    assert sql("SELECT survey_type FROM property_surveys WHERE permit_id = %s", permit["id"])[0] == filed_as
