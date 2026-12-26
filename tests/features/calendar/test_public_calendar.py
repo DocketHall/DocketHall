@@ -161,7 +161,19 @@ def test_a_published_meeting_can_be_downloaded(admin_client, anon_client):
     assert res.headers["content-disposition"] == f'attachment; filename="meeting-{meeting}.ics"'
     lines = res.text.split("\r\n")
     assert f"UID:meeting-{meeting}@dockethall" in lines
-    assert {"SUMMARY:Regular Meeting", "LOCATION:City Hall", "DESCRIPTION:City Council"} <= set(lines)
+    assert {"SUMMARY:Regular Meeting", "DESCRIPTION:City Council"} <= set(lines)
+    assert not [line for line in lines if line.startswith("LOCATION")]
+
+    sql("UPDATE agenda_preferences SET meeting_location = 'Council Chambers, 2nd floor' WHERE id = 1")
+    named = anon_client.get(f"{URL}/public/ics", params=file).text.split("\r\n")
+    assert "LOCATION:Council Chambers\\, 2nd floor" in named
+
+
+def test_a_downloaded_event_names_only_a_place_it_has(admin_client, anon_client):
+    for place, lines in (("", []), ("Library", ["LOCATION:Library"])):
+        event = add_event(admin_client, is_public=True, location=place)["id"]
+        res = anon_client.get(f"{URL}/public/ics", params={"kind": "event", "item_id": event})
+        assert [line for line in res.text.split("\r\n") if line.startswith("LOCATION")] == lines
 
 
 def test_an_event_that_is_not_public_cannot_be_downloaded(admin_client, anon_client):
