@@ -191,6 +191,7 @@ def export_doli_report_pdf(
         headers,
         data_rows,
         totals=tot_line,
+        file_title=f"{rep['city_title']} — Building Inspector Permit & Fee Report, {rep['period_label']}",
     )
     q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
     return Response(

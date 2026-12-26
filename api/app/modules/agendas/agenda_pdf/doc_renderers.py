@@ -21,6 +21,7 @@ import html
 import io
 from itertools import islice
 import logging
+import re
 import zipfile
 
 from defusedxml import ElementTree as ET
@@ -291,13 +292,23 @@ def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> s
     return "\n".join(p for p in parts if p)
 
 
+# A title that says nothing without the meeting it belongs to: one word, or "Exhibit A"
+_SAYS_LITTLE = re.compile(r"\S+|(exhibit|attachment|appendix|schedule|figure|document|file|map|page|part)\s+\S+", re.IGNORECASE)
+
+
+def _file_title(item: dict, doc: dict) -> str:
+    """The title of the PDF itself, which must tell it from other files. The page shows the title that staff gave."""
+    about = (item.get("title") or "").strip()
+    return f"{doc['title']} — {about}" if about and _SAYS_LITTLE.fullmatch(doc["title"].strip()) else doc["title"]
+
+
 def render_docx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     parts = [
         f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
         f'<p class="meta">Source file: {escape_html(doc["filename"])}</p>',
         render_docx_body_html(data, heading_tag="h2"),
     ]
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
@@ -307,7 +318,7 @@ def render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         parts.append("<p>(Empty text attachment)</p>")
     else:
         parts.extend(typed_html(block) for block in blocks)
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def _cell_html(text: str) -> str:
@@ -465,7 +476,7 @@ def render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         f'<p class="meta">Spreadsheet: {escape_html(doc["filename"])}</p>',
         render_xlsx_body_html(data, heading_tag="h2"),
     ]
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def render_csv_body_html(data: bytes) -> str:
@@ -484,7 +495,7 @@ def render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         f'<p class="meta">CSV file: {escape_html(doc["filename"])}</p>',
         render_csv_body_html(data),
     ]
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
@@ -516,7 +527,7 @@ def render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         f'<p class="meta">Presentation: {escape_html(doc["filename"])}</p>',
         render_pptx_body_html(data, heading_tag="h2"),
     ]
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def image_attachment_html(doc: dict, data: bytes, style: str = "max-width:100%;max-height:8in;") -> str:
@@ -539,5 +550,10 @@ def render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         parts.append(image_attachment_html(doc, data, "max-width:6.8in;max-height:8.2in;"))
     except Exception:
         logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
-        parts.append("<p>[Unable to embed image attachment]</p>")
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+        picture, caption = "<p>[Unable to embed image attachment]</p>", ""
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
+        f'<p class="meta"{caption}>Image: {escape_html(doc["filename"])}</p>',
+        picture,
+    ]
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)

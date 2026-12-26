@@ -48,8 +48,9 @@ _WHEN_BLANK = {
 
 def render_landscape_table_pdf(
     title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], *, totals: list[str] | None = None,
-    read_limit_reached: bool = False,
+    read_limit_reached: bool = False, file_title: str = "",
 ) -> bytes:
+    """``file_title`` is the title of the file, when the one on the page does not tell it from other reports."""
     note = ""
     found = len(data_rows)
     kept = _rows_that_fit(data_rows)
@@ -77,4 +78,4 @@ def render_landscape_table_pdf(
         f"{data_table_html(headers, rows) if rows else '<p>No matching permits.</p>'}"
     )
     css = ".data-table th, .data-table td { padding: 3pt; font-size: 8pt; }"
-    return render_pdf_ua(title, body, landscape=True, margin="0.4in", extra_css=css)
+    return render_pdf_ua(file_title or title, body, landscape=True, margin="0.4in", extra_css=css)
