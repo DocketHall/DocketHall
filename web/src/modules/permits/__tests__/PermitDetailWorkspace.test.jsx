@@ -54,6 +54,30 @@ describe('online payment', () => {
   });
 });
 
+describe('other ways to pay', () => {
+  const show = async (p) => {
+    serve({
+      'GET /api/payments/config': { enabled: true },
+      'GET /api/permits/public/catalog': { settings: { payment_instructions: ' Mail checks to 1 Elm St. ' } },
+    });
+    render(<PermitDetailWorkspace permit={p} onUpdated={vi.fn()} onBack={vi.fn()} />);
+    await act(async () => {});
+  };
+
+  it('are shown beside the card payment button, which can fail', async () => {
+    await show(permit);
+    expect(screen.getByRole('button', { name: 'Pay Fee Online ($40.00)' })).toBeInTheDocument();
+    const other = screen.getByText('Other ways to pay:').parentElement;
+    expect(other).toHaveTextContent('by check or in person at City Hall. Give your permit number, PRM-2026-0042.');
+    expect(other).toHaveTextContent('Mail checks to 1 Elm St.');
+  });
+
+  it('are left out when nothing is owed', async () => {
+    await show({ ...permit, fee_summary: { fees_assessed_cents: 12000, balance_due_cents: 0 } });
+    expect(screen.queryByText('Other ways to pay:')).toBeNull();
+  });
+});
+
 describe('permit workspace', () => {
   const show = (p, onUpdated = vi.fn()) => <PermitDetailWorkspace permit={p} isManager onUpdated={onUpdated} onBack={vi.fn()} />;
 
