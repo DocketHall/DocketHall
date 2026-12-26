@@ -33,7 +33,7 @@ Without signing in, go to [Check Permit Status](/permits#permit-status) and sear
 
 ## What happens next
 
-City staff can read your message. You also get email when the status changes, if the city has email set up.
+City staff can read your message. A message does not send your application back: if the city asked for changes, it stays **Needs Info** until you select **Send Back to City**. You also get email when the status changes, if the city has email set up.
 
 ## How to undo it
 

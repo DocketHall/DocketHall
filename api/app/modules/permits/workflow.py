@@ -57,7 +57,7 @@ def seed_permit_workflow_steps(
 
 
 def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username: str) -> bool:
-    """When an applicant responds while permit is needs_info, return it to under_review and resume any revisions_required step."""
+    """When an applicant sends a needs_info permit back, return it to under_review and resume any revisions_required step."""
     cur_row = conn.execute("SELECT status FROM permits WHERE id = %s", (permit_id,)).fetchone()
     if not cur_row or cur_row["status"] != "needs_info":
         return False
@@ -67,7 +67,7 @@ def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username:
     ))["permit_number"]
     record_audit(
         actor_username, "permit.status_changed", "permits", number,
-        f"{number}: needs_info -> under_review (applicant responded)", conn=conn,
+        f"{number}: needs_info -> under_review (applicant sent it back)", conn=conn,
     )
     rev_rows = conn.execute(
         "UPDATE permit_workflow_steps SET status = 'in_progress', completed_at = NULL "
