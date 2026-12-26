@@ -27,7 +27,7 @@ from ....pdf.ua import blank, divider, qr_img_html
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 18
+PDF_RENDERER_VERSION = 19
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -62,9 +62,9 @@ from .doc_renderers import (
 from .... import tenancy
 
 def meeting_title(agenda: dict, kind: str, untitled: str = "Meeting Agenda") -> str:
-    """For the title bar, with the date: every regular meeting of a body has the same name."""
-    date = agenda.get("meeting_date")
-    return f"{agenda.get('title') or untitled} — {kind}" + (f" ({date})" if date else "")
+    """For the title bar, with the date: every regular meeting of a body has the same name. A name may give it already."""
+    name, date = agenda.get("title") or untitled, agenda.get("meeting_date")
+    return f"{name} — {kind}" + (f" ({date})" if date and str(date) not in name else "")
 
 
 def _page_of(anchor: str) -> str:

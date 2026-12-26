@@ -51,6 +51,14 @@ _GENERATED_DRAFT_RE = re.compile(
 )
 
 
+def _date_for(agenda: dict) -> str:
+    """The date to put after a meeting's title, unless the title already gives it."""
+    date = agenda.get("meeting_date")
+    if not date or any(written in agenda["title"] for written in (str(date), in_words(date))):
+        return ""
+    return f" ({in_words(date)})"
+
+
 def _notes_outside_draft(notes: str) -> str:
     """Return the meeting notes without a previously generated draft, keeping everything typed by staff."""
     kept = [part.strip() for part in _GENERATED_DRAFT_RE.split(notes or "")]
@@ -132,7 +140,7 @@ def send_minutes_for_approval(
         prefs = load_preferences(conn)
 
     pdf_bytes = get_or_render_minutes_bytes(agenda, prefs)
-    date_part = f" ({in_words(agenda['meeting_date'])})" if agenda.get("meeting_date") else ""
+    date_part = _date_for(agenda)
     item_title = body.title.strip() or f"Approve Minutes — {agenda['title']}{date_part}"
     rec_motion = (
         body.recommended_motion.strip()
