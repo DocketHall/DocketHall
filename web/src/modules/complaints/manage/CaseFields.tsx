@@ -29,6 +29,36 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
   return (
     <div className="field-row">
       <label>
+        <div className="muted small-text">Property / Location</div>
+        <input
+          className="input"
+          maxLength={300}
+          data-field="subject_property_address"
+          value={editForm.subject_property_address}
+          onChange={(e) => setEditForm({ ...editForm, subject_property_address: e.target.value })}
+        />
+      </label>
+      <label>
+        <div className="muted small-text">Owner or Person Named</div>
+        <input
+          className="input"
+          maxLength={200}
+          data-field="subject_person_name"
+          value={editForm.subject_person_name}
+          onChange={(e) => setEditForm({ ...editForm, subject_person_name: e.target.value })}
+        />
+      </label>
+      <label>
+        <div className="muted small-text">Ordinance Section</div>
+        <input
+          className="input"
+          maxLength={200}
+          data-field="ordinance_section"
+          value={editForm.ordinance_section}
+          onChange={(e) => setEditForm({ ...editForm, ordinance_section: e.target.value })}
+        />
+      </label>
+      <label>
         <div className="muted small-text">Status</div>
         <select
           className="input"

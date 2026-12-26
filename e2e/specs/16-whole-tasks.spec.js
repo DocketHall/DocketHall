@@ -55,6 +55,9 @@ test.describe('Whole tasks by clicking', () => {
 
     await staff.goto('/app/complaints-manage');
     await button(staff, number).click();
+    await staff.getByLabel('Ordinance Section').fill('Sec. 4-2');
+    await button(staff, 'Save Case').click();
+    await expect(staff.getByText('Complaint updated')).toBeVisible();
     await button(staff, 'Issue Notice of Violation').click();
     await staff.getByLabel(/^Issuing Official/).fill('Officer Lee');
     await staff.getByLabel(/^Date of Violation/).fill('2026-01-05');

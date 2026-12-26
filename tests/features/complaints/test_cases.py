@@ -316,7 +316,7 @@ def test_document_and_case_routes_require_complaint_managers(applicant_client, a
 
 
 def test_extending_a_deadline_moves_it(admin_client, anon_client):
-    c = _file(anon_client)
+    c = _file(anon_client, subject_property_address="12 Elm St", ordinance_section="Sec. 4-2")
     url = f"/api/complaints/{c['id']}"
     day = lambda n: (date.today() + timedelta(days=n)).isoformat()  # noqa: E731
     none_set = admin_client.post(f"{url}/reinspections", json={"outcome": "extended", "inspect_date": day(20)})
@@ -580,7 +580,7 @@ class CasesTests(unittest.TestCase):
 
 def test_issuing_a_notice_of_violation_advances_the_enforcement_stage(admin_client):
     filed = admin_client.post("/api/complaints", json={
-        "subject_property_address": "12 Stage St", "conduct_description": "Debris in the front yard",
+        "subject_property_address": "12 Stage St", "ordinance_section": "Sec. 4-2", "conduct_description": "Debris in the front yard",
     })
     assert filed.status_code == 200, filed.text
     deadline = (date.today() + timedelta(days=14)).isoformat()
