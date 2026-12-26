@@ -60,9 +60,10 @@ WRITTEN_BY_STAFF = {
     "permits.read_permit_document_tool": "permit_number",
     "records.list_foia_requests_tool": "assigned_to due_date request_number status",
     "records.search_records_tool": "category content_type doc_number files id is_public size_bytes tags",
-    "reservations.list_facilities_tool": "capacity daily_fee description hourly_fee id name",
+    "reservations.list_facilities_tool": "capacity daily_fee deposit_amount description hourly_fee id name rules",
     "reservations.list_facility_reservations_tool": "contact_verified end_time event_date facility_name fee_amount id payment_status reservation_number start_time status",
     "reservations.name_facility": "name",
+    "spots.list_spot_rentals_tool": "description ends_at id link_name name on_sale residents_only sales_close_at sales_open_at starts_at",
     "utilities._list_utility_bills": "account_number amount_due_cents due_date payment_status reference_number",
 }
 

@@ -44,7 +44,7 @@ TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="list_facilities",
-        description="List available reservable municipal facilities (parks, pavilions, halls) and their fees.",
+        description="List available reservable municipal facilities (parks, pavilions, halls) their fees and the deposit paid on top of a fee.",
         handler=handlers.list_facilities_tool,
         permissions=(),
         parameters={"type": "OBJECT", "properties": {}},

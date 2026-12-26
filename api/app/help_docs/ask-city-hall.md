@@ -27,7 +27,7 @@ Do not type private information, such as account numbers.
 
 ## What happens next
 
-The answer is written by AI and can be wrong. It uses published records, such as the city code, agendas, notices, the directory and FAQs.
+The answer is written by AI and can be wrong. It uses published records, such as the city code, agendas, notices, the directory and FAQs. It also knows what the city rents, with fees and deposits, and the prices and dates of spots sold from a diagram.
 
 Answers link only to this website and to other websites the city has chosen. A link to one of those shows its address in brackets. Any other web address is shown as plain text. Check it before you copy it into your browser.
 

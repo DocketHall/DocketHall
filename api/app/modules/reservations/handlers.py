@@ -105,6 +105,9 @@ def list_facilities_tool(call: ToolCall) -> ToolResult:
                     "description": (r["description"] or "")[:200],
                     "daily_fee": r["daily_fee"],
                     "hourly_fee": r["hourly_fee"],
+                    # Paid on top of the fee, and returned as the rules say.
+                    "deposit_amount": r["deposit_amount"],
+                    "rules": (r["rules"] or "")[:500],
                     "capacity": r["capacity"],
                 }
                 for r in rows
