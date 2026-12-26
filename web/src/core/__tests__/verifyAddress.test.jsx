@@ -106,6 +106,15 @@ it.each([
   expect(screen.getByText(said)).toBeInTheDocument();
 });
 
+it.each([
+  { state: 'declined', reason: 'The bill is old' },
+  { state: 'ended', reason: 'The bill is old' },
+])('does not repeat an old reason while a new request waits: %o', (verification) => {
+  show({ ...HOME, verification: { ...NEVER, ...verification, waiting: true } });
+  expect(screen.getByText(/The city is checking this address/)).toBeInTheDocument();
+  expect(screen.queryByText(/The bill is old/)).not.toBeInTheDocument();
+});
+
 it('offers verification only where the city does it, and renewal only near the end', () => {
   const now = new Date('2030-01-10T12:00:00');
   const verified = (until) => ({ ...HOME, verification: { ...NEVER, state: 'verified', until } });

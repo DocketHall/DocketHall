@@ -29,7 +29,9 @@ const SAYS: Partial<Record<Verification['state'], (v: Verification) => string>> 
 /** Where an address stands with the city. Nothing when nobody asked. */
 export default function AddressStanding({ verification }: { verification?: Verification | null }) {
   if (!verification) return null;
-  const said = SAYS[verification.state]?.(verification);
+  // What was refused before is no answer to the request that is waiting now.
+  const answered = verification.waiting && (verification.state === 'declined' || verification.state === 'ended');
+  const said = answered ? undefined : SAYS[verification.state]?.(verification);
   return (
     <>
       {said && <div>{said}</div>}
