@@ -69,6 +69,51 @@ def test_a_link_sets_the_password_once_and_ends_every_session(link):
     assert use(token, "Yet-Another-Secret-8").status_code == 400
 
 
+def problem(token):
+    answer = ok(browser().post("/api/password-reset/check", json={"token": token}))
+    assert list(answer) == ["problem"]  # nothing about whose link it is
+    return answer["problem"]
+
+
+GONE = "This password reset link has expired or no longer works."
+
+
+def test_opening_a_link_says_whether_it_works_and_does_not_use_it_up(link):
+    _, token = link()
+    assert [problem(token), problem(f" {token} ")] == ["", ""]
+    ok(use(token))
+    assert problem(token) == "This password reset link has already been used."
+    assert problem("no-such-link") == GONE
+
+
+@pytest.mark.parametrize("change", [
+    "UPDATE password_reset_tokens SET expires_at = now() - interval '1 second' WHERE user_id = %s",
+    "UPDATE users SET is_active = FALSE WHERE id = %s",
+    "UPDATE users SET email = 'moved@example.com' WHERE id = %s",
+    "DELETE FROM password_reset_tokens WHERE user_id = %s",
+])
+def test_a_link_that_stopped_working_says_so_when_opened(link, change):
+    user, token = link()
+    sql(change, user["id"])
+    assert problem(token) == GONE
+    assert use(token).status_code == 400
+
+
+def test_a_link_still_opens_when_only_the_case_of_the_email_changed_or_none_was_kept(link):
+    user, token = link()
+    sql("UPDATE users SET email = UPPER(email) || ' ' WHERE id = %s", user["id"])
+    assert problem(token) == ""
+    sql("UPDATE password_reset_tokens SET email = '' WHERE user_id = %s", user["id"])
+    assert problem(token) == ""
+
+
+def test_opening_a_link_often_leaves_the_tries_at_a_password(link):
+    from app.rate_limit import match_rate_limit_rule
+
+    checking, choosing = (match_rate_limit_rule("POST", f"/api/password-reset/{step}") for step in ("check", "confirm"))
+    assert checking == ("/api/password-reset/check", 20, 300) and choosing == ("/api/password-reset", 5, 300)
+
+
 def test_a_password_set_with_a_link_is_the_persons_own(link):
     """Nobody is asked to replace it, as they would be with a first password."""
     user, token = link(is_default_password=True)

@@ -41,6 +41,34 @@ it('carries the email typed for sign-in to the forgot-password and create-accoun
   expect(screen.getByLabelText(/^Email Address/)).toHaveValue('pat@example.com');
 });
 
+const withResetLink = (check) => {
+  globalThis.fetch.mockImplementation(async (path) => (path === '/api/password-reset/check'
+    ? check()
+    : { ok: true, status: 200, json: async () => ({}) }));
+  render(<AuthModal open initialResetToken="abc" nextUrl="/app" reason="" onClose={() => {}} />);
+};
+const answer = (problem) => async () => ({ ok: true, status: 200, json: async () => ({ problem }) });
+
+it('says that a used link was used before anyone types a password, and offers a new one', async () => {
+  withResetLink(answer('This password reset link has already been used.'));
+  expect(screen.queryByLabelText(/^New Password/)).toBeNull();
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This password reset link has already been used. Ask for a new one below.'));
+  expect(screen.getByLabelText(/^Username or Email Address/)).toHaveFocus();
+  expect(screen.queryByLabelText(/^New Password/)).toBeNull();
+  const [, sent] = globalThis.fetch.mock.calls.find(([path]) => path === '/api/password-reset/check');
+  expect(JSON.parse(sent.body)).toEqual({ token: 'abc' });
+});
+
+it.each([
+  ['works', answer('')],
+  ['cannot be checked', async () => { throw new TypeError('offline'); }],
+  ['is checked too often', async () => ({ ok: false, status: 429, json: async () => ({}) })],
+])('asks for a new password when the link %s', async (_, check) => {
+  withResetLink(check);
+  expect(await screen.findByRole('button', { name: 'Save New Password' })).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('does not put a username in the email box', () => {
   render(<AuthModal open nextUrl="/app" reason="" onClose={() => {}} />);
   fireEvent.change(screen.getByLabelText(/^Email or Username/), { target: { value: 'pat' } });

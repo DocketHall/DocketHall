@@ -29,7 +29,7 @@ from ..db import pool
 from ..rows import Conn, Row
 from . import account_writes
 from .attempts import confirm_password, forget_wrong_confirmations, refuse_confirming_if_locked
-from .models import PasswordResetConfirmOut, PasswordResetRequestOut
+from .models import PasswordResetCheckOut, PasswordResetConfirmOut, PasswordResetRequestOut
 from .session_cookie import set_session_cookie
 
 
@@ -44,6 +44,10 @@ class ChangePasswordIn(BaseModel):
 
 class PasswordResetRequestIn(BaseModel):
     identifier: str = Field(..., max_length=254)
+
+
+class PasswordResetCheckIn(BaseModel):
+    token: str = Field(..., max_length=256)
 
 
 class PasswordResetConfirmIn(BaseModel):
@@ -171,6 +175,22 @@ def _lock_reset_link(conn: Conn, token_hash: str, new_password: str) -> Row:
         raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
     validate_password_strength(new_password, trow["username"], role=trow["role"] or "applicant")
     return trow
+
+
+@router.post("/password-reset/check", response_model=PasswordResetCheckOut, response_model_exclude_unset=True)
+def check_password_reset_link(body: PasswordResetCheckIn):
+    """Say whether an emailed link still works, before anyone types a new password. It does not use up the link."""
+    require_not_demo_mode("Password reset")
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT t.used_at IS NOT NULL AS used, t.expires_at > now() AND u.is_active "
+            "AND (t.email = '' OR LOWER(BTRIM(t.email)) = LOWER(BTRIM(u.email))) AS works "
+            "FROM password_reset_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = %s",
+            (session_token_hash(body.token.strip()),),
+        ).fetchone()
+    if row and row["used"]:
+        return {"problem": "This password reset link has already been used."}
+    return {"problem": "" if row and row["works"] else "This password reset link has expired or no longer works."}
 
 
 @router.post("/password-reset/confirm", response_model=PasswordResetConfirmOut, response_model_exclude_unset=True)

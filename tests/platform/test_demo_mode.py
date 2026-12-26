@@ -40,6 +40,8 @@ def test_demo_mode_blocks_password_reset_confirm_and_backup_import(admin_client,
     )
     assert reset_res.status_code == 403
 
+    assert anon_client.post("/api/password-reset/check", json={"token": "dummy-token"}).status_code == 403
+
     imp_res = admin_client.post(
         "/api/backup/import",
         files={"file": ("backup.zip", b"not-a-zip", "application/zip")},

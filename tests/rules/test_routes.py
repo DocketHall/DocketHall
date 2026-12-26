@@ -79,6 +79,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("POST", "/api/register"),
     ("POST", "/api/demo-login"),
     ("POST", "/api/password-reset/request"),
+    ("POST", "/api/password-reset/check"),
     ("POST", "/api/password-reset/confirm"),
     ("GET", "/api/auth/sso-providers"),
     ("GET", "/api/auth/o365/login"),
