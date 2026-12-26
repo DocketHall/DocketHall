@@ -19,6 +19,7 @@ class Table:
     pages: set[int] = field(default_factory=set)
     header: list[str] = field(default_factory=list)
     rows: list[list[str]] = field(default_factory=list)
+    named: list[bool] = field(default_factory=list)  # for each row, whether its first cell is a header
     unscoped: int = 0  # header cells that do not say what they head
 
 
@@ -68,6 +69,8 @@ def tables(data: bytes) -> list[Table]:
         elif role == "/TR" and not in_head:
             table.rows.append([])
         elif role in ("/TH", "/TD"):
+            if not in_head and not table.rows[-1]:
+                table.named.append(role == "/TH")
             (table.header if in_head else table.rows[-1]).append("")
             table.unscoped += role == "/TH" and not _scoped(element)
         said = "".join(words.get(mark, "") for mark in marks)
