@@ -54,6 +54,9 @@ class Page:
         view = small(edges(shot))
         size = [a + b for a, b in zip(self.edges.shape, view.shape, strict=True)]
         match = np.fft.irfft2(np.fft.rfft2(self.edges, size) * np.conj(np.fft.rfft2(view, size)), size)
+        # Measured against how much there is at each place. Otherwise a busy part of the page wins over the right one
+        there = np.fft.irfft2(np.fft.rfft2(self.edges ** 2, size) * np.conj(np.fft.rfft2(np.ones_like(view), size)), size)
+        match = match / np.sqrt(np.maximum(there, there.max() * 0.01))
         xs = np.arange(near[0] // SHRINK, near[1] // SHRINK + 1)
         ys = np.arange(near[2] // SHRINK, near[3] // SHRINK + 1)
         part = match[np.ix_(ys % size[0], xs % size[1])]
@@ -66,11 +69,10 @@ class Page:
             for down in range(y - 2, y + 3):
                 for right in range(x - 2, x + 3):
                     one, other = overlap(fine_page, fine_shot, right, down)
-                    if one.size:
-                        best = max(best, (float((one * other).sum()), right, down))
+                    if one.size > shot.size // 4:
+                        best = max(best, (likeness(one, other), right, down))
             part[max(0, row - 4):row + 5, max(0, column - 4):column + 5] = -np.inf
-        one, other = overlap(fine_page, fine_shot, best[1], best[2])
-        return (best[1], best[2]) if one.size and likeness(one, other) >= SURE else None
+        return (best[1], best[2]) if best[0] >= SURE else None
 
     def look(self, shot: np.ndarray, near: tuple[int, int, int, int]) -> tuple[int, int] | None:
         at = self.place(shot, near)
@@ -152,10 +154,10 @@ class Window:
             return False
         old, side = (self.left, self.width) if way == "right" else (self.top, self.height)
         if way == "right":
-            at = self.look((old - side // 2, old + side, self.top - 8, self.top + 8))
+            at = self.look((old - 40, old + side, self.top - 8, self.top + 8))
         else:
             self.left = self.start
-            at = self.look((self.start - 8, self.start + 8, old - side // 2, old + side))
+            at = self.look((self.start - 8, self.start + 8, old - 40, old + side))
         if at is None:  # an empty part of the page: go by the wheel
             moved = round(self.clicks[way] * self.step.get(way, 0))
             at = (old + moved, self.top) if way == "right" else (self.left, old + moved)
