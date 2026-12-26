@@ -47,7 +47,7 @@ def revoke(permit):
 
 
 def deny(admin, permit):
-    ok(admin.patch(f"/api/permits/{permit['id']}", json={"status": "denied"}))
+    ok(admin.patch(f"/api/permits/{permit['id']}", json={"status": "denied", "review_notes": "Not allowed here."}))
 
 
 @pytest.mark.parametrize("status", ["revoked", "denied"])

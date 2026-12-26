@@ -73,7 +73,7 @@ def test_nothing_holds_it_once_the_documents_arrive(admin_client, permit, status
 
 
 def test_it_can_still_be_denied(admin_client, permit):
-    assert ok(patch(admin_client, permit, status="denied"))["status"] == "denied"
+    assert ok(patch(admin_client, permit, status="denied", review_notes="Not allowed here."))["status"] == "denied"
 
 
 def test_an_unpaid_escrow_holds_issue_but_not_approval(admin_client, applicant_client):

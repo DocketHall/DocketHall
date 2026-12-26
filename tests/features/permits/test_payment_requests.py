@@ -187,7 +187,7 @@ def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, appli
     url = f"/api/permits/{permit['id']}"
     assert ok(admin_client.get(url))["unassessed_listed_fee"] == told
     assert ok(applicant_client.get(url))["unassessed_listed_fee"] == ""
-    for change in ({"status": "denied"}, {"status": "under_review", "payment_status": "waived"}):
+    for change in ({"status": "denied", "review_notes": "No."}, {"status": "under_review", "payment_status": "waived"}):
         ok(admin_client.patch(url, json=change))
         assert ok(admin_client.get(url))["unassessed_listed_fee"] == ""
 
