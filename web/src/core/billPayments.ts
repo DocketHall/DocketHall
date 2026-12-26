@@ -47,16 +47,6 @@ const ITEM_LABELS: Record<string, string> = {
   program_registration: 'Program registration',
 };
 
-type BillAmounts = { payment_status: string; amount_due?: string | null; amount_paid?: string | null };
-
-/** Whether money is still to be paid on a bill. An open statement can total $0.00. */
-export const isOwed = (bill: BillAmounts) => OPEN_BILL_STATUSES.includes(bill.payment_status) && remainingCents(bill) > 0;
-
-/** The status shown for a bill. A status with no label of its own is shown as it is. */
-export const billStatusLabel = (bill: BillAmounts) => (
-  bill.payment_status === 'unpaid' && remainingCents(bill) === 0 ? 'Nothing due' : BILL_STATUS_LABELS[bill.payment_status] || bill.payment_status
-);
-
 /** What an online payment was for, such as "Bill UTIL-1", or "Garden plot #3" for something a module sells. */
 export function paidItemLabel({ item_type: type, item_id: id, reference_number: reference }: {
   item_type: string; item_id: number | string | null; reference_number?: string | null;

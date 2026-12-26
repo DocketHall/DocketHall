@@ -72,17 +72,3 @@ it('names the accounts the file created', async () => {
   importReadings();
   expect(await screen.findByText(/New customer accounts created: A-100, A-101\./)).toBeInTheDocument();
 });
-
-it('offers no payment on a statement with nothing due', async () => {
-  answers['/api/payments/bills?bill_type=utility&limit=200'] = [];
-  globalThis.fetch.mockImplementation(async (url) => new Response(JSON.stringify(
-    String(url).startsWith('/api/payments/bills?') ? [
-      { id: 1, reference_number: 'UTIL-0', account_number: 'A-1', amount_due: '$0.00', payment_status: 'unpaid' },
-      { id: 2, reference_number: 'UTIL-9', account_number: 'A-2', amount_due: '$9.00', payment_status: 'unpaid' },
-    ] : [],
-  ), { headers: { 'Content-Type': 'application/json' } }));
-  render(<UtilityBillingWorkspace initialTab="batch" />);
-  expect(await screen.findByRole('button', { name: 'Record Payment for bill UTIL-9' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Record Payment for bill UTIL-0' })).toBeNull();
-  expect(screen.getByText('Nothing due')).toBeInTheDocument();
-});

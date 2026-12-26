@@ -389,7 +389,7 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
     ).fetchall()
     sent = 0
     for r in overdue:
-        if not _has_email(r) or (r["amount_due_cents"] or 0) <= (r["amount_paid_cents"] or 0):
+        if not _has_email(r):
             continue
         ref_num = r["reference_number"]
         queued = mail.send_direct_email(

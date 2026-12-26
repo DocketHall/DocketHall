@@ -8,7 +8,7 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
-import { billStatusLabel, isOwed, centsToAmount, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
 import RowActions from '../../../core/RowActions.jsx';
 import type { UtilityBill } from '../types.js';
 
@@ -30,7 +30,8 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
         <strong>{b.amount_due}</strong>
         {b.amount_paid && <div className="muted small-text">Paid: {b.amount_paid}</div>}
       </td>
-      <td>{billStatusLabel(b)}</td>
+      <td>{/* A status with no label of its own is shown as it is. */}
+        {(BILL_STATUS_LABELS as Record<string, string>)[b.payment_status] || b.payment_status}</td>
       <td>
         {b.mail_status ? (
           <span className={`badge ${b.mail_status === 'delivered' ? 'ok' : (['failed', 'returned', 'canceled'].includes(b.mail_status) ? 'danger' : 'review')}`}>
@@ -40,7 +41,7 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
       </td>
       <td>
         <RowActions label={`More actions for bill ${b.reference_number}`}>
-        {isOwed(b) && (
+        {OPEN_BILL_STATUSES.includes(b.payment_status) && (
           <>
             <button
               type="button"

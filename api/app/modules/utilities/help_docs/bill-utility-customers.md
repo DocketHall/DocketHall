@@ -38,7 +38,7 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 - Earlier unpaid bills for the account are marked **Rolled over to next statement**, so the amount is owed once, on the new bill.
 - The upload does not email anyone.
 - While the city takes payments online and residents can look up utility bills, each statement gives the address to pay it.
-- A statement with nothing to pay shows **Nothing due**.
+- A statement with nothing to pay is marked **Paid**.
 - Mailing skips accounts marked paperless, accounts without a complete mailing address and statements already mailed.
 - The mail service reports where each letter is. A letter it cancels shows **canceled**. It was not sent, and DocketHall does not send it again, so print that statement and mail it yourself.
 
