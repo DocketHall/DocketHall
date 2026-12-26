@@ -84,7 +84,8 @@ test('beside the receipt of a public bill', async ({ staff, visitor, tag }) => {
   await visitor.getByRole('button', { name: 'Look Up Balance' }).click();
   const row = visitor.getByRole('row').filter({ hasText: ref });
   await expect(row.getByRole('link', { name: /PDF|receipt|bill/i }).first()).toBeVisible();
-  const button = row.getByRole('button', { name: /^Request an accessible version of/ });
+  // One button under the list serves every bill in it.
+  const button = visitor.getByRole('button', { name: /^Request an accessible version of/ });
   const title = (await button.innerText()).replace(/\s+/g, ' ').replace('Request an accessible version of ', '').trim();
   expect(title).toContain(ref);
   await button.click();
