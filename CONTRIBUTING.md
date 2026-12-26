@@ -24,13 +24,18 @@ Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
 
 One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
 
-You do not need to run the test suites before committing. `scripts/install-hooks.sh` installs a pre-commit hook of fast checks, but `--no-verify` skips it.
+Run the test files that your change touches before you push (see below). Leave the whole suites to CI. `scripts/install-hooks.sh` installs a pre-commit hook of fast checks, but `--no-verify` skips it.
 
 Keep a refactor in its own pull request, separate from fixes.
 
 ## Running checks
 
-For debugging a CI failure, or when you are asked to:
+```bash
+./scripts/test-docker.sh tests/features/permits/test_fees.py  # only the backend tests you name
+cd web && npx vitest run src/core/__tests__/money.test.js     # only the frontend tests you name
+```
+
+Everything, for debugging a CI failure or when you are asked to:
 
 ```bash
 ./scripts/test-docker.sh          # every backend test, against a real PostgreSQL container
