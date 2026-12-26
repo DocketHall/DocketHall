@@ -199,6 +199,7 @@ def html_to_pdf_bytes(
     h3 {{ font-size: 11pt; line-height: 1.3; margin: 9pt 0 3pt; color: #0f172a; }}
     p {{ margin: 0 0 6pt; }}
     ul {{ margin: 4pt 0 8pt 16pt; padding: 0; }}
+    ol {{ margin: 4pt 0 8pt 10pt; padding: 0; }}  /* its numbers are typed: they start where bullets do, so it does not look like a list inside the one above */
     li {{ margin-bottom: 2pt; }}
     .kicker {{ font-size: 10.5pt; font-weight: bold; color: #1e293b; margin-bottom: 4pt; }}
     .meta {{ font-size: 9.5pt; color: #475569; margin-bottom: 10pt; }}
