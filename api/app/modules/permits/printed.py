@@ -106,6 +106,13 @@ def last_inspection_text(day: str, result: str) -> str:
     return "Not yet inspected" if result == "pending" else f"{result.title()} (date not recorded)"
 
 
+def overdue_text(due: date | None, today: date) -> str:
+    """A sentence, with a space before it, when the next inspection's day has passed. Otherwise ""."""
+    if not due or due >= today:
+        return ""
+    return f" The next inspection was due {day_text(due)} and is overdue."
+
+
 def after_dash(notes: str) -> str:
     """Notes that end a line of a list: a typed list of their own goes under it."""
     return typed_html(notes) if has_typed_list(notes) else esc_lines(notes)

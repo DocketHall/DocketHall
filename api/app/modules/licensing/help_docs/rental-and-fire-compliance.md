@@ -31,6 +31,8 @@ Know the address, the owner or local agent, and how often your city inspects thi
 - **Passed**: the next date moves ahead by the cycle and a certificate number is given if there was none.
 - **Failed**: the program is marked **Non-Compliant** and is due again in 30 days.
 - **Conditional**: it is due again in 30 days and its status does not change.
+- A visit whose day has passed is marked and counted as **Overdue**, also for a **Non-Compliant** property waiting for its reinspection.
+- A certificate printed for a property that is overdue, or whose program is suspended or inactive, says so. The page its QR code opens shows the status, the last result and whether the next inspection is overdue.
 - Reminders go to the local agent's email for active and **Non-Compliant** programs that are overdue or due within 30 days. After a failed inspection, the email asks for a reinspection.
 - A certificate issued without a pass says so. The reason and the administrator's name go in the audit log. The next recorded result ends it.
 - Active programs that are coming due also appear under [**Recurring Renewals**](/app/renewals).
@@ -44,6 +46,7 @@ Select **Edit** to correct dates, status or certificate number, then **Save Prog
 - There is no **Cert** link: the property's latest inspection has not passed.
 - No reminder reached someone: check **Agent Email**. Owners without one are skipped.
 - "Compliance program reminders were recently sent.": wait a few minutes.
+- A date is refused: an inspection that was made cannot be dated in the future, and the next one cannot be due before it.
 - A message counts reminders as not sent, or the page says that outgoing email is not set up: [set up outgoing email](set-up-outgoing-email.md). Contact those agents yourself until then.
 
 ## Related

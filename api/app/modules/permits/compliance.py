@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Recurring rental and fire compliance programs: the list, changes and inspection results."""
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -25,6 +25,7 @@ from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...dates import add_months, parse_optional_date
 from ...db import pool
+from ...field_errors import field_error
 from ...rows import returned_row
 from . import compliance_certificate, queries
 from .compliance_rows import row_to_comp_program
@@ -55,6 +56,13 @@ def list_compliance_programs(
     return [row_to_comp_program(r, today) for r in rows]
 
 
+def _check_dates(last: date | None, due: date | None, today: date) -> None:
+    if last and last > today:
+        raise field_error("The last inspection date cannot be in the future.", "last_inspected_date")
+    if last and due and due < last:
+        raise field_error("The next inspection cannot be due before the last one.", "next_inspection_date")
+
+
 def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
     """Add a property to a recurring inspection program."""
     addr = body.property_address.strip()
@@ -69,6 +77,7 @@ def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
     last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD")
     next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD")
     with pool.connection() as conn:
+        _check_dates(last_d, next_d, city_today(conn))
         row = returned_row(conn.execute(
             "INSERT INTO recurring_compliance_programs "
             "(program_type, property_address, parcel_id, unit_count, owner_name, "
@@ -124,6 +133,9 @@ def update_compliance_program(
             raise HTTPException(status_code=404, detail="Compliance program not found")
         last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD") if body.last_inspected_date is not None else cur["last_inspected_date"]
         next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD") if body.next_inspection_date is not None else cur["next_inspection_date"]
+        # Dates saved before they were checked do not stop another change.
+        if (last_d, next_d) != (cur["last_inspected_date"], cur["next_inspection_date"]):
+            _check_dates(last_d, next_d, city_today(conn))
         row = conn.execute(
             "UPDATE recurring_compliance_programs SET "
             "program_type = COALESCE(%s, program_type), "
@@ -179,6 +191,8 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
     given_d = parse_optional_date(body.inspected_date, "Inspection date must be YYYY-MM-DD")
     with pool.connection() as conn:
         insp_d = given_d or city_today(conn)
+        if insp_d > city_today(conn):
+            raise field_error("The inspection date cannot be in the future.", "inspected_date")
         cur = conn.execute(
             sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s").format(sql.SQL(_COMP_COLS)),
             (prog_id,),

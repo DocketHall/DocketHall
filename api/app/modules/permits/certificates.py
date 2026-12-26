@@ -34,7 +34,7 @@ from .certificate_rule import has_certificate_status, latest_inspections, missin
 from .inspections import APPLICANT_NOTE, require_inspections_enabled
 from .loading import check_permit_access, get_permit_or_404
 from .models import CertificateOverrideIn
-from .printed import contractor_text, day_text, local_day_text, pair_text
+from .printed import contractor_text, day_text, last_inspection_text, local_day_text, overdue_text, pair_text
 from ...pdf.file_names import named_for_title
 
 router = APIRouter()
@@ -197,10 +197,12 @@ def qr_verification_html(label: str, verify_url: str, *, alt: str) -> str:
 
 def _printed_record(conn: Conn, code: str) -> Row | None:
     return conn.execute(
-        "SELECT 'Permit ' || permit_number AS name, property_address, status FROM permits "
+        "SELECT 'Permit ' || permit_number AS name, property_address, status, "
+        "NULL AS last_result, NULL::date AS last_inspected_date, NULL::date AS next_inspection_date FROM permits "
         "WHERE verify_code = %(code)s AND status <> 'draft' "
         "UNION ALL "
-        "SELECT 'Compliance certificate ' || COALESCE(NULLIF(certificate_number, ''), 'PROG-' || id), property_address, status "
+        "SELECT 'Compliance certificate ' || COALESCE(NULLIF(certificate_number, ''), 'PROG-' || id), property_address, status, "
+        "last_result, last_inspected_date, next_inspection_date "
         "FROM recurring_compliance_programs WHERE verify_code = %(code)s",
         {"code": code},
     ).fetchone()
@@ -211,6 +213,7 @@ def verify_printed_record(code: str = Query("", max_length=64)):
     """What the QR code on a printed permit opens: its number, address and status now, and nothing else."""
     with pool.reading() as conn:
         found = _printed_record(conn, code.strip()) if code.strip() else None
+        today = city_today(conn)
     if not found:
         return email_link_page(
             "Not Found",
@@ -218,7 +221,8 @@ def verify_printed_record(code: str = Query("", max_length=64)):
             status_code=404,
         )
     status = found["status"].replace("_", " ").capitalize()
-    return email_link_page(
-        found["name"],
-        f"This is in the city's records. Address: {found['property_address'] or 'none given'}. Status now: {status}.",
-    )
+    text = f"This is in the city's records. Address: {found['property_address'] or 'none given'}. Status now: {status}."
+    if found["last_result"]:  # a compliance certificate, which can stop holding while its program stays active
+        text += f" Last inspection: {last_inspection_text(day_text(found['last_inspected_date']), found['last_result'])}."
+        text += overdue_text(found["next_inspection_date"], today)
+    return email_link_page(found["name"], text)

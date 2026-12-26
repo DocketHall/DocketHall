@@ -59,7 +59,7 @@ def test_an_edit_takes_known_words_in_any_letter_case(admin_client):
 
 
 def test_an_edit_changes_one_program_and_keeps_the_dates_it_does_not_send(admin_client):
-    dates = {"last_inspected_date": "2098-01-01", "next_inspection_date": "2099-01-01"}
+    dates = {"last_inspected_date": "2018-01-01", "next_inspection_date": "2099-01-01"}
     edited = add(admin_client, **dates)["id"]
     other = add(admin_client, **dates, notes="Other")["id"]
 
@@ -68,10 +68,10 @@ def test_an_edit_changes_one_program_and_keeps_the_dates_it_does_not_send(admin_
         return p["last_inspected_date"], p["next_inspection_date"], p["notes"]
 
     ok(admin_client.patch(f"{URL}/{edited}", json={"notes": "Called"}))
-    assert saved(edited) == ("2098-01-01", "2099-01-01", "Called")
-    ok(admin_client.patch(f"{URL}/{edited}", json={"last_inspected_date": "2097-01-01", "next_inspection_date": "2097-02-02"}))
-    assert saved(edited) == ("2097-01-01", "2097-02-02", "Called")
-    assert saved(other) == ("2098-01-01", "2099-01-01", "Other")
+    assert saved(edited) == ("2018-01-01", "2099-01-01", "Called")
+    ok(admin_client.patch(f"{URL}/{edited}", json={"last_inspected_date": "2017-01-01", "next_inspection_date": "2017-02-02"}))
+    assert saved(edited) == ("2017-01-01", "2017-02-02", "Called")
+    assert saved(other) == ("2018-01-01", "2099-01-01", "Other")
 
 
 def test_leave_to_print_a_certificate_covers_one_program(admin_client):
