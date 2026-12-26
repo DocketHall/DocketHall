@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Telling people about a notice when it is published, and publishing scheduled ones on time."""
-from fastapi import Request
+from fastapi import HTTPException, Request
 
 from . import queries
 from ....audit import record_audit
@@ -23,7 +23,25 @@ from ....db import pool
 from ....mail import send_notification_email
 from ....registry import is_module_enabled
 from ....rows import Conn, Row
-from ....subscriptions import notify_topic_subscribers
+from ....subscriptions import count_recipients, notify_topic_subscribers
+
+_TOPIC = "notices"
+
+
+def recipients() -> int:
+    """How many subscribers would be told if a notice were published now."""
+    with pool.connection() as conn:
+        return count_recipients(conn, _TOPIC)
+
+
+def require_confirmed(conn: Conn, confirmed: int) -> None:
+    """Refuse to send, or to schedule sending, to more people than staff were told and agreed to."""
+    count = count_recipients(conn, _TOPIC)
+    if count > confirmed:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Publishing this emails {count} subscriber{'' if count == 1 else 's'}. Publish it again from the Notices screen to confirm.",
+        )
 
 
 def announce(conn: Conn, notice: Row, article: str, request: Request | None) -> None:
@@ -38,7 +56,7 @@ def announce(conn: Conn, notice: Row, article: str, request: Request | None) -> 
     )
     if notice["notify_subscribers"]:
         notify_topic_subscribers(
-            "notices",
+            _TOPIC,
             f"[DocketHall] {notice['title']}",
             f"{notice['title']}\n\n{notice['summary'] or ''}".strip(),
             link_path=f"/#notices/{notice['id']}",

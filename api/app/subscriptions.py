@@ -163,6 +163,18 @@ def notify_topic_subscribers(
         logger.warning("Could not queue subscriber alerts for topic %s", topic, exc_info=True)
 
 
+def count_recipients(conn: Conn, topic: str) -> int:
+    """How many people ``notify_topic_subscribers`` would tell now, by email or text."""
+    if is_demo_mode():
+        return 0
+    by_email, by_text = get_smtp_config(conn) is not None, bool(env_settings.sms_webhook_url.strip())
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM public_subscriptions WHERE topic = %s AND is_active = TRUE "
+        "AND (%s OR (%s AND sms_enabled AND BTRIM(phone) <> ''))",
+        (topic, by_email, by_text),
+    ))["n"]
+
+
 def _queue_topic(conn: Conn, topic: str, module_id: str, subject: str, body: str, base: str, view_line: str) -> None:
     smtp = get_smtp_config(conn)
     rows = conn.execute(

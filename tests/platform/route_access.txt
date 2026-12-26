@@ -374,6 +374,7 @@ POST /api/notices
 DELETE /api/notices/{notice_id}
 GET /api/notices/{notice_id}
 PATCH /api/notices/{notice_id}
+GET /api/notices/recipients
 GET /api/notices/{notice_id}/attachment/accessibility
 POST /api/notices/{notice_id}/attachment
 GET /api/notices/{notice_id}/responses
