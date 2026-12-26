@@ -38,6 +38,7 @@ describe('editing cases', () => {
     complaint_number: `COM-2026-00${id}`,
     status: 'investigating',
     enforcement_stage: 'intake',
+    ordinance_section: 'Tall Grass',
     subject_property_address: `${id} Oak Ave`,
     conduct_description: `Conduct ${id}`,
     internal_notes: '',
@@ -529,6 +530,26 @@ describe('staff work on complaints', () => {
       press(/^Confirm & Issue/);
       await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('notice_of_violation'));
       expect(screen.queryByLabelText(/^Required Compliance Action/)).not.toBeInTheDocument();
+      await settle();
+    });
+
+    it.each([
+      [{ ordinance_section: ' ' }, ['Ordinance Section']],
+      [{ subject_property_address: '', subject_person_name: '' }, ['Property / Location, or Person(s) Involved']],
+      [{ ordinance_section: '', subject_property_address: '' }, ['Ordinance Section', 'Property / Location, or Person(s) Involved']],
+    ])('says what the case still needs instead of showing the notice form for %o', async (blank, needed) => {
+      const { change } = await openCase(blank);
+      press('Issue Notice of Violation');
+      const said = screen.getByText('This case is not ready for a notice').closest('div');
+      expect(within(said).getAllByRole('listitem').map((li) => li.textContent)).toEqual(needed);
+      expect(screen.queryByLabelText(/^Issuing Official/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Confirm & Issue/ })).not.toBeInTheDocument();
+      // Saving what was missing brings the form.
+      change(`PATCH ${CASE}`, { code_section_id: 3, ordinance_section: '', subject_person_name: 'Sam Owner' });
+      type('Ordinance Section', '4-2');
+      press('Save Case');
+      expect(await screen.findByLabelText(/^Issuing Official/)).toBeInTheDocument();
+      expect(screen.queryByText('This case is not ready for a notice')).not.toBeInTheDocument();
       await settle();
     });
 

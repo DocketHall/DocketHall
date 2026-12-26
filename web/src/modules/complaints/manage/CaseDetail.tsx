@@ -72,6 +72,7 @@ export default function CaseDetail({
 
       {novOn && showNov && (
         <NovForm
+          selected={selected}
           novForm={drafts.novForm}
           setNovForm={drafts.setNovForm}
           onSubmit={caseActions.handleIssueNov}

@@ -20,23 +20,44 @@ import FormError from '../../../core/FormError.jsx';
 import { todayIso } from '../../../core/api.js';
 import type { FormEvent } from 'react';
 import type { NovDraft } from './caseForms.js';
+import type { Complaint } from '../types.js';
 
-export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }: {
+type CaseBasis = Pick<Complaint, 'ordinance_section' | 'code_section_id' | 'subject_property_address' | 'subject_person_name'>;
+
+/** The case fields a notice cannot do without that are still blank on the saved case. */
+function missingForNotice(c: CaseBasis): string[] {
+  const missing: string[] = [];
+  if (!c.ordinance_section?.trim() && !c.code_section_id) missing.push('Ordinance Section');
+  if (!c.subject_property_address?.trim() && !c.subject_person_name?.trim()) missing.push('Property / Location, or Person(s) Involved');
+  return missing;
+}
+
+export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy, error }: {
+  selected: CaseBasis;
   novForm: NovDraft;
   setNovForm: (draft: NovDraft) => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
   busy: boolean;
   error: unknown;
 }) {
+  const missing = missingForNotice(selected);
+  if (missing.length > 0) {
+    return (
+      <div className="box-error box-pad list-grid" role="status">
+        <strong>This case is not ready for a notice</strong>
+        <p className="flush">A notice must name the ordinance, and the property or the person. Fill in these fields on the case above, then select Save Case:</p>
+        <ul className="flush">
+          {missing.map((field) => <li key={field}>{field}</li>)}
+        </ul>
+      </div>
+    );
+  }
   return (
     <form
       onSubmit={onSubmit}
       className="box-error box-pad list-grid"
     >
       <strong>Issue Notice of Violation</strong>
-      <p className="muted small-text flush">
-        First save the case with the ordinance cited and the property or person named.
-      </p>
       <div className="field-row">
         <label>
           <div className="muted small-text">Issuing Official (required)</div>
