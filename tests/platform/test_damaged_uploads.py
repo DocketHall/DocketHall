@@ -72,7 +72,7 @@ def test_a_busy_server_says_so_and_does_not_call_the_file_damaged(monkeypatch):
 
 
 def test_damaged_proof_of_insurance_is_not_kept(admin_client):
-    contractor = make_contractor(admin_client)
+    contractor = make_contractor(admin_client)["id"]
     before = stored_files()
     url = f"/api/permits/contractors/{contractor}/coi"
     res = admin_client.post(url, files={"file": ("coi.pdf", b"%PDF-1.4\n%%EOF", "application/pdf")})
