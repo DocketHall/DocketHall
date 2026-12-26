@@ -545,3 +545,18 @@ def test_the_buyer_is_emailed_when_staff_cancel_a_spot(admin_client, monkeypatch
     [(to, subject, body)] = [m for m in waiting()[before:] if "Reservation cancelled" in m[1]]
     assert (to, subject) == ("walk@example.com", f"[DocketHall] Reservation cancelled: {sold.json()['order_number']}")
     assert told in body and "#4 (" in body and "The permit that came with this spot is revoked." in body
+
+
+def test_a_refund_marks_only_the_cancelled_spots_permit(admin_client):
+    from tests.support.payments import sql
+
+    _, period_id, spots = _setup(admin_client)
+    sold = [admin_client.post("/api/calendar/spots/orders", json={
+        "period_id": period_id, "spot_ids": [spots[label]], "name": "Walk In", "address": "2 Side St", "payment_method": "check",
+        "payment_ref": "1042", "application_received": True, "answers": {str(spots[label]): {"color": "blue"}},
+    }) for label in ("1", "2")]
+    [first, second] = [r.json()["bookings"][0] for r in sold]
+    res = admin_client.post(f"/api/calendar/spots/bookings/{first['id']}/cancel", json={"refund": True, "refund_ref": "2001"})
+    assert res.status_code == 200, res.text
+    paid = dict(sql("SELECT json_object_agg(b.id, p.payment_status) FROM spot_bookings b JOIN permits p ON p.id = b.permit_id")[0])
+    assert (paid[str(first["id"])], paid[str(second["id"])]) == ("refunded", "paid")

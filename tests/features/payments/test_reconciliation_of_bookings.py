@@ -48,6 +48,7 @@ def test_rental_and_program_fees_are_counted(admin_client):
     assert (found[owed["number"]]["Amount Due"], found[owed["number"]]["Amount Paid"]) == ("$80.00", "")
     assert found[waived["number"]]["Amount Due"] == "$0.00"
     assert found[child["registration_number"]]["Description"] == "Swim"
+    assert found[paid["number"]]["Paid At"] and not found[owed["number"]]["Paid At"]
     assert set(lines(admin_client, bill_type="reservation", payment_status="paid")) == {paid["number"]}
     assert lines(admin_client, bill_type="reservation", date_to="2000-01-01") == {}
     assert len(lines(admin_client, bill_type="reservation", date_from="2000-01-01")) == 4
@@ -82,3 +83,13 @@ def test_spot_sales_are_counted_less_what_was_refunded(admin_client):
     assert lines(admin_client, bill_type="spot", date_to="2000-01-01") == {}
     assert sold["order_number"] in lines(admin_client, bill_type="spot", date_from="2000-01-01")
     assert sql("SELECT count(*) FROM spot_orders") == (1,)
+
+
+def test_only_the_asked_kinds_of_card_payment_are_read(admin_client):
+    from app.db import pool
+    from app.payments.bill_queries import card_payments
+
+    sql("INSERT INTO stripe_processed_sessions (session_id, item_type, item_id) "
+        "VALUES ('cs_room', 'reservation', 1), ('cs_bill', 'bill', 2)")
+    with pool.connection() as conn:
+        assert [p["session_id"] for p in card_payments(conn, ("reservation",))] == ["cs_room"]
