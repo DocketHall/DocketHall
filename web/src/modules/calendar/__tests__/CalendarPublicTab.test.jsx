@@ -102,7 +102,8 @@ describe('reservations and programs', () => {
     email.focus();
     fireEvent.submit(email.closest('form'));
     expect(await screen.findByText(/We sent an email to resident@example.com/)).toHaveTextContent('The date is not held for you until then.');
-    expect(screen.getByRole('heading', { name: 'Your reservation number is RES-1' })).toHaveFocus();
+    // The focus moves just after the message is drawn.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your reservation number is RES-1' })).toHaveFocus());
   });
 
   it('shows which days of one facility are open, and takes the date from the day pressed', async () => {
