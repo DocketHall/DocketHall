@@ -55,15 +55,17 @@ function NoticeSummary({ n }: { n: Notice }) {
   );
 }
 
-function NoticeLinks({ n, hasCompanion, isUpdating, archiveEntry }: {
+function NoticeLinks({ n, hasCompanion, webOnly, isUpdating, archiveEntry }: {
   n: Notice;
   hasCompanion: boolean;
+  /** The web page has replaced the PDF. */
+  webOnly?: boolean;
   isUpdating: boolean;
   archiveEntry?: string;
 }) {
   return (
     <>
-      {n.attachment_url && !archiveEntry && (
+      {n.attachment_url && !archiveEntry && !webOnly && (
         <a
           href={safeHttpUrl(n.attachment_url) || '#'}
           target="_blank"
@@ -101,6 +103,7 @@ interface NoticeCardProps {
   isOpen: boolean;
   onToggle: (id: number | null) => void;
   companionIds: Set<number>;
+  webOnly?: boolean;
   updatingIds: Set<number>;
   archiveEntry?: string;
   response: NoticeResponseState;
@@ -130,7 +133,7 @@ function NoticeRespond({ n, response }: Pick<NoticeCardProps, 'n' | 'response'>)
   );
 }
 
-export default function NoticeCard({ n, isOpen, onToggle, companionIds, updatingIds, archiveEntry, response, me }: NoticeCardProps) {
+export default function NoticeCard({ n, isOpen, onToggle, companionIds, webOnly, updatingIds, archiveEntry, response, me }: NoticeCardProps) {
   return (
     <div
       className={`${n.is_pinned ? 'box-warn' : 'panel'} box-pad`}
@@ -147,7 +150,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
           >
             {isOpen ? 'Hide Details' : 'Read Full Details'}
           </button>
-          <NoticeLinks n={n} hasCompanion={companionIds.has(n.id)} isUpdating={updatingIds.has(n.id)} archiveEntry={archiveEntry} />
+          <NoticeLinks n={n} webOnly={webOnly} hasCompanion={companionIds.has(n.id)} isUpdating={updatingIds.has(n.id)} archiveEntry={archiveEntry} />
           <NoticeRespond n={n} response={response} />
           {(n.attachment_url || companionIds.has(n.id) || updatingIds.has(n.id)) && (
             <span className="gap-left">
