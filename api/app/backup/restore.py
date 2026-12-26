@@ -30,6 +30,7 @@ from ..db import pool
 from ..migrations import TABLES_VERSION, version_of
 from ..registry import get_all_registered_modules, module_migrations
 from ..rows import Conn, Row
+from ..site_settings.queries import keep_latest_backup_time
 from ..storage import document_bucket, document_storage
 from ..tenancy import strip_tenant_prefix, tenant_object_key
 from ..webhooks import validate_target_url
@@ -275,11 +276,7 @@ def _keep_backup_date(conn: Conn, manifest: dict, before: datetime | None) -> No
         made = datetime.fromisoformat(str(manifest.get("exported_at")))
     except ValueError:
         made = None
-    conn.execute(
-        "UPDATE site_settings SET last_backup_at = GREATEST(last_backup_at, %s::timestamptz, %s::timestamptz) "
-        "WHERE id = 1",
-        (before, made),
-    )
+    keep_latest_backup_time(conn, before, made)
 
 
 def _restore_stored_files(zf: zipfile.ZipFile, file_keys_to_restore: list[tuple[str, str, int]]) -> int:

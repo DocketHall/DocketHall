@@ -16,6 +16,8 @@
 """Reads and writes the site settings."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from psycopg import sql
 from ..rows import Conn, Row
 
@@ -172,3 +174,12 @@ def save_preference_columns(conn: Conn, updates: dict) -> None:
 
 def record_backup_time(conn: Conn) -> None:
     conn.execute("UPDATE site_settings SET last_backup_at = now() WHERE id = 1")
+
+
+def keep_latest_backup_time(conn: Conn, before: datetime | None, made: datetime | None) -> None:
+    """After a restore: the city's last backup is the latest of what is saved now and these two."""
+    conn.execute(
+        "UPDATE site_settings SET last_backup_at = GREATEST(last_backup_at, %s::timestamptz, %s::timestamptz) "
+        "WHERE id = 1",
+        (before, made),
+    )
