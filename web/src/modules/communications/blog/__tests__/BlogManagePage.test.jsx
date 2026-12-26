@@ -98,10 +98,28 @@ describe('BlogManagePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
     expect(await screen.findByText(/image was not uploaded: Image is too large/)).toBeInTheDocument();
     imageFails = false;
-    fireEvent.click(await screen.findByRole('button', { name: 'Save Changes' }));
+    const retry = await screen.findByRole('button', { name: 'Save Changes' });
+    // The message stays once the form has turned into the saved post's form.
+    expect(screen.getByText(/image was not uploaded: Image is too large/)).toBeInTheDocument();
+    fireEvent.click(retry);
     await screen.findByRole('button', { name: '+ New Post' });
+    expect(screen.queryByText(/image was not uploaded/)).not.toBeInTheDocument();
     expect(writes().filter(([p, o]) => p === '/api/blog/posts' && o.method === 'POST')).toHaveLength(1);
     expect(writes().filter(([p]) => p === '/api/blog/posts/5/image')).toHaveLength(2);
+  });
+
+  it('drops the message about one post when another is opened', async () => {
+    imageFails = true;
+    show();
+    await screen.findByRole('button', { name: 'Edit post Trail update' });
+    fireEvent.click(screen.getByRole('button', { name: '+ New Post' }));
+    fireEvent.change(screen.getByLabelText('Post Title (required)'), { target: { value: 'Trail update' } });
+    fireEvent.change(screen.getByLabelText(/Featured Cover Image/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Decorative (adds no information)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
+    await screen.findByText(/image was not uploaded/);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));
+    expect(screen.queryByText(/image was not uploaded/)).not.toBeInTheDocument();
   });
 
   it('shows an error with a retry instead of an empty list', async () => {
