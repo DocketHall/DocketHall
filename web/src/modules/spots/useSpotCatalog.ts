@@ -48,31 +48,39 @@ export function useSpotPeriods(linkName: string) {
 }
 
 /** On opening, and after each payment check, reads what is on sale and takes up a reservation left unfinished. */
-export function useStoredOrder({ paymentChecks, loadPeriods, showOrder, setProblem, setNotice }: {
+export function useStoredOrder({ paymentChecks, loadPeriods, showOrder, dropOrder, setProblem, setNotice }: {
   paymentChecks: number;
   loadPeriods: () => void;
   showOrder: (order: PublicSpotOrder) => void;
+  /** Take the order off the screen, when nothing about it is left to do. */
+  dropOrder: () => void;
   setProblem: (problem: string) => void;
   setNotice: (notice: string) => void;
 }) {
   useEffect(() => {
     loadPeriods();
     const number = readStored();
+    // An answer that was asked for before the payment was checked must not bring the Pay button back.
+    let outdated = false;
     if (number) {
       publicJson(orderUrl(number))
         .then((o) => {
+          if (outdated) return;
           if (isUnpaid(o)) showOrder(o);
           else {
             store('');
+            dropOrder();
             if (o.status === 'confirmed') setNotice(`Your reservation ${o.order_number} is confirmed.`);
           }
         })
         .catch((err) => {
+          if (outdated) return;
           if (err.status === 404) store('');
           else setProblem(`Your reservation could not be looked up: ${err.message}`);
         });
     }
-  }, [paymentChecks, loadPeriods, showOrder, setProblem, setNotice]);
+    return () => { outdated = true; };
+  }, [paymentChecks, loadPeriods, showOrder, dropOrder, setProblem, setNotice]);
 }
 
 /** The chosen map with what is open on it now. */

@@ -165,6 +165,34 @@ describe('returning from checkout', () => {
   });
 });
 
+describe('once the payment is recorded', () => {
+  it('shows only that the reservation is confirmed, with nothing left to pay', async () => {
+    sessionStorage.setItem('dockethall_spot_order', 'SPT-4');
+    window.history.replaceState({}, '', '/calendar?payment=success&session_id=cs_test_2');
+    let order = {
+      id: 9, status: 'held', order_number: 'SPT-4', hold_expires_at: '2030-01-01T00:00:00Z', hold_seconds_left: 600, can_extend_hold: true,
+      details_complete: true, total_cents: 4000, period, bookings: [{ id: 1, map_name: 'Harbor', spot_label: '1', price_cents: 4000 }],
+    };
+    const asked = [];
+    vi.stubGlobal('fetch', vi.fn((url) => {
+      asked.push(url);
+      return Promise.resolve({
+        ok: true, status: 200,
+        json: () => Promise.resolve(url.includes('/orders/') ? order : url.endsWith('/public') ? { periods: [period] } : layout),
+      });
+    }));
+    const view = render(<SpotsPublicSection stripeEnabled />);
+    await waitFor(() => expect(asked.some((url) => url.includes('/orders/'))).toBe(true));
+    await act(async () => {});
+    order = { ...order, status: 'confirmed' };
+    view.rerender(<SpotsPublicSection stripeEnabled paymentChecks={1} />);
+    expect(await screen.findByText('Your reservation SPT-4 is confirmed.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Held for you/)).not.toBeInTheDocument();
+    window.history.replaceState({}, '', '/');
+  });
+});
+
 describe('carryAnswers', () => {
   it('keeps answers with their spot and gives a new spot those of one that is gone', () => {
     const bookings = [{ spot_id: 11 }, { spot_id: 14 }, { spot_id: 15 }];
