@@ -27,7 +27,6 @@ from .notices import (
 )
 from .loading import check_permit_access, get_permit_or_404
 from .schema import FINISHED_PERMIT_STATUSES
-from .workflow import reopen_on_applicant_resubmission
 from .models import (
     PermitMessageIn,
 )
@@ -78,8 +77,6 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
             (permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120]),
         )
         # audit-exempt: two-way permit messaging logged in permit_activity_log
-        if not is_mgr:
-            reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
             "permits_activity",

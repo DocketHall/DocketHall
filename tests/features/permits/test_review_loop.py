@@ -93,6 +93,15 @@ def test_applicant_corrects_adds_a_document_and_sends_back(admin_client, applica
     assert applicant_client.post(f"{url}/resubmit").status_code == 400
 
 
+def test_a_question_does_not_send_the_application_back(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    _ask_for_changes(admin_client, permit)
+    asked = _ok(applicant_client.post(f"{url}/messages", json={"body": "How far from the lake?"}))
+    assert (asked["status"], asked["workflow_steps"][0]["status"]) == ("needs_info", "revisions_required")
+    assert _ok(applicant_client.post(f"{url}/resubmit"))["status"] == "under_review"
+
+
 def test_corrections_cannot_change_the_permit_type_or_drop_required_answers(admin_client, applicant_client):
     permit, other = _apply(applicant_client, admin_client, fee="$50.00"), _apply(applicant_client, admin_client)
     url = f"/api/permits/{permit['id']}"
