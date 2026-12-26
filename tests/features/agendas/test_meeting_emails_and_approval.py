@@ -113,7 +113,8 @@ def test_minutes_are_approved_only_once_the_day_of_the_meeting_has_come(admin_cl
 
 
 def test_minutes_of_a_meeting_without_a_date_can_be_approved(admin_client):
-    agenda = make_agenda(admin_client, meeting_date="")["id"]
+    agenda = make_agenda(admin_client)["id"]
+    sql("UPDATE agendas SET meeting_date = NULL WHERE id = %s", agenda)  # one saved before a date was asked for
     assert patch_agenda(admin_client, agenda, minutes_status="approved")["minutes_status"] == "approved"
 
 
