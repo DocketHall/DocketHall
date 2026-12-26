@@ -129,10 +129,13 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
     with pool.connection() as conn, conn.transaction():
         wo = create_work_order_row(conn, WorkOrderIn(**body.model_dump(), priority="normal"))
         if may_email_staff(request, "complaints_work_order"):
+            pin = ""
+            if wo["latitude"] is not None and wo["longitude"] is not None:
+                pin = f"\nMap pin: https://www.openstreetmap.org/?mlat={wo['latitude']}&mlon={wo['longitude']}&zoom=18"
             send_notification_email(
                 "complaints_work_order",
                 f"[DocketHall] New 311 Request: {wo['work_order_number']}",
-                f"Category: {wo['category']}\nLocation: {wo['location']}\nDescription: {wo['description']}",
+                f"Category: {wo['category']}\nLocation: {wo['location']}{pin}\nDescription: {wo['description']}",
                 link_path="/app#complaints-manage/work_orders",
                 request=request,
                 conn=conn,

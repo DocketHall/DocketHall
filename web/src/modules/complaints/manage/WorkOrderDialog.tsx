@@ -24,6 +24,7 @@ import { validationError } from '../../../core/http.js';
 import { ONE_AMOUNT_MESSAGE, isOneAmount } from '../../../core/money.js';
 import { editedFields } from '../../../core/recordForm.js';
 import { workOrderToForm } from './caseForms.js';
+import { WorkOrderPlace, WorkOrderReporter } from './WorkOrderSource.jsx';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { useToast } from '../../../core/toast.jsx';
 import type { WorkOrderForm } from './caseForms.js';
@@ -47,6 +48,7 @@ export default function WorkOrderDialog({
 }) {
   const close = () => { setEditingWo(null); setError('wo', null); };
   const closeUnlessSaving = () => { if (!savingWo) close(); };
+  const saved = woList.find((x) => x.id === editingWo.id);
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -57,7 +59,7 @@ export default function WorkOrderDialog({
     setSavingWo(true);
     setError('wo', null);
     try {
-      const original = woList.find((x) => x.id === editingWo.id) || {};
+      const original = saved || {};
       const updated = await api<WorkOrder>(`/api/complaints/work-orders/${editingWo.id}`, {
         method: 'PATCH',
         body: JSON.stringify(editedFields(workOrderToForm(original), editingWo)),
@@ -84,6 +86,13 @@ export default function WorkOrderDialog({
           onSubmit={handleSave}
           className="stack"
         >
+          {saved && (
+            <div className="surface box-pad small-text">
+              <WorkOrderPlace wo={saved} />
+              <div>{saved.description}</div>
+              <WorkOrderReporter wo={saved} />
+            </div>
+          )}
           <div className="row">
             <div className="field field-sm">
               <label htmlFor="wo-edit-crew">Assigned Crew</label>

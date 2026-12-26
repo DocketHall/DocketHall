@@ -16,7 +16,7 @@
  */
 
 
-import React from 'react';
+import React, { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -28,6 +28,7 @@ import { useOrdinancePresets } from './useOrdinancePresets.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
+import { WorkOrderPlace, WorkOrderReporter } from './manage/WorkOrderSource.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { useToast } from '../../core/toast.jsx';
@@ -51,15 +52,38 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
   setEditingWo: (editing: EditingWorkOrder) => void;
   showToast: ShowToast;
 }) {
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = woList.filter((wo) => {
+    if (status && wo.status !== status) return false;
+    const text = [wo.work_order_number, wo.category, wo.asset_id, wo.location, wo.description, wo.assigned_crew, wo.reporter_name, wo.reporter_email].join(' ').toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
   return (
         <div className="card">
-          <h2 className="flush-top">Public Works &amp; 311 Work Orders ({woList.length})</h2>
+          <h2 className="flush-top">Public Works &amp; 311 Work Orders ({shown.length === woList.length ? woList.length : `${shown.length} of ${woList.length}`})</h2>
           <p className="muted flush-top small-text">Changing a work order&rsquo;s status saves at once.</p>
+          {woList.length > 0 && (
+            <div className="cluster-center">
+              <input type="search" aria-label="Search work orders" placeholder="Search work orders…" value={search} onChange={(e) => setSearch(e.target.value)} className="min-lg" />
+              <select aria-label="Filter work orders by status" className="fit-width" value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="">All Statuses</option>
+                <option value="open">Open</option>
+                <option value="assigned">Assigned</option>
+                <option value="in_progress">In Progress</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+          )}
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !woList.length ? (
             <LoadingSkeleton variant="table" label="Loading work orders…" />
           ) : !woList.length ? !list.error && (
             <EmptyState>No Public Works work orders yet.</EmptyState>
+          ) : !shown.length ? (
+            <EmptyState>No work orders match your search.</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label="Public Works & 311 Work Orders" className="scroll-x">
             <DataTable aria-label="Public Works & 311 Work Orders">
@@ -73,11 +97,12 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                 </tr>
               </thead>
               <tbody>
-                {woList.map((wo) => (
+                {shown.map((wo) => (
                   <tr key={wo.id}>
                     <td className="small-text"><strong>{wo.work_order_number}</strong><div className="muted small-text">{wo.priority}</div></td>
                     <td className="small-text">{wo.category}{wo.asset_id && <div className="muted small-text">Asset: {wo.asset_id}</div>}</td>
-                    <td className="small-text"><strong>{wo.location || '—'}</strong><div className="muted small-text">{wo.description}</div>
+                    <td className="small-text"><WorkOrderPlace wo={wo} /><div className="muted small-text">{wo.description}</div>
+                      <WorkOrderReporter wo={wo} />
                       {wo.has_photo && (
                         <a className="small-text" href={`/api/complaints/work-orders/${wo.id}/photo`} target="_blank" rel="noreferrer">
                           View Photo<span className="sr-only"> for {wo.work_order_number} (opens in new tab)</span>
