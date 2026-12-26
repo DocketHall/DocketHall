@@ -3,15 +3,14 @@ name: Planted bugs in changes
 # Plants small bugs only in the lines of api/app that a pull request changes, and fails if one gets past the tests.
 # See "Planted bugs" in tests/README.md. A pull request that changes no app code is done after the first job.
 # Otherwise three jobs run the whole backend suite to learn which tests run which lines, and one plants the bugs.
+# ci.yml calls this once its own tests have passed: a bug says nothing about tests that fail already.
 on:
-  pull_request:  # every base branch, so a stacked pull request is checked against the branch below it
+  workflow_call:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group here: a called workflow has its caller's name, so it would share, and cancel, the group of ci.yml.
 
 jobs:
   find:
@@ -147,8 +146,8 @@ jobs:
         # Starts no bug after 20 minutes. The summary lists what was not tried, which does not fail the check.
         run: python scripts/plant_bugs.py --changed-since HEAD^1 --measured measured --processes 4 --minutes 20
 
-  # The one result, so that a single check can be required.
-  planted-bugs-in-changes:
+  # The one result, which ci.yml passes on as the check planted-bugs-in-changes.
+  result:
     needs: [find, measure, plant]
     if: ${{ !cancelled() }}  # a skipped check counts as passed, so run and fail instead
     runs-on: ubuntu-latest

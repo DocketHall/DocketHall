@@ -296,6 +296,26 @@ jobs:
           path: e2e/playwright-report
           retention-days: 7
 
+  # Last, because it takes the longest and a pull request with a failing test has to be pushed again anyway.
+  planted-bugs:
+    needs: [backend-and-static-tests, frontend-tests-and-build, playwright-e2e]
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/planted-bugs-on-changes.yml
+
+  # The rules of the main branch require a check of this name.
+  planted-bugs-in-changes:
+    needs: planted-bugs
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}  # a skipped check counts as passed, so run and fail instead
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require that the tests passed and no planted bug got past them
+        env:
+          RESULT: ${{ needs.planted-bugs.result }}
+        run: |
+          echo "planted-bugs: $RESULT (skipped: a test failed first)"
+          [ "$RESULT" = "success" ]
+
   # No pull request shows this failure, so it opens an issue.
   report-wcag-failure:
     needs: playwright-e2e

@@ -145,7 +145,7 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
     const wentBack = () => { acted(); dropEarlierErrors(); };
     const moved = (e: MouseEvent) => {
       acted();
-      if ((e.target as Element).closest?.('[role=tab]')) dropEarlierErrors(); // a click's target is an element
+      if ((e.target as Element).closest?.('[role="tab"]')) dropEarlierErrors(); // a click's target is an element
     };
     document.addEventListener('click', moved, true);
     document.addEventListener('submit', dropEarlierErrors, true);

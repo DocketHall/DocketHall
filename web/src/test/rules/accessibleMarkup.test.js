@@ -33,7 +33,8 @@ describe('accessibility rules for component markup', () => {
         const hasLabel = /role="tablist"[^>]*aria-label|aria-label[^>]*role="tablist"/.test(text);
         if (!hasLabel) unlabeledTablists.push(rel);
       }
-      if (text.includes('role="tab"') && !text.includes('tabIndex=')) {
+      // An attribute follows a space. In a selector, '[role="tab"]', the word follows a bracket.
+      if (/\srole="tab"/.test(text) && !text.includes('tabIndex=')) {
         tablistNoRoving.push(rel);
       }
     }

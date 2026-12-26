@@ -298,6 +298,25 @@ CHANGES = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/planted-bugs-on-c
 def test_the_one_result_of_a_pull_request(bugs, results, passes):
     assert CHANGES["permissions"] == {"contents": "read"}
     assert all("permissions" not in job for job in CHANGES["jobs"].values())
-    step = CHANGES["jobs"]["planted-bugs-in-changes"]["steps"][0]
+    step = CHANGES["jobs"]["result"]["steps"][0]
     done = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env={"BUGS": bugs, "RESULTS": results}, capture_output=True)
+    assert (done.returncode == 0) is passes
+
+
+CI = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+
+
+def test_bugs_are_planted_only_once_the_tests_have_passed():
+    planted = CI["jobs"]["planted-bugs"]
+    assert set(planted["needs"]) == {"backend-and-static-tests", "frontend-tests-and-build", "playwright-e2e"}
+    assert "always()" not in planted["if"] and "cancelled()" not in planted["if"]  # either would run it after a failure
+    assert list(CHANGES[True]) == ["workflow_call"]  # YAML reads the word "on" as true
+    assert "concurrency" not in CHANGES  # it would be the group of ci.yml, which would cancel itself
+
+
+@pytest.mark.parametrize(("result", "passes"), [("success", True), ("failure", False), ("skipped", False), ("cancelled", False)])
+def test_the_required_check_fails_when_the_bugs_were_not_planted(result, passes):
+    required = CI["jobs"]["planted-bugs-in-changes"]
+    assert required["needs"] == "planted-bugs" and "!cancelled()" in required["if"]
+    done = subprocess.run(["bash", "-eo", "pipefail", "-c", required["steps"][0]["run"]], env={"RESULT": result}, capture_output=True)
     assert (done.returncode == 0) is passes
