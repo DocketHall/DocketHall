@@ -439,7 +439,7 @@ export interface Contractor {
 /** One line of GET /contractors/registered, the list an applicant picks from. */
 export type RegisteredContractor = Pick<
   Contractor, 'id' | 'license_number' | 'business_name' | 'license_type' | 'coi_on_file' | 'compliant'
->;
+> & { insurance_expired?: boolean };
 
 /** What a license lookup says about a contractor. */
 export interface ContractorCheck {

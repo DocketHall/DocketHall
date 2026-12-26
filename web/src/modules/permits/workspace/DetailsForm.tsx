@@ -85,7 +85,7 @@ function ContractorSelect({ registeredContractors, details, setDetails }: Values
         <option value="">— Manual / Unlinked —</option>
         {registeredContractors.map((c) => (
           <option key={c.id} value={String(c.id)}>
-            {c.business_name} ({c.license_number})
+            {c.business_name} ({c.license_number}){c.insurance_expired ? ' · Insurance expired' : ''}
           </option>
         ))}
       </select>

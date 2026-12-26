@@ -37,3 +37,21 @@ describe('what the contractor picker says about a certificate of insurance', () 
       .toBe('Verified Active (COI Exp: Mar 5, 2027)');
   });
 });
+
+it('shows a contractor whose insurance has expired, and does not let them be chosen', async () => {
+  mockApi.mockImplementation(async (path) => {
+    if (path === '/api/permits/catalog') {
+      return { types: [{ id: 1, name: 'Plumbing Permit', kind: 'construction' }], uses: [{ id: 11, permit_type_id: 1, name: 'Tub' }], settings: {} };
+    }
+    if (path === '/api/permits/contractors/registered') {
+      return [
+        { id: 7, license_number: 'GC-7', business_name: 'North Builders', insurance_expired: true, coi_on_file: true },
+        { id: 8, license_number: 'GC-8', business_name: 'South Builders', insurance_expired: false },
+      ];
+    }
+    return [];
+  });
+  render(<PermitApplyPage initialTypeId={1} initialUseId={11} />);
+  expect((await screen.findByRole('option', { name: 'North Builders (GC-7) · Insurance expired' })).disabled).toBe(true);
+  expect(screen.getByRole('option', { name: 'South Builders (GC-8)' }).disabled).toBe(false);
+});

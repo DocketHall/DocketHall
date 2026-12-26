@@ -37,7 +37,7 @@ from .loading import get_permit_or_404, link_counter_applications
 from .notices import applicant_notice_allowed, build_payment_context, resolve_applicant_email, escrow_notice
 from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
 from .value_fees import VALUATION_MODE, charge_by_value
-from .contractors import check_contractor_compliance, resolve_contractor_link
+from .contractors import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
 from .workflow import seed_permit_workflow_steps
 from .custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
 from .models import PermitCreateIn
@@ -286,6 +286,9 @@ def _check_application(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: boo
     contractor = resolve_contractor_link(
         conn, body.contractor_id, body.contractor_name, body.contractor_license, chosen_by=user
     )
+    # Staff may still record who is doing the work: issuing the permit has its own check.
+    if not body.save_as_draft and not is_mgr:
+        refuse_expired_insurance(conn, contractor[0])
     return _Checked(ptype, use, contractor, _project_name(conn, body, user, is_mgr), custom_data)
 
 

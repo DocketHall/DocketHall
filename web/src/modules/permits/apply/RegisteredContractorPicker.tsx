@@ -86,8 +86,8 @@ export default function RegisteredContractorPicker({ form, isReq, seqRef, contra
         <select id="perm-contractor-select" name="contractor_id" value={contractorId} onChange={(e) => pick(e.target.value)}>
           <option value="">— Choose a registered contractor —</option>
           {registeredContractors.map((c) => (
-            <option key={c.id} value={String(c.id)}>
-              {c.business_name} ({c.license_number}){c.coi_on_file ? ' · COI on File' : ''}
+            <option key={c.id} value={String(c.id)} disabled={c.insurance_expired}>
+              {c.business_name} ({c.license_number}){c.insurance_expired ? ' · Insurance expired' : c.coi_on_file ? ' · COI on File' : ''}
             </option>
           ))}
         </select>

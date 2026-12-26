@@ -30,7 +30,7 @@ from .loading import get_permit_or_404
 from .notices import build_payment_context, notify_permit_staff, resolve_applicant_email
 from .fees import permit_payment_received
 from .value_fees import recharge_after_value_change
-from .contractors import next_contractor_link
+from .contractors import next_contractor_link, refuse_expired_insurance
 from .workflow import reopen_on_applicant_resubmission
 from .edits import changed_fields, check_changed_details, describe_form_changes, field_names
 from . import application_queries as queries
@@ -216,6 +216,10 @@ def update_draft_permit(
                 raise HTTPException(status_code=409, detail="The prerequisite permit cannot be changed after submission. Contact the city to correct it.")
             change_draft_prerequisite(conn, permit_id, body.prerequisite_permit_id, user, is_mgr)
         if correcting:
+            changed_to = get_permit_or_404(conn, permit_id).get("contractor_id")
+            # One already on the application stays: only naming another is checked here.
+            if not is_mgr and changed_to != cur.get("contractor_id"):
+                refuse_expired_insurance(conn, changed_to)
             if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
                 recharge_after_value_change(conn, permit_id, user["username"])
             record_application_corrections(conn, cur, get_permit_or_404(conn, permit_id), user["username"])
@@ -302,6 +306,8 @@ def submit_draft_permit(
         validate_submission_fields(t_row, cur)
         require_reply_contact(cur, user)
         cid = cur.get("contractor_id")
+        if not is_mgr:
+            refuse_expired_insurance(conn, cid)
         clicense = cur.get("contractor_license") or ""
 
         conn.execute(
