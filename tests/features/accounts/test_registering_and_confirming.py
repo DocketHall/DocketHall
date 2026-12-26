@@ -79,3 +79,9 @@ def test_a_link_that_is_no_longer_good_says_only_that(api_client, spoiled):
     sql(spoiled, holder["id"])
     res = sign_in(make_user()["username"]).post("/api/email-verification/confirm", json={"token": token})
     assert res.status_code == 400 and "Invalid or expired" in res.json()["detail"]
+
+
+def test_an_account_somebody_just_made_counts_as_signed_in(api_client):
+    res = register(username="newcomer", email="newcomer@example.com")
+    assert res.status_code == 201, res.text
+    assert sql("SELECT last_login_at IS NOT NULL FROM users WHERE username = 'newcomer'")[0]

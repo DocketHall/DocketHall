@@ -122,3 +122,33 @@ class AuditLogTests(unittest.TestCase):
             subscriptions.delete_subscriber(4, {"username": "clerk"})
         self.assertEqual(len(sub_audits), 1)
         self.assertEqual(sub_audits[0][1], "subscription.deleted")
+
+
+def test_an_old_entry_with_a_description_for_a_category_is_filed_under_its_action(admin_client):
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO core_audit_log (actor_username, action, target_type) VALUES ('admin', 'ai.configure', %s)",
+            ("Configured the assistant (cap=$1.00/day)",),
+        )
+    res = admin_client.get("/api/audit", params={"target_type": "ai"}).json()
+    assert [(i["target_type"], i["summary"]) for i in res["items"]] == [("ai", "Configured the assistant (cap=$1.00/day)")]
+    assert not [t for t in res["target_types"] if "Configured" in t]
+
+
+def test_an_entry_about_nothing_in_particular_adds_no_category(admin_client):
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO core_audit_log (actor_username, action, target_type) VALUES ('admin', 'test.plain', '')")
+    types = admin_client.get("/api/audit").json()["target_types"]
+    assert types and "" not in types
+
+
+def test_stripe_is_only_asked_about_a_stripe_key_it_has_not_confirmed(api_client, monkeypatch):
+    from app.payments import stripe_key
+
+    asked: list[str] = []
+    monkeypatch.setattr(stripe_key, "account_status", lambda key: asked.append(key) or "Validated")
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO core_integrations (provider, enabled, validated_at) VALUES ('stripe', TRUE, now())")
+        conn.execute("INSERT INTO core_integrations (provider, enabled) VALUES ('gmail_smtp', TRUE)")
+    assert stripe_key.confirm_saved_key("sk_test_saved") is True
+    assert asked == []

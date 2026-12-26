@@ -236,7 +236,7 @@ def test_a_failing_offsite_backup_is_an_action_item_until_one_works(admin_client
     res = admin_client.post("/api/backup/run-offsite")
     assert res.status_code == 502 and "(AccessDenied on PutObject)" in res.json()["detail"]
     [item] = _backup_items(admin_client)
-    assert item["detail"] == "Offsite backup failed (AccessDenied on PutObject); check server logs."
+    assert item["detail"].startswith("Offsite backup failed (AccessDenied on PutObject). The saved access key is not allowed")
     assert (item["severity"], item["route"]) == ("urgent", "#preferences-backup/offsite")
     assert re.fullmatch(r"backup-offsite-\d+", item["key"])
     assert _backup_items(applicant_client) == []
