@@ -23,7 +23,7 @@ export type ThemeKey =
 
 export type TextKey =
   | 'city_title' | 'city_timezone' | 'alert_title' | 'alert_message' | 'alert_link_url' | 'alert_link_label'
-  | 'footer_text' | 'footer_important_numbers' | 'office_address' | 'office_phone'
+  | 'footer_text' | 'footer_important_numbers' | 'office_address' | 'office_phone' | 'records_law_name'
   | 'city_website_url' | 'city_website_label' | 'directory_url' | 'directory_label' | 'home_heading' | 'home_intro_body';
 
 export type ThemeColors = Record<ThemeKey, string>;

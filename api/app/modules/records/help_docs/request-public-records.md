@@ -21,7 +21,7 @@ First search [Public Records](/records). The document may already be there. **Al
 ## Steps
 
 1. Go to [Public Records](/records).
-2. Select **+ Request Public Record (FOIA)**.
+2. Select **+ Request Public Record**.
 3. Enter the **Records Subject**.
 4. Add dates and other details under **Details / Date Range**.
 5. Enter your name, email or phone if you want a reply. All three are optional.
@@ -42,6 +42,7 @@ You cannot withdraw a request online. Contact City Hall.
 
 - "Unable to submit public records request.": check the required fields and try again.
 - "Too many requests": many requests came from your internet connection today. Try again tomorrow, or contact City Hall.
+- "No file is available online.": the record is listed without its file. Contact City Hall for a copy.
 - No answer by the target date: contact the City Clerk with your request number.
 
 ## Related

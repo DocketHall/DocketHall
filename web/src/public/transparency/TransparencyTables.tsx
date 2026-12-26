@@ -100,12 +100,12 @@ export function PermitTurnaroundTable({ rows: permList }: { rows: PermitType[] }
 export function FoiaComplianceTable({ rows: foiaList }: { rows: FoiaDepartment[] }) {
   return (
     <div className="card flush-bottom">
-      <h2 className="flush-top">FOIA Fulfillment Compliance by Department</h2>
+      <h2 className="flush-top">Public Records Requests by Department</h2>
       {!foiaList.length ? (
-        <EmptyState>No FOIA requests recorded yet.</EmptyState>
+        <EmptyState>No public records requests recorded yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="FOIA Fulfillment Compliance by Department" className="scroll-x">
-        <DataTable aria-label="FOIA Fulfillment Compliance by Department">
+        <div role="region" tabIndex={0} aria-label="Public Records Requests by Department" className="scroll-x">
+        <DataTable aria-label="Public Records Requests by Department">
           <thead>
             <tr><th scope="col">Department</th><th scope="col">Total Requests</th><th scope="col">Fulfilled</th><th scope="col">On-Time Rate</th><th scope="col">Avg Days</th></tr>
           </thead>

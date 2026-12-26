@@ -34,9 +34,11 @@ interface RecordsPublicTabProps {
   features?: Record<string, boolean>;
   /** From an emailed link: a request number to check, or a record number to show. */
   initialItemId?: string;
+  /** What the city calls the law on public records, if it has said. */
+  lawName?: string;
 }
 
-export default function RecordsPublicTab({ me = null, features = {}, initialItemId = '' }: RecordsPublicTabProps) {
+export default function RecordsPublicTab({ me = null, features = {}, initialItemId = '', lawName = '' }: RecordsPublicTabProps) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [year, setYear] = useState('');
@@ -75,7 +77,7 @@ export default function RecordsPublicTab({ me = null, features = {}, initialItem
         setShowFoia={setShowFoia}
       />
 
-      {features.foia_requests !== false && showFoia && <FoiaPanel me={me} foia={foia} />}
+      {features.foia_requests !== false && showFoia && <FoiaPanel me={me} foia={foia} lawName={lawName} />}
 
       {list.error && <LoadError message={list.error} onRetry={list.reload} />}
       {list.loading && !items.length ? (

@@ -96,6 +96,20 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }: I
               onChange={(e) => setField('office_phone', e.target.value)}
             />
           </div>
+          <div className="field">
+            <label htmlFor="pref-records-law">Public Records Law Name (optional)</label>
+            <input
+              id="pref-records-law"
+              autoComplete="off"
+              maxLength={100}
+              aria-describedby="pref-records-law-hint"
+              value={form.records_law_name}
+              onChange={(e) => setField('records_law_name', e.target.value)}
+            />
+            <p id="pref-records-law-hint" className="field-hint">
+              Shown on the form for requesting public records. Ask your city attorney what the law is called in your state.
+            </p>
+          </div>
         </div>
       </div>
       <LogoField images={images} />

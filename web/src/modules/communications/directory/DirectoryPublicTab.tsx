@@ -29,6 +29,11 @@ interface DirectoryPublicTabProps {
   onItemChange?: (id: string) => void;
 }
 
+function searchLabel(resources: boolean, faqs: boolean) {
+  const kinds = ['contacts', ...(resources ? ['businesses', 'resources'] : []), ...(faqs ? ['FAQs'] : [])];
+  return `Search ${kinds.length > 2 ? `${kinds.slice(0, -1).join(', ')}, or ${kinds.at(-1)}` : kinds.join(' or ')}`;
+}
+
 export default function DirectoryPublicTab({ features = {}, initialItemId = '', onItemChange }: DirectoryPublicTabProps) {
   const [q, setQ] = useState('');
   const [subTab, setSubTab] = useState(initialItemId || 'all');
@@ -46,6 +51,11 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
   const loaded = directory.data;
   const data: PublicDirectory = { contacts: [], faqs: [], resources: [], boards: [], locations: [], ...loaded };
 
+  // FAQs are named only when the city has some. Once seen, they stay while a search finds none.
+  const [seenFaqs, setSeenFaqs] = useState(false);
+  if (data.faqs.length && !seenFaqs) setSeenFaqs(true);
+  const searchWords = searchLabel(features.resources !== false, seenFaqs);
+
   const entryCount = data.contacts.length + data.faqs.length + data.resources.length + data.boards.length + data.locations.length;
   useResultAnnouncement(`${q}|${resourceCat}`, directory.loading ? null : countFound(entryCount, 'directory entry', 'directory entries'));
   return (
@@ -53,11 +63,12 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
       <div className="card">
         <div className="between wraps-head">
           <p className="muted flush">
-            Find City Council &amp; staff contacts{features.resources !== false ? ', local businesses, community resources,' : ''} and FAQs.
+            Find City Council &amp; staff contacts{features.resources !== false ? ', local businesses, and community resources' : ''}.
+            {seenFaqs && ' Common questions are answered under FAQs.'}
           </p>
           <input
-            aria-label={features.resources !== false ? 'Search contacts, businesses, resources, or FAQs' : 'Search contacts or FAQs'}
-            placeholder={features.resources !== false ? 'Search contacts, businesses, resources, or FAQs…' : 'Search contacts or FAQs…'}
+            aria-label={searchWords}
+            placeholder={`${searchWords}…`}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="field-lg"
@@ -71,7 +82,7 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
             ...(features.resources !== false ? [{ id: 'resources', label: `Local Business & Resources (${data.resources.length})` }] : []),
             { id: 'boards', label: `Boards & Commissions (${data.boards.length})` },
             { id: 'locations', label: `Locations & Parks (${data.locations.length})` },
-            { id: 'faqs', label: `FAQs (${data.faqs.length})` },
+            ...(seenFaqs || subTab === 'faqs' ? [{ id: 'faqs', label: `FAQs (${data.faqs.length})` }] : []),
           ].map((t) => (
             <button
               key={t.id}
@@ -91,7 +102,7 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
         {directory.error ? (
           <LoadError message={directory.error} onRetry={directory.reload} />
         ) : directory.loading && !directory.data ? (  // while filtering, the list stays, and the pressed button with it
-          <LoadingSkeleton variant="table" label="Loading directory, resources & FAQs…" />
+          <LoadingSkeleton variant="table" label="Loading directory…" />
         ) : (
           <DirectoryListings data={data} features={features} subTab={subTab} resourceCat={resourceCat} setResourceCat={setResourceCat} />
         )}

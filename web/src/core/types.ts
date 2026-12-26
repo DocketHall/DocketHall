@@ -103,6 +103,7 @@ export interface BrandingAnswer {
   alert_link_label: string;
   office_address: string;
   office_phone: string;
+  records_law_name: string;
   footer_text: string;
   footer_important_numbers: string;
   city_website_url: string;

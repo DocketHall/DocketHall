@@ -61,8 +61,9 @@ export default function DirectoryListings({ data, features, subTab, resourceCat,
       {shows('boards') && <BoardSection boards={data.boards} />}
       {shows('faqs') && <FaqSection groups={faqGroups} />}
 
-      {data.contacts.length === 0 && data.faqs.length === 0 && data.resources.length === 0 && (
-        <EmptyState>No directory entries, community resources, or FAQs published yet.</EmptyState>
+      {subTab === 'faqs' && data.faqs.length === 0 && <EmptyState>No FAQs to show.</EmptyState>}
+      {subTab !== 'faqs' && data.contacts.length === 0 && data.faqs.length === 0 && data.resources.length === 0 && (
+        <EmptyState>No directory entries or community resources published yet.</EmptyState>
       )}
     </div>
   );

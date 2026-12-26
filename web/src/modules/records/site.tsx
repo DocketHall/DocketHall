@@ -16,7 +16,7 @@
  */
 
 import React, { lazy } from 'react';
-import type { UserPayload } from '../../core/types.js';
+import type { BrandingAnswer, UserPayload } from '../../core/types.js';
 
 const RecordsPublicTab = lazy(() => import('./RecordsPublicTab.jsx'));
 
@@ -46,10 +46,12 @@ export default {
       category: 'city_info',
       launcher: { order: 80, label: 'Records' },
       Page: RecordsPublicTab,
-      props: ({ me, features, slug }: { me?: UserPayload | null; features?: Record<string, boolean>; slug?: string }) => ({ me, features, initialItemId: slug }),
+      props: ({ me, features, slug, branding }: { me?: UserPayload | null; features?: Record<string, boolean>; slug?: string; branding?: Partial<BrandingAnswer> }) => ({
+        me, features, initialItemId: slug, lawName: branding?.records_law_name,
+      }),
     },
   ],
   footer: [
-    { column: 'City Government', order: 30, label: (features: Record<string, Record<string, boolean> | undefined>) => (features.records?.foia_requests === false ? 'Public Records' : 'Public Records & FOIA'), tab: 'records' },
+    { column: 'City Government', order: 30, label: 'Public Records', tab: 'records' },
   ],
 };

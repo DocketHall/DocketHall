@@ -16,12 +16,13 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, serveFetch, stubFetch } from '../../../test/fetch.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import RecordsPublicTab from '../RecordsPublicTab.jsx';
+import site from '../site.jsx';
 
 vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: vi.fn() }));
 
@@ -54,6 +55,27 @@ describe('records requests', () => {
     expect(confirmAction).toHaveBeenCalledTimes(1);
     await act(async () => finish(reply(EMAIL_ERROR, 422)));
     expect(await screen.findByRole('alert')).toHaveTextContent(/valid email address/);
+  });
+
+  it('names the law on public records only as the city does', async () => {
+    const page = render(<RecordsPublicTab />);
+    fireEvent.click(screen.getByRole('button', { name: '+ Request Public Record' }));
+    expect(screen.getByRole('heading', { name: 'Request a Public Record' })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/FOIA/);
+    page.rerender(<RecordsPublicTab {...site.tabs[0].props({ branding: { records_law_name: 'Open Records Act' } })} />);
+    expect(screen.getByRole('heading', { name: 'Request a Public Record (Open Records Act)' })).toBeInTheDocument();
+    expect(site.footer[0].label).toBe('Public Records');
+  });
+
+  it('says that a record has no file, and nothing about one that has', async () => {
+    const file = { id: 5, filename: 'lease.pdf', size_bytes: 10 };
+    routes['GET /api/records/public'] = () => reply([
+      { id: 1, title: 'Dock lease', category: 'Contract', files: [] }, { id: 2, title: 'Mower lease', category: 'Contract', files: [file] },
+    ]);
+    render(<RecordsPublicTab />);
+    const card = async (name) => within((await screen.findByRole('heading', { name })).closest('article'));
+    expect((await card('Dock lease')).getByText('No file is available online. Contact City Hall for a copy.')).toBeInTheDocument();
+    expect((await card('Mower lease')).queryByText(/No file is available/)).toBeNull();
   });
 
   function ask(contact = {}) {

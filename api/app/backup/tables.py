@@ -75,6 +75,7 @@ _CORE_TABLES: list[BackupTable] = [
             "theme_secondary", "theme_tint", "theme_bg", "theme_surface", "theme_header_bg", "theme_footer_bg",
             "home_heading", "home_intro_body", "home_blog_enabled", "home_blog_count", "home_blog_style",
             "home_blog_position", "home_blog_heading", "home_hidden_cards", "updated_at", "office_address", "office_phone",
+            "records_law_name",
         ],
         {"home_hidden_cards"},
         False,

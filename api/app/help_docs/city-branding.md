@@ -24,7 +24,7 @@ Staff with permission to manage city settings, including administrators.
 1. Open [**General & Branding**](/app/preferences-general).
 2. On the **Identity & Footer** tab, enter the **City Title** (once set, it cannot be left blank) and choose the **City Time Zone**. Dates and due dates follow this time zone.
 3. Under **City Logo**, upload your logo. An upload is saved at once. The logo appears on the website, agenda packets and permit PDFs.
-4. Enter the **Office Address** and **Office Phone**. They are printed under the city's name on permit papers and letters.
+4. Enter the **Office Address** and **Office Phone**. They are printed under the city's name on permit papers and letters. If your state has its own name for its public records law, ask your city attorney how to write it and enter it in **Public Records Law Name (optional)**. It is shown on the form for requesting records.
 5. Fill in the footer: **Footer Contact / Office Hours Text** and **Important Numbers (one per line: name | phone number)**. 911 is always listed first.
 6. On the **Homepage Text & Alerts** tab, edit the welcome heading and introduction.
 7. For an emergency or notice banner, check **Show urgent alert banner on Public Portal**, choose a **Severity**, and write the **Alert Message**. The banner cannot be turned on without one.

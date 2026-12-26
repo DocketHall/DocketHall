@@ -50,7 +50,7 @@ export default function RecordFilters({ q, setQ, category, setCategory, year, se
         </select>
         {features.foia_requests !== false && (
           <button type="button" className="btn sm" aria-expanded={showFoia} onClick={() => setShowFoia((v) => !v)}>
-            {showFoia ? 'Hide Data Request' : '+ Request Public Record (FOIA)'}
+            {showFoia ? 'Hide Data Request' : '+ Request Public Record'}
           </button>
         )}
       </div>

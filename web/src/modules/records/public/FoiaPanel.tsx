@@ -31,14 +31,14 @@ import { receiptNote } from '../../../core/receiptNote.js';
 
 type Foia = ReturnType<typeof useFoiaRequest>;
 
-function FoiaRequestForm({ foia }: { foia: Foia }) {
+function FoiaRequestForm({ foia, lawName }: { foia: Foia; lawName: string }) {
   const { foiaForm, setFoiaForm, foiaErr, foiaSubmitting, foiaResult, submitFoia } = foia;
   const set = (key: keyof Foia['foiaForm']) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, [key]: value })); };
   const noReply = !foiaForm.requester_email.trim() && !foiaForm.requester_phone.trim();
 
   return (
     <form className="form-stack" onSubmit={submitFoia}>
-      <h2 className="panel-title">Request a Public Record (FOIA / Data Practices)</h2>
+      <h2 className="panel-title">Request a Public Record{lawName ? ` (${lawName})` : ''}</h2>
       <fieldset className="form-section">
         <legend>What you are asking for</legend>
         <Field label="Records Subject" required hint="A few words, such as “2025 road paving contracts”.">
@@ -126,10 +126,10 @@ function FoiaStatusLookup({ foia, me }: { foia: Foia; me?: UserPayload | null })
   );
 }
 
-export default function FoiaPanel({ foia, me = null }: { foia: Foia; me?: UserPayload | null }) {
+export default function FoiaPanel({ foia, me = null, lawName = '' }: { foia: Foia; me?: UserPayload | null; lawName?: string }) {
   return (
     <div className="surface box-pad stack-lg gap-below">
-      <FoiaRequestForm foia={foia} />
+      <FoiaRequestForm foia={foia} lawName={lawName} />
       <FoiaStatusLookup foia={foia} me={me} />
     </div>
   );
