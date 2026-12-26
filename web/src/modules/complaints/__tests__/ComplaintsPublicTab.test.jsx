@@ -83,7 +83,7 @@ describe('filing', () => {
     fireEvent.change(screen.getByLabelText('Longitude (optional)'), { target: { value: '-92.9' } });
     fireEvent.change(screen.getByLabelText(/Supporting Photos/), { target: { files: [new File(['x'], 'a.jpg')] } });
     fireEvent.submit(screen.getByLabelText(/Specific Conduct/).closest('form'));
-    expect(await screen.findByText(/a\.jpg: The file was not accepted/)).toBeInTheDocument();
+    expect(await screen.findByText(/a\.jpg: The file is too large/)).toBeInTheDocument();
     ok = true;
     fireEvent.click(screen.getByRole('button', { name: /Try the Attachments Again/ }));
     expect(await screen.findByText(/COM-2026-0005 filed at no cost/)).toBeInTheDocument();
