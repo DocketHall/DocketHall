@@ -181,8 +181,8 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         '<div style="display:flex;justify-content:space-between;gap:12pt;margin-bottom:8pt;">'
         f'<div style="min-width:0;overflow-wrap:anywhere;"><p class="utility">{esc(meta.get("utility_name") or "Municipal Utility Billing")}</p>'
         f'<h1 data-mark="{esc(_statement_mark(bill))}" style="bookmark-label: attr(data-mark);">Utility Statement</h1>'
-        f'<p class="small">{addr_lines}</p></div>'
-        f'<div data-tag="P" style="text-align:right;font-size:8pt;min-width:0;overflow-wrap:anywhere;">{phones}</div>'
+        f"{f'<p class=\"small\">{addr_lines}</p>' if addr_lines else ''}</div>"
+        f'<div{phones and ' data-tag="P"'} style="text-align:right;font-size:8pt;min-width:0;overflow-wrap:anywhere;">{phones}</div>'
         "</div>"
         "<h2>Account &amp; Billing Information</h2>"
         f"{f'<p><strong>Customer:</strong><br/>{cust_block}</p>' if cust_block else ''}"
