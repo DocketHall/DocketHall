@@ -30,7 +30,7 @@ from PIL import Image as PILImage
 from ....pdf.check_office import slide_parts
 from ....pdf.lists import typed_html
 from ....pdf.typesetting import typeset
-from ....pdf.ua import divider
+from ....pdf.ua import divider, names_the_rows
 from ..office_files import MAX_PART_BYTES, check_unpacked_size
 from .office_html import Budget, docx_html
 from .pptx_html import pptx_slide_html
@@ -358,7 +358,7 @@ def _render_table_html(
         thead = "".join(f'<th scope="col">{_cell_html(header[i])}</th>' for i in columns)
         # A split table repeats the first column so that each part's rows have a name
         tbody = "".join("<tr>" + "".join(
-            f'<th scope="row">{_cell_html(row[i])}</th>' if i == 0 and len(groups) > 1 else f"<td>{_cell_html(row[i])}</td>"
+            f'<th scope="row">{_cell_html(row[i])}</th>' if i == 0 and named else f"<td>{_cell_html(row[i])}</td>"
             for i in columns) + "</tr>" for row in body)
         parts.append(
             f'<table class="att-table">{caption}<thead><tr>{thead}</tr></thead>'
@@ -368,6 +368,7 @@ def _render_table_html(
         parts.append(
             f"<p><strong>Only the first {_MAX_TABLE_COLS} columns are shown. "
             "Ask the City Clerk for the original file.</strong></p>"
+        named = len(groups) > 1 or names_the_rows([row[0] for row in body])
         )
     if truncated:
         parts.append(f"<p>(Table truncated to first {len(trimmed)} rows)</p>")
