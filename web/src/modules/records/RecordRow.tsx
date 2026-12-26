@@ -45,7 +45,7 @@ export default function RecordRow({ rec, selected, openDetail }: {
         <ExpiryBadge flag={rec.expiry_flag} />
         {rec.is_public && (
           <span className="badge gap-left">
-            Public
+            {rec.hidden_as_expired ? 'Hidden: expired' : 'Public'}
           </span>
         )}
       </td>

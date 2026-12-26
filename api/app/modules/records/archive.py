@@ -18,6 +18,7 @@ from ...civic_time import city_today
 from ...offers import ArchivedRecord, RecordsArchive
 from ...rows import Conn
 from ...tool_helpers import require_screen_limits
+from .documents import require_dates_in_order, require_new_number
 from .queries import insert_record, insert_record_file, number_record
 from .models import RecordCreateIn
 
@@ -26,6 +27,8 @@ def archive_record(conn: Conn, record: ArchivedRecord, *, created_by: str) -> in
     """Add an active record with its files, which are already in storage."""
     values = record._asdict()
     files = values.pop("files")
+    require_new_number(conn, record.doc_number)
+    require_dates_in_order(record.effective_date, record.expiration_date)
     record_id = insert_record(conn, {**values, "status": "active", "created_by": created_by})
     for file in files:
         insert_record_file(conn, {**file._asdict(), "document_id": record_id, "uploaded_by": created_by})

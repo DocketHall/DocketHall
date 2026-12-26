@@ -55,3 +55,41 @@ def test_public_downloads_are_limited_to_thirty_a_minute(anon_client, monkeypatc
     finally:
         rate_limit.rate_limiter.reset()
     assert answers == [404] * 30 + [429]
+
+
+def test_a_record_cannot_expire_before_it_takes_effect(admin_client):
+    bad = {"title": "Lease", "effective_date": "2027-05-01", "expiration_date": "2027-04-30"}
+    res = admin_client.post("/api/records", json=bad)
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "expiration_date"])
+    made = admin_client.post("/api/records", json={**bad, "expiration_date": "2027-05-01"})
+    assert made.status_code == 201, made.text
+    url = f"/api/records/{made.json()['id']}"
+    for change in ({"expiration_date": "2027-04-30"}, {"effective_date": "2027-05-02"}):
+        assert admin_client.patch(url, json=change).status_code == 400
+    record = admin_client.get(url).json()
+    assert (record["effective_date"], record["expiration_date"]) == ("2027-05-01", "2027-05-01")
+    assert admin_client.patch(url, json={"expiration_date": ""}).status_code == 200
+
+
+def test_two_records_cannot_have_the_same_number(admin_client):
+    def add(number, title="Lease"):
+        return admin_client.post("/api/records", json={"title": title, "doc_number": number})
+
+    first, other = add("C-100"), add("C-101")
+    assert (first.status_code, other.status_code) == (201, 201)
+    res = add(" c-100 ")
+    assert (res.status_code, res.json()["detail"]) == (409, "Another record already has the number c-100.")
+    url = f"/api/records/{other.json()['id']}"
+    assert admin_client.patch(url, json={"doc_number": "C-100"}).status_code == 409
+    assert admin_client.patch(url, json={"doc_number": "c-101", "title": "Renamed"}).status_code == 200
+
+
+def test_an_expired_record_that_is_hidden_does_not_read_as_public(admin_client):
+    def add(**fields):
+        res = admin_client.post("/api/records", json={"title": "Permit", "expiration_date": "2020-01-01", **fields})
+        assert res.status_code == 201, res.text
+        return res.json()["hidden_as_expired"]
+
+    assert add(is_public=True, auto_unpublish_on_expire=True) is True
+    assert add(is_public=True) is False
+    assert add(auto_unpublish_on_expire=True) is False

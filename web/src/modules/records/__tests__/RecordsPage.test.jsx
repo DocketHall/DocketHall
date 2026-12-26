@@ -54,6 +54,12 @@ describe('editing and listing records', () => {
     expect(screen.queryAllByRole('tab', { name: /FOIA/ })).toHaveLength(asked);
   });
 
+  it.each([[true, 'Hidden: expired'], [false, 'Public']])('marks a public record that has expired as hidden only when it is (%s)', async (hidden, badge) => {
+    handlers['GET /api/records'] = () => ({ items: [{ ...record, is_public: true, hidden_as_expired: hidden }] });
+    render(<RecordsPage me={admin} />);
+    expect(await screen.findByText(badge)).toBeInTheDocument();
+  });
+
   it('sends only the edited field, so notes are left alone', async () => {
     handlers['PATCH /api/records/4'] = ({ body }) => ({ ...record, ...JSON.parse(body) });
     render(<RecordsPage me={admin} />);
