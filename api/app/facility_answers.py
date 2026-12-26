@@ -37,7 +37,7 @@ class FacilityOut(PublicAnswer):
 
 
 class BookedSlotOut(PublicAnswer):
-    """``facility_name`` is only in the public calendar."""
+    """``facility_name`` is only in the public calendar. ``pending``: a request that staff have not answered yet."""
 
     facility_id: int
     facility_name: str | None = None
@@ -45,3 +45,4 @@ class BookedSlotOut(PublicAnswer):
     rental_mode: str
     start_time: str
     end_time: str
+    pending: bool = False

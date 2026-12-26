@@ -105,6 +105,26 @@ def test_facilities_can_be_requested_with_the_calendar_turned_off(admin_client, 
     assert "requester_name" not in data["booked_slots"][0]
 
 
+@pytest.mark.parametrize(("status", "known", "shown"), [
+    ("approved", False, [False]), ("pending", True, [True]),
+    # These do not hold the day, so it must stay open to others.
+    ("pending", False, []), ("unconfirmed", False, []), ("declined", True, []), ("cancelled", True, []),
+])
+def test_the_facility_calendar_shows_exactly_what_holds_a_day(admin_client, anon_client, status, known, shown):
+    facility = admin_client.post("/api/calendar/facilities", json={"name": "Town Hall"}).json()
+    sql(
+        "INSERT INTO facility_reservations (reservation_number, facility_id, facility_name, event_date, requester_name, status, contact_verified) "
+        "VALUES ('RES-T-1', %s, 'Town Hall', CURRENT_DATE + 30, 'Pat', %s, %s)",
+        facility["id"], status, known,
+    )
+    slots = anon_client.get("/api/calendar/facilities/public").json()["booked_slots"]
+    assert [s["pending"] for s in slots] == shown
+    day = sql("SELECT (CURRENT_DATE + 30)::text")[0]
+    asked = admin_client.post("/api/calendar/reservations/public", json={
+        "facility_id": facility["id"], "event_date": day, "requester_name": "Lee", "requester_phone": "555-0100"})
+    assert asked.status_code == (409 if shown else 201), asked.text
+
+
 def test_the_public_facility_list_follows_the_reservations_switch(admin_client, anon_client):
     res = admin_client.patch("/api/modules/admin/reservations", json={"features": {"reservations": False}})
     assert res.status_code == 200, res.text
