@@ -10,7 +10,7 @@ const TAGS = {
   Document: 'div', Sect: 'section', Div: 'div', Part: 'div', Art: 'article', NonStruct: 'span', Span: 'span', P: 'p',
   H: 'h2', H1: 'h1', H2: 'h2', H3: 'h3', H4: 'h4', H5: 'h5', H6: 'h6', L: 'ul', LI: 'li', Lbl: 'span', LBody: 'div',
   Table: 'table', THead: 'thead', TBody: 'tbody', TFoot: 'tfoot', TR: 'tr', TH: 'th', TD: 'td', Caption: 'caption',
-  Link: 'span', Reference: 'span', Note: 'aside', TOC: 'ul', TOCI: 'li', Figure: 'span', Quote: 'q', BlockQuote: 'blockquote',
+  Link: 'span', Reference: 'span', Note: 'aside', TOC: 'ul', TOCI: 'li', Figure: 'span', Form: 'span', Quote: 'q', BlockQuote: 'blockquote',
 };
 
 const multiply = (m, n) => pdfjs.Util.transform(m, n);

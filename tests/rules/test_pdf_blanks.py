@@ -12,4 +12,4 @@ def test_no_blank_is_drawn_with_underscores():
         for line in path.read_text().splitlines()
         if re.search(r"_{6,}", line)
     ]
-    assert found == [], "Use pdf/lists.py blank() for a line to write on"
+    assert found == [], "Use pdf/ua.py blank() for a line to write on"
