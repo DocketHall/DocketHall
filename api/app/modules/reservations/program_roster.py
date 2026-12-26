@@ -22,6 +22,8 @@ from fastapi import HTTPException
 
 from ...csv_utils import safe_csv_writer
 from ...db import pool
+from ...money import parse_fee_cents
+from ...payment_receipts import email_payment_receipt
 from ...rows import Conn, Cursor, Row
 from . import program_queries as queries
 from .program_mail import Promotion, email_promotions
@@ -87,7 +89,13 @@ def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
         program, old_status = _lock_registration(conn, registration_id)
         if body.status == "confirmed" and old_status != "confirmed":
             _require_open_place(conn, program)
+        was_paid = queries.registration_is_paid(conn, registration_id)
         row = queries.update_registration(conn, registration_id, changes, keep_place=keep_place)
+        if body.payment_status == "paid" and not was_paid:
+            email_payment_receipt(
+                conn, row["contact_email"], f"program registration {row['registration_number']}",
+                parse_fee_cents(row["fee_amount"]),
+            )
         lost_place = old_status == "confirmed" and body.status in ("cancelled", "waitlisted")
         if lost_place and program["status"] != "cancelled":
             promoted = promote_waitlist(conn, program, limit=1, passing_over=registration_id)

@@ -25,7 +25,8 @@ from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today, is_federal_holiday
 from ...db import pool
 from ...field_errors import field_error
-from ...money import require_fee
+from ...payment_receipts import email_payment_receipt
+from ...money import parse_fee_cents, require_fee
 from ...rows import Conn, Cursor, Row, require_row
 from ...writes import NOW
 from . import queries
@@ -176,6 +177,11 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict, *, request
             require_fee(body.fee_amount, "fee_amount")
         saved = require_row(queries.update_reservation(conn, res_id, _read_changes(body, user["username"])))
         updated = reservation_dict(saved)
+        if body.payment_status == "paid" and before["payment_status"] != "paid":
+            email_payment_receipt(
+                conn, updated["requester_email"], f"reservation {updated['reservation_number']}",
+                parse_fee_cents(updated["fee_amount"]),
+            )
         if body.status and body.status != before["status"] and updated["requester_email"]:
             tell_new_status(updated, request, conn=conn)
         if approving:

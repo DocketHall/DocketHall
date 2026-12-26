@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """A new item stays ahead of the adjournment, however it arrives."""
+import pytest
+
 from tests.support.agendas import get_agenda, make_agenda
 from tests.support.payments import ok
 
@@ -102,3 +104,26 @@ def test_backlog_items_and_minutes_go_before_the_adjournment(admin_client):
     found = titles(admin_client, target)
     assert found[:3] == ["Call to order", "Reports", "From the backlog"], found
     assert found[3].startswith("Approve Minutes") and found[4:] == ["Adjournment"], found
+
+
+@pytest.mark.parametrize(("name", "said"), [
+    ("Earlier", "Earlier (January 9, 2031)"),
+    ("Earlier — 2031-01-09", "Earlier — 2031-01-09"),
+    ("Earlier, January 9, 2031", "Earlier, January 9, 2031"),
+])
+def test_the_minutes_item_gives_the_date_once(admin_client, name, said):
+    target = meeting(admin_client)
+    earlier = make_agenda(admin_client, "Old item", title=name, meeting_date="2031-01-09")["id"]
+    ok(admin_client.post(f"/api/agendas/{earlier}/minutes/send-for-approval", json={"target_agenda_id": target}), 201)
+    assert f"Approve Minutes — {said}" in titles(admin_client, target)
+
+
+@pytest.mark.parametrize(("name", "said"), [
+    ("Council", "Council — Packet (2031-01-09)"),
+    ("Council — 2031-01-09", "Council — 2031-01-09 — Packet"),
+    ("", "Meeting Agenda — Packet (2031-01-09)"),
+])
+def test_a_packet_gives_the_date_once(name, said):
+    from app.modules.agendas.agenda_pdf.packet_and_minutes import meeting_title
+
+    assert meeting_title({"title": name, "meeting_date": "2031-01-09"}, "Packet") == said

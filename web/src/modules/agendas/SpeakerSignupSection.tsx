@@ -27,6 +27,7 @@ import { publicRequest } from '../../core/publicRequest.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { AgendaItem, Speaker } from './types.js';
+import { receiptNote } from '../../core/receiptNote.js';
 
 const STANCE_LABELS = {
   in_favor: 'In Favor',
@@ -114,7 +115,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       if (!r.ok) throw new ApiError(formatApiError(d, 'Could not submit speaker sign-up'), r.status, d?.detail);
       saveKnownContact({ name: speakerName, email, phone, organization });
       setCancelToken(d.cancel_token || '');
-      setMsg(`Signed up! You are #${d.queue_order} in the speaker queue.`);
+      setMsg(`Signed up! You are #${d.queue_order} in the speaker queue. ${receiptNote(d.receipt_held_back, email)}`.trim());
       setTopicNote('');
       await loadSpeakers();
     } catch (ex) {

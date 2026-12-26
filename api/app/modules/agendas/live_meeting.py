@@ -253,7 +253,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         ))
         cancel_token = secrets.token_urlsafe(32)
         conn.execute("UPDATE agenda_speakers SET cancel_token_hash = %s WHERE id = %s", (_hash_token(cancel_token), row["id"]))
-        _confirm_to_speaker(conn, agenda_id, body.email.strip(), cancel_token, request)
+        held = _confirm_to_speaker(conn, agenda_id, body.email.strip(), cancel_token, request)
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
         if _should_send_speaker_notification(agenda_id):
             send_notification_email(
@@ -264,7 +264,10 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 request=request,
                 conn=conn,
             )
-    return {**_row_to_speaker(full, include_contact=False), "cancel_token": cancel_token}
+    return {
+        **_row_to_speaker(full, include_contact=False), "cancel_token": cancel_token,
+        **({"receipt_held_back": True} if held else {}),
+    }
 
 
 def _hash_token(token: str) -> str:
@@ -275,14 +278,17 @@ def _cancel_path(token: str) -> str:
     return f"/api/agendas/public/speaker-signups/cancel?{urlencode({'token': token.strip()})}"
 
 
-def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str, request: Request) -> None:
+def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str, request: Request) -> bool:
     """Confirm the sign-up, with the way to take it back.
 
     Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
+    True when that limit held the message back.
     """
     base = get_app_base_url(request, require_configured=True)
-    if not email or not check_public_confirm_email_rate_limit(email, "speaker"):
-        return
+    if not email:
+        return False
+    if not check_public_confirm_email_rate_limit(email, "speaker"):
+        return True
     meeting = returned_row(conn.execute("SELECT title, meeting_date, meeting_time FROM agendas WHERE id = %s", (agenda_id,)))
     when = " ".join(part for part in (long_date(meeting["meeting_date"]) if meeting["meeting_date"] else "", meeting["meeting_time"]) if part)
     cancel = f"\n\nIf you will not speak, open this link and press Cancel My Sign-Up: {base}{_cancel_path(token)}" if base else ""
@@ -292,6 +298,7 @@ def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str, requ
         f"You are signed up to speak at {meeting['title']}{f' on {when}' if when else ''}.{cancel}",
         conn=conn,
     )
+    return False
 
 
 def _signup(conn: Conn, token: str, *, lock: bool = False) -> Row | None:

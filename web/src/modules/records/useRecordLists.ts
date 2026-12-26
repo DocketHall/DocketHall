@@ -15,16 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
 import { usePagination } from '../../core/Pagination.jsx';
 import { usePagedList } from '../../core/usePagedList.js';
-import { PAGE_SIZE } from './recordFields.js';
+import { PAGE_SIZE, withCategories } from './recordFields.js';
 import type { FoiaRequest, RepositoryRecord } from './types.js';
 
 /** The repository list with its filters and paging, and the FOIA list. */
 export function useRecordLists(tab: string) {
   const [expiringCount, setExpiringCount] = useState(0);
+  const [usedCategories, setUsedCategories] = useState<string[]>([]);
 
   const [q, setQ] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -39,8 +40,9 @@ export function useRecordLists(tab: string) {
     if (expiringOnly) params.set('expiring_only', 'true');
     if (offset) params.set('offset', String(offset));
     const qs = params.toString();
-    const data = await api<{ expiring_count?: number; items?: RepositoryRecord[] }>(`/api/records${qs ? `?${qs}` : ''}`);
+    const data = await api<{ expiring_count?: number; items?: RepositoryRecord[]; categories?: string[] }>(`/api/records${qs ? `?${qs}` : ''}`);
     setExpiringCount(data.expiring_count || 0);
+    setUsedCategories(data.categories || []);
     return data.items || [];
   }, [q, categoryFilter, statusFilter, expiringOnly]);
   const list = usePagedList(loadPage, { pageSize: PAGE_SIZE, delay: q ? 150 : 0 });
@@ -54,7 +56,10 @@ export function useRecordLists(tab: string) {
   const foiaList = usePagedList(loadFoiaPage, { pageSize: PAGE_SIZE, enabled: tab === 'foia' });
   const { items: foiaItems, setItems: setFoiaItems, reload: loadFoia } = foiaList;
 
+  const categories = useMemo(() => withCategories(usedCategories), [usedCategories]);
+
   return {
+    categories,
     filters: {
       expiringCount, q, setQ, categoryFilter, setCategoryFilter,
       statusFilter, setStatusFilter, expiringOnly, setExpiringOnly,

@@ -59,3 +59,18 @@ def test_a_fee_estimate_that_is_not_an_amount_is_refused(admin_client, fee):
 @pytest.mark.parametrize("fee", ["$25.00", "1,250", "Free", ""])
 def test_a_fee_estimate_is_one_amount_or_free(admin_client, fee):
     assert ok(admin_client.patch(new_request(admin_client), json={"fee_estimate": fee}))["fee_estimate"] == fee
+
+
+@pytest.mark.parametrize(("status", "told"), [("ready", 1), ("fulfilled", 1), ("denied", 0)])
+def test_a_first_file_added_after_the_answer_is_emailed_once(admin_client, monkeypatch, status, told):
+    sent = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **kw: sent.append(body))
+    url = new_request(admin_client)
+    sql("UPDATE public_records_requests SET requester_email = 'pat@example.com' WHERE id = %s", int(url.rsplit("/", 1)[1]))
+    ok(admin_client.patch(url, json={"status": status, "response_notes": "Being copied."}))
+    sent.clear()
+
+    for _ in range(2):
+        ok(admin_client.post(f"{url}/fulfillment-file", files={"file": ("wells.txt", b"Safe to drink", "text/plain")}))
+
+    assert ["A file is waiting for you" in body for body in sent] == [True] * told

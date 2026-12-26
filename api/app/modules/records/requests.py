@@ -62,8 +62,11 @@ def request_answer(r: Row) -> dict:
     }
 
 
-def submit_request(body: FoiaRequestIn, request: Request) -> Row:
-    """Save a resident's request, and tell the staff who answer them."""
+def submit_request(body: FoiaRequestIn, request: Request) -> dict:
+    """Save a resident's request, and tell the staff who answer them.
+
+    ``receipt_held_back`` in the answer says the requester's address had its limit of receipts.
+    """
     name = body.requester_name.strip()
     subj = body.subject.strip()
     if not subj:
@@ -91,17 +94,21 @@ def submit_request(body: FoiaRequestIn, request: Request) -> Row:
                 link_path="/app#records-repo/foia",
                 conn=conn,
             )
-        _acknowledge(full, request, conn=conn)
-    return full
+        held = _acknowledge(full, request, conn=conn)
+    return {**full, "receipt_held_back": held}
 
 
-def _acknowledge(row: Row, request: Request, *, conn: Conn) -> None:
+def _acknowledge(row: Row, request: Request, *, conn: Conn) -> bool:
     """Send the requester the number of their request.
 
     Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
+    True when that limit held the message back.
     """
     email = row["requester_email"] or ""
-    if "@" in email and check_public_confirm_email_rate_limit(email, "records_request"):
+    if "@" not in email:
+        return False
+    held = not check_public_confirm_email_rate_limit(email, "records_request")
+    if not held:
         mail.send_direct_email(
             [email],
             f"[DocketHall] We received your public records request {row['request_number']}",
@@ -112,6 +119,7 @@ def _acknowledge(row: Row, request: Request, *, conn: Conn) -> None:
             request=request,
             conn=conn,
         )
+    return held
 
 
 def email_requester(row: Row, *, conn: Conn) -> None:

@@ -59,4 +59,13 @@ MIGRATIONS = (
         "0006", "notice_subscriber_choice",
         "ALTER TABLE city_notices ADD COLUMN notify_subscribers BOOLEAN NOT NULL DEFAULT TRUE",
     ),
+    # New cities once started with a form that asked for records. Its answers never reach the records requests, so they
+    # get no due date there. It comes off the website where records requests are taken, unless staff have changed it.
+    # Its answers are kept.
+    Migration("0007", "one_way_to_ask_for_records", """
+        UPDATE city_forms SET is_public = FALSE
+        WHERE slug = 'data-request' AND created_by = 'system' AND updated_at = created_at
+          AND EXISTS (SELECT 1 FROM core_modules WHERE module_id = 'records' AND enabled
+                      AND COALESCE((features->>'foia_requests')::boolean, TRUE))
+    """, repeat_on_restore=True),
 )

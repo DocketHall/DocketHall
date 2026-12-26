@@ -108,6 +108,7 @@ class FiledComplaintOut(PublicComplaintOut):
     """What the person filing gets back, without the contact details they sent. ``upload_token`` is only for a filing with no account."""
 
     upload_token: str | None = None
+    receipt_held_back: bool = False
 
 
 class WorkOrderOut(PublicAnswer):
@@ -124,6 +125,7 @@ class WorkOrderOut(PublicAnswer):
     updated_at: str
     latitude: float | None
     longitude: float | None
+    receipt_held_back: bool = False
 
 
 class WorkOrderStatusOut(PublicAnswer):

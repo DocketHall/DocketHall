@@ -67,3 +67,4 @@ class FormReceiptOut(PublicAnswer):
     form_id: int
     created_at: str | None
     poll_results: PollResultsOut | None
+    receipt_held_back: bool = False

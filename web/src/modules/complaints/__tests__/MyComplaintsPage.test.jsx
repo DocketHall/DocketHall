@@ -46,4 +46,22 @@ describe('MyComplaintsPage', () => {
     render(<MyComplaintsPage me={{ username: 'pat' }} onNavigate={() => {}} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
   });
+
+  it('lists 311 requests with their number, place and status', async () => {
+    routes['GET /api/complaints/mine'] = () => reply({
+      items: [],
+      service_requests: [{ work_order_number: 'WO-2030-0001-AAAA', category: 'Streetlight', location: '4 Birch Rd', status: 'open' }],
+    });
+    render(<MyComplaintsPage me={{ username: 'pat' }} onNavigate={() => {}} />);
+    expect(await screen.findByRole('heading', { name: 'WO-2030-0001-AAAA' })).toBeInTheDocument();
+    expect(screen.getByText('Streetlight · 4 Birch Rd')).toBeInTheDocument();
+    expect(screen.getByText(/open/i, { selector: '.badge' })).toBeInTheDocument();
+  });
+
+  it('has no 311 section without 311 requests', async () => {
+    routes['GET /api/complaints/mine'] = () => reply({ items: [] });
+    render(<MyComplaintsPage me={{ username: 'pat' }} onNavigate={() => {}} />);
+    await screen.findByText('You have not filed any code complaints yet.');
+    expect(screen.queryByRole('heading', { name: '311 Service Requests' })).toBeNull();
+  });
 });

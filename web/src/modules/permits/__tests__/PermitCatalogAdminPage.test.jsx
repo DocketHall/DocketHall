@@ -558,3 +558,19 @@ describe('staff suggestions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Staff names could not be suggested: Server error Type the username instead.');
   });
 });
+
+describe('an escrow written only in the fee text', () => {
+  const warning = /No escrow is collected/;
+
+  it.each([
+    ['$120 + $3,500 refundable escrow', undefined, true],
+    ['$120 + $3,500 refundable escrow', 350000, false],
+    ['$0.00 (Unused escrow refund)', 0, false],
+    ['$75', 0, false],
+  ])('warns for "%s" with %s cents set: %s', async (fee_amount, escrow_cents, warned) => {
+    serveCatalog({ uses: [{ ...deck, fee_amount, escrow_cents }] });
+    await show();
+    click('Expand Building');
+    expect(Boolean(screen.queryByText(warning))).toBe(warned);
+  });
+});

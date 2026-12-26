@@ -73,7 +73,8 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             request=request,
             conn=conn,
         )
-        if body.contact_email and check_public_confirm_email_rate_limit(body.contact_email, "citation_contest"):
+        held = bool(body.contact_email) and not check_public_confirm_email_rate_limit(body.contact_email, "citation_contest")
+        if body.contact_email and not held:
             mail.send_direct_email(
                 [body.contact_email],
                 f"[DocketHall] We received your contest of citation {ref}",
@@ -83,4 +84,4 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
                 request=request,
                 conn=conn,
             )
-    return row_to_bill(row, include_private=False)
+    return row_to_bill(row, include_private=False) | ({"receipt_held_back": True} if held else {})

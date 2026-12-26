@@ -85,6 +85,8 @@ export interface ComplaintActivity {
  * person who filed. Dates and times that are not set are "".
  */
 export interface Complaint extends ComplaintPayload {
+  /** Only in the answer to sending it in: no receipt was emailed. */
+  receipt_held_back?: boolean;
   intake_channel: 'written' | 'oral' | 'anonymous';
   is_anonymous: boolean;
   is_real_property_complaint: boolean;
@@ -172,6 +174,8 @@ export interface WorkOrder {
 
 /** What the public is told about a service request (WorkOrderStatusOut in answers.py). */
 export interface ServiceRequestStatus {
+  /** Only in the answer to sending it in: no receipt was emailed. */
+  receipt_held_back?: boolean;
   work_order_number: string;
   status: WorkOrder['status'];
   category: string;

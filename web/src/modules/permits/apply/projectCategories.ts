@@ -51,6 +51,34 @@ const SAME: Record<string, string> = {
   canoe: 'kayak', chickens: 'chicken',
 };
 
+// What the work is beside, as in "next to my garage", says where it goes rather than what it is.
+const WHERE = /\b(?:(?:next to|beside|behind|near|alongside|in front of)(?: (?:my|the|our|a|an))?|by (?:my|the|our|a|an))(?: (?:attached|detached|existing|old|new))? [a-z]+/g;
+
+const FEET = "(\\d+(?:\\.\\d+)?)[\\s-]*(?:foot\\b|feet\\b|ft\\b|')";
+
+/** The height typed, in feet: the one called high or tall, else the only length that is not called something else. */
+function heightOf(text: string) {
+  const high = new RegExp(`${FEET}[\\s-]*(?:high|tall|in height)`).exec(text);
+  if (high) return Number(high[1]);
+  const other = [...text.matchAll(new RegExp(`${FEET}(?![\\s-]*(?:long|wide|deep|from|back|of|away|setback))`, 'g'))];
+  return other.length === 1 ? Number(other[0]![1]) : null;
+}
+
+/** 1 when the height fits the limit in a name such as "Fence (over 7 feet)", -1 when it cannot, else 0. */
+function heightFit(name: string, height: number | null) {
+  if (height === null) return 0;
+  const lower = name.toLowerCase();
+  const before = /\((over|more than|greater than|under|less than) (\d+(?:\.\d+)?) (?:feet|foot|ft)\b/.exec(lower);
+  const after = /\((\d+(?:\.\d+)?) (?:feet|foot|ft) (?:or|and) (under|less|lower|over|more|higher)\b/.exec(lower);
+  const limit = Number(before?.[2] ?? after?.[1]);
+  const word = before?.[1] ?? after?.[2];
+  if (!word) return 0;
+  // Exactly at a limit worded "over" or "under" is left for the applicant to read: neither name takes it in.
+  if (height === limit) return after ? 1 : 0;
+  const above = ['over', 'more than', 'greater than', 'more', 'higher'].includes(word);
+  return (height > limit) === above ? 1 : -1;
+}
+
 /** The words of a text, lower-cased, without plurals, each under one spelling. */
 function wordsOf(text: string) {
   return (text.toLowerCase().match(/[a-z0-9]+/g) || []).map((word) => {
@@ -84,13 +112,15 @@ function scoreUse(use: PermitUse, typeName: string, typed: string[]) {
 
 /** The uses that fit a typed description, the best first; of two that fit as well, the more general one. */
 export function findUses(q: string, catalog: Catalog) {
-  const typed = wordsOf(q);
+  const text = q.toLowerCase();
+  const typed = wordsOf(text.replace(WHERE, ' '));
+  const height = heightOf(text);
   return (catalog.uses || [])
     .map((use) => {
       const typeName = (catalog.types || []).find((t) => t.id === use.permit_type_id)?.name || '';
-      return { use, ...scoreUse(use, typeName, typed) };
+      return { use, fit: heightFit(use.name, height), ...scoreUse(use, typeName, typed) };
     })
-    .filter((found) => found.score >= ENOUGH)
-    .sort((a, b) => b.score - a.score || Number(a.narrow) - Number(b.narrow) || a.length - b.length)
+    .filter((found) => found.score >= ENOUGH && found.fit >= 0)
+    .sort((a, b) => b.score - a.score || b.fit - a.fit || Number(a.narrow) - Number(b.narrow) || a.length - b.length)
     .map((found) => found.use);
 }

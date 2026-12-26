@@ -24,7 +24,7 @@ Have your email, any details the city asks for, and any required document (PDF o
 2. Choose **What to reserve** and **Location**.
 3. Select open spots on the diagram, up to 10 at a time. You can select **Show as a list** instead.
 4. Enter your name, and an email address or a phone number. If you can pay later, an email address may be required.
-5. Select the **Hold for** button. The page shows how much time is left. Select **Give me more time** if you need it.
+5. Select the **Continue and hold** button. The page shows how much time is left. Select **Give me more time** if you need it.
 6. Before the time runs out, fill in the details and accept the agreement. For several spots, the **Same answers as** button copies the answers for the spot before. Select **Continue**.
 7. Check the spots, dates and total. Select **Change my details** to go back. Then pay now by card, or choose to pay by check or in person, if the city allows it.
 8. If you pay later and we email you a link, open it within 30 minutes and select **Keep My Spots**. Then come back and select **I opened the link**.

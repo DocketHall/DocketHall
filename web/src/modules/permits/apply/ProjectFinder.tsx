@@ -34,7 +34,7 @@ function useBucketUses(activeBucket: string, catalog: Catalog) {
 
 export default function ProjectFinder({ catalog, form }: { catalog: Catalog; form: ApplicationForm }) {
   const {
-    useId, projectDesc, projectGoal, goalHint, activeBucket,
+    useId, projectDesc, foundDesc, projectGoal, goalHint, activeBucket, setFoundDesc,
     setTypeId, setUseId, setProjectDesc, setProjectGoal, setGoalHint, setActiveBucket,
   } = form;
   const bucketUses = useBucketUses(activeBucket, catalog);
@@ -43,10 +43,15 @@ export default function ProjectFinder({ catalog, form }: { catalog: Catalog; for
     const q = projectGoal.trim().toLowerCase();
     if (!q) return;
     const [best, ...others] = findUses(q, catalog);
+    // An earlier search's words are replaced; what the applicant wrote or changed is kept.
+    const fromSearch = Boolean(foundDesc) && projectDesc === foundDesc;
+    if (fromSearch || (best && !projectDesc.trim())) {
+      setProjectDesc(projectGoal.trim());
+      setFoundDesc(projectGoal.trim());
+    }
     if (best) {
       setTypeId(String(best.permit_type_id));
       setUseId(String(best.id));
-      if (!projectDesc.trim()) setProjectDesc(projectGoal.trim());
       const also = others.slice(0, 2).map((u) => u.name).join('; ');
       setGoalHint(`Matched permit: ${best.name}${also ? `. Also check: ${also}` : ''}`);
     } else {

@@ -114,6 +114,20 @@ def _require_visit_day(conn: Conn, asked: str) -> None:
         )
 
 
+def _refuse_second_final(conn: Conn, permit_id: int, inspection_type: str, by_staff: bool) -> None:
+    """An applicant asks for a final inspection once: not while one is waiting, nor after it has passed."""
+    if by_staff or "final" not in inspection_type.lower():
+        return
+    row = conn.execute(
+        "SELECT result FROM permit_inspections WHERE permit_id = %s AND lower(inspection_type) = lower(%s) "
+        "AND result IN ('scheduled', 'passed') LIMIT 1",
+        (permit_id, inspection_type),
+    ).fetchone()
+    if row:
+        state = "has already passed" if row["result"] == "passed" else "is already waiting. To change its date, contact the city"
+        raise HTTPException(status_code=409, detail=f"The {inspection_type} for this permit {state}.")
+
+
 def _require_day_to_come(conn: Conn, asked: str) -> None:
     """A visit still to be made cannot be set for a day that has passed. One already made is recorded with its result."""
     day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
@@ -172,13 +186,18 @@ def _change_notice(permit: dict, before: Row, row: Row, *, confirmed: bool) -> s
 
 
 def _corrections(result: str, checklist: list[dict], notes: str) -> str:
-    """What the applicant has to put right after a visit that did not pass: the failed items and the inspector's notes."""
+    """What the applicant has to put right after a visit that did not pass, and what to do next."""
     if result not in ("failed", "partial"):
         return ""
     lines = [f"- {c['item']}" + (f": {c['note']}" if c.get("note") else "") for c in checklist if c.get("status") == "fail"]
-    if notes and not notes.startswith(APPLICANT_NOTE):
-        lines.append(notes)
-    return "\n\nCorrections needed:\n" + "\n".join(lines) if lines else ""
+    # What the applicant wrote when asking for the visit is kept after the inspector's words, and is not sent back.
+    if own := notes.split(APPLICANT_NOTE)[0].strip():
+        lines.append(own)
+    reason = (
+        "Corrections needed:\n" + "\n".join(lines) if lines
+        else "The inspector has not written down the reason. Contact the city to ask what must be put right."
+    )
+    return f"\n\n{reason}\n\nWhat to do next: make the corrections, then ask for a new inspection of this permit under My Permits."
 
 
 def _check_asked_day(conn: Conn, by_staff: bool, result: str, day: str) -> None:
@@ -235,6 +254,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     status_code=429,
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
+        _refuse_second_final(conn, permit_id, body.inspection_type.strip(), is_mgr)
         _check_asked_day(conn, is_mgr, result, body.scheduled_date)
         _require_visit_made(conn, result, body.scheduled_date.strip())
         applicant_email = resolve_applicant_email(conn, permit)

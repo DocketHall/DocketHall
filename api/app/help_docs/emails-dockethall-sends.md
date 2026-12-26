@@ -41,7 +41,7 @@ For new complaints, 311 requests and records requests from the public, at most 2
 
 Many emails end with a link. It says that sign-in is required when it opens a page that only signed-in people can see. The pages that an emailed confirmation or unsubscribe link opens show your city's name and logo, as set in your city's branding.
 
-So that nobody's mailbox can be flooded, one address gets at most 3 confirmation emails an hour of each kind, such as complaints, 311 requests, rentals, programs, forms, alert sign-ups and spots, and 10 in all. Emails about buying a spot have only their own 3, so sending in a report never stops a payment.
+So that nobody's mailbox can be flooded, one address gets at most 3 confirmation emails an hour of each kind, such as complaints, 311 requests, rentals, programs, forms, alert sign-ups and spots, and 10 in all. Emails about buying a spot have only their own 3, so sending in a report never stops a payment. When a receipt is held back this way, the screen says so beside the person's reference number.
 
 Each new request for an accessible version of a document is emailed to the **Contact email** on the **Policy & SLA** tab of [**PDF Accessibility**](/app/pdf-accessibility). It names the document, or the page of your site the person asked from. With none entered, no email is sent.
 
@@ -66,6 +66,7 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Recurring renewal coming due (daily) | The payer |
 | Records request received, ready, fulfilled or denied | The requester, if they gave an email address |
 | Card payment received | The address on what was paid for, else the one given to Stripe. Spots send their own confirmation |
+| Payment receipt, when staff record a payment on a bill, permit fee, rental or program | The payer's address on that record, if there is one. For permits, the applicant |
 | Citation contest received, and the city's decision | The person who contested it, at the address given with the contest, or else the payer |
 | Complaint or work order update, staff message | The person who reported it |
 | Reservation request, confirmation or status change | The person booking |

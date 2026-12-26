@@ -493,7 +493,7 @@ describe('staff work on complaints', () => {
     it('saves the property, the person and the ordinance, which a notice needs', async () => {
       const { change } = await openCase();
       type('Property / Location', '9 Oak Ave');
-      type('Owner or Person Named', 'Lee Owner');
+      type('Person(s) Involved', 'Lee Owner');
       type('Ordinance Section', 'Sec. 4-2');
       change(`PATCH ${CASE}`, { subject_property_address: '9 Oak Ave', subject_person_name: 'Lee Owner', ordinance_section: 'Sec. 4-2' });
       press('Save Case');

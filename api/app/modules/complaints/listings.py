@@ -22,7 +22,7 @@ from ...auth.roles import has_permission
 from ...civic_time import city_today
 from ...db import pool
 from ...rows import Conn, Row
-from . import queries
+from . import queries, work_order_queries
 from .case_view import (
     batch_fetch_activity,
     batch_fetch_docs,
@@ -73,6 +73,15 @@ def public_case(number: str, request: Request) -> dict:
     if not case:
         raise HTTPException(status_code=404, detail=f"Complaint '{number.strip().upper()}' not found")
     return case
+
+
+def service_requests_of(user: dict, limit: int) -> list[dict]:
+    """The 311 requests sent with the person's email address, once they have verified it."""
+    email = (user.get("email") or "").strip()
+    if not (user.get("email_verified") and email):
+        return []
+    with pool.connection() as conn:
+        return [dict(r) for r in work_order_queries.reported_by(conn, email, limit)]
 
 
 def filed_by(user: dict, limit: int, offset: int) -> list[dict]:

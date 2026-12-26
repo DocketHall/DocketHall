@@ -25,6 +25,7 @@ import { publicJson } from '../../../public/publicJson.js';
 import type { FormEvent } from 'react';
 import type { useCalendarData } from './useCalendarData.js';
 import type { BookedSlot } from '../types.js';
+import { receiptNote } from '../../../core/receiptNote.js';
 
 /** Why the chosen hours cannot be asked for, and what still can. */
 function takenText(name: string, day: string, slots: BookedSlot[], mode: string, hasHourly: boolean) {
@@ -111,7 +112,7 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
           ? `Request ${res.reservation_number} is not finished yet. We sent an email to ${reqEmail.trim()}. Open the link in it within 24 hours to send your request to staff. The date is not held for you until then.`
           : `Request ${res.reservation_number} submitted for ${res.facility_name} on ${formatDateOnly(res.event_date)}. Staff will confirm shortly.${
           paymentsEnabled && hasPayableFee(res.fee_amount) ? ' Once it is approved, look it up below by its number to pay online.' : ''
-        }`,
+        } ${receiptNote(res.receipt_held_back, reqEmail)}`.trim(),
         isError: false,
         number: res.reservation_number,
       });
