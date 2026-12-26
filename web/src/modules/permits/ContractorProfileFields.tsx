@@ -183,6 +183,9 @@ function CredentialFields({ form, setForm }: FieldsProps) {
           />
         </div>
       </div>
+      <p className="muted small-text">
+        Bond papers cannot be uploaded here. To give them to the city, contact City Hall.
+      </p>
     </>
   );
 }

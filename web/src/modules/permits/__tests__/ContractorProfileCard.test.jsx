@@ -27,6 +27,30 @@ describe('blocked registration', () => {
   });
 });
 
+describe('sending the certificate of insurance', () => {
+  it('comes after the form is submitted, and the page says so', async () => {
+    const mine = { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900', status: 'pending', coi_on_file: false };
+    mockApi.mockReset();
+    mockApi.mockImplementation(async (url, opts) => ({ contractor: opts?.method === 'POST' ? mine : null }));
+    render(<ContractorProfileCard />);
+    expect(await screen.findByText(/Submit this form first\. Then you can upload your Certificate of Insurance/)).toBeInTheDocument();
+    expect(screen.getByText(/Bond papers cannot be uploaded here/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Upload COI/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Business Name/), { target: { value: 'Oakridge Builders' } });
+    fireEvent.change(screen.getByLabelText(/^State License/), { target: { value: 'GC-900' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Contractor Registration' }));
+    expect(await screen.findByText(/Next, select Upload COI below/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Upload COI/)).toBeInTheDocument();
+  });
+
+  it('is not asked for again once it is on file', async () => {
+    mockApi.mockReset();
+    mockApi.mockResolvedValue({ contractor: { id: 7, status: 'pending', coi_on_file: true, coi_filename: 'coi.pdf' } });
+    render(<ContractorProfileCard />);
+    expect(await screen.findByText(/pending staff review/)).not.toHaveTextContent('Next, select');
+  });
+});
+
 describe('registration profile', () => {
   beforeEach(() => {
     mockApi.mockReset();

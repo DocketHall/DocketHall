@@ -28,7 +28,7 @@ export default function ContractorRegistrationStatus({ contractor }: { contracto
           <p className="muted subtitle">
             {contractor
               ? 'Keep your city contractor registration, license expiration, and Certificate of Insurance up to date.'
-              : 'Register your contracting business once so applicants can select you on permits and staff can verify your COI.'}
+              : 'Register your contracting business once so applicants can select you on permits. Submit this form first. Then you can upload your Certificate of Insurance (COI) on this page.'}
           </p>
         </div>
         {contractor && (
@@ -41,6 +41,7 @@ export default function ContractorRegistrationStatus({ contractor }: { contracto
       {contractor && contractor.status === 'pending' && (
         <div className="box-warn box-pad-sm gap-below text-warn">
           Your registration or compliance update is pending staff review.
+          {!contractor.coi_on_file && ' Next, select Upload COI below and send your Certificate of Insurance.'}
         </div>
       )}
 

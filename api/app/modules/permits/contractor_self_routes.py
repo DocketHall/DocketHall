@@ -161,7 +161,8 @@ def self_register_contractor(
                 [c["email"]],
                 "[DocketHall] We received your contractor registration",
                 f"We received the contractor registration for {biz} (license {lic}). "
-                "City staff will review it, and we will email you when it is approved.",
+                "City staff will review it, and we will email you when it is approved.\n\n"
+                "If you have not sent your Certificate of Insurance yet, open your registration and select Upload COI.",
                 link_path="/app/my-account/contractor",
                 request=request,
                 conn=conn,
