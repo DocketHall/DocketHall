@@ -34,7 +34,7 @@ def day(offset):
 
 @pytest.fixture()
 def case(admin_client):
-    return file_complaint(admin_client, path="")
+    return file_complaint(admin_client, path="", subject_property_address="12 Elm St", ordinance_section="Sec. 4-2")
 
 
 def issue(client, case, **over):

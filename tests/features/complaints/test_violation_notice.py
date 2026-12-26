@@ -29,7 +29,7 @@ from tests.support.payments import ok, sql
 def case(admin_client):
     """The address of a new complaint, in a city five or six hours behind UTC."""
     ok(admin_client.put("/api/branding", json={"city_timezone": "America/Chicago"}))
-    made = ok(admin_client.post("/api/complaints", json={"subject_property_address": "12 Elm St", "conduct_description": "Debris"}))
+    made = ok(admin_client.post("/api/complaints", json={"subject_property_address": "12 Elm St", "ordinance_section": "Sec. 4-2", "conduct_description": "Debris"}))
     return f"/api/complaints/{made['id']}"
 
 
@@ -157,3 +157,117 @@ def test_only_a_notice_with_a_fine_is_called_a_citation(admin_client, case, fine
     made = PdfReader(io.BytesIO(admin_client.get(f"{case}/nov-pdf").content))
     assert made.metadata.title.startswith(f"{title} — ")
     assert row in printed(admin_client, case)
+
+
+def a_case(client, **fields) -> str:
+    made = ok(client.post("/api/complaints", json={"conduct_description": "Debris", **fields}))
+    return f"/api/complaints/{made['id']}"
+
+
+@pytest.mark.parametrize(("fields", "refusal"), [
+    ({"subject_property_address": "12 Elm St"}, "Record the ordinance cited"),
+    ({"subject_property_address": "12 Elm St", "ordinance_section": "  "}, "Record the ordinance cited"),
+    ({"ordinance_section": "Sec. 4-2"}, "Record the property address or the person named"),
+])
+def test_a_notice_is_not_issued_nearly_blank(admin_client, fields, refusal):
+    case = a_case(admin_client, **fields)
+    refused = issue(admin_client, case)
+    assert refused.status_code == 409 and refused.json()["detail"].startswith(refusal)
+    after = ok(admin_client.get(case))
+    assert after["nov_issued_at"] in (None, "") and after["status"] == "submitted"
+
+
+@pytest.mark.parametrize(("fields", "shown", "left_off"), [
+    ({"subject_property_address": "12 Elm St"}, "Property / Location 12 Elm St", "Subject / Owner"),
+    ({"subject_person_name": "Lee Owner"}, "Subject / Owner Lee Owner", "Property / Location"),
+])
+def test_a_notice_names_a_property_or_a_person(admin_client, fields, shown, left_off):
+    case = a_case(admin_client, ordinance_section="Sec. 4-2", **fields)
+    ok(issue(admin_client, case))
+    text = printed(admin_client, case)
+    assert shown in text and left_off not in text and "Not recorded" not in text and "Sec. 4-2" in text
+
+
+def test_a_linked_code_section_counts_as_the_ordinance_cited(admin_client):
+    case = a_case(admin_client, subject_property_address="12 Elm St")
+    chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": "4", "title": "Nuisances"}), 201)
+    section = ok(admin_client.post("/api/codification/sections", json={
+        "chapter_id": chapter["id"], "section_number": "4-2", "title": "Weeds"}), 201)
+    ok(admin_client.patch(case, json={"code_section_id": section["id"]}))
+    ok(issue(admin_client, case))
+    assert "Ordinance Cited § 4-2 Weeds" in printed(admin_client, case)
+
+
+@pytest.mark.parametrize(("title", "shown"), [("Code Officer", "Dana Reed, Code Officer"), ("", "Dana Reed")])
+@pytest.mark.parametrize("typed", ["admin", "ADMIN", "Dana Reed"])
+def test_the_official_is_printed_by_name_and_title_and_not_by_sign_in_name(admin_client, case, typed, title, shown):
+    sql("UPDATE users SET first_name = 'Dana', last_name = 'Reed', title = %s WHERE username = 'admin'", title)
+    assert ok(issue(admin_client, case, issuing_official=typed))["nov_issuing_official"] == shown
+    assert f"Issuing Official {shown}" in printed(admin_client, case)
+
+
+def test_each_official_gets_the_name_on_their_own_account(admin_client):
+    from app.db import pool
+    from app.modules.complaints.violation_notices import _official
+
+    accounts = {}
+    for username, first in (("first.officer", "Dana"), ("second.officer", "Sam")):
+        accounts[first] = sql("INSERT INTO users (username, password_hash, role, first_name, last_name) "
+                                "VALUES (%s, 'x', 'non_admin_staff', %s, 'Reed') RETURNING id", username, first)[0]
+    with pool.connection() as conn:
+        for (first, user_id), username in zip(accounts.items(), ("first.officer", "second.officer"), strict=True):
+            assert _official(conn, username, {"id": user_id, "username": username}) == f"{first} Reed"
+
+
+@pytest.mark.parametrize("typed", ["admin", "officer@example.com"])
+def test_an_email_address_or_a_nameless_account_is_no_official(admin_client, case, typed):
+    sql("UPDATE users SET first_name = '', last_name = '' WHERE username = 'admin'")
+    refused = issue(admin_client, case, issuing_official=typed)
+    assert refused.status_code == 400 and refused.json()["detail"][0]["loc"][-1] == "issuing_official"
+    assert ok(admin_client.get(case))["nov_issued_at"] in (None, "")
+
+
+def test_someone_else_can_be_named_as_the_official(admin_client, case):
+    sql("UPDATE users SET first_name = 'Dana', last_name = 'Reed' WHERE username = 'admin'")
+    assert ok(issue(admin_client, case, issuing_official="Sam Ortiz, Inspector"))["nov_issuing_official"] == "Sam Ortiz, Inspector"
+
+
+@pytest.mark.parametrize(("email", "told"), [("robin@example.com", [["robin@example.com"]]), ("", [])])
+def test_the_person_who_complained_is_told_of_a_notice(admin_client, monkeypatch, email, told):
+    case = a_case(admin_client, subject_property_address="12 Elm St", ordinance_section="Sec. 4-2", complainant_email=email)
+    sent = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)))
+    ok(issue(admin_client, case))
+    assert [to for to, _, _ in sent] == told
+    for _, subject, body in sent:
+        assert "Status Updated: notice of violation" in subject and "notice of violation" in body
+
+
+@pytest.mark.parametrize(("change", "told"), [
+    ({"hearing_requested": True}, "hearing requested"), ({"internal_notes": "Called"}, ""),
+])
+def test_the_person_who_complained_is_told_only_of_a_new_status(admin_client, monkeypatch, change, told):
+    case = a_case(admin_client, complainant_email="robin@example.com")
+    sent = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, *_, **__: sent.append(subject))
+    ok(admin_client.patch(case, json=change))
+    assert [subject.split(": ")[-1] for subject in sent] == ([told] if told else [])
+
+
+def test_a_visit_that_closes_the_case_says_why_and_tells_the_person_who_complained(admin_client, monkeypatch):
+    case = a_case(admin_client, complainant_email="robin@example.com")
+    sent = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: sent.append(body))
+    visit = {"outcome": "in_compliance", "resolve_if_compliant": True, "inspect_date": "2026-03-04", "notes": "Gate code 4411"}
+    closed = ok(admin_client.post(f"{case}/reinspections", json=visit), 201)
+    assert closed["final_resolution"] == "Found in compliance at the reinspection on 2026-03-04."
+    assert len(sent) == 1 and closed["final_resolution"] in sent[0] and "4411" not in sent[0]
+    ok(admin_client.post(f"{case}/reinspections", json=visit), 201)
+    assert len(sent) == 1
+
+
+def test_a_visit_keeps_the_resolution_already_written(admin_client):
+    case = a_case(admin_client)
+    ok(admin_client.patch(case, json={"final_resolution": "Owner cleared the lot"}))
+    closed = ok(admin_client.post(f"{case}/reinspections", json={"outcome": "in_compliance", "resolve_if_compliant": True}), 201)
+    assert closed["final_resolution"] == "Owner cleared the lot"

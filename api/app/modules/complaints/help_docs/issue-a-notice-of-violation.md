@@ -21,9 +21,9 @@ A complaint exists. Have the date of the violation, what the city saw, what must
 ## Steps
 
 1. Open [**Complaint Queue & Investigations**](/app/complaints-manage) and select the complaint.
-2. Fill in the property, subject and ordinance details you have. To cite the city code, pick it in **Link City Code Section (§)**. Select **Save Case**.
+2. Fill in **Ordinance Section**, or pick it in **Link City Code Section (§)**. Fill in **Property / Location**, **Owner or Person Named**, or both. Select **Save Case**. A notice is refused until the case has an ordinance and a property or a person.
 3. Select **Issue Notice of Violation**.
-4. Enter the issuing official, violation date and time, and compliance deadline. In **Observed Violation (required)**, say what the city saw, in your own words. Do not copy the complaint: its words can reveal who complained. Enter the required action. Select **Confirm & Issue Notice of Violation**.
+4. Enter the issuing official (a name and title, not an email address or sign-in name), violation date and time, and compliance deadline. In **Observed Violation (required)**, say what the city saw, in your own words. Do not copy the complaint: its words can reveal who complained. Enter the required action. Select **Confirm & Issue Notice of Violation**.
 5. Select **NOV / Citation PDF**, which appears once the notice is issued. Read it, and deliver it the way your city requires. The app does not send it to the property owner. It ends with how to get another format, from the accessibility contact or, without one, City Hall's phone number.
 6. After the follow-up visit, open **Field Inspections & Reinspections** and log **In Compliance**, **Still Non-Compliant**, **Deadline Extended** or **Scheduled Reinspection**. For compliance, you can check **Resolve case**.
 7. To set a fine, enter **Citation / Fine Amount** and select **Save Case**.
@@ -31,7 +31,7 @@ A complaint exists. Have the date of the violation, what the city saw, what must
 
 ## What happens next
 
-- The case becomes **Notice of Violation**. Staff chosen for this notice type are emailed. The person who complained is not told by this step, but is emailed about later status changes made with **Save Case**.
+- The case becomes **Notice of Violation**. Staff chosen for this notice type are emailed. The person who complained is emailed about the new status, if they gave an email address. They are emailed again at each later change of status.
 - The notice details and required action appear in the public log book. The observed violation is printed on the notice but not shown there.
 - Saving a fine creates or updates a citation bill, found under [citation billing](/app/citations-manage). A new bill is made out to the person named on the case. Check that it is there. If the bill cannot be made, the case is not saved.
 - A changed fine changes the bill while nothing has been paid on it. Clearing the fine, or entering 0, waives that bill. Once a bill is partly paid, paid, waived by staff or refunded, a different fine is refused.
@@ -46,6 +46,7 @@ There is no button to withdraw a notice. You can change the **Status** and **Enf
 - "so the fine cannot be changed here": refund or adjust the bill in the [**Citations Ledger**](/app/citations-manage), or ask someone who manages citations to do it. Then save the case.
 - **NOV / Citation PDF** is missing: the notice is not issued yet, or it was issued before the app asked what the city saw. For an older notice, fill in **Observed Violation (printed on the notice)** on the case and select **Save Case**.
 - What the notice says is wrong: issue a new notice. The days to ask for a hearing then start again.
+- "Record the ordinance cited" or "Record the property address or the person named": fill in the case, select **Save Case**, then issue the notice.
 - "The violation cannot be in the future" or "Compliance deadline cannot be in the past": correct the date.
 - "Compliance deadline cannot exceed … days from the Notice date": choose an earlier date, or see [Set up 311 and code enforcement](set-up-311-and-code-preferences.md).
 - "The new deadline must be after the current one": an extension must be later than the old date.

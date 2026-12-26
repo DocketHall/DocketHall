@@ -54,3 +54,8 @@ def test_each_user_type_says_what_it_already_allows(admin_client):
     assert "agendas.submit" in allowed["council_member"]
     assert "agendas.submit" not in allowed["non_admin_staff"]
     assert "agendas.view" in allowed["non_admin_staff"]
+
+
+def test_only_the_code_enforcement_position_sees_who_complained(admin_client):
+    may = {key for key, p in positions(admin_client).items() if "complaints.view_private" in p["permissions"]}
+    assert may == {"code_enforcement"}

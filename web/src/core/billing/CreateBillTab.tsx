@@ -18,6 +18,7 @@
 import React, { useEffect, useRef } from 'react';
 import type { BillDraft, Ledger } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
+import { todayIso } from '../api.js';
 import FormError from '../FormError.jsx';
 import BillPayerFields from './BillPayerFields.jsx';
 import { TYPE_CHOICES } from './constants.js';
@@ -55,6 +56,7 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedB
               <input id="bill-gl" placeholder="e.g. 601-43200" value={form.gl_account_code} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, gl_account_code: value })); }} />
             </div>
           </div>
+          {fixedBillType === 'citation' && <p className="field-hint">Give the payer&rsquo;s name or the property address.</p>}
           <div className="row gap-below">
             <div className="field field-sm">
               <label htmlFor="bill-amt">Total Amount Due *</label>
@@ -62,11 +64,11 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedB
             </div>
             <div className="field field-sm">
               <label htmlFor="bill-due">Due Date</label>
-              <input id="bill-due" type="date" value={form.due_date} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, due_date: value })); }} />
+              <input id="bill-due" type="date" min={fixedBillType === 'citation' ? todayIso() : undefined} value={form.due_date} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, due_date: value })); }} />
             </div>
             <div className="field field-main">
-              <label htmlFor="bill-desc">Description</label>
-              <input id="bill-desc" placeholder={ledger.description} value={form.description} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, description: value })); }} />
+              <label htmlFor="bill-desc">{fixedBillType === 'citation' ? 'Description *' : 'Description'}</label>
+              <input id="bill-desc" required={fixedBillType === 'citation'} placeholder={ledger.description} value={form.description} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, description: value })); }} />
             </div>
           </div>
         <BillPayerFields form={form} setForm={setForm} />

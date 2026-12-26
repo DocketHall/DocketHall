@@ -130,6 +130,16 @@ def _observed_changes(typed: str | None, prev: Row) -> Changes:
     return [("nov_observed_violation", observed)]
 
 
+def _check_explained(row: Row, prev: Row) -> None:
+    """A case is not closed, nor its explanation removed, without saying how it ended: the public log shows both."""
+    if row["status"] not in ("resolved", "dismissed") or (row["final_resolution"] or "").strip():
+        return
+    if row["status"] != prev["status"] or (prev["final_resolution"] or "").strip():
+        raise field_error(
+            f"Say in Final Resolution how the case ended before marking it {row['status']}", "final_resolution"
+        )
+
+
 def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> None:
     """Bill the fine, even while citations are off. In an app without them, the case still keeps the fine.
 
@@ -164,11 +174,15 @@ def _what_changed(prev: Row, row: Row, *, status_changed: bool, hearing_requeste
     return "; ".join(parts)
 
 
-def _tell_complainant(conn: Conn, row: Row, request: Request | None) -> None:
+def tell_of_status(conn: Conn, row: Row, request: Request | None) -> None:
+    """Email the person who complained, if they gave an address, what the case's status is now."""
+    if not row["complainant_email"]:
+        return
+    status = row["status"].replace("_", " ")
     mail.send_direct_email(
         [row["complainant_email"]],
-        f"[DocketHall] Code Complaint {row['complaint_number']} Status Updated: {row['status']}",
-        f"Your complaint {row['complaint_number']} status has been updated to: {row['status']}.\n\n{row['final_resolution'] or ''}".strip(),
+        f"[DocketHall] Code Complaint {row['complaint_number']} Status Updated: {status}",
+        f"Your complaint {row['complaint_number']} status has been updated to: {status}.\n\n{row['final_resolution'] or ''}".strip(),
         link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints/log",
         request=request,
         conn=conn,
@@ -197,10 +211,11 @@ def edit_complaint(
         changes += _observed_changes(body.nov_observed_violation, prev)
         # The stage and the fine both set when the citation was issued, and SQL takes a column only once.
         row = queries.update_case(conn, complaint_id, list(dict(changes).items()))
+        _check_explained(row, prev)  # refusing here undoes the change just made
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
         if fine_changes and (fine or 0) != (prev["citation_amount_cents"] or 0):
             _bill_fine(conn, row, fine or 0, user["username"])
-        status_changed = body.status is not None and row["status"] != prev["status"]
+        status_changed = row["status"] != prev["status"]  # asking for a hearing changes it too
         note = _what_changed(prev, row, status_changed=status_changed, hearing_requested=bool(body.hearing_requested))
         if note:
             queries.add_activity(conn, complaint_id, "updated", user["username"], note)
@@ -213,8 +228,8 @@ def edit_complaint(
             conn=conn,
         )
         result = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
-        if status_changed and row["complainant_email"]:
-            _tell_complainant(conn, row, request)
+        if status_changed:
+            tell_of_status(conn, row, request)
     return result
 
 

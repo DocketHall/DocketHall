@@ -35,6 +35,7 @@ from pydantic import ValidationError
 
 from tests.support.paths import REPO
 from tests.support.rows import row
+from tests.support.payments import post_bill
 
 
 def _sign_stripe_payload(payload_bytes: bytes, secret: str) -> str:
@@ -46,9 +47,7 @@ WEBHOOK_SECRET = "whsec_test_billing"
 
 def _create_bill(client, **over) -> dict:
     body = {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over}
-    res = client.post("/api/payments/bills", json=body)
-    assert res.status_code == 201, res.text
-    return res.json()
+    return post_bill(client, body)
 
 @pytest.fixture()
 def stripe_on(monkeypatch):

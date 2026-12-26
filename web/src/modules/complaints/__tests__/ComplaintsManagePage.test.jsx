@@ -203,7 +203,7 @@ describe('editing cases', () => {
     fireEvent.change(screen.getByLabelText(/Compliance Deadline/i), { target: { value: '2026-02-05' } });
     fireEvent.submit(screen.getByRole('button', { name: /Confirm & Issue/i }).closest('form'));
     await waitFor(() => expect(bodies('POST', '/api/complaints/11/nov')).toEqual([
-      { issuing_official: me.username, violation_datetime: sent, observed_violation: 'Tall grass', required_action: 'Mow', compliance_deadline: '2026-02-05' },
+      { issuing_official: [me.first_name, me.last_name].filter(Boolean).join(' '), violation_datetime: sent, observed_violation: 'Tall grass', required_action: 'Mow', compliance_deadline: '2026-02-05' },
     ]));
   });
 
@@ -285,7 +285,7 @@ describe('enforcement', () => {
       return {};
     });
 
-    render(<ComplaintsManagePage me={{ username: 'officer', role: 'admin', permissions: ['complaints.manage', 'complaints.view_private'] }} />);
+    render(<ComplaintsManagePage me={{ username: 'officer', first_name: 'Olive', last_name: 'Officer', role: 'admin', permissions: ['complaints.manage', 'complaints.view_private'] }} />);
 
     await waitFor(() => {
       expect(screen.getByText('COM-2026-0033')).toBeInTheDocument();
@@ -328,7 +328,7 @@ const makeCase = (over = {}) => ({
 });
 const other = makeCase({ id: 42, complaint_number: 'COM-2026-0042', subject_property_address: '30 Oak Ave', status: 'resolved' });
 const stats = { total: 9, open_count: 4, overdue_nov_count: 2, avg_resolution_days: 6.5 };
-const officer = { username: 'sam', role: 'non_admin_staff', permissions: ['complaints.manage', 'complaints.view_private'] };
+const officer = { username: 'sam', first_name: 'Sam', last_name: 'Reed', role: 'non_admin_staff', permissions: ['complaints.manage', 'complaints.view_private'] };
 const BASE = '/api/complaints';
 const CASE = `${BASE}/41`;
 
@@ -483,10 +483,30 @@ describe('staff work on complaints', () => {
   });
 
   describe('enforcing a case', () => {
+    it('saves the property, the person and the ordinance, which a notice needs', async () => {
+      const { change } = await openCase();
+      type('Property / Location', '9 Oak Ave');
+      type('Owner or Person Named', 'Lee Owner');
+      type('Ordinance Section', 'Sec. 4-2');
+      change(`PATCH ${CASE}`, { subject_property_address: '9 Oak Ave', subject_person_name: 'Lee Owner', ordinance_section: 'Sec. 4-2' });
+      press('Save Case');
+      await waitFor(() => expect(sent('PATCH', CASE)).toEqual({ subject_property_address: '9 Oak Ave', subject_person_name: 'Lee Owner', ordinance_section: 'Sec. 4-2' }));
+    });
+
+    it('asks for a resolution only when the case is being closed', async () => {
+      await openCase();
+      const resolution = () => screen.getByLabelText(/^Final Resolution/);
+      expect(resolution()).not.toBeRequired();
+      type('Status', 'resolved');
+      expect(resolution()).toBeRequired();
+      type('Status', 'investigating');
+      expect(resolution()).not.toBeRequired();
+    });
+
     it('issues a notice of violation, or keeps the form when refused', async () => {
       const { change } = await openCase({}, { [`POST ${CASE}/nov`]: new Error('Compliance deadline cannot exceed 60 days from the Notice date') });
       press('Issue Notice of Violation');
-      expect(screen.getByLabelText(/^Issuing Official/)).toHaveValue('sam');
+      expect(screen.getByLabelText(/^Issuing Official/)).toHaveValue('Sam Reed');
       press(/^Confirm & Issue/);
       await settle();
       expect(writes()).toEqual([]);
@@ -497,7 +517,7 @@ describe('staff work on complaints', () => {
       press(/^Confirm & Issue/);
       expect(await screen.findByRole('alert')).toHaveTextContent('cannot exceed 60 days');
       expect(screen.getByLabelText(/^Required Compliance Action/)).toHaveValue('Keep the noise down');
-      expect(sent('POST', `${CASE}/nov`)).toMatchObject({ issuing_official: 'sam', violation_datetime: '2026-01-05', compliance_deadline: '2026-04-30', required_action: 'Keep the noise down' });
+      expect(sent('POST', `${CASE}/nov`)).toMatchObject({ issuing_official: 'Sam Reed', violation_datetime: '2026-01-05', compliance_deadline: '2026-04-30', required_action: 'Keep the noise down' });
       change(`POST ${CASE}/nov`, { status: 'notice_of_violation' });
       press(/^Confirm & Issue/);
       await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('notice_of_violation'));

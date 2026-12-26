@@ -18,6 +18,7 @@
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import CaseFields from './CaseFields.jsx';
+import { isClosedStatus } from '../constants.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { CaseEditForm } from './caseForms.js';
 import type { useCaseActions } from './useCaseActions.js';
@@ -41,6 +42,8 @@ export default function CaseForm({
   const { saving, creatingWo, handleSaveCase, handleCreateWorkOrder, handleDeleteCase } = actions;
   // A notice issued before staff had to describe the violation cannot be printed until they do.
   const needsObserved = novOn && Boolean(selected.nov_issued_at) && !selected.nov_observed_violation;
+  // Closing a case takes an explanation. One closed before that was asked can still be edited.
+  const closing = isClosedStatus(editForm.status) && editForm.status !== selected.status;
   return (
     <form onSubmit={handleSaveCase} className="stack">
       <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeSectionsFailed={codeSectionsFailed} />
@@ -79,11 +82,12 @@ export default function CaseForm({
 
       <label>
         <div className="muted small-text">
-          Final Resolution (PUBLIC Log Book)
+          Final Resolution (PUBLIC Log Book){closing && ' (required)'}
         </div>
         <textarea
           className="input"
           rows={2}
+          required={closing}
           data-field="final_resolution"
           value={editForm.final_resolution}
           onChange={(e) => setEditForm({ ...editForm, final_resolution: e.target.value })}

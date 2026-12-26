@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import unittest
 import uuid
+from datetime import date, timedelta
 
 import pytest
 from app.db import pool
@@ -28,7 +29,7 @@ from app.payments.bill_fields import BillLineItemIn
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from tests.support.payments import account, make_account, make_bill, ok, sql
+from tests.support.payments import account, make_account, make_bill, ok, post_bill, sql
 from tests.support.rows import row
 
 
@@ -37,9 +38,7 @@ def _uid() -> str:
 
 def _create_bill(client, **over) -> dict:
     body = {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over}
-    res = client.post("/api/payments/bills", json=body)
-    assert res.status_code == 201, res.text
-    return res.json()
+    return post_bill(client, body)
 
 
 @pytest.mark.parametrize(
@@ -95,8 +94,9 @@ def test_public_bill_lookup_redacts_statement_meta_pii_and_citation_contest_no_o
             "reference_number": ref,
             "account_number": "ACC-999",
             "service_address": "100 Main St",
+            "description": "Parking",
             "amount_due": "$75.00",
-            "due_date": "2026-12-31",
+            "due_date": (date.today() + timedelta(days=30)).isoformat(),
         },
     )
     assert created.status_code == 201, created.text
@@ -307,7 +307,7 @@ def test_a_line_of_a_bill_needs_more_than_spaces_for_its_name():
 def test_a_line_item_may_be_free_or_have_no_amount(admin_client):
     items = [{"label": "Water", "amount": "$100.00"}, {"label": "Meter note", "amount": ""}, {"label": "Fee waived", "amount": "0"}]
     res = admin_client.post("/api/payments/bills", json={
-        "bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", "line_items": items})
+        "bill_type": "citation", "payer_name": "Pat Payer", "description": "Water", "amount_due": "$100.00", "line_items": items})
     assert res.status_code == 201, res.text
     assert [line["amount"] for line in res.json()["line_items"]] == ["$100.00", "", "$0.00"]
 

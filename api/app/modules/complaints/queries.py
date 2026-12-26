@@ -182,6 +182,14 @@ def record_notice(
     }, {"id": complaint_id}, _CASE_COLS)
 
 
+def account_name(conn: Conn, user_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name, "
+        "COALESCE(title, '') AS title FROM users WHERE id = %s",
+        (user_id,),
+    ).fetchone()
+
+
 def touch_case(conn: Conn, complaint_id: int) -> None:
     conn.execute("UPDATE complaints SET updated_at = now() WHERE id = %s", (complaint_id,))
 
@@ -359,7 +367,7 @@ def cases_with_a_date(conn: Conn, limit: int, offset: int) -> list[Row]:
 
 def lock_dates(conn: Conn, complaint_id: int) -> Row | None:
     return conn.execute(
-        "SELECT nov_compliance_deadline, reinspection_date FROM complaints WHERE id = %s FOR UPDATE", (complaint_id,)
+        "SELECT nov_compliance_deadline, reinspection_date, status FROM complaints WHERE id = %s FOR UPDATE", (complaint_id,)
     ).fetchone()
 
 
@@ -389,11 +397,13 @@ def extend_dates(conn: Conn, complaint_id: int, new_date: str) -> None:
     )
 
 
-def close_as_compliant(conn: Conn, complaint_id: int) -> None:
+def close_as_compliant(conn: Conn, complaint_id: int, explanation: str) -> None:
+    """Close the case. A resolution already written is kept; without one, ``explanation`` is the public one."""
     conn.execute(
         "UPDATE complaints SET status = 'resolved', enforcement_stage = 'closed', "
+        "final_resolution = COALESCE(NULLIF(final_resolution, ''), %s), "
         "resolved_at = COALESCE(resolved_at, now()), updated_at = now() WHERE id = %s",
-        (complaint_id,),
+        (explanation, complaint_id),
     )
 
 

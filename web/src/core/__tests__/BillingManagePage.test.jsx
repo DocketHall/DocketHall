@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveApi } from '../../test/api.js';
 import BillingManagePage from '../BillingManagePage.jsx';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
-import { ApiError } from '../api.js';
+import { ApiError, todayIso } from '../api.js';
 
 const mockApi = vi.fn();
 vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -152,6 +152,21 @@ describe('BillingManagePage', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Bills & Ledger/ }));
     await more('New Bill for This Payer', 'CIT-1');
     expect(await dialog('Replace the bill you started?')).toBeInTheDocument();
+  });
+
+  it('asks a citation for its violation and a due date that has not passed, and no other bill', async () => {
+    window.history.replaceState(null, '', '/app/citations-manage/create');
+    serve({});
+    const { unmount } = renderBilling({ initialTab: 'create', fixedBillType: 'citation', sectionKey: 'citations-manage' });
+    expect(await screen.findByLabelText('Description *')).toBeRequired();
+    expect(screen.getByLabelText('Due Date')).toHaveAttribute('min', todayIso());
+    expect(screen.getByText(/property address\.$/)).toBeInTheDocument();
+    unmount();
+    window.history.replaceState(null, '', '/app/license-fees/create');
+    renderBilling({ initialTab: 'create', fixedBillType: 'license' });
+    expect(await screen.findByLabelText('Description')).not.toBeRequired();
+    expect(screen.getByLabelText('Due Date')).not.toHaveAttribute('min');
+    expect(screen.queryByText(/property address\.$/)).not.toBeInTheDocument();
   });
 
   it('requires a bill type for late fees when the page shows every type', async () => {
