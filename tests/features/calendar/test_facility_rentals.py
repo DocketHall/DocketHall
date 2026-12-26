@@ -395,3 +395,14 @@ def test_approval_waits_for_another_booking_of_the_same_facility(admin_client, h
         "SELECT id, 'RES-HELD', %s, 'Kim', 'approved' FROM held",
         (hall, day()), lambda: change(admin_client, made, status="approved"))
     assert refusal(res)[0] == 409
+
+
+def test_a_paid_fee_keeps_the_amount_that_was_received(admin_client, hall):
+    made = ok(ask(admin_client, hall), 201)
+    ok(change(admin_client, made, payment_status="paid"))
+    assert refusal(change(admin_client, made, fee_amount="$900.00")) == (
+        409, "This fee is marked paid. Mark it unpaid before you change the amount.")
+    kept = ok(change(admin_client, made, fee_amount=made["fee_amount"], staff_notes="ok"))
+    assert kept["fee_amount"] == made["fee_amount"]
+    ok(change(admin_client, made, payment_status="unpaid"))
+    assert ok(change(admin_client, made, fee_amount="$900.00"))["fee_amount"] == "$900.00"

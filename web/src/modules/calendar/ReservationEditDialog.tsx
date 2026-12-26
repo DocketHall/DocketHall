@@ -45,6 +45,7 @@ export default function ReservationEditDialog({
   loadAll: () => Promise<void>;
   showToast: ShowToast;
 }) {
+  const paid = editingRes.original.payment_status === 'paid';
   return (
     <ModalDialog
       ariaLabelledBy="edit-res-title"
@@ -79,7 +80,8 @@ export default function ReservationEditDialog({
         >
           <div className="field">
             <label htmlFor="res-edit-fee">Fee Amount</label>
-            <input id="res-edit-fee" value={editingRes.fee_amount} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, fee_amount: value })); }} placeholder="e.g. $50.00" />
+            <input id="res-edit-fee" value={editingRes.fee_amount} readOnly={paid} aria-describedby={paid ? 'res-edit-fee-paid' : undefined} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, fee_amount: value })); }} placeholder="e.g. $50.00" />
+            {paid && <p id="res-edit-fee-paid" className="field-hint">The fee is marked paid. Mark it unpaid before you change the amount.</p>}
           </div>
           <div className="field">
             <label htmlFor="res-edit-notes">Staff Notes</label>
