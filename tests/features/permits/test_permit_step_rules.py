@@ -198,6 +198,12 @@ def test_the_sender_learns_that_nobody_was_emailed(admin_client, api_app, sent):
     assert not [m for m in sent if any(a.lower() == clerk.user["email"] for a in m["to"])]
 
 
+def test_the_sender_learns_that_an_email_did_not_go_out(admin_client, monkeypatch):
+    permit = entered_by_staff(admin_client)
+    monkeypatch.setattr("app.modules.permits.messages.send_direct_email", lambda *_args, **_more: 0)
+    assert ok(admin_client.post(f"/api/permits/{permit['id']}/messages", json={"body": "Hello"}), 201)["message_emailed"] is False
+
+
 def test_an_applicant_is_not_told_about_email(admin_client, applicant_client, sent):
     permit = make_permit(admin_client, applicant_client)
     assert "message_emailed" not in ok(applicant_client.post(f"/api/permits/{permit['id']}/messages", json={"body": "Hi"}), 201)
