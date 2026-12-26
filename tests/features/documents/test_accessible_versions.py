@@ -362,7 +362,7 @@ def test_request_emails_confirmation_and_result(admin_client, anon_client, monke
     assert res.json()["confirmation_emailed"] and res.json()["reply_possible"]
     assert sent[0][0] == [email] and "evil.example" not in sent[0][2]
 
-    done = admin_client.patch(f"/api/pdf/remediation-requests/{res.json()['id']}", json={"status": "fulfilled"})
+    done = admin_client.patch(f"/api/pdf/remediation-requests/{res.json()['id']}", json={"status": "fulfilled", "resolution_note": "Sent by mail."})
     assert done.json()["result_emailed"] and len(sent) == 2
 
     phone = anon_client.post(url, json={"document_title": "Budget", "requester_phone": "555-0100"}).json()
@@ -431,7 +431,8 @@ def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_c
 
         def fulfill(request_id: int) -> str:
             sent.clear()
-            admin_client.patch(f"/api/pdf/remediation-requests/{request_id}", json={"status": "fulfilled"})
+            body = {"status": "fulfilled", "resolution_note": "We sent you a copy."}
+            admin_client.patch(f"/api/pdf/remediation-requests/{request_id}", json=body)
             return sent[0]
 
         assert "https://city.example" not in fulfill(ask())
