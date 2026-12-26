@@ -124,3 +124,16 @@ describe('permit documents', () => {
     expect(screen.getByText('Site plan')).toBeInTheDocument();
   });
 });
+
+it('asks for a category before a file is chosen', async () => {
+  await show();
+  const picker = vi.spyOn(document.getElementById('ws-doc-file-42'), 'click');
+  expect(screen.getByLabelText('Document category')).toHaveValue('');
+  click('+ Upload Document');
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a document category first.');
+  expect(picker).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Document category'), { target: { value: 'Other' } });
+  expect(screen.queryByRole('alert')).toBeNull();
+  click('+ Upload Document');
+  expect(picker).toHaveBeenCalledTimes(1);
+});

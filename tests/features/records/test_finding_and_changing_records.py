@@ -59,14 +59,15 @@ def test_residents_narrow_the_public_list(anon_client, shelf, asked, found):
     assert [r["title"] for r in ok(anon_client.get("/api/records/public", params=asked))] == found
 
 
-def test_the_public_list_uses_the_day_added_when_a_record_has_no_date(admin_client, anon_client):
-    record = make(admin_client, "Undated", is_public=True)
+def test_a_record_with_no_date_is_listed_as_undated_and_under_no_year(admin_client, anon_client):
+    record = make(admin_client, "Old minutes", is_public=True)
+    make(admin_client, "Lease", effective_date="2019-05-01", is_public=True)
     sql("UPDATE repository_documents SET created_at = '2019-07-01T12:00:00Z' WHERE id = %s", record)
 
     def titles(year):
         return [r["title"] for r in ok(anon_client.get("/api/records/public", params={"year": year}))]
 
-    assert (titles("2019"), titles("2020")) == (["Undated"], [])
+    assert (titles("2019"), titles("undated"), titles("Undated")) == (["Lease"], ["Old minutes"], ["Old minutes"])
 
 
 def test_the_number_of_expiring_records_does_not_depend_on_the_filters(admin_client):

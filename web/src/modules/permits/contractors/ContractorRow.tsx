@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
 import RowActions from '../../../core/RowActions.jsx';
@@ -26,6 +27,22 @@ import type { ContractorPermit, Contractors } from './useContractors.js';
 
 export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractors }) {
   const { openPermitsId, setOpenPermitsId, permitsByCid, setPermitsByCid, showToast, openContractor, load } = vm;
+  const [approving, setApproving] = useState(false);
+  const name = c.business_name || c.license_number;
+  const approve = async () => {
+    const message = `Approve the registration of ${name}? Check its documents first, and that the person who registered works for this contractor.`;
+    if (!(await confirmAction({ message, confirmLabel: 'Approve' }))) return;
+    setApproving(true);
+    try {
+      await api(`/api/permits/contractors/${c.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }) });
+      showToast(`${name} approved`, 'ok');
+      await load();
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    } finally {
+      setApproving(false);
+    }
+  };
   return (
     <React.Fragment key={c.id}>
     <tr>
@@ -45,6 +62,14 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
         {c.bond_expires_at && <div>Bond Exp: {formatDateOnly(c.bond_expires_at)} {c.bond_amount ? `(${c.bond_amount})` : ''}</div>}
       </td>
       <td>
+        {c.status === 'pending' && (
+          <div className="cluster-center gap-below-sm">
+            <span className="badge draft">Pending approval</span>
+            <BusyButton type="button" className="btn sm primary" busy={approving} aria-label={`Approve ${name}`} onClick={approve}>
+              Approve
+            </BusyButton>
+          </div>
+        )}
         {c.compliant ? (
           <span className="badge active">{c.expiring_soon ? 'Compliant (Expiring Soon)' : 'Compliant'}</span>
         ) : (

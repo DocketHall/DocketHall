@@ -44,6 +44,8 @@
   width: 100%; max-height: 360px; object-fit: cover; border-radius: 8px;
   margin-bottom: 1rem; border: 1px solid #e2e8f0;
 }
+/* Cards in a row are as tall as the tallest, so a tall picture would leave those without one mostly empty. */
+.blog-card-img { height: 9rem; }
 
 .ai-thinking-bubble {
   display: inline-flex;

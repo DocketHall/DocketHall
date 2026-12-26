@@ -17,8 +17,9 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ApiError } from '../api.js';
+import { pushUrl } from '../router.js';
 import { ToastProvider, useToast } from '../toast.jsx';
 
 describe('ToastProvider', () => {
@@ -60,4 +61,53 @@ describe('unhandled API failures', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Section number already exists');
     expect(event.defaultPrevented).toBe(true);
   });
+});
+
+describe('an error message', () => {
+  function Harness() {
+    const showToast = useToast();
+    return (
+      <div>
+        <button type="button" onClick={() => showToast('Request failed', 'error')}>Fail</button>
+        <button type="button" onClick={() => showToast('Saved', 'ok')}>Succeed</button>
+        <button type="button" onClick={() => { showToast('One file refused', 'error'); showToast('One file saved', 'ok'); }}>Partly</button>
+        <button type="button" onClick={() => pushUrl('/app/elsewhere')}>Leave</button>
+        <button type="button" onClick={() => { showToast('Saved, but not sent', 'error'); pushUrl('/app/record'); }}>Fail and open</button>
+      </div>
+    );
+  }
+  const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+  const start = () => render(<ToastProvider><Harness /></ToastProvider>);
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it.each(['Succeed', 'Leave'])('goes once a later action is done: %s', (next) => {
+    start();
+    press('Fail');
+    expect(screen.getByRole('alert')).toHaveTextContent('Request failed');
+    press(next);
+    expect(screen.queryByText('Request failed')).not.toBeInTheDocument();
+  });
+
+  it('goes when the browser goes back', () => {
+    start();
+    press('Fail');
+    act(() => { window.dispatchEvent(new Event('popstate')); });
+    expect(screen.queryByText('Request failed')).not.toBeInTheDocument();
+  });
+
+  it('goes when a link to another part of the page is followed', () => {
+    start();
+    press('Fail');
+    fireEvent.click(document.body);
+    act(() => { window.dispatchEvent(new Event('hashchange')); });
+    expect(screen.queryByText('Request failed')).not.toBeInTheDocument();
+  });
+
+  it.each([['Partly', 'One file refused'], ['Fail and open', 'Saved, but not sent']])(
+    'stays when the same action goes on: %s', (action, text) => {
+      start();
+      press(action);
+      expect(screen.getByRole('alert')).toHaveTextContent(text);
+    },
+  );
 });

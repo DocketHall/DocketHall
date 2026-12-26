@@ -96,10 +96,11 @@ def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
     """Thank the sender. Anyone can type someone else's address, so this repeats nothing that was typed."""
     if "@" not in answer.email or not check_public_confirm_email_rate_limit(answer.email, "form"):
         return
+    did = "voting in" if form["form_kind"] == "poll" else "submitting"
     mail.send_direct_email(
         [answer.email],
         f"[DocketHall] Confirmation: {form['title']}",
-        f"Hello,\n\nThank you for submitting '{form['title']}'. Your confirmation ID is #{answer.number}.",
+        f"Hello,\n\nThank you for {did} '{form['title']}'. Your confirmation ID is #{answer.number}.",
         link_path="/#forms",
         request=request,
         conn=conn,

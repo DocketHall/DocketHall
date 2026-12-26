@@ -7,6 +7,8 @@ type: overview
 sort_order: 815
 ---
 
+A red message stays until you close it, or until something you do next succeeds or takes you to another page.
+
 Find the message you saw and follow the advice. If it is not listed, note what you were doing and tell city staff.
 
 ## Signing in and accounts
