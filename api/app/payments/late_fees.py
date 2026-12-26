@@ -29,6 +29,7 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
+from ..field_errors import field_error
 from ..money import format_cents, parse_fee_cents, read_cents
 from ..payable import BillKind, LateFeeRule
 from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
@@ -40,6 +41,16 @@ from ..rows import Conn
 
 
 router = APIRouter()
+
+_MAX_FLAT_FEE_CENTS = 100_000_000  # $1,000,000, as for utility late fees
+
+
+def _flat_fee(raw: str) -> str:
+    """The flat late fee as "$10.00", or "" when left blank."""
+    clean = validate_bill_amount(raw, field_name="flat_fee", allow_zero=True)
+    if parse_fee_cents(clean) > _MAX_FLAT_FEE_CENTS:
+        raise field_error("A late fee cannot be more than $1,000,000", "flat_fee")
+    return clean
 
 class LateFeeIn(BaseModel):
     bill_type: BillType
@@ -221,7 +232,7 @@ def apply_late_fees(
         raise HTTPException(status_code=404, detail=f"{kind.label} late fees are turned off")
     if body.send_emails and not body.dry_run:
         require_not_demo_mode("Sending late fee emails")
-    clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
+    clean_flat = _flat_fee(body.flat_fee)
     flat_cents = parse_fee_cents(clean_flat)
     pct = max(0.0, float(body.percent_fee or 0.0))
     deferred_emails: list[LateFeeEmail] = []
@@ -276,7 +287,7 @@ def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
 @router.put("/automation-settings", response_model=BillingAutomationOut, response_model_exclude_unset=True)
 def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("billing.manage"))):
     require_not_demo_mode("Updating billing automation settings")
-    clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True) or "$0.00"
+    clean_flat = _flat_fee(body.flat_fee) or "$0.00"
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO billing_automation_settings "
