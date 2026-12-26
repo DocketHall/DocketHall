@@ -120,6 +120,17 @@ class MoveToBacklogIn(BaseModel):
     target_date: date | None = None
 
 
+class ItemBasis(BaseModel):
+    """The recorded outcome as a form showed it before the person changed it."""
+    minutes_action: str | None = Field(default=None, max_length=1000)
+    minutes_motion_by: str | None = Field(default=None, max_length=20000)
+    minutes_second_by: str | None = Field(default=None, max_length=1000)
+    minutes_vote: str | None = Field(default=None, max_length=1000)
+    minutes_notes: str | None = Field(default=None, max_length=200000)
+    minutes_roll_call: list[dict[str, str]] | None = Field(default=None, max_length=100)
+    ordinance_number: str | None = Field(default=None, max_length=500)
+
+
 class ItemPatch(BaseModel):
     title: str | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
@@ -138,6 +149,8 @@ class ItemPatch(BaseModel):
     ordinance_number: str | None = Field(default=None, max_length=500)
     direction: str | None = Field(default=None, max_length=64)
     position: int | None = None
+    # A change to the outcome is refused when someone else has saved another one since.
+    based_on: ItemBasis | None = None
 
     @field_validator("minutes_roll_call")
     @classmethod

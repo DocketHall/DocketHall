@@ -124,7 +124,10 @@ describe('live clerk console', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Lee: vote aye' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save Vote & Action' }));
     await waitFor(() => expect(sent('PATCH')).toEqual([
-      ['/api/agendas/10/items/1', { minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0' }],
+      ['/api/agendas/10/items/1', {
+        minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0',
+        based_on: { minutes_roll_call: [], minutes_vote: '' },
+      }],
     ]));
   });
 
