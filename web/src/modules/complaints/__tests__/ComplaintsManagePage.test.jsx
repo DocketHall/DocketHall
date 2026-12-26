@@ -285,7 +285,7 @@ describe('enforcement', () => {
       return {};
     });
 
-    render(<ComplaintsManagePage me={{ username: 'officer', role: 'admin', permissions: ['complaints.manage', 'complaints.view_private'] }} />);
+    render(<ComplaintsManagePage me={{ username: 'officer', first_name: 'Olive', last_name: 'Officer', role: 'admin', permissions: ['complaints.manage', 'complaints.view_private'] }} />);
 
     await waitFor(() => {
       expect(screen.getByText('COM-2026-0033')).toBeInTheDocument();

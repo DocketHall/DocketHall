@@ -31,7 +31,7 @@ WHO = {"complainant_name": "Robin Vale", "complainant_email": "robin@example.com
 @pytest.fixture()
 def case(applicant_client):
     """Filed by a resident who also wrote a message and added a file they asked to keep confidential."""
-    made = file_complaint(applicant_client, **WHO, subject_property_address="9 Elm St", ordinance_section="Sec. 4-2")
+    made = file_complaint(applicant_client, **WHO, subject_property_address="40 Oak Ave", ordinance_section="Sec. 4-2")
     ok(say(applicant_client, made), 201)
     ok(attach(applicant_client, made, name="confidential.txt", is_confidential="true"))
     return {**made, "username": ok(applicant_client.get("/api/me"))["username"]}

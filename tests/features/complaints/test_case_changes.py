@@ -105,7 +105,7 @@ def test_closing_a_case_records_when_and_why(admin_client, case):
 def test_asking_for_a_hearing_moves_the_case_unless_staff_choose_a_status(admin_client, case):
     asked = change(admin_client, case, hearing_requested=True)
     assert (asked["status"], bool(asked["hearing_requested_at"])) == ("hearing_requested", True)
-    assert asked["activity"][0]["note"] == "Public hearing requested"
+    assert asked["activity"][0]["note"] == "Status set to hearing_requested; Public hearing requested"
     assert change(admin_client, case, hearing_requested=True, status="council_review")["status"] == "council_review"
 
 
