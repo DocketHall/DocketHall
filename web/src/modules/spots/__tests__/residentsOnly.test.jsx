@@ -55,13 +55,13 @@ it('names the document that is needed before anything is held', async () => {
   show(null, { ...PERIOD, residents_only: false, attachment_required: true, attachment_label: 'Proof of residency' });
   expect(await screen.findByText('Have this ready before you hold a spot:')).toBeInTheDocument();
   expect(document.body).toHaveTextContent('Proof of residency (PDF or photo, 8 MB or smaller)');
-  expect(screen.queryByRole('button', { name: /^Hold for/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /hold for/i })).not.toBeInTheDocument();
 });
 
 it('sells to a resident', async () => {
   show(person({ state: 'verified', waiting: false, is_resident: true }));
   fireEvent.click(await screen.findByRole('button', { name: 'Spot 1 open, North' }));
-  expect(screen.getByRole('button', { name: 'Hold for 10 minutes' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Continue and hold for 10 minutes' })).toBeInTheDocument();
 });
 
 it('offers a household limit only for residents-only sales, and drops it with them', () => {
