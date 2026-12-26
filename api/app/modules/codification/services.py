@@ -114,6 +114,16 @@ def require_unchanged(stored_updated_at, expected: str | None) -> None:
     )
 
 
+def require_number_free(conn: Conn, section_number: str, chapter_id: int) -> None:
+    """Refuse a section number that another chapter uses. The database refuses one the same chapter has."""
+    prefix = queries.other_chapter_using_number(conn, section_number, chapter_id)
+    if prefix is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Section number '{section_number}' already exists in chapter {prefix}. Give this section its own number.",
+        )
+
+
 # ------------------------------------------------------------------ chapters
 
 
@@ -199,6 +209,8 @@ def add_section(body: SectionIn, user: dict, *, request: Request | None = None) 
     require_printable(body.body)
     with pool.connection() as conn, conn.transaction():
         validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
+        if values["node_type"] == "section":
+            require_number_free(conn, sec_num, body.chapter_id)
         try:
             row = queries.insert_section(conn, values)
         except UniqueViolation:
@@ -266,6 +278,10 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
         raise HTTPException(status_code=404, detail="Section not found")
     require_unchanged(cur["updated_at"], changes.get("expected_updated_at"))
     updates = _changed_values(cur, changes)
+    # Sections that already share a number can still be edited, so that one of them can be renumbered.
+    renumbered = "section_number" in updates and updates["section_number"].lower() != cur["section_number"].strip().lower()
+    if (renumbered or "node_type" in updates) and updates.get("node_type", cur["node_type"] or "section") == "section":
+        require_number_free(conn, updates.get("section_number", cur["section_number"]), cur["chapter_id"])
     if "parent_id" in updates:
         validate_parent_ref(conn, cur["chapter_id"], section_id, updates["parent_id"])
 

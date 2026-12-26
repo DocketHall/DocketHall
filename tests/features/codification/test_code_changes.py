@@ -108,3 +108,29 @@ def test_sections_nested_in_a_circle_do_not_repeat_endlessly(admin_client):
         found = [row[0] for row in descendants_in_reading_order(conn, outer, True)]
     assert set(found) == {"1", "1.1"}
     assert len(found) < 5
+
+
+def test_two_chapters_cannot_use_the_same_section_number(admin_client):
+    prefix, number = f"A{uid()}", f"{uid()}-a"
+    first, second = make_chapter(admin_client, code_prefix=prefix), make_chapter(admin_client)
+    make_section(admin_client, first, number)
+    new = {"chapter_id": second, "section_number": number.upper(), "title": "Fences"}
+    res = admin_client.post(f"{URL}/sections", json=new)
+    assert (res.status_code, res.json()["detail"]) == (
+        409, f"Section number '{number.upper()}' already exists in chapter {prefix}. Give this section its own number.",
+    )
+    other = make_section(admin_client, second, uid())
+    assert admin_client.patch(f"{URL}/sections/{other}", json={"section_number": number}).status_code == 409
+    # An article may repeat a number, but cannot then be turned into a section.
+    article = ok(admin_client.post(f"{URL}/sections", json={**new, "node_type": "article"}), 201)["id"]
+    assert admin_client.patch(f"{URL}/sections/{article}", json={"node_type": "section"}).status_code == 409
+
+
+def test_sections_that_already_share_a_number_can_still_be_edited_and_renumbered(admin_client):
+    number = f"{uid()}-a"
+    first, second = make_chapter(admin_client), make_chapter(admin_client)
+    make_section(admin_client, first, number)
+    twin = make_section(admin_client, second, uid())
+    sql("UPDATE code_sections SET section_number = %s WHERE id = %s", number, twin)
+    ok(admin_client.patch(f"{URL}/sections/{twin}", json={"title": "Hedges", "section_number": number.upper()}))
+    ok(admin_client.patch(f"{URL}/sections/{twin}", json={"section_number": uid()}))

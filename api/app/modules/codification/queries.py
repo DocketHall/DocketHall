@@ -85,6 +85,21 @@ def delete_chapter(conn: Conn, chapter_id: int) -> Row:
 # ------------------------------------------------------------------ reading sections
 
 
+def other_chapter_using_number(conn: Conn, section_number: str, chapter_id: int) -> str | None:
+    """The prefix of another chapter that has a section with this number, whatever its capitals.
+
+    Links and citations go by the number alone, so a second one could never be opened. Articles, divisions
+    and series repeat their numbers from chapter to chapter, and are not counted.
+    """
+    row = conn.execute(
+        "SELECT c.code_prefix FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
+        "WHERE COALESCE(s.node_type, 'section') IN ('', 'section') AND LOWER(TRIM(s.section_number)) = LOWER(TRIM(%s)) "
+        "AND s.chapter_id <> %s ORDER BY c.sort_order, s.id LIMIT 1",
+        (section_number, chapter_id),
+    ).fetchone()
+    return row["code_prefix"] if row else None
+
+
 def sections(conn: Conn, published_only: bool) -> list[Row]:
     return conn.execute(
         sql.SQL(

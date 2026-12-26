@@ -150,6 +150,8 @@ def test_legislative_doc_template_and_adopt_to_code(admin_client):
     assert pdf_res.status_code == 200
     assert pdf_res.content.startswith(b"%PDF")
 
+    assert admin_client.patch(f"/api/agendas/{ag_id}/items/{item_id}", json={"minutes_action": "Passed"}).status_code == 200
+
     # 3. Adopt the ordinance into Codification and verify it is tagged in /api/codification/public
     ch = admin_client.post(
         "/api/codification/chapters",

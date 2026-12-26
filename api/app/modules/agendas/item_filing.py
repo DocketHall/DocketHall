@@ -42,15 +42,29 @@ _NOT_PASSED_RE = re.compile(
     r"no action|informational|(motion )?(not|did not) )",
     re.IGNORECASE,
 )
+_PASSED_RE = re.compile(r"^\s*((motion|ordinance|resolution)\s+)?(passed|approved|adopted|carried)\b", re.IGNORECASE)
+_TALLY_RE = re.compile(r"\s*(\d+)\s*[-–]\s*(\d+)")
+OUTCOME_FAILED = "The recorded outcome shows this item did not pass. Correct the minutes before adopting it."
+OUTCOME_UNRECORDED = (
+    "No passing vote is recorded for this item. Record the vote in the Live Clerk Console or in "
+    "Full Minutes & PDF, then adopt it."
+)
 
 
-def _item_did_not_pass(minutes_action: str | None, roll_call: list | None) -> bool:
-    """Return True if the recorded outcome contradicts adoption. The clerk's action text wins over the tally."""
-    if minutes_action and minutes_action.strip():
-        return bool(_NOT_PASSED_RE.match(minutes_action))
+def _why_not_adopted(minutes_action: str | None, roll_call: list | None, minutes_vote: str | None) -> str:
+    """Why the minutes do not allow adoption, or "". The clerk's action text wins over the votes."""
+    action = minutes_action or ""
+    if _NOT_PASSED_RE.match(action):
+        return OUTCOME_FAILED
+    if _PASSED_RE.match(action):
+        return ""
     votes = [str(e.get("vote") or "").lower() for e in (roll_call or []) if isinstance(e, dict)]
     ayes, nays = votes.count("aye"), votes.count("nay")
-    return ayes + nays > 0 and ayes <= nays
+    if not ayes + nays and (tally := _TALLY_RE.match(minutes_vote or "")):
+        ayes, nays = int(tally[1]), int(tally[2])
+    if ayes > nays:
+        return ""
+    return OUTCOME_FAILED if ayes + nays else OUTCOME_UNRECORDED
 
 
 def _code_adoption_for(user: dict) -> CodeAdoption:
@@ -63,21 +77,18 @@ def _code_adoption_for(user: dict) -> CodeAdoption:
 
 
 def _lock_passed_item(conn: Conn, agenda_id: int, item_id: int) -> Row:
-    """The item and its meeting, locked, unless the recorded outcome shows it did not pass."""
+    """The item and its meeting, locked, if the minutes record that it passed."""
     row = conn.execute(
         "SELECT i.title, i.ordinance_number, a.meeting_date, a.minutes_status, "
-        "       i.minutes_action, i.minutes_roll_call "
+        "       i.minutes_action, i.minutes_roll_call, i.minutes_vote "
         "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
         "WHERE i.id = %s AND i.agenda_id = %s FOR UPDATE OF a, i",
         (item_id, agenda_id),
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Agenda item not found")
-    if _item_did_not_pass(row["minutes_action"], row["minutes_roll_call"]):
-        raise HTTPException(
-            status_code=409,
-            detail="The recorded outcome shows this item did not pass. Correct the minutes before adopting it.",
-        )
+    if why := _why_not_adopted(row["minutes_action"], row["minutes_roll_call"], row["minutes_vote"]):
+        raise HTTPException(status_code=409, detail=why)
     return row
 
 

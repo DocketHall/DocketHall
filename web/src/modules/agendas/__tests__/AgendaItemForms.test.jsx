@@ -167,7 +167,9 @@ describe('adopting an ordinance into the code', () => {
     const onCodified = vi.fn();
     render(<AdoptToCodeForm agenda={agenda} item={item} onCodified={onCodified} />);
     fireEvent.focus(screen.getByLabelText('Code Chapter (required)'));
-    await waitFor(() => expect(screen.getByLabelText('Code Chapter (required)')).toHaveValue('5'));
+    await screen.findByRole('option', { name: '4 — Parks' });
+    // Staff choose the chapter; none is chosen for them.
+    expect(screen.getByLabelText('Code Chapter (required)')).toHaveValue('');
     fill('Code Chapter (required)', '6');
     fill('Section Number (required)', ' 4.05 ');
     return onCodified;
