@@ -101,6 +101,12 @@ def cell_text(text: str) -> str:
     return _LONG_WORD_RE.sub(lambda word: f'<span class="long">{word[0]}</span>', esc_lines(text))
 
 
+def names_the_rows(first_column: Sequence[str]) -> bool:
+    """Whether the first column of a table that somebody else made names its rows: words in each cell, no two alike."""
+    cells = [cell.strip() for cell in first_column]
+    return bool(cells) and len(set(cells)) == len(cells) and all(any(letter.isalpha() for letter in cell) for cell in cells)
+
+
 def _td(value: object, tag: str = "td", attrs: str = "") -> str:
     """One cell. A short value such as a date or an amount stays on one line."""
     text = str(value if value is not None else "")
