@@ -1,6 +1,6 @@
 {
- "tested_at": "2026-12-26T00:42:48Z",
- "version": "b97a74bf",
+ "tested_at": "2026-12-26T00:43:55Z",
+ "version": "5da5d6d0",
  "judge": "Claude Opus 5.6",
  "voiceover": "VoiceOver on macOS 26.6.2 (all 41 samples in Preview, and 12 of them in Safari and Chrome for Testing too)",
  "kinds": [
@@ -693,7 +693,7 @@
     "tax_roll": "Passed",
     "form": "Passed"
    },
-   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. Preview and Safari on a Mac did not move the keyboard to any link, in these files or in one DocketHall did not make."
+   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. On a Mac, Preview and Safari did not move the keyboard to any link in the two of these files tried, or in one DocketHall did not make."
   },
   {
    "id": "2.1.2",
@@ -722,7 +722,7 @@
     "tax_roll": "Passed",
     "form": "Passed"
    },
-   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. Preview and Safari on a Mac did not move the keyboard to any link, in these files or in one DocketHall did not make."
+   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. On a Mac, Preview and Safari did not move the keyboard to any link in the two of these files tried, or in one DocketHall did not make."
   },
   {
    "id": "2.1.4",
@@ -925,7 +925,7 @@
     "tax_roll": "Passed",
     "form": "Passed"
    },
-   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. Preview and Safari on a Mac did not move the keyboard to any link, in these files or in one DocketHall did not make."
+   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. On a Mac, Preview and Safari did not move the keyboard to any link in the two of these files tried, or in one DocketHall did not make."
   },
   {
    "id": "2.4.4",
@@ -1041,7 +1041,7 @@
     "tax_roll": "Passed",
     "form": "Passed"
    },
-   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. Preview and Safari on a Mac did not move the keyboard to any link, in these files or in one DocketHall did not make."
+   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. On a Mac, Preview and Safari did not move the keyboard to any link in the two of these files tried, or in one DocketHall did not make."
   },
   {
    "id": "2.4.11",
@@ -1070,7 +1070,7 @@
     "tax_roll": "Passed",
     "form": "Passed"
    },
-   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. Preview and Safari on a Mac did not move the keyboard to any link, in these files or in one DocketHall did not make."
+   "note": "A script pressed Tab, Shift+Tab, Enter and the scrolling keys in Chromium's PDF viewer and in Firefox, and watched the screen. On a Mac, Preview and Safari did not move the keyboard to any link in the two of these files tried, or in one DocketHall did not make."
   },
   {
    "id": "2.5.1",
