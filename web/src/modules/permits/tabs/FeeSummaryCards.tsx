@@ -35,6 +35,7 @@ export default function FeeSummaryCards({ fs }: { fs: FeeSummary }) {
       <div className={`${(fs.balance_due_cents || 0) > 0 ? 'box-warn' : 'box-success'} box-pad-sm grow min-xs`}>
         <div className="muted">Balance Due</div>
         <strong>{fmt(fs.balance_due_cents)}</strong>
+        {(fs.overpaid_cents || 0) > 0 && <div className="help-text text-warn">Overpaid by {fmt(fs.overpaid_cents)}</div>}
       </div>
       <div className="box-info box-pad-sm grow min-xs">
         <div className="muted"><TermTip term="Escrow" /> Held</div>

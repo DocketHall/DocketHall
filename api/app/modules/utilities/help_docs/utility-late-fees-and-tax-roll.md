@@ -8,7 +8,7 @@ sort_order: 640
 routes: [utilities-manage/delinquency]
 ---
 
-Add late fees to overdue utility bills, and at year end certify unpaid balances to property taxes.
+Add late fees to overdue utility bills, and at year end certify past-due balances to property taxes.
 
 ## Who can do this
 
@@ -42,7 +42,8 @@ To certify to property taxes:
 
 - To have late fees added every day without this button, [charge them automatically](charge-late-fees-automatically.md).
 - A bill gets at most one late fee. Bills past the due date and grace period qualify. Customers with an email address on the bill are emailed. While outgoing email is not set up, the question before the fees says that no customer will be emailed.
-- Certifying sets those balances to zero and marks their open bills **Certified to property tax**. Customers are not emailed.
+- Only money that is past due is listed and certified. Charges on a bill whose due date has not passed, or that has none, stay on the account.
+- Certifying takes the certified amount off each balance and marks past-due bills **Certified to property tax**. A bill not yet due stays payable for its own charges, with a line showing what was certified. Customers are not emailed.
 - Accounts without a parcel ID keep their balances and their open bills. The message at the end lists them.
 - Download **Certified roll CSV** or **Certified roll PDF** and send it to the county. DocketHall does not send it.
 
@@ -53,7 +54,7 @@ Certification cannot be undone. A late fee cannot be removed with a single butto
 ## If something goes wrong
 
 - "No overdue utility bills need a late fee": nothing is past due, or the fee was already added.
-- The roll is empty: no account is over **Tax Cert Minimum Balance ($)**, or they are already certified for that year.
+- The roll is empty: no account has a past-due amount over **Tax Cert Minimum Balance ($)**, or they are already certified for that year.
 - An account is missing or wrong: check that it has a parcel ID, fix payments, then reload the page.
 
 ## Related

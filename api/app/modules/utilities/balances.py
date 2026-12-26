@@ -16,7 +16,24 @@
 """Utility account locks and balances, used by both utility billing and payments."""
 from decimal import Decimal
 
+from ...money import format_dollars
 from ...rows import Conn
+
+
+BACKWARDS_READING = "The current reading is lower than the previous reading. Check both readings."
+
+
+def drops_debt(typed: float, owed: float) -> bool:
+    """Whether a typed previous balance would leave out part of what the account owes."""
+    return owed > 0 and round(typed * 100) < round(owed * 100)
+
+
+def dropped_debt_message(typed: float, owed: float) -> str:
+    return (
+        f"This account owes {format_dollars(Decimal(str(owed)))}, but the previous balance given is "
+        f"{format_dollars(Decimal(str(typed)))}. Leave it blank to carry over what is owed. "
+        "To lower the debt, record the payment or enter an adjustment."
+    )
 
 
 def lock_utility_accounts(conn: Conn, account_numbers=(), *, bill_id: int | None = None) -> None:

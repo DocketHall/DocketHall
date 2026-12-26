@@ -17,8 +17,7 @@
 
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
-import { OPEN_BILL_STATUSES, amountToCents, centsToAmount, remainingCents, billDocumentTitle, billPdfLabel } from '../../core/billPayments.js';
+import { amountToCents, centsToAmount, isOwed, remainingCents, billPdfLabel } from '../../core/billPayments.js';
 import { buildItemPaymentUrl } from '../../core/paymentUrl.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PublicBill } from './types.js';
@@ -41,11 +40,7 @@ export default function BillActions({
   const proofQuery = verify ? `?verify=${encodeURIComponent(verify)}` : '';
   return (
     <div className="actions">
-      <a className="btn sm" aria-label={billPdfLabel(b.payment_status, b.reference_number)} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf${proofQuery}`} target="_blank" rel="noreferrer">
-        PDF
-      <span className="sr-only"> (opens in new tab)</span></a>
-      <RequestAccessibleVersionButton me={me} documentTitle={billDocumentTitle(b.payment_status, b.reference_number)} documentUrl={`/pay?ref=${encodeURIComponent(b.reference_number)}`} />
-      {OPEN_BILL_STATUSES.includes(b.payment_status) && (
+      {isOwed(b) && (
         <>
           {paymentsEnabled ? (
             <BusyButton
@@ -81,6 +76,9 @@ export default function BillActions({
           )}
         </>
       )}
+      <a className="btn sm" aria-label={billPdfLabel(b.payment_status, b.reference_number)} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf${proofQuery}`} target="_blank" rel="noreferrer">
+        PDF
+      <span className="sr-only"> (opens in new tab)</span></a>
     </div>
   );
 }

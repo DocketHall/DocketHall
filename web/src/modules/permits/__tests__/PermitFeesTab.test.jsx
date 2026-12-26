@@ -19,6 +19,7 @@ import React, { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PermitFeesTab from '../tabs/PermitFeesTab.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
@@ -45,7 +46,7 @@ function Tab({ initial, ...props }) {
 }
 const show = async (routes = {}, initial = permit, isManager = true) => {
   serveApi(mockApi, routes);
-  render(<ToastProvider><Tab initial={initial} isManager={isManager} /></ToastProvider>);
+  render(<ToastProvider><ConfirmDialogHost /><Tab initial={initial} isManager={isManager} /></ToastProvider>);
   await act(async () => {});
 };
 const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
@@ -124,6 +125,33 @@ describe('recording an entry', () => {
     expect(sentBodies(mockApi, 'POST', FEES)).toEqual([{
       entry_type: 'payment', category: 'other', description: 'Permit fee', amount_dollars: 200, payment_method: 'Check', reference_number: '77',
     }]);
+  });
+
+  it('asks before recording more than is owed', async () => {
+    const refusal = Object.assign(new Error('A payment of $500.00 is more than the $200.00 still owed on this permit.'), { status: 409 });
+    serveApi(mockApi, {});
+    mockApi.mockRejectedValueOnce(refusal).mockResolvedValue({ ...permit, fee_summary: { ...permit.fee_summary, balance_due_cents: 0, overpaid_cents: 30000 } });
+    render(<ToastProvider><ConfirmDialogHost /><Tab initial={permit} isManager /></ToastProvider>);
+    type('Entry Type', 'payment');
+    type('Description (required)', 'Permit fee');
+    type('Amount ($) (required)', '500');
+    click('+ Add Fee / Entry');
+    await answer('Record overpayment');
+    await message('Ledger entry recorded');
+    expect(sentBodies(mockApi, 'POST', FEES).map((body) => body.allow_overpayment)).toEqual([undefined, true]);
+    expect(screen.getByText('Overpaid by $300.00')).toBeInTheDocument();
+  });
+
+  it('records nothing when the overpayment is not confirmed', async () => {
+    const refusal = Object.assign(new Error('A payment of $500.00 is more than the $200.00 still owed on this permit.'), { status: 409 });
+    await show({ [`POST ${FEES}`]: refusal });
+    type('Entry Type', 'payment');
+    type('Description (required)', 'Permit fee');
+    type('Amount ($) (required)', '500');
+    click('+ Add Fee / Entry');
+    await cancelled();
+    expect(sentBodies(mockApi, 'POST', FEES)).toHaveLength(1);
+    expect(screen.getByLabelText('Description (required)')).toHaveValue('Permit fee');
   });
 
   it('keeps what was typed when it is refused', async () => {

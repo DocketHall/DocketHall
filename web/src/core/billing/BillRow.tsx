@@ -20,7 +20,7 @@ import type { BillRecord } from '../componentTypes.js';
 import ActionMenu from '../ActionMenu.jsx';
 import StatusBadge from '../StatusBadge.jsx';
 import { formatDateOnly } from '../api.js';
-import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, billPdfLabel } from '../billPayments.js';
+import { OPEN_BILL_STATUSES, billPdfLabel, billStatusLabel, isOwed } from '../billPayments.js';
 import { BILL_TYPE_LABELS } from './constants.js';
 
 interface BillRowProps {
@@ -56,7 +56,7 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
     </td>
     <td>{formatDateOnly(b.due_date, '—')}</td>
     <td>
-      <StatusBadge status={b.payment_status} label={(BILL_STATUS_LABELS as Record<string, string>)[b.payment_status]} />
+      <StatusBadge status={b.payment_status} label={billStatusLabel(b)} />
     </td>
     <td>
       <div className="actions">
@@ -66,7 +66,7 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
             <span className="sr-only"> (opens in new tab)</span>
           </a>
         )}
-        {OPEN_BILL_STATUSES.includes(b.payment_status) && (
+        {isOwed(b) && (
           <button type="button" className="btn sm" aria-label={`Record Payment for bill ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'payment')}>
             Record Payment
           </button>
@@ -75,7 +75,7 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
           label={`More actions for bill ${b.reference_number}`}
           items={[
             { label: 'PDF', ariaLabel: billPdfLabel(b.payment_status, b.reference_number), href: `/api/payments/bills/${b.id}/receipt.pdf`, target: '_blank', rel: 'noreferrer', hidden: !OPEN_BILL_STATUSES.includes(b.payment_status) },
-            { label: 'Mark Paid', hidden: !OPEN_BILL_STATUSES.includes(b.payment_status), onClick: () => handleSetStatus(b, 'paid') },
+            { label: 'Mark Paid', hidden: !isOwed(b), onClick: () => handleSetStatus(b, 'paid') },
             { label: 'Refund', hidden: !['paid', 'partial'].includes(b.payment_status), onClick: () => handleRecordPayment(b, 'refund') },
             { label: 'Waive', hidden: b.payment_status !== 'unpaid', onClick: () => handleSetStatus(b, 'waived') },
             { label: 'Reopen', hidden: !['paid', 'waived', 'refunded'].includes(b.payment_status), onClick: () => handleReopen(b) },

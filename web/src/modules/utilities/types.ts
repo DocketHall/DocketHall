@@ -119,6 +119,8 @@ export interface CsvBatchResult {
   /** Each has a row, an account number and what was wrong. */
   errors: ImportError[];
   bills: StaffBill[];
+  /** Account numbers the file did not find, and so created. */
+  new_accounts?: string[];
 }
 
 /** A row of the tax roll: an account still to be certified, or one that was. */

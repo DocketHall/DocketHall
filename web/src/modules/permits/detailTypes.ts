@@ -252,6 +252,7 @@ export interface FeeEntry {
 export interface FeeSummary {
   fees_assessed_cents: number;
   payments_cents: number;
+  overpaid_cents?: number;
   waivers_cents: number;
   refunds_cents: number;
   balance_due_cents: number;

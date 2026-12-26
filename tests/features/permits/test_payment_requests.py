@@ -46,11 +46,8 @@ def test_build_external_payment_url_cpteller_prefill():
     assert qs["Account"] == ["~PRM-2026-0042"]
     assert qs["Comments"] == ["PRM-2026-0042"]
     assert qs["Amount"] == ["120.00"]
-    assert qs["FirstName"] == ["Jane"]
-    assert qs["LastName"] == ["Resident"]
-    assert qs["Address1"] == ["101 Oakridge Ln"]
-    assert qs["Email"] == ["jane@example.com"]
-    assert qs["Phone"] == ["651-555-0100"]
+    # The payer's own details never go in a web address, which logs and histories keep.
+    assert set(qs) == {"op", "Account", "Comments", "Amount"}
 
     # Complex fee string should omit Amount rather than guessing
     url2 = build_external_payment_url(

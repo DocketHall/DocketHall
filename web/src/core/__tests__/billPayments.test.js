@@ -16,7 +16,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { amountToCents, remainingCents } from '../billPayments.js';
+import { amountToCents, billStatusLabel, isOwed, remainingCents } from '../billPayments.js';
 
 const BILL = {
   id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', amount_paid: '$40.00',
@@ -27,5 +27,15 @@ describe('bill amounts', () => {
   it('reads stored amounts as whole cents', () => {
     expect(['$1,234.50', '65', '0.1', '', null].map(amountToCents)).toEqual([123450, 6500, 10, 0, 0]);
     expect(remainingCents(BILL)).toBe(106000);
+  });
+});
+
+describe('a statement totaling nothing', () => {
+  const zero = { ...BILL, amount_due: '$0.00', amount_paid: '', payment_status: 'unpaid' };
+
+  it('owes nothing and says so', () => {
+    expect([isOwed(zero), billStatusLabel(zero)]).toEqual([false, 'Nothing due']);
+    expect([isOwed(BILL), billStatusLabel(BILL)]).toEqual([true, 'Partially paid']);
+    expect([isOwed({ ...BILL, payment_status: 'paid' }), billStatusLabel({ ...zero, payment_status: 'waived' })]).toEqual([false, 'Waived']);
   });
 });

@@ -293,7 +293,7 @@ def test_utility_partial_payment_late_fee_carryover_and_tax_certification(admin_
         "/api/utilities/generate-bill",
         json={
             "account_id": acct_id,
-            "due_date": "2026-12-31",
+            "due_date": "2025-12-31",
             "meter_readings": [{"meter_id": "M-999", "prev_read": 10000, "cur_read": 15000}],
         },
     )
