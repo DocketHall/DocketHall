@@ -243,6 +243,13 @@ viewer asked a server in the container for. The rules for a focus mark are the w
 `planted.py` makes copies of the code book with one fault each, and a viewer's answers for a criterion count only when
 it failed them all (`pdf_keys_save.py`). The viewers run scripts differently, so each has its own planted keyboard
 trap. Firefox never gives the focus to a link with no size, so for 2.4.7 it is proven by the link outside the page.
+
+**Shift+Tab is proven wrong-able in Chromium only.** `planted-back` has the right order with Tab and a wrong one with
+Shift+Tab, and Chromium reports the wrong order; `control-back`, the same file without the script, passes in both
+viewers. Firefox could not be made to show a wrong order that the script could report: pressing Enter at the planted
+field set its script off again, and the walk back then reached no link at all. That is a failure, but not the planted
+one, so it does not count. Firefox's 2.4.3 answers rest on the planted wrong order with Tab (`planted-order`), on
+`control-back`, and on this: a file passes the walk back only when Enter opened each link, in exact reverse order.
 The answers are saved in `pdf_keyboard_answers.json`. To try some files only:
 `e2e/pdf-keys/run.sh "$WORK" firefox samples out memo`, then read `$WORK/out/results.json` and the screenshots.
 
