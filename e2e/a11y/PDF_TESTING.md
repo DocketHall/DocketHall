@@ -280,7 +280,7 @@ switch in System Settings, and writing its setting or clicking by script left it
 packet from an earlier DocketHall version): in Google Chrome, Tab reached a link in the contents and Space went to its
 page. In Preview, Tab highlighted each page as a whole, then started over, and reached no link in well over 20 presses.
 In Safari, Tab only went round Safari's top bar and never into the document. This is one file, and it counts toward no
-criterion. The advice to residents: on a Mac, use Google Chrome or Firefox to follow links in a PDF by keyboard
+criterion. The advice to residents: on a Mac, to follow links in a PDF by keyboard, try Google Chrome or Firefox
 (Firefox was tried only by the scripts, in Linux).
 
 | What happens | What to do |

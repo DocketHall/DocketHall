@@ -93,11 +93,11 @@ def _pdf_judged(saved: dict[str, Any]) -> str:
             "list items in one file. A file could still pass when its tags were right and the viewer was at fault."
         )
     said.append(
-        "- On a Mac, use Google Chrome or Firefox to follow links in a PDF by keyboard: press Tab to reach a link. In "
-        "Preview and Safari the keyboard does not reach links in a PDF, also with Full Keyboard Access turned on; the "
-        "scrolling keys still work. Our scripts tried Firefox and Chromium's PDF viewer, which Google Chrome is built "
-        "on, in a Linux container, not Google Chrome itself or Firefox on a Mac. A person tried one file in Google "
-        "Chrome on a Mac, where Tab reached a link."
+        "- On a Mac, to follow links in a PDF by keyboard, try Google Chrome or Firefox: press Tab to reach a link. In "
+        "our scripted tests, the keyboard reached no links in Preview or Safari; the scrolling keys still worked. A "
+        "person who tried one file with Full Keyboard Access turned on reached no links in either. Our scripts tried "
+        "Firefox and Chromium's PDF viewer, which Google Chrome is built on, in a Linux container, not Google Chrome "
+        "itself or Firefox on a Mac. The person tried that file in Google Chrome on a Mac too, where Tab reached a link."
     )
     said.append(
         "- Reflow was tested on a page made from each file's tags, not in any PDF viewer. No real phone was "
