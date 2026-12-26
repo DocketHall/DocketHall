@@ -227,7 +227,10 @@ def decide_facility_reservation_tool(args: dict, user: dict) -> tuple[dict, dict
         user,
     )
     return (
-        {"ok": True, "reservation_id": row["id"], "reservation_number": row["reservation_number"], "status": row["status"]},
+        {
+            "ok": True, "reservation_id": row["id"], "reservation_number": row["reservation_number"], "status": row["status"],
+            "city_warning": row.get("city_conflict", ""),
+        },
         {"summary": f"Set reservation {row['reservation_number']} to {row['status']}", "route": "/app/calendar-manage"},
     )
 

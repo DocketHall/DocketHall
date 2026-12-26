@@ -16,13 +16,16 @@
 """Starting a meeting's agenda: a new one, from a template, or as a copy of an earlier one."""
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import HTTPException
 
 from ...db import pool
+from ...rows import Conn
 from . import queries
 from .helpers import load_preferences, log_agenda_event
 from .models import AgendaIn
-from .services import loaded_agenda, require_configured_body
+from .services import loaded_agenda, rental_warning, require_configured_body
 
 # What a template or a copy keeps of each item.
 _ITEM_TEXTS = ("title", "description", "section", "presenter", "recommended_motion", "fiscal_impact")
@@ -37,6 +40,10 @@ def _template_item(item: dict, position: int) -> dict:
     return {**texts, "title": texts["title"] or f"Item {position}", "position": position}
 
 
+def _with_rental_warning(conn: Conn, agenda_id: int, day: date | None, meeting_time: str) -> dict:
+    return {**loaded_agenda(conn, agenda_id), "rental_warning": rental_warning(conn, day, meeting_time)}
+
+
 def start_agenda(body: AgendaIn, user: dict) -> dict:
     title, governing_body = body.title.strip(), body.body.strip()
     if not title:
@@ -46,9 +53,10 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
     with pool.connection() as conn:
         prefs = load_preferences(conn)
         require_configured_body(prefs, governing_body)
+        meeting_time = prefs["meeting_time"] if body.meeting_time is None else body.meeting_time.strip()
         agenda_id = queries.insert_agenda(conn, {
             "title": title, "body": governing_body, "meeting_date": body.meeting_date,
-            "meeting_time": prefs["meeting_time"] if body.meeting_time is None else body.meeting_time.strip(),
+            "meeting_time": meeting_time,
             "status": _first_category(prefs), "created_by": user["id"],
         })["id"]
         note = ""
@@ -60,7 +68,7 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
             for position, item in enumerate(template["items"] or [], start=1):
                 queries.insert_item(conn, {"agenda_id": agenda_id, **_template_item(item, position)})
         log_agenda_event(conn, agenda_id, "created", user["username"], note)
-        return loaded_agenda(conn, agenda_id)
+        return _with_rental_warning(conn, agenda_id, body.meeting_date, meeting_time)
 
 
 def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
@@ -78,7 +86,7 @@ def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
             texts = {name: item[name] for name in _ITEM_TEXTS}
             queries.insert_item(conn, {"agenda_id": copy_id, "position": item["position"], **texts})
         log_agenda_event(conn, copy_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
-        return loaded_agenda(conn, copy_id), source["title"]
+        return _with_rental_warning(conn, copy_id, source["meeting_date"], source["meeting_time"]), source["title"]
 
 
 def save_as_template(agenda_id: int, name: str) -> dict:

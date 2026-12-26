@@ -94,8 +94,10 @@ def delete_event(conn: Conn, event_id: int) -> str | None:
     return row[0] if row else None
 
 
-def events_on(conn: Conn, day: date) -> list[Row]:
-    """Every event that day, staff-only ones too."""
+def events_between(conn: Conn, first: date, last: date | None) -> list[Row]:
+    """Every event from the first day to the last, staff-only ones too. With no last day, all that are to come."""
     return conn.execute(
-        "SELECT title, location, start_time, end_time FROM calendar_events WHERE event_date = %s ORDER BY start_time, id", (day,)
+        "SELECT title, location, start_time, end_time, event_date FROM calendar_events "
+        "WHERE event_date >= %s AND event_date <= COALESCE(%s::date, 'infinity') ORDER BY event_date, start_time, id",
+        (first, last),
     ).fetchall()

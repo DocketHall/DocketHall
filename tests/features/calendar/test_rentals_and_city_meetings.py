@@ -210,3 +210,155 @@ def test_the_assistant_is_told_too(admin_client, anon_client, hall):
     assert added["rental_warning"] == warning
     changed = done("update_calendar_event", event_id=added["event_id"], title="Election")
     assert changed["rental_warning"] == warning
+
+
+# ------------------------------------------------------------------ what residents see before they ask
+
+
+def slots(client, path="/facilities/public"):
+    return ok(client.get(f"{URL}{path}"))["booked_slots"]
+
+
+def test_the_hours_of_city_events_show_as_taken_without_saying_why(admin_client, anon_client, hall):
+    event(admin_client, title="Closed Session", is_public=False)
+    event(admin_client, event_date=day(31), start_time="", end_time="")
+    event(admin_client, event_date=day(32), start_time="23:00", end_time="")
+    event(admin_client, event_date=day(-1))
+    event(admin_client, event_date=day(33), location="Library")
+
+    def slot(on, mode="hourly", start="", end=""):
+        return {"facility_id": hall, "event_date": day(on), "rental_mode": mode, "start_time": start, "end_time": end}
+
+    assert slots(anon_client) == [
+        slot(30, start="18:00", end="20:00"), slot(31, mode="full_day"), slot(32, start="23:00", end="23:59")]
+
+
+def test_the_month_calendar_shows_city_hours_from_its_first_day_to_its_last(admin_client, anon_client, hall):
+    for on in ("2030-02-28", "2030-03-01", "2030-03-31", "2030-04-01"):
+        event(admin_client, event_date=on, is_public=False)
+    taken = slots(anon_client, "/public?month=2030-03")
+    assert [(s["event_date"], s["facility_id"], s["facility_name"]) for s in taken] == [
+        ("2030-03-01", hall, "Town Hall"), ("2030-03-31", hall, "Town Hall")]
+    assert "Parks Committee" not in str(taken)
+
+
+# ------------------------------------------------------------------ scheduling a meeting over a rental
+
+
+def meeting_place(where):
+    sql("UPDATE agenda_preferences SET meeting_location = %s WHERE id = 1", where)
+
+
+def meet(admin, **fields):
+    return ok(admin.post("/api/agendas", json={
+        "title": "Regular Meeting", "body": "City Council", "meeting_date": day(), "meeting_time": "6:00 PM", **fields}), 201)
+
+
+def rented(admin, anon, hall, *hours, **fields):
+    made = ok(ask(anon, hall, *hours, **fields), 201)
+    ok(approve(admin, made))
+    return made["reservation_number"]
+
+
+def test_a_full_day_rental_cannot_be_asked_for_on_a_meeting_night(admin_client, anon_client, hall):
+    meeting_place("Town Hall")
+    meet(admin_client)
+    res = ask(anon_client, hall)
+    assert res.json()["detail"] == f"Town Hall is in use for a city meeting or event from 18:00 to 21:00 on {day()}"
+
+
+def test_a_full_day_request_made_before_the_meeting_cannot_be_approved(admin_client, anon_client, hall):
+    meeting_place("Town Hall")
+    made = ok(ask(anon_client, hall), 201)
+    meet(admin_client)
+    res = approve(admin_client, made)
+    assert (res.status_code, res.json()["detail"]) == (
+        409, f"Cannot approve: Town Hall is in use for “Regular Meeting” from 18:00 to 21:00 on {day()}")
+
+
+def test_staff_are_told_when_a_meeting_is_put_over_a_rental(admin_client, anon_client, hall):
+    meeting_place("Town Hall")
+    number = rented(admin_client, anon_client, hall, "19:00", "21:00")
+    warning = f"Town Hall is rented then ({number})"
+
+    over = meet(admin_client)
+    assert over["rental_warning"] == warning
+    assert ok(admin_client.post(f"/api/agendas/{over['id']}/clone"), 201)["rental_warning"] == warning
+
+    later = meet(admin_client, meeting_date=day(31))
+    assert later["rental_warning"] == ""
+    url = f"/api/agendas/{later['id']}"
+    assert ok(admin_client.patch(url, json={"meeting_date": day()}))["rental_warning"] == warning
+    assert ok(admin_client.patch(url, json={"title": "Special Meeting"}))["rental_warning"] == ""
+    assert ok(admin_client.patch(url, json={"meeting_time": "9:00 AM"}))["rental_warning"] == ""
+    assert ok(admin_client.patch(url, json={"meeting_time": "8:00 PM"}))["rental_warning"] == warning
+
+    assert done("create_agenda", title="Vote", meeting_date=day(), meeting_time="7:00 PM")["rental_warning"] == warning
+
+
+# ------------------------------------------------------------------ no Meeting Location set
+
+
+UNPLACED = (
+    "“Regular Meeting” meets that day from 18:00 to 21:00, and no Meeting Location is set. "
+    "Check where it meets, and set the Meeting Location in the agenda preferences."
+)
+
+
+def test_without_a_meeting_location_staff_are_warned_and_residents_are_not_stopped(admin_client, anon_client, hall):
+    meeting_place("  ")
+    meet(admin_client)
+    pending = ok(ask(anon_client, hall, "09:00", "10:00"), 201)
+    waiting = ok(ask(anon_client, hall, "11:00", "12:00"), 201)
+    sql("UPDATE facility_reservations SET status = 'unconfirmed', confirm_expires_at = now() + interval '1 hour' "
+        "WHERE id = %s", waiting["id"])
+    assert slots(anon_client) == []
+    assert listed(admin_client) == {pending["id"]: UNPLACED, waiting["id"]: UNPLACED}
+
+    assert ok(approve(admin_client, pending))["city_conflict"] == UNPLACED
+    assert done("decide_facility_reservation", reservation_id=waiting["id"], status="approved")["city_warning"] == UNPLACED
+    assert listed(admin_client) == {pending["id"]: UNPLACED, waiting["id"]: UNPLACED}
+
+
+def test_a_meeting_on_another_day_or_in_another_place_is_not_named(admin_client, anon_client, hall):
+    meeting_place("")
+    meet(admin_client, meeting_date=day(31))
+    # An event with no location is not a meeting that might be anywhere.
+    event(admin_client, location="")
+    made = ok(ask(anon_client, hall), 201)
+    assert listed(admin_client) == {made["id"]: ""}
+    meet(admin_client)
+    meeting_place("Library")
+    assert listed(admin_client) == {made["id"]: ""}
+    assert done("decide_facility_reservation", reservation_id=made["id"], status="approved")["city_warning"] == ""
+
+
+def test_without_a_meeting_location_a_new_meeting_names_every_rental_that_day(admin_client, anon_client, hall):
+    meeting_place("")
+    assert meet(admin_client)["rental_warning"] == ""
+    number = rented(admin_client, anon_client, hall, "08:00", "09:00")
+    assert meet(admin_client)["rental_warning"] == (
+        f"Town Hall is rented that day ({number}), and no Meeting Location is set in the agenda preferences")
+    assert meet(admin_client, meeting_date=day(31))["rental_warning"] == ""
+
+
+def bell(admin):
+    return [i for i in ok(admin.get("/api/notifications/pending"))["items"] if i["key"] == "reservation-meeting-location"]
+
+
+def test_the_bell_asks_for_the_meeting_location(admin_client, hall):
+    meeting_place("")
+    assert bell(admin_client) == []
+    meet(admin_client, meeting_date=day(-1))
+    assert bell(admin_client) == []
+    meet(admin_client)
+    assert [(i["title"], i["detail"], i["route"]) for i in bell(admin_client)] == [(
+        "Set the Meeting Location in the agenda preferences",
+        f"Without it, residents can rent the room where “Regular Meeting” meets on {day()}.",
+        "#preferences-agenda",
+    )]
+    meeting_place("Library")
+    assert bell(admin_client) == []
+    meeting_place("")
+    sql("UPDATE reservable_facilities SET is_active = FALSE")
+    assert bell(admin_client) == []

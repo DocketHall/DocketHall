@@ -8,8 +8,11 @@ from ...rows import Conn
 from . import queries
 
 
-def _on(conn: Conn, day: date) -> list[CityGathering]:
-    return [CityGathering(r["title"], r["location"], r["start_time"], r["end_time"]) for r in queries.events_on(conn, day)]
+def _between(conn: Conn, first: date, last: date | None) -> list[CityGathering]:
+    return [
+        CityGathering(r["title"], r["location"], r["start_time"], r["end_time"], r["event_date"])
+        for r in queries.events_between(conn, first, last)
+    ]
 
 
-CITY_GATHERINGS = CityGatherings(on=_on)
+CITY_GATHERINGS = CityGatherings(between=_between)

@@ -13,10 +13,10 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What the public may see of the facilities and their approved reservations: when, but not who or why."""
+"""What the public may see of the facilities: when a rental or the city takes them, but not who or why."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from ...civic_time import city_today
 from ...db import pool
@@ -24,6 +24,7 @@ from ...offers import Bookings, PublicBookings
 from ...registry import is_feature_enabled
 from ...rows import Conn, Row
 from . import queries
+from .city_use import city_slots
 from .facilities import facility_dict
 
 
@@ -57,9 +58,15 @@ def public_bookings(conn: Conn, start: date, end: date) -> Bookings:
     if not is_feature_enabled("reservations", "reservations"):
         return Bookings()
     booked = queries.approved_reservations(conn, start, end)
+    facilities = queries.active_facilities(conn)
+    names = {f["id"]: f["name"] for f in facilities}
+    taken = city_slots(conn, facilities, start, end - timedelta(days=1))
     return Bookings(
-        facilities=[facility_dict(r) for r in queries.active_facilities(conn)],
-        booked_slots=[{**_slot(r), "facility_name": r["facility_name"]} for r in booked],
+        facilities=[facility_dict(r) for r in facilities],
+        booked_slots=[
+            *({**_slot(r), "facility_name": r["facility_name"]} for r in booked),
+            *({**slot, "facility_name": names[slot["facility_id"]]} for slot in taken),
+        ],
         items=[_calendar_item(r) for r in booked],
     )
 
@@ -68,8 +75,10 @@ def upcoming_bookings() -> dict:
     """What the reservation pages need. Works with the calendar module turned off."""
     with pool.connection() as conn:
         facilities = queries.active_facilities(conn)
-        booked = queries.approved_reservations(conn, city_today(conn))
-    return {"facilities": [facility_dict(r) for r in facilities], "booked_slots": [_slot(r) for r in booked]}
+        today = city_today(conn)
+        booked = queries.approved_reservations(conn, today)
+        taken = city_slots(conn, facilities, today)
+    return {"facilities": [facility_dict(r) for r in facilities], "booked_slots": [*(_slot(r) for r in booked), *taken]}
 
 
 PUBLIC_BOOKINGS = PublicBookings(between=public_bookings)

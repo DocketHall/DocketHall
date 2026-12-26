@@ -42,7 +42,7 @@ from .helpers import require_agenda_not_finalized, require_minutes_editable
 from .models import AgendaIn, BacklogItemIn, BacklogItemPatch, ItemIn, ItemPatch, TextDocIn
 from .item_documents import create_text_document
 from .publishing import finalize_agenda, notify_agenda_finalized
-from .services import add_backlog_item, remove_item, require_configured_body
+from .services import add_backlog_item, remove_item, rental_warning, require_configured_body
 from .submission_review import AcceptSubmissionIn, accept_submission, decline_submission
 from .submission_rules import DeclineSubmissionIn
 
@@ -99,7 +99,7 @@ def create_agenda_tool(call: ToolCall) -> ToolResult:
     ag_id = row["id"]
     route = f"/app/agendas/{ag_id}"
     return (
-        {"ok": True, "agenda_id": ag_id, "title": row["title"], "body": row["body"], "meeting_date": row["meeting_date"].isoformat(), "meeting_time": row["meeting_time"], "status": row["status"]},
+        {"ok": True, "agenda_id": ag_id, "title": row["title"], "body": row["body"], "meeting_date": row["meeting_date"].isoformat(), "meeting_time": row["meeting_time"], "status": row["status"], "rental_warning": rental_warning(conn, mdate, mtime)},
         {"tool": name, "summary": f"Created agenda #{ag_id}: {row['title']} ({row['body']}, {row['meeting_date'].isoformat()} at {row['meeting_time']})", "route": route},
     )
 
