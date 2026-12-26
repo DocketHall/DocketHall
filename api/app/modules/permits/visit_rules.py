@@ -52,7 +52,10 @@ def require_issued_for_pass(permit: dict, inspection_type: str, result: str) -> 
     )
 
 
-_NOT_DONE = {"failed": "did not pass", "partial": "passed only in part", "scheduled": "has not been made yet"}
+_NOT_DONE = {
+    "failed": "did not pass", "partial": "passed only in part", "scheduled": "has not been made yet",
+    "cancelled": "was cancelled and not done again",
+}
 
 
 def closing_issues(inspections: list[dict]) -> list[str]:
