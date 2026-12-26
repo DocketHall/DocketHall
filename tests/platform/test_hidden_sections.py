@@ -29,6 +29,8 @@ WORD = "Zebrafish"
 # site, and routes that look at each file themselves (tested below). Check a new route before adding it here.
 ALWAYS_OPEN = """
     GET /api/agendas/public/{agenda_id}/documents/{doc_id}/file
+    GET /api/agendas/public/speaker-signups/cancel
+    POST /api/agendas/public/speaker-signups/cancel
     POST /api/ai/public/command/stream
     GET /api/ai/public/status
     GET /api/auth/o365/callback

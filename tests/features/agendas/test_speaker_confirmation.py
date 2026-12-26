@@ -83,6 +83,6 @@ def test_a_phone_only_sign_up_can_still_be_cancelled_on_the_page(anon_client, ag
 
 def test_one_address_is_not_flooded(anon_client, agenda, sent, monkeypatch):
     limit_rates(monkeypatch)
-    for _ in range(4):
-        sign_up(anon_client, agenda)
+    for name in ("Robin Vale", "Sam Vale", "Kit Vale", "Lee Vale"):  # one person cannot sign up twice
+        sign_up(anon_client, agenda, speaker_name=name)
     assert len(to(sent, "robin@example.com")) == 3

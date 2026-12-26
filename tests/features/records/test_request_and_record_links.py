@@ -36,11 +36,15 @@ def test_the_requester_is_told_where_the_file_is(admin_client, anon_client, sent
         sql("UPDATE public_records_requests SET fulfillment_filename = 'packet.pdf' WHERE request_number = %s", number)
     sent.clear()
     request_id = sql("SELECT id FROM public_records_requests WHERE request_number = %s", number)[0]
-    ok(admin_client.patch(f"/api/records/requests/{request_id}", json={"status": status}))
+    notes = {"response_notes": "Handed over at City Hall."} if status == "fulfilled" and not with_file else {}
+    ok(admin_client.patch(f"/api/records/requests/{request_id}", json={"status": status, **notes}))
+    if status == "in_review":  # only an answer is emailed
+        assert to(sent, "noor@example.com") == []
+        return
     (mail,) = to(sent, "noor@example.com")
     assert f"{SITE}/#records/{number}" in mail["body"]
     assert "_" not in mail["body"].split("now marked")[1].split(".")[0]
-    assert ("A file is waiting for you" in mail["body"]) == (with_file and status != "in_review")
+    assert ("A file is waiting for you" in mail["body"]) == with_file
 
 
 @pytest.mark.parametrize("public_from_the_start", [True, False])

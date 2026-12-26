@@ -119,12 +119,15 @@ def test_what_the_decision_email_leaves_out(admin_client, anon_client, sent, cha
 
 
 def test_a_bill_nobody_contested_announces_no_decision(admin_client, sent):
-    patch(admin_client, bill(admin_client, payer_email="owner@example.com"), dispute_status="dismissed")
+    made = bill(admin_client, payer_email="owner@example.com")
+    sent.clear()  # the notice of the new citation
+    patch(admin_client, made, dispute_status="dismissed")
     assert sent == []
 
 
 def test_a_contested_bill_that_is_not_a_citation_is_called_a_bill(admin_client, sent):
     made = bill(admin_client, bill_type="license", payer_email="owner@example.com")
+    sent.clear()  # the notice of the new bill
     patch(admin_client, made, dispute_status="contested")
     assert sent == []
     patch(admin_client, made, dispute_status="upheld")
