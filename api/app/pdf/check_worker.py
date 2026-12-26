@@ -50,6 +50,7 @@ from .check_report import (
     with_strict_result,
 )
 from .check_tags import analyze_structure, resolve_object, table_needs_headers, untagged_pages
+from .picture_pages import is_mostly_picture, is_picture_with_typing
 
 logger = logging.getLogger("pdf_check_worker")
 
@@ -61,7 +62,6 @@ class UnreadablePdfError(ValueError):
 
 
 _MAX_FORM_FIELDS = 5000
-_FULL_PAGE = 0.85  # how much of a page a scanned sheet covers
 _TITLE_STOPWORDS = frozenset({
     "the", "and", "for", "of", "agenda", "packet", "minutes", "meeting", "document", "city",
     "regular", "special", "work", "session", "workshop", "draft", "final", "approved",
@@ -111,11 +111,6 @@ def titles_disagree(title: str, expected: str) -> bool:
     return not mine & theirs
 
 
-def _is_mostly_picture(page: Any, share: float = 0.4) -> bool:
-    area = abs(page.rect.width * page.rect.height) or 1
-    return sum(abs(fitz.Rect(i["bbox"]).get_area()) for i in page.get_image_info()) / area > share
-
-
 def image_only_pages(pdf_bytes: bytes) -> tuple[list[int], int]:
     """1-based pages that are pictures with no real text, and how many pages have any text at all."""
     pictures: list[int] = []
@@ -125,24 +120,24 @@ def image_only_pages(pdf_bytes: bytes) -> tuple[list[int], int]:
             text = (page.get_text("text") or "").strip()
             if text:
                 with_text += 1
-            if len(text) < 20 and (_is_mostly_picture(page) or len(page.get_drawings()) > 200):
+            if len(text) < 20 and (is_mostly_picture(page) or len(page.get_drawings()) > 200):
                 pictures.append(number)
     return pictures, with_text
 
 
 def barely_typed_pages(pdf_bytes: bytes) -> list[int]:
-    """1-based pages that are almost all picture with only a line or so of text, as a stamped scan is."""
+    """1-based pages that are almost all picture with only a few lines of text, as a stamped scan is."""
     with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
         return [n for n, page in enumerate(doc, 1)
-                if _is_mostly_picture(page, _FULL_PAGE) and 20 <= len((page.get_text("text") or "").strip()) < 100]
+                if (chars := len((page.get_text("text") or "").strip())) >= 20 and is_picture_with_typing(page, chars)]
 
 
 def recognised_pages(pdf_bytes: bytes) -> list[int]:
-    """1-based pages that are pictures whose only text is hidden behind them, as OCR leaves it."""
+    """1-based pages that are pictures with text hidden behind them, as OCR leaves it, and at most a stamp typed on top."""
     found: list[int] = []
     with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
         for number, page in enumerate(doc, 1):
-            if not page.get_images() or not _is_mostly_picture(page):
+            if not page.get_images() or not is_mostly_picture(page):
                 continue
             hidden = visible = 0
             for span in page.get_texttrace():
@@ -151,7 +146,7 @@ def recognised_pages(pdf_bytes: bytes) -> list[int]:
                     hidden += count
                 else:
                     visible += count
-            if hidden and visible < 20:
+            if hidden and (visible < 20 or is_picture_with_typing(page, visible)):
                 found.append(number)
     return found
 
@@ -228,13 +223,14 @@ def _tagged_check(is_marked: bool, has_struct: bool, context_note: str) -> dict[
     return check_result("tagged", label, "fail", detail)
 
 
-def _text_check(pdf_bytes: bytes, page_count: int) -> dict[str, str]:
-    """Selectable text on every page (WCAG 1.1.1 / 1.4.5)."""
+def _text_check(pdf_bytes: bytes, page_count: int, barely_typed: list[int]) -> dict[str, str]:
+    """Selectable text on every page (WCAG 1.1.1 / 1.4.5). Fills in ``barely_typed``."""
     label = "Selectable Text / OCR (WCAG 1.4.5)"
     try:
         pictures, with_text = image_only_pages(pdf_bytes)
         recognised = recognised_pages(pdf_bytes)
-        stamped = [n for n in barely_typed_pages(pdf_bytes) if n not in recognised]
+        barely_typed += barely_typed_pages(pdf_bytes)
+        stamped = [n for n in barely_typed if n not in recognised]
     except Exception:
         logger.warning("Unable to read PDF page text", exc_info=True)
         pictures, with_text, recognised, stamped = [], -1, [], []
@@ -253,7 +249,7 @@ def _text_check(pdf_bytes: bytes, page_count: int) -> dict[str, str]:
                          "which can be wrong or leave words out. Compare names, amounts and dates with the picture.")
         if stamped:
             found.append(f"Page(s) {format_page_list(stamped)} are almost all picture, with very little text. "
-                         "If a page is a scan, a screen reader cannot read its words. OCR adds none, because the page has some text already.")
+                         "If a page is a scan, a screen reader cannot read its words until OCR adds them.")
         return check_result("text", label, "warn", " ".join(found))
     return check_result("text", label, "pass", "Checked the one page; it is not an image without text." if page_count == 1 else f"Checked all {page_count} pages; none is an image without text.")
 
@@ -389,12 +385,14 @@ def inspect_pdf(
     is_marked = bool(isinstance(mark_info, dict) and mark_info.get("/Marked"))
     has_struct = "/StructTreeRoot" in root
     checks.append(_tagged_check(is_marked, has_struct, context_note))
-    checks.append(_text_check(pdf_bytes, page_count))
+    barely_typed: list[int] = []
+    checks.append(_text_check(pdf_bytes, page_count, barely_typed))
     if is_marked and has_struct:
         checks += _tag_tree_checks(reader, page_count, pdf_bytes)
     checks.append(_bookmarks_check(root, page_count))
     checks += _form_label_checks(root)
-    return score_report(filename, page_count, bool(is_marked and has_struct), checks)
+    # Only OCR can tell whether these are scans, and it is too slow to run in every check
+    return {**score_report(filename, page_count, bool(is_marked and has_struct), checks), "barely_typed_pages": barely_typed}
 
 
 def _limit_resources(cpu_seconds: int, memory_bytes: int) -> None:

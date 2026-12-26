@@ -78,7 +78,11 @@ _PROBLEMS = {
 
 
 # The same for a warning that the strict policy treats as a failure, where the words above would be wrong
-_WARNINGS = {"tag_content": "It is too large to check every page. Split it into smaller files."}
+_WARNINGS = {
+    "tag_content": "It is too large to check every page. Split it into smaller files.",
+    "text": "One or more pages are scans with only a stamp or a line of typed text, so a screen reader cannot read the words in "
+            "the picture. Use the original document instead.",
+}
 
 
 def problem_in_words(check: dict[str, str]) -> str:

@@ -44,6 +44,9 @@ Automatic checks can find nothing in a file that a screen reader user still cann
    - A fix does not guess the document's language, and it does not make headings or bookmarks.
    - Text read from a scanned page can be wrong. Check names, amounts and dates.
    - A title that does not match the record can mean that the wrong file was attached.
+   - A scan with a typed stamp or filing line on it gains the words of the scan, and the typed words stay as they are. A photo with a caption usually gains nothing.
+   - If the file already has tags, the added words are outside them, and a screen reader may skip them. Publish a web version instead.
+   - A message can say that a page has marks beside the text that OCR could not read, such as a number in a table. Compare that page with the original.
    - A scan that is sideways or upside down is not read. Turn it upright, then upload the file again.
    - OCR reads English and Spanish. Text in another language, and handwriting, can come out wrong.
    - A PDF with a digital signature or a password is not changed. Fix the original document instead.
@@ -107,7 +110,7 @@ The tests cover DocketHall itself and, in part, the PDF files it makes, which su
 
 ## What happens next
 
-Under the strict publishing rule, a PDF, Word, Excel or PowerPoint file that fails the checks is refused when it is added to a meeting packet, a city notice, the city code or public records. An administrator can accept most such files by giving a reason. Other uploads are not refused for accessibility, and files already stored stay as they are. Residents can ask for an accessible version of any file in the **Document archive**.
+Under the strict publishing rule, a PDF, Word, Excel or PowerPoint file that fails the checks is refused when it is added to a meeting packet, a city notice, the city code or public records. A scan with only a stamp or a few lines of typed text on it also counts as failing when text recognition finds a page of text in it. An administrator can accept most such files by giving a reason. When text recognition is not sure, as with a photo, a map or a plan, the file is accepted, and the checks here show a warning for it. Other uploads are not refused for accessibility, and files already stored stay as they are. Residents can ask for an accessible version of any file in the **Document archive**.
 
 ## How to undo it
 

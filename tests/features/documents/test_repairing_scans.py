@@ -16,6 +16,7 @@
 
 import base64
 import io
+import re
 import shutil
 
 import pymupdf
@@ -173,20 +174,94 @@ def test_a_file_with_too_many_pages_is_refused():
     assert refused.value.status_code == 413 and "500 pages" in refused.value.detail
 
 
+STAMP = "Received by the clerk, stamp 0042"
+
+
+def stamped(image: Image.Image, typed: str = STAMP, rotate: int = 0) -> bytes:
+    with pymupdf.open() as doc:
+        page = add_scan(doc, image, rotate)
+        page.insert_text(pymupdf.Point(300, 40) * page.derotation_matrix, typed, rotate=rotate)
+        return doc.tobytes()
+
+
 @needs_tesseract
-def test_a_file_with_a_scan_and_a_stamped_scan_is_told_about_both():
-    """OCR leaves a page with a typed stamp alone, so its words stay unreadable, and the message says so."""
+def test_a_file_with_a_scan_and_a_stamped_scan_gains_the_words_of_both():
     with pymupdf.open() as doc:
         add_scan(doc, sheet((150, 200, NOTICE)))
-        add_scan(doc, sheet((150, 200, NOTICE))).insert_text((300, 40), "Received by the clerk, stamp 0042")
+        add_scan(doc, sheet((150, 200, NOTICE))).insert_text((300, 40), STAMP)
         raw = doc.tobytes()
-    out, _, after, _ = remediate.remediate_pdf_bytes(raw, title="Sample")
+    out, _, after, actions = remediate.remediate_pdf_bytes(raw, title="Sample")
     with pymupdf.open(stream=out, filetype="pdf") as doc:
-        assert "Alder Street" in doc[0].get_text() and "Alder Street" not in doc[1].get_text()
+        assert "Alder Street" in doc[0].get_text() and "Alder Street" in doc[1].get_text()
+    assert said(actions, "OCR text layer to page(s) 1-2.")
     [text] = [c for c in after["checks"] if c["id"] == "text"]
     assert text["status"] == "warn"
-    assert "Page(s) 1 are pictures with text added by OCR, which can be wrong or leave words out." in text["detail"]
-    assert "Page(s) 2 are almost all picture" in text["detail"] and "OCR adds none" in text["detail"]
+    assert "Page(s) 1-2 are pictures with text added by OCR, which can be wrong or leave words out." in text["detail"]
+
+
+@needs_tesseract
+@pytest.mark.parametrize("rotate", [0, 90])
+def test_a_stamp_is_kept_once_and_the_page_looks_the_same(rotate):
+    raw = stamped(sheet((150, 200, NOTICE)).rotate(rotate, expand=True), rotate=rotate)
+    out = remediate.remediate_pdf_bytes(raw, title="Sample")[0]
+    with pymupdf.open(stream=raw, filetype="pdf") as before, pymupdf.open(stream=out, filetype="pdf") as after:
+        text = " ".join(after[0].get_text().split())
+        assert before[0].get_pixmap().samples == after[0].get_pixmap().samples
+    assert text.startswith(STAMP) and text.count("0042") == 1
+    assert text.removeprefix(STAMP).split() == " ".join(NOTICE).split()
+    assert remediate.remediate_pdf_bytes(out, title="Sample")[0] == out  # a second repair finds nothing to add
+
+
+@needs_tesseract
+def test_typed_words_that_the_picture_also_shows_are_not_said_twice():
+    """A stamp that is typed over its own picture, as some scanners leave it."""
+    image = sheet((150, 200, NOTICE))
+    with pymupdf.open() as doc:
+        page = add_scan(doc, image)
+        page.insert_text((150 * 72 / 200, 200 * 72 / 200 + 13), NOTICE[0], fontsize=14)
+        raw = doc.tobytes()
+    [text], _ = repair(raw)
+    assert text.count("flushing") == 1 and "Alder Street" in text
+
+
+@needs_tesseract
+def test_a_photo_with_a_caption_gains_nothing_and_that_is_said():
+    pages, actions = repair(stamped(Image.effect_noise((170, 220), 90).resize((1700, 2200)), "The mill in spring, seen from the north"))
+    assert pages == ["The mill in spring, seen from the north"]
+    assert said(actions, "few or no clear words in the picture on page(s) 1") and not said(actions, "Added searchable")
+
+
+def ruled_table(rows: list[tuple[str, ...]]) -> Image.Image:
+    image = sheet((150, 150, ["Sample fee schedule"]))
+    draw = ImageDraw.Draw(image)
+    for r, row in enumerate(rows):
+        for c, cell in enumerate(row):
+            x, y = 150 + c * 450, 300 + r * 100
+            draw.rectangle((x, y, x + 450, y + 100), outline=0, width=3)
+            draw.text((x + 20, y + 25), cell, fill=0, font=ImageFont.load_default(size=40))
+    return image
+
+
+ROWS = [("Permit", "Fee", "Days"), ("Fence", "45.00", "10"), ("Deck", "120.00", "4"), ("Shed", "60.00", "12"), ("Sign", "35.00", "7")]
+
+
+@needs_tesseract
+@pytest.mark.parametrize("lean", [0, 0.7])
+def test_a_lone_digit_in_a_table_is_read_in_its_row(lean):
+    image = ruled_table(ROWS).rotate(lean, fillcolor=255, resample=Image.Resampling.BICUBIC)
+    [text], actions = repair(scan(image))
+    # What is left of a leaning rule can come out as a stray mark
+    assert re.findall(r"[a-z0-9.]+", text.lower()) == ["sample", "fee", "schedule", *(cell.lower() for row in ROWS for cell in row)]
+    assert not said(actions, "may be words or numbers")
+
+
+@needs_tesseract
+def test_a_cell_that_stays_unread_is_mentioned():
+    image = ruled_table([*ROWS[:4], ("Sign", "35.00", "")])
+    ImageDraw.Draw(image).ellipse((1070, 730, 1110, 764), fill=0)
+    [text], actions = repair(scan(image))
+    assert text.endswith("Sign 35.00")
+    assert said(actions, "Page(s) 1 have marks beside the text that may be words or numbers")
 
 
 def test_the_tool_says_when_a_title_is_only_the_file_name_and_when_nothing_changed(admin_client):
