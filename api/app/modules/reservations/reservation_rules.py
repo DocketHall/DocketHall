@@ -20,6 +20,8 @@ from datetime import date
 
 from fastapi import HTTPException
 
+from ...civic_time import city_now
+from ...field_errors import field_error
 from ...money import format_dollars, parse_plain_cents
 from ...rows import Conn
 from . import queries
@@ -41,6 +43,18 @@ def parse_hhmm_minutes(raw: str, label: str) -> int:
     if not (0 <= h <= 23 and 0 <= m <= 59):
         raise HTTPException(status_code=400, detail=f"{label} must be a valid 24-hour time")
     return h * 60 + m
+
+
+SHORTEST_RENTAL_MINUTES = 30
+
+
+def require_bookable_hours(ev_date: date, start_min: int, end_min: int) -> None:
+    """Refuse hours too short to rent, or already begun today."""
+    if end_min - start_min < SHORTEST_RENTAL_MINUTES:
+        raise field_error(f"An hourly rental is at least {SHORTEST_RENTAL_MINUTES} minutes", "end_time")
+    now = city_now()
+    if ev_date == now.date() and start_min < now.hour * 60 + now.minute:
+        raise field_error("That time has already passed today", "start_time")
 
 
 def compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, daily_fee: str, hourly_fee: str, deposit_amount: str) -> str:

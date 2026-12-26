@@ -46,6 +46,8 @@ You cannot change or cancel a facility request online. Contact City Hall.
 - "You already have the maximum number of pending reservation requests": wait for staff to answer them.
 - "Too many pending reservation requests for this facility": sign in with a confirmed email address, or try later.
 - "Many facility requests from your internet connection are already waiting": sign in with a confirmed email address, try later, or contact City Hall.
+- "That time has already passed today": choose a later start time or another day.
+- "An hourly rental is at least 30 minutes": choose a later end time.
 - "Reservations cannot be requested more than 365 days in advance": choose an earlier date.
 
 ## Related
