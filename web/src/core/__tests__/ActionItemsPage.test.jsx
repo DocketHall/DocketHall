@@ -85,11 +85,14 @@ describe('ActionItemsPage', () => {
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
 
     const resolveButtons = screen.getAllByRole('button', { name: /^Resolve (?!All)/ });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     fireEvent.click(resolveButtons[0]);
     await waitFor(() => {
       expect(screen.queryByText('Building Permit #101')).not.toBeInTheDocument();
     });
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    confirm.mockRestore();
   });
 });
 
@@ -116,6 +119,7 @@ describe('ActionItemsPage focus', () => {
     const first = await screen.findByRole('button', { name: 'Resolve Item 1' });
     first.focus();
     fireEvent.click(first);
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Resolve this action item?' })).getByRole('button', { name: 'Resolve' }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Resolve Item 2' })));
   });
 });

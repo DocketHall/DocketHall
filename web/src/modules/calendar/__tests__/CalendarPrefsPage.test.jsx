@@ -45,7 +45,7 @@ const row = (name) => within(screen.getByRole('table', { name: 'Reservable facil
 async function openPage(facilities, routes = {}) {
   const table = {
     [FACILITIES]: facilities,
-    '/api/integrations/notification-users': [{ id: 1, username: 'pat', email: 'pat@oakridge.example' }],
+    '/api/integrations/notification-users?module_id=calendar': [{ id: 1, username: 'pat', has_email: true }],
     [NOTIFY]: { rules: {} },
     ...routes,
   };

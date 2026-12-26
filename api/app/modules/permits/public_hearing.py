@@ -28,7 +28,7 @@ from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...db import pool
 from ...offers import AgendaBacklog, BacklogItem
-from ...registry import find_offer
+from ...registry import find_offer, needs_permission
 from ...rows import Conn
 from .loading import get_permit_or_404
 from .printed import clock_text, day_text
@@ -146,7 +146,7 @@ def get_neighbor_notices_pdf(
 def permit_for_agenda(conn: Conn, permit_id: int, user: dict) -> dict:
     """The permit, if this person may put it on an agenda and it has been submitted."""
     if not has_permission(user, "agendas.manage"):
-        raise HTTPException(status_code=403, detail="Insufficient permissions: agendas.manage required")
+        raise HTTPException(status_code=403, detail=needs_permission("agendas.manage"))
     permit = get_permit_or_404(conn, permit_id)
     if permit["status"] == "draft":
         raise HTTPException(status_code=409, detail="This application is a draft. It can go on an agenda once the applicant submits it.")

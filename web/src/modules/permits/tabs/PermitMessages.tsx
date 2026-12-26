@@ -16,7 +16,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { api, formatDate } from '../../../core/api.js';
+import { api, formatDate, readableDates } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -91,7 +91,7 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
                 <span>
                   <span className="badge neutral tag">{codesInWords(l.action)}</span>
                   <strong>{l.actor || 'system'}</strong>
-                  {l.note && <span className="muted"> — {codesInWords(l.note)}</span>}
+                  {l.note && <span className="muted"> — {readableDates(codesInWords(l.note))}</span>}
                 </span>
                 <span className="muted">{formatDate(l.created_at)}</span>
               </div>

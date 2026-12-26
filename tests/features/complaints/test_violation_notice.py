@@ -260,7 +260,7 @@ def test_a_visit_that_closes_the_case_says_why_and_tells_the_person_who_complain
     monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: sent.append(body))
     visit = {"outcome": "in_compliance", "resolve_if_compliant": True, "inspect_date": "2026-03-04", "notes": "Gate code 4411"}
     closed = ok(admin_client.post(f"{case}/reinspections", json=visit), 201)
-    assert closed["final_resolution"] == "Found in compliance at the reinspection on 2026-03-04."
+    assert closed["final_resolution"] == "Found in compliance at the reinspection on 4 Mar 2026."
     assert len(sent) == 1 and closed["final_resolution"] in sent[0] and "4411" not in sent[0]
     ok(admin_client.post(f"{case}/reinspections", json=visit), 201)
     assert len(sent) == 1

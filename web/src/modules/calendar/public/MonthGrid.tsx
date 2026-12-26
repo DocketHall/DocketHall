@@ -20,6 +20,7 @@ import { formatTime } from '../../../core/api.js';
 import { WEEKDAYS, kindLabel } from './labels.js';
 import type { useCalendarData } from './useCalendarData.js';
 import type { CalendarItem } from '../types.js';
+import { formatDateOnly } from '../../../core/format.js';
 
 function DayCell({ dayNum, weekday, iso, items, selected, onPick }: {
   dayNum: number; weekday: string; iso: string; items: CalendarItem[]; selected: boolean; onPick: (iso: string) => void;
@@ -30,7 +31,7 @@ function DayCell({ dayNum, weekday, iso, items, selected, onPick }: {
         type="button"
         className="cal-day"
         aria-pressed={selected}
-        aria-label={`${dayNum} ${weekday} — ${iso}${items.length ? `, ${items.length} event(s)` : ''}`}
+        aria-label={`${dayNum} ${weekday} — ${formatDateOnly(iso)}${items.length ? `, ${items.length} event(s)` : ''}`}
         onClick={(e) => {
           e.stopPropagation();
           onPick(iso);

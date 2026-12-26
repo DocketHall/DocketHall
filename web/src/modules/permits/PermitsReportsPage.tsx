@@ -25,6 +25,7 @@ import InspectorFeeReport from './reports/InspectorFeeReport.jsx';
 import AssessorLog from './reports/AssessorLog.jsx';
 import InspectionSummary from './reports/InspectionSummary.jsx';
 import MailOffNote from '../../core/MailOffNote.jsx';
+import { mailIsSetUp } from '../../core/mailStatus.js';
 
 export default function PermitsReportsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
   const keepRef = useKeepFocus();
@@ -67,7 +68,11 @@ export default function PermitsReportsPage({ onNavigate }: { onNavigate: (sectio
               try {
                 const res = await api<{ sent?: boolean; items?: number }>('/api/permits/reports/send-daily-digest', { method: 'POST' });
                 if (res.sent) showToast('Daily compliance digest sent to staff recipients', 'ok');
-                else if (res.items) showToast('The digest was not sent. Check that outgoing email is set up and that permit notices have recipients.', 'error');
+                else if (res.items) {
+                  showToast(await mailIsSetUp() === false
+                    ? 'The digest was not sent, because outgoing email is not set up.'
+                    : 'The digest was not sent, because nobody is chosen to get permit emails. Choose them under Permit Preferences, Email Notifications.', 'error');
+                }
                 else showToast('No overdue/expiring items to report', 'ok');
               } catch (err) {
                 showToast((err as Error).message, 'error'); // api() rejects with an Error

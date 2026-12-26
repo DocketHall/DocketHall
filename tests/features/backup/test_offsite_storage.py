@@ -238,6 +238,14 @@ def test_a_failing_offsite_backup_is_an_action_item_until_one_works(admin_client
     [item] = _backup_items(admin_client)
     assert item["detail"].startswith("Offsite backup failed (AccessDenied on PutObject). The saved access key is not allowed")
     assert (item["severity"], item["route"]) == ("urgent", "#preferences-backup/offsite")
+    def checklist():
+        return next(c for c in ok(admin_client.get("/api/backup/readiness"))["checks"] if c["id"] == "backup")
+
+    # The launch checklist does not call it done either, once copies are scheduled.
+    assert checklist()["problem"] == ""
+    sql("UPDATE core_integrations SET enabled = TRUE, config = config || '{\"enabled\": true}' WHERE provider = 'offsite_backup_policy'")
+    check = checklist()
+    assert (check["done"], check["problem"], check["route"]) == (False, "The last offsite backup failed.", "/app/preferences-backup/offsite")
     assert re.fullmatch(r"backup-offsite-\d+", item["key"])
     assert _backup_items(applicant_client) == []
 

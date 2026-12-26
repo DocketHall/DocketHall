@@ -1,9 +1,11 @@
 import React, { Suspense, lazy } from 'react';
+import ErrorBoundary from '../../../core/ErrorBoundary.jsx';
 import type { ChatTurn } from '../types.js';
 
 const MarkdownMessage = lazy(() => import('../../../core/MarkdownMessage.jsx'));
 
 export default function Message({ message: m, outsideSites }: { message: ChatTurn; outsideSites: string[] }) {
+  const plain = <span className="wrap-anywhere keep-lines">{m.text}</span>;
   return (
     <div
       data-asked={m.role === 'user' || undefined}
@@ -36,9 +38,11 @@ export default function Message({ message: m, outsideSites }: { message: ChatTur
             <span>{m.statusText || 'Searching public records…'}</span>
           </div>
         ) : (
-          <Suspense fallback={<span className="wrap-anywhere keep-lines">{m.text}</span>}>
-            <MarkdownMessage text={m.text} outsideSites={outsideSites} />
-          </Suspense>
+          <ErrorBoundary fallback={plain}>
+            <Suspense fallback={plain}>
+              <MarkdownMessage text={m.text} outsideSites={outsideSites} />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
     </div>

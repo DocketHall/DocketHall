@@ -23,6 +23,7 @@ import pytest
 from pypdf import PdfReader
 
 from app.civic_time import city_today
+from app.dates import in_words
 from tests.support.complaints import audits, file_complaint
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
@@ -146,7 +147,7 @@ def test_what_a_visit_does_to_the_case(admin_client, case, visit, status, stage)
     assert after["reinspection_date"] == (when if visit["outcome"] == "scheduled" else "")
     assert bool(after["resolved_at"]) == (status == "resolved")
     assert [(r["inspect_date"], r["inspector"]) for r in after["reinspections"]] == [(when, "admin")]
-    assert after["activity"][0]["note"] == f"Reinspection ({when}): {visit['outcome'].replace('_', ' ')}"
+    assert after["activity"][0]["note"] == f"Reinspection ({in_words(when)}): {visit['outcome'].replace('_', ' ')}"
 
 
 @pytest.mark.parametrize("outcome", ["in_compliance", "non_compliant"])

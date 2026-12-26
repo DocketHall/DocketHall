@@ -19,6 +19,7 @@ from datetime import timedelta
 
 import pytest
 from app.civic_time import city_today
+from app.dates import in_words
 from app.modules.complaints import enforcement
 
 from tests.support.clock import set_clock
@@ -83,7 +84,7 @@ def extend(client, case, current, new):
 
 def test_an_extension_must_be_later_than_the_current_date(admin_client, case):
     res = extend(admin_client, case, day(10), day(10))
-    assert (res.status_code, res.json()["detail"]) == (400, f"The new deadline must be after the current one ({day(10)})")
+    assert (res.status_code, res.json()["detail"]) == (400, f"The new deadline must be after the current one ({in_words(day(10))})")
 
 
 def test_a_date_that_has_passed_can_be_extended_to_today(admin_client, case):

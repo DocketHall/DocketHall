@@ -21,6 +21,7 @@ import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 import NavLink from '../shell/NavLink.jsx';
+import SideNav from '../shell/SideNav.jsx';
 import { useMobileNav } from '../shell/useMobileNav.js';
 import { useNavigate } from '../shell/useNavigate.js';
 import { watchUnsavedChanges } from '../unsavedChanges.js';
@@ -93,5 +94,26 @@ describe('the menu drawer on phones', () => {
     expect(screen.getByRole('link', { name: 'Last' })).toHaveFocus();
     fireEvent.keyDown(document.activeElement, { key: 'Escape' });
     expect(menu).toHaveFocus();
+  });
+});
+
+describe('the menu filter', () => {
+  const props = {
+    mobileNavOpen: false, mobileNavTop: 0, hasStaffView: true, hasMemberView: false, effectiveNavView: 'staff', uiMode: 'full',
+    activeSection: '', hash: '', navigate: () => {}, badges: {}, features: {}, frontendMods: {}, openSubmenus: {}, setOpenSubmenus: () => {},
+    setMenuFilter: () => {}, collapsibleGroupIds: [], hasAdminMenu: true, isAdmin: true,
+    moduleMenus: [{ id: 'records', name: 'Records', items: [{ section: 'records-repo', label: 'Repository' }] }],
+  };
+
+  it('says so when nothing in the menu matches', () => {
+    const { rerender } = render(<SideNav {...props} menuFilter="zzz" />);
+    expect(screen.getByText('Nothing in the menu matches “zzz”.')).toBeInTheDocument();
+    for (const found of ['repos', 'audit', '']) {
+      rerender(<SideNav {...props} menuFilter={found} />);
+      expect(screen.queryByText(/Nothing in the menu/)).not.toBeInTheDocument();
+    }
+    // Somebody without the administration menu does not find its entries.
+    rerender(<SideNav {...props} hasAdminMenu={false} menuFilter="audit" />);
+    expect(screen.getByText('Nothing in the menu matches “audit”.')).toBeInTheDocument();
   });
 });

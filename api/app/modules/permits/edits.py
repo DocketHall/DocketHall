@@ -281,10 +281,10 @@ def describe_detail_changes(
     if _planning_changes(cur, saved):
         email_changes.append("Planning & Zoning Data updated")
     if saved["expires_at"] != cur["expires_at"]:
-        changes.append(f"Expiration Date -> {saved['expires_at'] or '(cleared)'}")
+        changes.append(f"Expiration Date -> {in_words(saved['expires_at']) or '(cleared)'}")
         email_changes.append(f"Expiration Date: {in_words(saved['expires_at']) or '(cleared)'}")
     if body.assessment_final_date is not None and body.assessment_final_date.strip() != (cur["assessment_final_date"] or ""):
-        label = f"Assessment Final Date -> {body.assessment_final_date.strip() or '(cleared)'}"
+        label = f"Assessment Final Date -> {in_words(body.assessment_final_date.strip()) or '(cleared)'}"
         changes.append(label)
         email_changes.append(label)
 

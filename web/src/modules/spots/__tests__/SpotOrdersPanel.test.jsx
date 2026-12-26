@@ -249,7 +249,7 @@ describe('reservations awaiting payment', () => {
   it('records a payment that arrived', async () => {
     const routes = await openPanel([unpaid], { [`POST ${PAY}`]: new Error('Enter the check number') });
     expect(screen.getByRole('heading', { name: 'Awaiting payment (1)' })).toBeInTheDocument();
-    expect(screen.getByRole('listitem')).toHaveTextContent('Sam Lowe: Marina A2 · $40.50 due 2026-06-01');
+    expect(screen.getByRole('listitem')).toHaveTextContent('Sam Lowe: Marina A2 · $40.50 due 1 Jun 2026');
     press('Record payment from Sam Lowe');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Enter the check number', expect.anything()));
     expect(screen.getByRole('listitem')).toBeInTheDocument();

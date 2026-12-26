@@ -39,6 +39,12 @@ const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 beforeEach(() => mockApi.mockReset());
 
 describe('editing a season', () => {
+  it('writes the dates as people read them', () => {
+    show();
+    expect(screen.getByRole('cell', { name: '1 Mar 2031, 08:00' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '1 Apr 2031 to 31 Oct 2031' })).toBeInTheDocument();
+  });
+
   it('moves to the form, and back to the row after saving', async () => {
     serveApi(mockApi, { [`PUT ${URL}`]: season });
     show();

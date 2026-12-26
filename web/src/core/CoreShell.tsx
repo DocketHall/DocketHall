@@ -26,6 +26,7 @@ import PasswordDialog, { usePasswordDialog } from './shell/PasswordDialog.jsx';
 import { resolveRoute } from './shell/resolveRoute.js';
 import type { RouteContext } from './shell/resolveRoute.js';
 import { AccountBanners, SessionBanners } from './shell/ShellBanners.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
 import ShellFooter from './shell/ShellFooter.jsx';
 import ShellHeader from './shell/ShellHeader.jsx';
 import SideNav from './shell/SideNav.jsx';
@@ -176,7 +177,9 @@ export default function CoreShell({ findAdminPage }: { findAdminPage?: FindAdmin
 
       <ShellFooter />
 
-      {shell.residentTools.map((tool) => <React.Suspense key={tool.id} fallback={null}><tool.Tool activeTab={activeSection} /></React.Suspense>)}
+      {shell.residentTools.map((tool) => (
+        <ErrorBoundary key={tool.id} fallback={null}><React.Suspense fallback={null}><tool.Tool activeTab={activeSection} /></React.Suspense></ErrorBoundary>
+      ))}
 
       {pwOpen && <PasswordDialog {...password} me={me} setMe={shell.setMe} />}
     </FeaturesContext.Provider>

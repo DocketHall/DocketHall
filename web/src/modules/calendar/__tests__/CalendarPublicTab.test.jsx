@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, stubFetch } from '../../../test/fetch.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import { formatDateOnly } from '../../../core/format.js';
 import CalendarPublicTab from '../CalendarPublicTab.jsx';
 
 describe('reservations and programs', () => {
@@ -198,7 +199,7 @@ describe('month table and facilities', () => {
     render(<CalendarPublicTab />);
     const table = await screen.findByRole('table', { name: /^Events in / });
     expect(table.querySelectorAll('th[scope="col"]')).toHaveLength(7);
-    fireEvent.click(screen.getByRole('button', { name: `15 ${weekday} — ${day}, 1 event(s)` }));
+    fireEvent.click(screen.getByRole('button', { name: `15 ${weekday} — ${formatDateOnly(day)}, 1 event(s)` }));
     expect(screen.getByRole('region', { name: /15/ })).toHaveTextContent('Booked: Private rental of the pavilion — Pavilion');
   });
 

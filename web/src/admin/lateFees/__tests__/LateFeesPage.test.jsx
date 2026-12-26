@@ -113,4 +113,6 @@ it('keeps what was typed when saving is refused', async () => {
   fireEvent.click(button('Save Late Fees'));
   expect(await screen.findByText('Enter an amount')).toBeInTheDocument();
   expect(screen.getByLabelText(/^Late Fee \(\$\)/)).toHaveValue('ten');
+  fireEvent.input(screen.getByLabelText(/^Late Fee \(\$\)/), { target: { value: '12' } });
+  expect(screen.queryByText('Enter an amount')).not.toBeInTheDocument();
 });

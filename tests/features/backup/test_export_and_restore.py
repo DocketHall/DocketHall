@@ -76,7 +76,7 @@ class _FakeConn:
         "/api/sla/alerts",
         "/api/integrations/email",
         "/api/integrations/google-cloud",
-        "/api/integrations/notification-users",
+        "/api/integrations/notification-users?module_id=permits",
     ],
 )
 def test_admin_endpoints_reject_anon_and_applicant(anon_client, applicant_client, path):
@@ -113,7 +113,7 @@ def test_modules_branding_audit_sla_integrations_reads(admin_client):
         "/api/sla/alerts",
         "/api/integrations/email",
         "/api/integrations/google-cloud",
-        "/api/integrations/notification-users",
+        "/api/integrations/notification-users?module_id=permits",
     ):
         res = admin_client.get(path)
         assert res.status_code == 200, f"{path} failed: {res.status_code} {res.text}"

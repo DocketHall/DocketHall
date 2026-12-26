@@ -262,7 +262,7 @@ def run_command(
 
     talk = _Conversation(
         api_key, model, user,
-        instructions=prompts.instructions(public_mode=public_mode),
+        instructions=prompts.instructions(None if public_mode else user),
         contents=prompts.opening_messages(prompt, history, page_context, public_mode=public_mode),
         declarations=declarations,
         allowed_tools=allowed_tools,

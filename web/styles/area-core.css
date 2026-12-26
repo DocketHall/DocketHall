@@ -31,6 +31,8 @@
   background: var(--ui-bg); color: var(--ui-text); border: 1px solid var(--ui-line-strong); border-radius: 6px;
   box-shadow: 0 14px 36px color-mix(in srgb, var(--ui-text) 18%, transparent); text-align: left;
 }
+/* Above the staff assistant, which floats over the page just under the header. */
+header.global-header:has(.popover) { z-index: 960; }
 .popover.from-left { right: auto; left: 0; width: 14rem; }
 .popover input[type="color"] { width: 2rem; padding: .25rem; }
 @media (max-width: 720px) {

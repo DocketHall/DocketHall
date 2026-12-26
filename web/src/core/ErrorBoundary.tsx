@@ -17,15 +17,37 @@
 
 import React from 'react';
 import type { ReactNode } from 'react';
+import { isMissingPart } from './siteUpdated.js';
 
-export default class ErrorBoundary extends React.Component<{ children?: ReactNode }, { hasError: boolean; message: string }> {
-  constructor(props: { children?: ReactNode }) {
+interface ErrorBoundaryProps {
+  children?: ReactNode;
+  /**
+   * Shown in place of a part that could not be loaded, so that the rest of the page, and what
+   * was typed there, stays. Any other error goes on to the boundary around the page.
+   */
+  fallback?: ReactNode;
+}
+
+const reload = () => window.location.reload();
+
+/** In place of one part of a form or page, when an update has replaced the file it is in. */
+export function PartMissing() {
+  return (
+    <div role="alert" className="form-error">
+      The site was updated, so this part cannot be shown. Copy anything you have not saved, then reload the page.{' '}
+      <button type="button" className="btn sm" onClick={reload}>Reload page</button>
+    </div>
+  );
+}
+
+export default class ErrorBoundary extends React.Component<ErrorBoundaryProps, { failed: boolean; error: unknown }> {
+  constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { failed: false, error: null };
   }
 
-  static getDerivedStateFromError(error: Error | null | undefined) {
-    return { hasError: true, message: error?.message || 'Unexpected rendering error' };
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, error };
   }
 
   componentDidCatch(error: unknown) {
@@ -33,21 +55,25 @@ export default class ErrorBoundary extends React.Component<{ children?: ReactNod
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <div role="alert" className="card column-narrow">
-          <h1 className="large-text">Something went wrong</h1>
-          <p>{this.state.message}</p>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => window.location.reload()}
-          >
-            Reload page
-          </button>
-        </div>
-      );
+    const { failed, error } = this.state;
+    if (!failed) return this.props.children;
+    const updated = isMissingPart(error);
+    if (this.props.fallback !== undefined) {
+      if (updated) return this.props.fallback;
+      throw error;
     }
-    return this.props.children;
+    return (
+      <div role="alert" className="card column-narrow">
+        <h1 className="large-text">{updated ? 'The site was updated' : 'Something went wrong'}</h1>
+        <p>
+          {updated
+            ? 'This page is from before the update. Reload it to go on. If that does not help, check your connection.'
+            : (error as Error | null)?.message || 'Unexpected rendering error'}
+        </p>
+        <button type="button" className="btn primary" onClick={reload}>
+          Reload page
+        </button>
+      </div>
+    );
   }
 }

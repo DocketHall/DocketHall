@@ -35,6 +35,10 @@ export default function PasswordBanner({ pwBanner, copied, setCopied, onDismiss 
         <strong>Temporary password for {pwBanner.username}:</strong>{' '}
         <code>{pwBanner.password}</code>{' '}
         <span className="muted">(shown once)</span>
+        {pwBanner.invitedAt && (
+          <div>An invitation was emailed to {pwBanner.invitedAt}. It lets them choose their own password for 3 days, so they do not need this one.</div>
+        )}
+        {pwBanner.invitedAt === '' && <div>No email was sent. Give them the username and this password yourself, in a safe way.</div>}
       </div>
       <div className="actions">
         <button

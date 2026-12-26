@@ -7,7 +7,7 @@ type: overview
 sort_order: 815
 ---
 
-A red message stays until you close it, or until something you do next succeeds or takes you to another page.
+A red message stays until you close it, or until you correct the field it names, try again, or open another tab or page. A brown message means that your change was saved but something needs your attention. It stays until you close it.
 
 Find the message you saw and follow the advice. If it is not listed, note what you were doing and tell city staff.
 
@@ -37,6 +37,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Message | What to do |
 | --- | --- |
 | Admin access required, or Insufficient permissions | Ask an administrator for access |
+| Your account does not have the permission “…” | Ask an administrator to add the permission that the message names |
 | Recent password confirmation required | Enter your password when asked |
 | This setting is managed by your hosting provider | Contact the provider |
 | Platform support sign-in is off on this server | For the hosting provider: set `PLATFORM_SUPPORT_TOTP_SECRET` on the server |

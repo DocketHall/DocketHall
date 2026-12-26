@@ -1,8 +1,9 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import FormError from '../FormError.jsx';
 import { ApiError, formatApiError } from '../api.js';
+import { pushUrl } from '../router.js';
 
 describe('FormError', () => {
   it('marks and focuses the field the server named', async () => {
@@ -111,5 +112,59 @@ describe('FormError', () => {
     }
     render(<Form />);
     expect(seen[0]).toBe('true');
+  });
+
+  describe('goes once it is out of date', () => {
+    const blame = (...names) => new ApiError('Check these', 422, names.map((n) => ({ loc: ['body', n], msg: 'not valid' })));
+    const show = (error) => {
+      const view = (e) => <form onSubmit={(ev) => ev.preventDefault()}><FormError error={e} /><input aria-label="Email" name="email" /><input aria-label="Phone" name="phone" /></form>;
+      const { rerender } = render(view(error));
+      return (next) => rerender(view(next));
+    };
+    const change = (label) => fireEvent.input(screen.getByLabelText(label), { target: { value: 'new' } });
+
+    it('when the last blamed field was changed', () => {
+      show(blame('email', 'phone'));
+      change('Email');
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByLabelText('Email')).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
+      change('Phone');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Phone')).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('not when another field was changed', () => {
+      show(blame('email'));
+      change('Phone');
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['any field, when none is blamed', () => change('Phone')],
+      ['a new attempt', () => fireEvent.submit(screen.getByLabelText('Email').closest('form'))],
+      ['another tab', () => act(() => pushUrl('/app/users/add'))],
+      ['the Back button', () => act(() => { window.dispatchEvent(new Event('popstate')); })],
+    ])('after %s', (_, act_) => {
+      show(new Error('That did not work'));
+      act_();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('and shows the same words again when they are the next answer', () => {
+      const answer = show('Down');
+      fireEvent.submit(screen.getByLabelText('Email').closest('form'));
+      expect(screen.getByRole('alert')).toHaveTextContent('Down');
+      act(() => pushUrl('/app/users/add'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.submit(screen.getByLabelText('Email').closest('form'));
+      expect(screen.getByRole('alert')).toHaveTextContent('Down');
+      act(() => pushUrl('/app/users'));
+      answer('');
+      answer('Down');
+      expect(screen.getByRole('alert')).toHaveTextContent('Down');
+      window.history.replaceState(null, '', '/');
+    });
   });
 });

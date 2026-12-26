@@ -390,7 +390,7 @@ describe('staff work on complaints', () => {
     it('says the details are restricted, and that files are hidden, without permission', async () => {
       const hidden = { complainant_name: '', complainant_email: '', complainant_phone: '', complainant_address: '', restricted_document_count: 2 };
       await openCase(hidden, {}, { me: { ...officer, permissions: ['complaints.manage'] } });
-      expect(screen.getByText(/^Restricted — requires/)).toBeInTheDocument();
+      expect(screen.getByText(/permission “View Confidential Complainant Identity & Private Data”/)).toBeInTheDocument();
       expect(screen.queryByText(/No name/)).not.toBeInTheDocument();
       expect(screen.getByText(/2 confidential or unreviewed attachment\(s\) are hidden/)).toBeInTheDocument();
     });
@@ -594,7 +594,7 @@ describe('staff work on complaints', () => {
     it('needs the new date to extend a deadline, and keeps the entry when refused', async () => {
       await openCase({ nov_compliance_deadline: '2026-04-10' }, { [`POST ${CASE}/reinspections`]: new Error('The new deadline must be later') });
       type('Outcome', 'extended');
-      expect(screen.getByText(/current: 2026-04-10/)).toBeInTheDocument();
+      expect(screen.getByText(/current: 10 Apr 2026/)).toBeInTheDocument();
       press('Log');
       await settle();
       expect(writes()).toEqual([]);

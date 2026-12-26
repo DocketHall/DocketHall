@@ -264,6 +264,7 @@ input[readonly] { background: var(--ui-bg-muted); }
   background: #1f2933; color: #fff; box-shadow: 0 8px 24px rgba(15, 23, 42, .2);
 }
 .toast.ok { background: #065f46; }
+.toast.warning { background: #854d0e; }
 .toast.error { background: #991b1b; }
 .toast-actions { display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; }
 .toast button {

@@ -124,8 +124,11 @@ class ToolRulesTests(unittest.TestCase):
         both_user = {"id": 4, "username": "clerk", "role": "non_admin_staff", "permissions": ["permits.manage", "agendas.manage", "records.manage"]}
 
         with mock.patch("app.ai_assistant.catalog.is_module_enabled", return_value=True):
-            self.assertIsNotNone(check_tool_access("push_permit_to_agenda", permit_only_user))
-            self.assertIsNotNone(check_tool_access("archive_item_to_records", agenda_only_user))
+            # The refusal names what is missing as the users screen does, not by its code.
+            self.assertIn(registry.permission_label("agendas.manage"), check_tool_access("push_permit_to_agenda", permit_only_user))
+            refused = check_tool_access("archive_item_to_records", agenda_only_user)
+            self.assertIn(registry.permission_label("records.manage"), refused)
+            self.assertNotIn("records.manage", refused)
             self.assertIsNone(check_tool_access("push_permit_to_agenda", both_user))
             self.assertIsNone(check_tool_access("archive_item_to_records", both_user))
 

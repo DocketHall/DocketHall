@@ -45,7 +45,7 @@ def db(api_client):
 
 def _staff(admin):
     email = f"n_{uuid.uuid4().hex[:8]}@example.com"
-    _ok(admin.post("/api/users", json={"email": email, "username": email, "role": "non_admin_staff"}), 201)
+    _ok(admin.post("/api/users", json={"email": email, "username": email, "role": "non_admin_staff", "permissions": ["permits.manage"]}), 201)
     return next(u["id"] for u in admin.get("/api/users").json() if u["email"] == email)
 
 @pytest.fixture()

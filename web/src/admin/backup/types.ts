@@ -77,7 +77,7 @@ export type SetFormError = (form: BackupForm, error: unknown) => void;
 
 /** `/api/backup/readiness`. */
 export interface Readiness {
-  checks: { id: string; label: string; done: boolean; route: string }[];
+  checks: { id: string; label: string; done: boolean; problem?: string; route: string }[];
   counts: Record<string, number>;
 }
 

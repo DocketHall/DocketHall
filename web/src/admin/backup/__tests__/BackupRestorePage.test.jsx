@@ -143,6 +143,7 @@ describe('launch checklist and offsite snapshots', () => {
           checks: [
             { id: 'admin_pw', label: 'Admin password changed', done: true, route: '/app/my-account' },
             { id: 'smtp', label: 'Email configured', done: true, route: '/app/integrations' },
+            { id: 'backup', label: 'Backups scheduled', done: false, problem: 'The last offsite backup failed.', route: '/app/preferences-backup/offsite' },
           ],
         };
       }
@@ -161,6 +162,9 @@ describe('launch checklist and offsite snapshots', () => {
       expect(screen.getByRole('heading', { name: 'City Launch Readiness Checklist' })).toBeInTheDocument();
       expect(screen.getByText('Admin password changed')).toBeInTheDocument();
     });
+    expect(screen.getByText('Failing')).toBeInTheDocument();
+    expect(screen.getByText('The last offsite backup failed.', { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Fix Backups scheduled' })).toHaveAttribute('href', '/app/preferences-backup/offsite');
     expect(screen.queryByText('Loading readiness checks…')).not.toBeInTheDocument();
   });
 

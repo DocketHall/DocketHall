@@ -24,6 +24,7 @@ import { signOutWithFieldWork } from '../../core/fieldWork.js';
 import ActionGavel from '../../core/ActionGavel.jsx';
 import ErrorBoundary from '../../core/ErrorBoundary.jsx';
 import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from '../../core/PublicChrome.jsx';
+import { watchForUpdates } from '../../core/siteUpdated.js';
 import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js';
 import CodeLibraryViewer from './CodeLibraryViewer.jsx';
 import AuthModal from '../../public/AuthModal.jsx';
@@ -95,6 +96,8 @@ function PublicCityCode() {
     </div>
   );
 }
+
+watchForUpdates();
 
 // code.html, which loads this script, has the element.
 createRoot(document.getElementById('code-root')!).render(

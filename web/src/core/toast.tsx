@@ -44,6 +44,8 @@ const ToastContext = createContext<ShowToast>(() => {});
 let nextToastId = 1;
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) {
+  const isError = toast.type === 'error';
+  const stays = isError || toast.type === 'warning';
   const pausedRef = useRef(false);
   const remainingRef = useRef(toast.duration);
   const startRef = useRef(0);
@@ -76,17 +78,15 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
   const resumeTimer = useCallback(() => {
     if (!pausedRef.current) return;
     pausedRef.current = false;
-    if (toast.type !== 'error') startTimer();
-  }, [startTimer, toast.type]);
+    if (!stays) startTimer();
+  }, [startTimer, stays]);
 
-  const isError = toast.type === 'error';
-
-  // Errors stay until dismissed: a timed message is gone before many people can read it.
+  // Errors and warnings stay until dismissed: a timed message is gone before many people can read it.
   useEffect(() => {
-    if (isError) return undefined;
+    if (stays) return undefined;
     startTimer();
     return clearTimer;
-  }, [isError, startTimer, clearTimer]);
+  }, [stays, startTimer, clearTimer]);
 
   return (
     <div
@@ -131,7 +131,8 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
 export function ToastProvider({ children }: { children?: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  // An error stays for the action that caused it. It goes once a later action succeeds or leads elsewhere.
+  // An error stays for the action that caused it. It goes once a later action has an answer, is another
+  // attempt at a form, or leads elsewhere.
   const stepRef = useRef(0);
   const dropEarlierErrors = useCallback(() => {
     const now = stepRef.current;
@@ -142,12 +143,18 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   useEffect(() => {
     const acted = () => { stepRef.current += 1; };
     const wentBack = () => { acted(); dropEarlierErrors(); };
-    document.addEventListener('click', acted, true);
+    const moved = (e: MouseEvent) => {
+      acted();
+      if ((e.target as Element).closest?.('[role="tab"]')) dropEarlierErrors(); // a click's target is an element
+    };
+    document.addEventListener('click', moved, true);
+    document.addEventListener('submit', dropEarlierErrors, true);
     window.addEventListener(URL_PUSHED_EVENT, dropEarlierErrors);
     window.addEventListener('popstate', wentBack);
     window.addEventListener('hashchange', dropEarlierErrors);
     return () => {
-      document.removeEventListener('click', acted, true);
+      document.removeEventListener('click', moved, true);
+      document.removeEventListener('submit', dropEarlierErrors, true);
       window.removeEventListener(URL_PUSHED_EVENT, dropEarlierErrors);
       window.removeEventListener('popstate', wentBack);
       window.removeEventListener('hashchange', dropEarlierErrors);
@@ -166,7 +173,7 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
     else if (document.querySelector('[aria-modal="true"]')) announce(message, { assertive: true });
     const id = nextToastId++;
     const duration = action ? 6500 : 4500;
-    if (type === 'ok' || type === 'success') dropEarlierErrors();
+    dropEarlierErrors();
     const step = stepRef.current;
     setToasts((prev) => [...prev, { id, message, type, action, duration, step }]);
   }, [dropEarlierErrors]);

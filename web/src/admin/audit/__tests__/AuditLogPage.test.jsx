@@ -33,7 +33,7 @@ beforeEach(() => {
 
 describe('AuditLogPage', () => {
   it('loads older events and shows a failed load', async () => {
-    const ev = (id) => ({ id, action: `act.${id}`, actor_username: 'admin', summary: `Event ${id}`, target_type: '', target_id: '' });
+    const ev = (id) => ({ id, action: `act.${id}`, actor_username: 'admin', summary: `Event ${id} on 2026-03-05`, target_type: '', target_id: '' });
     serve({
       '/api/audit': { items: [ev(9), ev(8)], target_types: [], has_more: true },
       '/api/audit?before_id=8': { items: [ev(7)], target_types: [], has_more: false },
@@ -41,7 +41,7 @@ describe('AuditLogPage', () => {
     const { unmount } = render(<AuditLogPage />);
     expect(await screen.findByText('Showing 1–2 of 2+')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
-    expect(await screen.findByText(/Event 7/)).toBeInTheDocument();
+    expect(await screen.findByText('Event 7 on 5 Mar 2026')).toBeInTheDocument();
     expect(screen.getByText('Showing 1–3 of 3')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /Next/ })).toHaveAttribute('aria-disabled', 'true');
     unmount();

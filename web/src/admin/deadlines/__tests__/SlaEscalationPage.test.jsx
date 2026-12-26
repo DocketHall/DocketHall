@@ -36,8 +36,12 @@ beforeEach(() => {
 });
 
 describe('SlaEscalationPage', () => {
-  it('says so when a digest had alerts but no recipients', async () => {
+  it.each([
+    [true, /nobody is chosen to get the digest/],
+    [false, /outgoing email is not set up/],
+  ])('says why a digest with alerts reached nobody (email set up: %s)', async (configured, reason) => {
     serve({
+      '/api/notifications/mail-status': { configured },
       '/api/sla/rules': [], '/api/sla/alerts': { summary: { total: 1, overdue: 1, warning: 0, by_rule: {} }, alerts: [] },
       'POST /api/sla/run-digest': { sent: false, recipient_count: 0, overdue_count: 1, warning_count: 0 },
     });
@@ -45,7 +49,7 @@ describe('SlaEscalationPage', () => {
     const btn = await screen.findByRole('button', { name: /Digest/i });
     await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(/No email was sent/), 'error'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(reason), 'error'));
   });
 });
 

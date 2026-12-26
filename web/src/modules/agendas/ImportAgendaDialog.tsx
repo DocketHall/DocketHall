@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { api } from '../../core/api.js';
+import { api, formatDateOnly } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -127,7 +127,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
           {!others.length ? (
             <option value="">(No other agendas available)</option>
           ) : others.map(a => (
-            <option key={a.id} value={a.id}>{a.meeting_date ? `${a.title} (${a.meeting_date})` : a.title}</option>
+            <option key={a.id} value={a.id}>{a.meeting_date ? `${a.title} (${formatDateOnly(a.meeting_date)})` : a.title}</option>
           ))}
         </select>
       </div>

@@ -18,8 +18,10 @@
 import re
 
 from ..auth.config import is_demo_mode
+from ..auth.roles import has_permission
 from ..civic_time import city_today
 from ..db import pool
+from ..registry import all_permissions_catalog
 from ..site_settings.queries import load_city_title_or_name
 from ..untrusted_text import wrap_untrusted
 from .providers import load_external_search_urls
@@ -96,11 +98,28 @@ _FOR_EVERYONE = (
 )
 
 
-def instructions(*, public_mode: bool) -> str:
+def _limits_of(user: dict) -> str:
+    """What this person's account allows, so that nothing else is offered. The tools are limited apart from this."""
+    if has_permission(user, "*"):
+        return ""
+    allowed = [f"{p['module_name']}: {p['label']}" for p in all_permissions_catalog() if has_permission(user, p["key"])]
+    return (
+        " WHAT THIS PERSON MAY DO (this goes before every other rule about creating or changing something): "
+        f"their account allows only the following: {'; '.join(allowed) or 'nothing that changes the site'}. "
+        "Never offer, suggest, draft or propose anything that their account does not allow, not even as text to paste. "
+        "If they ask for it, say plainly that their account cannot do it and that someone with that access must, "
+        "or an administrator can give them the access."
+    )
+
+
+def instructions(staff: dict | None) -> str:
+    """What the assistant is told before it answers this member of staff, or a visitor to the public site (None)."""
     with pool.connection() as conn:
         today_str = city_today(conn).isoformat()
         city_label = load_city_title_or_name(conn) or "the municipality"
-    text = (_for_residents if public_mode else _for_staff)(city_label, today_str) + _FOR_EVERYONE
+    text = (_for_staff if staff else _for_residents)(city_label, today_str) + _FOR_EVERYONE
+    if staff:
+        text += _limits_of(staff)
     ext_urls = [] if is_demo_mode() else load_external_search_urls()
     if ext_urls:
         text += (

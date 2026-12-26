@@ -97,7 +97,7 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
         </div>
         {users.length === 0 ? (
           <div className="muted small-text">
-            No active staff users found in User Management.
+            No active staff have access to this part of the site.
           </div>
         ) : (
           <div className="cluster">
@@ -113,7 +113,7 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
                   onChange={() => onToggleUser(ev.key, u.id)}
                 />
                 <span>
-                  {u.username} <span className="muted">{u.email ? `(${u.email})` : '(no email — gavel only)'}</span>
+                  {u.username}{!u.has_email && <span className="muted"> (no email — gavel only)</span>}
                 </span>
               </label>
             ))}

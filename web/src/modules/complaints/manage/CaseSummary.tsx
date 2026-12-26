@@ -43,7 +43,7 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
         <strong>Confidential Complainant Data (Never in Public Log):</strong>
         {!canViewPrivate ? (
           <div className="muted">
-            Restricted — requires <code>complaints.view_private</code> permission.
+            Only people with the permission “View Confidential Complainant Identity &amp; Private Data” can see this.
           </div>
         ) : selected.is_anonymous ? (
           <div>Filed anonymously</div>

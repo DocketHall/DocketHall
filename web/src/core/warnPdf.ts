@@ -33,7 +33,7 @@ export async function warnPdf(file: File, showToast: Toast) {
   if (!res || res.compliant) return;
   if (isOfficeFile(file.name)) {
     const warning = officeWarning(file, res);
-    if (warning) showToast(warning, 'error');
+    if (warning) showToast(warning, 'warning');
     return;
   }
   const scanned = (res.checks || []).some((c: { id?: string; status?: string }) => c.id === 'text' && c.status === 'fail');
@@ -41,7 +41,7 @@ export async function warnPdf(file: File, showToast: Toast) {
     scanned
       ? `Accessibility warning: "${file.name}" has no selectable text layer (scanned PDF).`
       : `Accessibility warning: "${file.name}" scored ${res.score}% (${res.summary}).`,
-    'error',
+    'warning',
   );
 }
 
@@ -55,6 +55,6 @@ export function warnUploadCheck(
   if (!check || check.compliant || check.reason) return;
   showToast(
     `"${file.name}" was uploaded, but did not pass the automatic accessibility checks. Some residents may not be able to read it. Use Check PDF to see why.`,
-    'error',
+    'warning',
   );
 }

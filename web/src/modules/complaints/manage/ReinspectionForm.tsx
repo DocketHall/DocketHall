@@ -20,6 +20,7 @@ import FormError from '../../../core/FormError.jsx';
 import type { FormEvent } from 'react';
 import type { ReinspectionDraft } from './caseForms.js';
 import type { Complaint } from '../types.js';
+import { formatDateOnly } from '../../../core/format.js';
 
 export default function ReinspectionForm({ selected, reinspForm, setReinspForm, onSubmit, busy, error }: {
   selected: Complaint;
@@ -77,7 +78,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
       )}
       {reinspForm.outcome === 'extended' && (
         <span className="muted small-text">
-          The date is the new deadline (current: {selected.nov_compliance_deadline || selected.reinspection_date || 'none'}).
+          The date is the new deadline (current: {formatDateOnly(selected.nov_compliance_deadline || selected.reinspection_date, 'none')}).
         </span>
       )}
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Log</BusyButton>

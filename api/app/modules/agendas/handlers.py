@@ -508,7 +508,7 @@ def archive_item_to_records_tool(call: ToolCall) -> ToolResult:
     if not records:
         return {"ok": False, "error": "The 'records' module is currently disabled."}, None
     if not auth_roles.has_permission(user, "records.manage"):
-        return {"ok": False, "error": "Insufficient permissions: records.manage required"}, None
+        return {"ok": False, "error": registry.needs_permission("records.manage")}, None
     ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
     cat = str(args.get("category") or "").strip() or "Resolution"
     is_public = bool(args["is_public"]) if args.get("is_public") is not None else False

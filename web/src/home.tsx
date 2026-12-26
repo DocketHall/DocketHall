@@ -22,6 +22,7 @@ import '../app.css';
 import { onHashChange, pushUrl } from './core/router.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { watchRequiredFields } from './core/emptyRequiredFields.js';
+import { watchForUpdates } from './core/siteUpdated.js';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
 import { signOutWithFieldWork } from './core/fieldWork.js';
 import { safeAppRedirectPath, safeHttpUrl } from './core/safeUrl.js';
@@ -143,7 +144,9 @@ function FloatingTools({ activeTab, enabledModules, publicFeatures }: {
 }) {
   return FLOATING_TOOLS
     .filter((tool) => activeTab !== tool.tab && isTabOn(tool.tab, enabledModules, publicFeatures))
-    .map((tool) => <Suspense key={tool.tab} fallback={null}><tool.Tool activeTab={activeTab} /></Suspense>);
+    .map((tool) => (
+      <ErrorBoundary key={tool.tab} fallback={null}><Suspense fallback={null}><tool.Tool activeTab={activeTab} /></Suspense></ErrorBoundary>
+    ));
 }
 
 function HomeContent(props: Omit<HomeContentProps, 'enabledModules'> & { enabledModules: string[] | null }) {
@@ -347,6 +350,7 @@ function PublicHomePage() {
   );
 }
 
+watchForUpdates();
 watchRequiredFields();
 
 createRoot(document.getElementById('home-root')!).render(

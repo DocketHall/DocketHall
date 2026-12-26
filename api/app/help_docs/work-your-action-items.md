@@ -24,7 +24,7 @@ Nothing to do.
 2. Narrow the list with the search box, the severity buttons or the category buttons.
 3. Select **Open** on an item to go to the screen where you handle it.
 4. Do the work there.
-5. Come back and select **Resolve** to clear the item from your list.
+5. Come back, select **Resolve**, and select **Resolve** again to confirm. The item leaves your list.
 6. Select **Refresh** to load new items.
 
 ## What happens next
