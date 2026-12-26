@@ -24,6 +24,7 @@ from ...search_words import SERVICE
 from . import account, orders, routes, schema, search
 from .migrations import MIGRATIONS
 from .online_payments import SPOT_PAYMENTS
+from .reconciliation import SPOT_FEE_LINES
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -107,6 +108,7 @@ MODULE = CivicModule(
     public=PublicSite(search=search.search, search_tier=SERVICE),
     billing=Billing(
         payables=SPOT_PAYMENTS,
+        fee_lines=SPOT_FEE_LINES,
         sold_permits=SoldPermits(types=orders.spot_sold_permit_types, permits=orders.permits_sold),
     ),
     files=Files(
