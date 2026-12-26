@@ -10,7 +10,8 @@ def rentals():
 
 
 def test_residents_are_told_the_seasons_prices_and_dates(admin_client, anon_client):
-    map_id, period_id, spots = _setup(admin_client)
+    # Paying later, so that a spot can be held without card payments.
+    map_id, period_id, spots = _setup(admin_client, pay_later_days=7)
     assert _hold(anon_client, period_id, [spots["1"]], "buyer@example.com").status_code == 201
     [season] = rentals()
     [(name, link_name)] = sql("SELECT name, link_name FROM spot_periods")

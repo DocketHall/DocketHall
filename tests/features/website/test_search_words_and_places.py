@@ -18,7 +18,7 @@ def test_every_word_is_found_in_any_order_and_across_fields(admin_client, anon_c
     add = [
         ("pages", {"title": "Kayak storage", "summary": "Lakefront", "body": "Racks are rented by the season"}),
         ("notices", {"title": "Lakefront work", "body": "Kayak racks close in November"}),
-        ("forms", {"title": "Kayak survey", "description": "About the lakefront racks"}),
+        ("forms", {"title": "Kayak survey", "description": "About the lakefront racks", "fields": [{"label": "Note"}]}),
         ("calendar/events", {"title": "Racks meeting", "description": "Kayak owners", "location": "Lakefront",
                              "event_date": "2031-05-01", "is_public": True}),
     ]
@@ -34,7 +34,7 @@ def test_every_word_is_found_in_any_order_and_across_fields(admin_client, anon_c
 def test_a_page_notice_and_form_result_opens_that_item(admin_client, anon_client):
     page = ok(admin_client.post("/api/pages", json={"title": "Zebrafish page"}), 201)
     notice = ok(admin_client.post("/api/notices", json={"title": "Zebrafish notice"}), 201)
-    form = ok(admin_client.post("/api/forms", json={"title": "Zebrafish form"}), 201)
+    form = ok(admin_client.post("/api/forms", json={"title": "Zebrafish form", "fields": [{"label": "Note"}]}), 201)
     opened = {r["module_label"]: r["slug"] for r in search(anon_client, "zebrafish")}
     assert opened == {"City Info": page["slug"], "Notice / News": str(notice["id"]), "Form": str(form["id"])}
 
