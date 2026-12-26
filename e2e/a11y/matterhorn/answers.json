@@ -1,0 +1,4974 @@
+{
+ "answers": {
+  "dad925c2dee9844c": {
+   "sample": "agenda_minutes.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "9960d43ea1cdf183": {
+   "sample": "agenda_minutes_draft.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "11e070459f0acf8f": {
+   "sample": "agenda_minutes_draft_long.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "641416c73e250fa2": {
+   "sample": "agenda_packet.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "9bbe57b35eb30b46": {
+   "sample": "agenda_packet_revised_with_logo.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "dcadab6d25fb4341": {
+   "sample": "agenda_summary.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "e76e629de2642955": {
+   "sample": "attachment_csv.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "6adbff1aed274ea2": {
+   "sample": "attachment_docx.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "ce8e73ae0c9981c2": {
+   "sample": "attachment_docx_not_shown.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "75e491c66053c72f": {
+   "sample": "attachment_docx_notes.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "fc0178a53d561cb4": {
+   "sample": "attachment_jpg.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "1c106b1b43513d68": {
+   "sample": "attachment_png.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "9eef53e0759abcdd": {
+   "sample": "attachment_pptx.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "1fbef2e2711167ef": {
+   "sample": "attachment_pptx_chart.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "9bc8ed975b2f126f": {
+   "sample": "attachment_text.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "cfd7e0449886a04f": {
+   "sample": "attachment_xlsx.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "a3d2f128611063b7": {
+   "sample": "certificate_of_occupancy.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "61b92ffbfd3dea50": {
+   "sample": "certificate_of_occupancy_without_passing.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "6ec7f03c2a0fc496": {
+   "sample": "citation_bill_receipt.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "38fc2c8a36c39cf6": {
+   "sample": "code_book.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "4955b629b8fde643": {
+   "sample": "code_section.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "7b8294ec00f41109": {
+   "sample": "compliance_certificate.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "fe9cd6d16a6750d5": {
+   "sample": "compliance_certificate_without_passing.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "2261246c4b82c78f": {
+   "sample": "form_submission.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "008b309322f40ece": {
+   "sample": "hearing_letters.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "dc397e8c15980dbb": {
+   "sample": "memo.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "07f97b0f25b13252": {
+   "sample": "ordinance.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "bc830cbf1dc37a56": {
+   "sample": "permit_fee_statement.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "770f9cbec2f2666d": {
+   "sample": "permit_receipt.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "248c20d22b6bc429": {
+   "sample": "permit_summary.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "869da813f5d829f0": {
+   "sample": "proclamation.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "16ebac90e3c52f6a": {
+   "sample": "report_assessor.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "2b18445be5b14117": {
+   "sample": "report_doli.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "93ef94f865dbb123": {
+   "sample": "report_inspector.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "6a9c2e6c61830fab": {
+   "sample": "resolution.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "1ae4c6ff35af1c6e": {
+   "sample": "tax_roll.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "24b2c34570ce7f67": {
+   "sample": "tax_roll_empty.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "0f6684b6aacd2f7f": {
+   "sample": "utility_bill_receipt.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "35284eb43fbb6bdf": {
+   "sample": "utility_statement.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "bfd5ca0adb58c7fa": {
+   "sample": "utility_statement_batch.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "a4e268a05014ed05": {
+   "sample": "violation_notice.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  },
+  "367f08fa25f4e70f": {
+   "sample": "violation_notice_with_citation.pdf",
+   "judge": {
+    "01-001": {
+     "pass": true
+    },
+    "01-002": {
+     "pass": true
+    },
+    "01-006": {
+     "pass": true
+    },
+    "04-001": {
+     "pass": true
+    },
+    "06-004": {
+     "pass": true
+    },
+    "09-001": {
+     "pass": true
+    },
+    "09-002": {
+     "pass": true
+    },
+    "11-007": {
+     "pass": true
+    },
+    "13-001": {
+     "pass": true
+    },
+    "13-003": {
+     "pass": true
+    },
+    "13-006": {
+     "pass": true
+    },
+    "13-007": {
+     "pass": true
+    },
+    "13-008": {
+     "pass": true
+    },
+    "14-001": {
+     "pass": true
+    },
+    "15-001": {
+     "pass": true
+    },
+    "15-002": {
+     "pass": true
+    },
+    "15-004": {
+     "pass": true
+    },
+    "15-005": {
+     "pass": true
+    },
+    "16-003": {
+     "pass": true
+    },
+    "17-001": {
+     "pass": true
+    },
+    "18-001": {
+     "pass": true
+    },
+    "19-001": {
+     "pass": true
+    },
+    "19-002": {
+     "pass": true
+    },
+    "24-001": {
+     "pass": true
+    }
+   }
+  }
+ },
+ "rounds": {
+  "judge": {
+   "judge": "Claude Opus 5.6",
+   "date": "2026-12-25",
+   "exam": [
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch3",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch4",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch2",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "01-006",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "04-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "06-004",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "09-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "09-002",
+     "faulty": 2,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "11-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-003",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-006",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-007",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "13-008",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "14-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-004",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "15-005",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "16-003",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "17-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "18-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "19-001",
+     "faulty": 1,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "19-002",
+     "faulty": 1,
+     "missed": [],
+     "good": 0,
+     "good_refused": [],
+     "counts": true
+    },
+    {
+     "batch": "2026-12-25 batch1",
+     "criterion": "24-001",
+     "faulty": 2,
+     "missed": [],
+     "good": 1,
+     "good_refused": [],
+     "counts": true
+    }
+   ]
+  }
+ }
+}

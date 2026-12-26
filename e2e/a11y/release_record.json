@@ -1,4 +1,10 @@
 {
+ "matterhorn": {
+  "code": "b554862a50e4bb74",
+  "commit": "1bb0ef51",
+  "date": "2026-12-25",
+  "evidence": "b0797cc8dd8b528f"
+ },
  "pdf": {
   "code": "a6a46dba98c32e39",
   "commit": "5da5d6d0",
