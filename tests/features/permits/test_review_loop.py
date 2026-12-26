@@ -221,3 +221,15 @@ def test_export_of_permits_needing_city_action(admin_client):
     _ask_for_changes(admin_client, waiting)
     exported = admin_client.get("/api/permits/export.csv?status=needs_action").text
     assert open_permit["permit_number"] in exported and waiting["permit_number"] not in exported
+
+
+def test_sending_one_permit_back_leaves_another_permits_request(admin_client, applicant_client):
+    waiting, answered = _apply(applicant_client, admin_client), _apply(applicant_client, admin_client)
+    for permit, notes in ((waiting, "Add a site plan."), (answered, "Show the setback.")):
+        _ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "needs_info", "review_notes": notes}))
+
+    _ok(applicant_client.post(f"/api/permits/{answered['id']}/resubmit"))
+
+    assert _ok(admin_client.get(f"/api/permits/{waiting['id']}"))["review_notes"] == "Add a site plan."
+    log = _ok(admin_client.get(f"/api/permits/{answered['id']}"))["activity_log"]
+    assert [e["note"] for e in log if e["action"] == "Change Request Closed"] == ["Show the setback."]

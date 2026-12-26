@@ -141,3 +141,10 @@ def test_a_note_on_an_entry_is_saved_where_more_escrow_was_once_released(admin_c
     ok(entry(admin_client, permit, "escrow_refund", 30), 201)
     sql("UPDATE permit_fee_entries SET amount_cents = 100 WHERE id = %s", deposit)
     ok(admin_client.patch(f"/api/permits/{permit['id']}/fees/{deposit}", json={"notes": "Check 12"}))
+
+
+def test_one_permits_escrow_does_not_cover_another_permits_release(admin_client, applicant_client):
+    deposited, other = make_permit(admin_client, applicant_client), make_permit(admin_client, applicant_client)
+    ok(entry(admin_client, deposited, "escrow_deposit", 100), 201)
+    refused = entry(admin_client, other, "escrow_refund", 50)
+    assert refused.status_code == 400 and "more than was deposited" in refused.json()["detail"], refused.text
