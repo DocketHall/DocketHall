@@ -164,6 +164,9 @@ def test_an_unchanged_application_is_not_sent_back(admin_client, applicant_clien
     ask()
     _ok(applicant_client.patch(f"{url}/draft", json={"project_description": "Deck"}))  # saved, with the same answer
     _ok(admin_client.post(f"{url}/messages", json={"body": "Any news?"}))  # the city's words answer nothing
+    # Nor does something else that the applicant did.
+    sql("INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+        "SELECT permit_id, 'Fee Paid', actor_username, '' FROM permit_activity_log WHERE permit_id = %s AND action = 'Submitted'", permit["id"])
     [missing] = _ok(applicant_client.get(url))["missing_documents"]
     assert refused() == (
         f"Nothing has changed since the city asked for changes. Still needed: Show the setback.; {missing}\n"
