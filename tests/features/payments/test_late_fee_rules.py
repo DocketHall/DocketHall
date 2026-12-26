@@ -124,16 +124,20 @@ def test_daily_notices_are_saved_with_the_changes(admin_client, sent):
     from app import payments
 
     overdue(admin_client)
+    charged = overdue(admin_client)
+    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged)
     automatic(admin_client)
     payments.run_daily_late_fees_and_delinquency()
-    assert {"Past-Due Notice & Late Fee", "Delinquency Notice"} == {kind for kind, _ in sent}
+    # One each: the bill charged now gets only its late fee notice, the other only the reminder.
+    assert sorted(kind for kind, _ in sent) == ["Delinquency Notice", "Past-Due Notice & Late Fee"]
     assert all(saved for _, saved in sent)
 
 
 def test_a_notice_is_not_repeated_the_next_time(admin_client, sent):
     from app import payments
 
-    overdue(admin_client)
+    bill = overdue(admin_client)
+    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", bill)
     automatic(admin_client)
     assert [payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] for _ in range(2)] == [1, 0]
 
@@ -353,3 +357,20 @@ def test_the_daily_run_is_off_when_no_billing_module_is_on(admin_client):
 def test_the_flat_fee_can_be_left_blank(admin_client):
     ok(admin_client.put(AUTOMATIC, json={"auto_late_fees_enabled": True, "flat_fee": "", "percent_fee": 5}))
     assert ok(admin_client.get(AUTOMATIC))["flat_fee"] == "$0.00"
+
+
+@pytest.mark.parametrize(("bill_type", "noun"), [("citation", "Citation"), ("utility", "Bill")])
+def test_the_notices_name_what_is_owed(admin_client, monkeypatch, bill_type, noun):
+    from app import payments
+
+    bodies = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda _to, _subject, body, **_k: bodies.append(body) or True)
+    bill = overdue(admin_client, bill_type)
+    charged = overdue(admin_client, bill_type)
+    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged)
+    automatic(admin_client)
+    payments.run_daily_late_fees_and_delinquency()
+    number = lambda i: sql("SELECT reference_number FROM municipal_bills WHERE id = %s", i)[0]  # noqa: E731
+    assert len(bodies) == 2
+    assert any(f"{noun} {number(bill)} (originally due" in b for b in bodies)
+    assert any(f"{noun} {number(charged)} (due" in b and "has not been paid in full" in b for b in bodies)

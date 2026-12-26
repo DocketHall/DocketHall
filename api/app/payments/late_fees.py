@@ -81,20 +81,29 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     return new_amt
 
 
-def _late_fee_email(row, fee_cents: int, new_amt: str) -> tuple[str, str, str]:
+# Recipient, subject, body and the bill's id.
+LateFeeEmail = tuple[str, str, str, int]
+
+
+def _bill_noun(row) -> str:
+    """What the payer would call it."""
+    return "Citation" if row["bill_type"] == "citation" else "Bill"
+
+
+def _late_fee_email(row, fee_cents: int, new_amt: str) -> LateFeeEmail:
     ref_num = row["reference_number"]
     subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
-    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\nStatement {ref_num} (originally due {row['due_date']}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
-    return row["payer_email"], subj, body_txt
+    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {row['due_date']}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
+    return row["payer_email"], subj, body_txt, row["id"]
 
 
 def _charge_overdue(
     conn: Conn, rows: list, flat_cents: int, pct: float, combine: bool, send_emails: bool, preview: dict | None
-) -> tuple[int, list[tuple[str, str, str]]]:
+) -> tuple[int, list[LateFeeEmail]]:
     """Charge each overdue bill, or only count it in `preview`. Gives the number charged and the emails to send."""
     applied = 0
     mail_on = preview is not None and mail.is_set_up(conn)
-    pending_emails: list[tuple[str, str, str]] = []
+    pending_emails: list[LateFeeEmail] = []
     for r in rows:
         fee_cents = _late_fee_cents(r, flat_cents, pct, combine)
         if fee_cents <= 0:
@@ -135,7 +144,7 @@ def apply_late_fees_impl(
     send_emails: bool = True,
     actor: str = "system",
     allowed_bill_types: set[str] | frozenset[str] | None = None,
-    deferred_emails: list[tuple[str, str, str]] | None = None,
+    deferred_emails: list[LateFeeEmail] | None = None,
     combine: bool = False,
     preview: dict | None = None,
 ) -> int:
@@ -172,11 +181,29 @@ def apply_late_fees_impl(
     return applied
 
 
-def send_late_fee_emails(conn: Conn, emails: list[tuple[str, str, str]], request: Request | None) -> int:
-    """Queue the late fee notices with the fees. Gives how many were really queued."""
+_NOTICE_DATE = "last_delinquency_notice_date"
+
+
+def _mark_reminded(conn: Conn, bill_id: int) -> None:
+    """Note that the payer was told today, so that no reminder follows for DELINQUENCY_NOTICE_REPEAT_DAYS."""
+    conn.execute(
+        "UPDATE municipal_bills SET statement_meta = "
+        "CASE WHEN jsonb_typeof(statement_meta) = 'object' THEN statement_meta ELSE '{}'::jsonb END || %s::jsonb, "
+        "updated_at = now() WHERE id = %s",
+        (json.dumps({_NOTICE_DATE: city_today(conn).isoformat()}), bill_id),
+    )
+
+
+def send_late_fee_emails(conn: Conn, emails: list[LateFeeEmail], request: Request | None) -> int:
+    """Queue the late fee notices with the fees. Gives how many were really queued.
+
+    A late fee notice is also the bill's reminder, so one run does not email a payer twice about it.
+    """
     queued = 0
-    for recipient, subj, body_txt in emails:
-        queued += bool(mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn))
+    for recipient, subj, body_txt, bill_id in emails:
+        if mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn):
+            _mark_reminded(conn, bill_id)
+            queued += 1
     return queued
 
 
@@ -197,7 +224,7 @@ def apply_late_fees(
     clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
     flat_cents = parse_fee_cents(clean_flat)
     pct = max(0.0, float(body.percent_fee or 0.0))
-    deferred_emails: list[tuple[str, str, str]] = []
+    deferred_emails: list[LateFeeEmail] = []
     preview: dict | None = {} if body.dry_run else None
     with pool.connection() as conn, conn.transaction():
         applied = apply_late_fees_impl(
@@ -356,7 +383,7 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
         queued = mail.send_direct_email(
             [r["payer_email"]],
             f"[DocketHall] Delinquency Notice — {ref_num}",
-            f"Hello {r['payer_name'] or 'Resident'},\n\nStatement {ref_num} (due {r['due_date']}) remains unpaid/partial. "
+            f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {r['due_date']}) has not been paid in full. "
             f"Current amount due: {format_cents(r['amount_due_cents'])}. Please remit payment promptly.",
             link_path=pay_link(ref_num),
             request=request,
@@ -364,18 +391,13 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
         )
         if not queued:
             continue
-        meta = dict(r["statement_meta"]) if isinstance(r["statement_meta"], dict) else {}
-        meta["last_delinquency_notice_date"] = today.isoformat()
-        conn.execute(
-            "UPDATE municipal_bills SET statement_meta = %s::jsonb, updated_at = now() WHERE id = %s",
-            (json.dumps(meta), r["id"]),
-        )
+        _mark_reminded(conn, r["id"])
         sent += 1
     return sent
 
 
 def _charge_by_rule(
-    conn: Conn, kinds: list[BillKind], rule: LateFeeRule, send_emails: bool, deferred_emails: list[tuple[str, str, str]]
+    conn: Conn, kinds: list[BillKind], rule: LateFeeRule, send_emails: bool, deferred_emails: list[LateFeeEmail]
 ) -> int:
     applied = 0
     for bill_types, fee in _rules_by_kind(conn, kinds, rule):
@@ -403,7 +425,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
     if not enabled_bill_types:
         return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
 
-    deferred_late_fee_emails: list[tuple[str, str, str]] = []
+    deferred_late_fee_emails: list[LateFeeEmail] = []
     with pool.connection() as conn, conn.transaction():
         cfg = conn.execute(
             "SELECT auto_late_fees_enabled, grace_days, flat_fee_cents, percent_fee, delinquency_notice_days, send_emails "
