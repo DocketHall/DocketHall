@@ -71,6 +71,13 @@ def test_only_the_first_photo_of_a_request_just_sent_is_taken(admin_client, anon
     assert stored() == kept
 
 
+def test_a_photo_goes_to_the_request_it_names_and_no_other(admin_client, anon_client):
+    other = request_sent(anon_client)
+    named = request_sent(anon_client)
+    ok(send(anon_client, named["work_order_number"]), 201)
+    assert {o["id"]: o["has_photo"] for o in ok(admin_client.get(ORDERS))} == {other["id"]: False, named["id"]: True}
+
+
 @pytest.mark.parametrize(("minutes", "answer"), [(59, 201), (61, 409)])
 def test_a_photo_can_be_added_for_an_hour(anon_client, minutes, answer):
     number = request_sent(anon_client)["work_order_number"]
