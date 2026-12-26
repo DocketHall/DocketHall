@@ -169,6 +169,23 @@ def docx_chart_bytes() -> bytes:
     })
 
 
+def docx_notes_bytes() -> bytes:
+    """A Word file with a footnote and an endnote."""
+    def note(kind: str, text: str) -> str:
+        return f'<w:{kind}s xmlns:w="{_W}"><w:{kind} w:id="2"><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:{kind}></w:{kind}s>'
+
+    def para(text: str, kind: str = "") -> str:
+        mark = f'<w:r><w:{kind}Reference w:id="2"/></w:r>' if kind else ""
+        return f"<w:p><w:r><w:t>{text}</w:t></w:r>{mark}</w:p>"
+
+    body = para("The levy rises by two percent.", "footnote") + para("Streets cost the most.", "endnote") + para("The council votes in December.")
+    return _zip({
+        "word/document.xml": f'<w:document xmlns:w="{_W}"><w:body>{body}</w:body></w:document>',
+        "word/footnotes.xml": note("footnote", "Before state aid."),
+        "word/endnotes.xml": note("endnote", "From the 2026 audit."),
+    })
+
+
 def xlsx_bytes(columns: int = 14) -> bytes:
     """A report title above the real header row, and more columns than fit across one page."""
     wb = Workbook()

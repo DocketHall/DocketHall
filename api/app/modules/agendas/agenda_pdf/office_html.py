@@ -424,7 +424,7 @@ class _Docx:
             if not self.budget.line():
                 return ""
             self.notes.append((kind, el.get(f"{_W}id") or ""))
-            return f"<sup>[{len(self.notes)}]</sup>"
+            return f'<sup data-tag="Reference">[{len(self.notes)}]</sup>'
         if tag in (f"{_W}drawing", f"{_W}pict", f"{_W}object"):
             return self._drawing(el, extra)
         inner = "".join(self._inline(child, extra) for child in el)
@@ -564,7 +564,7 @@ class _Docx:
             for note in (root if root is not None else []):
                 found[(kind, note.get(f"{_W}id") or "")] = self._note_text(note).strip()
         return [
-            f"<p>[{n}] {escape_html(self.budget.text(found.get(key, '')))}</p>" for n, key in enumerate(self.notes, start=1)
+            f'<p data-tag="Note">[{n}] {escape_html(self.budget.text(found.get(key, "")))}</p>' for n, key in enumerate(self.notes, start=1)
         ]
 
 
