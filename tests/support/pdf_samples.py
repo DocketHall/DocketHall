@@ -57,7 +57,7 @@ def permit_papers(admin, applicant) -> dict[str, bytes]:
 
     heard = make_permit(admin, applicant)
     ok(admin.patch(f"/api/permits/{heard['id']}", json={"planning_data": {
-        "public_hearing_date": "2027-01-12", "hearing_time": "18:30", "hearing_place": "Council Chambers\n1 Town Sq",
+        "public_hearing_date": "2099-01-12", "hearing_time": "18:30", "hearing_place": "Council Chambers\n1 Town Sq",
         "hearing_comments_to": "planning@oakridge.example", "abutting_owners": [
             {"name": "Pat Neighbor", "address": "12 Elm St", "parcel_id": "P-12"},
             {"name": "Sam Neighbor", "address": "14 Elm St", "parcel_id": "P-14"},

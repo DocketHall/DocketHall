@@ -365,7 +365,7 @@ def test_permit_is_a_draft_until_the_terms_are_accepted(admin_client, run, propo
 def test_inspections_and_messages_are_in_the_permit_history(admin_client, run):
     permit = _permit(admin_client)
     number = permit["permit_number"]
-    insp = run("schedule_inspection", permit_number=number, inspection_type="Footing", scheduled_date="2027-04-01")
+    insp = run("schedule_inspection", permit_number=number, inspection_type="Footing", scheduled_date="2099-04-01")
     assert insp["inspection_id"], insp
     listed = run("list_inspections", permit_number=number)["inspections"]
     assert [i["id"] for i in listed] == [insp["inspection_id"]]

@@ -113,6 +113,13 @@ def _require_visit_day(conn: Conn, asked: str) -> None:
         )
 
 
+def _require_day_to_come(conn: Conn, asked: str) -> None:
+    """A visit still to be made cannot be set for a day that has passed. One already made is recorded with its result."""
+    day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
+    if day and day < city_today(conn):
+        raise HTTPException(status_code=400, detail="Choose today or a later date for the inspection.")
+
+
 def _added(result: str, by_staff: bool) -> str:
     """What the history says of a new inspection. An applicant only asks for one."""
     if not by_staff:
@@ -153,6 +160,8 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
             _require_visit_day(conn, body.scheduled_date)
+        elif result == "scheduled":
+            _require_day_to_come(conn, body.scheduled_date)
         applicant_email = resolve_applicant_email(conn, permit)
         notes = body.notes.strip()
         if notes and not is_mgr:
@@ -231,6 +240,9 @@ def edit_inspection(
             "SELECT result, scheduled_date, requested_window, inspector FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",  # harmless: the update below refuses another permit's inspection, so nothing read here is used
             (insp_id, permit_id),
         ).fetchone()
+        new_day = (body.scheduled_date or "").strip()
+        if before and new_day and new_day != before["scheduled_date"] and (body.result or before["result"]) == "scheduled":
+            _require_day_to_come(conn, new_day)
         applicant_email = resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")
         if body.result in ("passed", "failed", "partial"):

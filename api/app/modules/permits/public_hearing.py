@@ -17,7 +17,7 @@
 import json
 import logging
 import re
-from datetime import time
+from datetime import date, time
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
@@ -110,6 +110,8 @@ def get_neighbor_notices_pdf(
         raise HTTPException(
             status_code=400, detail=f"Enter and save the {', '.join(missing)} in Planning & Zoning before printing notice letters.",
         )
+    if date.fromisoformat(pd["public_hearing_date"]) < city_today():
+        raise HTTPException(status_code=400, detail="The Public Hearing Date has passed. Enter and save a new one before printing notice letters.")
     comments_to = pd.get("hearing_comments_to") or office_address
     if not comments_to:
         raise HTTPException(

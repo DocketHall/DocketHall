@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import { api } from '../../../core/api.js';
+import { api, todayIso } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -92,7 +92,7 @@ export default function InspectionScheduling({ permit, isManager, busy, setBusy,
           </div>
           <div className="field">
             <label htmlFor="permitinspectionstab-requested-scheduled-date">Requested / Scheduled Date</label>
-            <input id="permitinspectionstab-requested-scheduled-date" type="date" name="scheduled_date" value={inspDate} onChange={(e) => setInspDate(e.target.value)} aria-describedby={isManager ? undefined : 'inspection-date-hint'} />
+            <input id="permitinspectionstab-requested-scheduled-date" type="date" min={isManager ? undefined : todayIso()} name="scheduled_date" value={inspDate} onChange={(e) => setInspDate(e.target.value)} aria-describedby={isManager ? undefined : 'inspection-date-hint'} />
             {!isManager && <p id="inspection-date-hint" className="field-hint">A weekday that is not a federal holiday. Staff confirm it.</p>}
           </div>
           <div className="field">

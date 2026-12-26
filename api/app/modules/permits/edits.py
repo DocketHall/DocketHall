@@ -22,6 +22,7 @@ import json
 from fastapi import HTTPException, Request
 from psycopg import sql
 
+from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...field_errors import field_error
 from ...money import require_fee
@@ -89,9 +90,27 @@ def without_paid_status(body: PermitPatchIn, cur: dict) -> PermitPatchIn:
     return body.model_copy(update={"payment_status": None})
 
 
+_HEARING_DATES = (
+    ("public_hearing_date", "Public Hearing Date"),
+    ("planning_commission_date", "Planning Commission Date"),
+    ("council_hearing_date", "Council Hearing Date"),
+)
+
+
+def _check_hearing_dates(conn: Conn, new: dict, old: dict) -> None:
+    """A hearing is not set for a day that has passed. A date already saved may stay as it is."""
+    today = city_today(conn)
+    for key, label in _HEARING_DATES:
+        day = new.get(key)
+        if day and day != old.get(key) and date.fromisoformat(day) < today:
+            raise HTTPException(status_code=400, detail=f"{label} has passed. Choose today or a later date.")
+
+
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
     check_changed_details(body, cur)
+    if body.planning_data is not None:
+        _check_hearing_dates(conn, clean_planning_data(body.planning_data), clean_planning_data(cur["planning_data"]))
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
     exp_clause, exp_params = _expiry_assignment(body.expires_at)
     if body.assessment_final_date is not None:
