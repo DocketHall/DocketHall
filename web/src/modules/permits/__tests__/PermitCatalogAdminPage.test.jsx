@@ -570,6 +570,7 @@ describe('an escrow written only in the fee text', () => {
   ])('warns for "%s" with %s cents set: %s', async (fee_amount, escrow_cents, warned) => {
     serveCatalog({ uses: [{ ...deck, fee_amount, escrow_cents }] });
     await show();
+    click('Expand Building');
     expect(Boolean(screen.queryByText(warning))).toBe(warned);
   });
 });
