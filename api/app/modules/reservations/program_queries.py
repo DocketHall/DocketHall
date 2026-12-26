@@ -320,6 +320,12 @@ def lock_registration_status(conn: Conn, registration_id: int) -> str | None:
     return row["status"] if row else None
 
 
+def registration_is_paid(conn: Conn, registration_id: int) -> bool:
+    return conn.execute(
+        "SELECT 1 FROM program_registrations WHERE id = %s AND payment_status = 'paid'", (registration_id,)
+    ).fetchone() is not None
+
+
 def update_registration(conn: Conn, registration_id: int, changes: dict, *, keep_place: bool) -> Row:
     """Save what staff changed. `keep_place` marks the place confirmed, so it no longer expires."""
     kept = {"confirmed_at": sql.SQL("COALESCE(confirmed_at, now())"), "hold_expires_at": None} if keep_place else {}

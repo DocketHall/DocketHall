@@ -27,6 +27,7 @@ from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...field_errors import field_error
 from ...money import exact, round_dollars
+from ...payment_receipts import email_payment_receipt
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
 from .fees import (
     PLAN_REVIEW_PCT,
@@ -200,6 +201,12 @@ def _pay_fee_line(
         conn.execute("UPDATE permit_fee_entries SET status = 'paid', paid_at = now() WHERE id = %s", (fee_id,))
 
 
+def _send_receipt(conn: Conn, permit_id: int, cents: int, method: str) -> None:
+    """Email the applicant a receipt for money just recorded on their permit."""
+    permit = get_permit_or_404(conn, permit_id)
+    email_payment_receipt(conn, resolve_applicant_email(conn, permit), f"permit {permit['permit_number']}", cents, method)
+
+
 def _announce_entry(
     conn: Conn, permit: dict, entry: _NewEntry, username: str, request: Request | None
 ) -> None:
@@ -262,6 +269,7 @@ def record_fee_entry(
                 method=body.payment_method, reference=body.reference_number, username=user["username"],
             )
         sync_permit_fee_totals(conn, permit_id)
+        _send_receipt(conn, permit_id, paid_cents if paid_fee else (cents if etype == "payment" else 0), body.payment_method)
         if etype in ("payment", "waiver") or paid_fee:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
         conn.execute(
@@ -374,6 +382,7 @@ def update_fee_entry(
         if existing["entry_type"] in ("escrow_deposit", "escrow_refund") and new_cents not in (None, existing["amount_cents"]):
             _require_escrow_covers_releases(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
+        _send_receipt(conn, permit_id, paid_cents, body.payment_method)
         if marks_paid:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
         conn.execute(

@@ -35,6 +35,7 @@ from ..civic_time import city_today
 from ..db import pool
 from ..field_errors import field_error
 from ..money import format_cents, parse_fee_cents, read_cents
+from ..payment_receipts import bill_name, email_payment_receipt
 from .bill_access import (
     ALL_BILL_TYPES as ALL_BILL_TYPES,
     bill_types_allowed_for,
@@ -350,6 +351,11 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
             raise HTTPException(status_code=404, detail="Bill not found")
         if new_paid != prev_paid:
             _record_paid_change(conn, bill_id, new_paid - prev_paid, row, body, user["username"])
+            # Less than before is a correction, which the helper sends nothing for.
+            email_payment_receipt(
+                conn, row["payer_email"] or "", bill_name(row["bill_type"], row["reference_number"]),
+                new_paid - prev_paid, row["payment_method"] or "",
+            )
         follow_bill(conn, existing, row)
         if existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS:
             _email_decision(row, existing, _staff_notes(body.dispute_notes, existing["dispute_notes"]), conn=conn)
@@ -495,6 +501,7 @@ def apply_bill_payment(
         (bill_id, pay_cents, method, payment_ref, actor_username),
     )
     follow_bill(conn, r, row)
+    email_payment_receipt(conn, row["payer_email"] or "", bill_name(row["bill_type"], row["reference_number"]), pay_cents, method)
     record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: +${pay_cents / 100:.2f} via {method}", conn=conn)
     return row
 
