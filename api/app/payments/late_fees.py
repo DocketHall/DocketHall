@@ -38,6 +38,7 @@ from .bill_kinds import GENERAL_KINDS, find_bill_kind
 from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
+from ..dates import in_words
 
 
 router = APIRouter()
@@ -104,7 +105,7 @@ def _bill_noun(row) -> str:
 def _late_fee_email(row, fee_cents: int, new_amt: str) -> LateFeeEmail:
     ref_num = row["reference_number"]
     subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
-    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {row['due_date']}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
+    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {in_words(row['due_date'])}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
     return row["payer_email"], subj, body_txt, row["id"]
 
 
@@ -394,7 +395,7 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
         queued = mail.send_direct_email(
             [r["payer_email"]],
             f"[DocketHall] Delinquency Notice — {ref_num}",
-            f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {r['due_date']}) has not been paid in full. "
+            f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {in_words(r['due_date'])}) has not been paid in full. "
             f"Current amount due: {format_cents(r['amount_due_cents'])}. Please remit payment promptly.",
             link_path=pay_link(ref_num),
             request=request,

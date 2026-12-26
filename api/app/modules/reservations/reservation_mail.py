@@ -24,14 +24,15 @@ from fastapi import Request
 from ...mail import send_direct_email, send_notification_email
 from ...rows import Conn
 from .links import facility_path
+from ...dates import in_words
 
 CONFIRM_LINK_HOURS = 24
 
 
 def reservation_when(res: dict) -> str:
     if res["rental_mode"] == "hourly":
-        return f"{res['event_date']} ({res['start_time']}–{res['end_time']})"
-    return f"{res['event_date']} (Full Day / 24hrs)"
+        return f"{in_words(res['event_date'])} ({res['start_time']}–{res['end_time']})"
+    return f"{in_words(res['event_date'])} (Full Day / 24hrs)"
 
 
 def ask_to_confirm(res: dict, link: str, request: Request, *, conn: Conn) -> bool:

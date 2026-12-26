@@ -23,7 +23,7 @@ from psycopg import sql
 from ...env import settings as env_settings
 from ...audit import record_audit
 from ...civic_time import city_today, is_business_day
-from ...dates import parse_optional_date
+from ...dates import in_words, parse_optional_date
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -223,7 +223,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                 [applicant_email],
                 f"[DocketHall] Inspection {result.title()} — Permit {permit['permit_number']}",
                 f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']}) is {result}"
-                + (f" for {body.scheduled_date.strip()}" if body.scheduled_date.strip() else "")
+                + (f" for {in_words(body.scheduled_date.strip())}" if body.scheduled_date.strip() else "")
                 + "."
                 + _corrections(result, checklist, notes),
                 link_path="/app#my-permits",
@@ -324,7 +324,7 @@ def edit_inspection(
                 [applicant_email],
                 f"[DocketHall] Inspection Updated ({row['result'].title()}) — Permit {permit['permit_number']}",
                 f"Inspection '{row['inspection_type']}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row['result']}'"
-                + (f" for {row['scheduled_date']}" + (f" ({row['requested_window']})" if row["requested_window"] else "") if row["result"] == "scheduled" and row["scheduled_date"] else "")
+                + (f" for {in_words(row['scheduled_date'])}" + (f" ({row['requested_window']})" if row["requested_window"] else "") if row["result"] == "scheduled" and row["scheduled_date"] else "")
                 + "."
                 + _corrections(row["result"], row["checklist"], row["notes"]),
                 link_path="/app#my-permits",

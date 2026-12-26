@@ -65,6 +65,15 @@ def parse_optional_timestamp(raw: str | None, error: str = "Invalid datetime for
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+def in_words(value: date | str | None) -> str:
+    """A date as people read it, "January 12, 2027". Text that is not a stored date is given back as it is."""
+    try:
+        day = value if isinstance(value, date) else date.fromisoformat(str(value or ""))
+    except ValueError:
+        return str(value or "")
+    return f"{day:%B} {day.day}, {day.year}"
+
+
 def add_months(start: date, months: int) -> date:
     """The same day `months` later, or the last day of that month when it is shorter."""
     month_index = (start.month - 1) + months
