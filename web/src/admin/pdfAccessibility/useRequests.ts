@@ -32,7 +32,7 @@ const QUESTIONS: Partial<Record<string, [string, string]>> = {
 function linkNote({ web_version_url: url }: RemediationRequest) {
   return url
     ? ' The email links to the published web version.'
-    : ' No web version of this document is published, so the email has no link. Say in the resolution note where to get the accessible copy.';
+    : ' No web version of this document is published, so the email has no link. A resolution note saying where to get the accessible copy is needed.';
 }
 
 /** Residents' requests for accessible versions. */

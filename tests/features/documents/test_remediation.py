@@ -543,3 +543,15 @@ class RemediationTests(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             ocr.extract_pdf_document(pdf, enable_ocr=False)
         self.assertIn("(1001 > 1000)", str(ctx.exception))
+
+
+@pytest.mark.parametrize("note", [None, "  "])
+def test_a_request_is_not_fulfilled_with_nothing_to_open_or_read(admin_client, anon_client, note):
+    req = anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_phone": "555-010-0123"}).json()
+    url = f"/api/pdf/remediation-requests/{req['id']}"
+    res = admin_client.patch(url, json={"status": "fulfilled", **({} if note is None else {"resolution_note": note})})
+    assert res.status_code == 400 and "no published web version" in res.json()["detail"]
+    listed = admin_client.get("/api/pdf/remediation-requests").json()["items"]
+    assert next(r for r in listed if r["id"] == req["id"])["status"] == "open"
+    assert admin_client.patch(url, json={"status": "declined"}).status_code == 200
+    assert admin_client.patch(url, json={"status": "fulfilled", "resolution_note": "Mailed."}).status_code == 200
