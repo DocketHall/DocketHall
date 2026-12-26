@@ -122,3 +122,14 @@ class AuditLogTests(unittest.TestCase):
             subscriptions.delete_subscriber(4, {"username": "clerk"})
         self.assertEqual(len(sub_audits), 1)
         self.assertEqual(sub_audits[0][1], "subscription.deleted")
+
+
+def test_an_old_entry_with_a_description_for_a_category_is_filed_under_its_action(admin_client):
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO core_audit_log (actor_username, action, target_type) VALUES ('admin', 'ai.configure', %s)",
+            ("Configured the assistant (cap=$1.00/day)",),
+        )
+    res = admin_client.get("/api/audit", params={"target_type": "ai"}).json()
+    assert [(i["target_type"], i["summary"]) for i in res["items"]] == [("ai", "Configured the assistant (cap=$1.00/day)")]
+    assert not [t for t in res["target_types"] if "Configured" in t]

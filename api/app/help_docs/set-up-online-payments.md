@@ -43,7 +43,7 @@ When a payer disputes a charge, or someone refunds a payment in Stripe, it is li
 
 ## If something goes wrong
 
-- The card shows **Key Not Confirmed**: Stripe has not confirmed the key, or has rejected it. Administrators also see an action item. Select **Save & Validate Stripe**, or enter a new key. Once Stripe rejects a key, residents are not offered card payment until one it accepts is saved.
+- The card shows **Key Not Confirmed**: Stripe has not confirmed the key, or has rejected it. Administrators also see an action item. Select **Save & Validate Stripe**, or enter a new key. A key Stripe has never confirmed is checked when a resident first opens a page that offers card payment. Once Stripe rejects a key, residents are not offered card payment until one it accepts is saved.
 - A paid bill still shows unpaid: check the webhook address, events and signing secret in Stripe.
 - Disputes and refunds made in Stripe are not listed: add `charge.dispute.created` and `charge.refunded` to the webhook in Stripe. A webhook made for an earlier version does not have them. Each city needs a webhook at its own address.
 - Failed refunds are not listed: add `refund.failed` and `refund.updated` to the webhook in Stripe.

@@ -205,3 +205,12 @@ def test_the_lists_are_short():
 def test_someone_who_may_only_apply_for_permits_is_told_nothing(tool, args):
     add_permit("PRM-1", applicant="Zoe")
     assert "Insufficient permissions" in refused(tool, staff("permits.submit"), **args)
+
+
+def test_the_date_each_application_was_sent_in_is_given_and_can_order_them():
+    first, second = add_permit("PRM-1"), add_permit("PRM-2")
+    for permit, day in ((first, "2026-03-09 18:00+00"), (second, "2026-01-05 18:00+00")):
+        sql("INSERT INTO permit_activity_log (permit_id, action, created_at) VALUES (%s, 'Submitted', %s)", permit, day)
+    assert numbers(oldest_first=True) == ["PRM-2", "PRM-1"]
+    assert [p["submitted_on"] for p in done("list_permits")["permits"]] == ["2026-01-05", "2026-03-09"]
+    assert done("get_permit_details", permit_number="PRM-1")["permit"]["submitted_on"] == "2026-03-09"

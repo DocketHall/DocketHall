@@ -33,6 +33,8 @@ An administrator.
 
 If email is set up, the person gets a message to verify their address. When they first sign in with the temporary password, DocketHall shows **Choose Your Own Password**. They cannot do anything else until they have. Someone who signs in with Microsoft 365 instead is not asked, and the temporary password stops working.
 
+Under each name the list shows the last sign-in. Creating an account on the public website counts as one.
+
 To change access later, use **Edit Grants** in the list and choose a **Position**, or pick another type in the **User Type** column and press **Change**. Permissions included in the person's role are already checked. If you have changed permissions by hand, choosing a **Position** replaces them, and DocketHall asks first. Changing the type removes extra permissions.
 
 The Actions menu in each row offers these:
