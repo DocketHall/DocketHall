@@ -200,7 +200,9 @@ def _replace_request_file(req_id: int, object_key: str, filename: str) -> tuple[
         if not locked:
             raise HTTPException(status_code=404, detail="Records request not found")
         row = save_request_file(conn, req_id, object_key, filename)
-        if row["status"] != locked["status"]:
+        # A first file for a request already answered is news too. A replacement is not.
+        first_file = row["status"] in ("ready", "fulfilled") and not locked["fulfillment_object_key"]
+        if row["status"] != locked["status"] or first_file:
             email_requester(row, conn=conn)
         return row, locked["fulfillment_object_key"]
 
