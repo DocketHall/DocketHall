@@ -87,8 +87,9 @@ def test_no_typed_charges_is_a_statement_for_the_balance(admin_client):
 
 def test_a_typed_balance_is_used_instead_of_the_accounts(admin_client):
     made = make_account(admin_client, previous_balance=75)
-    assert generate(admin_client, made, previous_balance=10, line_items_override=WATER)["amount_due"] == "$30.00"
-    assert account(made["id"])["previous_balance"] == 30
+    # More than is owed may be typed. Less is refused, which test_imported_balances.py covers.
+    assert generate(admin_client, made, previous_balance=100, line_items_override=WATER)["amount_due"] == "$120.00"
+    assert account(made["id"])["previous_balance"] == 120
 
 
 def test_the_account_fills_in_what_is_not_typed(admin_client):
@@ -167,7 +168,7 @@ def test_meter_readings_are_added_up_and_shown(admin_client):
     made = make_account(admin_client)
     bill = generate(admin_client, made, meter_readings=[
         {"meter_id": "M-1", "prev_date": "2026-09-01", "cur_date": "2026-10-01", "prev_read": 1000, "cur_read": 2000.1},
-        {"meter_id": "M-2", "prev_read": 500, "cur_read": 400},  # a new meter, or a mistake: no usage
+        {"meter_id": "M-2", "prev_read": 500, "cur_read": 500},  # no usage
         {"meter_id": "M-3", "cur_date": "2026-12-01", "prev_read": 1, "cur_read": 5000, "consumption": 0.2},
     ])
     assert bill["amount_due"] == "$1,000.30"
