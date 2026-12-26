@@ -50,6 +50,12 @@ def _overlap(one: tuple[int, int], other: tuple[int, int]) -> bool:
     return one[0] < other[1] and other[0] < one[1]
 
 
+def hours_overlap(one: Row, other: Row) -> bool:
+    """Whether two reservations of the same day want any of the same hours."""
+    first, second = (span(r["start_time"], r["end_time"]) if r["rental_mode"] == "hourly" else (0, _DAY) for r in (one, other))
+    return _overlap(first, second)
+
+
 def _clock(minutes: int) -> str:
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 

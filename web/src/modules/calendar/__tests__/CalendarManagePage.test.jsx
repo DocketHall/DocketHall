@@ -86,6 +86,30 @@ describe('events and lists', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'approved' });
   });
 
+  it('names another request for the same time in the list, and again before approving', async () => {
+    const note = 'RES-6 (sent earlier) also asks for this time.';
+    reservations = [reservation(7, { other_requests: note })];
+    show('reservations');
+    expect(await screen.findByText(note)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve reservation RES-7' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(note);
+    expect(calls('PATCH')).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve Reservation' }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+  });
+
+  it('names the other request only when a cancelled reservation is about to be restored', async () => {
+    const note = 'RES-8 (sent later) also asks for this time.';
+    reservations = [reservation(7, { status: 'cancelled', other_requests: note })];
+    show('reservations');
+    const restore = await findRowAction('Restore reservation RES-7');
+    expect(screen.queryByText(note)).toBeNull();
+    fireEvent.click(restore);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(note);
+    expect(calls('PATCH')).toHaveLength(0);
+  });
+
   it('uses time pickers and keeps an older text time that was not changed', async () => {
     show('events');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit event Event 1' }));
