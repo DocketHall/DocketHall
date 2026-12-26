@@ -149,20 +149,6 @@ describe('BillingManagePage', () => {
     });
   });
 
-  it.each([[false], [true]])('emails a new utility statement at once only when asked: %s', async (now) => {
-    serve({ '/api/payments/bills': [], 'POST /api/payments/bills': { reference_number: 'UTIL-2' } });
-    renderBilling({ fixedBillType: 'utility' });
-    fireEvent.click(await screen.findByRole('tab', { name: /Create Utility Bill/ }));
-    const box = screen.getByLabelText('Email this statement to the customer now');
-    expect(box).not.toBeChecked();
-    if (now) fireEvent.click(box);
-    fireEvent.change(screen.getByLabelText('Total Amount Due *'), { target: { value: '75' } });
-    fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Create Utility Bill' }));
-    const created = () => mockApi.mock.calls.find(([path, opts]) => path === '/api/payments/bills' && opts?.method === 'POST');
-    await waitFor(() => expect(created()).toBeTruthy());
-    expect(JSON.parse(created()[1].body)).toMatchObject({ bill_type: 'utility', send_email: now });
-  });
-
   it('does not tie a new citation to the code case of the earlier one, nor clear a half-typed bill unasked', async () => {
     window.history.replaceState(null, '', '/app/citations-manage');
     serve({ '/api/payments/bills': [{ ...BILL, bill_type: 'citation', reference_number: 'CIT-1', account_number: 'CMP-1' }] });

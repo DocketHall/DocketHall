@@ -137,5 +137,5 @@ def test_a_statement_has_no_line_for_what_is_not_charged():
     settings = {"fixed_charges": [
         {"label": "STATE SURCHARGE", "amount": 3.81}, {"label": "DROPPED FEE", "amount": 0}, {"label": "  ", "amount": 5},
     ]}
-    res = calculate_utility_charges(settings, outside_city=False)
+    res = calculate_utility_charges(settings, outside_city=False, water_consumption=0)
     assert [it["label"] for it in res["line_items"]] == ["STATE SURCHARGE"]

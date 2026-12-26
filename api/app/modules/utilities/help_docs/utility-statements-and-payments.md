@@ -32,8 +32,6 @@ Have the bill reference number, account number, name or address.
 - **Reopen**: makes a paid, waived or refunded bill owed again. A reason is required.
 - **Delete**: only for an unpaid bill with no payments.
 
-To add a bill by hand, open **Create Utility Bill**. The customer is emailed only if you check **Email this statement to the customer now**. Otherwise, select **Email Resident** beside the bill on [**Meter Reader & Billing**](/app/utilities-manage/batch) when it is ready.
-
 If a yellow box titled **Online Payments Needing Attention** appears, select **Resolve** on each payment. Apply it to a bill, or refund it in Stripe and record that here.
 
 If a box titled **Disputed and Refunded Payments** appears, the payer disputed a charge with their card company, or someone refunded a payment in Stripe. The bill is not changed:

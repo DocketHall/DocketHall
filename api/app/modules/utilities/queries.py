@@ -80,10 +80,6 @@ def lock_held_statements(conn: Conn, batch_id: str, bill_id: int | None) -> list
     ).fetchall()
 
 
-def mark_released(conn: Conn, bill_ids: list[int]) -> None:
-    conn.execute("UPDATE municipal_bills SET notice_held = FALSE, updated_at = now() WHERE id = ANY(%s)", (bill_ids,))
-
-
 def search_statements(conn: Conn, text: str, payment_status: str, limit: int) -> list[Row]:
     """The newest utility bills. ``text`` is looked for in the number, the account, the customer and the address."""
     searched = ("reference_number", "account_number", "payer_name", "service_address")
