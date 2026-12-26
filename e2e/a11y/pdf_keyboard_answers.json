@@ -1,0 +1,875 @@
+{
+ "answers": {
+  "b093beac3419d835": {
+   "sample": "agenda_minutes.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "6dce7a4c697ebd37": {
+   "sample": "agenda_minutes_draft.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "bf4e8e472cb0775b": {
+   "sample": "agenda_packet_without_cover_sheets.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "606ac7a56d30482c": {
+   "sample": "agenda_packet_revised_with_logo.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "41bcc2330c1f0aa3": {
+   "sample": "agenda_summary.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "82609f7ee5947dc5": {
+   "sample": "attachment_csv.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "c345af200245cadc": {
+   "sample": "attachment_docx.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "434f8e8e3f3d3fcc": {
+   "sample": "attachment_docx_not_shown.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "bca001e241b9390c": {
+   "sample": "attachment_jpg.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "e6245fc97ebf0c5d": {
+   "sample": "attachment_png.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "90d59d40ccb6aa1a": {
+   "sample": "attachment_pptx.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "00af0c0b0cc02ca5": {
+   "sample": "attachment_pptx_chart.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "477834fe95f5ba3e": {
+   "sample": "attachment_text.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "e44e6cea4f7ac6a2": {
+   "sample": "attachment_xlsx.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "be44321efe898b4c": {
+   "sample": "certificate_of_occupancy.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "e25f5862ee7aa7f4": {
+   "sample": "certificate_of_occupancy_without_passing.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "03bf1bd3eb93ef23": {
+   "sample": "citation_bill_receipt.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "00e7735026f76596": {
+   "sample": "code_book.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "bfaec5289ca44196": {
+   "sample": "code_section.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "bc3e05415c2f500f": {
+   "sample": "compliance_certificate.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "a119029448d0798c": {
+   "sample": "compliance_certificate_without_passing.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "c2f0d6d31c5f2e1f": {
+   "sample": "form_submission.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "abee3defa731560a": {
+   "sample": "hearing_letters.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "4254723c02025bec": {
+   "sample": "memo.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "4fd7ca7b7f336cbe": {
+   "sample": "ordinance.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "01d1ae3958827012": {
+   "sample": "permit_fee_statement.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "8fb82ccdf5361285": {
+   "sample": "permit_receipt.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "aeeaad37745a498b": {
+   "sample": "permit_summary.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "018b64d1b05bde13": {
+   "sample": "proclamation.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "601bee9d37daddb8": {
+   "sample": "report_assessor.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "afe3060dd2c5a3aa": {
+   "sample": "report_doli.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "710a421bb9edc7b5": {
+   "sample": "report_inspector.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "417a034ac6172383": {
+   "sample": "resolution.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "258e3254733f1645": {
+   "sample": "tax_roll.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "185bba6cf91ae284": {
+   "sample": "tax_roll_empty.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "573e2ef6de55acb8": {
+   "sample": "utility_bill_receipt.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "5d352f73e72c04b5": {
+   "sample": "utility_statement.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "4c0492f133a1632d": {
+   "sample": "utility_statement_batch.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "bb53bc61c36fe858": {
+   "sample": "violation_notice.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  },
+  "f2247f34a124d033": {
+   "sample": "violation_notice_with_citation.pdf",
+   "keyboard": {
+    "2.1.1": {
+     "pass": true
+    },
+    "2.1.2": {
+     "pass": true
+    },
+    "2.4.11": {
+     "pass": true
+    },
+    "2.4.3": {
+     "pass": true
+    },
+    "2.4.7": {
+     "pass": true
+    }
+   }
+  }
+ },
+ "rounds": {
+  "keyboard": {
+   "date": "2026-12-25",
+   "viewers": [
+    "chromium",
+    "firefox"
+   ],
+   "exam": [
+    {
+     "viewer": "chromium",
+     "criterion": "2.1.1",
+     "faulty": 3,
+     "missed": []
+    },
+    {
+     "viewer": "firefox",
+     "criterion": "2.1.1",
+     "faulty": 3,
+     "missed": []
+    },
+    {
+     "viewer": "chromium",
+     "criterion": "2.1.2",
+     "faulty": 1,
+     "missed": []
+    },
+    {
+     "viewer": "firefox",
+     "criterion": "2.1.2",
+     "faulty": 1,
+     "missed": []
+    },
+    {
+     "viewer": "chromium",
+     "criterion": "2.4.11",
+     "faulty": 1,
+     "missed": []
+    },
+    {
+     "viewer": "firefox",
+     "criterion": "2.4.11",
+     "faulty": 1,
+     "missed": []
+    },
+    {
+     "viewer": "chromium",
+     "criterion": "2.4.3",
+     "faulty": 2,
+     "missed": []
+    },
+    {
+     "viewer": "firefox",
+     "criterion": "2.4.3",
+     "faulty": 1,
+     "missed": []
+    },
+    {
+     "viewer": "chromium",
+     "criterion": "2.4.7",
+     "faulty": 2,
+     "missed": []
+    },
+    {
+     "viewer": "firefox",
+     "criterion": "2.4.7",
+     "faulty": 1,
+     "missed": []
+    }
+   ]
+  }
+ }
+}
