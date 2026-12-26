@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from ..audit import record_audit
 from ..auth.sessions import current_user
 from ..auth.config import require_not_demo_mode
+from ..civic_time import city_today
 from ..db import pool
 from ..field_errors import field_error
 from ..money import parse_fee_cents, read_cents
@@ -49,6 +50,8 @@ from .bill_fields import (
     BillPatchIn,
     BillType as BillType,
     read_bill_amount as read_bill_amount,
+    check_citation_amount,
+    check_new_citation,
     row_to_bill,
     validate_bill_amount,
     validate_optional_iso_date,
@@ -251,6 +254,8 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
         "gl_account_code": body.gl_account_code.strip(),
         "line_items": line_items_json,
     }
+    if body.bill_type == "citation":
+        check_new_citation(values, body.line_items or [], city_today())
     try:
         with pool.connection() as conn, conn.transaction():
             if not ref:
@@ -279,6 +284,8 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
     normalized_dispute = _read_dispute_status(body.dispute_status)
     with pool.connection() as conn, conn.transaction():
         existing = _lock_bill_for_edit(conn, bill_id, body, user)
+        if clean_due_amt and (body.bill_type or existing["bill_type"]) == "citation":
+            check_citation_amount(parse_fee_cents(clean_due_amt))
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
         prev_paid = existing["amount_paid_cents"] or 0
         new_paid = prev_paid if clean_paid_amt is None else parse_fee_cents(clean_paid_amt)

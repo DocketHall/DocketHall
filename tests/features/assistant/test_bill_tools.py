@@ -53,7 +53,7 @@ def test_a_bill_cannot_be_changed_to_an_impossible_amount(bill, amount):
 
 @pytest.mark.parametrize("tool,prefix", BILLS)
 def test_a_new_bill_is_saved_with_a_clean_amount_and_a_number_nobody_can_guess(tool, prefix):
-    refs = [done(tool, payer_name="Pat", amount_due="$1,234.5", due_date="2027-05-01")["reference_number"] for _ in range(2)]
+    refs = [done(tool, payer_name="Pat", description="Parking", amount_due="$1,234.5", due_date="2027-05-01")["reference_number"] for _ in range(2)]
     assert all(re.fullmatch(rf"{prefix}-\d{{4}}-\d{{4,}}-[0-9A-F]{{8}}", r) for r in refs), refs
     assert refs[0][-8:] != refs[1][-8:]
     assert saved(refs[0]) == (123450, None, "unpaid", "2027-05-01")
@@ -85,7 +85,7 @@ def test_payments_go_through_the_ledger_until_the_bill_is_settled(bill):
     ("create_citation", "citations.manage", "utilities.manage", "citations"),
 ])
 def test_a_bill_needs_the_permission_and_module_of_its_kind(admin_client, tool, args, make, own, other, module):
-    ref = done(make, payer_name="Pat", amount_due="50")["reference_number"]
+    ref = done(make, payer_name="Pat", description="Parking", amount_due="50")["reference_number"]
     refused(tool, staff(other), reference_number=ref, **args)
     assert saved(ref)[:3] == (5000, None, "unpaid")
     admin_client.patch(f"/api/modules/admin/{module}", json={"enabled": False})

@@ -27,7 +27,7 @@ OUT_OF_RANGE = "amount_paid must be a finite value between $0.01 and $1,000,000"
 
 
 def a_citation():
-    return done("create_citation", payer_name="Pat", amount_due="50")["reference_number"]
+    return done("create_citation", payer_name="Pat", description="Parking", amount_due="50")["reference_number"]
 
 
 def saved(reference):

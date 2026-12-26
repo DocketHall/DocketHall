@@ -23,8 +23,8 @@ Staff with the **Issue & Manage Municipal Citations** permission. The citations 
 
 1. Open [**Issue Citation**](/app/citations-manage/create).
 2. Leave **Citation # (optional)** blank to have a number made.
-3. Enter **Total Amount Due**. Add **Due Date**, **Description**, **Payer Name**, **Payer Email (links to My Account)** and **Service / Property Address**. Set **GL Account Code** if your city uses one.
-4. To break down the amount, type one item per line under **Line Items** as `Label: $Amount`.
+3. Enter **Total Amount Due**, at most $1,000,000, and a **Description** of the violation. Give the **Payer Name**, the **Service / Property Address**, or both. A **Due Date** cannot be in the past. Add **Payer Email (links to My Account)**. Set **GL Account Code** if your city uses one.
+4. To break down the amount, type one item per line under **Line Items** as `Label: $Amount`. The amounts must add up to the total.
 5. Select **Issue Citation**. You return to the [**Citations Ledger**](/app/citations-manage).
 6. Select **PDF** (in the menu at the end of the row while the bill is open) and give or mail the notice to the person.
 
@@ -52,6 +52,7 @@ Later, in the ledger, select **Record Payment** to take money. The menu at the e
 
 - "Reference number ... already exists": leave the citation number blank or use another.
 - "Enter an amount above zero, such as $65.00": the amount is empty or zero.
+- "The line items add up to ...": correct a line or **Total Amount Due**.
 - You cannot change the amount of a citation here. Delete it and issue a new one, or use [a contest review](handle-citation-contests.md) if it was contested.
 
 ## Related

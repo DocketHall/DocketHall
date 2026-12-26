@@ -23,7 +23,7 @@ import pytest
 
 
 def _bill(client, bill_type, ref):
-    r = client.post("/api/payments/bills", json={"bill_type": bill_type, "reference_number": ref, "amount_due": "$25.00", "payer_name": "Pat"})
+    r = client.post("/api/payments/bills", json={"bill_type": bill_type, "reference_number": ref, "amount_due": "$25.00", "payer_name": "Pat", "description": "Fee"})
     assert r.status_code in (200, 201), r.text
     return r.json()
 
