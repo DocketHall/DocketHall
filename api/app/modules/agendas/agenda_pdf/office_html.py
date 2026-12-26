@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 import html
 import posixpath
+import re
 import zipfile
 from collections.abc import Callable
 
@@ -30,7 +31,7 @@ from defusedxml import ElementTree as ET
 
 from ....pdf.check_office import relationship_targets
 from ....pdf.lists import MAX_LIST_DEPTH, NestedLists
-from ....pdf.ua import is_placeholder_alt
+from ....pdf.ua import is_placeholder_alt, names_the_rows
 
 logger = logging.getLogger(__name__)
 
@@ -205,6 +206,11 @@ def table_html(rows: list[list[dict]], header_rows: int, *, caption: str = "") -
     A wide table is printed in parts, and each repeats the first column so that its rows have names.
     """
     placed, width = _placed(rows)
+    # Each row's own first cell, unless a cell reaches over rows or columns there
+    first = [row[0][1] for row in placed[header_rows:] if row and row[0][0] == 0 and row[0][1].get("colspan", 1) == row[0][1].get("rowspan", 1) == 1]
+    if width > 1 and len(first) == len(rows) - header_rows and names_the_rows([re.sub(r"<[^>]*>", "", cell["html"]) for cell in first]):
+        for cell in first:
+            cell["row_header"] = True
     # The parts repeat these cells. Tables inside tables would multiply at every level, and pictures are large.
     repeated = (cell["html"] for row in placed for column, cell in row if column == 0 or cell.get("colspan", 1) > 1)
     if not _COLUMNS_PER_TABLE < width <= _MOST_COLUMNS_SPLIT or any("<table" in html or "<img" in html for html in repeated):
@@ -424,7 +430,7 @@ class _Docx:
             if not self.budget.line():
                 return ""
             self.notes.append((kind, el.get(f"{_W}id") or ""))
-            return f"<sup>[{len(self.notes)}]</sup>"
+            return f'<sup data-tag="Reference">[{len(self.notes)}]</sup>'
         if tag in (f"{_W}drawing", f"{_W}pict", f"{_W}object"):
             return self._drawing(el, extra)
         inner = "".join(self._inline(child, extra) for child in el)
@@ -564,7 +570,7 @@ class _Docx:
             for note in (root if root is not None else []):
                 found[(kind, note.get(f"{_W}id") or "")] = self._note_text(note).strip()
         return [
-            f"<p>[{n}] {escape_html(self.budget.text(found.get(key, '')))}</p>" for n, key in enumerate(self.notes, start=1)
+            f'<p data-tag="Note">[{n}] {escape_html(self.budget.text(found.get(key, "")))}</p>' for n, key in enumerate(self.notes, start=1)
         ]
 
 

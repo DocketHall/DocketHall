@@ -160,7 +160,7 @@ def _certificate_html(conn: Conn, permit: dict, *, passed: bool) -> str:
         f"<p>{esc(text)}</p>"
         f"{kv_table_html(rows, caption='Certificate Details')}"
         f"{inspections}"
-        f'<p class="signature">Authorized Municipal Official: {blank("16em")} &nbsp;&nbsp; Date: {blank("8em")}</p>'
+        f'<p class="signature">Authorized Municipal Official: {blank("16em", "Signature")} &nbsp;&nbsp; Date: {blank("8em", "Date")}</p>'
         f"{other_format_html(conn)}"
     )
 
@@ -187,9 +187,9 @@ def qr_verification_html(label: str, verify_url: str, *, alt: str) -> str:
         'display:flex;justify-content:space-between;align-items:center;gap:12pt;">'
         '<div style="font-size:8.5pt;min-width:0;overflow-wrap:anywhere;">'
         '<h2 style="margin:0;border:none;padding:0;font-size:8.5pt;color:inherit;">Official Verification</h2>'
-        f"{esc(label)}<br/>"
-        f"Authorized Official: {blank('14em')}<br/>"
-        f"Verify: {esc(verify_url)}"
+        f'<div data-tag="P">{esc(label)}<br/>'
+        f"Authorized Official: {blank('14em', 'Signature')}<br/>"
+        f"Verify: {esc(verify_url)}</div>"
         "</div>"
         f"{qr_img}"
         "</div>"

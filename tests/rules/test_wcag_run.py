@@ -42,12 +42,17 @@ def write(root, name, value):
     path.write_text(value if isinstance(value, str) else json.dumps(value), encoding="utf-8")
 
 
-def published(root, web="Passed", pdf="Passed"):
+def published(root, web="Passed", pdf="Passed", matterhorn="Passed"):
     row = {"id": "2.4.2", "title": "Page Titled", "note": ""}
     write(root, gate.PARTS["web"]["published"], {"criteria": [{**row, "result": web}]})
     write(root, gate.PARTS["pdf"]["published"], {
         "kinds": [{"id": "memo", "name": "Memos"}, {"id": "bill", "name": "Bills"}],
         "criteria": [{**row, "results": {"memo": "Does not apply", "bill": pdf}}],
+    })
+    write(root, gate.PARTS["matterhorn"]["published"], {
+        "kinds": [{"id": "memo", "name": "Memos"}],
+        "criteria": [{"id": "18-002", "title": "No subtype", "note": "", "results": {"memo": matterhorn}},
+                     {"id": "23-001", "title": "None", "note": "", "results": {"memo": "No test"}}],
     })
 
 
@@ -61,6 +66,7 @@ def released(tmp_path):
     write(tmp_path, ANSWERS, {"a": {"pass": True}})
     write(tmp_path, "e2e/a11y/criteria.json", [{"id": "2.4.2"}])
     write(tmp_path, "e2e/a11y/pdf_criteria.json", {"criteria": {"2.4.2": {}}})
+    write(tmp_path, gate.PARTS["matterhorn"]["criteria"], {"criteria": {"18-002": {}, "23-001": {}}})
     published(tmp_path)
     commit(tmp_path)
     record(tmp_path)
@@ -73,7 +79,7 @@ def commit(root):
 
 
 def record(root):
-    for part in ("voiceover", "web", "pdf"):
+    for part in ("voiceover", "web", "pdf", "matterhorn"):
         gate.save_record(root, part, "2026-12-25")
     commit(root)
 
@@ -114,17 +120,27 @@ def test_without_a_full_run_nothing_may_be_released(released):
     found = problems(released)
     assert "[web] The web results have no record of a full run." in found
     assert "[pdf] The PDF results have no record of a full run." in found
+    assert "[pdf] The Matterhorn results have no record of a full run." in found
 
 
 @pytest.mark.parametrize(("results", "expected"), [
     ({"web": "Did not pass"}, "[web] 2.4.2 Page Titled: Did not pass."),
     ({"web": "Not tested"}, "[web] 2.4.2 Page Titled: Not tested."),
     ({"pdf": "Not tested"}, "[pdf] 2.4.2 Page Titled: Not tested for Bills."),
+    ({"matterhorn": "Did not pass"}, "[matterhorn] 18-002 No subtype: Did not pass."),
 ])
 def test_a_criterion_that_did_not_pass_is_listed(released, results, expected):
     published(released, **results)
     record(released)
     assert problems(released) == expected
+
+
+def test_a_change_to_the_matterhorn_test_makes_only_its_results_old(released):
+    write(released, "scripts/matterhorn_checks.py", "changed")
+    commit(released)
+    assert problems(released, "pdf").startswith("[pdf] The Matterhorn results came from commit")
+    assert "The PDF results" not in problems(released, "pdf")
+    assert problems(released, "web") == ""
 
 
 def test_a_criterion_without_a_result_is_listed(released):

@@ -1,0 +1,1691 @@
+{
+ "about": "The failure conditions of the Matterhorn Protocol 1.1, and how each is tested for the PDFs DocketHall makes. scripts/matterhorn.py reads this.",
+ "source": {
+  "title": "Matterhorn Protocol 1.1, PDF/UA-1 Failure Conditions",
+  "copyright": "© 2021 PDF Association",
+  "license": "Creative Commons Attribution 4.0 International",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "url": "https://pdfa.org/resource/the-matterhorn-protocol/",
+  "changes": "\"title\", \"note\", \"section\", \"type\", \"how\" and \"see\" are the protocol's own. Line breaks were removed, notes were put apart and two typing errors in 01-006 were mended. \"test\" is DocketHall's."
+ },
+ "counts": {
+  "checkpoints": 31,
+  "conditions": 137,
+  "M": 87,
+  "H": 48,
+  "no_test": 2,
+  "note": "The introduction to version 1.1 says 136 conditions, of which 47 are for people. Its tables list 137 and 48: version 1.1 added 13-008 and the introduction was not changed."
+ },
+ "criteria": {
+  "01-001": {
+   "title": "Artifact is tagged as real content.",
+   "checkpoint": "Real content tagged",
+   "section": "UA1:7.1-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "judge": true
+   }
+  },
+  "01-002": {
+   "title": "Real content is marked as artifact.",
+   "checkpoint": "Real content tagged",
+   "section": "UA1:7.1-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "untagged_words"
+    ],
+    "judge": true
+   }
+  },
+  "01-003": {
+   "title": "Content marked as Artifact is present inside tagged content.",
+   "checkpoint": "Real content tagged",
+   "section": "UA1:7.1-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-1"
+    ]
+   }
+  },
+  "01-004": {
+   "title": "Tagged content is present inside content marked as Artifact.",
+   "checkpoint": "Real content tagged",
+   "section": "UA1:7.1-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-2"
+    ]
+   }
+  },
+  "01-005": {
+   "title": "Content is neither marked as Artifact nor tagged as real content.",
+   "checkpoint": "Real content tagged",
+   "section": "UA1:7.1-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-3"
+    ]
+   }
+  },
+  "01-006": {
+   "title": "The structure type and attributes of a structure element are not semantically appropriate for the structure element. All of the following structure types must be taken into account: <Document>, <Part>, <Art>, <Sect>, <Div>, <BlockQuote>, <Caption>, <TOC>, <TOCI>, <Index>, <NonStruct>, <Private>, <P>, <H>, <H1>, <H2>, <H3>, <H4>, <H5>, <H6>, <L>, <LI>, <Lbl>, <LBody>, <Table>, <TR>, <TH>, <TD>, <THead>, <TBody>, <TFoot>, <Span>, <Quote>, <Note>, <Reference>, <BibEntry>, <Code>, <Link>, <Annot>, <Ruby>, <Warichu>, <RB>, <RT>, <RP>, <WT>, <WP>, <Figure>, <Formula>, <Form>.",
+   "note": "NOTE 1: Structure type is not semantically appropriate if the nature of the content inside the structure element does not match the structure type of the structure element. NOTE 2: For any non-standard structure types, the standard structure type to which the type is role-mapped shall be used for validation. NOTE 3: Tables are regular when the number of logical cells is equal in each row after accounting for RowSpan and ColSpan attributes. While PDF/UA-1 does not prohibit irregular tables, irregular tables are almost always a strong indicator of improper table structure. It may be a good idea to raise a warning when such tables are encountered, but it is not required by the Matterhorn Protocol. NOTE 4: The value of table cell attributes is a function of the cell’s semantic role in the table’s structure. Therefore, a <TH> cell may not include a Scope attribute with an inappropriate value.",
+   "checkpoint": "Real content tagged",
+   "section": "UA1:7.1-2",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "bare_words",
+     "empty_elements"
+    ],
+    "judge": true
+   }
+  },
+  "01-007": {
+   "title": "Suspects entry has a value of true.",
+   "checkpoint": "Real content tagged",
+   "section": "UA1:7.1-11",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-4"
+    ]
+   }
+  },
+  "02-001": {
+   "title": "One or more non-standard tag’s mapping does not terminate with a standard type.",
+   "note": "NOTE: Although PDF/UA defines the nomenclature for heading levels above <H6> (<Hn>), these are not standard structure types (as defined in ISO 32000-1) and therefore <Hn> tags must (PDF/UA-1 7.1, paragraph 1) be role-mapped to a standard structure type. According to PDF/UA-1, PDF/UA-conforming processors are expected to ignore such mappings and respect the heading level.",
+   "checkpoint": "Role Mapping",
+   "section": "UA1:7.1-3",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-5"
+    ]
+   }
+  },
+  "02-002": {
+   "title": "The mapping of one or more non-standard types is semantically inappropriate.",
+   "checkpoint": "Role Mapping",
+   "section": "UA1:7.1-3",
+   "type": "Doc",
+   "how": "H",
+   "test": {
+    "absent": "role_map"
+   }
+  },
+  "02-003": {
+   "title": "A circular mapping exists",
+   "checkpoint": "Role Mapping",
+   "section": "UA1:7.1-3",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-6"
+    ]
+   }
+  },
+  "02-004": {
+   "title": "One or more standard types are remapped.",
+   "checkpoint": "Role Mapping",
+   "section": "UA1:7.1-4",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-7"
+    ]
+   }
+  },
+  "03-001": {
+   "title": "One or more Actions lead to flickering.",
+   "checkpoint": "Flickering",
+   "section": "UA1:7.1-5",
+   "type": "Page",
+   "how": "H",
+   "test": {
+    "absent": "actions"
+   }
+  },
+  "03-002": {
+   "title": "One or more multimedia objects contain flickering content.",
+   "checkpoint": "Flickering",
+   "section": "UA1:7.1-5",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "absent": "media"
+   }
+  },
+  "03-003": {
+   "title": "One or more JavaScript actions lead to flickering.",
+   "checkpoint": "Flickering",
+   "section": "UA1:7.1-5",
+   "type": "JS",
+   "how": "H",
+   "test": {
+    "absent": "scripts"
+   }
+  },
+  "04-001": {
+   "title": "Information is conveyed by contrast, color, format or layout, or some combination thereof but the content is not tagged to reflect all meaning conveyed by the use of contrast, color, format or layout, or some combination thereof.",
+   "checkpoint": "Color and Contrast",
+   "section": "UA1:7.1-6",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "judge": true
+   }
+  },
+  "05-001": {
+   "title": "Media annotation present, but audio content not available in another form.",
+   "note": "NOTE 1: An example of another form is a transcript.",
+   "checkpoint": "Sound",
+   "section": "UA1:7.1-7",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "absent": "media"
+   }
+  },
+  "05-002": {
+   "title": "Audio annotation present, but content not available in another form.",
+   "note": "NOTE 2: An example of another form is a transcript.",
+   "checkpoint": "Sound",
+   "section": "UA1:7.1-7",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "absent": "media"
+   }
+  },
+  "05-003": {
+   "title": "JavaScript uses beep function but does not provide another means of notification.",
+   "checkpoint": "Sound",
+   "section": "UA1:7.1-7",
+   "type": "JS",
+   "how": "H",
+   "test": {
+    "absent": "scripts"
+   }
+  },
+  "06-001": {
+   "title": "Document does not contain an XMP metadata stream",
+   "checkpoint": "Metadata",
+   "section": "UA1:7.1-8",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-8"
+    ]
+   }
+  },
+  "06-002": {
+   "title": "The XMP metadata stream in the Catalog dictionary does not include the PDF/UA identifier.",
+   "checkpoint": "Metadata",
+   "section": "UA1:5",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "5-1",
+     "5-2",
+     "5-3"
+    ]
+   }
+  },
+  "06-003": {
+   "title": "XMP metadata stream does not contain dc:title",
+   "checkpoint": "Metadata",
+   "section": "UA1:7.1-8",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-9"
+    ]
+   }
+  },
+  "06-004": {
+   "title": "dc:title does not clearly identify the document",
+   "checkpoint": "Metadata",
+   "section": "UA1:7.1-8",
+   "type": "Doc",
+   "how": "H",
+   "test": {
+    "checks": [
+     "title"
+    ],
+    "judge": true
+   }
+  },
+  "07-001": {
+   "title": "ViewerPreferences dictionary of the Catalog dictionary does not contain a DisplayDocTitle entry.",
+   "checkpoint": "Dictionary",
+   "section": "UA1:7.1-9",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-10"
+    ]
+   }
+  },
+  "07-002": {
+   "title": "ViewerPreferences dictionary of the Catalog dictionary contains a DisplayDocTitle entry with a value of false.",
+   "checkpoint": "Dictionary",
+   "section": "UA1:7.1-9",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.1-10"
+    ]
+   }
+  },
+  "08-001": {
+   "title": "OCR-generated text contains significant errors.",
+   "checkpoint": "OCR Validation",
+   "section": "UA1:7.1-10",
+   "type": "Page",
+   "how": "H",
+   "test": {
+    "absent": "hidden_text"
+   }
+  },
+  "08-002": {
+   "title": "OCR-generated text is not tagged",
+   "checkpoint": "OCR Validation",
+   "section": "UA1:7.1-10",
+   "type": "Page",
+   "how": "H",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "absent": "hidden_text"
+   }
+  },
+  "09-001": {
+   "title": "Tags are not in logical reading order.",
+   "checkpoint": "Appropriate Tags",
+   "section": "UA1:7.2-1",
+   "type": "Doc",
+   "how": "H",
+   "test": {
+    "checks": [
+     "order"
+    ],
+    "judge": true
+   }
+  },
+  "09-002": {
+   "title": "Structure elements are nested in a semantically inappropriate manner. (e.g., a table inside a heading).",
+   "checkpoint": "Appropriate Tags",
+   "section": "UA1:7.2-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "judge": true
+   }
+  },
+  "09-003": {
+   "title": "The structure type (after applying any role- mapping as necessary) of a structure element is not semantically appropriate.",
+   "checkpoint": "Appropriate Tags",
+   "section": "UA1:7.2-1",
+   "type": "Object",
+   "how": "H",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "same_as": "01-006"
+   }
+  },
+  "09-004": {
+   "title": "A table-related structure element is used in a way that does not conform to the syntax defined in ISO 32000-1, Table 337.",
+   "checkpoint": "Appropriate Tags",
+   "section": "UA1:7.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.2-3",
+     "7.2-4",
+     "7.2-5",
+     "7.2-6",
+     "7.2-7",
+     "7.2-8",
+     "7.2-9",
+     "7.2-10",
+     "7.2-11",
+     "7.2-12",
+     "7.2-13",
+     "7.2-14",
+     "7.2-16",
+     "7.2-36",
+     "7.2-37",
+     "7.2-38",
+     "7.2-39",
+     "7.2-42",
+     "7.2-43"
+    ]
+   }
+  },
+  "09-005": {
+   "title": "A list-related structure element is used in a way that does not conform to Table 336 in ISO 32000-1.",
+   "checkpoint": "Appropriate Tags",
+   "section": "UA1:7.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.2-17",
+     "7.2-18",
+     "7.2-19",
+     "7.2-20",
+     "7.2-40"
+    ]
+   }
+  },
+  "09-006": {
+   "title": "A TOC-related structure element is used in a way that does not conform to Table 333 in ISO 32000-1.",
+   "checkpoint": "Appropriate Tags",
+   "section": "UA1:7.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.2-26",
+     "7.2-27",
+     "7.2-28"
+    ]
+   }
+  },
+  "09-007": {
+   "title": "A Ruby-related structure element is used in a way that does not conform to Table 338 in ISO 32000-1.",
+   "checkpoint": "Appropriate Tags",
+   "section": "UA1:7.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "east_asian_tags"
+   }
+  },
+  "09-008": {
+   "title": "A Warichu-related structure element is used in a way that does not conform to Table 338 in ISO 32000-1.",
+   "checkpoint": "Appropriate Tags",
+   "section": "UA1:7.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "east_asian_tags"
+   }
+  },
+  "10-001": {
+   "title": "Character code cannot be mapped to Unicode.",
+   "checkpoint": "Character Mappings",
+   "section": "UA1:7.2-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.7-1"
+    ]
+   }
+  },
+  "11-001": {
+   "title": "Natural language for text in page content cannot be determined.",
+   "checkpoint": "Declared Natural Language",
+   "section": "UA1:7.2-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.2-34",
+     "7.2-29"
+    ]
+   }
+  },
+  "11-002": {
+   "title": "Natural language for text in Alt, ActualText and E attributes cannot be determined.",
+   "checkpoint": "Declared Natural Language",
+   "section": "UA1:7.2-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.2-21",
+     "7.2-22",
+     "7.2-23",
+     "7.2-30",
+     "7.2-31",
+     "7.2-32"
+    ]
+   }
+  },
+  "11-003": {
+   "title": "Natural language in the Outline entries cannot be determined.",
+   "checkpoint": "Declared Natural Language",
+   "section": "UA1:7.2-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.2-2"
+    ]
+   }
+  },
+  "11-004": {
+   "title": "Natural language in the Contents entry for annotations cannot be determined.",
+   "checkpoint": "Declared Natural Language",
+   "section": "UA1:7.2-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.2-24"
+    ]
+   }
+  },
+  "11-005": {
+   "title": "Natural language in the TU entry for form fields cannot be determined.",
+   "checkpoint": "Declared Natural Language",
+   "section": "UA1:7.2-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.2-25"
+    ]
+   }
+  },
+  "11-006": {
+   "title": "Natural language for document metadata cannot be determined.",
+   "checkpoint": "Declared Natural Language",
+   "section": "UA1:7.2-3",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.2-33"
+    ]
+   }
+  },
+  "11-007": {
+   "title": "Natural language is not appropriate.",
+   "checkpoint": "Declared Natural Language",
+   "section": "UA1:7.2-3",
+   "type": "All",
+   "how": "H",
+   "test": {
+    "checks": [
+     "language"
+    ],
+    "judge": true
+   }
+  },
+  "12-001": {
+   "title": "Stretched characters are not represented appropriately.",
+   "checkpoint": "Stretchable Characters",
+   "section": "UA1:7.2-4",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "absent": "stretched"
+   }
+  },
+  "13-001": {
+   "title": "Graphics objects other than text objects and artifacts are not tagged with a <Figure> tag.",
+   "checkpoint": "Graphics",
+   "section": "UA1:7.3-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "pictures"
+    ],
+    "judge": true
+   }
+  },
+  "13-002": {
+   "title": "A link with a meaningful background does not include alternative text describing both the link and the graphic’s purpose.",
+   "checkpoint": "Graphics",
+   "section": "UA1:7.3-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "absent": "picture_links"
+   }
+  },
+  "13-003": {
+   "title": "A caption is not tagged with a <Caption> tag.",
+   "checkpoint": "Graphics",
+   "section": "UA1:7.3-2",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "judge": true
+   }
+  },
+  "13-004": {
+   "title": "<Figure> tag alternative or replacement text missing.",
+   "checkpoint": "Graphics",
+   "section": "UA1:7.3-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.3-1"
+    ]
+   }
+  },
+  "13-005": {
+   "title": "ActualText used for a <Figure> for which alternative text is more appropriate.",
+   "checkpoint": "Graphics",
+   "section": "UA1:7.3-4",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "absent": "replacement_text"
+   }
+  },
+  "13-006": {
+   "title": "Graphics objects that possess semantic value only within a group of graphics objects is tagged on its own.",
+   "checkpoint": "Graphics",
+   "section": "UA1:7.3-5",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "only_with": "has_pictures",
+    "judge": true
+   }
+  },
+  "13-007": {
+   "title": "A more accessible representation is not used.",
+   "checkpoint": "Graphics",
+   "section": "UA1:7.3-6",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "only_with": "has_pictures",
+    "judge": true
+   }
+  },
+  "13-008": {
+   "title": "ActualText not present when a <Figure> is intended to be consumed primarily as text.",
+   "checkpoint": "Graphics",
+   "section": "UA1:7.3-4",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "only_with": "has_pictures",
+    "judge": true
+   }
+  },
+  "14-001": {
+   "title": "Headings are not tagged.",
+   "checkpoint": "Headings",
+   "section": "UA1:7.4-1",
+   "type": "Doc",
+   "how": "H",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "judge": true
+   }
+  },
+  "14-002": {
+   "title": "Does use numbered headings, but the first heading tag is not <H1>.",
+   "checkpoint": "Headings",
+   "section": "UA1:7.4.2-1",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.4.2-1"
+    ]
+   }
+  },
+  "14-003": {
+   "title": "Numbered heading levels in descending sequence are skipped (Example: <H3> follows directly after <H1>).",
+   "checkpoint": "Headings",
+   "section": "UA1:7.4-1",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.4.2-1"
+    ]
+   }
+  },
+  "14-004": {
+   "title": "Numbered heading tags do not use Arabic numerals and are not role mapped to heading types that do use Arabic numerals.",
+   "note": "NOTE 1: A human is required to validate that the custom structure element is intended to be a heading element. Note 2: The rule requiring Arabic numerals for headings applies to the heading subtype for the structure element or, if role mapped, to its eventual heading target.",
+   "checkpoint": "Headings",
+   "section": "UA1:7.4.3-1",
+   "type": "Object",
+   "how": "H",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "checks": [
+     "heading_tags"
+    ]
+   }
+  },
+  "14-005": {
+   "title": "Content representing a 7th level (or higher) heading does not use an <H7> (or higher) tag.",
+   "checkpoint": "Headings",
+   "section": "UA1:7.4.3-1",
+   "type": "Object",
+   "how": "H",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "absent": "deep_headings"
+   }
+  },
+  "14-006": {
+   "title": "A node contains more than one <H> tag.",
+   "checkpoint": "Headings",
+   "section": "UA1:7.4.4-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.4.4-1"
+    ]
+   }
+  },
+  "14-007": {
+   "title": "Document uses both <H> and <H#> tags.",
+   "note": "NOTE 3: In weakly-structured documents, headings always take the form <Hn> (e.g., <H1>, <H2>, <Hn>) without intervening whitespace or numerical separators.",
+   "checkpoint": "Headings",
+   "section": "UA1:7.4.4-3",
+   "type": "Doc",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.4.4-2",
+     "7.4.4-3"
+    ]
+   }
+  },
+  "15-001": {
+   "title": "A row has a header cell, but that header cell is not tagged as a header.",
+   "checkpoint": "Tables",
+   "section": "UA1:7.5-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "only_with": "has_tables",
+    "judge": true
+   }
+  },
+  "15-002": {
+   "title": "A column has a header cell, but that header cell is not tagged as a header.",
+   "checkpoint": "Tables",
+   "section": "UA1:7.5-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "only_with": "has_tables",
+    "judge": true
+   }
+  },
+  "15-003": {
+   "title": "In a table not organized with Headers attributes and IDs, a <TH> cell does not contain a Scope attribute.",
+   "checkpoint": "Tables",
+   "section": "UA1:7.5-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.5-1",
+     "7.5-2"
+    ]
+   }
+  },
+  "15-004": {
+   "title": "Content is tagged as a table for information that is not organized in rows and columns.",
+   "checkpoint": "Tables",
+   "section": "UA1:7.5-3",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "only_with": "has_tables",
+    "judge": true
+   }
+  },
+  "15-005": {
+   "title": "A given cell’s header cannot be unambiguously determined.",
+   "checkpoint": "Tables",
+   "section": "UA1:7.5-2",
+   "type": "Object",
+   "how": "H",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "checks": [
+     "cell_headers"
+    ],
+    "only_with": "has_tables",
+    "judge": true
+   }
+  },
+  "16-001": {
+   "title": "List is an ordered list, but no value for the ListNumbering attribute is present.",
+   "checkpoint": "Lists",
+   "section": "UA1:7.6-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "list_numbering"
+    ]
+   }
+  },
+  "16-002": {
+   "title": "List is an ordered list, but the ListNumbering value is not one of the following: Decimal, UpperRoman, LowerRoman, UpperAlpha, LowerAlpha.",
+   "checkpoint": "Lists",
+   "section": "UA1:7.6-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "list_numbering"
+    ]
+   }
+  },
+  "16-003": {
+   "title": "Content is a list but is not tagged as a list.",
+   "checkpoint": "Lists",
+   "section": "UA1:7.6-2",
+   "type": "Object",
+   "how": "H",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "judge": true
+   }
+  },
+  "17-001": {
+   "title": "Content is a mathematical expression but is not tagged with a <Formula> tag.",
+   "checkpoint": "Mathematical Expressions",
+   "section": "UA1:7.7-1",
+   "type": "Object",
+   "how": "H",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "judge": true
+   }
+  },
+  "17-002": {
+   "title": "<Formula> tag is missing an Alt attribute.",
+   "checkpoint": "Mathematical Expressions",
+   "section": "UA1:7.7-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.7-1"
+    ]
+   }
+  },
+  "17-003": {
+   "title": "Unicode mapping requirements are not met.",
+   "checkpoint": "Mathematical Expressions",
+   "section": "UA1:7.7-2",
+   "type": "Object",
+   "how": "M",
+   "see": [
+    "10-001"
+   ],
+   "test": {
+    "verapdf": [
+     "7.21.7-1"
+    ]
+   }
+  },
+  "18-001": {
+   "title": "Headers and footers are not marked as pagination artifacts.",
+   "checkpoint": "Page Headers and Footers",
+   "section": "UA1:7.8-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "page_furniture"
+    ],
+    "judge": true
+   }
+  },
+  "18-002": {
+   "title": "Header or footer artifacts are not classified as Header or Footer subtypes.",
+   "checkpoint": "Page Headers and Footers",
+   "section": "UA1:7.8-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "page_furniture"
+    ]
+   }
+  },
+  "19-001": {
+   "title": "Footnotes or endnotes are not tagged as <Note>.",
+   "checkpoint": "Notes and References",
+   "section": "UA1:7.9-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "judge": true
+   }
+  },
+  "19-002": {
+   "title": "References are not tagged as <Reference>.",
+   "checkpoint": "Notes and References",
+   "section": "UA1:7.9-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "judge": true
+   }
+  },
+  "19-003": {
+   "title": "ID entry of the <Note> tag is not present.",
+   "checkpoint": "Notes and References",
+   "section": "UA1:7.9-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.9-1"
+    ]
+   }
+  },
+  "19-004": {
+   "title": "ID entry of the <Note> tag is non-unique.",
+   "checkpoint": "Notes and References",
+   "section": "UA1:7.9-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.9-2"
+    ]
+   }
+  },
+  "20-001": {
+   "title": "Name entry is missing or has an empty string as its value in an Optional Content Configuration Dictionary in the Configs entry in the OCProperties entry in the Catalog dictionary.",
+   "checkpoint": "Optional Content",
+   "section": "UA1:7.10-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.10-1"
+    ]
+   }
+  },
+  "20-002": {
+   "title": "Name entry is missing or has an empty string as its value in an Optional Content Configuration Dictionary that is the value of the D entry in the OCProperties entry in the Catalog dictionary.",
+   "checkpoint": "Optional Content",
+   "section": "UA1:7.10-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.10-1"
+    ]
+   }
+  },
+  "20-003": {
+   "title": "An AS entry appears in an Optional Content Configuration Dictionary.",
+   "checkpoint": "Optional Content",
+   "section": "UA1:7.10-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.10-2"
+    ]
+   }
+  },
+  "21-001": {
+   "title": "The file specification dictionary for an embedded file does not contain F and UF entries.",
+   "checkpoint": "Embedded Files",
+   "section": "UA1:7.11-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.11-1"
+    ]
+   }
+  },
+  "22-001": {
+   "title": "Article threads do not reflect logical reading order.",
+   "checkpoint": "Article Threads",
+   "section": "UA1:7.12-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "absent": "threads"
+   }
+  },
+  "23-001": {
+   "title": "No test specific to digital signatures is required, however other provisions apply (form fields).",
+   "checkpoint": "Digital Signatures",
+   "section": "UA1:7.13-1",
+   "type": "--",
+   "how": "--",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "no_test": true
+   }
+  },
+  "24-001": {
+   "title": "Non-interactive forms are not tagged with the PrintFields attribute.",
+   "checkpoint": "Non-Interactive Forms",
+   "section": "UA1:7.14-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "printed_fields"
+    ],
+    "judge": true
+   }
+  },
+  "25-001": {
+   "title": "File contains the dynamicRender element with value “required”.",
+   "checkpoint": "XFA",
+   "section": "UA1:7.15-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.15-1"
+    ],
+    "absent": "form_fields"
+   }
+  },
+  "26-001": {
+   "title": "The file is encrypted but does not contain a P entry in its encryption dictionary.",
+   "checkpoint": "Security",
+   "section": "UA1:7.16-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.16-1"
+    ]
+   }
+  },
+  "26-002": {
+   "title": "The file is encrypted and does contain a P entry but the 10th bit position of the P entry is false.",
+   "checkpoint": "Security",
+   "section": "UA1:7.16-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.16-1"
+    ]
+   }
+  },
+  "27-001": {
+   "title": "No tests specific to navigation are required; use appropriate semantics.",
+   "checkpoint": "Navigation",
+   "section": "UA1:7.17-1",
+   "type": "--",
+   "how": "--",
+   "see": [
+    "01-006"
+   ],
+   "test": {
+    "no_test": true
+   }
+  },
+  "28-001": {
+   "title": "An annotation is not in correct reading order.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.1-2",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "link_places"
+    ]
+   }
+  },
+  "28-002": {
+   "title": "An annotation, other than of subtype Widget, Link and PrinterMark, is not a direct child of an <Annot> structure element.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.1-2",
+   "type": "Object",
+   "how": "M",
+   "see": [
+    "28-010",
+    "28-011",
+    "28-017",
+    "28-018"
+   ],
+   "test": {
+    "verapdf": [
+     "7.18.1-1"
+    ]
+   }
+  },
+  "28-003": {
+   "title": "An annotation is used for visual formatting but is not tagged according to its semantic function.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.1-3",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "link_places"
+    ]
+   }
+  },
+  "28-004": {
+   "title": "An annotation, other than of subtype Widget, does not have a Contents entry and does not have an alternative description (in the form of an Alt entry in the enclosing structure element).",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.1-4",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.1-2"
+    ]
+   }
+  },
+  "28-005": {
+   "title": "A form field does not have a TU entry and does not have an alternative description (in the form of an Alt entry in the enclosing structure element).",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.1-4",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.1-3"
+    ],
+    "absent": "form_fields"
+   }
+  },
+  "28-006": {
+   "title": "An annotation with subtype undefined in ISO 32000 does not meet 7.18.1.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.2-1",
+   "type": "Object",
+   "how": "M",
+   "see": [
+    "28-001",
+    "28-002",
+    "28-003",
+    "28-004"
+   ],
+   "test": {
+    "verapdf": [
+     "7.18.1-1",
+     "7.18.1-2"
+    ],
+    "absent": "other_annotations"
+   }
+  },
+  "28-007": {
+   "title": "An annotation of subtype TrapNet exists.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.2-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.2-1"
+    ]
+   }
+  },
+  "28-008": {
+   "title": "A page containing an annotation does not contain a Tabs entry.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.3-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.3-1"
+    ]
+   }
+  },
+  "28-009": {
+   "title": "A page containing an annotation has a Tabs entry with a value other than S.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.3-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.3-1"
+    ]
+   }
+  },
+  "28-010": {
+   "title": "A widget annotation is not nested within a <Form> tag.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.4-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.4-1"
+    ],
+    "absent": "form_fields"
+   }
+  },
+  "28-011": {
+   "title": "A link annotation is not nested within a <Link> tag.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.5-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.5-1"
+    ]
+   }
+  },
+  "28-012": {
+   "title": "A link annotation does not include an alternate description in its Contents entry.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.5-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.5-2"
+    ]
+   }
+  },
+  "28-013": {
+   "title": "An IsMap entry is present with a value of true but the functionality is not provided in some other way.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.5-3",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "absent": "image_maps"
+   }
+  },
+  "28-014": {
+   "title": "CT entry is missing from the media clip data dictionary.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.6.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.6.2-1"
+    ],
+    "absent": "media"
+   }
+  },
+  "28-015": {
+   "title": "Alt entry is missing from the media clip data dictionary.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.6.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.6.2-2"
+    ],
+    "absent": "media"
+   }
+  },
+  "28-016": {
+   "title": "File attachment annotations do not conform to 7.11.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.7-1",
+   "type": "Object",
+   "how": "M",
+   "see": [
+    "20-001"
+   ],
+   "test": {
+    "verapdf": [
+     "7.11-1"
+    ],
+    "absent": "other_annotations"
+   }
+  },
+  "28-017": {
+   "title": "A PrinterMark annotation is included in the logical structure.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.8-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.18.8-1"
+    ],
+    "absent": "other_annotations"
+   }
+  },
+  "28-018": {
+   "title": "The appearance stream of a PrinterMark annotation is not marked as Artifact.",
+   "checkpoint": "Annotations",
+   "section": "UA1:7.18.8-2",
+   "type": "Object",
+   "how": "M",
+   "see": [
+    "01-002",
+    "01-005"
+   ],
+   "test": {
+    "absent": "other_annotations"
+   }
+  },
+  "29-001": {
+   "title": "A script requires specific timing for individual keystrokes.",
+   "checkpoint": "Actions",
+   "section": "UA1:7.19-1",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "absent": "scripts"
+   }
+  },
+  "30-001": {
+   "title": "A reference XObject is present.",
+   "checkpoint": "XObjects",
+   "section": "UA1:7.20-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.20-1"
+    ]
+   }
+  },
+  "30-002": {
+   "title": "Form XObject contains MCIDs and is referenced more than once.",
+   "checkpoint": "XObjects",
+   "section": "UA1:7.20-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.20-2"
+    ]
+   }
+  },
+  "31-001": {
+   "title": "A Type 0 font dictionary with encoding other than Identity-H and Identity-V has values for Registry in both CIDSystemInfo dictionaries that are not identical.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.3-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.3.1-1"
+    ],
+    "absent": "other_encodings"
+   }
+  },
+  "31-002": {
+   "title": "A Type 0 font dictionary with encoding other than Identity-H and Identity-V has values for Ordering in both CIDSystemInfo dictionaries that are not identical.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.3.1-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.3.1-1"
+    ],
+    "absent": "other_encodings"
+   }
+  },
+  "31-003": {
+   "title": "A Type 0 font dictionary with encoding other than Identity-H and Identity-V has a value for Supplement in the CIDSystemInfo dictionary of the CID font that is less than the value for Supplement in the CIDSystemInfo dictionary of the CMap.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.3.1-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.3.1-1"
+    ],
+    "absent": "other_encodings"
+   }
+  },
+  "31-004": {
+   "title": "A Type 2 CID font contains neither a stream nor the name Identity as the value of the CIDToGIDMap entry.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.3.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "checks": [
+     "cid_maps"
+    ]
+   }
+  },
+  "31-005": {
+   "title": "A Type 2 CID font does not contain a CIDToGIDMap entry.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.3.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.3.2-1"
+    ]
+   }
+  },
+  "31-006": {
+   "title": "A CMap is neither listed as described in ISO 32000- 1:2008, 9.7.5.2, Table 118 nor is it embedded.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.3.3-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.3.3-1"
+    ],
+    "absent": "other_encodings"
+   }
+  },
+  "31-007": {
+   "title": "The WMode entry in a CMap dictionary is not identical to the WMode value in the CMap stream.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.3.3-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.3.3-2"
+    ],
+    "absent": "other_encodings"
+   }
+  },
+  "31-008": {
+   "title": "A CMap references another CMap which is not listed in ISO 32000-1:2008, 9.7.5.2, Table 118.",
+   "note": "NOTE 1: For more information see ISO 32000-1 9.7.5.3, UseCMap entry.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.3.3-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.3.3-3"
+    ],
+    "absent": "other_encodings"
+   }
+  },
+  "31-009": {
+   "title": "For a font used by text intended to be rendered the font program is not embedded.",
+   "note": "NOTE 2: A glyph is used for rendering if the text render mode is not 3 (text render mode 3 is used for invisible text).",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.4.1-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.4.1-1"
+    ]
+   }
+  },
+  "31-010": {
+   "title": "A font program is embedded that is not legally embeddable for unlimited, universal rendering.",
+   "note": "NOTE 3: Although machines may detect relevant flags, this may not correspond to actual legal circumstances.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.4.1-2",
+   "type": "Object",
+   "how": "H",
+   "test": {
+    "checks": [
+     "font_licenses"
+    ]
+   }
+  },
+  "31-011": {
+   "title": "For a font used by text the font program is embedded but it does not contain glyphs for all of the glyphs referenced by the text used for rendering.",
+   "note": "NOTE 4: A glyph is used for rendering if the text render mode is not 3 (text render mode 3 is used for invisible text).",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.4.1-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.4.1-2"
+    ]
+   }
+  },
+  "31-012": {
+   "title": "The FontDescriptor dictionary of an embedded Type 1 font contains a CharSet string, but at least one of the glyphs present in the font program is not listed in the CharSet string.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.4.2-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-013": {
+   "title": "The FontDescriptor dictionary of an embedded Type 1 font contains a CharSet string, but at least one of the glyphs listed in the CharSet string is not present in the font program.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.4.2-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-014": {
+   "title": "The FontDescriptor dictionary of an embedded CID font contains a CIDSet string, but at least one of the glyphs present in the font program is not listed in the CIDSet string.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.4.2-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "cid_sets"
+   }
+  },
+  "31-015": {
+   "title": "The FontDescriptor dictionary of an embedded CID font contains a CIDSet string, but at least one of the glyphs listed in the CIDSet string is not present in the font program.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.4.2-4",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "cid_sets"
+   }
+  },
+  "31-016": {
+   "title": "For one or more glyphs, the glyph width information in the font dictionary and in the embedded font program differ by more than 1/1000 unit.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.5-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.5-1"
+    ]
+   }
+  },
+  "31-017": {
+   "title": "A non-symbolic TrueType font is used for rendering, but none of the cmap entries in the embedded font program is a non-symbolic cmap.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-018": {
+   "title": "A non-symbolic TrueType font is used for rendering, but for at least one glyph to be rendered the glyph cannot be looked up by any of the non-symbolic cmap entries in the embedded font program.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-019": {
+   "title": "The font dictionary for a non-symbolic TrueType font does not contain an Encoding entry.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-020": {
+   "title": "The font dictionary for a non-symbolic TrueType font contains an Encoding dictionary which does not contain a BaseEncoding entry.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-4",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-021": {
+   "title": "The value for either the Encoding entry or the BaseEncoding entry in the Encoding dictionary in a non-symbolic TrueType font dictionary is neither MacRomanEncoding nor WinAnsiEncoding.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-5",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-022": {
+   "title": "The Differences array in the Encoding entry in a non-symbolic TrueType font dictionary contains one or more glyph names which are not listed in the Adobe Glyph List.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-6",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-023": {
+   "title": "The Differences array is present in the Encoding entry in a non-symbolic TrueType font dictionary but the embedded font program does not contain a (3,1) Microsoft Unicode cmap.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-7",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-024": {
+   "title": "The Encoding entry is present in the font dictionary for a symbolic TrueType font.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-8",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-025": {
+   "title": "The embedded font program for a symbolic TrueType font contains no cmap.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-9",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-026": {
+   "title": "The embedded font program for a symbolic TrueType font contains more than one cmap, but none of the cmap entries is a (3,0) Microsoft Symbol cmap.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.6-10",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "absent": "simple_fonts"
+   }
+  },
+  "31-027": {
+   "title": "A font dictionary does not contain the ToUnicode entry and none of the following is true: ■ the font uses MacRomanEncoding, MacExpertEncoding or WinAnsiEncoding ■ the font is a Type 1 or Type 3 font and the glyph names of the glyphs referenced are all contained in the Adobe Glyph List or the set of named characters in the Symbol font, as defined in ISO 32000-1:2008, Annex D ■ the font is a Type 0 font, and its descendant CIDFont uses Adobe-GB1, Adobe-CNS1, Adobe-Japan1 or Adobe-Korea1 character collections ■ the font is a non-symbolic TrueType font",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.7-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.7-1"
+    ]
+   }
+  },
+  "31-028": {
+   "title": "One or more Unicode values specified in the ToUnicode CMap are zero (0).",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.7-2",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.7-2"
+    ]
+   }
+  },
+  "31-029": {
+   "title": "One or more Unicode values specified in the ToUnicode CMap are equal to either U+FEFF or U+FFFE.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.7-3",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.7-2"
+    ]
+   }
+  },
+  "31-030": {
+   "title": "One or more characters used in text showing operators reference the .notdef glyph.",
+   "checkpoint": "Fonts",
+   "section": "UA1:7.21.8-1",
+   "type": "Object",
+   "how": "M",
+   "test": {
+    "verapdf": [
+     "7.21.8-1"
+    ]
+   }
+  }
+ }
+}

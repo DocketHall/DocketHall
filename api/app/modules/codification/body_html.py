@@ -21,7 +21,7 @@ import re
 import time
 
 from ...pdf.lists import NestedLists
-from ...pdf.ua import NO_DESCRIPTION_ALT, cell_text, esc, is_placeholder_alt
+from ...pdf.ua import NO_DESCRIPTION_ALT, cell_text, esc, is_placeholder_alt, names_the_rows
 from ...render_limits import RenderFailed
 from .pictures import picture_html
 
@@ -238,11 +238,13 @@ def _table_html(lines: list[str], i: int) -> tuple[str, int]:
     if len(columns) > _COLUMNS_ON_A_PAGE:  # each part repeats the first column, so it can be understood alone
         step = _COLUMNS_PER_PART - 1
         groups = [[0, *columns[at:at + step]] for at in range(1, len(columns), step)]
+    named = len(headers) > 1 and names_the_rows([row[0] for row in rows])
     out = []
     for group in groups:
         caption = f"<caption>Columns {group[1] + 1} to {group[-1] + 1} of {len(headers)}</caption>" if len(groups) > 1 else ""
         thead = "".join(f'<th scope="col">{cell_text(headers[c])}</th>' for c in group)
-        tbody = "".join("<tr>" + "".join(f"<td>{cell_text(row[c])}</td>" for c in group) + "</tr>" for row in rows)
+        tbody = "".join("<tr>" + "".join(
+            f'<th scope="row">{cell_text(row[c])}</th>' if c == 0 and named else f"<td>{cell_text(row[c])}</td>" for c in group) + "</tr>" for row in rows)
         out.append(f'<table class="data-table">{caption}<thead><tr>{thead}</tr></thead><tbody>{tbody}</tbody></table>')
     return "".join(out), i
 

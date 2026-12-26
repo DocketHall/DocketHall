@@ -101,6 +101,12 @@ def cell_text(text: str) -> str:
     return _LONG_WORD_RE.sub(lambda word: f'<span class="long">{word[0]}</span>', esc_lines(text))
 
 
+def names_the_rows(first_column: Sequence[str]) -> bool:
+    """Whether the first column of a table that somebody else made names its rows: words in each cell, no two alike."""
+    cells = [cell.strip() for cell in first_column]
+    return bool(cells) and len(set(cells)) == len(cells) and all(any(letter.isalpha() for letter in cell) for cell in cells)
+
+
 def _td(value: object, tag: str = "td", attrs: str = "") -> str:
     """One cell. A short value such as a date or an amount stays on one line."""
     text = str(value if value is not None else "")
@@ -121,9 +127,9 @@ def kv_table_html(rows: Iterable[tuple[str, object]], *, caption: str = "") -> s
     return f'<table class="kv-table">{cap}<tbody>{body}</tbody></table>'
 
 
-def blank(width: str) -> str:
-    """A blank to sign or date on paper: a ruled line, which a screen reader passes over. Underscores are read aloud."""
-    return f'<span style="display: inline-block; width: {width}; border-bottom: 0.75pt solid #000;">&#160;</span>'
+def blank(width: str, what: str) -> str:
+    """A blank to sign or date on paper: a ruled line, tagged as a field called ``what``. Underscores are read aloud."""
+    return f'<span data-tag="Form" title="{esc(what)}" style="display: inline-block; width: {width}; border-bottom: 0.75pt solid #000;">&#160;</span>'
 
 
 def divider() -> str:
@@ -168,7 +174,7 @@ def render_pdf_ua(
         if show_page_numbers
         else ""
     )
-    wm_html = f'<div class="draft-watermark">{esc(watermark_text)}</div>' if watermark_text else ""
+    wm_html = f'<div class="draft-watermark" data-tag="Watermark">{esc(watermark_text)}</div>' if watermark_text else ""
     full_html = f"""<!doctype html>
 <html lang="{esc(lang)}">
 <head>

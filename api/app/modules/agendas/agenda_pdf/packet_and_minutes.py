@@ -27,7 +27,7 @@ from ....pdf.ua import blank, divider, qr_img_html
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 17
+PDF_RENDERER_VERSION = 18
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -41,6 +41,7 @@ MINUTES_DRAFT_END = "[End of auto-generated draft]"
 
 
 from .doc_renderers import (
+    DRAFT_MINUTES,
     agenda_header_html,
     escape_html,
     esc_multiline,
@@ -422,7 +423,7 @@ def _attestation_html(agenda: dict, prefs: dict) -> str:
         '<div style="min-width: 0; overflow-wrap: anywhere;">'
         '<h2 style="margin: 0 0 4px; border: none; font-size: 10.5pt; color: inherit;">Official Clerk Attestation</h2>'
         f'<p class="item-meta">Approved public minutes for {city_label} (Meeting ID #{escape_html(str(aid or ""))}).</p>'
-        f'<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: {blank("16em")}</p>'
+        f'<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: {blank("16em", "Signature")}</p>'
         f'{verify_line}'
         '</div>'
         f'{qr_html}'
@@ -441,7 +442,7 @@ def build_minutes_pdf(
     prefs = preferences or {}
     logo_bytes = _city_logo(prefs, fetch_doc_bytes)
 
-    kicker_text = "DRAFT MEETING MINUTES (PENDING APPROVAL)" if watermark_draft else "MEETING MINUTES (APPROVED)"
+    kicker_text = DRAFT_MINUTES if watermark_draft else "MEETING MINUTES (APPROVED)"
     parts = [
         f'<p class="kicker" style="color: #1d4ed8;">{escape_html(kicker_text)}</p>',
         agenda_header_html(agenda, prefs, logo_bytes),
@@ -532,11 +533,11 @@ def render_legislative_document_pdf(
         sig_html = (
             '<div style="margin-top:28pt;display:flex;justify-content:space-between;gap:24pt;page-break-inside:avoid;">'
             '<div style="flex:1;min-width:0;overflow-wrap:anywhere;">'
-            '<div style="border-bottom:1px solid #334155;height:24pt;"></div>'
+            '<div data-tag="Form" title="Signature" style="border-bottom:1px solid #334155;height:24pt;"></div>'
             f'<p style="margin:4pt 0 0;font-size:9.5pt;"><strong>{escape_html(signatory_primary or "Mayor")}</strong></p>'
             '</div>'
             '<div style="flex:1;min-width:0;overflow-wrap:anywhere;">'
-            '<div style="border-bottom:1px solid #334155;height:24pt;"></div>'
+            '<div data-tag="Form" title="Signature" style="border-bottom:1px solid #334155;height:24pt;"></div>'
             f'<p style="margin:4pt 0 0;font-size:9.5pt;"><strong>Attest: {escape_html(signatory_secondary or "City Clerk")}</strong></p>'
             '</div>'
             '</div>'

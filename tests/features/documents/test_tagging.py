@@ -376,7 +376,7 @@ class Tagging2Tests(unittest.TestCase):
         self.assertIn('<table class="data-table">', joined)
         self.assertIn('<th scope="col">Structure type</th>', joined)
         self.assertIn('<th scope="col">Maximum Structure Height</th>', joined)
-        self.assertIn("<td>Detached garage</td><td>18 feet</td>", joined)
+        self.assertIn('<th scope="row">Detached garage</th><td>18 feet</td>', joined)
         self.assertNotIn("| --- |", joined)
 
         pdf_bytes = render_pdf_ua("Sec. 302.045", "<h1>Sec. 302.045</h1>" + joined)

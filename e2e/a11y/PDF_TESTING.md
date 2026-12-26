@@ -289,6 +289,24 @@ criterion. The advice to residents: on a Mac, to follow links in a PDF by keyboa
 | Shift+Tab is off by one link in one viewer | A lost key press. The script waits to see each Tab land, and opens the file anew when a walk did not arrive where the first one did; check that this still works |
 | A run takes far longer than usual | Check that the container has no network: Firefox otherwise downloads at each start |
 
+## The Matterhorn Protocol
+
+`scripts/wcag-run.sh pdf --only pdf-85-matterhorn` tests the same samples, and two more, against each failure condition of the
+[Matterhorn Protocol 1.1](https://pdfa.org/resource/the-matterhorn-protocol/), the list of ways a PDF can fail PDF/UA-1.
+[`matterhorn/RESULTS.md`](matterhorn/RESULTS.md) has the results. It is not a certification, and no person judged.
+
+| File | What it holds |
+|---|---|
+| `matterhorn/conditions.json` | The 137 conditions, and under `test` how each is tested: veraPDF rules (`verapdf`), a fault a script looks for (`checks`), a thing a script finds absent (`absent`), or the AI judge (`judge`) |
+| `scripts/matterhorn_checks.py` | The scripts, each with small PDFs that hold its fault. No report is written if one is missed |
+| `scripts/matterhorn_exam.py`, `matterhorn/judge_prompt.md` | The faulty and sound files hidden among the judge's samples, and its instructions |
+| `matterhorn/answers.json` | The judge's answers, kept until the sample changes. Never edit it |
+| `scripts/matterhorn.py`, `scripts/matterhorn_file.py`, `scripts/matterhorn_materials.py` | The run, the reading of a PDF, and what the judge is shown |
+
+veraPDF is itself tested on the PDF/UA-1 files of its own corpus, at a fixed commit, which the step downloads (30 MB). When a PDF
+gets something new, such as a form field, "Does not apply" turns into "Not tested". Then give that condition a test in
+`conditions.json`; do not remove the script that found it.
+
 ## 6. Publish the results and update the statement
 
 To see the results without saving them, run the command below without `--publish`; it writes

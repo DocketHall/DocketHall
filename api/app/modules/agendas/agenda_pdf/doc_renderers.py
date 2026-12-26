@@ -21,6 +21,7 @@ import html
 import io
 from itertools import islice
 import logging
+import re
 import zipfile
 
 from defusedxml import ElementTree as ET
@@ -30,7 +31,7 @@ from PIL import Image as PILImage
 from ....pdf.check_office import slide_parts
 from ....pdf.lists import typed_html
 from ....pdf.typesetting import typeset
-from ....pdf.ua import divider
+from ....pdf.ua import divider, names_the_rows
 from ..office_files import MAX_PART_BYTES, check_unpacked_size
 from .office_html import Budget, docx_html
 from .pptx_html import pptx_slide_html
@@ -156,6 +157,9 @@ def _format_time(val: str | None) -> str:
     return s
 
 
+DRAFT_MINUTES = "DRAFT MEETING MINUTES (PENDING APPROVAL)"
+
+
 def html_to_pdf_bytes(
     body_html: str,
     title: str = "DocketHall Document",
@@ -169,7 +173,8 @@ def html_to_pdf_bytes(
         '@bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; color: #475569; }'
         if include_page_numbers else ""
     )
-    watermark_html = '<div class="draft-watermark">DRAFT — UNAPPROVED MINUTES</div>' if watermark_draft else ""
+    # A mark across each page is not in the tags, so it says only what the first line of the minutes says too.
+    watermark_html = f'<div class="draft-watermark" data-tag="Watermark">{DRAFT_MINUTES}</div>' if watermark_draft else ""
     full_html = f"""<!DOCTYPE html>
 <html lang="{escape_html(lang)}">
 <head>
@@ -194,6 +199,7 @@ def html_to_pdf_bytes(
     h3 {{ font-size: 11pt; line-height: 1.3; margin: 9pt 0 3pt; color: #0f172a; }}
     p {{ margin: 0 0 6pt; }}
     ul {{ margin: 4pt 0 8pt 16pt; padding: 0; }}
+    ol {{ margin: 4pt 0 8pt 10pt; padding: 0; }}  /* its numbers are typed: they start where bullets do, so it does not look like a list inside the one above */
     li {{ margin-bottom: 2pt; }}
     .kicker {{ font-size: 10.5pt; font-weight: bold; color: #1e293b; margin-bottom: 4pt; }}
     .meta {{ font-size: 9.5pt; color: #475569; margin-bottom: 10pt; }}
@@ -269,7 +275,7 @@ def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> s
     parts = [_logo_html(logo_bytes, prefs.get("city_name") or prefs.get("city_title") or "")]
     header_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
     if header_parts:
-        parts.append(f'<div class="kicker">{escape_html(" — ".join(header_parts))}</div>')
+        parts.append(f'<div class="kicker" data-tag="P">{escape_html(" — ".join(header_parts))}</div>')
     parts.append(f'<h1>{escape_html(agenda["title"])}</h1>')
     meta_parts = []
     if agenda.get("meeting_date"):
@@ -287,13 +293,23 @@ def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> s
     return "\n".join(p for p in parts if p)
 
 
+# One or two words, such as "Exhibit A" or "Staff report", say nothing without the matter they belong to
+_SAYS_LITTLE = re.compile(r"\S+(\s+\S+)?")
+
+
+def _file_title(item: dict, doc: dict) -> str:
+    """The title of the PDF itself, which must tell it from other files. The page shows the title that staff gave."""
+    about = (item.get("title") or "").strip()
+    return f"{doc['title']} — {about}" if about and _SAYS_LITTLE.fullmatch(doc["title"].strip()) else doc["title"]
+
+
 def render_docx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     parts = [
         f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
         f'<p class="meta">Source file: {escape_html(doc["filename"])}</p>',
         render_docx_body_html(data, heading_tag="h2"),
     ]
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
@@ -303,7 +319,7 @@ def render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         parts.append("<p>(Empty text attachment)</p>")
     else:
         parts.extend(typed_html(block) for block in blocks)
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def _cell_html(text: str) -> str:
@@ -353,8 +369,9 @@ def _render_table_html(
         )
         thead = "".join(f'<th scope="col">{_cell_html(header[i])}</th>' for i in columns)
         # A split table repeats the first column so that each part's rows have a name
+        named = len(groups) > 1 or names_the_rows([row[0] for row in body])
         tbody = "".join("<tr>" + "".join(
-            f'<th scope="row">{_cell_html(row[i])}</th>' if i == 0 and len(groups) > 1 else f"<td>{_cell_html(row[i])}</td>"
+            f'<th scope="row">{_cell_html(row[i])}</th>' if i == 0 and named else f"<td>{_cell_html(row[i])}</td>"
             for i in columns) + "</tr>" for row in body)
         parts.append(
             f'<table class="att-table">{caption}<thead><tr>{thead}</tr></thead>'
@@ -460,7 +477,7 @@ def render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         f'<p class="meta">Spreadsheet: {escape_html(doc["filename"])}</p>',
         render_xlsx_body_html(data, heading_tag="h2"),
     ]
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def render_csv_body_html(data: bytes) -> str:
@@ -474,12 +491,14 @@ def render_csv_body_html(data: bytes) -> str:
 
 
 def render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+    table = render_csv_body_html(data)
+    caption = ' data-tag="Caption"' if "<table" in table else ""
     parts = [
         f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
-        f'<p class="meta">CSV file: {escape_html(doc["filename"])}</p>',
-        render_csv_body_html(data),
+        f'<p class="meta"{caption}>CSV file: {escape_html(doc["filename"])}</p>',
+        table,
     ]
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
@@ -511,7 +530,7 @@ def render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         f'<p class="meta">Presentation: {escape_html(doc["filename"])}</p>',
         render_pptx_body_html(data, heading_tag="h2"),
     ]
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)
 
 
 def image_attachment_html(doc: dict, data: bytes, style: str = "max-width:100%;max-height:8in;") -> str:
@@ -526,13 +545,14 @@ def image_attachment_html(doc: dict, data: bytes, style: str = "max-width:100%;m
 
 
 def render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
-        f'<p class="meta">Image: {escape_html(doc["filename"])}</p>',
-    ]
     try:
-        parts.append(image_attachment_html(doc, data, "max-width:6.8in;max-height:8.2in;"))
+        picture, caption = image_attachment_html(doc, data, "max-width:6.8in;max-height:8.2in;"), ' data-tag="Caption"'
     except Exception:
         logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
-        parts.append("<p>[Unable to embed image attachment]</p>")
-    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+        picture, caption = "<p>[Unable to embed image attachment]</p>", ""
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
+        f'<p class="meta"{caption}>Image: {escape_html(doc["filename"])}</p>',
+        picture,
+    ]
+    return html_to_pdf_bytes("\n".join(parts), title=_file_title(item, doc), include_page_numbers=False)

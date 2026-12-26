@@ -240,7 +240,7 @@ def export_tax_certification_pdf(
         body += (
             f"{data_table_html(headers, rows)}"
             '<p style="margin-top:18pt;">I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.</p>'
-            f'<p style="margin-top:24pt;">Signature: {blank("22em")} &nbsp;&nbsp;&nbsp;&nbsp; Date: {blank("10em")}</p>'
+            f'<p style="margin-top:24pt;">Signature: {blank("22em", "Signature")} &nbsp;&nbsp;&nbsp;&nbsp; Date: {blank("10em", "Date")}</p>'
             "<p>City Clerk / Utility Billing Officer</p>"
         )
     else:
