@@ -45,7 +45,7 @@ def test_the_result_names_the_accounts_the_file_created(admin_client):
     make_account(admin_client, "KNOWN-1")
     done = _upload(admin_client, ("KNOWN-1", ""), ("TYPO-1", ""))
     assert done["new_accounts"] == ["TYPO-1"]
-    logged = sql("SELECT summary FROM audit_logs WHERE action = 'utilities.import_csv'")[0]
+    logged = sql("SELECT summary FROM core_audit_log WHERE action = 'utilities.import_csv'")[0]
     assert logged.endswith("; created 1 new account(s)")
     assert _upload(admin_client, ("TYPO-1", ""))["new_accounts"] == []
 
