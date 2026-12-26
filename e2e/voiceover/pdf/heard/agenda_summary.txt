@@ -32,7 +32,7 @@
 [next] content list
 === title: window chooser ===
 [open] Preview agenda underscore summary.pdf – 1 page window document group has keyboard focus
-[windows] agenda underscore summary.pdf – 1 page window 1 window 1 system dialog
+[windows] agenda underscore summary.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview agenda underscore summary.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 City Council Regular Meeting
@@ -56,101 +56,60 @@
 
 ##### Safari
 === full read-through ===
-[open] Safari Untitled window image / web content
-[next] toolbar
-[next] Page 1 containing Exampleville — City Council
-[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
-[next] heading level 1 City Council Regular Meeting
-[next] Date:
-[next] 2027-03-01
-[next] Time:
-[next] 6:30 PM
-[next] Finalized:
-[next] 2027-02-20
-[next] heading level 2 New Business
-[next] heading level 3 1. Variance request
-[next] Lake Street variance.
-[next] Presenter:
-[next] Planner
-[next] Recommended Motion:
-[next] Approve.
-[next] Fiscal Impact:
-[next] None
-[next] content list
-[in] In content list group (1 of 7)
-[in] In group (1 of 7) 2 items bullet
-[next] 1.1 Comprehensive plan [ PDF]
-[out] Out of group (1 of 7)
-[next] bullet 1.2 Staff report [ DOCX] group (2 of 7)
-[next] bullet 1.3 Drainage slides [ PPTX] group (3 of 7)
-[next] bullet 1.4 Budget [ XLSX] group (4 of 7)
-[next] bullet 1.5 Fees [ CSV] group (5 of 7)
-[next] bullet 1.6 Note [ TEXT] group (6 of 7)
-[next] bullet 1.7 Trail map [ PNG] group (7 of 7)
-[out] Out of content list
-[next] content list
-[out] Out of Page 1 containing Exampleville — City Council
-[next] Page 1 containing Exampleville — City Council
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[next] Reload this page button
+[next] Share button
+[next] New Tab button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[next] Tab Overview button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
+[next] Tab Overview button
+(page 1 was not found)
 === title: window chooser ===
-[open] Safari Untitled window image / web content
-[windows] agenda underscore summary.pdf window 1 window 1 system dialog
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[windows] agenda underscore summary.pdf window 1 window
+[esc] web content
 === rotor lists ===
-[open] Safari Untitled window image / web content
-[next] toolbar
-[next] Page 1 containing Exampleville — City Council
-[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
-[h] heading level 1 City Council Regular Meeting
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[next] Reload this page button
+[next] Share button
+[next] New Tab button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[next] Tab Overview button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
+[next] Tab Overview button
+[h] Heading not found
 [rotor] Window Spots menu
 (rotor menus offered: Window Spots menu)
-[esc] Closing Window Spots menu / heading level 1 City Council Regular Meeting
+[esc] Closing Window Spots menu / Tab Overview button
 --- Item Chooser, typed: heading ---
-[chooser] Item Chooser menu
+[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
 [type] City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1 / City Council Regular Meeting heading level 1
 [adown] New Business heading level 2
 [adown] 1. Variance request heading level 3
-[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+[esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: link ---
-[chooser] Item Chooser menu
+[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
 [type] Exampleville — City Council / Finalized: / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
 [adown] No items in Item Chooser menu
-[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+[esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: table ---
-[chooser] Item Chooser menu
+[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
 [type] Exampleville — City Council / Tab Group picker menu button / Tab Group picker menu button / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
 [adown] No items in Item Chooser menu
-[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
+[esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: image ---
-[chooser] Item Chooser menu
+[chooser] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Item Chooser menu
 [type] Exampleville — City Council / Time: / image / image / image
 [adown] image
-[esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
-=== jumps: next heading ===
-[open] Safari Untitled window image / web content
-[next] toolbar
-[next] Page 1 containing Exampleville — City Council
-[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
-[h] heading level 1 City Council Regular Meeting
-[h] heading level 2 New Business
-[h] heading level 3 1. Variance request
-[h] Last heading heading level 3 1. Variance request
-=== jumps: next link ===
-[open] Safari Untitled window image / web content
-[next] toolbar
-[next] Page 1 containing Exampleville — City Council
-[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
-[l] Link not found
-=== jumps: next picture ===
-[open] Safari Untitled window image / web content
-[next] toolbar
-[next] Page 1 containing Exampleville — City Council
-[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
-[g] image
-[g] Last image image
+[esc] Closing Item Chooser menu / Tab Overview button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+(next heading, next link and next picture: not pressed)
 === table moves ===
-[open] Safari Untitled window image / web content
-[next] toolbar
-[next] Page 1 containing Exampleville — City Council
-[in] In Page 1 containing Exampleville — City Council 18 items Exampleville — City Council
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[next] Reload this page button
+[next] Share button
+[next] New Tab button
+[next] Tab Overview button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
+[next] Tab Overview button
 --- table 1 ---
 [t] Table not found
 (no further table found)
@@ -158,7 +117,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing agenda underscore summary.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Login Items, App Background Activity, Software from “Cirrus Labs, Inc.” can run in the background. You can manage background activity in Login Items & Extensions. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / Login Items, App Background Activity, Software from “Cirrus Labs, Inc.” can run in the background. You can manage background activity in Login Items & Extensions. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / “Google Chrome for Testing” Notifications, Notifications may include alerts, sounds, and icon badges. group To open the notifications menu, press Control -Option -N. / Login Items, App Background Activity, Software from “Cirrus Labs, Inc.” can run in the background. You can manage background activity in Login Items & Extensions. group To open the notifications menu, press Control -Option -N. / Google Chrome for Testing agenda underscore summary.pdf - Google Chrome for Testing window Tab search button / web content / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 3 Exampleville — City Council
 [prev] Page 1 region
 [prev] end of banner
@@ -185,8 +144,8 @@
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[open] Google Chrome for Testing agenda underscore summary.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
-[windows] City Council Regular Meeting — Summary (2027-03-01) - Google Chrome for Testing window 1 window 1 system dialog
+[open] Google Chrome for Testing agenda underscore summary.pdf - Google Chrome for Testing window web content has keyboard focus
+[windows] City Council Regular Meeting — Summary (2027-03-01) - Google Chrome for Testing window 1 window
 === rotor lists ===
 [open] Google Chrome for Testing agenda underscore summary.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 3 Exampleville — City Council

@@ -257,7 +257,7 @@
 
 ##### Chrome
 === full read-through ===
-[wait] Google Chrome for Testing utility underscore statement.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing utility underscore statement.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 2 City Utilities
 [prev] Page 1 region
 [prev] end of banner
@@ -305,10 +305,10 @@
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[wait] Google Chrome for Testing utility underscore statement.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
+[open] Google Chrome for Testing utility underscore statement.pdf - Google Chrome for Testing window web content has keyboard focus
 [windows] City Utilities statement, due 03 slash 15 slash 2027, account UTIL-1001 - Google Chrome for Testing window 1 window 1 system dialog
 === rotor lists ===
-[open] Google Chrome for Testing utility underscore statement.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing utility underscore statement.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 2 City Utilities
 [rotor] Headings menu / On item 3: Utility Statement
 [adown] 2: Account & Billing Information
@@ -331,7 +331,7 @@
 
 ##### Chrome, table moves
 === table moves ===
-[wait] Google Chrome for Testing utility underscore statement.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing utility underscore statement.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 2 City Utilities
 [prev] Page 1 region
 [prev] end of banner

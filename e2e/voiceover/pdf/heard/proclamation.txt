@@ -12,7 +12,7 @@
 [next] Attest: City Clerk
 === title: window chooser ===
 [open] Preview proclamation.pdf – 1 page window document group has keyboard focus
-[windows] proclamation.pdf – 1 page window 1 window
+[windows] proclamation.pdf – 1 page window 1 window 1 system dialog
 === rotor lists ===
 [open] Preview proclamation.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 PROCLAMATION Snow removal contract

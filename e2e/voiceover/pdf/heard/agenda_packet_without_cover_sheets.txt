@@ -178,7 +178,7 @@
 [down] Appeal
 [down] Appeal column 1, row 3
 [next] Amount$125
-[moveUp] $100
+[moveUp] Permit$100
 [moveUp] Amount
 [moveUp] Amount column 2, row 1
 [next] FeePermit

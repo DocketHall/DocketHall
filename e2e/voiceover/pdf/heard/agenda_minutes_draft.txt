@@ -4,11 +4,7 @@
 [h] heading level 1 City Council Regular Meeting
 [prev] Exampleville — City Council
 [prev] DRAFT MEETING MINUTES (PENDING APPROVAL)
-[prev] MINUTES
-[prev] DRAFT — UNAPPROVED
 --- from the top ---
-[next] MINUTES
-[next] DRAFT MEETING MINUTES (PENDING APPROVAL)
 [next] Exampleville — City Council
 [next] heading level 1 City Council Regular Meeting
 [next] Date:

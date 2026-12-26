@@ -12,13 +12,13 @@
 [next] This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes.
 [next] Certificate Details table No selection.
 [in] In Certificate Details table No selection.column 1 of 2Property Address
-[next] column 2 of 285487 Pay St
+[next] column 2 of 279787 Pay St
 [next] column 1 of 2Parcel ID slash Owner
 [next] column 2 of 2Not recorded
 [next] column 1 of 2Applicant
 [next] column 2 of 2Alex Applicant
 [next] column 1 of 2Permit Type slash Use
-[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
+[next] column 2 of 2Type 0757C600 — Use 0757C600
 [next] column 1 of 2Contractor
 [next] column 2 of 2None listed
 [next] column 1 of 2Permit Issued
@@ -39,11 +39,12 @@
 [next] NotesPassed
 [next] Passed column 4, row 2
 [out] Out of table
-[next] Authorized Municipal Official: Date:
+[next] Authorized Municipal Official:
+[next] Date:
 [next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
 === title: window chooser ===
 [open] Preview certificate underscore of underscore occupancy.pdf – 1 page window document group has keyboard focus
-[windows] certificate underscore of underscore occupancy.pdf – 1 page window 1 window 1 system dialog
+[windows] certificate underscore of underscore occupancy.pdf – 1 page window 1 window
 === rotor lists ===
 [open] Preview certificate underscore of underscore occupancy.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 Certificate of Occupancy & Completion
@@ -72,11 +73,11 @@
 [next] column 2 of 2December 25, 2026
 [moveUp] Permit IssuedNot recorded
 [moveUp] ContractorNone listed
-[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
+[moveUp] Permit Type / UseType 0757C600 — Use 0757C600
 [moveUp] ApplicantAlex Applicant
 [moveUp] Parcel ID / OwnerNot recorded
-[moveUp] Property Address85487 Pay St
-[moveUp] 85487 Pay St column 2, row 1
+[moveUp] Property Address79787 Pay St
+[moveUp] 79787 Pay St column 2, row 1
 [next] column 1 of 2Parcel ID slash Owner
 [down] Applicant column 1, row 3
 [down] Permit Type slash Use column 1, row 4
@@ -86,11 +87,11 @@
 [prev] column 2 of 2Not recorded
 [prev] column 1 of 2Permit Issued
 [prev] column 2 of 2None listed
-[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
+[moveUp] Permit Type / UseType 0757C600 — Use 0757C600
 [moveUp] ApplicantAlex Applicant
 [moveUp] Parcel ID / OwnerNot recorded
-[moveUp] Property Address85487 Pay St
-[moveUp] 85487 Pay St column 2, row 1
+[moveUp] Property Address79787 Pay St
+[moveUp] 79787 Pay St column 2, row 1
 [out] Out of Certificate Details table
 --- table 2 ---
 [t] table No selection.
@@ -115,142 +116,66 @@
 
 ##### Safari
 === full read-through ===
-[open] Safari Untitled window image
-[next] toolbar / web content
-[next] Page 1 containing City of Oakridge
-[in] In Page 1 containing City of Oakridge 11 items City of Oakridge
-[next] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
-[next] heading level 1 Certificate of Occupancy & Completion
-[next] Permit Number:
-[next] PRM-2026-0001
-[next] This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes.
-[next] Certificate Details table No selection.
-[in] In Certificate Details table No selection.column 1 of 2Property Address
-[next] column 2 of 285487 Pay St
-[next] column 1 of 2Parcel ID slash Owner
-[next] column 2 of 2Not recorded
-[next] column 1 of 2Applicant
-[next] column 2 of 2Alex Applicant
-[next] column 1 of 2Permit Type slash Use
-[next] column 2 of 2Type A2AE55C8 — Use A2AE55C8
-[next] column 1 of 2Contractor
-[next] column 2 of 2None listed
-[next] column 1 of 2Permit Issued
-[next] column 2 of 2Not recorded
-[next] column 1 of 2Certificate Date
-[next] column 2 of 2December 25, 2026
-[next] December 25, 2026 column 2, row 7
-[out] Out of Certificate Details table
-[next] heading level 2 Completed & Passed Inspections
-[next] table No selection.
-[in] In table No selection. Inspection Type column 1, row 1
-[next] Date column 2, row 1
-[next] Inspector column 3, row 1
-[next] Notes column 4, row 1
-[next] Inspection TypeFinal
-[next] DateDecember 25, 2026
-[next] InspectorNot recorded
-[next] NotesPassed
-[next] Passed column 4, row 2
-[out] Out of table
-[next] Authorized Municipal Official: Date:
-[next] To get this in another format, such as large print, contact Jo Lee, ADA Coordinator: 651-555-0101 or access@oakridge.example.gov.
-[out] Out of Page 1 containing City of Oakridge
-[next] Page 1 containing City of Oakridge
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[next] Reload this page button
+[next] Share button
+[next] New Tab button
+[next] Tab Overview button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
+[next] Tab Overview button
+(page 1 was not found)
 === title: window chooser ===
-[open] Safari Untitled window image
-[windows] certificate underscore of underscore occupancy.pdf window 1 window 1 system dialog / web content
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[windows] certificate underscore of underscore occupancy.pdf window 1 window
+[esc] Processing page 100 percent web content
 === rotor lists ===
-[open] Safari Untitled window image
-[next] toolbar / web content
-[next] Page 1 containing City of Oakridge
-[in] In Page 1 containing City of Oakridge 11 items City of Oakridge
-[h] heading level 1 Certificate of Occupancy & Completion
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[next] Reload this page button
+[next] Share button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[next] New Tab button
+[next] Tab Overview button
+[next] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Tab Overview button
+[next] Tab Overview button
+[h] Heading not found
 [rotor] Window Spots menu
 (rotor menus offered: Window Spots menu)
-[esc] Closing Window Spots menu / heading level 1 Certificate of Occupancy & Completion
+[esc] Closing Window Spots menu / Tab Overview button
 --- Item Chooser, typed: heading ---
-[chooser] Item Chooser menu
+[chooser] actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow. / Item Chooser menu
 [type] Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1 / Certificate of Occupancy & Completion heading level 1
 [adown] Completed & Passed Inspections heading level 2
-[esc] Closing Item Chooser menu / heading level 1 Certificate of Occupancy & Completion
+[esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: link ---
-[chooser] Item Chooser menu
+[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
 [type] Certificate of Occupancy & Completion heading level 1 / This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes. / Loading more items… / No items in Item Chooser menu / Loading more items… / No items in Item Chooser menu
 [adown] No items in Item Chooser menu
-[esc] Closing Item Chooser menu / heading level 1 Certificate of Occupancy & Completion
+[esc] Closing Item Chooser menu / Tab Overview button
 --- Item Chooser, typed: table ---
-[chooser] Item Chooser menu
+[chooser] Item Chooser menu / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
 [type] City of Oakridge / This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes. / table / table / table
 [adown] table
-[esc] Closing Item Chooser menu / heading level 1 Certificate of Occupancy & Completion
+[esc] Closing Item Chooser menu / Tab Overview button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
 --- Item Chooser, typed: image ---
 [chooser] Item Chooser menu
 [type] City of Oakridge / image / image / image / image
 [adown] image
-[esc] Closing Item Chooser menu / heading level 1 Certificate of Occupancy & Completion
+[esc] Closing Item Chooser menu / Tab Overview button
 (next heading, next link and next picture: not pressed)
 === table moves ===
-[open] Safari Untitled window image
-[next] toolbar / web content
-[next] Page 1 containing City of Oakridge
-[in] In Page 1 containing City of Oakridge 11 items City of Oakridge
+[open] Safari UntitledSearch or enter website name window smart search field edit text has alternate items
+[next] Reload this page button
+[next] Share button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous, Move next, and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[next] New Tab button
+[next] Tab Overview button / actions available You are currently on a button, inside of a toolbar. To click this button, press Control -Option -Space. To Move previous and Remove from toolbar, press Control -Option -Command -Space first to bring up the action menu. To navigate items on this toolbar, press Control -Option, and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control -Option -Shift -Up Arrow.
+[next] Tab Overview button
 --- table 1 ---
-[t] Certificate Details table
-[in] In Certificate Details table No selection.column 1 of 2Property Address
-[down] Parcel ID slash Owner column 1, row 2
-[down] Applicant column 1, row 3
-[down] Permit Type slash Use column 1, row 4
-[down] Contractor column 1, row 5
-[down] Permit Issued column 1, row 6
-[down] Certificate Date column 1, row 7
-[next] column 2 of 2December 25, 2026
-[moveUp] Permit IssuedNot recorded
-[moveUp] ContractorNone listed
-[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
-[moveUp] ApplicantAlex Applicant
-[moveUp] Parcel ID / OwnerNot recorded
-[moveUp] Property Address85487 Pay St
-[moveUp] 85487 Pay St column 2, row 1
-[next] column 1 of 2Parcel ID slash Owner
-[down] Applicant column 1, row 3
-[down] Permit Type slash Use column 1, row 4
-[down] Contractor column 1, row 5
-[down] Permit Issued column 1, row 6
-[down] Certificate Date column 1, row 7
-[prev] column 2 of 2Not recorded
-[prev] column 1 of 2Permit Issued
-[prev] column 2 of 2None listed
-[moveUp] Permit Type / UseType A2AE55C8 — Use A2AE55C8
-[moveUp] ApplicantAlex Applicant
-[moveUp] Parcel ID / OwnerNot recorded
-[moveUp] Property Address85487 Pay St
-[moveUp] 85487 Pay St column 2, row 1
-[out] Out of Certificate Details table
---- table 2 ---
-[t] table
-[in] In table No selection. Inspection Type column 1, row 1
-[down] Final
-[down] Final column 1, row 2
-[next] DateDecember 25, 2026
-[moveUp] Date
-[moveUp] Date column 2, row 1
-[next] Inspector column 3, row 1
-[down] FinalNot recorded
-[down] Not recorded column 3, row 2
-[prev] DateDecember 25, 2026
-[prev] Inspection TypeFinal
-[prev] Notes column 4, row 1
-[moveUp] Notes column 4, row 1
-[out] Out of table
---- table 3 ---
-[t] Last table table
+[t] Table not found
 (no further table found)
 === end ===
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window web content has keyboard focus
+[open] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
 [h] heading level 3 City of Oakridge
 [prev] Page 1 region
 [prev] end of banner
@@ -268,13 +193,13 @@
 [next] Permit Number: PRM-2026-0001 This certifies that the work described under the permit below has been inspected and found to be in substantial compliance with applicable municipal ordinances and building codes. Certificate Details
 [next] table 2 columns, 7 rows
 [next] Property Address column 1 of 2
-[next] 85487 Pay St column 2 of 2
+[next] 79787 Pay St column 2 of 2
 [next] row 2 of 7 Parcel ID slash Owner column 1 of 2
 [next] Not recorded column 2 of 2
 [next] row 3 of 7 Applicant column 1 of 2
 [next] Alex Applicant column 2 of 2
 [next] row 4 of 7 Permit Type slash Use column 1 of 2
-[next] Type A2AE55C8 — Use A2AE55C8 column 2 of 2
+[next] Type 0757C600 — Use 0757C600 column 2 of 2
 [next] row 5 of 7 Contractor column 1 of 2
 [next] None listed column 2 of 2
 [next] row 6 of 7 Permit Issued column 1 of 2
@@ -300,11 +225,10 @@
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[open] Finder desktop Calendar widget
-[wait] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0 / Finished loading PDF Finished loading PDF Finished loading PDF
-[windows] Certificate of Occupancy — PRM-2026-0001 - Google Chrome for Testing window 1 window 1 system dialog
+[open] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window web content has keyboard focus
+[windows] Certificate of Occupancy — PRM-2026-0001 - Google Chrome for Testing window 1 window
 === rotor lists ===
-[open] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
+[open] Google Chrome for Testing certificate underscore of underscore occupancy.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 3 City of Oakridge
 [rotor] Links menu / On item access@oakridge.example.gov
 [adown] access@oakridge.example.gov
@@ -349,10 +273,10 @@
 [down] row 5 of 7 Contractor
 [down] row 6 of 7 Permit Issued
 [down] row 7 of 7 Certificate Date
-[down] row 1 of 7 85487 Pay St
+[down] row 1 of 7 79787 Pay St
 [down] row 2 of 7 Not recorded
 [down] row 3 of 7 Alex Applicant
-[down] row 4 of 7 Type A2AE55C8 — Use A2AE55C8
+[down] row 4 of 7 Type 0757C600 — Use 0757C600
 [down] row 5 of 7 None listed
 [down] row 6 of 7 Not recorded
 [down] row 7 of 7 December 25, 2026
@@ -361,10 +285,10 @@
 [prev] Certificate Date column 1 of 2
 [prev] row 6 of 7 Not recorded column 2 of 2
 [moveUp] row 5 of 7 None listed
-[moveUp] row 4 of 7 Type A2AE55C8 — Use A2AE55C8
+[moveUp] row 4 of 7 Type 0757C600 — Use 0757C600
 [moveUp] row 3 of 7 Alex Applicant
 [moveUp] row 2 of 7 Not recorded
-[moveUp] row 1 of 7 85487 Pay St
+[moveUp] row 1 of 7 79787 Pay St
 [moveUp] row 7 of 7 Certificate Date
 [moveUp] row 6 of 7 Permit Issued
 [moveUp] row 5 of 7 Contractor
@@ -374,13 +298,13 @@
 [moveUp] row 1 of 7 Property Address
 [moveUp] table 2 columns, 7 rows
 [next] Property Address column 1 of 2
-[next] 85487 Pay St column 2 of 2
+[next] 79787 Pay St column 2 of 2
 [next] row 2 of 7 Parcel ID slash Owner column 1 of 2
 [next] Not recorded column 2 of 2
 [next] row 3 of 7 Applicant column 1 of 2
 [next] Alex Applicant column 2 of 2
 [next] row 4 of 7 Permit Type slash Use column 1 of 2
-[next] Type A2AE55C8 — Use A2AE55C8 column 2 of 2
+[next] Type 0757C600 — Use 0757C600 column 2 of 2
 [next] row 5 of 7 Contractor column 1 of 2
 [next] None listed column 2 of 2
 [next] row 6 of 7 Permit Issued column 1 of 2

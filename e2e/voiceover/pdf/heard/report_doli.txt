@@ -20,9 +20,9 @@
 [next] Paid column 12, row 1
 [next] Finaled column 13, row 1
 [next] Permit #PRM-2026-0001
-[next] Permit TypeType A2AE55C8
+[next] Permit TypeType 0757C600
 [next] NameAlex Applicant
-[next] Project Address85487 Pay St
+[next] Project Address79787 Pay St
 [next] Issued12 slash 25 slash 2026
 [next] ValuationN slash A
 [next] City Fee$100.00
@@ -33,9 +33,9 @@
 [next] PaidYes
 [next] FinaledNot finaled
 [next] Permit #PRM-2026-0002
-[next] Permit TypeType 1BB21FAD
+[next] Permit TypeType FFD7377B
 [next] NameAlex Applicant
-[next] Project Address81011 Pay St
+[next] Project Address97622 Pay St
 [next] Issued12 slash 25 slash 2026
 [next] ValuationN slash A
 [next] City Fee$100.00
@@ -46,9 +46,9 @@
 [next] PaidNo
 [next] FinaledNot finaled
 [next] Permit #PRM-2026-0004
-[next] Permit TypeType C9B8144E
+[next] Permit TypeType 124B0C9A
 [next] NameAlex Applicant
-[next] Project Address63200 Pay St
+[next] Project Address44193 Pay St
 [next] Issued12 slash 25 slash 2026
 [next] Valuation$12,000.00
 [next] City Fee$100.00
@@ -76,7 +76,7 @@
 [next] table No selection.
 === title: window chooser ===
 [open] Preview report underscore doli.pdf – 1 page window document group has keyboard focus
-[windows] report underscore doli.pdf – 1 page window 1 window
+[windows] report underscore doli.pdf – 1 page window 1 window 1 system dialog
 === rotor lists ===
 [open] Preview report underscore doli.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 City of Oakridge — Building Inspector Permit & Fee Report
@@ -102,9 +102,9 @@
 [down] Total
 [down] Total column 1, row 5
 [next] Permit Typeempty cell
-[moveUp] PRM-2026-0004Type C9B8144E
-[moveUp] PRM-2026-0002Type 1BB21FAD
-[moveUp] PRM-2026-0001Type A2AE55C8
+[moveUp] PRM-2026-0004Type 124B0C9A
+[moveUp] PRM-2026-0002Type FFD7377B
+[moveUp] PRM-2026-0001Type 0757C600
 [moveUp] Permit Type
 [moveUp] Permit Type column 2, row 1
 [next] Name column 3, row 1
