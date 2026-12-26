@@ -49,6 +49,7 @@ const WORDS = {
 function consequences(action: RevocationAction, permit: PermitDetail) {
   if (action === 'revoke') {
     return 'The permit stops being valid. Scheduled inspections are cancelled, and an open bill to renew it is waived. '
+      + 'A renewal still waiting for a decision is denied; one already approved or issued stays. '
       + 'Money already received stays recorded and can be refunded.';
   }
   return `The permit goes back to ${formatStatusLabel(permit.revoked_from_status)}. Bills that the revocation waived are opened again. `

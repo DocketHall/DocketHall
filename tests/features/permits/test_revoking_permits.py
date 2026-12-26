@@ -312,6 +312,51 @@ def test_a_revoked_renewal_is_not_reinstated_beside_a_newer_one(admin_client, ap
     ok(reinstate(admin_client, old))
 
 
+# ------------------------------------------------------------------ renewals that wait for a decision
+
+
+@pytest.mark.parametrize("waiting", ["draft", "submitted", "under_review", "needs_info"])
+def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_client, applicant_client, monkeypatch, waiting):
+    license_, reference = billed_license(admin_client, applicant_client)
+    other, _ = billed_license(admin_client, applicant_client)
+    others = renewal_of(admin_client, other, "submitted")
+    renewal = renewal_of(admin_client, license_, "submitted")
+    url = f"/api/permits/{renewal['id']}"
+    ok(admin_client.post(f"{url}/inspections", json={"inspection_type": "Premises", "scheduled_date": "2099-01-02"}), 201)
+    ok(admin_client.post(f"{url}/fees", json={"entry_type": "payment", "description": "Check", "amount_dollars": 100}), 201)
+    set_status(renewal, waiting)
+    sent = catch_mail(monkeypatch)
+
+    ok(revoke(admin_client, license_))
+
+    note = f"The license that this application renews, {sql('SELECT permit_number FROM permits WHERE id = %s', license_['id'])[0]}, was revoked."
+    denied = ok(admin_client.get(url))
+    assert (denied["status"], denied["review_notes"]) == ("denied", note)
+    assert [i["result"] for i in denied["inspections"]] == ["cancelled"]
+    assert [e["amount_cents"] for e in denied["fee_entries"] if e["entry_type"] == "payment"] == [10000]
+    assert f"{renewal['permit_number']}: {waiting} -> denied" in audited(renewal)
+    assert logged(renewal, "Status -> denied") == [("admin", note)]
+    [mail] = [body for _, subject, body in sent if subject.endswith(f"Permit {renewal['permit_number']} Status Updated: Denied")]
+    assert f"Notes from the city:\n{note}" in mail
+    assert stored(others)[0] == "submitted"
+
+    # Reinstating does not bring the application back. The license is due again instead.
+    ok(reinstate(admin_client, license_))
+    assert stored(renewal)[0] == "denied"
+    assert bill(reference) == "unpaid"
+    due = ok(admin_client.get("/api/permits/renewals/upcoming"))["items"]
+    assert license_["id"] in [i["source_id"] for i in due if i["category"] == "business_license"]
+    ok(applicant_client.post(f"/api/permits/{license_['id']}/renew"), 201)
+
+
+@pytest.mark.parametrize("decided", ["approved", "issued", "closed", "withdrawn", "expired", "cancelled"])
+def test_a_renewal_already_decided_is_left_as_it_is(admin_client, applicant_client, decided):
+    license_, _ = billed_license(admin_client, applicant_client)
+    renewal = renewal_of(admin_client, license_, decided)
+    ok(revoke(admin_client, license_))
+    assert stored(renewal)[0] == decided
+
+
 # ------------------------------------------------------------------ the assistant
 
 

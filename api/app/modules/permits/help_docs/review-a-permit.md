@@ -50,6 +50,8 @@ Only an **Approved** or **Issued** permit can be revoked.
 
 The applicant is emailed the reason and sees it on the permit. It also goes in the permit's activity log and the audit log. Scheduled inspections are cancelled and no new one can be scheduled. An open bill to renew the license is waived, and so is the bill for the license that a revoked renewal renewed. Only staff can renew that license afterward. Money already received stays recorded, and refunds can still be recorded. A balance left on the permit is not paid online.
 
+A renewal of the permit that is not yet approved or issued is denied at the same time. Its holder is emailed that the license it renews was revoked, and its scheduled inspections are cancelled. Money recorded on the renewal stays there: record a refund if the city gives it back. A renewal that is already **Approved** or **Issued** is left as it is, so revoke it too if it should not stand.
+
 A permit that came with a purchase, such as a reserved spot, has no **Revoke Permit**: cancel the purchase, and the permit is revoked with it.
 
 ### Reinstate a permit that was revoked in error
@@ -58,7 +60,7 @@ A permit that came with a purchase, such as a reserved spot, has no **Revoke Per
 2. Fill in **Reason for Reinstatement**. Only staff read it.
 3. Select **Reinstate Permit**.
 
-The permit goes back to **Approved** or **Issued**, as it was, and the bills that the revocation waived are opened again. A reopened bill keeps its due date. Cancelled inspections stay cancelled, so schedule them again. The applicant is emailed that the revocation is withdrawn. A permit that followed a cancelled purchase, or was imported as revoked, has no **Reinstate Permit**.
+The permit goes back to **Approved** or **Issued**, as it was, and the bills that the revocation waived are opened again. A reopened bill keeps its due date. Cancelled inspections stay cancelled, so schedule them again. A renewal that the revocation denied stays **Denied**: the license is due for renewal again, and can be renewed anew. The applicant is emailed that the revocation is withdrawn. A permit that followed a cancelled purchase, or was imported as revoked, has no **Reinstate Permit**.
 
 ## What happens next
 
