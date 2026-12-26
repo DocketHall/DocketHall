@@ -27,6 +27,7 @@ from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
 from .links import program_path
 from ...dates import in_words
+from .reservation_mail import PAYMENT_WORDS
 
 
 @dataclass(frozen=True)
@@ -120,7 +121,7 @@ def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: 
             f"Program: {program['title']}\n"
             f"Schedule: {program['schedule_summary'] or in_words(program['start_date'])}\n"
             f"Status: {status.title() if hold_days is None else 'Held'}\n"
-            f"Fee: {fee} ({registration['payment_status']})\n\n"
+            f"Fee: {fee} ({PAYMENT_WORDS[registration['payment_status']]})\n\n"
             f"{note}\n"
         ),
         link_path=_program_link(program["id"], token),
