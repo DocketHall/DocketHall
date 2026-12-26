@@ -25,10 +25,12 @@ from pydantic import BaseModel, Field
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
+from ...civic_time import city_today
 from ...db import pool
+from ...field_errors import field_error
 from ...mail import send_direct_email, send_notification_email
 from ...paging import Limit, Offset, cut_page
-from ...rows import returned_row
+from ...rows import Conn, returned_row
 from ...storage import remove_storage_objects
 from .helpers import final_category_names, get_council_or_staff_user
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
@@ -147,6 +149,11 @@ def list_council_submissions(
 _MAX_PENDING_SUBMISSIONS_PER_USER = 25
 
 
+def _require_coming_date(conn: Conn, day: date | None) -> None:
+    if day and day < city_today(conn):
+        raise field_error("The requested meeting date has passed. Choose today or a later day.", "target_date")
+
+
 @router.post("/council/submissions", status_code=201)
 def create_council_submission(
     body: CouncilSubmissionIn,
@@ -166,6 +173,7 @@ def create_council_submission(
             raise HTTPException(status_code=429, detail="Pending council submission limit reached")
         if body.target_agenda_id is not None:
             require_target_agenda_available(conn, body.target_agenda_id)
+        _require_coming_date(conn, body.target_date)
         row = insert_submission(conn, {
             "submitted_by": user["id"],
             "submitted_username": user["username"],
@@ -250,6 +258,9 @@ def update_council_submission(
                 values[name] = new if name in ("target_agenda_id", "target_date") else (new or "").strip()
         if values["target_agenda_id"] is not None and values["target_agenda_id"] != sub["target_agenda_id"]:
             require_target_agenda_available(conn, values["target_agenda_id"])
+        # A date that has passed since it was asked for does not stop other corrections.
+        if values["target_date"] != sub["target_date"]:
+            _require_coming_date(conn, values["target_date"])
         update_submission(conn, sub_id, {name: values[name] for name in fields})
     return {
         "id": sub_id,
