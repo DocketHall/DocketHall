@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { CATEGORIES, STATUSES } from './recordFields.js';
+import { useContext } from 'react';
+import { CategoriesContext, STATUSES } from './recordFields.js';
 import type { useRecordLists } from './useRecordLists.js';
 
 /** Renewal alert and the search and filter bar above the repository list. */
@@ -24,6 +25,7 @@ export default function RepositoryFilters({ filters }: { filters: ReturnType<typ
     expiringCount, q, setQ, categoryFilter, setCategoryFilter,
     statusFilter, setStatusFilter, expiringOnly, setExpiringOnly,
   } = filters;
+  const categories = useContext(CategoriesContext);
   return (
     <>
       {expiringCount > 0 && (
@@ -61,7 +63,7 @@ export default function RepositoryFilters({ filters }: { filters: ReturnType<typ
           onChange={(e) => setCategoryFilter(e.target.value)}
         >
           <option value="">All Categories</option>
-          {CATEGORIES.map((c) => (
+          {categories.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>

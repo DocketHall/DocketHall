@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { CATEGORIES, STATUSES } from './recordFields.js';
+import { useContext } from 'react';
+import { CategoriesContext, STATUSES } from './recordFields.js';
 import type { RecordForm } from './recordFields.js';
 
 /** The editable fields of the open record. */
@@ -24,6 +25,9 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }: {
   setEditForm: (form: RecordForm) => void;
   canManage: boolean;
 }) {
+  const used = useContext(CategoriesContext);
+  // A select shows its first choice for a value it lacks, which would look like the record had another category.
+  const categories = used.includes(editForm.category) ? used : [...used, editForm.category];
   return (
     <>
       <div className="cluster">
@@ -46,7 +50,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }: {
             value={editForm.category}
             onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
           >
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>

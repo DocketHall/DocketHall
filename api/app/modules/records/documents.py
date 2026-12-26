@@ -45,6 +45,7 @@ from .queries import (
     number_record,
     public_record_facets,
     public_records,
+    record_categories,
     staff_records,
     stored_files_of,
 )
@@ -218,6 +219,10 @@ def public_answers(conn: Conn, rows: list[Row]) -> list[dict]:
             f.update(states.get(f["id"], {}))
     today = city_today(conn)
     return [item for item in items if is_publicly_visible(item, today)]
+
+
+def categories_in_use(conn: Conn) -> list[str]:
+    return record_categories(conn)
 
 
 def list_for_staff(

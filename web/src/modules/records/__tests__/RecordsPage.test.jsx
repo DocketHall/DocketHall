@@ -61,6 +61,26 @@ describe('editing and listing records', () => {
     expect(await screen.findByText(badge)).toBeInTheDocument();
   });
 
+  const options = (name) => within(screen.getByRole('combobox', { name })).getAllByRole('option').map((o) => o.textContent);
+
+  it('filters by every category the records have, and keeps the one of an imported record', async () => {
+    const imported = { ...record, category: 'Public Notice' };
+    handlers['GET /api/records'] = () => ({ items: [imported], categories: ['Contract', 'Newsletter', 'Public Notice'] });
+    render(<RecordsPage me={admin} />);
+    await waitFor(() => expect(options('Filter records by category')).toEqual(
+      ['All Categories', 'Contract', 'Resolution', 'Ordinance', 'Agreement', 'Easement', 'Policy', 'Other', 'Newsletter', 'Public Notice'],
+    ));
+    fireEvent.click(await screen.findByText('Paving contract'));
+    await waitFor(() => expect(document.querySelector('select[name="category"]')).toHaveValue('Public Notice'));
+  });
+
+  it('shows the category of an open record even if the list of them lacks it', async () => {
+    handlers['GET /api/records'] = () => ({ items: [{ ...record, category: 'Planning' }] });
+    render(<RecordsPage me={admin} />);
+    fireEvent.click(await screen.findByText('Paving contract'));
+    await waitFor(() => expect(document.querySelector('select[name="category"]')).toHaveValue('Planning'));
+  });
+
   const PUBLISH = 'Publish to public repository endpoint';
   const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
 
