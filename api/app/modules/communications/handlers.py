@@ -139,6 +139,8 @@ def update_urgent_alert_tool(call: ToolCall) -> ToolResult:
     enabled = bool(args.get("enabled", False))
     msg = str(args.get("message") or "").strip()
     require_screen_limits(GeneralPreferencesIn, alert_enabled=enabled, alert_message=msg)
+    if enabled and not msg:
+        return {"ok": False, "error": "An urgent alert needs a message"}, None
     save_preference_columns(conn, {"alert_enabled": enabled, "alert_message": msg if enabled else ""})
     return (
         {"ok": True, "urgent_alert_enabled": enabled, "message": msg},
