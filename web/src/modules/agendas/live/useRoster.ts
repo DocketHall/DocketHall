@@ -19,15 +19,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 
 /** The council members who can move, second and vote. */
-export default function useRoster() {
+export default function useRoster(body = '') {
   const [roster, setRoster] = useState<string[]>([]);
   const [rosterErr, setRosterErr] = useState('');
+  // Whether these are the body's own seats, so that there cannot be more votes than names.
+  const [seated, setSeated] = useState(false);
   const loadRoster = useCallback(() => {
     setRosterErr('');
-    api('/api/agendas/council-members')
-      .then((d) => setRoster(d.members || []))
+    api(`/api/agendas/council-members?body=${encodeURIComponent(body)}`)
+      .then((d) => { setRoster(d.members || []); setSeated(Boolean(d.seated)); })
       .catch((err) => setRosterErr(err.message || 'The council roster could not be loaded.'));
-  }, []);
+  }, [body]);
   useEffect(() => { loadRoster(); }, [loadRoster]);
-  return { roster, rosterErr, loadRoster };
+  return { roster, rosterErr, loadRoster, seated };
 }

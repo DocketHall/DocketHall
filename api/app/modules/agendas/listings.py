@@ -20,6 +20,8 @@ from collections.abc import Iterator
 
 from ...civic_time import city_today
 from ...db import pool
+from ...offers import BodySeats
+from ...registry import find_offer
 from ...rows import Row
 from . import member_names, queries
 
@@ -70,6 +72,15 @@ def _voters(roll_calls: list) -> Iterator[str]:
         if isinstance(roll_call, list):
             for entry in roll_call:
                 yield str(entry.get("member") or "")
+
+
+def body_seats(body: str) -> list[str]:
+    """The people the city has listed on this council or board."""
+    seats = find_offer(BodySeats)
+    if not seats or not body.strip():
+        return []
+    with pool.connection() as conn:
+        return seats.members(conn, body.strip())
 
 
 def council_roster() -> list[str]:

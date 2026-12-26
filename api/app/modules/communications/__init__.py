@@ -15,6 +15,7 @@
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from . import blog, directory, forms, notices, pages, parts, tools
+from .directory.seats import BODY_SEATS
 from .directory.queries import CITY_DEPARTMENTS, official_names
 from ...module_parts import (
     Account, AccountList, AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite,
@@ -266,5 +267,5 @@ MODULE = CivicModule(
     content_tables=("blog_posts",),
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,
-    offers=(CITY_DEPARTMENTS,),
+    offers=(CITY_DEPARTMENTS, BODY_SEATS),
 )

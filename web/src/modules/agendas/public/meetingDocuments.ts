@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { formatDateOnly } from '../../../core/api.js';
+
 /** The public PDFs of a meeting, for a request that says which one is meant. */
 export function meetingDocuments(agenda: {
   id: number;
@@ -22,7 +24,7 @@ export function meetingDocuments(agenda: {
   meeting_date: string | null;
   minutes_status: string;
 }) {
-  const meeting = `${agenda.title}${agenda.meeting_date ? ` (${agenda.meeting_date})` : ''}`;
+  const meeting = `${agenda.title}${agenda.meeting_date ? ` (${formatDateOnly(agenda.meeting_date)})` : ''}`;
   const packet = `/api/agendas/public/${agenda.id}/packet.pdf`;
   const documents = [
     { label: 'Full packet', url: packet, sourceType: 'agenda_packet' },

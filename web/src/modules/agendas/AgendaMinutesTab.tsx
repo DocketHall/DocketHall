@@ -62,10 +62,10 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
 
   const loadRoster = useCallback(() => {
     setRosterErr('');
-    api('/api/agendas/council-members')
+    api(`/api/agendas/council-members?body=${encodeURIComponent(agenda.body || '')}`)
       .then((d) => setRosterMembers(d.members || []))
       .catch((err) => setRosterErr(err.message || 'The council roster could not be loaded.'));
-  }, []);
+  }, [agenda.body]);
   useEffect(() => { loadRoster(); }, [loadRoster]);
 
   async function saveMeta(fields: FieldValues) {

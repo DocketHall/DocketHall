@@ -44,7 +44,7 @@ function DayCell({ dayNum, weekday, iso, items, selected, onPick }: {
           {items.map((it) => (
             <li key={it.uid} className={`cal-event cal-${it.kind === 'meeting' || it.kind === 'reservation' ? it.kind : 'event'}`}>
               <strong>{kindLabel(it)}:</strong> <span>{it.title}</span>
-              {it.start_time ? ` (${formatTime12h(it.start_time)})` : ''}
+              {it.start_time ? ` (${formatTime12h(it.start_time)}${it.end_time ? `–${formatTime12h(it.end_time)}` : ''})` : ''}
             </li>
           ))}
         </ul>

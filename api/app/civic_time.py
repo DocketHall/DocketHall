@@ -109,6 +109,12 @@ CITY_TODAY_SQL = f"(now() AT TIME ZONE {CITY_TIMEZONE_SQL})::date"
 _CLOCK_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?\s*m\b\.?)?", re.IGNORECASE)
 
 
+def clock_in_words(raw: str) -> str:
+    """A time as people read it, "6:00 PM". Text that is not a time is given back as it is."""
+    clock = parse_clock(raw)
+    return f"{clock[0] % 12 or 12}:{clock[1]:02d} {'AM' if clock[0] < 12 else 'PM'}" if clock else str(raw or "")
+
+
 def parse_clock(raw: str) -> tuple[int, int] | None:
     """Read the first time in free text ("10:30 PM", "19:00", "7 pm") as 24-hour (hour, minute).
 

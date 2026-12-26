@@ -16,6 +16,7 @@
 
 """What reservations add to the shared pages: the bell and My Account."""
 from ...civic_time import city_today
+from ...dates import in_words
 from ...module_parts import AccountItem, AccountPage
 from ...money import parse_fee_cents
 from ...notification_items import Bell, table_exists
@@ -60,7 +61,7 @@ def meeting_location_items(conn: Conn) -> list[dict]:
         "title": "Set the Meeting Location in the agenda preferences",
         "detail": (
             f"Without it, residents can rent the room where “{meetings[0].title}” meets on "
-            f"{meetings[0].day.isoformat()}."
+            f"{in_words(meetings[0].day.isoformat())}."
         ),
         "route": "#preferences-agenda",
         "created_at": "",

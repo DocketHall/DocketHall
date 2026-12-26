@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useNextMeeting } from './useNextMeeting.js';
+import type { CalendarMeeting } from './useNextMeeting.js';
 import React, { useState } from 'react';
 import { formatDateOnly, formatTime12h } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
@@ -92,6 +94,22 @@ function MeetingTable({ meetings, view, label }: { meetings: AgendaSummary[]; vi
   );
 }
 
+/** The calendar's next meeting, when it comes before every published agenda. */
+function useSoonerMeeting(published: string | null | undefined, unfiltered: boolean) {
+  const onCalendar = useNextMeeting();
+  // Only while nothing is filtered out: the calendar's meetings are not sorted by board.
+  return unfiltered && onCalendar && (!published || onCalendar.event_date < published) ? onCalendar : null;
+}
+
+function CalendarNotice({ meeting }: { meeting: CalendarMeeting }) {
+  return (
+    <p>
+      <strong>Next meeting on the city calendar:</strong> {meeting.title}, {formatDateOnly(meeting.event_date)}
+      {meeting.start_time ? ` at ${formatTime12h(meeting.start_time)}` : ''}. Its agenda is not published yet.
+    </p>
+  );
+}
+
 interface AgendaListProps {
   list: ReturnType<typeof useAgendaList>;
   pg: ReturnType<typeof usePagination<AgendaSummary>>;
@@ -102,6 +120,7 @@ interface AgendaListProps {
 export default function AgendaList({ list, pg, view, headingRef }: AgendaListProps) {
   const { loading, loadErr, loadAgendas, filtered, q, bodyFilter, yearFilter } = list;
   const upcoming = upcomingFirst(filtered);
+  const sooner = useSoonerMeeting(upcoming[0]?.meeting_date, !q && !bodyFilter && !yearFilter);
   // Past meetings stay closed until asked for, unless they are all there is or somebody is looking for one.
   const [asked, setAsked] = useState<boolean | null>(null);
   const showPast = asked ?? (!upcoming.length || Boolean(q || bodyFilter || yearFilter));
@@ -122,11 +141,12 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
       ) : (
         <>
           <p className="field-hint" aria-hidden="true">Links marked ↗ open in a new tab.</p>
+          {sooner && <CalendarNotice meeting={sooner} />}
           {upcoming.length > 0 && (
             <section aria-labelledby="upcoming-meetings">
               <h2 id="upcoming-meetings" className="panel-title">Upcoming meetings</h2>
               <p>
-                <strong>Next meeting:</strong> {upcoming[0].title}, {formatDateOnly(upcoming[0].meeting_date)}
+                <strong>{sooner ? 'Next published agenda:' : 'Next meeting:'}</strong> {upcoming[0].title}, {formatDateOnly(upcoming[0].meeting_date)}
                 {upcoming[0].meeting_time ? ` at ${formatTime12h(upcoming[0].meeting_time)}` : ''}
               </p>
               <MeetingTable meetings={upcoming} view={view} label="Upcoming meeting agendas" />

@@ -73,8 +73,11 @@ def list_council_finalized_agendas(
 
 
 @router.get("/council-members")
-def list_council_roster(_: dict = Depends(get_staff_user)):
-    """Return councilmember names from user accounts and historical roll-call votes."""
+def list_council_roster(body: Annotated[str, Query(max_length=200)] = "", _: dict = Depends(get_staff_user)):
+    """The members of the meeting's body as the city lists them, or else council accounts and past roll-call names."""
+    seated = listings.body_seats(body)
+    if seated:
+        return {"members": seated, "seated": True}
     return {"members": listings.council_roster()}
 
 

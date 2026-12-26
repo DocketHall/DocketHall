@@ -122,7 +122,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
       </td>
       <td>
         <div className="actions">
-          {r.status !== 'approved' && (
+          {r.status !== 'approved' && r.status !== 'cancelled' && (
             <BusyButton
               type="button"
               className="btn sm primary"
@@ -144,6 +144,13 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 hidden: r.status !== 'pending',
                 disabled: busyResId === r.id,
                 onClick: () => endReservation('declined', 'Decline'),
+              },
+              {
+                label: 'Restore Reservation',
+                ariaLabel: `Restore reservation ${r.reservation_number}`,
+                hidden: r.status !== 'cancelled',
+                disabled: busyResId === r.id,
+                onClick: approve,
               },
               {
                 label: 'Edit Notes & Fee',
