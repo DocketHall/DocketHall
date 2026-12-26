@@ -81,7 +81,7 @@ def test_the_place_a_speaker_is_told_is_the_one_in_the_list(admin_client, anon_c
     assert [s["queue_place"] for s in (ada, bea, cal)] == [1, 2, 3]
     assert places() == [("Ada Poe", 1), ("Bea Poe", 2), ("Cal Poe", 3)]
 
-    ok(anon_client.post("/api/agendas/public/speaker-signups/cancel", params={"token": ada["cancel_token"]}))
+    assert anon_client.post("/api/agendas/public/speaker-signups/cancel", params={"token": ada["cancel_token"]}).status_code == 200
     assert ok(_sign_up(anon_client, agenda, "Dov Poe"), 201)["queue_place"] == 3
     assert places() == [("Bea Poe", 1), ("Cal Poe", 2), ("Dov Poe", 3)]
 
