@@ -121,6 +121,8 @@ async function recordings(page) {
   }
 }
 async function openRecording(page, title) {
+  // Past meetings stay closed while there is an upcoming one. Searching opens them.
+  await page.getByLabel('Search meetings').fill(title);
   const row = page.locator('main li, main tr, main .card, main article').filter({ hasText: title }).last();
   await row.getByRole('button', { name: /watch|listen|recording|play/i }).first().click();
 }
