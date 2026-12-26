@@ -22,7 +22,7 @@ Gather the details the form asks about.
 
 1. Go to [Forms & Polls](/forms).
 2. Select **Open Form**.
-3. Enter your name and email. Some forms let you leave them out.
+3. Enter your name, and your email or phone. One of the two is needed. Some forms let you leave them all out.
 4. Answer the questions. Those marked required must be filled in.
 5. Select **Submit Form**.
 
@@ -36,7 +36,7 @@ You cannot edit or withdraw a form. Contact City Hall.
 
 ## If something goes wrong
 
-- "Name and email are required for this form": fill in both.
+- "Enter an email or a phone number, so the city can reply to you": fill in one of the two.
 - One date "cannot be before" another: correct either date.
 - "Too many requests": many responses came from your internet connection. Try again in an hour.
 - "Form or poll not found or closed": it is no longer accepting answers.

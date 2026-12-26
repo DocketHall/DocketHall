@@ -63,6 +63,7 @@ _SEED_FORMS: list[dict[str, Any]] = [
         "title": "Board, Commission & Volunteer Application",
         "form_kind": "form",
         "description": "Apply to serve on a city board, advisory commission, or volunteer committee.",
+        "allow_anonymous": False,
         "sort_order": 1,
         "fields": [
             {

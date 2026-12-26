@@ -44,11 +44,12 @@ def _recipients(form: Row) -> list[str]:
 
 
 def _as_text(form: Row, answer: Row) -> str:
-    sender, email = answer["submitter_name"] or "Anonymous", answer["submitter_email"]
+    sender = answer["submitter_name"] or "Anonymous"
+    contact = ", ".join(filter(None, (answer["submitter_email"], answer["submitter_phone"])))
     given = answer["responses"] if isinstance(answer["responses"], dict) else {}
     return "\n".join([
         f"Submission ID: #{answer['id']}",
-        f"Submitted By: {sender}" + (f" ({email})" if email else ""),
+        f"Submitted By: {sender}" + (f" ({contact})" if contact else ""),
         "",
         "Responses:",
         *(f"- {q.get('label', q['key'])}: {answer_text(given.get(q['key'], ''))}" for q in questions_on(form)),

@@ -19,6 +19,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from ....email_addresses import normalize_forward_emails, validate_email_field
+from ....phone_numbers import validate_phone_field
 from .questions import MAX_ANSWERS
 
 
@@ -64,9 +65,11 @@ class FormPatch(BaseModel):
 class FormSubmitIn(BaseModel):
     submitter_name: str = Field("", max_length=160)
     submitter_email: str = Field("", max_length=200)
+    submitter_phone: str = Field("", max_length=60)
     responses: dict[str, Any] = Field(default_factory=dict, max_length=MAX_ANSWERS)
 
     _validate_email = field_validator("submitter_email")(validate_email_field)
+    _validate_phone = field_validator("submitter_phone")(validate_phone_field)
 
 
 class SubmissionPatch(BaseModel):

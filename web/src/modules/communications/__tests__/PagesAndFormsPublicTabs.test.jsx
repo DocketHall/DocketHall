@@ -49,6 +49,20 @@ describe('FormsPublicTab', () => {
     expect(await screen.findByRole('heading', { name: 'Build a new park?' })).toBeInTheDocument();
   });
 
+  it('asks for an email or a phone number on a form that is not anonymous', async () => {
+    routes['/api/forms/public'] = reply([{ ...form, allow_anonymous: false }]);
+    routes['/api/forms/public/2/submit'] = reply({ id: 9 }, 201);
+    render(<FormsPublicTab initialItemId="2" />);
+    fireEvent.change(await screen.findByLabelText(/^Your Name/), { target: { value: 'Pat' } });
+    expect(screen.getByText(/Enter an email or a phone number/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '651-555-0142' } });
+    expect(screen.queryByText(/Enter an email or a phone number/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Form' }));
+    await screen.findByText(/Your form has been submitted/);
+    const sent = JSON.parse(fetch.mock.calls.find(([url]) => url.endsWith('/submit'))[1].body);
+    expect(sent).toMatchObject({ submitter_name: 'Pat', submitter_email: '', submitter_phone: '651-555-0142' });
+  });
+
   it('labels informal polls and asks for sign-in on the others', async () => {
     routes['/api/forms/public'] = reply([poll, { ...poll, id: 3, title: 'Budget poll', allow_anonymous: false }]);
     const { unmount } = render(<FormsPublicTab initialItemId="1" />);

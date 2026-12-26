@@ -81,6 +81,7 @@ export interface FormSubmission {
   form_id: number;
   submitter_name: string;
   submitter_email: string;
+  submitter_phone: string;
   responses: Record<string, FormAnswer>;
   status: SubmissionStatus;
   staff_notes: string;
