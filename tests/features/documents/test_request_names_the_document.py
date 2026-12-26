@@ -15,6 +15,8 @@
 
 """The city's accessibility contact is told which document a request is about."""
 
+from app.db import pool
+from app.pdf_accessibility.request_emails import _document_lines
 from tests.features.documents.test_accessible_versions import plain_pdf, set_policy
 from tests.support.mail import SITE, collect, to
 from tests.support.payments import ok
@@ -50,6 +52,9 @@ def test_a_stored_document_or_the_page_is_named(admin_client, anon_client, monke
             body = ask(document_url=elsewhere)
             assert "evil.example" not in body and "/a b" not in body
             assert "The request itself names the document." in body
+        ok(admin_client.patch(f"/api/records/{record}", json={"is_public": False}))
+        with pool.connection() as conn:  # a record the public may not see is not named to whoever asks
+            assert _document_lines(conn, "record", fid, "") == "The request itself names the document."
     finally:
         set_policy(admin_client, contact_email="")
         admin_client.delete(f"/api/records/{record}")

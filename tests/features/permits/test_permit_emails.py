@@ -130,3 +130,13 @@ def test_a_contractor_hears_of_their_registration(admin_client, api_app, sent, r
     ok(admin_client.patch(f"/api/permits/contractors/{row}", json={"status": "active"}))
     assert [m["subject"] for m in to(sent, contractor.user["email"])] == (
         ["[DocketHall] Your contractor registration is approved"] if starts == "pending" else [])
+
+
+def test_a_permit_that_cost_nothing_lists_no_payment(admin_client, applicant_client):
+    from app.db import pool
+    from app.modules.permits.status_changes import _issued_lines
+    from tests.support.payments import make_permit
+
+    permit = make_permit(admin_client, applicant_client, fee="Free")
+    with pool.connection() as conn:
+        assert not [line for line in _issued_lines(conn, permit["id"]) if line.startswith("Paid:")]

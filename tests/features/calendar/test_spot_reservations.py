@@ -568,3 +568,18 @@ def test_a_refund_marks_only_the_cancelled_spots_permit(admin_client):
     assert res.status_code == 200, res.text
     paid = dict(sql("SELECT json_object_agg(b.id, p.payment_status) FROM spot_bookings b JOIN permits p ON p.id = b.permit_id")[0])
     assert (paid[str(first["id"])], paid[str(second["id"])]) == ("refunded", "paid")
+
+
+def test_no_order_means_nothing_is_said_to_have_been_paid(admin_client):
+    from app.db import pool
+    from app.modules.spots.orders import paid_text
+
+    _, period_id, spots = _setup(admin_client)
+    sold = admin_client.post("/api/calendar/spots/orders", json={
+        "period_id": period_id, "spot_ids": [spots["1"]], "name": "Walk In", "address": "2 Side St", "payment_method": "check",
+        "payment_ref": "1042", "application_received": True, "answers": {str(spots["1"]): {"color": "blue"}},
+    })
+    assert sold.status_code == 201, sold.text
+    with pool.connection() as conn:
+        assert "Amount paid: $40.00" in paid_text(conn, sold.json()["id"])
+        assert paid_text(conn, sold.json()["id"] + 1000) == ""

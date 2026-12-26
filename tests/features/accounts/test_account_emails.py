@@ -67,3 +67,11 @@ def test_verification_greets_by_name_not_by_address(anon_client, sent):
         "first_name": "Sam", "username": "sam.reed@example.com", "email": "sam.reed@example.com", "password": PASSWORD}), 201)
     (mail,) = to(sent, "sam.reed@example.com")
     assert mail["body"].startswith("Hello Sam,")
+
+
+def test_a_password_change_of_an_account_that_is_gone_warns_nobody(api_app):
+    from app.db import pool
+    from app.sign_in.account_writes import tell_password_changed
+
+    with pool.connection() as conn:
+        tell_password_changed(conn, 999999)

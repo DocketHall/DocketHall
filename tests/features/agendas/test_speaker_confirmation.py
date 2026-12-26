@@ -86,3 +86,15 @@ def test_one_address_is_not_flooded(anon_client, agenda, sent, monkeypatch):
     for name in ("Robin Vale", "Sam Vale", "Kit Vale", "Lee Vale"):  # one person cannot sign up twice
         sign_up(anon_client, agenda, speaker_name=name)
     assert len(to(sent, "robin@example.com")) == 3
+
+
+def test_a_link_cancels_only_its_own_sign_up_and_names_its_own_meeting(admin_client, anon_client, agenda, sent):
+    second = make_agenda(admin_client, "Library")
+    finalize(admin_client, second["id"])
+    first = sign_up(anon_client, second, speaker_name="Sam Vale", email="sam@example.com")
+    sign_up(anon_client, second)
+    (mail,) = to(sent, "robin@example.com")
+    assert second["title"] in mail["body"] and agenda["title"] not in mail["body"]
+    assert anon_client.post(CANCEL, params={"token": first["cancel_token"]}).status_code == 200
+    assert sql("SELECT string_agg(speaker_name || ' ' || status, ', ' ORDER BY id) FROM agenda_speakers")[0] == (
+        "Sam Vale cancelled, Robin Vale waiting")
