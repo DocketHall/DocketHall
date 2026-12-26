@@ -264,6 +264,8 @@ def test_as_built_decision_needs_the_configured_role(admin_client, applicant_cli
     catalog = _catalog(admin_client, requires_as_built=True, as_built_approver_role="city_engineer")
     permit = _permit(admin_client, catalog)
     _sql("UPDATE permits SET as_built_status = 'under_review' WHERE id = %s", permit["id"])
+    _sql("INSERT INTO permit_documents (permit_id, doc_category, title, filename, content_type, size_bytes, object_key, uploaded_by) "
+         "VALUES (%s, 'As-Built', 'Plan', 'plan.pdf', 'application/pdf', 1, 'none', 'alex')", permit["id"])
     url = f"/api/permits/{permit['id']}/as-built/review"
     _staff(admin_client, applicant_client, title="Permit Technician")
     refused = applicant_client.post(url, json={"action": "approve"})

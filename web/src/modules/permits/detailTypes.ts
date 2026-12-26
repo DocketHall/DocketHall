@@ -375,6 +375,7 @@ export interface PermitDetail {
   inspections: Inspection[];
   messages: PermitMessage[];
   activity_log: ActivityEntry[];
+  as_built_note?: string;
   fee_entries: FeeEntry[];
   fee_summary: FeeSummary;
   watchers: { user_id: number; username: string; role: string; email: string }[];

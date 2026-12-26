@@ -20,12 +20,25 @@ import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api, formatDate } from '../../../core/api.js';
-import type { PermitDetail, ShowToast } from '../detailTypes.js';
+import type { Me, PermitDetail, ShowToast } from '../detailTypes.js';
 
 interface Card {
   permit: PermitDetail; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; showToast: ShowToast;
 }
 interface Note { asBuiltNote: string; setAsBuiltNote: (note: string) => void }
+
+/** The server's `require_as_built_approver`, in modules/permits/workflow.py. */
+function canDecide(me: Me | null | undefined, approverRole: string) {
+  if (!me || me.role === 'admin') return true;
+  const role = approverRole || 'city_engineer';
+  return (me.title || '').toLowerCase().includes(role.replace(/_/g, ' ')) || (role === 'clerk' && me.role === 'admin_staff');
+}
+
+const APPROVERS: Record<string, string> = {
+  building_inspector: 'Building Inspector', city_engineer: 'City Engineer', zoning_admin: 'Zoning Admin', clerk: 'clerk',
+};
+
+const hasDrawing = (permit: PermitDetail) => (permit.documents || []).some((d) => d.doc_category === 'As-Built' && !d.is_superseded);
 
 function ApplicantUpload({ permit, busy, setBusy, onUpdated, showToast }: Card) {
   const [uploadError, setUploadError] = useState<unknown>(null);
@@ -95,9 +108,13 @@ function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote,
         <span>Optional review note</span>
         <input name="notes" value={asBuiltNote} onChange={(e) => setAsBuiltNote(e.target.value)} />
       </label>
-      <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => review('approve', 'As-Built approved')}>
-        Approve As-Built
-      </BusyButton>
+      {hasDrawing(permit) ? (
+        <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => review('approve', 'As-Built approved')}>
+          Approve As-Built
+        </BusyButton>
+      ) : (
+        <span className="muted">No drawing has been uploaded, so there is nothing to approve yet.</span>
+      )}
       <BusyButton type="button" className="btn sm" busy={busy} onClick={() => review('request_revisions', 'Revisions requested on As-Built')}>
         Request Revisions
       </BusyButton>
@@ -105,7 +122,7 @@ function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote,
   );
 }
 
-export default function AsBuiltCard({ permit, isManager, busy, setBusy, onUpdated, showToast, asBuiltNote, setAsBuiltNote }: Card & Note & { isManager?: boolean }) {
+export default function AsBuiltCard({ permit, me = null, isManager, busy, setBusy, onUpdated, showToast, asBuiltNote, setAsBuiltNote }: Card & Note & { isManager?: boolean; me?: Me | null }) {
   return (
     <div className={`${permit.as_built_status === 'approved' ? 'box-success' : 'surface'} box-pad gap-below`}>
       <div className="between">
@@ -119,6 +136,11 @@ export default function AsBuiltCard({ permit, isManager, busy, setBusy, onUpdate
               Approved by @{permit.as_built_approved_by} on {formatDate(permit.as_built_approved_at)}
             </span>
           )}
+          {permit.as_built_note && (
+            <div className="gap-above-sm keep-lines">
+              <strong>Revisions asked for:</strong> {permit.as_built_note}
+            </div>
+          )}
           {permit.as_built_requirements_text && (
             <div className="muted gap-above-sm">
               <strong>Requirements:</strong> {permit.as_built_requirements_text}
@@ -128,9 +150,11 @@ export default function AsBuiltCard({ permit, isManager, busy, setBusy, onUpdate
         {!isManager && ['pending_submission', 'revision_requested'].includes(permit.as_built_status) && (
           <ApplicantUpload permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />
         )}
-        {isManager && permit.as_built_status !== 'approved' && (
+        {isManager && permit.as_built_status !== 'approved' && (canDecide(me, permit.as_built_approver_role) ? (
           <StaffReview permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} asBuiltNote={asBuiltNote} setAsBuiltNote={setAsBuiltNote} />
-        )}
+        ) : (
+          <span className="muted">The {APPROVERS[permit.as_built_approver_role] || permit.as_built_approver_role} or an administrator reviews this drawing.</span>
+        ))}
       </div>
     </div>
   );

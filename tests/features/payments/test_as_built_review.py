@@ -23,6 +23,31 @@ def review(client, permit, action="approve"):
     return client.post(f"/api/permits/{permit['id']}/as-built/review", json={"action": action})
 
 
+def drawing(permit, category="As-Built", superseded=False):
+    sql("INSERT INTO permit_documents (permit_id, doc_category, title, filename, content_type, size_bytes, object_key, uploaded_by, is_superseded) "
+        "VALUES (%s, %s, 'Plan', 'plan.pdf', 'application/pdf', 1, 'none', 'alex', %s)", permit["id"], category, superseded)
+
+
+@pytest.mark.parametrize("documents", [[], [("Design Plans", False)], [("As-Built", True)]])
+def test_nothing_is_approved_without_an_uploaded_drawing(admin_client, applicant_client, documents):
+    permit = make_permit(admin_client, applicant_client)
+    for category, superseded in documents:
+        drawing(permit, category, superseded)
+    res = review(admin_client, permit)
+    assert res.status_code == 409 and "No as-built drawing" in res.json()["detail"], res.text
+    assert sql("SELECT as_built_status FROM permits WHERE id = %s", permit["id"])[0] == "not_required"
+
+
+def test_the_applicant_reads_what_to_revise_until_a_new_drawing_arrives(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    url = f"/api/permits/{permit['id']}"
+    for note in ("Show the culvert.", "Show both culverts."):
+        ok(admin_client.post(f"{url}/as-built/review", json={"action": "request_revisions", "notes": note}))
+    assert ok(applicant_client.get(url))["as_built_note"] == "Show both culverts."
+    drawing(permit)
+    assert ok(review(admin_client, permit))["as_built_note"] == ""
+
+
 def test_the_reviewer_is_checked_against_a_permit_changed_at_the_same_moment(admin_client, applicant_client):
     permit, other = make_permit(admin_client, applicant_client), make_permit(admin_client, applicant_client)
     sql("UPDATE permit_types SET as_built_approver_role = 'clerk' WHERE id = %s", other["permit_type_id"])
@@ -38,6 +63,7 @@ def test_a_decision_that_is_undone_leaves_no_audit_entry(admin_client, applicant
     from app.modules.permits import routes
 
     permit = make_permit(admin_client, applicant_client)
+    drawing(permit)
     logged = "SELECT count(*) FROM core_audit_log WHERE action LIKE 'permits.as_built%%' AND target_id = %s"
     with monkeypatch.context() as patch:
         def fail(*_args):

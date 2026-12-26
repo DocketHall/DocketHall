@@ -50,7 +50,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 - What an applicant writes when asking for an inspection starts with **From the applicant:** and is not printed on the certificate.
 - Certificates of occupancy and hearing letters end with how to get another format. The words come from the accessibility contact in [**PDF Accessibility**](/app/pdf-accessibility). Until that has a phone number or email, they give City Hall's phone number, and are left out if there is none.
 - The QR code on a printed permit opens a public page with its number, address and status now.
-- For an as-built drawing, the approver selects **Approve As-Built** or **Request Revisions**.
+- For an as-built drawing, the approver selects **Approve As-Built** or **Request Revisions**. Only the approver set for the category, or an administrator, is offered these, and there is no **Approve As-Built** until a drawing has been uploaded. The note with a request for revisions shows on the permit, where the applicant can read it, until a new drawing arrives.
 
 ## How to undo it
 

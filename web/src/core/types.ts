@@ -56,6 +56,7 @@ export interface UserPayload {
   role: string;
   permissions?: string[];
   email?: string;
+  title?: string;
   is_active?: boolean;
   managed_hosting?: boolean;
   does_staff_work?: boolean;
