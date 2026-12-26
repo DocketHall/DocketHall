@@ -182,7 +182,8 @@ def test_reservation_waits_for_email_confirmation(admin_client, anon_client, bro
     assert first.json()["status"] == "unconfirmed"
     assert first.json()["needs_email_confirmation"] is True
     link = _link(outbox[-1], "/api/calendar/reservations/public/confirm")
-    assert first.json()["id"] not in [r["id"] for r in admin_client.get("/api/calendar/reservations").json()]
+    waiting = {r["id"]: r["status"] for r in admin_client.get("/api/calendar/reservations").json()}
+    assert waiting[first.json()["id"]] == "unconfirmed"
 
     # Neither the request nor opening its link holds the date.
     assert "<form method='post'" in browser.get(link).text
