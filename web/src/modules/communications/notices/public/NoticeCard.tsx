@@ -107,9 +107,30 @@ interface NoticeCardProps {
   me?: UserPayload | null;
 }
 
-export default function NoticeCard({ n, isOpen, onToggle, companionIds, updatingIds, archiveEntry, response, me }: NoticeCardProps) {
+/** The button and form for answering a job or bid, until its deadline. */
+function NoticeRespond({ n, response }: Pick<NoticeCardProps, 'n' | 'response'>) {
   const { respondId, toggleResponse } = response;
+  const label = n.category === 'job' ? 'Apply Online' : 'Register as Plan-Holder';
 
+  if (n.category !== 'job' && n.category !== 'bid') return null;
+  if (n.deadline_passed) return <span className="gap-left muted small-text">The deadline has passed.</span>;
+  return (
+    <>
+      <button
+        type="button"
+        className="btn sm primary gap-left"
+        aria-expanded={respondId === n.id}
+        aria-label={`${label}: ${n.title}`}
+        onClick={() => toggleResponse(n.id)}
+      >
+        {label}
+      </button>
+      {respondId === n.id && <NoticeResponseForm n={n} response={response} />}
+    </>
+  );
+}
+
+export default function NoticeCard({ n, isOpen, onToggle, companionIds, updatingIds, archiveEntry, response, me }: NoticeCardProps) {
   return (
     <div
       className={`${n.is_pinned ? 'box-warn' : 'panel'} box-pad`}
@@ -127,18 +148,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
             {isOpen ? 'Hide Details' : 'Read Full Details'}
           </button>
           <NoticeLinks n={n} hasCompanion={companionIds.has(n.id)} isUpdating={updatingIds.has(n.id)} archiveEntry={archiveEntry} />
-          {(n.category === 'job' || n.category === 'bid') && (
-            <button
-              type="button"
-              className="btn sm primary gap-left"
-              aria-expanded={respondId === n.id}
-              aria-label={`${n.category === 'job' ? 'Apply Online' : 'Register as Plan-Holder'}: ${n.title}`}
-              onClick={() => toggleResponse(n.id)}
-            >
-              {n.category === 'job' ? 'Apply Online' : 'Register as Plan-Holder'}
-            </button>
-          )}
-          {respondId === n.id && <NoticeResponseForm n={n} response={response} />}
+          <NoticeRespond n={n} response={response} />
           {(n.attachment_url || companionIds.has(n.id) || updatingIds.has(n.id)) && (
             <span className="gap-left">
               <RequestAccessibleVersionButton

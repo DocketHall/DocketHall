@@ -56,6 +56,9 @@ function DayDetails({ calendar }: { calendar: Calendar }) {
                   <strong>{kindLabel(it)}:</strong> {it.title}
                   {it.category ? ` — ${it.category}` : ''}
                   {it.start_time ? `, ${formatTime12h(it.start_time)}` : ''}
+                  {it.end_time ? ` to ${formatTime12h(it.end_time)}` : ''}
+                  {it.location ? `, at ${it.location}` : ''}
+                  {it.kind === 'event' && it.description && <div className="muted small-text">{it.description}</div>}
                 </li>
               ))}
             </ul>
@@ -83,7 +86,10 @@ function MonthEvents({ items }: { items?: CalendarItem[] }) {
                   <div key={it.uid} className="between surface box-pad-sm">
                     <div>
                       <strong>{formatDateOnly(it.event_date)}</strong>
-                      {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}
+                      {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''}
+                      {it.end_time ? ` to ${formatTime12h(it.end_time)}` : ''} — {it.title}
+                      {it.location && <div className="muted small-text">{it.location}</div>}
+                      {it.kind === 'event' && it.description && <div className="muted small-text">{it.description}</div>}
                     </div>
                     {rawId && (
                       <a

@@ -14,9 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reading notices: what the public can see, and what staff see."""
+from datetime import date
+
 from fastapi import HTTPException, Response
 
 from . import queries
+from ....civic_time import city_today
 from ....db import pool
 from ....paging import cut_page
 from ....rows import Conn, Row
@@ -24,7 +27,7 @@ from ....rows import Conn, Row
 NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
 
 
-def shown_notice(r: Row, public_only: bool = False) -> dict:
+def shown_notice(r: Row, public_only: bool = False, today: date | None = None) -> dict:
     out = {
         "id": r["id"],
         "title": r["title"],
@@ -45,6 +48,8 @@ def shown_notice(r: Row, public_only: bool = False) -> dict:
         "attachment_filename": r["attachment_filename"],
         "attachment_size_bytes": r["attachment_size_bytes"],
     }
+    if today:  # so the public page can leave out the form that would be refused
+        out["deadline_passed"] = r["deadline_at"] is not None and r["deadline_at"] < today
     if not public_only:
         out["created_by"] = r["created_by"]
     return out
@@ -57,7 +62,8 @@ def page_of(response: Response, category: str | None, search: str, limit: int, o
             conn, public_only=public_only, category=category if category in NOTICE_CATEGORIES else None,
             search=search, limit=limit + 1, offset=offset,
         )
-    return [shown_notice(r, public_only) for r in cut_page(response, rows, limit, offset)]
+        today = city_today(conn) if public_only else None
+    return [shown_notice(r, public_only, today) for r in cut_page(response, rows, limit, offset)]
 
 
 def one_notice(notice_id: int) -> dict:
