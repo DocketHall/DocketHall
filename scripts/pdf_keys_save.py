@@ -51,7 +51,7 @@ def main() -> None:
     args = parser.parse_args()
     sys.path += [str(ROOT / "scripts"), str(ROOT / "e2e/pdf-keys"), str(ROOT), str(ROOT / "api")]
     from app.pdf import check as _load_first  # noqa: F401
-    from planted import PLANTED, PROVEN_IN
+    from planted import CONTROLS, PLANTED, PROVEN_IN
 
     said = {name: json.loads((args.run / name / "results.json").read_text())
             for viewer in VIEWERS for name in (viewer, f"{viewer}-planted")}
@@ -62,6 +62,9 @@ def main() -> None:
             faulty = [name for name, several in PLANTED.items() if criterion in several and viewer in PROVEN_IN.get(name, VIEWERS)]
             planted = said[f"{viewer}-planted"]
             missed = [name for name in faulty if not planted.get(name, {}).get("problems", {}).get(criterion)] or ([] if faulty else ["nothing planted"])
+            # A control that fails, or was not run, says the planted files prove nothing
+            missed += [name for name, several in CONTROLS.items() if criterion in several
+                       and planted.get(name, {}).get("problems", {}).get(criterion) != []]
             exam.append({"viewer": viewer, "criterion": criterion, "faulty": len(faulty), "missed": missed})
             if not missed:
                 counts.add((viewer, criterion))
