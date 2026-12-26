@@ -170,6 +170,14 @@ def _record_overrides(
         )
 
 
+def _refuse_change_of_revoked(status: str) -> None:
+    if status == "revoked":
+        raise HTTPException(
+            status_code=409,
+            detail="This permit is revoked. Its status changes only when it is reinstated, with a reason.",
+        )
+
+
 def apply_permit_status_change(
     conn: Conn,
     permit_id: int,
@@ -196,6 +204,7 @@ def apply_permit_status_change(
         raise HTTPException(status_code=404, detail="Permit not found")
     permit = get_permit_or_404(conn, permit_id)
     previous = permit["status"]
+    _refuse_change_of_revoked(previous)
     changed = previous != new_status
     notes = review_notes.strip() if review_notes is not None else None
     overridden: list[tuple[str, str]] = []
@@ -290,8 +299,11 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
     if change.get("applicant_email"):
         label = change["status"].replace("_", " ")
         paragraphs = [f"Your permit application {change['permit_number']} ({change['property_address']}) status was updated to '{label}'."]
+        if change.get("previous_status") == "revoked":
+            paragraphs.append("The revocation of this permit has been withdrawn.")
         if change.get("applicant_note"):
-            paragraphs.append(f"Notes from the city:\n{change['applicant_note']}")
+            heading = "Reason for the revocation" if change["status"] == "revoked" else "Notes from the city"
+            paragraphs.append(f"{heading}:\n{change['applicant_note']}")
         if change["status"] == "needs_info":
             paragraphs.append("Open the application under My Permits to correct it, add documents and send it back.")
         if payment_text:

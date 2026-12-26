@@ -19,10 +19,17 @@
 import React from 'react';
 import type { PermitDetail } from '../detailTypes.js';
 
-/** Documents still owed, and permits that must be approved first. */
+/** Why it was revoked, documents still owed, and permits that must be approved first. */
 export default function PermitAlerts({ permit, tab, setTab }: { permit: PermitDetail; tab: string; setTab: (tab: string) => void }) {
   return (
     <>
+      {permit.status === 'revoked' && (
+        <div className="notice warning">
+          <strong>This permit is revoked.</strong>
+          {permit.revocation_reason && <span className="keep-lines"> Reason: {permit.revocation_reason}</span>}
+        </div>
+      )}
+
       {(permit.missing_documents || []).length > 0 && ['draft', 'submitted', 'under_review', 'needs_info', 'approved'].includes(permit.status) && (
         <div className="between notice warning">
           <span><strong>Missing documents:</strong> {permit.missing_documents.join(', ')}

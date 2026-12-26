@@ -138,6 +138,12 @@ def _check_asked_day(conn: Conn, by_staff: bool, result: str, day: str) -> None:
         _require_day_to_come(conn, day)
 
 
+def _refuse_visit_to_revoked(permit: dict, result: str | None) -> None:
+    """A past visit may still be recorded. No new one is scheduled, nor a cancelled one brought back."""
+    if permit["status"] == "revoked" and result == "scheduled":
+        raise HTTPException(status_code=409, detail="This permit is revoked, so no inspection can be scheduled on it.")
+
+
 def _added(result: str, by_staff: bool) -> str:
     """What the history says of a new inspection. An applicant only asks for one."""
     if not by_staff:
@@ -161,6 +167,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         permit = get_permit_or_404(conn, permit_id)
         check_permit_access(permit, user)
+        _refuse_visit_to_revoked(permit, result)
         if not is_mgr and permit["status"] not in ("approved", "issued"):
             raise HTTPException(
                 status_code=400,
@@ -253,6 +260,7 @@ def edit_inspection(
     checklist_json = json.dumps(clean_checklist(body.checklist)) if body.checklist is not None else None
     with pool.connection() as conn, conn.transaction():
         permit = get_permit_or_404(conn, permit_id)
+        _refuse_visit_to_revoked(permit, body.result)
         before = conn.execute(
             "SELECT result, scheduled_date, requested_window, inspector FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",  # harmless: the update below refuses another permit's inspection, so nothing read here is used
             (insp_id, permit_id),

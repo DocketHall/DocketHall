@@ -92,4 +92,15 @@ MIGRATIONS = (
             CHECK (pricing_mode IN ('fixed_instant', 'base_plus_review', 'quote_required', 'valuation'));
         """,
     ),
+    Migration(
+        "0008",
+        "revocation_reason",
+        # revocation_reason: why a revoked permit was revoked. Its holder reads it; nobody else outside City Hall does.
+        # revoked_from_status: the status a staff revocation took it from, which reinstating gives back. Blank for a
+        # permit that followed a cancelled purchase or was imported as revoked: staff do not reinstate those.
+        """
+        ALTER TABLE permits ADD COLUMN revocation_reason TEXT NOT NULL DEFAULT '';
+        ALTER TABLE permits ADD COLUMN revoked_from_status TEXT NOT NULL DEFAULT '';
+        """,
+    ),
 )

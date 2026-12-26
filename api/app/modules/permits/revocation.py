@@ -40,9 +40,12 @@ def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, perm
 
 def follow_permit_status(conn: Conn, permit_id: int, status: str, *, actor: str) -> None:
     """What else changes when staff move a permit to this status."""
-    # Nothing is authorized on a denied or withdrawn permit. A closed or expired one may still need its final visit.
-    if status in ("denied", "withdrawn"):
+    # Nothing is authorized on a denied, withdrawn or revoked permit. A closed or expired one may still need its
+    # final visit.
+    if status in ("denied", "withdrawn", "revoked"):
         cancel_scheduled_inspections(conn, permit_id, actor=actor, permit_status=status)
+    if status == "revoked":
+        _waive_license_bills(conn, permit_id, actor=actor)
 
 
 def _audit_waived(conn: Conn, bills: list[Row], *, actor: str, why: str) -> None:
@@ -70,9 +73,37 @@ def follow_contractor_status(conn: Conn, contractor_id: int, status: str, *, act
         )
 
 
-def waive_bill_of_renewed_license(conn: Conn, permit_id: int, *, actor: str) -> None:
-    """A revoked renewal is final, so the city no longer asks for the fee to renew the license it renewed."""
+def _renewed_license(conn: Conn, permit_id: int) -> int | None:
     row = conn.execute("SELECT renewed_from_id FROM permits WHERE id = %s", (permit_id,)).fetchone()
+    return row["renewed_from_id"] if row else None
+
+
+def _waive_license_bills(conn: Conn, permit_id: int, *, actor: str) -> None:
+    """The city stops asking for the fee to renew a revoked license.
+
+    A revoked renewal is final, so that is also the license it renewed.
+    """
+    own = waive_for_revocation(conn, f"REN-LIC-{permit_id}-")
+    _audit_waived(conn, own, actor=actor, why="waived, this license was revoked")
     # A permit that renewed none has None here, which no bill's reference holds.
-    waived = waive_for_revocation(conn, f"REN-LIC-{row['renewed_from_id'] if row else None}-")
-    _audit_waived(conn, waived, actor=actor, why="waived, the renewal of this license was revoked")
+    renewed = waive_for_revocation(conn, f"REN-LIC-{_renewed_license(conn, permit_id)}-")
+    _audit_waived(conn, renewed, actor=actor, why="waived, the renewal of this license was revoked")
+
+
+def reopen_license_bills(conn: Conn, permit_id: int, *, actor: str) -> None:
+    """Undo what revoking this permit waived. Call it after the permit has its old status back.
+
+    A license's bill stays waived while the license, or any renewal of it, is still revoked.
+    """
+    for license_id in (permit_id, _renewed_license(conn, permit_id)):
+        still_revoked = conn.execute(
+            "SELECT 1 FROM permits WHERE (id = %s OR renewed_from_id = %s) AND status = 'revoked' LIMIT 1",
+            (license_id, license_id),
+        ).fetchone()
+        if still_revoked:
+            continue
+        for bill in restore_revocation_waivers(conn, f"REN-LIC-{license_id}-"):
+            record_audit(
+                actor, "bill.reopened", "municipal_bills", str(bill["id"]),
+                f"{bill['reference_number']}: open again, the permit was reinstated", conn=conn,
+            )

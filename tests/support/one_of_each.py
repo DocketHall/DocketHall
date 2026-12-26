@@ -102,6 +102,8 @@ def requests_that_say_enough(made) -> dict[str, dict]:
         "POST /api/agendas/public/{agenda_id}/comments": {"body": "Please fix the road."},
         "POST /api/agendas/public/{agenda_id}/speakers": {"speaker_name": "Pat Doe", **contact},
         "POST /api/permits/{permit_id}/send-for-review": {"user_ids": [1]},
+        "POST /api/permits/{permit_id}/reinstate": {"reason": "Revoked by mistake."},
+        "POST /api/permits/{permit_id}/revoke": {"reason": "The work stopped."},
         "POST /api/permits/{permit_id}/fees/calculate": {"valuation_dollars": 1000, "add_to_ledger": True},
         "POST /api/ai/permits/{permit_id}/evaluate": {"check_type": "completeness"},
         "POST /api/complaints/{complaint_id}/nov": {

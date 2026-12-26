@@ -44,7 +44,7 @@ from .licensing_staff import require_licensing_staff
 from .loading import check_permit_access, get_permit_or_404, load_settings
 from . import applications
 from .applications import validate_submission_fields
-from .schema import FINISHED_PERMIT_STATUSES
+from .schema import FAILED_RENEWAL_STATUSES, FINISHED_PERMIT_STATUSES
 from .workflow_routes import send_review_request_email
 from ...money import format_cents, parse_fee_cents
 from ...rows import Conn, returned_row
@@ -55,10 +55,9 @@ router = APIRouter()
 
 
 _RENEWABLE_PERMIT_STATUSES = frozenset({"approved", "issued", "closed", "expired"})
-# A renewal with one of these never took effect, so the permit is still due. A closed or expired renewal did.
+# A renewal that never took effect leaves the permit due. A closed or expired renewal did take effect.
 # A revoked one is left out on purpose: a revocation is final, so the holder gets no reminder and no new bill
 # for the permit it renewed, and only staff can start another renewal of it.
-_FAILED_RENEWAL_STATUSES = ("denied", "withdrawn", "cancelled")
 
 
 @permit_router.post("/{permit_id}/renew", status_code=201)
@@ -262,7 +261,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
         "AND NOT permits.id = ANY(%s) "
         "AND (permit_type_id IS NULL OR NOT permit_type_id = ANY(%s)) "
         "ORDER BY expires_at ASC, id ASC",
-        (earliest, cutoff, list(_FAILED_RENEWAL_STATUSES), list(permits_sold_by_modules(conn)), list(permit_types_sold_by_modules(conn))),
+        (earliest, cutoff, list(FAILED_RENEWAL_STATUSES), list(permits_sold_by_modules(conn)), list(permit_types_sold_by_modules(conn))),
     ).fetchall()
     for r in p_rows:
         exp_d = r["expires_at"]
