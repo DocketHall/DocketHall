@@ -35,7 +35,7 @@ def people(admin_client, applicant_client, api_app):
     ids = [acting.user["id"], watching.user["id"]]
     ok(admin_client.put(f"/api/permits/{permit['id']}/watchers", json={"user_ids": ids}))
     ok(admin_client.put("/api/integrations/notifications/permits", json={"rules": {"permits_activity": {"user_ids": ids}}}))
-    owner = sql("SELECT u.email FROM permits p JOIN users u ON u.id = p.user_id WHERE p.id = %s", permit["id"])[0]
+    owner = sql("SELECT u.email FROM permits p JOIN users u ON u.id = p.applicant_user_id WHERE p.id = %s", permit["id"])[0]
     return permit, acting, watching.user, owner
 
 
@@ -117,6 +117,7 @@ def test_a_contractor_hears_of_their_registration(admin_client, api_app, sent, r
     contractor = sign_up(api_app)
     body = {"license_number": "LIC-ORCHARD-7", "business_name": "Orchard Builders"}
     if role == "applicant":
+        sent.clear()
         ok(contractor.post("/api/permits/contractors/mine", json=body), 201)
         (mail,) = to(sent, contractor.user["email"])
         assert "We received your contractor registration" in mail["subject"]

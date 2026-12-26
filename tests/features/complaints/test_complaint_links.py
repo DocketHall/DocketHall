@@ -19,7 +19,7 @@ import pytest
 
 from tests.support.mail import SITE, collect, to
 from tests.support.complaints import file_complaint, say
-from tests.support.payments import ok, sql
+from tests.support.payments import sql
 
 
 @pytest.fixture()
@@ -36,6 +36,6 @@ def test_the_link_names_the_complaint(admin_client, anon_client, applicant_clien
     page = f"/app#my-complaints/{made['id']}" if signed_in else f"/#complaints/{number}"
     for change in (lambda: say(admin_client, made), lambda: admin_client.patch(f"/api/complaints/{made['id']}", json={"status": "notice_issued"})):
         sent.clear()
-        ok(change())
+        assert change().status_code in (200, 201)
         (mail,) = to(sent, email)
         assert f"{SITE}{page}" in mail["body"] and "notice_issued" not in mail["subject"] + mail["body"]

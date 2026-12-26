@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...audit import record_audit
 from ...confirm_pages import email_link_page
-from ...dates import shown_date
+from ...dates import long_date
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user
 from ...email_addresses import validate_optional_email
@@ -284,7 +284,7 @@ def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str, requ
     if not email or not check_public_confirm_email_rate_limit(email):
         return
     meeting = returned_row(conn.execute("SELECT title, meeting_date, meeting_time FROM agendas WHERE id = %s", (agenda_id,)))
-    when = " ".join(part for part in (shown_date(meeting["meeting_date"]), meeting["meeting_time"]) if part)
+    when = " ".join(part for part in (long_date(meeting["meeting_date"]) if meeting["meeting_date"] else "", meeting["meeting_time"]) if part)
     cancel = f"\n\nIf you will not speak, open this link and press Cancel My Sign-Up: {base}{_cancel_path(token)}" if base else ""
     send_direct_email(
         [email],
@@ -327,6 +327,7 @@ def cancel_signup_page(token: str = Query(..., min_length=8, max_length=128)):
 
 @router.post("/public/speaker-signups/cancel", response_class=HTMLResponse)
 def cancel_signup(token: str = Query(..., min_length=8, max_length=128)):
+    require_not_demo_mode("Cancelling a speaker sign-up")
     with pool.connection() as conn, conn.transaction():
         found = _signup(conn, token, lock=True)
         if not found:

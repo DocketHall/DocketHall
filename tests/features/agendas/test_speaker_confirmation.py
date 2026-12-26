@@ -42,7 +42,7 @@ def agenda(admin_client):
 
 def sign_up(client, agenda, **over):
     return ok(client.post(f"/api/agendas/public/{agenda['id']}/speakers",
-                          json={"speaker_name": "Robin Vale", "email": "robin@example.com", **over}))
+                          json={"speaker_name": "Robin Vale", "email": "robin@example.com", **over}), 201)
 
 
 def status():

@@ -151,10 +151,10 @@ def test_an_import_takes_five_thousand_rows(admin_client, rows, status):
 
 
 def test_an_import_sends_at_most_two_hundred_emails(admin_client, monkeypatch):
-    from app.payments import bill_imports
+    from app.payments import bill_emails
 
     sent = []
-    monkeypatch.setattr(bill_imports.mail, "send_direct_email", lambda to, *_a, **_k: sent.extend(to) or len(to))
+    monkeypatch.setattr(bill_emails.mail, "send_direct_email", lambda to, *_a, **_k: sent.extend(to) or len(to))
     text = "bill_type,amount_due,payer_email\n" + "".join(f"misc,5.00,p{n}@example.com\n" for n in range(201))
     result = ok(upload(admin_client, IMPORT, text, send_emails="true"))
     assert (result["created"], result["emailed"], len(sent)) == (201, 200, 200)
