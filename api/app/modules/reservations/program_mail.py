@@ -79,6 +79,18 @@ def email_promotions(conn: Conn, promoted: list[Promotion], program: Row) -> Non
         )
 
 
+def email_cancellations(conn: Conn, registrants: list[Row], program: Row) -> None:
+    for r in registrants:
+        paid = "\nYou paid a fee. Contact City Hall about a refund." if r["payment_status"] == "paid" else "\nDo not pay the fee."
+        send_direct_email(
+            to_emails=[r["contact_email"]],
+            subject=f"Program Cancelled: {r['registration_number']} — {program['title']}",
+            body=f"The city has cancelled {program['title']}.\n\nRegistration #: {r['registration_number']}{paid}\n",
+            link_path=program_path(program["id"], ""),
+            conn=conn,
+        )
+
+
 def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: int | None, token: str, duplicate: bool) -> bool:
     """Send the new registration's number and what to do next. False when no message could be sent."""
     email = registration["contact_email"]

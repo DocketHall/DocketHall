@@ -610,3 +610,54 @@ def test_other_systems_hear_of_a_registration(admin_client, anon_client):
     ((payload,),) = rows("SELECT payload FROM core_outbox WHERE kind = 'webhook'")
     assert json.loads(decrypt_secret(payload))["envelope"]["data"] == {
         "registration_number": made["registration_number"], "program_id": pid, "program_title": "Swim", "status": "confirmed"}
+
+
+def test_cancelling_a_program_tells_everyone_with_an_email_and_takes_no_money(admin_client, anon_client, mail, monkeypatch):
+    from app.payments import stripe_routes
+
+    number = program(admin_client, capacity=2)
+    paid, unpaid, waiting, gone = (
+        ok(join(admin_client, number, name=name, email=f"{name}@example.com", phone=""), 201)
+        for name in ("paid", "unpaid", "waiting", "gone")
+    )
+    ok(join(admin_client, number, name="caller"), 201)
+    ok(admin_client.patch(f"{URL}/registrations/{paid['id']}", json={"payment_status": "paid"}))
+    ok(admin_client.patch(f"{URL}/registrations/{gone['id']}", json={"status": "cancelled"}))
+    other = program(admin_client, title="Chess")
+    ok(join(admin_client, other, email="chess@example.com"), 201)
+    before = len(mail())
+
+    ok(admin_client.patch(f"{URL}/{number}", json={"status": "cancelled"}))
+
+    sent = {to: body for to, subject, body in mail()[before:] if subject.startswith("Program Cancelled")}
+    assert set(sent) == {"paid@example.com", "unpaid@example.com", "waiting@example.com"}
+    assert "Contact City Hall about a refund" in sent["paid@example.com"]
+    assert "Do not pay the fee" in sent["unpaid@example.com"]
+    after = len(mail())
+    ok(admin_client.patch(f"{URL}/{number}", json={"status": "cancelled", "title": "Swim"}))
+    assert len(mail()) == after
+
+    found = ok(anon_client.get(f"{URL}/registrations/public-lookup?registration_number={unpaid['registration_number']}"))
+    assert (found["status"], found["program_cancelled"], found["hold_expires_at"]) == ("cancelled", True, None)
+    assert waiting["status"] == "waitlisted"
+
+    monkeypatch.setattr("app.stripe_api.get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_1", "usd"))
+    monkeypatch.setattr(stripe_routes, "get_app_base_url", lambda *a, **k: "https://city.example")
+    res = admin_client.post("/api/payments/checkout", json={
+        "item_type": "program_registration", "item_id": unpaid["id"], "reference_number": unpaid["registration_number"]})
+    refused(res, 400, "This program was cancelled, so no payment is needed")
+
+    # A checkout begun before the cancellation is kept for staff, not credited.
+    outcome = stripe_routes._settle_captured_payment(
+        "program_registration", unpaid["id"], "cs_test_late", 2500, "usd", "usd", source="test")
+    assert outcome == "unapplied"
+    assert sql("SELECT reason FROM unapplied_payments WHERE session_id = 'cs_test_late'")[0] == "the program was cancelled"
+    assert sql("SELECT payment_status FROM program_registrations WHERE id = %s", unpaid["id"])[0] == "unpaid"
+
+
+def test_a_cancelled_programs_emailed_link_keeps_nothing(admin_client, anon_client, mail):
+    number = program(admin_client, fee_amount="$0.00")
+    ok(join(anon_client, number, email="pat@example.com", phone=""), 201)
+    link = next(m for m in mail() if "confirm_registration=" in m[2])
+    ok(admin_client.patch(f"{URL}/{number}", json={"status": "cancelled"}))
+    refused(open_link(anon_client, number, link), 400, "This program was cancelled")

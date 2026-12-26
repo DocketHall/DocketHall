@@ -30,7 +30,7 @@ Have the participant's name and an email or phone number. An emergency contact i
 
 ## What happens next
 
-The screen says how long your spot is held. A held spot that is not paid or confirmed in time is released. To check, enter the number under "Check Program Registration Status" and select **Check Status**. If you are waitlisted, the city emails you when a spot opens.
+The screen says how long your spot is held. A held spot that is not paid or confirmed in time is released. To check, enter the number under "Check Program Registration Status" and select **Check Status**. If you are waitlisted, the city emails you when a spot opens. If the city cancels the program, you are emailed, and there is nothing to pay.
 
 ## How to undo it
 
