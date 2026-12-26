@@ -15,6 +15,7 @@
 
 
 """What agendas add to the shared pages: search, transparency figures and the bell."""
+from ...dates import in_words
 from ...auth.roles import has_permission
 from ...civic_time import CITY_TODAY_SQL
 from ...module_parts import LinkPreview
@@ -119,5 +120,5 @@ def preview_agenda(conn: Conn, key: str) -> LinkPreview | None:
         (int(key),),
     ).fetchone()
     return LinkPreview(
-        r["title"], f"Meeting agenda & minutes ({r['body'] or 'Council'}, {r['meeting_date'] or ''})".strip(" ,()"),
+        r["title"], f"Meeting agenda & minutes ({r['body'] or 'Council'}, {in_words(r['meeting_date'])})".strip(" ,()"),
     ) if r else None

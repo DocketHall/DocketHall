@@ -111,7 +111,7 @@ def test_an_inspection_date_is_written_out(people, sent):
     set_status(permit, "issued")
     ok(acting.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": "Framing", "scheduled_date": "2099-03-05"}), 201)
     (mail,) = to(sent, owner)
-    assert "March 5, 2099" in mail["body"] and "2099-03-05" not in mail["body"]
+    assert "5 Mar 2099" in mail["body"] and "2099-03-05" not in mail["body"]
 
 
 @pytest.mark.parametrize(("role", "starts"), [("applicant", "pending"), ("admin", "active")])

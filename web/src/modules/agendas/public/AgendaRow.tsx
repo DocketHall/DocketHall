@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatDate, formatDateOnly, formatTime12h } from '../../../core/api.js';
+import { formatDate, formatDateOnly, formatTime } from '../../../core/api.js';
 import { fileNote } from '../../../core/fileNote.js';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import { meetingDocuments } from './meetingDocuments.js';
@@ -162,7 +162,7 @@ export default function AgendaRow({ a, view }: AgendaRowProps) {
       </td>
       <td>{a.body || '—'}</td>
       <td className="nowrap">{formatDateOnly(a.meeting_date, '—')}</td>
-      <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
+      <td>{a.meeting_time ? formatTime(a.meeting_time) : '—'}</td>
       <td>{a.item_count}</td>
       <td>
         <div className="actions">

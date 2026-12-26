@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
+from .dates import in_words
 from .audit import record_audit
 from .auth.sessions import current_user, require_permission
 from .auth.roles import has_permission
@@ -303,7 +304,7 @@ def run_sla_escalation_digest(request: Request | None = None) -> dict:
         recipients = parse_and_validate_forward_emails(rule["escalation_email"], strict=False)
         if recipients:
             detail_lines = [
-                f"  - [{a['severity'].upper()}] {a['reference']} — {a['title']} (Due {a['due_date']}, {a['days_remaining']}d)"
+                f"  - [{a['severity'].upper()}] {a['reference']} — {a['title']} (Due {in_words(a['due_date'])}, {a['days_remaining']}d)"
                 for a in r_alerts[:25]
             ]
             queued = send_direct_email(

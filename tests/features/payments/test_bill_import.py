@@ -255,7 +255,7 @@ def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
         (["sam@example.com"], "[DocketHall] New Utility Bill \u2014 IMP-2", "/pay?ref=IMP-2"),
     ]
     assert mails[0][2] == (
-        "Hello Pat,\n\nThe city has issued citation IMP/1 for Parking. Amount due: $1,234.50. Due date: December 1, 2026.\n\n"
+        "Hello Pat,\n\nThe city has issued citation IMP/1 for Parking. Amount due: $1,234.50. Due date: 1 Dec 2026.\n\n"
         "Look up and pay online with Reference #IMP/1 and one more detail from your bill: your account number, street number, or last name. "
         "Or contact City Hall to pay.\n\n"
         "To contest it or ask for a hearing, go to http://testserver/citations and look up citation number IMP/1, then select Contest. "

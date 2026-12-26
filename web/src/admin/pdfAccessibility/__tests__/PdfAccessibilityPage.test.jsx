@@ -469,7 +469,7 @@ describe('PDF accessibility staff actions', () => {
       });
       choose('archived_exempt');
       save();
-      expect(screen.getByText(/before the compliance date, Apr 26, 2027/)).toBeInTheDocument();
+      expect(screen.getByText(/before the compliance date, 26 Apr 2027/)).toBeInTheDocument();
       type(/^Date of the document \(for a scan/, '2015-06-01');
       type(/^Reason or attorney note/, ' Kept for history ');
       type('Which exemption applies', 'preexisting_document');
@@ -826,7 +826,7 @@ describe('PDF accessibility staff actions', () => {
 
     it('shows who asked, when it is due and whether a reply is possible', async () => {
       await openRequests({ [`GET ${LIST}`]: { items: [ask(), ask({ id: 6, requester_name: '', requester_email: '', status: 'fulfilled' })] } });
-      expect(screen.getByText(/^Pat Reed/)).toHaveTextContent('Pat Reed (pat@home.example) · Answer within 5 business days · Due Apr 9, 2026');
+      expect(screen.getByText(/^Pat Reed/)).toHaveTextContent('Pat Reed (pat@home.example) · Answer within 5 business days · Due 9 Apr 2026');
       expect(screen.getByText(/^Anonymous/)).toHaveTextContent('No way to reply');
       expect(screen.getAllByText('Large print please')).toHaveLength(2);
       // Request 6 is done, so only request 5 offers actions, and each button says which request it is.
@@ -932,7 +932,7 @@ describe('PDF accessibility staff actions', () => {
       type('Contact email', 'access@oakridge.example');
       type(/^When older documents/, 'End of 2027');
       expect(screen.getByLabelText('Compliance date')).toHaveAccessibleDescription(
-        /^April 26, 2028 is used unless you change it\. .* Larger ones have April 26, 2027/,
+        /^26 Apr 2028 is used unless you change it\. .* Larger ones have 26 Apr 2027/,
       );
       expect(screen.getByLabelText('Contact email')).toHaveAccessibleDescription(/email about each new request/);
       type(/^Compliance date/, '2027-04-26');

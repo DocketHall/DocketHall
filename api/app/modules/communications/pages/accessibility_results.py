@@ -26,6 +26,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from ....dates import long_date
 from ....civic_time import city_timezone
 from ....rows import Conn
 
@@ -46,7 +47,7 @@ def saved_pdf_results() -> dict[str, Any]:
 
 def _tested_on(conn: Conn, saved: dict[str, Any]) -> str:
     day = datetime.fromisoformat(saved["tested_at"]).astimezone(city_timezone(conn))
-    return f"{day:%B} {day.day}, {day.year}"
+    return long_date(day)
 
 
 def _counts(rows: list[dict[str, Any]]) -> str:

@@ -22,6 +22,7 @@ carries `error`, in which "{value}" stands for what was typed. `saved_date` is f
 from __future__ import annotations
 
 import calendar
+import re
 from datetime import UTC, date, datetime
 
 from fastapi import HTTPException
@@ -46,8 +47,18 @@ def saved_date(raw: str | None) -> date | None:
 
 
 def long_date(day: date) -> str:
-    """A date as people read it, such as "March 5, 2027"."""
-    return f"{day:%B} {day.day}, {day.year}"
+    """A date as people read it everywhere on the site, on paper and in emails, such as "5 Mar 2027"."""
+    return f"{day.day} {day:%b} {day.year}"
+
+
+def date_and_time(when: datetime) -> str:
+    """A moment as people read it, such as "5 Mar 2027, 18:00", by the clock that `when` has."""
+    return f"{long_date(when)}, {when:%H:%M}"
+
+
+def dates_in(text: str | None) -> str:
+    """Text with every stored date in it, such as a service period, written as people read it."""
+    return re.sub(r"(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])", lambda found: in_words(found[0]), str(text or ""))
 
 
 def shown_date(raw: str | None) -> str:
@@ -77,12 +88,12 @@ def parse_optional_timestamp(raw: str | None, error: str = "Invalid datetime for
 
 
 def in_words(value: date | str | None) -> str:
-    """A date as people read it, "January 12, 2027". Text that is not a stored date is given back as it is."""
+    """A date as people read it, "12 Jan 2027". Text that is not a stored date is given back as it is."""
     try:
         day = value if isinstance(value, date) else date.fromisoformat(str(value or ""))
     except ValueError:
         return str(value or "")
-    return f"{day:%B} {day.day}, {day.year}"
+    return long_date(day)
 
 
 def add_months(start: date, months: int) -> date:

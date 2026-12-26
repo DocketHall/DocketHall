@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatTime12h, todayIso } from '../../../core/api.js';
+import { formatTime, todayIso } from '../../../core/api.js';
 import { WEEKDAYS } from './labels.js';
 import type { useCalendarData } from './useCalendarData.js';
 import type { BookedSlot, Facility } from '../types.js';
@@ -27,7 +27,7 @@ function takenText(slots: BookedSlot[], hourly: boolean) {
   if (!hourly || slots.some((b) => (b.rental_mode || 'full_day') === 'full_day' || !b.start_time || !b.end_time)) {
     return slots.every((b) => b.pending) ? 'Pending' : 'Booked';
   }
-  return `Taken ${slots.map((b) => `${formatTime12h(b.start_time)}–${formatTime12h(b.end_time)}${b.pending ? ' (pending)' : ''}`).join(', ')}`;
+  return `Taken ${slots.map((b) => `${formatTime(b.start_time)}–${formatTime(b.end_time)}${b.pending ? ' (pending)' : ''}`).join(', ')}`;
 }
 
 function Day({ iso, dayNum, taken, past, selected, onPick }: {

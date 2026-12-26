@@ -585,7 +585,7 @@ describe('staff work on complaints', () => {
       type('Field observations / notes', 'Quiet now');
       fireEvent.click(screen.getByLabelText('Resolve case'));
       press('Log');
-      expect(await screen.findByText(/Quiet now/)).toHaveTextContent('Apr 2, 2026 · in compliance (sam) — Quiet now');
+      expect(await screen.findByText(/Quiet now/)).toHaveTextContent('2 Apr 2026 · in compliance (sam) — Quiet now');
       expect(sent('POST', `${CASE}/reinspections`)).toEqual({ inspect_date: '2026-04-02', inspector: 'sam', outcome: 'in_compliance', notes: 'Quiet now', resolve_if_compliant: true });
       expect(screen.getByLabelText('Status')).toHaveValue('resolved');
       expect(screen.getByLabelText('Field observations / notes')).toHaveValue('');
@@ -607,12 +607,12 @@ describe('staff work on complaints', () => {
     it('removes a reinspection only after confirming', async () => {
       const { change } = await openCase({ reinspections: [{ id: 3, inspect_date: '2026-04-02', inspector: 'sam', outcome: 'scheduled', notes: '' }] });
       window.confirm.mockReturnValueOnce(false);
-      press('Remove reinspection on Apr 2, 2026');
+      press('Remove reinspection on 2 Apr 2026');
       await settle();
       expect(window.confirm).toHaveBeenCalledTimes(1);
       expect(writes()).toEqual([]);
       change(`DELETE ${CASE}/reinspections/3`, { reinspections: [] });
-      press('Remove reinspection on Apr 2, 2026');
+      press('Remove reinspection on 2 Apr 2026');
       await waitFor(() => expect(screen.queryByRole('button', { name: /^Remove reinspection/ })).not.toBeInTheDocument());
       await settle();
     });

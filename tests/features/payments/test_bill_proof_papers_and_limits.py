@@ -76,8 +76,8 @@ def test_the_late_amount_is_printed_only_with_both_a_due_date_and_an_amount():
 
 @pytest.mark.parametrize(("meta", "title"), [
     ({"service_period": "June", "billing_date": "2030-07-01", "due_date": "2030-07-20"}, "Water statement, June"),
-    ({"billing_date": "2030-07-01", "due_date": "2030-07-20"}, "Water statement, billed 07/01/2030"),
-    ({"due_date": "2030-07-20"}, "Water statement, due 07/20/2030"),
+    ({"billing_date": "2030-07-01", "due_date": "2030-07-20"}, "Water statement, billed 1 Jul 2030"),
+    ({"due_date": "2030-07-20"}, "Water statement, due 20 Jul 2030"),
 ])
 def test_a_statement_is_titled_with_its_period(meta, title):
     from app.payments.bill_pdfs import _statements_title

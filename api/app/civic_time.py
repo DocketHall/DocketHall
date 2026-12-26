@@ -110,9 +110,9 @@ _CLOCK_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?\s*m\b\
 
 
 def clock_in_words(raw: str) -> str:
-    """A time as people read it, "6:00 PM". Text that is not a time is given back as it is."""
+    """A time as people read it, "18:00". Text that is not a time is given back as it is."""
     clock = parse_clock(raw)
-    return f"{clock[0] % 12 or 12}:{clock[1]:02d} {'AM' if clock[0] < 12 else 'PM'}" if clock else str(raw or "")
+    return f"{clock[0]:02d}:{clock[1]:02d}" if clock else str(raw or "")
 
 
 def parse_clock(raw: str) -> tuple[int, int] | None:

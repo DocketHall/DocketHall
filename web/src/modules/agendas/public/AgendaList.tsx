@@ -18,7 +18,7 @@
 import { useNextMeeting } from './useNextMeeting.js';
 import type { CalendarMeeting } from './useNextMeeting.js';
 import React, { useState } from 'react';
-import { formatDateOnly, formatTime12h } from '../../../core/api.js';
+import { formatDateOnly, formatTime } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import DataTable from '../../../core/DataTable.jsx';
@@ -105,7 +105,7 @@ function CalendarNotice({ meeting }: { meeting: CalendarMeeting }) {
   return (
     <p>
       <strong>Next meeting on the city calendar:</strong> {meeting.title}, {formatDateOnly(meeting.event_date)}
-      {meeting.start_time ? ` at ${formatTime12h(meeting.start_time)}` : ''}. Its agenda is not published yet.
+      {meeting.start_time ? ` at ${formatTime(meeting.start_time)}` : ''}. Its agenda is not published yet.
     </p>
   );
 }
@@ -147,7 +147,7 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
               <h2 id="upcoming-meetings" className="panel-title">Upcoming meetings</h2>
               <p>
                 <strong>{sooner ? 'Next published agenda:' : 'Next meeting:'}</strong> {upcoming[0].title}, {formatDateOnly(upcoming[0].meeting_date)}
-                {upcoming[0].meeting_time ? ` at ${formatTime12h(upcoming[0].meeting_time)}` : ''}
+                {upcoming[0].meeting_time ? ` at ${formatTime(upcoming[0].meeting_time)}` : ''}
               </p>
               <MeetingTable meetings={upcoming} view={view} label="Upcoming meeting agendas" />
             </section>

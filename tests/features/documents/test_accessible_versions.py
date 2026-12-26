@@ -382,7 +382,7 @@ def test_staff_see_the_due_day_of_the_city_not_of_the_database(admin_client, ano
     row = next(r for r in listed if r["id"] == res["id"])
     # Due at the end of the day in the city, which is already the next day in UTC.
     due = date.fromisoformat(row["due_date"])
-    assert f"{due:%A, %B} {due.day}, {due.year}" in res["message"]
+    assert f"{due:%A}, {due.day} {due:%b} {due.year}" in res["message"]
     assert row["due_date"] == res["due_date"]
     done = admin_client.patch(f"/api/pdf/remediation-requests/{res['id']}", json={"status": "in_progress"}).json()
     assert done["due_date"] == res["due_date"]

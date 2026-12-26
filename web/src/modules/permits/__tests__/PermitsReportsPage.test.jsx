@@ -189,7 +189,7 @@ describe('the inspector fee report', () => {
     const rows = within(await table()).getAllByRole('row');
     expect(rows.map((r) => r.textContent)[0]).toContain('City Fee60%Plan Ck.80%Surcharge');
     expect(cells(rows[1])).toEqual([
-      'PRM-7', 'Building', 'Oakridge Builders', '5 Elm St', 'Apr 2, 2026', '$20,000.00', '$300.00', '$180.00', '$100.00', '$80.00', '$10.00', 'x', 'May 6, 2026',
+      'PRM-7', 'Building', 'Oakridge Builders', '5 Elm St', '2 Apr 2026', '$20,000.00', '$300.00', '$180.00', '$100.00', '$80.00', '$10.00', 'x', '6 May 2026',
     ]);
     expect(cells(rows[2])).toEqual([
       'Totals (1 permits · 2026 Annual)', '$20,001.00', '$301.00', '$181.00', '$101.00', '$81.00', '$11.00', '$411.00', '',
@@ -204,7 +204,7 @@ describe('the inspector fee report', () => {
     expect(within(head).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'Permit #', 'Permit Type', 'Name', 'License #', 'Project Address', 'Date Issued', 'City Fee', '60%', 'Surcharge', 'Date Finaled',
     ]);
-    expect(cells(row)).toEqual(['PRM-7', 'Building', 'Oakridge Builders', 'GC-100', '5 Elm St', 'Apr 2, 2026', '$300.00', '$180.00', '$10.00', 'May 6, 2026']);
+    expect(cells(row)).toEqual(['PRM-7', 'Building', 'Oakridge Builders', 'GC-100', '5 Elm St', '2 Apr 2026', '$300.00', '$180.00', '$10.00', '6 May 2026']);
     expect(cells(totals)).toEqual(['Totals (1 permits · 2026 Annual)', '$301.00', '$181.00', '$11.00', '']);
   });
 
@@ -307,7 +307,7 @@ describe('the assessor permit log', () => {
     await show();
     const table = await screen.findByRole('table', { name: 'Assessor Permit Log' });
     const rows = within(table).getAllByRole('row');
-    expect(cells(rows[1])).toEqual(['PRM-8', 'Jan 5, 2026', 'closed', 'Mar 4, 2026', 'Deck', 'Jan 9, 2026', 'Pat', '6 Elm St', '$8,000.00', 'New deck', '—']);
+    expect(cells(rows[1])).toEqual(['PRM-8', '5 Jan 2026', 'closed', '4 Mar 2026', 'Deck', '9 Jan 2026', 'Pat', '6 Elm St', '$8,000.00', 'New deck', '—']);
     expect(rows[2]).toHaveTextContent('Total Project Value (1 permits)$8,500.00');
   });
 
@@ -367,7 +367,7 @@ describe('the inspection summary', () => {
     await show();
     const table = await screen.findByRole('table', { name: 'Active Building Inspection Summary' });
     expect(cells(within(table).getAllByRole('row')[1])).toEqual([
-      'PRM-9', '7 Elm St', 'Sam / Oakridge Builders', 'Building — Addition', 'Feb 3, 2026', 'Framing (2026-06-20) [Pat]', 'Pending Submission',
+      'PRM-9', '7 Elm St', 'Sam / Oakridge Builders', 'Building — Addition', '3 Feb 2026', 'Framing (2026-06-20) [Pat]', 'Pending Submission',
     ]);
   });
 

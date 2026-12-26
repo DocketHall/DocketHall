@@ -18,7 +18,7 @@
 import React from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
-import { api, formatTime12h } from '../../../core/api.js';
+import { api, formatTime } from '../../../core/api.js';
 import LoadError from '../../../core/LoadError.jsx';
 import { announce } from '../../../core/announce.js';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -55,7 +55,7 @@ export default function MeetingTemplatesCard({ templates, tplLoading, tplErr, lo
               <tr key={t.id}>
                 <td>{t.name}</td>
                 <td>{t.body || '—'}</td>
-                <td>{t.meeting_time ? formatTime12h(t.meeting_time) : '—'}</td>
+                <td>{t.meeting_time ? formatTime(t.meeting_time) : '—'}</td>
                 <td>{t.item_count}</td>
                 <td>
                   <button

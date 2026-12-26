@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatTime12h } from '../../../core/api.js';
+import { formatTime } from '../../../core/api.js';
 import { WEEKDAYS, kindLabel } from './labels.js';
 import type { useCalendarData } from './useCalendarData.js';
 import type { CalendarItem } from '../types.js';
@@ -44,7 +44,7 @@ function DayCell({ dayNum, weekday, iso, items, selected, onPick }: {
           {items.map((it) => (
             <li key={it.uid} className={`cal-event cal-${it.kind === 'meeting' || it.kind === 'reservation' ? it.kind : 'event'}`}>
               <strong>{kindLabel(it)}:</strong> <span>{it.title}</span>
-              {it.start_time ? ` (${formatTime12h(it.start_time)}${it.end_time ? `–${formatTime12h(it.end_time)}` : ''})` : ''}
+              {it.start_time ? ` (${formatTime(it.start_time)}${it.end_time ? `–${formatTime(it.end_time)}` : ''})` : ''}
             </li>
           ))}
         </ul>

@@ -67,9 +67,9 @@ describe('upcoming renewals', () => {
     serve({});
     show();
     const [, first, second, third] = within(await screen.findByRole('table')).getAllByRole('row');
-    expect(cells(first)).toEqual(['Rental Inspection', 'COMP-6', 'Patcafe@example.com', 'Nov 1, 2026', 'Expired (12d)', 'Not generated']);
-    expect(cells(second)).toEqual(['Contractor Registration', 'GC-7', 'Sam Electric—', 'Dec 31, 2026', 'In 3d', 'REN-CTR-7-2026 (paid)']);
-    expect(cells(third)).toEqual(['Annual License', 'LIC-5', 'Oakridge Cafe1 Elm St', 'Dec 31, 2026', 'In 45d', 'Not generated']);
+    expect(cells(first)).toEqual(['Rental Inspection', 'COMP-6', 'Patcafe@example.com', '1 Nov 2026', 'Expired (12d)', 'Not generated']);
+    expect(cells(second)).toEqual(['Contractor Registration', 'GC-7', 'Sam Electric—', '31 Dec 2026', 'In 3d', 'REN-CTR-7-2026 (paid)']);
+    expect(cells(third)).toEqual(['Annual License', 'LIC-5', 'Oakridge Cafe1 Elm St', '31 Dec 2026', 'In 45d', 'Not generated']);
     for (const [label, count] of [['Total Upcoming (60d)', '3'], ['Annual Licenses', '11'], ['Rental / Fire Inspections', '22'], ['Contractor Registrations', '33']]) {
       expect(screen.getByText(label).closest('.card')).toHaveTextContent(`${label}${count}`);
     }

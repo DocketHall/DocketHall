@@ -43,7 +43,7 @@ def test_the_email_about_an_accepted_proposal_names_the_meeting_it_is_on(admin_c
     proposal = ok(sign_in(member["username"]).post(f"{URL}/council/submissions", json={"title": "Crosswalk"}), 201)["id"]
     ok(admin_client.post(f"{URL}/council/submissions/{proposal}/accept", json={"agenda_id": meeting["id"]}))
     [body] = [b for _, subject, b in waiting() if "Proposal Accepted" in subject]
-    assert "Spring meeting (City Council, April 6, 2027)" in body
+    assert "Spring meeting (City Council, 6 Apr 2027)" in body
 
 
 def test_a_proposal_may_ask_for_a_meeting_today(admin_client):

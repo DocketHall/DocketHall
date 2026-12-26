@@ -15,18 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** "March 1, 2027, 8:00 AM" from a city-local "YYYY-MM-DDTHH:MM", without shifting time zones. */
+import { shortDay, shortTime } from '../../core/format.js';
+
+/** "1 Mar 2027, 08:00" from a city-local "YYYY-MM-DDTHH:MM", without shifting time zones. */
 export function wallTime(value: string) {
   const [d, t] = String(value).split('T');
   const [y, m, day] = d.split('-').map(Number);
   const [h, min] = (t || '00:00').split(':').map(Number);
-  return new Date(y, m - 1, day, h, min).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' });
+  const at = new Date(y, m - 1, day, h, min);
+  return `${shortDay(at)}, ${shortTime(at)}`;
 }
 
-/** "March 8, 2027" from "YYYY-MM-DD". */
+/** "8 Mar 2027" from "YYYY-MM-DD". */
 export function wallDay(value: string) {
   const [y, m, d] = String(value).slice(0, 10).split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { dateStyle: 'long' });
+  return shortDay(new Date(y, m - 1, d));
 }
 
 /** Dates alone when a period covers whole days. */
@@ -36,5 +39,5 @@ export function span(period: { starts_at: string; ends_at: string }) {
   return `${wallDay(period.starts_at)} to ${wallDay(period.ends_at)}`;
 }
 
-/** "3:45 PM", in the buyer's own time zone, from a moment. */
-export const clockTime = (moment: number | string | Date) => new Date(moment).toLocaleTimeString(undefined, { timeStyle: 'short' });
+/** "15:45", in the buyer's own time zone, from a moment. */
+export const clockTime = (moment: number | string | Date) => shortTime(new Date(moment));

@@ -16,13 +16,15 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
+from ...civic_time import clock_in_words
+from ...dates import in_words
 from ...module_parts import AssistantTool, PublicSection
 from ...tool_helpers import rest_action
 from . import handlers
 
 
 def _create_todo_title(a: dict) -> str:
-    due = f" (due {a['due_date']})" if a.get("due_date") else ""
+    due = f" (due {in_words(a['due_date'])})" if a.get("due_date") else ""
     return f"Add backlog todo '{a.get('title', '')}'{due}"
 
 
@@ -45,7 +47,7 @@ TOOLS: list[AssistantTool] = [
             "required": ["title", "meeting_date"],
         },
         open_in_demo=True,
-        title=lambda a: f"Create agenda '{a.get('title') or 'Meeting Agenda'}' on {a.get('meeting_date', '')} at {a.get('meeting_time') or '6:30 PM'}",
+        title=lambda a: f"Create agenda '{a.get('title') or 'Meeting Agenda'}' on {in_words(a.get('meeting_date'))}, {clock_in_words(a.get('meeting_time') or '18:30')}",
         defaults={"title": "Meeting Agenda", "body": "City Council", "meeting_time": "6:30 PM"},
     ),
     AssistantTool(

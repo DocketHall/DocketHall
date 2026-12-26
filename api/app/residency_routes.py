@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from .dates import long_date
 from . import residency, saved_contact, tenancy
 from .audit import record_audit
 from .auth.config import require_not_demo_mode
@@ -293,7 +294,7 @@ def approve(request_id: int, body: ApproveIn, request: Request, user: dict = Dep
         )
         _tell(
             conn, row, "Your address is verified",
-            f"The city has verified your address: {row['address_text']}.\nThis lasts until {until:%B} {until.day}, {until.year}. "
+            f"The city has verified your address: {row['address_text']}.\nThis lasts until {long_date(until)}. "
             "Changing the address on your account ends it.\n\nAny file you sent as proof is now being deleted.", request,
         )
     remove_storage_objects(files)

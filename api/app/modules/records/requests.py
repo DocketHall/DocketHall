@@ -90,7 +90,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
             mail.send_notification_email(
                 "records_foia",
                 f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
-                f"Requester: {name or 'No name given'} ({body.requester_email.strip() or body.requester_phone.strip() or 'no contact details'})\nDue: {due}\n\n{body.description.strip()}",
+                f"Requester: {name or 'No name given'} ({body.requester_email.strip() or body.requester_phone.strip() or 'no contact details'})\nDue: {in_words(due)}\n\n{body.description.strip()}",
                 link_path="/app#records-repo/foia",
                 conn=conn,
             )

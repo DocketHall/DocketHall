@@ -80,7 +80,7 @@ def test_a_spreadsheet_does_not_approve_an_expired_license(admin_client):
     first = send(admin_client, "contractors/import-csv", header,
                  "L-1,Ash,pending,2020-01-01", "L-2,Birch,,2020-01-01", "L-3,Cedar,active,2020-01-01", "L-4,Dogwood,active,2099-01-01")
     assert (first["imported"], first["skipped"]) == (2, 2)
-    assert [e.split(": ")[0] for e in first["errors"]] == ["Row 3", "Row 4"] and "January 1, 2020" in first["errors"][0]
+    assert [e.split(": ")[0] for e in first["errors"]] == ["Row 3", "Row 4"] and "1 Jan 2020" in first["errors"][0]
     # The date already stored counts, and so does a new one in the file.
     assert send(admin_client, "contractors/import-csv", header, "L-1,Ash,active,")["skipped"] == 1
     assert send(admin_client, "contractors/import-csv", header, "L-1,Ash and Sons,,")["imported"] == 1

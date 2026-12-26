@@ -247,7 +247,7 @@ def test_an_expired_contractor_is_noted_for_reviewers(admin_client, applicant_cl
     sql("UPDATE contractor_licenses SET license_expires_at = %s WHERE id = %s", expires, contractor["id"])  # it ran out later
     made = ok(applicant_client.post(URL, json=application(choice(admin_client), contractor_id=contractor["id"])), 201)
     noted = rows("SELECT note FROM permit_activity_log WHERE permit_id = %s AND action = 'Contractor Compliance Warning'", made["id"])
-    assert noted == ([["License expired on January 1, 2020"]] if expires == "2020-01-01" else [])
+    assert noted == ([["License expired on 1 Jan 2020"]] if expires == "2020-01-01" else [])
 
 
 def test_linked_permits_are_joined_and_give_the_project_its_name(admin_client, applicant_client):

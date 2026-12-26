@@ -45,7 +45,7 @@ def test_an_expired_license_is_not_approved(admin_client):
     contractor = make_contractor(admin_client, status="pending")
     sql("UPDATE contractor_licenses SET license_expires_at = '2020-01-01' WHERE id = %s", contractor["id"])
     answer, action = act(TOOL, {"contractor_id": contractor["id"], "status": "active"}, ADMIN)
-    assert (answer["ok"], action) == (False, None) and "expired on January 1, 2020" in answer["error"]
+    assert (answer["ok"], action) == (False, None) and "expired on 1 Jan 2020" in answer["error"]
     assert sql("SELECT status FROM contractor_licenses WHERE id = %s", contractor["id"]) == ("pending",)
 
 

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from ...dates import long_date
 from ... import audit
 from ...auth import config as auth_config
 from ...auth.roles import has_permission
@@ -47,7 +48,7 @@ def create_calendar_event_tool(call: ToolCall) -> ToolResult:
     })
     return (
         {"ok": True, "event_id": row["id"], "title": title, "event_date": ev_date.isoformat(), "rental_warning": rental_warning(conn, row)},
-        {"tool": name, "summary": f"Created calendar event: {title} ({ev_date.isoformat()})", "route": "/app/calendar-manage"},
+        {"tool": name, "summary": f"Created calendar event: {title} ({long_date(ev_date)})", "route": "/app/calendar-manage"},
     )
 
 

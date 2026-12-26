@@ -77,7 +77,7 @@ function ContactFields({ settings, setSettings }: Pick<SettingsProps, 'settings'
         </div>
       ))}
       <Field label="Compliance date"
-        hint="April 26, 2028 is used unless you change it. The ADA rule gives that date to governments with fewer than 50,000 people and to special district governments. Larger ones have April 26, 2027. Ask your city attorney."
+        hint="26 Apr 2028 is used unless you change it. The ADA rule gives that date to governments with fewer than 50,000 people and to special district governments. Larger ones have 26 Apr 2027. Ask your city attorney."
       >
         <input
           id="pdf-compliance-date"

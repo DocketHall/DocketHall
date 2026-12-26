@@ -16,6 +16,7 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
+from ...dates import in_words
 from ...module_parts import AssistantTool
 from ...tool_helpers import rest_action
 from . import handlers
@@ -41,7 +42,7 @@ TOOLS: list[AssistantTool] = [
         features=("contractors",),
         also_needs=("permits", "permits.manage"),
         title=lambda a: f"Add contractor license '{a.get('business_name', '')}' ({a.get('license_number', '')})"
-        + (f", insured until {a['insurance_expires_at']}" if a.get("insurance_expires_at") else ""),
+        + (f", insured until {in_words(a['insurance_expires_at'])}" if a.get("insurance_expires_at") else ""),
         defaults={"license_type": "General Contractor"},
     ),
     AssistantTool(

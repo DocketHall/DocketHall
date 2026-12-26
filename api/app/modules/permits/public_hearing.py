@@ -60,7 +60,7 @@ def _property_words(address: object, district: object) -> str:
 def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str, other_format: str, *, first: bool) -> str:
     pd = permit["planning_data"]
     parcel = f" (Parcel: {esc(owner['parcel_id'])})" if owner.get("parcel_id") else ""
-    when = f"{day_text(pd['public_hearing_date'])} at {clock_text(time.fromisoformat(pd['hearing_time']))}"
+    when = f"{day_text(pd['public_hearing_date'])}, {clock_text(time.fromisoformat(pd['hearing_time']))}"
     return (
         f'<section class="{"" if first else "page-break "}new-numbering">'
         f"{letterhead}"

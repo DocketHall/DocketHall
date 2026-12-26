@@ -19,6 +19,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from ...dates import long_date
 from ...audit import record_audit
 from ...db import pool
 from ...rows import Conn, Row, returned_row
@@ -186,7 +187,7 @@ def _meeting_named(conn: Conn, agenda_id: int) -> str:
     """The meeting as its author would know it: its name, the board and the day."""
     row = returned_row(conn.execute("SELECT title, body, meeting_date FROM agendas WHERE id = %s", (agenda_id,)))
     day = row["meeting_date"]
-    when = f", {day:%B} {day.day}, {day.year}" if day else ", date to be set"
+    when = f", {long_date(day)}" if day else ", date to be set"
     return f"{row['title']} ({row['body']}{when})"
 
 

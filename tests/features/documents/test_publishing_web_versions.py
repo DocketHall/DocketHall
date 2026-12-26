@@ -97,17 +97,17 @@ def test_each_new_note_is_dated_once(admin_client, notice, monkeypatch):
         return admin_client.put(web_version(notice), json=body)
 
     on(date(2026, 1, 5))
-    assert ok(save("Check the totals"))["review_notes"] == ["January 5, 2026: Check the totals"]
+    assert ok(save("Check the totals"))["review_notes"] == ["5 Jan 2026: Check the totals"]
     on(date(2026, 2, 9))
     long_note = "x" * 500
     approved = ok(admin_client.post(f"{web_version(notice)}/approve", json={**CHECKLIST, "publication": "web_only", "review_note": long_note}))
     kept = approved["review_notes"]
-    assert kept[0] == "January 5, 2026: Check the totals"
-    assert kept[1].startswith("February 9, 2026: Checklist verified")
-    assert kept[-1] == f"February 9, 2026: Reviewer note: {long_note}"
+    assert kept[0] == "5 Jan 2026: Check the totals"
+    assert kept[1].startswith("9 Feb 2026: Checklist verified")
+    assert kept[-1] == f"9 Feb 2026: Reviewer note: {long_note}"
 
     on(date(2026, 3, 2))
-    assert ok(save(*kept, "Ask the clerk"))["review_notes"] == [*kept, "March 2, 2026: Ask the clerk"]
+    assert ok(save(*kept, "Ask the clerk"))["review_notes"] == [*kept, "2 Mar 2026: Ask the clerk"]
     assert blamed(save("y" * 501)) == ["review_notes"]
 
     sql("UPDATE accessible_html_companions SET review_notes = '[\"No date\"]' WHERE source_type = 'notice' AND source_id = %s", notice)
@@ -118,7 +118,7 @@ def test_each_new_note_is_dated_once(admin_client, notice, monkeypatch):
         ok(save(*notes, *[f"Note {n}" for n in range(50 - len(notes))]))
     capped = ok(admin_client.post(f"{web_version(notice)}/approve", json={**CHECKLIST, "publication": "web_only"}))["review_notes"]
     assert len(capped) == 50
-    assert capped[-1].startswith("March 2, 2026: Checklist verified")
+    assert capped[-1].startswith("2 Mar 2026: Checklist verified")
 
 
 # ------------------------------------------------------------------ requests from residents
@@ -262,7 +262,7 @@ def test_a_preexisting_document_must_have_been_posted_in_time(admin_client, noti
     }
     sql("UPDATE city_notices SET created_at = '2030-01-02 12:00+00', attachment_stored_at = NULL WHERE id = %s", notice)
     refused = exempt(admin_client, notice, **preexisting)
-    assert refused.status_code == 400 and "added or replaced here on January 2, 2030" in refused.json()["detail"]
+    assert refused.status_code == 400 and "added or replaced here on 2 Jan 2030" in refused.json()["detail"]
     sql("UPDATE city_notices SET created_at = '2020-01-02 12:00+00' WHERE id = %s", notice)
     ok(exempt(admin_client, notice, **preexisting))
 

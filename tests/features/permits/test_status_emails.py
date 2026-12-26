@@ -60,8 +60,8 @@ def test_approval_without_a_fee_says_the_permit_is_still_to_come(admin_client, a
 
 
 @pytest.mark.parametrize(("visit", "said"), [
-    ({"result": "passed", "scheduled_date": "2026-01-05"}, " passed on January 5, 2026."),
-    ({"result": "scheduled", "scheduled_date": "2099-03-05"}, " is scheduled for March 5, 2099."),
+    ({"result": "passed", "scheduled_date": "2026-01-05"}, " passed on 5 Jan 2026."),
+    ({"result": "scheduled", "scheduled_date": "2099-03-05"}, " is scheduled for 5 Mar 2099."),
     ({"result": "passed"}, " passed."),
 ])
 def test_an_inspection_staff_add_is_told_in_a_sentence(admin_client, applicant_client, monkeypatch, visit, said):

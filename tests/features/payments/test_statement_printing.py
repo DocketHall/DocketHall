@@ -46,7 +46,7 @@ def _take_payments(config, *, enabled=False, api_key=""):
 def test_every_date_on_a_statement_is_written_the_same_way(admin_client):
     printed = _printed(admin_client, _statement(admin_client))
     assert "2027-" not in printed
-    for day in ("03/25/2027", "04/25/2027", "01/01/2027", "03/20/2027", "01/02/2027", "03/19/2027"):
+    for day in ("25 Mar 2027", "25 Apr 2027", "1 Jan 2027", "20 Mar 2027", "2 Jan 2027", "19 Mar 2027"):
         assert day in printed
 
 

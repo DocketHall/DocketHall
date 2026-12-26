@@ -16,7 +16,7 @@
  */
 
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { api, formatTime12h, formatDateOnly } from '../../core/api.js';
+import { api, formatTime, formatDateOnly } from '../../core/api.js';
 import { announce } from '../../core/announce.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import RowActions from '../../core/RowActions.jsx';
@@ -34,7 +34,7 @@ export default function EventRow({ ev, editingEvId, openEvent, closeEvent, loadA
       <td>{formatDateOnly(ev.event_date)}</td>
       <td><strong>{ev.title}</strong></td>
       <td><span className="badge neutral">{ev.category}</span></td>
-      <td className="muted">{[[ev.start_time, ev.end_time].filter(Boolean).map(formatTime12h).join('–'), ev.location].filter(Boolean).join(' · ') || '—'}</td>
+      <td className="muted">{[[ev.start_time, ev.end_time].filter(Boolean).map(formatTime).join('–'), ev.location].filter(Boolean).join(' · ') || '—'}</td>
       <td><span className={`badge ${ev.is_public ? 'active' : 'draft'}`}>{ev.is_public ? 'Public' : 'Internal'}</span></td>
       <td>
         <RowActions label={`More actions for event ${ev.title}`} focusGroup="event-remove">

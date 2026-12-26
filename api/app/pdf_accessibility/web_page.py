@@ -23,6 +23,7 @@ from typing import Any
 
 from fastapi.responses import HTMLResponse
 
+from ..dates import shown_date
 from .br_paragraphs import rewrite_paragraphs
 from .safe_html import TAG_STRIP_RE, sanitize_accessible_html
 from .web_versions import own_headings_and_links, scrollable_tables
@@ -59,7 +60,7 @@ def _render_companion_html_page(payload: dict[str, Any]) -> str:
     if payload.get("used_ocr"):
         meta_parts.append("Text recognized from a scan")
     if payload.get("reviewed_at"):
-        meta_parts.append(f"Reviewed {html.escape(str(payload.get('reviewed_date') or payload['reviewed_at'])[:10])}")
+        meta_parts.append(f"Reviewed {html.escape(shown_date(str(payload.get('reviewed_date') or payload['reviewed_at'])))}")
     meta_line = " &middot; ".join(meta_parts) or "Accessible copy of a document"
     web_only = payload.get("publication") == "web_only"
     kind = "Web page" if web_only else "Web version"

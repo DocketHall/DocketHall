@@ -17,7 +17,7 @@
 
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
-import { api, formatTime12h, formatDateOnly } from '../../core/api.js';
+import { api, formatTime, formatDateOnly } from '../../core/api.js';
 import ActionMenu from '../../core/ActionMenu.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -85,7 +85,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         <div>{formatDateOnly(r.event_date)}</div>
         <div className="muted small-text">
           {r.rental_mode === 'hourly' && r.start_time && r.end_time
-            ? `${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)} (Hourly)`
+            ? `${formatTime(r.start_time)}–${formatTime(r.end_time)} (Hourly)`
             : 'Full Day (24hrs)'}
         </div>
       </td>

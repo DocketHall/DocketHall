@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatTime12h, formatDateOnly, formatDate } from '../../core/api.js';
+import { formatTime, formatDateOnly, formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import LoadError from '../../core/LoadError.jsx';
@@ -126,7 +126,7 @@ export default function FinalizedAgendasPage({ onNavigate }: FinalizedAgendasPag
                 </td>
                 <td>{a.body || '—'}</td>
                 <td>{formatDateOnly(a.meeting_date, '—')}</td>
-                <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
+                <td>{a.meeting_time ? formatTime(a.meeting_time) : '—'}</td>
                 <td>{a.item_count}</td>
                 <td>
                   <RowActions label={`More actions for ${a.title}`}>
