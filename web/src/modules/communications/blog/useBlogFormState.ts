@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { EMPTY_CATEGORY, EMPTY_POST } from './blogFields.js';
 import type { BlogCategory, BlogPost, CategoryForm, PostForm } from './types.js';
@@ -26,7 +26,6 @@ export function usePostFormState() {
   const [editPostId, setEditPostId] = useState<number | null>(null);
   const postHeadingRef = useViewFocus(editPostId);
   const [postError, setPostError] = useState<unknown>(null);
-  useEffect(() => { setPostError(null); }, [editPostId]);
   const [editingPostObj, setEditingPostObj] = useState<BlogPost | null>(null);
   const [postImageFile, setPostImageFile] = useState<File | null>(null);
   const [postImageInputKey, setPostImageInputKey] = useState(0);
