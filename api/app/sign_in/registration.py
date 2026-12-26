@@ -162,7 +162,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
     if support_user and username.lower() == support_user.lower():
         raise HTTPException(status_code=409, detail="Username is reserved")
 
-    base_url = mail.get_app_base_url(request, require_configured=True) if clean_email else ""
+    base_url = mail.email_base_url() if clean_email else ""
     # Slow on purpose, so it is done before a database connection is taken.
     password_hash = hash_password(body.password)
     token = _create_applicant_account(request, body, username, clean_email, password_hash, base_url)

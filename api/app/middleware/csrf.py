@@ -56,11 +56,22 @@ def _is_allowed_source(url: str, allowed: set[str], require_https: bool) -> bool
     return bool(host and allowed and host in allowed and not (require_https and scheme != "https"))
 
 
+def _asks_for_a_reset_link(request: Request, origin: str) -> bool:
+    """Asking for a password reset from a page this server gave out, under whatever address it was opened.
+
+    It changes nothing for the visitor's browser, and the link goes by email to the configured address.
+    """
+    host = (request.headers.get("host") or "").strip().lower()
+    return request.scope["path"] == "/api/password-reset/request" and _is_allowed_source(origin, {host}, False)
+
+
 def _why_refused(request: Request) -> str | None:
     """Why a state-changing request looks like it came from another site, or None."""
     rejected = "Cross-origin state-changing request rejected"
     allowed, require_https = _allowed_origin_hosts(request)
     origin = (request.headers.get("origin") or "").strip()
+    if _asks_for_a_reset_link(request, origin):
+        return None
     if origin:
         if origin.lower() != "null" and _is_allowed_source(origin, allowed, require_https):
             return None

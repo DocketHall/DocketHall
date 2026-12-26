@@ -90,6 +90,18 @@ if [ -z "${CIVICDESK_PORT:-}" ] && command -v docker >/dev/null 2>&1; then
   if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]]; then CIVICDESK_PORT=""; fi
 fi
 export CIVICDESK_PORT="${CIVICDESK_PORT:-8080}"
+# The address in emailed links. A host with no env file would otherwise lose it at the next deploy.
+if [ -z "${APP_BASE_URL:-}" ] && [ -n "${DOMAIN:-}" ]; then
+  APP_BASE_URL="https://${DOMAIN}"
+fi
+if [ -z "${APP_BASE_URL:-}" ] && command -v docker >/dev/null 2>&1; then
+  APP_BASE_URL="$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' "${STACK_NAME}_api" 2>/dev/null | sed -n 's/^APP_BASE_URL=//p' | head -n 1 || true)"
+fi
+export APP_BASE_URL="${APP_BASE_URL:-}"
+if [ -z "$APP_BASE_URL" ]; then
+  echo "WARNING: APP_BASE_URL is not set. Emails will go out without links and password resets cannot be sent." >&2
+  echo "         Deploy again with it, for example: APP_BASE_URL=https://portal.example.gov ./scripts/deploy.sh" >&2
+fi
 export S3_REPLICAS="${S3_REPLICAS:-1}"
 export WORKER_REPLICAS="${WORKER_REPLICAS:-0}"
 export CIVICDESK_TAG="${CIVICDESK_TAG:-latest}"

@@ -328,7 +328,7 @@ def trusted_link(section: SectionText, request: Request) -> str | None:
     if (section.row["body"] or "").strip() or section.below or not url.lower().startswith(("http://", "https://")):
         return None
     target_host = (urlparse(url).hostname or "").strip().lower()
-    app_host = (urlparse(get_app_base_url(request, require_configured=True)).hostname or "").strip().lower()
+    app_host = (urlparse(get_app_base_url(request)).hostname or "").strip().lower()
     allowed_hosts = {h.strip().lower() for h in env_settings.codification_allowed_pdf_hosts.split(",") if h.strip()}
     if app_host:
         allowed_hosts.add(app_host)

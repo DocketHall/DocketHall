@@ -15,6 +15,7 @@
 
 """Changing a password, and setting a new one with an emailed link."""
 from datetime import timedelta
+import logging
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -33,6 +34,7 @@ from .session_cookie import set_session_cookie
 
 
 router = APIRouter(prefix="/api")
+logger = logging.getLogger(__name__)
 
 
 class ChangePasswordIn(BaseModel):
@@ -104,7 +106,7 @@ def _reset_email(conn: Conn, base_url: str, account: Row) -> tuple[list[str], st
 
 
 @router.post("/password-reset/request", response_model=PasswordResetRequestOut, response_model_exclude_unset=True)
-def request_password_reset(body: PasswordResetRequestIn, request: Request):
+def request_password_reset(body: PasswordResetRequestIn):
     require_not_demo_mode("Password reset")
     """Email a one-time password reset link to an active user with a configured email."""
     ident = (body.identifier or "").strip()
@@ -127,8 +129,10 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
         if not rows:
             return generic
 
-        base_url = mail.get_app_base_url(request, require_configured=True)
+        base_url = mail.email_base_url()
         if not base_url:
+            # The visitor gets the same answer as for an unknown account. Staff see an action item.
+            logger.error("A password reset link could not be sent, because APP_BASE_URL is not set")
             return generic
         tenant_slug = (tenancy.get_current_tenant_slug() or "default").lower().strip()
         for account_row in rows:
@@ -139,7 +143,8 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
             pending_emails.append(_reset_email(conn, base_url, account_row))
         if pending_emails:
             for to_list, subj, msg_body in pending_emails:
-                mail.send_direct_email(to_list, subj, msg_body, conn=conn)
+                if not mail.send_direct_email(to_list, subj, msg_body, conn=conn, expires_in=PASSWORD_RESET_TTL):
+                    logger.error("A password reset link could not be sent, because outgoing email is not set up")
 
     return generic
 

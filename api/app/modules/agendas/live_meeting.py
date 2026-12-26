@@ -34,7 +34,7 @@ from ...auth.sessions import current_user
 from ...email_addresses import validate_optional_email
 from ...field_errors import field_error
 from ...db import pool
-from ...mail import get_app_base_url, send_direct_email, send_notification_email
+from ...mail import email_base_url, send_direct_email, send_notification_email
 from ...phone_numbers import validate_phone_field
 from ...public_limits import client_key
 from ...public_names import comment_display_name, public_author_name
@@ -253,7 +253,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         ))
         cancel_token = secrets.token_urlsafe(32)
         conn.execute("UPDATE agenda_speakers SET cancel_token_hash = %s WHERE id = %s", (_hash_token(cancel_token), row["id"]))
-        held = _confirm_to_speaker(conn, agenda_id, body.email.strip(), cancel_token, request)
+        held = _confirm_to_speaker(conn, agenda_id, body.email.strip(), cancel_token)
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
         if _should_send_speaker_notification(agenda_id):
             send_notification_email(
@@ -278,13 +278,13 @@ def _cancel_path(token: str) -> str:
     return f"/api/agendas/public/speaker-signups/cancel?{urlencode({'token': token.strip()})}"
 
 
-def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str, request: Request) -> bool:
+def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str) -> bool:
     """Confirm the sign-up, with the way to take it back.
 
     Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
     True when that limit held the message back.
     """
-    base = get_app_base_url(request, require_configured=True)
+    base = email_base_url()
     if not email:
         return False
     if not check_public_confirm_email_rate_limit(email, "speaker"):

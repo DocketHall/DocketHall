@@ -380,7 +380,7 @@ def create_checkout_session(
     if not secrets:
         raise HTTPException(status_code=400, detail="Online payments are not currently enabled")
     secret_key, _, currency = secrets
-    base = get_app_base_url(request, require_configured=True)
+    base = get_app_base_url(request)
     if not base:
         raise HTTPException(
             status_code=400,

@@ -359,7 +359,7 @@ def get_post_image(post_id: int, request: Request):
 @router.get("/rss.xml", dependencies=[Depends(require_public_card_enabled("blog"))])
 def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
     """Serve an RSS 2.0 XML syndication feed for published municipal blog posts."""
-    base = get_app_base_url(request, require_configured=True).rstrip("/")
+    base = get_app_base_url(request).rstrip("/")
     cat_filter = category.strip().lower()
     with pool.connection() as conn:
         city_title = load_city_title(conn)

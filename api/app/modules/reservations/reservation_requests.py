@@ -32,7 +32,7 @@ from ...civic_time import city_today
 from ...dates import parse_date
 from ...db import pool
 from ...field_errors import field_error
-from ...mail import get_app_base_url
+from ...mail import email_base_url
 from ...mail_server import get_smtp_config
 from ...public_limits import enforce_visitor_limit, visitor_key
 from ...rate_limit import check_public_confirm_email_rate_limit
@@ -128,7 +128,7 @@ def _is_known_requester(user: dict | None, email: str) -> bool:
 
 def _identify(request: Request, email: str) -> _Sender:
     known = _is_known_requester(current_user(request), email)
-    base = "" if (known or is_demo_mode()) else get_app_base_url(request, require_configured=True)
+    base = "" if (known or is_demo_mode()) else email_base_url()
     with pool.connection() as conn:
         can_mail = bool(email and base and get_smtp_config(conn))
     if not known and not can_mail:

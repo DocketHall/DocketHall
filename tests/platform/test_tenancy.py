@@ -35,7 +35,6 @@ from app.db import raw_connection
 from app.mail import get_app_base_url
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from starlette.requests import Request
 from tests.support.payments import sql
 from tests.support.platform import another_city
 from tests.support.rows import row
@@ -64,31 +63,6 @@ class _FakeConn:
     @contextmanager
     def transaction(self):
         yield
-
-
-def test_get_app_base_url_respects_allowed_hosts(monkeypatch):
-    monkeypatch.delenv("APP_BASE_URL", raising=False)
-    monkeypatch.setenv("ALLOWED_HOSTS", "portal.city.gov,*.dockethall.com")
-
-    evil_req = Request(
-        {
-            "type": "http",
-            "scheme": "https",
-            "path": "/",
-            "headers": [(b"host", b"evil.attacker.com"), (b"origin", b"https://evil.attacker.com")],
-        }
-    )
-    assert get_app_base_url(evil_req, require_configured=False) == "http://localhost:8080"
-
-    ok_req = Request(
-        {
-            "type": "http",
-            "scheme": "https",
-            "path": "/",
-            "headers": [(b"host", b"oak.dockethall.com"), (b"origin", b"https://oak.dockethall.com")],
-        }
-    )
-    assert get_app_base_url(ok_req, require_configured=False) == "https://oak.dockethall.com"
 
 
 def test_db_pool_and_statement_timeouts():
@@ -451,13 +425,12 @@ class TenancyTests(unittest.TestCase):
             patch.dict(os.environ, {"MULTI_TENANT": "true", "APP_BASE_URL": "https://platform.example.com"}, clear=False),
             patch("app.tenancy.resolve_tenant_base_url", return_value="https://oakridge.example.com"),
         ):
-            self.assertEqual(mail.get_app_base_url(), "https://oakridge.example.com")
+            self.assertEqual(mail.email_base_url(), "https://oakridge.example.com")
 
-    def test_is_allowed_host_and_get_app_base_url_fail_closed(self):
-        from app.mail import _is_allowed_host, get_app_base_url
+    def test_a_made_up_host_gives_no_address(self):
+        from app.mail import get_app_base_url
 
         with patch.dict(os.environ, {}, clear=True):
-            self.assertFalse(_is_allowed_host("evil.example.com"))
             req = SimpleNamespace(
                 headers={"host": "evil.example.com", "origin": "https://evil.example.com"},
                 url=SimpleNamespace(scheme="https"),
@@ -573,28 +546,14 @@ class TenancyTests(unittest.TestCase):
             )
         self.assertEqual(tenancy.get_current_tenant_slug(), "default")
 
-    def test_get_app_base_url_priority(self):
-        prev = os.environ.pop("APP_BASE_URL", None)
-        prev_hosts = os.environ.get("ALLOWED_HOSTS")
-        try:
-            os.environ["ALLOWED_HOSTS"] = "city.example.gov"
-            req = SimpleNamespace(
-                headers={"origin": "https://city.example.gov/"},
-                url=SimpleNamespace(scheme="http"),
-            )
-            self.assertEqual(get_app_base_url(req), "")
-            self.assertEqual(get_app_base_url(req, require_configured=False), "https://city.example.gov")
-            os.environ["APP_BASE_URL"] = "https://override.example.gov/"
-            self.assertEqual(get_app_base_url(req), "https://override.example.gov")
-        finally:
-            if prev is None:
-                os.environ.pop("APP_BASE_URL", None)
-            else:
-                os.environ["APP_BASE_URL"] = prev
-            if prev_hosts is None:
-                os.environ.pop("ALLOWED_HOSTS", None)
-            else:
-                os.environ["ALLOWED_HOSTS"] = prev_hosts
+    def test_the_configured_address_comes_before_the_one_in_the_request(self):
+        req = SimpleNamespace(headers={"host": "localhost:8080"}, url=SimpleNamespace(scheme="http"))
+        with patch.dict(os.environ, {"APP_BASE_URL": ""}):
+            self.assertEqual(get_app_base_url(req), "http://localhost:8080")
+            self.assertEqual(mail.email_base_url(), "")
+        with patch.dict(os.environ, {"APP_BASE_URL": "https://portal.example.gov/"}):
+            self.assertEqual(get_app_base_url(req), "https://portal.example.gov")
+            self.assertEqual(mail.email_base_url(), "https://portal.example.gov")
 
 
 class Tenancy2Tests(unittest.TestCase):

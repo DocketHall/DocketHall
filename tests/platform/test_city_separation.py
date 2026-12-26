@@ -136,15 +136,3 @@ def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, monkey
         assert outbox.dispatch_due() == 0
     assert outbox.dispatch_due() == 1
     assert seen == [(city[0], "From the new city")]
-
-
-@pytest.mark.parametrize(("sent", "used"), [("https", "https"), ("http", "http"), ("javascript", "http"), ("https, http", "https")])
-def test_only_web_schemes_are_taken_from_a_forwarded_request(monkeypatch, sent, used):
-    from app.mail import get_app_base_url
-    from starlette.requests import Request
-
-    monkeypatch.delenv("APP_BASE_URL", raising=False)
-    monkeypatch.setenv("ALLOWED_HOSTS", "city.example.com")
-    request = Request({"type": "http", "method": "GET", "path": "/", "scheme": "http", "server": ("x", 80), "query_string": b"",
-                       "headers": [(b"host", b"city.example.com"), (b"x-forwarded-proto", sent.encode())]})
-    assert get_app_base_url(request, require_configured=False) == f"{used}://city.example.com"

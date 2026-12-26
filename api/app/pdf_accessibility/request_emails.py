@@ -49,7 +49,7 @@ def send_receipt(conn: Conn, email: str, contact: dict[str, Any], request_id: in
 def _document_lines(conn: Conn, source_type: str, source_id: int | None, document_url: str) -> str:
     """Which document was asked about, from the city's own records; failing that, the page of this site it named."""
     found = registry.find_stored_pdf_kind(source_type)
-    base = mail.get_app_base_url()
+    base = mail.email_base_url()
     if found and source_id and is_public_document(conn, source_type, source_id):
         kind = found[1]
         saved = kind.stored_in.find(conn, source_id)
@@ -86,7 +86,7 @@ def send_result(conn: Conn, contact: dict[str, Any], request: dict[str, Any], we
     """
     ready = request["status"] == "fulfilled"
     outcome = "is ready" if ready else "could not be completed as requested"
-    base = mail.get_app_base_url() if ready and web_version else ""
+    base = mail.email_base_url() if ready and web_version else ""
     lines = [
         f"Your request #{request['id']} for an accessible version of a document {outcome}.",
         f"Read the accessible version: {base}{web_version}" if base else "",

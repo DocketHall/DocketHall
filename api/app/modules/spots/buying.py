@@ -35,7 +35,7 @@ from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...env import settings as env_settings
 from ...field_errors import field_error
-from ...mail import get_app_base_url, send_direct_email, send_notification_email
+from ...mail import email_base_url, send_direct_email, send_notification_email
 from ...mail_server import get_smtp_config
 from ...payment_links import build_external_payment_url
 from ...public_limits import visitor_key
@@ -456,7 +456,7 @@ def promise_to_pay(number: str, request: Request) -> dict:
     emailed link. Where the city sends no mail nobody can be asked, so each client keeps only a few this way.
     """
     user = current_user(request)
-    link_base = get_app_base_url(request, require_configured=True)
+    link_base = email_base_url()
     with pool.connection() as conn, conn.transaction():
         client_key = _find(conn, number)["client_key"]
         if client_key:

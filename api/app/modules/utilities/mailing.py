@@ -261,7 +261,6 @@ def mail_utility_batch(
     batch_id: str,
     *,
     limit: Annotated[int, Query(ge=1, le=200)] = 200,
-    request: Request,
     user: dict = Depends(require_utilities_staff),
 ):
     require_not_demo_mode("Mailing utility statements")
@@ -284,7 +283,7 @@ def mail_utility_batch(
             raise HTTPException(status_code=404, detail="No utility statements found for this batch")
         bills = [row_to_bill(r, include_private=True) for r in rows]
         other_format = other_format_html(conn)
-        pay_page = online_pay_base(conn, request)
+        pay_page = online_pay_base(conn)
         resolved_addrs: list[tuple[dict, dict | None]] = []
         for b in bills:
             to_addr, _reason = _resolve_bill_mailing_address(conn, b)

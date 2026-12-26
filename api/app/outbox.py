@@ -44,7 +44,7 @@ from .db import pool
 from .registry import is_module_enabled
 from .site_settings.queries import load_city_title_or_name
 from . import http_client, mail_server, tenancy, webhook_delivery
-from .rows import Conn, returned_row
+from .rows import Conn, Row, returned_row
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/integrations/outbox", tags=["integrations"])
@@ -318,6 +318,14 @@ def stop_dispatcher() -> None:
 
 
 # ------------------------------------------------------------------ staff
+
+
+def failed_emails(conn: Conn) -> Row | None:
+    """How many emails were given up on, and the latest of them. None when there are none."""
+    return conn.execute(
+        "SELECT id AS latest_id, last_error, created_at, count(*) OVER () AS count FROM core_outbox "
+        "WHERE status = 'failed' AND kind = 'email' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
 
 
 @router.get("")

@@ -69,7 +69,7 @@ def test_password_reset_link_ignores_untrusted_origin_when_unconfigured(monkeypa
         ],
     }
     req = Request(scope)
-    assert get_app_base_url(req, require_configured=True) == ""
+    assert get_app_base_url(req) == ""
 
 
 class PasswordsTests(unittest.TestCase):

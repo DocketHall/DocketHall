@@ -16,6 +16,7 @@
 """Role-aware pending action items & notification resolution endpoints."""
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from functools import partial
 import re
 from typing import Annotated
@@ -24,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .auth import sessions as auth_sessions, roles as auth_roles
-from . import mail, residency
+from . import mail, outbox, residency
 from .backup.offsite import offsite_failure_items
 from .db import pool
 from .module_answers import answer_of
@@ -64,9 +65,9 @@ def _require_user(request: Request) -> dict:
 
 @router.get("/mail-status")
 def mail_status(_: dict = Depends(auth_sessions.require_authenticated)) -> dict[str, bool]:
-    """Whether outgoing email is set up, so that a screen can say beforehand that nothing will be sent."""
+    """Whether outgoing email is set up, and has an address for its links, so that a screen can say so beforehand."""
     with pool.connection() as conn:
-        return {"configured": mail.is_set_up(conn)}
+        return {"configured": mail.is_set_up(conn), "has_site_address": bool(mail.email_base_url())}
 
 
 def _payment_items(bell: Bell) -> list[dict]:
@@ -98,6 +99,40 @@ def _accessibility_items(bell: Bell) -> list[dict]:
 def _backup_items(bell: Bell) -> list[dict]:
     """A failing offsite backup, for those who can open the backup screen's settings."""
     return offsite_failure_items(bell.cur.connection) if auth_sessions.can_manage_infra(bell.user) else []
+
+
+def _mail_items(bell: Bell) -> list[dict]:
+    """Emails that go out without links, or not at all, for administrators."""
+    if (bell.user.get("role") or "") != "admin":
+        return []
+    items: list[dict] = []
+    if not mail.email_base_url():
+        now = datetime.now(UTC)
+        items.append({
+            # A new item each day, so that resolving it does not hide it while the address is still missing.
+            "key": f"mail-address-{now.date().isoformat()}",
+            "category": "mail",
+            "badge": "Email links missing",
+            "severity": "urgent",
+            "title": "The website address is not set",
+            "detail": "Emails go out without links, and password resets cannot be sent. Set APP_BASE_URL on the server.",
+            "route": "#help/set-up-outgoing-email",
+            "created_at": now.isoformat(),
+        })
+    failed = outbox.failed_emails(bell.cur.connection)
+    if failed:
+        items.append({
+            # Named for the latest, so that resolving it does not hide the next failure.
+            "key": f"mail-failed-{failed['latest_id']}",
+            "category": "mail",
+            "badge": "Email not sent",
+            "severity": "urgent",
+            "title": f"{failed['count']} email{'' if failed['count'] == 1 else 's'} could not be sent",
+            "detail": failed["last_error"],
+            "route": "#integrations",
+            "created_at": failed["created_at"].isoformat(),
+        })
+    return items
 
 
 def _residency_items(bell: Bell) -> list[dict]:
@@ -145,7 +180,7 @@ def list_pending_notifications(request: Request):
                 return mail.should_show_gavel_event(routing, event, uid, auth_roles.has_permission(user, permission))
 
             bell = Bell(cur, user, user_title, is_resident, shows)
-            items = _payment_items(bell) + _accessibility_items(bell) + _residency_items(bell) + _backup_items(bell)
+            items = _payment_items(bell) + _accessibility_items(bell) + _residency_items(bell) + _backup_items(bell) + _mail_items(bell)
             for module in get_enabled_modules():
                 if module.alerts.bell:
                     items += answer_of(conn, module.id, "action items", partial(module.alerts.bell.waiting, bell), [])
@@ -160,7 +195,7 @@ def list_pending_notifications(request: Request):
 
 _MAX_USER_RESOLUTIONS = 1000
 # Of the items above. Each module adds its own.
-_SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-", "backup-", "payment-")
+_SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-", "backup-", "payment-", "mail-")
 _NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
 
 

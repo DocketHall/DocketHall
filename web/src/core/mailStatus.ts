@@ -18,14 +18,34 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
 
+interface MailStatus {
+  configured?: boolean;
+  has_site_address?: boolean;
+}
+
+async function askMailStatus(): Promise<MailStatus> {
+  try {
+    return (await api<MailStatus | null>('/api/notifications/mail-status')) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 /** Whether the site can send email, or null when it could not be asked. */
 export async function mailIsSetUp(): Promise<boolean | null> {
-  try {
-    const res = await api<{ configured?: boolean } | null>('/api/notifications/mail-status');
-    return res?.configured ?? null;
-  } catch {
-    return null;
-  }
+  return (await askMailStatus()).configured ?? null;
+}
+
+/** True once the server says that it has no address to start emailed links with. Asks only when `ask` is true. */
+export function useSiteAddressMissing(ask: boolean): boolean {
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    if (!ask) return undefined;
+    let current = true;
+    askMailStatus().then((status) => { if (current) setMissing(status.has_site_address === false); });
+    return () => { current = false; };
+  }, [ask]);
+  return ask && missing;
 }
 
 /** True once the server says that no email can be sent. */

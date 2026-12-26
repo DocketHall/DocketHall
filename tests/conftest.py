@@ -23,6 +23,7 @@ import pytest
 
 from tests.support.connections import nested, watch_connections
 from tests.support.database import create_worker_database
+from tests.support.email_links import watch_email_links
 from tests.support.row_reads import by_position, watch_row_reads
 from tests.support.shards import split
 
@@ -98,10 +99,12 @@ def api_app(test_storage_dir):
     if not _postgres_configured():
         pytest.skip("Postgres test environment not configured (set CIVICDESK_TEST_PG=1)")
     os.environ.setdefault("DAILY_DIGEST_ENABLED", "false")
+    os.environ.setdefault("APP_BASE_URL", "http://testserver")
     from app.main import app  # noqa: WPS433
 
     watch_connections()
     watch_row_reads()
+    watch_email_links()
     return app
 
 
