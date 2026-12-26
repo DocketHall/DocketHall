@@ -34,7 +34,9 @@ from ..env import settings as env_settings
 from ..tenancy import get_current_tenant_schema, tenant_context
 from ..untrusted_text import storable_text
 from .check_report import format_page_list
+from .extraction import Extraction
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+from .reading_order import layout_order
 from ..separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
 from .typesetting import normalize_pdf_text
 
@@ -206,54 +208,6 @@ def _erase_ruling_lines(png_path: str) -> None:
         logger.debug("Could not remove ruling lines before OCR", exc_info=True)
 
 
-def _rows_of(words: list[dict]) -> list[list[dict]]:
-    rows: list[list[dict]] = []
-    for word in sorted(words, key=lambda w: (w["y0"] + w["y1"], w["x0"])):
-        centre = (word["y0"] + word["y1"]) / 2
-        if rows and rows[-1][0]["y0"] <= centre <= rows[-1][0]["y1"]:
-            rows[-1].append(word)
-        else:
-            rows.append([word])
-    return [sorted(r, key=lambda w: w["x0"]) for r in rows]
-
-
-def _widest_gap(words: list[dict], lo: str, hi: str) -> tuple[float, float]:
-    """(size, middle) of the widest strip along one axis that no word touches."""
-    best = (0.0, 0.0)
-    reach = None
-    for word in sorted(words, key=lambda w: w[lo]):
-        if reach is not None and word[lo] - reach > best[0]:
-            best = (word[lo] - reach, (word[lo] + reach) / 2)
-        reach = word[hi] if reach is None else max(reach, word[hi])
-    return best
-
-
-def layout_order(words: list[dict], depth: int = 0) -> list[list[dict]]:
-    """Group positioned words into lines in reading order (a recursive XY cut).
-
-    A region is read as two columns only when both sides hold running text, so that the
-    cells of a table stay together as rows.
-    """
-    if not words:
-        return []
-    heights = sorted(w["y1"] - w["y0"] for w in words)
-    height = max(1.0, heights[len(heights) // 2])
-    if depth < 24:
-        gap, middle = _widest_gap(words, "x0", "x1")
-        if gap > height * 1.2:
-            left = [w for w in words if w["x0"] < middle]
-            right = [w for w in words if w["x0"] >= middle]
-            sides = [_rows_of(left), _rows_of(right)]
-            if all(len(rows) >= 2 and sorted(len(r) for r in rows)[len(rows) // 2] >= 4 for rows in sides):
-                return layout_order(left, depth + 1) + layout_order(right, depth + 1)
-        gap, middle = _widest_gap(words, "y0", "y1")
-        if gap > height * 0.6:
-            top = [w for w in words if w["y0"] < middle]
-            bottom = [w for w in words if w["y0"] >= middle]
-            return layout_order(top, depth + 1) + layout_order(bottom, depth + 1)
-    return _rows_of(words)
-
-
 def _parse_tsv(tsv: str) -> list[dict]:
     words: list[dict] = []
     for line in tsv.splitlines()[1:]:
@@ -336,54 +290,7 @@ def _ocr_document_slot(already_held: bool = False):
         _TENANT_OCR_LIMITER.release(tenant_slug)
 
 
-class _Extraction:
-    """What has been read from one document so far."""
-
-    def __init__(self) -> None:
-        self.pages_text: list[str] = []
-        self.line_styles: dict[str, dict] = {}
-        self.toc: list[list] = []
-        self.warnings: list[str] = []
-        self.body_font_size = 11.0
-        self.used_ocr = False
-        self.ocr_pages: list[int] = []
-        self.ocr_reasons: set[str] = set()
-        self.unread_pages: list[int] = []
-        self.ocr_words: dict[int, list[dict]] = {}
-        self.low_confidence: list[int] = []
-        self.unsure_words: dict[int, list[str]] = {}
-        self.notes: list[str] = []  # also in warnings; a repair shows these to the person who asked for it
-
-    def note(self, message: str) -> None:
-        self.notes.append(message)
-        self.warnings.append(message)
-
-    def note_unread(self, pages: list[int], reason: str) -> None:
-        if pages:
-            self.unread_pages.extend(pages)
-            label = "Page" if len(pages) == 1 else "Pages"
-            self.warnings.append(f"{label} {format_page_list(pages)} could not be read: {reason}")
-
-    def result(self) -> dict:
-        return {
-            "pages_text": self.pages_text,
-            "page_count": len(self.pages_text),
-            "toc": self.toc,
-            "line_styles": self.line_styles,
-            "body_font_size": self.body_font_size,
-            "used_ocr": self.used_ocr,
-            "ocr_pages": self.ocr_pages,
-            "ocr_reason": ", ".join(sorted(self.ocr_reasons)) if self.ocr_reasons else "",
-            "unread_pages": sorted(set(self.unread_pages)),
-            "warnings": self.warnings,
-            "ocr_words": self.ocr_words,
-            "low_confidence_pages": sorted({*self.low_confidence, *self.unsure_words}),
-            "unsure_words": self.unsure_words,
-            "notes": self.notes,
-        }
-
-
-def _read_text_layer(out: _Extraction, raw_bytes: bytes) -> list[dict]:
+def _read_text_layer(out: Extraction, raw_bytes: bytes) -> list[dict]:
     """Fill in each page's text and the style of each distinct line. Returns what is known about each page."""
     read, _ = run_job(WORKER, "text", raw_bytes)
     out.toc = read["toc"]
@@ -415,7 +322,7 @@ class _PageOcr:
     """Renders and reads scanned pages on worker threads, within one shared time budget."""
 
     def __init__(
-        self, out: _Extraction, raw_bytes: bytes, pages: list[dict], tmpdir: str, language: str, with_words: bool
+        self, out: Extraction, raw_bytes: bytes, pages: list[dict], tmpdir: str, language: str, with_words: bool
     ) -> None:
         self.out = out
         self.pages = pages
@@ -501,7 +408,7 @@ class _PageOcr:
         self.out.ocr_words[p_idx] = words
 
 
-def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results: list[str], ocr: _PageOcr) -> None:
+def _apply_ocr_results(out: Extraction, flagged: list[tuple[int, str]], results: list[str], ocr: _PageOcr) -> None:
     no_text: list[int] = []
     not_drawn = {*ocr.over_budget, *ocr.degenerate, *ocr.undrawn, *ocr.turned}
     for (p_idx, reason), ocr_txt in zip(flagged, results, strict=False):
@@ -537,7 +444,7 @@ def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results
 
 
 def _ocr_scanned_pages(
-    out: _Extraction, raw_bytes: bytes, pages: list[dict], *,
+    out: Extraction, raw_bytes: bytes, pages: list[dict], *,
     enable_ocr: bool, ocr_slot_held: bool, language: str, with_words: bool,
 ) -> None:
     """Replace the text of scanned pages with OCR, or record why they could not be read."""
@@ -591,7 +498,7 @@ def extract_pdf_document(
 
     The file itself is read only in separate processes; see ``run_job`` for what this raises.
     """
-    out = _Extraction()
+    out = Extraction()
     pages = _read_text_layer(out, raw_bytes)
     _ocr_scanned_pages(
         out, raw_bytes, pages,
