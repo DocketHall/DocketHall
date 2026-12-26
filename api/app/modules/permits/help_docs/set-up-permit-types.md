@@ -29,7 +29,7 @@ Have your fee schedule, the documents you require and your review order ready. U
 7. Select **Expand** on the category. Add each kind of work with **Add Item**: its name, fee, GL code, and whether it needs **COI**, **Plans** or **Survey**. When you edit an item, tick **Gives occupancy certificate** for work that makes a building ready to live in; other items give a certificate of completion.
 8. To ask for other documents, select **Edit** on an item. Under **Other documents**, select **Add Document**, enter its name and a note for applicants, and clear **Required** if not every project needs it. Then save the item. Applicants and staff see which documents have been added. If you rename a document, files added under the old name no longer count toward it.
 9. To take money at submission or hold a deposit, select **Edit** on an item and fill in **Charged on submission ($)** or **Refundable escrow ($)**. Only the amount in **Refundable escrow ($)** is asked for and collected. An escrow written only in the fee text is not, and the item list warns you.
-10. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets** and select **Save Valuation Brackets**. Then set **Pricing Mode** to **By Project Value** on each category charged that way. Text such as "Valuation-based" in an item's fee does not do this by itself.
+10. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets**, from the lowest **Max Valuation ($)** to the highest, and select **Save Valuation Brackets**. Then set **Pricing Mode** to **By Project Value** on each category charged that way. Text such as "Valuation-based" in an item's fee does not do this by itself.
 11. Open **Portal Instructions & Links** for the applicant instructions, fee schedule link and payment instructions. Select **Save Portal Settings**. While Stripe card payment is on and there is an external payment page, emails leave the payment instructions out, because they are about that page.
 12. Open **Email Notifications** to choose who is told about new applications, changes, documents and activity.
 
@@ -37,7 +37,8 @@ Have your fee schedule, the documents you require and your review order ready. U
 
 - Active categories and items appear to applicants.
 - New submissions get the review steps and any upfront fee you set up.
-- With **By Project Value**, the applicant must give a project value. They are billed the bracket fee for it, the state surcharge and, when the item needs **Plans**, a 65% plan review fee. An item with its own plain amount, or **Charged on submission ($)**, is billed that instead. Correcting the value before approval works the fee out again, unless staff have adjusted or waived it.
+- With **By Project Value**, the applicant must give a project value. They are billed the bracket fee for it, a state surcharge if the category has one and, when the item needs **Plans**, a 65% plan review fee. An item with its own plain amount, or **Charged on submission ($)**, is billed that instead. Correcting the value before approval works the fee out again, unless staff have adjusted or waived it.
+- The state surcharge of a **By Project Value** permit is the value times **Default Surcharge Rate**, and at least the category's **State Surcharge ($)**. The rate is under **Configure** in the inspector's report; see [Permit reports and revenue](permit-reports.md). Set it to 0 if your state charges a flat amount. If your state charges a lower rate on part of a large project, correct the amount under **Fees & Escrow**.
 - With **Fixed Instant** and **Auto-issue on payment**, a paid application can be issued with no one touching it. It is held for staff when something else blocks issuance, such as an unfinished review step you set up or a required document that is missing. The payment is recorded, the applicant is emailed about missing documents, and staff issue the permit once they arrive.
 
 ## How to undo it
@@ -49,6 +50,7 @@ Edit the category or item again. **Remove Category** and **Delete** take entries
 - "A permit type with this name already exists" or "A permit use with this name already exists": choose another name.
 - "Only one valuation bracket may have an open-ended upper limit": fill in **Max Valuation ($)** on all brackets but the top one.
 - "Payment URL must start with http:// or https://": paste the full address.
+- "Bracket 2 must have a higher Max Valuation than bracket 1": put the brackets in order. Nothing was saved.
 
 ## Related
 

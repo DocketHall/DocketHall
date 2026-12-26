@@ -112,6 +112,8 @@ export interface ReportSummary {
     waivers_cents: number;
     refunds_cents: number;
     balance_due_cents: number;
+    /** What denied, withdrawn, revoked and cancelled permits left unpaid. */
+    not_collected_cents?: number;
     escrow_deposited_cents: number;
     escrow_refunded_cents: number;
     escrow_held_cents: number;

@@ -30,7 +30,7 @@ interface PermitQueueFiltersProps {
   loaded?: boolean;
   permits: PermitRecord[];
   filtered: PermitRecord[];
-  feeTotals: { total: string; paid: string; unpaid: string };
+  feeTotals: { total: string; parts: string };
   exportUrl: string;
 }
 
@@ -69,7 +69,7 @@ export default function PermitQueueFilters({ search, setSearch, statusFilter, se
       </div>
       {loaded && (
         <div className="muted small-text gap-above-sm">
-          Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> (Paid: {feeTotals.paid} · Unpaid: {feeTotals.unpaid})
+          Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> ({feeTotals.parts})
         </div>
       )}
     </div>

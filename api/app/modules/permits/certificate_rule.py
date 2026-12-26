@@ -17,11 +17,12 @@
 
 
 def latest_inspections(inspections: list[dict]) -> list[dict]:
-    """The latest inspection of each type. Cancelled ones do not count."""
+    """The latest inspection of each type. A cancelled one counts only when the type has no other: it was never done."""
     latest: dict[str, dict] = {}
     for idx, i in enumerate(inspections):
-        if i["result"] != "cancelled":
-            latest[(i["inspection_type"] or "").strip().lower() or f"__row_{idx}"] = i
+        kind = (i["inspection_type"] or "").strip().lower() or f"__row_{idx}"
+        if i["result"] != "cancelled" or kind not in latest:
+            latest[kind] = i
     return list(latest.values())
 
 
@@ -32,6 +33,8 @@ def missing_pass(inspections: list[dict]) -> str:
         return "At least one passed inspection is required before issuing Certificate of Occupancy / Completion."
     if results & {"failed", "scheduled", "partial"}:
         return "All active inspections must pass before issuing Certificate of Occupancy / Completion."
+    if "cancelled" in results:
+        return "An inspection was cancelled and not done again. It must pass before issuing Certificate of Occupancy / Completion."
     return ""
 
 

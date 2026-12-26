@@ -30,7 +30,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...registry import require_public_card_enabled
 from .loading import load_catalog, load_settings
-from .fees import normalize_valuation_brackets
+from .fees import check_bracket_order, normalize_valuation_brackets
 from .workflow import effective_workflow_template
 from .custom_fields import clean_custom_fields, clean_required_fields, clean_workflow_template
 from .models import PermitTypeIn, PermitTypePatch, PermitUseIn, PermitUsePatch, PortalSettingsIn
@@ -90,6 +90,7 @@ def update_portal_settings(
     if body.valuation_brackets is not None:
         if sum(1 for b in body.valuation_brackets if b.max_valuation is None) > 1:
             raise HTTPException(status_code=400, detail="Only one valuation bracket may have an open-ended upper limit")
+        check_bracket_order([b.max_valuation for b in body.valuation_brackets])
         normalized_brackets = normalize_valuation_brackets([b.model_dump() for b in body.valuation_brackets])
         brackets_json = json.dumps(normalized_brackets)
     with pool.connection() as conn:

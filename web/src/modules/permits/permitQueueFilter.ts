@@ -74,16 +74,25 @@ export function filterPermits<T extends PermitRecord>(permits: T[], statusFilter
   return ['needs_action', 'waiting_on_me'].includes(statusFilter) ? rows.reverse() : rows;
 }
 
-/** Assessed, paid and unpaid fees of the permits shown, written as dollars. */
+/**
+ * The fees of the permits shown, written as dollars. The parts add up to the total: an overpayment is taken off,
+ * and is left out, like the other rarer parts, when there is none.
+ */
 export function permitFeeTotals(filtered: Pick<PermitRecord, 'fee_summary'>[]) {
-  let total = 0;
-  let paid = 0;
-  let unpaid = 0;
+  let [total, paid, waived, unpaid, notCollected, overpaid] = [0, 0, 0, 0, 0, 0];
   for (const { fee_summary: s } of filtered) {
-    total += (Number(s?.fees_assessed_cents) || 0) / 100;
-    paid += (Number(s?.payments_cents) || 0) / 100;
-    unpaid += (Number(s?.balance_due_cents) || 0) / 100;
+    const assessed = Number(s?.fees_assessed_cents) || 0;
+    total += assessed;
+    paid += Number(s?.payments_cents) || 0;
+    waived += Math.min(Number(s?.waivers_cents) || 0, assessed);
+    unpaid += Number(s?.balance_due_cents) || 0;
+    notCollected += Number(s?.not_collected_cents) || 0;
+    overpaid += Number(s?.overpaid_cents) || 0;
   }
-  const fmt = (v: number) => v.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
-  return { total: fmt(total), paid: fmt(paid), unpaid: fmt(unpaid) };
+  const fmt = (cents: number) => (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+  const parts = [`Paid: ${fmt(paid)}`, `Unpaid: ${fmt(unpaid)}`];
+  if (waived) parts.push(`Waived: ${fmt(waived)}`);
+  if (notCollected) parts.push(`Not collected: ${fmt(notCollected)}`);
+  if (overpaid) parts.push(`Less overpaid: ${fmt(overpaid)}`);
+  return { total: fmt(total), parts: parts.join(' · ') };
 }

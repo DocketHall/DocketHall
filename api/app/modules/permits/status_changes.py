@@ -28,7 +28,7 @@ from ...money import format_cents
 from ...registry import is_feature_enabled
 from .contractors import check_contractor_compliance
 from .loading import get_permit_or_404
-from .notices import applicant_notice_allowed, resolve_applicant_email
+from .notices import applicant_notice_allowed, build_payment_context, payment_request_text, resolve_applicant_email
 from .revocation import follow_permit_status
 from .schema import PERMIT_STATUSES
 from .status_emails import status_news
@@ -55,7 +55,9 @@ def _closing_overrides(permit: dict, override_unpaid_balance: bool) -> list[tupl
     """Raise when `permit` may not be closed; otherwise what was overridden to close it."""
     if permit.get("requires_as_built") and permit.get("as_built_status") != "approved":
         raise HTTPException(status_code=400, detail="Waiting on approved As-Built drawing.")
-    bal_cents = int((permit.get("fee_summary") or {}).get("balance_due_cents") or 0)
+    summary = permit.get("fee_summary") or {}
+    # A denied permit's unpaid fees are due again once it is closed instead.
+    bal_cents = int(summary.get("balance_due_cents") or 0) + int(summary.get("not_collected_cents") or 0)
     if bal_cents <= 0:
         return []
     if not override_unpaid_balance:
@@ -142,6 +144,14 @@ def _enforce_status_gates(
     return documents + gates + _compliance_overrides(conn, permit, override_compliance)
 
 
+def _unpaid_too(permit: dict, new_status: str, overridden: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """What was unpaid when a permit was issued past a check, for the log. An unpaid fee alone does not hold a permit."""
+    if new_status != "issued" or not overridden:
+        return []
+    cents = permit["fee_summary"]["balance_due_cents"]
+    return [("permits.gates_override", f"a balance of ${cents / 100:,.2f} was unpaid")] if cents > 0 else []
+
+
 def _reason_for_override(new_status: str, overridden: list[tuple[str, str]], override_reason: str | None) -> str:
     """Why staff approved or issued past what held the permit. "" when nothing held it, or when it is being closed."""
     if new_status not in ("approved", "issued") or not overridden:
@@ -224,6 +234,7 @@ def apply_permit_status_change(
     if new_status == "denied" and not (notes or permit["review_notes"]):
         raise field_error("Enter the reason for the denial in Review Notes, which the applicant reads.", "review_notes")
     reason = _reason_for_override(new_status, overridden, override_reason)
+    overridden = overridden + _unpaid_too(permit, new_status, overridden)
     new_exp = None
     if changed and new_status == "issued" and set_expiration and not permit.get("expires_at"):
         new_exp = _expiration_for_rule(conn, permit.get("permit_type_id"))
@@ -279,6 +290,9 @@ def _issued_lines(conn: Conn, permit_id: int) -> list[str]:
     paid = int((permit.get("fee_summary") or {}).get("payments_cents") or 0)
     if paid > 0:
         lines.append(f"Paid: {format_cents(paid)}. Download your receipt from the permit's page.")
+    still_owed = payment_request_text(permit, build_payment_context(conn, permit))
+    if still_owed:
+        lines.append(f"Part of the fee is still unpaid.\n\n{still_owed}" if paid > 0 else f"The fee is still unpaid.\n\n{still_owed}")
     until = f" It is valid until {shown_date(permit['expires_at'])}." if permit.get("expires_at") else ""
     lines.append(f"Open the permit's page to print your permit.{until}")
     if is_feature_enabled("permits", "inspections"):

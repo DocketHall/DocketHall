@@ -1,3 +1,4 @@
+import { moneyText } from '../../core/money.js';
 import { formatMoney } from '../../core/api.js';
 import type { CatalogType, CatalogUse } from './types.js';
 
@@ -19,7 +20,7 @@ export function applicationFeeText(type?: FeeType, use?: FeeUse) {
   const escrow = Number(use?.escrow_cents) > 0 ? ` + ${usd(use?.escrow_cents)} refundable escrow` : '';
   if (cents === 0) return `No fee to apply${escrow}`;
   const unpriced = type?.pricing_mode === 'valuation' ? 'Worked out from your project value' : 'Assessed upon review';
-  if (cents == null) return use?.fee_amount || `${unpriced}${escrow}`;
+  if (cents == null) return moneyText(use?.fee_amount) || `${unpriced}${escrow}`;
   const surcharge = Number(type?.state_surcharge_cents) > 0 ? ` + ${usd(type?.state_surcharge_cents)} surcharge` : '';
   const later = type?.pricing_mode === 'base_plus_review' ? ' (review fees may be added)' : '';
   return `${usd(cents)}${surcharge}${escrow}${later}`;

@@ -36,7 +36,7 @@ from .sold_permits import refuse_if_sold_by_module
 from .loading import get_permit_or_404, link_counter_applications
 from .notices import applicant_notice_allowed, build_payment_context, received_text, resolve_applicant_email
 from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
-from .value_fees import VALUATION_MODE, charge_by_value
+from .value_fees import SURCHARGE_DESCRIPTION, VALUATION_MODE, charge_by_value, surcharge_by_value
 from .contractors import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
 from .workflow import seed_permit_workflow_steps
 from .custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
@@ -118,8 +118,10 @@ def _charge_submission_fees(conn: Conn, permit_id: int, t_row: Row, u_row: Row, 
         if has_base_fee:
             remove_quoted_fee_entry(conn, permit_id)
             queries.insert_unpaid_fee(conn, permit_id, "base_permit", f"{t_row['name']} Base Fee", int(base_fee_cents), username)
+        if by_value:
+            surcharge_cents = surcharge_by_value(conn, permit_id)
         if surcharge_cents > 0:
-            queries.insert_unpaid_fee(conn, permit_id, "state_surcharge", "State Building Permit Surcharge", surcharge_cents, username)
+            queries.insert_unpaid_fee(conn, permit_id, "state_surcharge", SURCHARGE_DESCRIPTION, surcharge_cents, username)
         sync_permit_fee_totals(conn, permit_id)
     else:
         queries.set_quoted_fee(conn, permit_id, "$0.00" if use_fee_cents == 0 else quoted_fee_for_submission(u_row["fee_amount"]))

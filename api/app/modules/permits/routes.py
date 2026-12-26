@@ -304,6 +304,12 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
         if not cur_row:
             raise HTTPException(status_code=404, detail="Permit not found")
         is_mgr = has_permission(user, "permits.manage")
+        if is_mgr and permit_payment_received(conn, permit_id):
+            raise HTTPException(
+                status_code=409,
+                detail="This permit has payments, refunds or escrow on record, which must be kept. "
+                "Set its status to Withdrawn or Closed instead of deleting it.",
+            )
         if not is_mgr:
             if cur_row["applicant_user_id"] != user["id"] or cur_row["status"] != "draft":
                 raise HTTPException(status_code=403, detail="You can only delete your own draft permits")

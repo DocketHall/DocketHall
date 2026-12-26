@@ -30,7 +30,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 7. When money is due, record it first under **Fees & Escrow**. The permit shows as paid once the recorded payments cover the fee. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 8. Select **Issue Permit**.
 9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)**, which a denial requires, and select **Save Review**.
-10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. Its scheduled inspections are cancelled. Money already recorded stays on the permit.
+10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. Its scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest.
 11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**.
 
 ### Print hearing letters for neighbors
@@ -71,7 +71,8 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 - Approving a step starts the next one and emails its assignee.
 - Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
 - Under **More permit actions** you can open the receipt and, once issued or closed, the certificate: **Certificate of Occupancy PDF** for items marked **Gives occupancy certificate** in the catalog, and **Certificate of Completion PDF** for the others. **Permit PDF** is beside it.
-- If an inspection failed or is missing, you must give a reason before the certificate is issued. The certificate then lists the results and does not say that the work passed. Your name and reason go in the audit log. The applicant can then download the same certificate. If an inspection fails after that, the certificate is no longer offered until you give a reason again. Before that, the applicant is offered it only if every inspection has passed. If the city turns off **Permit Inspections**, there are no certificates of occupancy.
+- If documents are missing or money is unpaid, you are told before the certificate opens.
+- If an inspection failed, is missing, or was cancelled and not done again, you must give a reason before the certificate is issued. After a permit is reinstated, that includes the inspections its revocation cancelled. The certificate then lists the results and does not say that the work passed. Your name and reason go in the audit log. The applicant can then download the same certificate. If an inspection fails after that, the certificate is no longer offered until you give a reason again. Before that, the applicant is offered it only if every inspection has passed. If the city turns off **Permit Inspections**, there are no certificates of occupancy.
 - What an applicant writes when asking for an inspection starts with **From the applicant:** and is not printed on the certificate.
 - Certificates of occupancy and hearing letters end with how to get another format. The words come from the accessibility contact in [**PDF Accessibility**](/app/pdf-accessibility). Until that has a phone number or email, they give City Hall's phone number, and are left out if there is none.
 - The QR code on a printed permit opens a public page with its number, address and status now.
@@ -79,11 +80,11 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 
 ## How to undo it
 
-Set **Status** back and select **Save Review**. To undo a revocation, reinstate the permit as above. Email already sent cannot be recalled. **Delete Permit** removes the permit with its documents, fees and history for good; to keep the record, use **Denied** or **Closed**.
+Set **Status** back and select **Save Review**. To undo a revocation, reinstate the permit as above. Email already sent cannot be recalled. **Delete Permit** removes the permit with its documents, fees and history for good; to keep the record, use **Withdrawn** or **Closed**. A permit with a payment, refund or escrow on record cannot be deleted.
 
 ## If something goes wrong
 
-- **Issuance Readiness Check** lists what is in the way: a missing required document, a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to. When a missing document, a prerequisite permit, contractor compliance or escrow holds the permit, you must also fill in **Reason for Override**. Staff can read it in the permit's activity log and the audit log. Applicants cannot.
+- **Issuance Readiness Check** lists what is in the way: a missing required document, a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to. When a missing document, a prerequisite permit, contractor compliance or escrow holds the permit, you must also fill in **Reason for Override**. Staff can read it in the permit's activity log and the audit log. If money was unpaid when you issued it, the amount is logged with your reason. Applicants cannot.
 - **Approval Readiness Check** lists the required documents still missing. Add them under **Documents**, or check **Override readiness checks and approve anyway** and fill in **Reason for Override**. Issuing the permit later asks again.
 - "Balance due of $… remains unpaid": record the payment, or check **Override unpaid balance and close permit anyway**.
 - "Waiting on approved As-Built drawing.": it must be approved before closing.

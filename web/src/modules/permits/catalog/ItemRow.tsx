@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { moneyText } from '../../../core/money.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatMoney } from '../../../core/api.js';
 import { upfrontFeeCents } from '../permitFees.js';
@@ -30,7 +31,7 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
     <tr key={`u-${u.id}`}>
       <td>{u.name}</td>
       <td>
-        {u.fee_amount || '—'}
+        {moneyText(u.fee_amount) || '—'}
         <div className="muted help-text">
           Charged on submission: {upfrontFeeCents(permitType, u) == null ? 'nothing; staff set the fee' : formatMoney(upfrontFeeCents(permitType, u)! / 100)}
           {(u.escrow_cents ?? 0) > 0 && ` · Escrow: ${formatMoney(u.escrow_cents! / 100)}`}

@@ -54,6 +54,16 @@ export function overrideNeedsReason(permit: PermitDetail, status: string, contra
     || Boolean(contractorCheck?.matched && !contractorCheck.compliant);
 }
 
+/** What a certificate does not wait for, but staff should know before they give one out. */
+export function openAtCertificate(permit: PermitDetail) {
+  const missing = permit.missing_documents || [];
+  const balance = Number(permit.fee_summary?.balance_due_cents || 0);
+  return [
+    ...(missing.length > 0 ? [`Missing documents: ${missing.join(', ')}.`] : []),
+    ...(balance > 0 ? [`Unpaid balance: ${formatMoney(balance / 100)}.`] : []),
+  ].join(' ');
+}
+
 /** What still stands between this permit and being approved or issued. */
 export function issuanceIssuesFor({ permit, status, fee, feeChanged, payStatus, amountDue, contractorCheck }: Decision & {
   status: string; contractorCheck?: ContractorCheck | null;

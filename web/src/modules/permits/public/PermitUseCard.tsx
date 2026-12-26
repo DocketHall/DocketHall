@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { moneyText } from '../../../core/money.js';
 import React from 'react';
 import type { PermitType, PermitUse } from '../detailTypes.js';
 
@@ -52,7 +53,7 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }: {
       </div>
       <div className="cluster-between divided">
         <span className="item-title">
-          {u.fee_amount || 'Fee assessed on review'}
+          {moneyText(u.fee_amount) || 'Fee assessed on review'}
         </span>
         {t?.comes_with_purchase ? (
           <a className="btn sm pill primary" href="/reserve" aria-label={`Reserve to get ${u.name}`}>Reserve a Spot</a>

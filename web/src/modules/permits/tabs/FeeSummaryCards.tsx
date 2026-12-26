@@ -29,13 +29,18 @@ export default function FeeSummaryCards({ fs }: { fs: FeeSummary }) {
         <strong>{fmt(fs.fees_assessed_cents)}</strong>
       </div>
       <div className="surface box-pad-sm grow min-xs">
-        <div className="muted">Payments &amp; Waivers</div>
-        <strong>{fmt((fs.payments_cents || 0) + (fs.waivers_cents || 0))}</strong>
+        <div className="muted">Paid</div>
+        <strong>{fmt(fs.payments_cents)}</strong>
+      </div>
+      <div className="surface box-pad-sm grow min-xs">
+        <div className="muted">Waived</div>
+        <strong>{fmt(fs.waivers_cents)}</strong>
       </div>
       <div className={`${(fs.balance_due_cents || 0) > 0 ? 'box-warn' : 'box-success'} box-pad-sm grow min-xs`}>
         <div className="muted">Balance Due</div>
         <strong>{fmt(fs.balance_due_cents)}</strong>
         {(fs.overpaid_cents || 0) > 0 && <div className="help-text text-warn">Overpaid by {fmt(fs.overpaid_cents)}</div>}
+        {(fs.not_collected_cents || 0) > 0 && <div className="help-text">{fmt(fs.not_collected_cents)} was unpaid and is not collected</div>}
       </div>
       <div className="box-info box-pad-sm grow min-xs">
         <div className="muted"><TermTip term="Escrow" /> Held</div>

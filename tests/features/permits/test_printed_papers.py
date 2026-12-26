@@ -115,7 +115,10 @@ def test_the_certificate_lists_the_inspections_that_passed(admin_client, applica
 @pytest.mark.parametrize("inspections, state", [
     ([], "needs_reason"),
     ([("Final", "passed")], "passed"),
-    ([("Final", "failed"), ("final ", "passed"), ("Framing", "cancelled")], "passed"),
+    ([("Final", "failed"), ("final ", "passed")], "passed"),
+    ([("Final", "cancelled"), ("final ", "passed")], "passed"),
+    ([("Final", "passed"), ("Final", "cancelled")], "passed"),
+    ([("Framing", "passed"), ("Final", "cancelled")], "needs_reason"),
     ([("Final", "passed"), ("Final", "failed")], "needs_reason"),
     ([("Framing", "passed"), ("Final", "scheduled")], "needs_reason"),
 ])
@@ -137,6 +140,20 @@ def test_the_permit_tells_the_screens_whether_there_is_a_certificate(admin_clien
 
     ok(admin_client.patch("/api/modules/admin/permits", json={"enabled": True, "features": {"inspections": False}}))
     assert told() == ["", ""]
+
+
+def test_a_reinstated_permit_needs_its_cancelled_inspection_done(admin_client, applicant_client):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    inspect(admin_client, permit, "passed", "Framing")
+    inspect(admin_client, permit, "scheduled", "Final")
+    url = f"/api/permits/{permit['id']}"
+    ok(admin_client.post(f"{url}/revoke", json={"reason": "Work differs from the plans"}))
+    ok(admin_client.post(f"{url}/reinstate", json={"reason": "Plans corrected"}))
+    assert ok(admin_client.get(url))["certificate_of_occupancy"] == "needs_reason"
+    refused = admin_client.get(f"{url}/certificate-of-occupancy")
+    assert refused.status_code == 400 and "cancelled and not done again" in refused.json()["detail"], refused.text
+    inspect(admin_client, permit, "passed", "Final")
+    assert ok(admin_client.get(url))["certificate_of_occupancy"] == "passed"
 
 
 def test_giving_a_reason_does_not_wait_for_work_on_another_permit(admin_client, applicant_client):

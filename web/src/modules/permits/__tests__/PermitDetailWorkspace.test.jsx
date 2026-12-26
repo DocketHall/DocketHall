@@ -439,6 +439,13 @@ describe('staff actions', () => {
       expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed', override_unpaid_balance: true }]);
     });
 
+    it('a denied permit counts what was not collected', async () => {
+      await show({ ...issued, status: 'denied', fee_summary: { balance_due_cents: 0, not_collected_cents: 4000 } });
+      type('Status', 'closed');
+      expect(screen.getByText('Unpaid Balance Warning:').parentElement).toHaveTextContent('Balance due of $40.00 remains unpaid.');
+      blocked(saveReview());
+    });
+
     it('waits for the as-built drawing', async () => {
       await show({ ...issued, requires_as_built: true, as_built_status: 'under_review' });
       type('Status', 'closed');
@@ -787,6 +794,25 @@ describe('staff actions', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    const outstanding = { missing_documents: ['Survey'], fee_summary: { balance_due_cents: 4000 } };
+    const told = 'Missing documents: Survey. Unpaid balance: $40.00.';
+
+    it('says what is missing and unpaid before it is opened', async () => {
+      await show({ ...issued, ...outstanding, certificate_of_occupancy: 'passed' });
+      expect(screen.getByText('All Inspections Passed:').parentElement).toHaveTextContent(told);
+      choose(CERTIFICATE);
+      expect(await screen.findByRole('dialog')).toHaveTextContent(told);
+      expect(open).not.toHaveBeenCalled();
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open Certificate' }));
+      await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    });
+
+    it('says it beside the reason for issuing it anyway', async () => {
+      await show({ ...issued, ...outstanding, certificate_of_occupancy: 'needs_reason' });
+      choose(CERTIFICATE);
+      expect(await screen.findByRole('dialog')).toHaveTextContent(told);
+    });
+
     it('has no certificate before the permit is issued', async () => {
       await show(permit);
       click('More permit actions');
@@ -804,7 +830,7 @@ describe('across the workspace', () => {
   const tab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
 
   it('offers no certificate of occupancy while permit inspections are off', async () => {
-    const done = { ...permit, status: 'issued', certificate_of_occupancy: 'passed' };
+    const done = { ...permit, status: 'issued', certificate_of_occupancy: 'passed', fee_summary: { balance_due_cents: 0 } };
     await show(done);
     expect(screen.getByText(/Ready for Closeout/)).toBeInTheDocument();
     cleanup();

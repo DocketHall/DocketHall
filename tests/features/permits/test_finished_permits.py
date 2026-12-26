@@ -69,7 +69,11 @@ def test_a_late_payment_is_recorded_without_reopening_the_permit(admin_client, a
 
     part = ok(entry(admin_client, permit, "payment", 4), 201)
     mine = ok(applicant_client.get("/api/my-account/summary"))["permits"][0]
-    assert mine["fee_summary"]["balance_due_cents"] == part["fee_summary"]["balance_due_cents"] > 0
+    left = part["fee_summary"]
+    assert mine["fee_summary"]["balance_due_cents"] == left["balance_due_cents"]
+    # The city still takes money for a denied or withdrawn permit, but does not ask for it.
+    unasked = status in ("denied", "withdrawn")
+    assert (left["balance_due_cents"] == 0, left["not_collected_cents"] > 0) == (unasked, unasked)
     ok(admin_client.patch(fee_url, json={"status": "paid", "amount_paid_dollars": 6}))
     ok(entry(admin_client, permit, "escrow_refund", 30), 201)
     ok(entry(admin_client, permit, "waiver", 5), 201)

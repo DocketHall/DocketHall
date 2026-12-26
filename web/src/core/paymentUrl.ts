@@ -1,4 +1,4 @@
-import { hasPayableFee } from './money.js';
+import { hasPayableFee, moneyText } from './money.js';
 import { safeHttpUrl } from './safeUrl';
 
 type Amount = string | null | undefined;
@@ -78,7 +78,7 @@ export function payableAmount(permit: PayableItem | null | undefined) {
     return balance > 0 ? fromCents(balance) : '';
   }
   const quoted = String(permit?.fee_amount || '').trim();
-  return (permit?.payment_status || 'unpaid') === 'unpaid' && hasPayableFee(quoted) ? quoted : '';
+  return (permit?.payment_status || 'unpaid') === 'unpaid' && hasPayableFee(quoted) ? moneyText(quoted) : '';
 }
 
 function remainingAmount(item: PayableItem) {

@@ -47,6 +47,7 @@ from .notices import (
     resolve_applicant_email,
     send_permit_payment_request,
 )
+from .credit_notices import tell_applicant_of_credit, tell_applicant_of_edit
 from .loading import check_permit_access, get_permit_or_404, load_settings
 from .printed import day_text, local_day_text, money_was_received, payment_text
 from .schema import FINISHED_PERMIT_STATUSES
@@ -122,7 +123,8 @@ def _paid_cents(amount_paid_dollars: float | None) -> int:
 
 
 def _refuse_unconfirmed_overpayment(conn: Conn, permit_id: int, cents: int) -> None:
-    balance = get_permit_or_404(conn, permit_id)["fee_summary"]["balance_due_cents"]
+    summary = get_permit_or_404(conn, permit_id)["fee_summary"]
+    balance = summary["balance_due_cents"] + summary["not_collected_cents"]
     if cents > balance:
         raise HTTPException(
             status_code=409,
@@ -222,6 +224,7 @@ def _announce_entry(
     )
     if entry.entry_type == "fee":
         _ask_for_payment(conn, permit)
+    tell_applicant_of_credit(conn, permit, entry.entry_type, entry.cents)
 
 
 def _ask_for_payment(conn: Conn, permit: dict) -> None:
@@ -401,6 +404,7 @@ def update_fee_entry(
             request=request,
             conn=conn,
         )
+        tell_applicant_of_edit(conn, updated, existing, row)
     return updated
 
 
@@ -449,6 +453,7 @@ def delete_fee_entry(
             request=request,
             conn=conn,
         )
+        tell_applicant_of_credit(conn, updated, existing["entry_type"], amount_cents, change="removed")
     return updated
 
 
@@ -494,6 +499,7 @@ def get_permit_receipt_pdf(
         ("Waivers / Credits", f"${summary.get('waivers_cents', 0) / 100:,.2f}"),
         ("Payments Received", f"${summary.get('payments_cents', 0) / 100:,.2f}"),
         ("Balance Due", f"${summary.get('balance_due_cents', 0) / 100:,.2f}"),
+        *([("Not Collected", f"${summary['not_collected_cents'] / 100:,.2f}")] if summary["not_collected_cents"] else []),
         *([("Overpaid", f"${summary['overpaid_cents'] / 100:,.2f}")] if summary.get("overpaid_cents") else []),
         ("Escrow Still Due", f"${summary.get('escrow_due_cents', 0) / 100:,.2f}"),
         ("Escrow Deposited", f"${summary.get('escrow_deposited_cents', 0) / 100:,.2f}"),

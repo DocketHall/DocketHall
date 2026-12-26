@@ -21,6 +21,14 @@ import FormError from '../../../core/FormError.jsx';
 import { STANDARD_TIERED_BRACKETS } from './constants.js';
 import BracketRow from './BracketRow.jsx';
 import type { CatalogAdmin } from './useCatalogAdmin.js';
+import type { ValuationBracket } from '../detailTypes.js';
+
+/** Puts a new bracket above the open-ended one, which stays last. */
+function withNewBracket(brackets: ValuationBracket[]) {
+  const added = { max_valuation: null, base_fee: 0, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: true };
+  const last = brackets.length - 1;
+  return last >= 0 && brackets[last].max_valuation == null ? [...brackets.slice(0, last), added, brackets[last]] : [...brackets, added];
+}
 
 export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
   const { handleSaveBrackets, settingsError, settings, setSettings } = vm;
@@ -31,7 +39,7 @@ export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
         <div className="between section-heading">
           <div>
             <h2>Building Permit Valuation Fee Brackets</h2>
-            <small className="muted">Used by the Fee Calculator on Permit Detail pages. Leave Max Valuation blank for the top open-ended tier.</small>
+            <small className="muted">Used by the Fee Calculator on Permit Detail pages. List them from the lowest Max Valuation to the highest. Leave it blank for the last, open-ended one.</small>
           </div>
           <div className="actions">
             <button
@@ -50,10 +58,7 @@ export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
               className="btn sm"
               onClick={() => setSettings(s => ({
                 ...s,
-                valuation_brackets: [
-                  ...(Array.isArray(s.valuation_brackets) ? s.valuation_brackets : []),
-                  { max_valuation: null, base_fee: 0, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: true },
-                ],
+                valuation_brackets: withNewBracket(Array.isArray(s.valuation_brackets) ? s.valuation_brackets : []),
               }))}
             >
               + Add Bracket

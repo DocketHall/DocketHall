@@ -17,6 +17,7 @@ describe('permit fees shown to applicants', () => {
       .toBe('$200.00 + $1.00 surcharge + $3,500.00 refundable escrow (review fees may be added)');
     expect(applicationFeeText(type, { upfront_fee_cents: 0 })).toBe('No fee to apply');
     expect(applicationFeeText({ pricing_mode: 'quote_required' }, { fee_amount: 'Based on value' })).toBe('Based on value');
+    expect(applicationFeeText({ pricing_mode: 'quote_required' }, { fee_amount: '75' })).toBe('$75.00');
   });
 
   it('reads typed dollar amounts', () => {

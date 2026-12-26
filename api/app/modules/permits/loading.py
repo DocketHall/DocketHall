@@ -28,8 +28,8 @@ from ...money import parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
-from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents, owed_on_fee_line
-from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES
+from .fees import asked_for, normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents, owed_on_fee_line
+from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
 from .workflow import effective_workflow_template
 from ...registry import is_feature_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 
@@ -151,13 +151,15 @@ def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insur
 
 def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     """Ledger totals, including what is still owed into escrow."""
-    fee_summary = compute_permit_ledger_cents(
+    totals = compute_permit_ledger_cents(
         f_entries if r["status"] == "draft" else with_quoted_fee(f_entries, r["fee_amount"], r["payment_status"])
     )
+    fee_summary = asked_for(totals, r["status"])
     escrow_required = int(r["escrow_required_cents"] or 0)
     fee_summary["escrow_required_cents"] = escrow_required
     # Counts deposits, not the balance held, so releasing escrow does not ask for it again.
-    fee_summary["escrow_due_cents"] = max(0, escrow_required - fee_summary["escrow_deposited_cents"])
+    escrow_due = max(0, escrow_required - fee_summary["escrow_deposited_cents"])
+    fee_summary["escrow_due_cents"] = 0 if r["status"] in UNCOLLECTED_PERMIT_STATUSES else escrow_due
     return fee_summary
 
 
@@ -246,6 +248,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     listed_fees = related.listed_fees_by_use(conn, [r["permit_use_id"] for r in rows]) if include_internal else {}
     renewal_revoked = related.revoked_renewals(conn, ids)
     purchased = permits_sold_by_modules(conn) if include_internal else set()
+    entered = related.entered_for_others(conn, rows) if include_internal else set()
     occupancy = related.occupancy_uses(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
@@ -261,15 +264,17 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
         ]
         f_entries = fees.get(r["id"], [])
         fee_summary = _fee_summary(r, f_entries)
+        unpaid_cents = fee_summary["balance_due_cents"] + fee_summary["not_collected_cents"]
         for entry in f_entries:
             unpaid_fee = entry["entry_type"] == "fee" and entry["status"] == "unpaid"
-            entry["owed_cents"] = owed_on_fee_line(f_entries, entry, fee_summary["balance_due_cents"]) if unpaid_fee else 0
+            entry["owed_cents"] = owed_on_fee_line(f_entries, entry, unpaid_cents) if unpaid_fee else 0
         checklist = _document_checklist(r, documents, checklists.get(r["permit_use_id"], []), insured)
         inspections = insp_by_permit.get(r["id"], [])
         out.append({
             **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today),
             "renewal_revoked": r["id"] in renewal_revoked,
             "purchased": r["id"] in purchased,
+            "entered_by": r["applicant_username"] if r["id"] in entered else "",
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
             "documents": documents,

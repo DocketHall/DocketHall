@@ -16,6 +16,7 @@
  */
 
 
+import { moneyText } from '../../../core/money.js';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
@@ -96,7 +97,7 @@ export default function ApplicantStatus({ permit, ...pay }: Payment) {
   return (
     <div className="record-facts">
       <div><strong>Status:</strong> {formatStatusLabel(permit.status)}</div>
-      <div><strong>Fee:</strong> {permit.fee_amount || 'TBD'} ({nothingToPay(permit) ? 'Nothing due' : formatStatusLabel(permit.payment_status)})</div>
+      <div><strong>Fee:</strong> {moneyText(permit.fee_amount) || 'TBD'} ({nothingToPay(permit) ? 'Nothing due' : formatStatusLabel(permit.payment_status)})</div>
       <PayFee permit={permit} {...pay} />
       {permit.expires_at && <Expiry expiresAt={permit.expires_at} />}
       {permit.review_notes && (

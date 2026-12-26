@@ -36,7 +36,7 @@ from ...registry import find_offer, is_feature_enabled, is_module_enabled
 from ...rows import Conn, Row
 from .compliance_rows import row_to_comp_program
 from .contractors import _CONTRACTOR_COLS, row_to_contractor
-from .fees import compute_permit_ledger_cents
+from .fees import asked_for, compute_permit_ledger_cents
 from .loading import compute_statutory_clock
 from .queries import _COMP_COLS
 from .schema import FINISHED_PERMIT_STATUSES
@@ -94,9 +94,10 @@ def _revenue(conn: Conn) -> dict[str, int]:
         "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries ORDER BY id"
     ).fetchall():
         ledgers.setdefault(entry["permit_id"], []).append(entry)
-    revenue: dict[str, int] = dict.fromkeys(compute_permit_ledger_cents([]), 0)
-    for entries in ledgers.values():
-        for key, cents in compute_permit_ledger_cents(entries).items():
+    statuses = {r["id"]: r["status"] for r in conn.execute("SELECT id, status FROM permits").fetchall()}
+    revenue: dict[str, int] = dict.fromkeys(compute_permit_ledger_cents([]), 0) | {"not_collected_cents": 0}
+    for permit_id, entries in ledgers.items():
+        for key, cents in asked_for(compute_permit_ledger_cents(entries), statuses[permit_id]).items():
             revenue[key] += cents
     return revenue
 

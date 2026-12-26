@@ -257,7 +257,8 @@ export default function ReviewForm(props: Review) {
   const issuanceIssues = issuanceIssuesFor({
     permit, status, fee, feeChanged: 'fee_amount' in review.changes(), payStatus, amountDue, contractorCheck,
   });
-  const balanceCents = Number((permit.fee_summary || {} as PermitDetail['fee_summary']).balance_due_cents || 0);
+  // What a denied permit left unpaid is due again once it is closed instead.
+  const balanceCents = Number(permit.fee_summary?.balance_due_cents || 0) + Number(permit.fee_summary?.not_collected_cents || 0);
   const unpaidClose = status === 'closed' && balanceCents > 0;
   const awaitingAsBuilt = status === 'closed' && permit.requires_as_built && permit.as_built_status !== 'approved';
   return (

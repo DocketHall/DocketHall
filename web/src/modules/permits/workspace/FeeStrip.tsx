@@ -16,6 +16,7 @@
  */
 
 
+import { moneyText } from '../../../core/money.js';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
@@ -87,21 +88,34 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
   );
 }
 
+/** An amount that most permits do not have. */
+function OtherAmount({ label, cents }: { label: string; cents?: number }) {
+  if (!cents) return null;
+  return (
+    <div className="surface box-pad-sm small-text">
+      <span className="muted">{label}: </span>
+      <strong>{fmtUsd(cents)}</strong>
+    </div>
+  );
+}
+
 export default function FeeStrip({ permit, ...pay }: Payment) {
   const fs: FeeSummary = permit.fee_summary || {};
   const assessed = Number(fs.fees_assessed_cents || 0);
-  const paid = Number(fs.payments_cents || 0) + Number(fs.waivers_cents || 0);
+  const paid = Number(fs.payments_cents || 0);
   const balance = Number(fs.balance_due_cents || 0);
   return (
     <div className="cluster gap-below">
       <div className="surface box-pad-sm small-text">
         <span className="muted">Total Assessed: </span>
-        <strong>{assessed > 0 ? fmtUsd(assessed) : (permit.fee_amount || '$0.00')}</strong>
+        <strong>{assessed > 0 ? fmtUsd(assessed) : (moneyText(permit.fee_amount) || '$0.00')}</strong>
       </div>
       <div className="surface box-pad-sm small-text">
         <span className="muted">Total Paid: </span>
         <strong>{fmtUsd(paid)}</strong>
       </div>
+      <OtherAmount label="Waived" cents={fs.waivers_cents} />
+      <OtherAmount label="Not Collected" cents={fs.not_collected_cents} />
       {Number(fs.escrow_due_cents || 0) > 0 && (
         <div className="box-warn box-pad-sm small-text">
           <span className="muted">Refundable Escrow Due: </span>

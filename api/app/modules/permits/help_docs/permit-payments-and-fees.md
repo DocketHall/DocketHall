@@ -33,16 +33,19 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 4. When money for one fee arrives, select **Mark Paid** on it. **Amount Paid ($)** starts at what is still owed on the fee. Enter **How It Was Paid** and **Reference Number**, then select **Record Payment**. A smaller amount leaves the rest owing.
 5. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**.
 6. To give the payer proof, select **Download Receipt or Fee Statement PDF**. It is titled as a fee statement until money is received, and says when a permit is partly paid.
+7. Read the totals at the top. **Total Paid** is money received. An amount you forgave is under **Waived**.
 
 ## What happens next
 
 - A fee shows as paid once nothing is owed on it, even if a waiver covered part of it. A permit shows as paid only when recorded payments cover its fees. **Payment Status** on **Overview & Review** cannot be set to **Paid** by hand, though it can still be set to **Waived**. The receipt's **Payments Received** counts only money, so a refund cannot be more than that.
 - The balance updates. A new fee, added by hand or with **Calculate & Add to Ledger**, emails the applicant a payment request when the city can take payment and there is a balance.
 - When an item lists a fee but **Charged on submission ($)** is 0, the permit is charged nothing by itself. **Next step** says so until a fee is added.
+- A refund, a waiver or an escrow deposit or release emails the applicant, with the balance now due. So does correcting or removing one.
 - Staff who follow permit activity are told.
+- When a permit is denied, withdrawn, revoked or cancelled, the city no longer asks for what was unpaid. **Balance Due** is $0.00 and the amount is under **Not Collected**. If the applicant still pays for work already done, such as a plan review, record the payment as usual. Closing the permit instead makes the balance due again.
 - A payment can issue a fixed-fee permit automatically. See [Set up permit types](set-up-permit-types.md).
 - Issuance stays blocked while escrow is due.
-- Where online card payment is set up, the applicant can pay from the permit and the payment is recorded for you. This includes a closed, denied, withdrawn or expired permit with a balance, but not a revoked or cancelled one.
+- Where online card payment is set up, the applicant can pay from the permit and the payment is recorded for you. This includes a closed or expired permit with a balance, but not a denied, withdrawn, revoked or cancelled one.
 
 ## How to undo it
 

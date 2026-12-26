@@ -21,12 +21,12 @@ from datetime import date, datetime
 from ...auth.roles import has_permission
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
-from ...money import parse_fee_cents
+from ...money import money_text, parse_fee_cents
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from ...search_words import each_word
-from .fees import compute_permit_ledger_cents
+from .fees import asked_for, compute_permit_ledger_cents
 from .loading import link_counter_applications
 from .notifications import (
     as_built_items,
@@ -53,7 +53,7 @@ def search(conn: Conn, like: str) -> list[dict]:
             "module_id": "permits",
             "module_label": "Permit",
             "title": f"{r['type_name']} — {r['use_name']}",
-            "subtitle": f"Fee: {r['fee_amount']}" if r["fee_amount"] else "Apply online",
+            "subtitle": f"Fee: {money_text(r['fee_amount'])}" if r["fee_amount"] else "Apply online",
             "tab": "permits",
         })
     return results
@@ -180,19 +180,27 @@ def action_items(bell: Bell) -> list[dict]:
     return items
 
 
-def _fee_balances(conn: Conn, permit_ids: list[int]) -> dict[int, dict[str, int]]:
+def _fee_balances(conn: Conn, statuses: dict[int, str]) -> dict[int, dict[str, int]]:
     """What each permit's ledger charges and still owes, as a part payment leaves ``fee_amount`` whole."""
-    entries: dict[int, list] = {permit_id: [] for permit_id in permit_ids}
+    entries: dict[int, list] = {permit_id: [] for permit_id in statuses}
     for row in conn.execute(
         "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = ANY(%s)",
-        (permit_ids,),
+        (list(statuses),),
     ).fetchall():
         entries[row["permit_id"]].append(row)
     balances = {}
     for permit_id, rows in entries.items():
-        summary = compute_permit_ledger_cents(rows)
+        summary = asked_for(compute_permit_ledger_cents(rows), statuses[permit_id])
         balances[permit_id] = {key: summary[key] for key in ("fees_assessed_cents", "balance_due_cents")}
     return balances
+
+
+# Permits that staff entered at the counter belong to somebody else, unless they carry the staff member's own address.
+_OWN_PERMIT_SQL = "(NOT %s OR LOWER(TRIM(applicant_email)) = NULLIF(LOWER(TRIM(%s)), ''))"
+
+
+def _own_permit_params(page: AccountPage) -> tuple[bool, str]:
+    return has_permission(page.user, "permits.manage"), page.user["email"]
 
 
 def account_permits(page: AccountPage) -> list[dict]:
@@ -200,10 +208,11 @@ def account_permits(page: AccountPage) -> list[dict]:
     p_rows = page.conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, "
         "status, fee_amount, payment_status, created_at, updated_at "
-        "FROM permits WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
-        (page.user["id"], page.limit, page.offset),
+        f"FROM permits WHERE applicant_user_id = %s AND {_OWN_PERMIT_SQL} "
+        "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
+        (page.user["id"], *_own_permit_params(page), page.limit, page.offset),
     ).fetchall()
-    balances = _fee_balances(page.conn, [r["id"] for r in p_rows])
+    balances = _fee_balances(page.conn, {r["id"]: r["status"] for r in p_rows})
     return [
         {
             "id": r["id"],
@@ -228,9 +237,9 @@ def account_inspections(page: AccountPage) -> list[dict]:
         "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
         "i.scheduled_date, i.requested_window, i.result, i.inspector, i.awaiting_confirmation "
         "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
-        "WHERE p.applicant_user_id = %s "
+        f"WHERE p.applicant_user_id = %s AND {_OWN_PERMIT_SQL} "
         "ORDER BY (i.scheduled_date = ''), i.scheduled_date DESC, i.id DESC LIMIT %s OFFSET %s",
-        (page.user["id"], page.limit, page.offset),
+        (page.user["id"], *_own_permit_params(page), page.limit, page.offset),
     ).fetchall()
     return [
         {

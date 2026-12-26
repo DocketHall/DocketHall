@@ -17,6 +17,20 @@
 from __future__ import annotations
 
 from ...migrations import Migration
+from ...rows import Conn
+from .fees import compute_permit_ledger_cents, with_quoted_fee
+
+
+def _paid_only_when_the_ledger_says_so(conn: Conn) -> None:
+    """Staff could once mark a permit paid without a payment. Its ledger has always shown the fee as owed."""
+    for permit in conn.execute("SELECT id, fee_amount FROM permits WHERE payment_status = 'paid'").fetchall():
+        entries = conn.execute(
+            "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s", (permit["id"],)
+        ).fetchall()
+        ledger = with_quoted_fee([dict(e) for e in entries], permit["fee_amount"], "paid")
+        if compute_permit_ledger_cents(ledger)["balance_due_cents"] > 0:
+            conn.execute("UPDATE permits SET payment_status = 'unpaid' WHERE id = %s", (permit["id"],))
+
 
 MIGRATIONS = (
     Migration(
@@ -116,4 +130,5 @@ MIGRATIONS = (
             WHERE name ~* '(new (home|house|dwelling|building)|certificate of occupancy)';
         """,
     ),
+    Migration("0010", "paid_only_when_the_ledger_says_so", _paid_only_when_the_ledger_says_so, repeat_on_restore=True),
 )

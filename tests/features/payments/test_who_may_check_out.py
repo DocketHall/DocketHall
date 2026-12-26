@@ -57,13 +57,13 @@ def test_an_unpaid_submitted_permit_can_be_paid():
 
 @pytest.mark.parametrize(("payment_status", "status"), [
     ("paid", "issued"), ("waived", "issued"), ("refunded", "issued"), ("unpaid", "draft"), ("unpaid", " Revoked "),
-    ("unpaid", "cancelled"),
+    ("unpaid", "cancelled"), ("unpaid", " Denied "), ("unpaid", "withdrawn"),
 ])
 def test_a_settled_unsubmitted_or_ended_permit_cannot_be_paid(payment_status, status):
     assert _status(lambda: permit_payments._refuse_unpayable_permit(payment_status, status)) == 400
 
 
-@pytest.mark.parametrize("status", [" Denied ", "withdrawn", "expired", "closed"])
+@pytest.mark.parametrize("status", [" Expired ", "closed"])
 def test_an_ended_permit_can_still_be_paid(status):
     permit_payments._refuse_unpayable_permit("unpaid", status)
 

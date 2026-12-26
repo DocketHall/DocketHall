@@ -16,6 +16,7 @@
  */
 
 
+import { moneyText } from '../../../core/money.js';
 import React from 'react';
 import { formatDate } from '../../../core/api.js';
 import type { ContractorCheck, PermitDetail } from '../detailTypes.js';
@@ -115,7 +116,7 @@ function PropertyLines({ permit, isManager, contractorCheck, confirmingParcel, c
     <>
       <ParcelLine permit={permit} isManager={isManager} confirmingParcel={confirmingParcel} confirmParcel={confirmParcel} />
       <ContractorLine permit={permit} isManager={isManager} contractorCheck={contractorCheck} />
-      <div><strong>Est. Value:</strong> {permit.estimated_value || '—'}</div>
+      <div><strong>Est. Value:</strong> {moneyText(permit.estimated_value) || '—'}</div>
     </>
   );
 }
@@ -127,7 +128,8 @@ export default function ApplicantSummary(props: Filed) {
     <>
       <div className="stack-sm small-text">
         {permit.project_name && <div><strong>Project:</strong> {permit.project_name}</div>}
-        <div><strong>Applicant:</strong> {permit.applicant_name} ({permit.applicant_username || '—'})</div>
+        <div><strong>Applicant:</strong> {permit.applicant_name}{permit.entered_by ? '' : ` (${permit.applicant_username || '—'})`}</div>
+        {permit.entered_by && <div><strong>Entered by:</strong> {permit.entered_by}</div>}
         <div><strong>Contact:</strong> {permit.applicant_email || '—'} · {permit.applicant_phone || '—'}</div>
         <div><strong>{permit.permit_kind === 'annual_license' ? 'Location:' : 'Location:'}</strong> {permit.property_address || '—'}</div>
         {(permit.building_name || permit.suite_name) && (

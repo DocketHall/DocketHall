@@ -54,6 +54,7 @@ def export_operational_report_csv(user: dict = Depends(require_permission("permi
     w.writerow(["Revenue", "Payments Collected ($)", f"{rv['payments_cents'] / 100:.2f}"])
     w.writerow(["Revenue", "Waivers ($)", f"{rv['waivers_cents'] / 100:.2f}"])
     w.writerow(["Revenue", "Balance Due ($)", f"{rv['balance_due_cents'] / 100:.2f}"])
+    w.writerow(["Revenue", "Not Collected ($)", f"{rv['not_collected_cents'] / 100:.2f}"])
     w.writerow(["Revenue", "Escrow Held ($)", f"{rv['escrow_held_cents'] / 100:.2f}"])
     ins = rep["inspections"]
     w.writerow(["Inspections", "Scheduled", ins["scheduled"]])

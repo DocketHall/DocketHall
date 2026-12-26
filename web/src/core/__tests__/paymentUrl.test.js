@@ -76,7 +76,8 @@ describe('amount due', () => {
   it('is the balance, not the full fee', () => {
     expect(payableAmount(permit)).toBe('$40.00');
     expect(payableAmount({ ...permit, fee_summary: { fees_assessed_cents: 12000, balance_due_cents: 0 } })).toBe('');
-    expect(payableAmount({ fee_amount: '$75', payment_status: 'unpaid' })).toBe('$75');
+    expect(payableAmount({ fee_amount: '$75', payment_status: 'unpaid' })).toBe('$75.00');
+    expect(payableAmount({ fee_amount: '1200', payment_status: 'unpaid' })).toBe('$1,200.00');
     expect(payableAmount({ fee_amount: '$75', payment_status: 'paid' })).toBe('');
   });
 
