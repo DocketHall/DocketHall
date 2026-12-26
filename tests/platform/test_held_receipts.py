@@ -16,9 +16,11 @@
 """When the limit for one address holds a receipt back, the answer says so, so the screen can."""
 
 import importlib
+from datetime import timedelta
 
 import pytest
 
+from app.civic_time import city_today
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
 from tests.support.payments import make_bill, ok, sql, uid
@@ -106,7 +108,7 @@ def test_a_signed_in_persons_hall_request_says_so(api_app, sent, monkeypatch, al
     hall = sql("INSERT INTO reservable_facilities (name) VALUES (%s) RETURNING id", f"Hall {uid()}")[0]
     asked = limit(monkeypatch, "reservations.reservation_requests", allowed)
     answer = ok(person.post("/api/calendar/reservations/public", json={
-        "facility_id": hall, "event_date": "2099-06-01", "event_title": "Party", "requester_name": "Pat",
+        "facility_id": hall, "event_date": str(city_today() + timedelta(days=30)), "event_title": "Party", "requester_name": "Pat",
         "requester_email": person.user["email"]}), 201)
     assert answer.get("receipt_held_back", False) is (not allowed)
     assert asked == ["reservation"]
