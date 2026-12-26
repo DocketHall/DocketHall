@@ -31,5 +31,5 @@ def test_a_link_preview(anon_client):
 @pytest.mark.parametrize("path", ["/api/subscriptions/confirm", "/api/subscriptions/unsubscribe", "/api/calendar/reservations/public/confirm"])
 def test_a_page_opened_from_an_email(anon_client, path):
     found = rules(anon_client.get(path, params={"token": "no-such-token"}))
-    assert found == {"default-src": ["'none'"], "style-src": ["'unsafe-inline'"], "form-action": ["'self'"], "base-uri": ["'none'"],
-                     "frame-ancestors": ["'none'"]}
+    assert found == {"default-src": ["'none'"], "img-src": ["'self'"], "style-src": ["'unsafe-inline'"], "form-action": ["'self'"],
+                     "base-uri": ["'none'"], "frame-ancestors": ["'none'"]}  # img-src is for the city's logo

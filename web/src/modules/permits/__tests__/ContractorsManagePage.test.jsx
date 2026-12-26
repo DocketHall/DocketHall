@@ -258,7 +258,7 @@ describe('registering a contractor', () => {
   };
 
   it('does not send a bond that is not an amount', async () => {
-    serve({ [LIST]: () => [oakridge] });
+    serve({ [LIST]: () => [oakridge, sams] });
     await openForm();
     type('License Number (required)', 'PL-300');
     type('Business / Contractor Name (required)', 'Elm Plumbing');
