@@ -292,10 +292,14 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
         new = queries.section(conn, section_id) or cur
     summary = str(changes.get("change_summary") or "").strip()
     text_changed = any(k in updates for k in _SECTION_TEXT_FIELDS)
-    if text_changed or summary:
+    published_change = ("Published" if new["is_published"] else "Unpublished") if "is_published" in updates else ""
+    if text_changed or summary or published_change:
         queries.insert_revision(conn, {
             "section_id": section_id, "ordinance_number": new["ordinance_ref"], "effective_date": new["effective_date"],
-            "change_summary": summary or "Section updated", "previous_body": cur["body"], "new_body": new["body"],
+            "change_summary": " — ".join(filter(None, [summary or (text_changed and "Section updated"), published_change])),
+            # A change of nothing but visibility keeps no copy of the text.
+            "previous_body": cur["body"] if text_changed or summary else "",
+            "new_body": new["body"] if text_changed or summary else "",
             "edited_by": user["username"],
         })
     out = {k: new[k] for k in queries.SECTION_COLS if k != "object_key"}

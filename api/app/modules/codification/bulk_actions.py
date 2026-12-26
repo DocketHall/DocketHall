@@ -73,6 +73,13 @@ def _with_descendants(conn: Conn, raw_ids: list[int]) -> list[int]:
 def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list[int], user: dict) -> dict:
     pub_val = action == "publish"
     visible_before = publicly_visible_ids(conn, target_ids) if pub_val else set()
+    # The history of each section that changes says when, and by whom.
+    conn.execute(
+        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, edited_by) "
+        "SELECT id, ordinance_ref, effective_date, %s, %s FROM code_sections "
+        "WHERE id = ANY(%s) AND is_published IS DISTINCT FROM %s",
+        ("Published" if pub_val else "Unpublished", user["username"], target_ids, pub_val),
+    )
     res = conn.execute(
         "UPDATE code_sections SET is_published = %s, updated_at = now() WHERE id = ANY(%s)",
         (pub_val, target_ids),
