@@ -54,11 +54,8 @@ export default function QueueList({ queue, pg, selected, openCase }: {
         <DataTable aria-label="Complaints and code enforcement cases">
           <thead>
             <tr>
-              <th scope="col">#</th>
+              <th scope="col"># and Received</th>
               <th scope="col">About</th>
-              <th scope="col">Received</th>
-              <th scope="col">Property</th>
-              {!selected && <th scope="col">Ordinance</th>}
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -73,18 +70,18 @@ export default function QueueList({ queue, pg, selected, openCase }: {
                   background: selected?.id === c.id ? 'var(--cd-blue-50)' : 'transparent',
                 }}
               >
-                <td className="strong nowrap">
-                  <button type="button" className="link-btn" data-focus-key={`complaint-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); openCase(c); }}>
+                <td>
+                  <button type="button" className="link-btn strong nowrap" data-focus-key={`complaint-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); openCase(c); }}>
                     {c.complaint_number}
                   </button>
-                </td>
-                <td>{snippet(c.conduct_description)}</td>
-                <td className="nowrap">
-                  {formatLocalDate(c.created_at)}
+                  <div className="nowrap">{formatLocalDate(c.created_at)}</div>
                   <div className="muted small-text">{formatRelativeTime(c.created_at)}</div>
                 </td>
-                <td>{c.subject_property_address || '—'}</td>
-                {!selected && <td>{c.ordinance_section || '—'}</td>}
+                <td>
+                  <div>{snippet(c.conduct_description)}</div>
+                  <div className="muted small-text">{c.subject_property_address || 'No property given'}</div>
+                  {!selected && c.ordinance_section && <div className="muted small-text">{c.ordinance_section}</div>}
+                </td>
                 <td><ComplaintStatusBadge status={c.status} /></td>
               </tr>
             ))}

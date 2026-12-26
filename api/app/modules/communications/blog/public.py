@@ -125,14 +125,16 @@ def list_public_blog(
             params.extend([like, like, like, like])
 
         where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)
+        # The home page shows the latest posts, so a pinned older one does not come before them there.
+        order = sql.SQL("p.publish_at DESC, p.id DESC" if home_only else "p.is_featured DESC, p.publish_at DESC, p.id DESC")
         post_rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM blog_posts p "
                 "JOIN blog_categories c ON c.id = p.category_id "
                 "{} "
                 "{} "
-                "ORDER BY p.is_featured DESC, p.publish_at DESC, p.id DESC LIMIT %s OFFSET %s"
-            ).format(sql.SQL(POST_COLS), sql.SQL(COMMENT_COUNTS_JOIN), where),
+                "ORDER BY {} LIMIT %s OFFSET %s"
+            ).format(sql.SQL(POST_COLS), sql.SQL(COMMENT_COUNTS_JOIN), where, order),
             tuple(params + [safe_limit + 1, offset]),
         ).fetchall()
 

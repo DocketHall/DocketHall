@@ -54,14 +54,18 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }: {
         <span className="item-title">
           {u.fee_amount || 'Fee assessed on review'}
         </span>
-        <button
-          type="button"
-          className="btn sm pill primary"
-          aria-label={`Apply Online for ${t?.name ? `${t.name} — ` : ''}${u.name}`}
-          onClick={() => handleApply(u.permit_type_id, u.id)}
-        >
-          Apply Online
-        </button>
+        {t?.comes_with_purchase ? (
+          <a className="btn sm pill primary" href="/reserve" aria-label={`Reserve to get ${u.name}`}>Reserve a Spot</a>
+        ) : (
+          <button
+            type="button"
+            className="btn sm pill primary"
+            aria-label={`Apply Online for ${t?.name ? `${t.name} — ` : ''}${u.name}`}
+            onClick={() => handleApply(u.permit_type_id, u.id)}
+          >
+            Apply Online
+          </button>
+        )}
       </div>
     </article>
   );
