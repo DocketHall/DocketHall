@@ -34,14 +34,15 @@ def looks_turned(read: list[dict], words: list[dict]) -> bool:
     )
 
 
-def is_turned(png_path: str, timeout: float, env: dict[str, str]) -> bool:
-    """Whether the page image lies on its side or upside down, as far as tesseract can tell."""
+def turned_by(png_path: str, timeout: float, env: dict[str, str]) -> int:
+    """The degrees to turn the page image clockwise so that it is upright, as far as tesseract can tell."""
     try:
         proc = subprocess.run(  # noqa: S603 - fixed arguments and a page image we made; no shell
             ["tesseract", png_path, "stdout", "--psm", "0"],  # noqa: S607 - found on PATH, where the image installs it
             capture_output=True, text=True, timeout=max(1.0, timeout), env=env, check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
-        return False
+        return 0
     found = dict(re.findall(r"^(Rotate|Orientation confidence): ([\d.]+)", proc.stdout or "", re.MULTILINE))
-    return float(found.get("Rotate", 0)) != 0 and float(found.get("Orientation confidence", 0)) >= _MIN_ORIENTATION_CONFIDENCE
+    sure = float(found.get("Orientation confidence", 0)) >= _MIN_ORIENTATION_CONFIDENCE
+    return int(float(found.get("Rotate", 0))) if sure else 0

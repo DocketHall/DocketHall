@@ -90,10 +90,11 @@ def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:
 
 
 def _apply_ocr_text_layer(
-    pdf_bytes: bytes, language: str = "", warnings: list[str] | None = None
+    pdf_bytes: bytes, language: str = "", warnings: list[str] | None = None, tagged: bool = False
 ) -> tuple[bytes, list[int], list[int]]:
-    """Overlay invisible selectable OCR text onto pages lacking extractable text.
+    """Overlay invisible selectable OCR text onto pages lacking extractable text, and onto scans with a typed stamp.
 
+    New words are outside the tags of a ``tagged`` file, so there the labels of a drawing are not worth adding.
     Returns the PDF, the 1-based pages that gained text, and the pages still without readable text.
     The caller must hold the OCR slot.
     """
@@ -104,6 +105,14 @@ def _apply_ocr_text_layer(
     # A page that OCR could not read may still have a page number; writing that again would not make it searchable
     pages_data = ["" if n in unread else text for n, text in enumerate(extracted.get("pages_text") or [], 1)]
     words_by_page = extracted.get("ocr_words") or {}
+    add_to = set(extracted.get("added_to_pages") or [])
+    labels = add_to & set(extracted.get("stamped_pages") or []) - set(extracted.get("scan_pages") or []) if tagged else set()
+    words_by_page = {idx: words for idx, words in words_by_page.items() if idx + 1 not in labels}
+    if warnings is not None and labels:
+        warnings.append(
+            f"The picture on page(s) {format_page_list(sorted(labels))} has a few words that were not added, because they would be "
+            "outside the document's tags. Check that the description of the picture gives them."
+        )
     if warnings is not None and extracted.get("low_confidence_pages"):
         warnings.append(
             f"OCR was not sure of the text on page(s) {format_page_list(extracted['low_confidence_pages'])}. "
@@ -114,7 +123,8 @@ def _apply_ocr_text_layer(
     if not any((text or "").strip() for text in pages_data):
         return pdf_bytes, [], sorted(set(unread))
     pages, out = _run_repair_job(
-        "add_text_layer", pdf_bytes, pages_text=pages_data, words={str(idx): words for idx, words in words_by_page.items()}
+        "add_text_layer", pdf_bytes, pages_text=pages_data, words={str(idx): words for idx, words in words_by_page.items()},
+        add_to=sorted(add_to),
     )
     return out or pdf_bytes, pages["added"], sorted({*unread, *pages["missing"]})
 
@@ -145,12 +155,12 @@ def remediate_pdf_bytes(
     text_added = False
 
     text_check = next((c for c in before.get("checks", []) if c.get("id") == "text"), None)
-    if run_ocr and text_check and text_check.get("status") == "fail":
+    if run_ocr and text_check and (text_check.get("status") == "fail" or before.get("barely_typed_pages")):
         try:
             declared = (language or "").strip() or about["language"]
             ocr_warnings: list[str] = []
             working_bytes, ocr_pages, missing_pages = _apply_ocr_text_layer(
-                working_bytes, language=declared, warnings=ocr_warnings
+                working_bytes, language=declared, warnings=ocr_warnings, tagged=bool(before.get("is_tagged"))
             )
             actions.extend(ocr_warnings)
             if ocr_pages:
@@ -158,6 +168,7 @@ def remediate_pdf_bytes(
                 actions.append(
                     f"Added searchable OCR text layer to page(s) {format_page_list(ocr_pages)}. "
                     "This makes them searchable, not accessible."
+                    + (" The text is outside the document's tags, so a screen reader may skip it." if before.get("is_tagged") else "")
                 )
             if missing_pages:
                 actions.append(f"Page(s) {format_page_list(missing_pages)} still have no readable text and need manual work")
@@ -230,8 +241,12 @@ def pdf_to_accessible_html(
     gaps: list[dict[str, str]] = []
     try:
         gaps = source_gaps(source)
-        if not extracted.get("used_ocr"):
+        only_added = set(extracted.get("ocr_pages") or []) <= set(extracted.get("added_to_pages") or [])
+        if not extracted.get("used_ocr") or only_added:
             tagged_body = _run_repair_job("tagged_body_html", source)[0]
+            if tagged_body:
+                # The tags do not hold the words of a stamped scan
+                tagged_body = "\n".join([tagged_body, *(sections[n - 1] for n in extracted.get("scan_pages") or [] if pages[n - 1])])
     except Exception:
         logger.warning("Could not rebuild the document from its tags", exc_info=True)
         warnings.append("The document's structure could not be read, so only page text was converted.")

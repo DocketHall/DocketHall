@@ -32,6 +32,9 @@ class Extraction:
         self.ocr_pages: list[int] = []
         self.ocr_reasons: set[str] = set()
         self.unread_pages: list[int] = []
+        self.stamped: set[int] = set()  # pages with a little typed text that may or may not be scans
+        self.scan_pages: list[int] = []  # those of them that are
+        self.added_to_pages: list[int] = []  # pages that kept their typed text and gained more
         self.ocr_words: dict[int, list[dict]] = {}
         self.low_confidence: list[int] = []
         self.unsure_words: dict[int, list[str]] = {}
@@ -42,7 +45,9 @@ class Extraction:
         self.warnings.append(message)
 
     def note_unread(self, pages: list[int], reason: str) -> None:
-        if pages:
+        if maybe := [n for n in pages if n in self.stamped]:
+            self.note(f"Any words in the picture on page(s) {format_page_list(maybe)} were not read: {reason}")
+        if pages := [n for n in pages if n not in self.stamped]:
             self.unread_pages.extend(pages)
             label = "Page" if len(pages) == 1 else "Pages"
             self.warnings.append(f"{label} {format_page_list(pages)} could not be read: {reason}")
@@ -58,6 +63,9 @@ class Extraction:
             "ocr_pages": self.ocr_pages,
             "ocr_reason": ", ".join(sorted(self.ocr_reasons)) if self.ocr_reasons else "",
             "unread_pages": sorted(set(self.unread_pages)),
+            "stamped_pages": sorted(self.stamped),
+            "scan_pages": sorted(self.scan_pages),
+            "added_to_pages": sorted(self.added_to_pages),
             "warnings": self.warnings,
             "ocr_words": self.ocr_words,
             "low_confidence_pages": sorted({*self.low_confidence, *self.unsure_words}),

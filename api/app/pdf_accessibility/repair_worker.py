@@ -131,9 +131,12 @@ def _insert_positioned_words(page, words: list[dict]) -> bool:
     return written
 
 
-def add_text_layer(data: bytes, pages_text: list[str], words: dict[str, list[dict]]) -> tuple[dict[str, list[int]], bytes]:
+def add_text_layer(
+    data: bytes, pages_text: list[str], words: dict[str, list[dict]], add_to: list[int] | None = None
+) -> tuple[dict[str, list[int]], bytes]:
     """Write recognised text invisibly on the pages that have none. ``words`` is by 0-based page number.
 
+    ``add_to`` are the 1-based pages whose words come on top of a little typed text, such as a stamp, that stays.
     Answers with the 1-based pages that gained text and those whose text did not fit, and no PDF when none gained any.
     """
     added: list[int] = []
@@ -141,9 +144,10 @@ def add_text_layer(data: bytes, pages_text: list[str], words: dict[str, list[dic
     with fitz.open(stream=data, filetype="pdf") as doc:
         for idx, page in enumerate(doc.pages()):
             page_txt = (pages_text[idx] or "").strip() if idx < len(pages_text) else ""
-            if not page_txt or len((page.get_text("text") or "").strip()) >= _MIN_SEARCHABLE_CHARS:
-                continue
             placed = words.get(str(idx))
+            has_text = len((page.get_text("text") or "").strip()) >= _MIN_SEARCHABLE_CHARS
+            if not page_txt or (not placed if idx + 1 in (add_to or []) else has_text):
+                continue
             if _insert_positioned_words(page, placed) if placed else _insert_hidden_text(page, page_txt):
                 added.append(idx + 1)
             else:

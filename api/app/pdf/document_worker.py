@@ -136,6 +136,8 @@ def _page_layout_lines(page, font_sizes: Counter[float]) -> list[dict]:
 
 def text(data: bytes) -> tuple[dict[str, Any], bytes]:
     """The text of each page, the style of each distinct line, and what OCR needs to know about the pages."""
+    from .picture_pages import is_picture_with_typing
+
     font_sizes: Counter[float] = Counter()
     pages: list[dict] = []
     lines: dict[str, dict] = {}
@@ -156,6 +158,7 @@ def text(data: bytes) -> tuple[dict[str, Any], bytes]:
                 "text": page_text,
                 "size": [float(page.rect.width), float(page.rect.height)],
                 "only_text": is_short and _page_has_only_text(page),
+                "typed_on_picture": is_picture_with_typing(page, len(page_text)),
             })
             for line in _page_layout_lines(page, font_sizes):
                 lines.setdefault(line["text"], line)
@@ -178,14 +181,29 @@ def plain_text(data: bytes, max_chars: int) -> tuple[str, bytes]:
     return "\n".join(chunks), b""
 
 
-def page_image(_data: bytes, path: str, page: int, scale: float) -> tuple[None, bytes]:
-    """One page of the PDF at ``path``, drawn in gray as a PNG."""
+def _lift_text(page: Any, scale: float) -> list[dict]:
+    """Take the text off a page. Answers with its words, where they were in the image that will be drawn."""
+    import pymupdf
+
+    words = [(pymupdf.Rect(w[:4]) * page.rotation_matrix * scale, w[4]) for w in page.get_text("words")]
+    page.add_redact_annot(page.rect * page.derotation_matrix, fill=False)
+    page.apply_redactions(images=0, graphics=0, text=0)  # 0 keeps pictures and lines, and for text it means remove
+    return [{"text": text, "x0": box.x0, "y0": box.y0, "x1": box.x1, "y1": box.y1} for box, text in words]
+
+
+def page_image(_data: bytes, path: str, page: int, scale: float, lift_text: bool = False) -> tuple[list[dict] | None, bytes]:
+    """One page of the PDF at ``path``, drawn in gray as a PNG.
+
+    With ``lift_text`` its typed text is left out of the image, and is the answer instead.
+    """
     # Imported here: slow to load.
     import pymupdf
 
     with _open(filename=path) as doc:
-        pix = doc[page].get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY)
-        return None, pix.tobytes("png")
+        drawn = doc[page]
+        typed = _lift_text(drawn, scale) if lift_text else None
+        pix = drawn.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY)
+        return typed, pix.tobytes("png")
 
 
 # ------------------------------------------------------------------ the program
