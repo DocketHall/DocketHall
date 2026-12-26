@@ -34,6 +34,7 @@ from .public_hearing import router as public_hearing_router
 from .reminder_routes import router as reminders_router
 from .renewals import permit_router as renew_router, router as renewals_router
 from .reports import router as reports_router
+from .revocation_routes import router as revocation_router
 from .routes import router as core_router
 from .spreadsheet_imports import router as imports_router
 from .workflow_routes import router as workflow_router
@@ -44,6 +45,7 @@ for _part in (
     catalog_router,
     application_router,
     core_router,
+    revocation_router,
     links_router,
     parcels_router,
     imports_router,

@@ -348,14 +348,22 @@ def test_counter_sale_then_cancel_with_refund(admin_client, anon_client):
     assert tagged.status_code == 200
     assert admin_client.delete(f"/api/calendar/spots/maps/{map_id}").status_code == 409
 
+    permit_url = f"/api/permits/{booking['permit_id']}"
+    assert admin_client.get(permit_url).json()["purchased"] is True
+    by_hand = admin_client.post(f"{permit_url}/revoke", json={"reason": "No longer wanted."})
+    assert by_hand.status_code == 409 and "Cancel the purchase" in by_hand.text
+
     url = f"/api/calendar/spots/bookings/{booking['id']}/cancel"
     assert admin_client.post(url, json={"refund": True}).status_code == 400
     cancelled = admin_client.post(url, json={"refund": True, "refund_ref": "2001"})
     assert cancelled.status_code == 200, cancelled.text
     assert cancelled.json()["payment_status"] == "refunded"
     assert _states(anon_client, period_id, map_id)["4"] == "open"
-    permit = admin_client.get(f"/api/permits/{booking['permit_id']}").json()
-    assert (permit["status"], permit["payment_status"]) == ("revoked", "refunded")
+    revoked = admin_client.get(permit_url).json()
+    assert (revoked["status"], revoked["payment_status"]) == ("revoked", "refunded")
+    assert (revoked["revocation_reason"], revoked["revoked_from_status"]) == ("The spot reservation was cancelled.", "")
+    back = admin_client.post(f"{permit_url}/reinstate", json={"reason": "Cancelled by mistake."})
+    assert back.status_code == 409
     assert admin_client.post(url, json={}).status_code == 409
 
 

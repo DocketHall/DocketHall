@@ -40,7 +40,7 @@ from .models import (
 from .fees import quoted_fee_for_submission
 from .licensing_staff import require_licensing_staff
 from .revocation import follow_contractor_status
-from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES
+from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT
 from .workflow import seed_permit_workflow_steps
 
 _PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -293,9 +293,9 @@ def import_contractors_csv(
 def download_permit_import_template(_: dict = Depends(require_permission("permits.manage"))):
     sample = (
         "permit_number,permit_type_name,permit_use_name,applicant_name,applicant_email,applicant_phone,"
-        "property_address,parcel_id,project_description,fee_amount,payment_status,status,permit_kind\n"
+        "property_address,parcel_id,project_description,fee_amount,payment_status,status,permit_kind,revocation_reason\n"
         "PRM-2024-0012,Building Permit,Residential Remodel,Jane Doe,jane@example.com,555-0101,"
-        "312 Cedar Lane,12-030-21-01,Kitchen remodel,$150.00,paid,closed,construction\n"
+        "312 Cedar Lane,12-030-21-01,Kitchen remodel,$150.00,paid,closed,construction,\n"
     )
     return Response(
         content=sample,
@@ -330,6 +330,28 @@ def _permit_choices(r: dict[str, str]) -> list[str]:
             raise ValueError(f"invalid {column} '{value}', expected one of: {', '.join(allowed)}")
         chosen.append(value)
     return chosen
+
+
+def _revocation_reason(r: dict[str, str], status: str) -> str:
+    """Why a past permit was revoked, which a revoked row must say. "" for any other row."""
+    if status != "revoked":
+        return ""
+    reason = (r.get("revocation_reason") or "").strip()
+    if not reason or len(reason) > REVOCATION_REASON_LIMIT:
+        raise ValueError(f"a revoked permit needs a revocation_reason of at most {REVOCATION_REASON_LIMIT} characters")
+    return reason
+
+
+def _record_past_revocation(conn: Conn, number: str, reason: str, username: str) -> None:
+    permit_id = require_row(queries.permit_by_number(conn, number))["id"]
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, 'Revoked', %s, %s)",
+        (permit_id, username, reason),
+    )
+    record_audit(
+        username, "permit.status_changed", "permits", number,
+        f"{number}: imported as revoked. Reason: {reason}", conn=conn,
+    )
 
 
 def _paid_fee_cents(r: dict[str, str], payment_status: str) -> int:
@@ -391,6 +413,7 @@ def import_historical_permits_csv(
                 continue
             try:
                 st, pay_st, pkind = _permit_choices(r)
+                reason = _revocation_reason(r, st)
                 paid_cents = _paid_fee_cents(r, pay_st)
                 if pay_st == "paid" and not paid_cents:
                     pay_st = "unpaid"
@@ -406,8 +429,8 @@ def import_historical_permits_csv(
                     "INSERT INTO permits "
                     "(permit_number, permit_type_name, permit_use_name, applicant_name, applicant_email, applicant_phone, "
                     " property_address, parcel_id, project_description, fee_amount, payment_status, status, permit_kind, "
-                    " accepted_terms, issued_at) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, {})"
+                    " accepted_terms, issued_at, revocation_reason) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, {}, %s)"
                 ).format(issued_clause),
                 (
                     pnum,
@@ -423,8 +446,11 @@ def import_historical_permits_csv(
                     pay_st,
                     st,
                     pkind,
+                    reason,
                 ),
             )
+            if reason:
+                _record_past_revocation(conn, pnum, reason, user["username"])
             if paid_cents:
                 _record_past_payment(conn, pnum, paid_cents, user["username"])
             _add_review_steps(conn, pnum, st, pkind)

@@ -61,6 +61,7 @@ def test_scheduled_inspections_are_cancelled_and_kept(admin_client, applicant_cl
     assert queued(admin_client, permit) == []
     assert results(admin_client, permit) == {"Footing": "passed", "Final": "cancelled"}
     assert queued(admin_client, other) == ["Final"]
+    assert ok(admin_client.get(f"/api/permits/{other['id']}"))["status"] == "issued"
     note = f"Final -> cancelled (permit {status})"
     assert sql("SELECT actor_username FROM permit_activity_log WHERE permit_id = %s AND note = %s", permit["id"], note)[0] == "admin"
     assert sql("SELECT 1 FROM core_audit_log WHERE action = 'permits.inspection_updated' AND summary = %s", note)

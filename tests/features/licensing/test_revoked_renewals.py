@@ -74,7 +74,7 @@ def test_a_cancelled_renewal_leaves_the_license_due(admin_client, applicant_clie
     ok(applicant_client.post(f"/api/permits/{permit_id}/renew"), 201)
 
 
-def test_revoking_a_permit_that_renewed_none_waives_no_license_bill(admin_client, applicant_client):
+def test_revoking_a_license_waives_the_bill_to_renew_it(admin_client, applicant_client):
     permit_id, reference, _ = billed_license(admin_client, applicant_client)
     revoke({"id": permit_id})
-    assert bill_status(reference) == "unpaid"
+    assert bill_status(reference) == "waived"

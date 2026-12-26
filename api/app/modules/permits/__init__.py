@@ -78,6 +78,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "assessment_final_date", "escrow_required_cents",
             "created_at", "updated_at", "issued_at", "closed_at",
             "certificate_override_reason", "certificate_override_by", "certificate_override_at", "verify_code",
+            "revocation_reason", "revoked_from_status",
         ],
         {"custom_data", "planning_data"},
         True,
