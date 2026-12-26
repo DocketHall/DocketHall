@@ -35,7 +35,7 @@ from ...tool_helpers import (
 from ...untrusted_text import wrap_untrusted
 from . import queries
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
-from .reservation_rules import compute_reservation_fee, find_reservation_conflict, parse_hhmm_minutes
+from .reservation_rules import compute_reservation_fee, find_reservation_conflict, parse_hhmm_minutes, require_bookable_hours
 from .reservations import edit_reservation
 
 
@@ -145,6 +145,22 @@ def create_facility_tool(call: ToolCall) -> ToolResult:
     )
 
 
+def _read_hours(day: date, start: str, end: str) -> tuple[int, int] | str:
+    """The minutes of the day an hourly rental starts and ends, or why it cannot be booked."""
+    if not start or not end:
+        return "Both start_time and end_time (HH:MM) are required for hourly rentals."
+    try:
+        st_min = parse_hhmm_minutes(start, "Start time")
+        en_min = parse_hhmm_minutes(end, "End time")
+        if en_min <= st_min:
+            return "End time must be after start time."
+        require_bookable_hours(day, st_min, en_min)
+    except HTTPException as exc:
+        # require_bookable_hours raises a list of field errors, the others the usual string.
+        return exc.detail[0]["msg"] if isinstance(exc.detail, list) else str(exc.detail)
+    return st_min, en_min
+
+
 def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     fname_req = str(args.get("facility_name") or "").strip()
@@ -173,15 +189,10 @@ def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
     if rental_mode == "hourly":
         if not (fac["hourly_fee"] or "").strip():
             return {"ok": False, "error": f"{fac['name']} is only available for full-day rentals."}, None
-        if not st_time or not en_time:
-            return {"ok": False, "error": "Both start_time and end_time (HH:MM) are required for hourly rentals."}, None
-        try:
-            st_min = parse_hhmm_minutes(st_time, "Start time")
-            en_min = parse_hhmm_minutes(en_time, "End time")
-        except HTTPException as exc:
-            return {"ok": False, "error": str(exc.detail)}, None
-        if en_min <= st_min:
-            return {"ok": False, "error": "End time must be after start time."}, None
+        read = _read_hours(ev_date, st_time, en_time)
+        if isinstance(read, str):
+            return {"ok": False, "error": read}, None
+        st_min, en_min = read
         st_time = f"{st_min // 60:02d}:{st_min % 60:02d}"
         en_time = f"{en_min // 60:02d}:{en_min % 60:02d}"
     queries.lock_facility(conn, fac["id"])

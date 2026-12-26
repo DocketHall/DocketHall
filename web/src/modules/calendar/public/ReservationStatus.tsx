@@ -20,7 +20,7 @@ import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
-import { hasPayableFee } from '../../../core/money.js';
+import { feeWithTotal, hasPayableFee } from '../../../core/money.js';
 import LiveStatus from '../../../core/LiveStatus.jsx';
 import type { useReservationLookup } from './useReservationLookup.js';
 
@@ -33,7 +33,7 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
     <div className="divided column-narrow">
       <h3 className="panel-title">Check Existing Reservation Status</h3>
       <form className="form-stack" onSubmit={lookUp}>
-        <Field label="Reservation number" required hint="For example: RES-2026-0001.">
+        <Field label="Reservation number" required hint="For example: RES-2026-0001-1A2B3C4D.">
           <input
             aria-invalid={Boolean(resLookupErr) || undefined}
             aria-describedby={resLookupErr ? 'res-lookup-err' : undefined}
@@ -51,7 +51,10 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
           <>
           <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
           <StatusBadge status={resLookupRes.status} />{' '}
-          <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
+          <span className="badge">
+            {resLookupRes.payment_status === 'waived' && !hasPayableFee(resLookupRes.fee_amount)
+              ? 'No fee' : `${resLookupRes.payment_status} (${resLookupRes.fee_amount || '$0'})`}
+          </span>
           {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
             && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (
             <div className="gap-above-sm">
@@ -60,7 +63,7 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
                 busy={busy}
                 onClick={payFee}
               >
-                {busy ? 'Please wait…' : `Pay Rental Fee Online (${resLookupRes.fee_amount})`}
+                {busy ? 'Please wait…' : `Pay Rental Fee Online (${feeWithTotal(resLookupRes.fee_amount)})`}
               </BusyButton>
             </div>
           )}

@@ -116,6 +116,15 @@ def delete_map(map_id: int) -> str:
     return name
 
 
+def _free_place(groups: list, row: int, col: int) -> tuple[int, int]:
+    """The place asked for, or else the next one on the diagram with no group in it, so none is drawn over another."""
+    taken = {(g["pos_row"], g["pos_col"]) for g in groups}
+    # The diagram has 12 columns. There are far fewer groups than places.
+    while (row, col) in taken:
+        row, col = (row, col + 1) if col < 12 else (row + 1, 1)
+    return row, col
+
+
 def add_group(map_id: int, body: GroupIn) -> dict:
     """Add a block of rows x cols spots, numbered left to right, then top to bottom."""
     if body.rows * body.cols > MAX_SPOTS_IN_GROUP:
@@ -127,9 +136,10 @@ def add_group(map_id: int, body: GroupIn) -> dict:
     ]
     try:
         with pool.connection() as conn, conn.transaction():
-            load_map(conn, map_id)
+            queries.lock_map(conn, map_id)
+            row, col = _free_place(load_map(conn, map_id)["groups"], body.pos_row, body.pos_col)
             group_id = queries.insert_group(conn, {
-                "map_id": map_id, "label": body.label.strip(), "pos_row": body.pos_row, "pos_col": body.pos_col,
+                "map_id": map_id, "label": body.label.strip(), "pos_row": row, "pos_col": col,
                 "price_cents": body.price_cents,
             })
             queries.insert_spots(conn, map_id, group_id, places)

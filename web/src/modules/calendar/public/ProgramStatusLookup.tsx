@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { hasPayableFee } from '../../../core/money.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import LiveStatus from '../../../core/LiveStatus.jsx';
@@ -38,7 +39,7 @@ export default function ProgramStatusLookup({
         className="form-stack"
         onSubmit={checkStatus}
       >
-        <Field label="Registration number" required hint="For example: REG-2026-0001.">
+        <Field label="Registration number" required hint="For example: REG-2026-0001-1A2B3C4D.">
           <input value={lookupNum} onChange={(e) => setLookupNum(e.target.value)} />
         </Field>
         <div className="form-actions">
@@ -51,7 +52,11 @@ export default function ProgramStatusLookup({
           <>
           <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
           <StatusBadge status={lookupRes.status} />{' '}
-          <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
+          <span className="badge">
+            {lookupRes.payment_status === 'waived' && !hasPayableFee(lookupRes.fee_amount)
+              ? 'No fee' : `${lookupRes.payment_status} (${lookupRes.fee_amount || '$0'})`}
+          </span>
+          {lookupRes.program_cancelled && <div>The city cancelled this program. If you paid a fee, contact City Hall about a refund.</div>}
           {lookupRes.hold_expires_at && <div className="help-text">{holdText(lookupRes)}</div>}
           {showPay && (
             <div className="gap-above-sm">

@@ -101,3 +101,13 @@ def test_a_changed_period_replaces_the_old_one(admin_client, anon_client, harbor
     order = ok(_hold(anon_client, period, harbor["groups"][0]["spots"][0]["id"]), 201)
     assert order["total_cents"] == 5000
     assert admin_client.put(f"{url}/999999", json=_period(harbor)).status_code == 404
+
+
+def test_a_new_group_is_never_drawn_on_another(admin_client, harbor):
+    url = f"{SPOTS}/maps/{harbor['id']}/groups"
+    add = lambda **at: ok(admin_client.post(url, json={"rows": 1, "cols": 1, "prefix": uid(), **at}), 201)["groups"]  # noqa: E731
+    places = lambda groups: sorted((g["pos_row"], g["pos_col"]) for g in groups)  # noqa: E731
+    assert places(add()) == [(1, 1), (1, 2)]
+    assert places(add()) == [(1, 1), (1, 2), (1, 3)]
+    assert places(add(pos_row=2, pos_col=12)) == [(1, 1), (1, 2), (1, 3), (2, 12)]
+    assert places(add(pos_row=2, pos_col=12)) == [(1, 1), (1, 2), (1, 3), (2, 12), (3, 1)]

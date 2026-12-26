@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta, UTC
 
 import pytest
 
+from app.civic_time import city_today
 from tests.support.complaints import audits, during
 from tests.support.integrations import staff
 from tests.support.outbox import mail_settings
@@ -355,7 +356,8 @@ def test_a_free_place_is_held_one_day_for_the_emailed_link(admin_client, anon_cl
     assert f"/reserve/program-{pid}?program={pid}&" in body
     kept = ok(anon_client.post(f"{URL}/{pid}/register", json={"confirm_token": token}), 201)
     assert kept == {"id": made["id"], "registration_number": made["registration_number"], "program_id": pid,
-                    "status": "confirmed", "program_title": "Swim", "hold_expires_at": None}
+                    "status": "confirmed", "program_title": "Swim", "hold_expires_at": None,
+                    "fee_amount": "Free", "payment_status": "waived"}
 
 
 def test_a_link_only_confirms_a_place_in_its_own_program_that_is_still_held(admin_client, anon_client, mail):
@@ -610,3 +612,131 @@ def test_other_systems_hear_of_a_registration(admin_client, anon_client):
     ((payload,),) = rows("SELECT payload FROM core_outbox WHERE kind = 'webhook'")
     assert json.loads(decrypt_secret(payload))["envelope"]["data"] == {
         "registration_number": made["registration_number"], "program_id": pid, "program_title": "Swim", "status": "confirmed"}
+
+
+def test_cancelling_a_program_tells_everyone_with_an_email_and_takes_no_money(admin_client, anon_client, mail, monkeypatch):
+    from app.payments import stripe_routes
+
+    number = program(admin_client, capacity=2)
+    paid, unpaid, waiting, gone = (
+        ok(join(admin_client, number, name=name, email=f"{name}@example.com", phone=""), 201)
+        for name in ("paid", "unpaid", "waiting", "gone")
+    )
+    ok(join(admin_client, number, name="caller"), 201)
+    ok(admin_client.patch(f"{URL}/registrations/{paid['id']}", json={"payment_status": "paid"}))
+    ok(admin_client.patch(f"{URL}/registrations/{gone['id']}", json={"status": "cancelled"}))
+    other = program(admin_client, title="Chess")
+    ok(join(admin_client, other, email="chess@example.com"), 201)
+    before = len(mail())
+
+    ok(admin_client.patch(f"{URL}/{number}", json={"status": "cancelled"}))
+
+    sent = {to: body for to, subject, body in mail()[before:] if subject.startswith("Program Cancelled")}
+    assert set(sent) == {"paid@example.com", "unpaid@example.com", "waiting@example.com"}
+    assert "Contact City Hall about a refund" in sent["paid@example.com"]
+    assert "Do not pay the fee" in sent["unpaid@example.com"]
+    after = len(mail())
+    ok(admin_client.patch(f"{URL}/{number}", json={"status": "cancelled", "title": "Swim"}))
+    assert len(mail()) == after
+
+    found = ok(anon_client.get(f"{URL}/registrations/public-lookup?registration_number={unpaid['registration_number']}"))
+    assert (found["status"], found["program_cancelled"], found["hold_expires_at"]) == ("cancelled", True, None)
+    assert waiting["status"] == "waitlisted"
+
+    monkeypatch.setattr("app.stripe_api.get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_1", "usd"))
+    monkeypatch.setattr(stripe_routes, "get_app_base_url", lambda *a, **k: "https://city.example")
+    res = admin_client.post("/api/payments/checkout", json={
+        "item_type": "program_registration", "item_id": unpaid["id"], "reference_number": unpaid["registration_number"]})
+    refused(res, 400, "This program was cancelled, so no payment is needed")
+
+    # A checkout begun before the cancellation is kept for staff, not credited.
+    outcome = stripe_routes._settle_captured_payment(
+        "program_registration", unpaid["id"], "cs_test_late", 2500, "usd", "usd", source="test")
+    assert outcome == "unapplied"
+    assert sql("SELECT reason FROM unapplied_payments WHERE session_id = 'cs_test_late'")[0] == "the program was cancelled"
+    assert sql("SELECT payment_status FROM program_registrations WHERE id = %s", unpaid["id"])[0] == "unpaid"
+
+
+def test_a_cancelled_programs_emailed_link_keeps_nothing(admin_client, anon_client, mail):
+    number = program(admin_client, fee_amount="$0.00")
+    ok(join(anon_client, number, email="pat@example.com", phone=""), 201)
+    link = next(m for m in mail() if "confirm_registration=" in m[2])
+    ok(admin_client.patch(f"{URL}/{number}", json={"status": "cancelled"}))
+    refused(open_link(anon_client, number, link), 400, "This program was cancelled")
+
+
+def test_an_ended_or_past_deadline_program_shows_as_closed_and_ended_ones_last(admin_client, anon_client):
+    today = city_today()
+    day = lambda n: (today + timedelta(days=n)).isoformat()  # noqa: E731
+    ended = program(admin_client, title="Ended", start_date=day(-30), end_date=day(-1))
+    late = program(admin_client, title="Late", start_date=day(10), registration_deadline=day(-1))
+    last_day = program(admin_client, title="Last day", start_date=day(-5), end_date=day(0), registration_deadline=day(0))
+    seen = ok(anon_client.get(f"{URL}/public"))
+    assert [(p["id"], p["status"]) for p in seen] == [(last_day, "open"), (late, "closed"), (ended, "closed")]
+    refused(join(anon_client, ended), 400, "This program has ended")
+    ok(join(anon_client, last_day), 201)
+    assert [p["status"] for p in ok(admin_client.get(URL))] == ["open", "open", "open"]
+
+
+@pytest.mark.parametrize(("dates", "field"), [
+    ({"end_date": "2099-05-31"}, "end_date"),
+    ({"end_date": "2099-06-10", "registration_deadline": "2099-06-11"}, "registration_deadline"),
+])
+def test_impossible_program_dates_are_refused(admin_client, dates, field):
+    res = admin_client.post(URL, json={"title": "Swim", "start_date": "2099-06-01", **dates})
+    assert (res.status_code, res.json()["detail"][0]["loc"][-1]) == (400, field)
+    pid = program(admin_client, end_date="2099-06-01", registration_deadline="2099-06-01")
+    res = admin_client.patch(f"{URL}/{pid}", json=dates)
+    assert (res.status_code, res.json()["detail"][0]["loc"][-1]) == (400, field)
+
+
+def test_dates_saved_before_they_were_checked_do_not_stop_other_changes(admin_client):
+    pid = program(admin_client)
+    sql("UPDATE recreation_programs SET end_date = '2099-01-01' WHERE id = %s", pid)
+    ok(admin_client.patch(f"{URL}/{pid}", json={"title": "Swimming"}))
+
+
+def test_my_account_lists_the_registrations_of_its_address(admin_client, api_app):
+    parent = sign_up(api_app)
+    pid = program(admin_client, capacity=5)
+    mine = ok(join(parent, pid, email=parent.user["email"], phone=""), 201)
+    ok(join(admin_client, pid, name="Other", email="other@example.com"), 201)
+
+    def listed():
+        lists = ok(parent.get("/api/my-account/summary"))["module_lists"]
+        return [i for m in lists if m["id"] == "reservations" for i in m["items"]]
+
+    [item] = listed()
+    assert (item["title"], item["status"]) == ("Swim", "confirmed")
+    assert item["detail"] == f"Sam. Registration {mine['registration_number']}. Fee $25.00 not paid."
+    assert item["href"] == f"/reserve/program-{pid}-swim"
+    sql("UPDATE program_registrations SET fee_amount = '$0.00' WHERE registration_number = %s", mine["registration_number"])
+    [item] = listed()
+    assert item["detail"] == f"Sam. Registration {mine['registration_number']}."  # nothing to pay, so nothing is asked for
+    ok(admin_client.patch(f"{URL}/{pid}", json={"status": "cancelled"}))
+    [item] = listed()
+    assert (item["status"], item["href"], item["detail"]) == ("cancelled", "", f"Sam. Registration {mine['registration_number']}.")
+
+
+def test_confirming_by_email_answers_what_is_left_to_pay(admin_client, anon_client, mail):
+    number = program(admin_client)
+    made = ok(join(anon_client, number, email="pat@example.com", phone=""), 201)
+    link = next(m for m in mail() if "confirm_registration=" in m[2])
+    kept = ok(open_link(anon_client, number, link), 201)
+    assert (kept["id"], kept["fee_amount"], kept["payment_status"]) == (made["id"], "$25.00", "unpaid")
+
+
+def test_an_account_with_no_verified_address_is_shown_no_registrations(admin_client, anon_client):
+    from app.db import pool
+    from app.module_parts import AccountPage
+    from app.modules.reservations.pages import account_registrations
+
+    ok(join(anon_client, program(admin_client)), 201)  # by phone, so the registration has no address
+    with pool.connection() as conn:
+        assert account_registrations(AccountPage(conn=conn, user={}, email="", limit=10, offset=0)) == []
+
+
+def test_a_program_takes_registrations_through_its_deadline_day(admin_client, anon_client):
+    last_day, no_limit = program(admin_client, registration_deadline=city_today().isoformat()), program(admin_client)
+    shown = {p["id"]: p["status"] for p in ok(anon_client.get(f"{URL}/public"))}
+    assert (shown[last_day], shown[no_limit]) == ("open", "open")

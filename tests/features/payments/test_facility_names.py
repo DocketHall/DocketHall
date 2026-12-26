@@ -28,3 +28,12 @@ def test_a_facility_name_already_in_use_is_reported(admin_client):
     assert renamed.status_code == 409 and "already exists" in renamed.json()["detail"]
     names = {f["id"]: f["name"] for f in ok(admin_client.get(FACILITIES))}
     assert names[other["id"]] == "South Pavilion"
+
+
+def test_names_that_differ_only_in_capitals_are_one_name(admin_client):
+    first = ok(admin_client.post(FACILITIES, json={"name": "Boat Ramp"}), 201)
+    other = ok(admin_client.post(FACILITIES, json={"name": "Boat Launch"}), 201)
+    assert admin_client.post(FACILITIES, json={"name": "BOAT RAMP"}).status_code == 409
+    assert admin_client.patch(f"{FACILITIES}/{other['id']}", json={"name": "boat ramp"}).status_code == 409
+    assert ok(admin_client.patch(f"{FACILITIES}/{first['id']}", json={"name": "Boat ramp"}))["name"] == "Boat ramp"
+    assert ok(admin_client.patch(f"{FACILITIES}/{other['id']}", json={"capacity": "5"}))["name"] == "Boat Launch"

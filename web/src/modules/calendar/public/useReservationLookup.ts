@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { confirmPayment } from '../../../core/billPayments.js';
+import { feeWithTotal } from '../../../core/money.js';
 import { publicJson, startCheckout } from '../../../public/publicJson.js';
 import type { FormEvent } from 'react';
 import type { ReservationLookup } from '../types.js';
@@ -48,7 +49,7 @@ export function useReservationLookup(setBusy: (busy: boolean) => void) {
 
   async function payFee() {
     const found = resLookupRes!; // the button is under what was looked up
-    if (!(await confirmPayment(`reservation ${found.reservation_number}`, found.fee_amount))) return;
+    if (!(await confirmPayment(`reservation ${found.reservation_number}`, feeWithTotal(found.fee_amount)))) return;
     setBusy(true);
     setResLookupErr('');
     try {

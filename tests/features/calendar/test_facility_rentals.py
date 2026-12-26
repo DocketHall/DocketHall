@@ -17,7 +17,7 @@
 """Reserving a facility: what is refused, what it costs, who is told, and what staff do with a request."""
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -232,7 +232,7 @@ def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     ok(change(admin_client, made, payment_status="waived"))
     ((to, subject, body),) = mail()
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Reservation {made['number']} Approved")
-    assert f"Your reservation ({made['number']}) for Hall on {date.today()} has been marked 'approved'." in body
+    assert f"Your reservation ({made['number']}) for Hall on {date.today()} (Full Day / 24hrs) has been marked 'approved'." in body
     assert "Fee: $80.00 (unpaid)\nNote: Bring the key back" in body
     assert "To see whether you can pay online" in body
     assert "/reserve/facility-" in body
@@ -395,3 +395,72 @@ def test_approval_waits_for_another_booking_of_the_same_facility(admin_client, h
         "SELECT id, 'RES-HELD', %s, 'Kim', 'approved' FROM held",
         (hall, day()), lambda: change(admin_client, made, status="approved"))
     assert refusal(res)[0] == 409
+
+
+def test_a_paid_fee_keeps_the_amount_that_was_received(admin_client, hall):
+    made = ok(ask(admin_client, hall), 201)
+    ok(change(admin_client, made, payment_status="paid"))
+    assert refusal(change(admin_client, made, fee_amount="$900.00")) == (
+        409, "This fee is marked paid. Mark it unpaid before you change the amount.")
+    kept = ok(change(admin_client, made, fee_amount=made["fee_amount"], staff_notes="ok"))
+    assert kept["fee_amount"] == made["fee_amount"]
+    ok(change(admin_client, made, payment_status="unpaid"))
+    assert ok(change(admin_client, made, fee_amount="$900.00"))["fee_amount"] == "$900.00"
+
+
+def test_hours_already_begun_today_and_very_short_ones_are_refused(admin_client, anon_client, hall, monkeypatch):
+    today = date.today()
+    monkeypatch.setattr("app.modules.reservations.reservation_rules.city_now",
+                        lambda *_: datetime(today.year, today.month, today.day, 12, 0))
+    monkeypatch.setattr("app.modules.reservations.reservation_requests.city_today", lambda *_: today)
+    hours = lambda start, end, on=0: {"event_date": day(on), "rental_mode": "hourly", "start_time": start, "end_time": end}  # noqa: E731
+    assert refusal(ask(anon_client, hall, **hours("11:59", "14:00"))) == (400, "That time has already passed today")
+    assert refusal(ask(anon_client, hall, **hours("15:00", "15:29"))) == (400, "An hourly rental is at least 30 minutes")
+    ok(ask(anon_client, hall, **hours("12:00", "12:30")), 201)
+    ok(ask(anon_client, hall, **hours("02:00", "03:00", on=1)), 201)
+
+
+def test_the_status_email_of_an_hourly_rental_gives_the_hours(admin_client, hall, mail):
+    made = ok(ask(admin_client, hall, rental_mode="hourly", start_time="10:00", end_time="12:00",
+                  requester_email="pat@example.com"), 201)
+    ok(change(admin_client, made, status="approved"))
+    body = [b for _, subject, b in mail() if "Approved" in subject][0]
+    assert f"for Hall on {day()} (10:00–12:00) has been marked 'approved'." in body
+
+
+def test_staff_are_told_when_a_rental_falls_on_a_federal_holiday(admin_client, hall):
+    note = "That day is a federal holiday, when city offices may be closed."
+    year = date.today().year + 1
+    holiday, plain = make_reservation(status="pending"), make_reservation(status="pending")
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", date(year, 12, 25), holiday["id"])
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", date(year, 8, 12), plain["id"])
+    told = {r["id"]: r["holiday_note"] for r in ok(admin_client.get(f"{URL}/reservations"))}
+    assert told == {holiday["id"]: note, plain["id"]: ""}
+    assert ok(change(admin_client, holiday, status="approved"))["holiday_note"] == note
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", date(2020, 12, 25), holiday["id"])
+    assert {r["holiday_note"] for r in ok(admin_client.get(f"{URL}/reservations"))} == {""}
+    sql("UPDATE facility_reservations SET event_date = %s, status = 'cancelled' WHERE id = %s", date(year, 12, 25), holiday["id"])
+    assert {r["holiday_note"] for r in ok(admin_client.get(f"{URL}/reservations"))} == {""}
+
+
+def test_a_rental_today_starts_no_earlier_than_now(monkeypatch):
+    from datetime import date, datetime
+
+    from fastapi import HTTPException
+
+    from app.modules.reservations import reservation_rules as rules
+
+    monkeypatch.setattr(rules, "city_now", lambda: datetime(2031, 3, 5, 10, 30))
+    today = date(2031, 3, 5)
+    with pytest.raises(HTTPException):
+        rules.require_bookable_hours(today, 10 * 60 + 15, 12 * 60)
+    rules.require_bookable_hours(today, 10 * 60 + 30, 12 * 60)
+
+
+def test_a_holiday_is_still_pointed_out_on_the_day_itself():
+    from datetime import date
+
+    from app.modules.reservations.reservations import _holiday_note
+
+    july_fourth = date(2031, 7, 4)
+    assert _holiday_note({"event_date": july_fourth, "status": "pending"}, july_fourth)

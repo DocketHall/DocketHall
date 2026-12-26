@@ -22,6 +22,7 @@ from .bookings import PUBLIC_BOOKINGS
 from .city_use import FACILITY_RENTALS
 from .migrations import MIGRATIONS
 from .online_payments import CALENDAR_PAYMENTS
+from .reconciliation import RESERVATION_FEE_LINES
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -97,13 +98,13 @@ MODULE = CivicModule(
         },
     ],
     public=PublicSite(cards=(PublicCard("reservations", "/reserve"),), search=search.search, search_tier=SERVICE),
-    account=Account(lists=(AccountList("reservations", pages.account_reservations, pages.reservation_totals),)),
+    account=Account(lists=(AccountList("reservations", pages.account_reservations, pages.reservation_totals),), items=pages.account_registrations),
     alerts=Alerts(
         webhooks={"program.registered": "Parks & Rec Program Registration"},
         own_events=("calendar_reservation_", "program."),
         bell=BellItems(pages.action_items, keys=("reservation-", "program-reg-")),
     ),
-    billing=Billing(payables=CALENDAR_PAYMENTS),
+    billing=Billing(payables=CALENDAR_PAYMENTS, fee_lines=RESERVATION_FEE_LINES),
     assistant_tools=tools.TOOLS,
     offers=(PUBLIC_BOOKINGS, FACILITY_RENTALS),
 )

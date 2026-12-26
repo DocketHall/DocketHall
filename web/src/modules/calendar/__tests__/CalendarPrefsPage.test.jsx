@@ -125,7 +125,8 @@ describe('the facility list', () => {
     const routes = await openPage([pavilion, hall]);
     routes[`PATCH ${FACILITIES}/4`] = () => { routes[FACILITIES] = [{ ...pavilion, is_active: false }, hall]; return {}; };
     press('Hide facility Oakridge Pavilion');
-    expect(await screen.findByRole('button', { name: 'Enable facility Oakridge Pavilion' })).toBeInTheDocument();
+    await waitFor(() => expect(within(row('Oakridge Pavilion')).getByText('Hidden')).toBeInTheDocument());
+    expect(rowAction('Enable facility Oakridge Pavilion')).toHaveTextContent('Enable');
     expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({ is_active: false });
     press('Enable facility Elm Hall');
     await waitFor(() => expect(sentBody('PATCH', `${FACILITIES}/5`)).toEqual({ is_active: true }));
@@ -237,5 +238,20 @@ describe('who is told about reservations', () => {
         calendar_program_registration: everyone,
       },
     });
+  });
+});
+
+describe('editing a facility', () => {
+  it('saves its name, description, capacity and rules', async () => {
+    await openPage([pavilion], { [`${FACILITIES}/4`]: {} });
+    press('Edit facility Oakridge Pavilion');
+    const form = screen.getByRole('form', { name: 'Edit facility Oakridge Pavilion' });
+    fireEvent.change(within(form).getByLabelText('Rental Rules / Notes'), { target: { value: 'No glass' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save Facility' }));
+    await settle();
+    expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({
+      name: 'Oakridge Pavilion', description: 'By the lake', capacity: '60 people', rules: 'No glass',
+    });
+    expect(screen.queryByRole('form', { name: 'Edit facility Oakridge Pavilion' })).not.toBeInTheDocument();
   });
 });

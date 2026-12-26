@@ -24,13 +24,13 @@ Have the dates, capacity and fee.
 2. Enter **Program Title**, **Category**, **Age Group**, **Location**, **Instructor** and **Schedule Summary**.
 3. Set **Start Date**, and **End Date** and **Registration Deadline** if wanted.
 4. Set **Capacity**, or check **No limit**. Set **Fee Amount** and **Status**.
-5. Write **Description**, leave **Visible on public calendar & recreation portal** checked, and select **Create Program**.
+5. Write **Description**, leave **Visible on the recreation portal** checked, and select **Create Program**.
 6. In the program's ⋯ menu, select **View page** or **Copy link** to check or share the sign-up page.
 7. Select **Roster** on the program to see who registered. Change **Status** (**Confirmed**, **Waitlisted**, **Cancelled**) or **Payment** (**Unpaid**, **Paid**, **Waived**) as needed.
 
 ## What happens next
 
-- Residents can register while the status is **Open** and the deadline has not passed. When the program is full they join a waitlist.
+- Residents can register while the status is **Open**, and neither the deadline nor the end date has passed. After either, the public page shows the program as closed, and ended programs are listed last. When the program is full they join a waitlist.
 - Someone who gives an email address and is not signed in with it gets a link. Their spot, or turn on the waitlist, is released after 1 day unless they open it. With a fee, they then have 7 days to pay. Registrations you enter for others do not wait for this.
 - A new spot may be held until it is paid or confirmed. Select **Confirm** beside a held registration to keep it.
 - People who give only a phone number can hold at most half of the places until you confirm them. Call them and select **Confirm**.
@@ -43,11 +43,12 @@ Have the dates, capacity and fee.
 
 ## How to undo it
 
-Set the program's **Status** to **Closed** to stop registrations or **Cancelled** if it will not run. Tell the participants yourself. **Delete**, in the ⋯ menu, removes the program and its registrations, and is refused if anyone has paid.
+Set the program's **Status** to **Closed** to stop registrations or **Cancelled** if it will not run. Saving **Cancelled** asks first, then emails everyone on the roster who gave an address. Tell the others yourself. Nobody can pay for a cancelled program, and looking up a registration says it was cancelled. Fees already paid are not refunded, so refund them yourself. **Delete**, in the ⋯ menu, removes the program and its registrations, and is refused if anyone has paid.
 
 ## If something goes wrong
 
 - "Enter a capacity of at least 1, or choose \"No limit\"": fill in one of them.
+- "The end date is before the start date" or "The registration deadline is after the program ends": correct the dates.
 - "Program is already at capacity": raise the capacity or cancel someone first.
 - "Cannot delete a program with paid registrations": close or cancel it instead.
 

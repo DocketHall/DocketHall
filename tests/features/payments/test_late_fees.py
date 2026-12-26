@@ -146,9 +146,9 @@ def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, mon
         def reminders():
             return sum("Delinquency" in s and plain["reference_number"] in s for s in sent)
 
-        assert reminders() == 1
+        assert reminders() == 0  # the late fee notice sent that day counts as the reminder
         with pool.connection() as conn:
-            for days, expected in ((1, 1), (late_fees.DELINQUENCY_NOTICE_REPEAT_DAYS, 2)):
+            for days, expected in ((1, 0), (late_fees.DELINQUENCY_NOTICE_REPEAT_DAYS, 1)):
                 conn.execute(
                     "UPDATE municipal_bills SET statement_meta = statement_meta || jsonb_build_object('last_delinquency_notice_date', %s::text) WHERE id = %s",
                     (_days_ago(days + (days > 1)), plain["id"]),
@@ -305,7 +305,7 @@ class LateFeesTests(unittest.TestCase):
 
         def _fake_apply_impl(conn, **kwargs):
             self.assertIsNotNone(kwargs.get("deferred_emails"))
-            kwargs["deferred_emails"].append(("r@example.com", "Subj", "Body"))
+            kwargs["deferred_emails"].append(("r@example.com", "Subj", "Body", 1))
             return 1
 
         def _fake_send(*args, **kwargs):

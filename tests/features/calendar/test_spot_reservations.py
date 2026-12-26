@@ -27,6 +27,7 @@ import pytest
 
 from app import stripe_api
 from tests.support.assistant import sql
+from tests.support.mailbox import working_mail
 from tests.support.pdf_files import small_pdf
 
 
@@ -353,7 +354,8 @@ def test_counter_sale_then_cancel_with_refund(admin_client, anon_client):
     assert cancelled.status_code == 200, cancelled.text
     assert cancelled.json()["payment_status"] == "refunded"
     assert _states(anon_client, period_id, map_id)["4"] == "open"
-    assert admin_client.get(f"/api/permits/{booking['permit_id']}").json()["status"] == "revoked"
+    permit = admin_client.get(f"/api/permits/{booking['permit_id']}").json()
+    assert (permit["status"], permit["payment_status"]) == ("revoked", "refunded")
     assert admin_client.post(url, json={}).status_code == 409
 
 
@@ -520,3 +522,41 @@ def test_assistant_does_not_offer_a_permit_comes_with_purchase(admin_client):
     with pytest.raises(HTTPException) as refused:
         find_permit_choice({"permit_type_name": name})
     assert refused.value.status_code == 409
+
+
+@pytest.mark.parametrize(("refund", "told"), [
+    (True, "A refund of $40.00 was recorded, reference 2001."),
+    (False, "No refund was made."),
+])
+def test_the_buyer_is_emailed_when_staff_cancel_a_spot(admin_client, monkeypatch, refund, told):
+    waiting = working_mail(monkeypatch)
+    map_id, period_id, spots = _setup(admin_client)
+    sold = admin_client.post("/api/calendar/spots/orders", json={
+        "period_id": period_id, "spot_ids": [spots["4"]], "name": "Walk In", "email": "walk@example.com", "address": "2 Side St",
+        "payment_method": "check", "payment_ref": "1042", "application_received": True,
+        "answers": {str(spots["4"]): {"color": "blue"}},
+    })
+    assert sold.status_code == 201, sold.text
+    [booking] = sold.json()["bookings"]
+    before = len(waiting())
+    res = admin_client.post(
+        f"/api/calendar/spots/bookings/{booking['id']}/cancel", json={"refund": refund, "refund_ref": "2001" if refund else ""})
+    assert res.status_code == 200, res.text
+    [(to, subject, body)] = [m for m in waiting()[before:] if "Reservation cancelled" in m[1]]
+    assert (to, subject) == ("walk@example.com", f"[DocketHall] Reservation cancelled: {sold.json()['order_number']}")
+    assert told in body and "#4 (" in body and "The permit that came with this spot is revoked." in body
+
+
+def test_a_refund_marks_only_the_cancelled_spots_permit(admin_client):
+    from tests.support.payments import sql
+
+    _, period_id, spots = _setup(admin_client)
+    sold = [admin_client.post("/api/calendar/spots/orders", json={
+        "period_id": period_id, "spot_ids": [spots[label]], "name": "Walk In", "address": "2 Side St", "payment_method": "check",
+        "payment_ref": "1042", "application_received": True, "answers": {str(spots[label]): {"color": "blue"}},
+    }) for label in ("1", "2")]
+    [first, second] = [r.json()["bookings"][0] for r in sold]
+    res = admin_client.post(f"/api/calendar/spots/bookings/{first['id']}/cancel", json={"refund": True, "refund_ref": "2001"})
+    assert res.status_code == 200, res.text
+    paid = dict(sql("SELECT json_object_agg(b.id, p.payment_status) FROM spot_bookings b JOIN permits p ON p.id = b.permit_id")[0])
+    assert (paid[str(first["id"])], paid[str(second["id"])]) == ("refunded", "paid")

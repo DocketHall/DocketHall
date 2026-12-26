@@ -34,6 +34,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 - Someone who is still checking out is not listed under **Awaiting payment**. Their hold ends by itself, usually within an hour. They can ask for more time, up to two hours after they chose the spots.
 - An online buyer who pays later first opens an emailed link, unless they are signed in with a confirmed address. If the city sends no email, their spots are kept without that check.
 - A card payment is refunded to the card. For check or cash, give the money back yourself.
+- A cancelled spot's buyer is emailed if they gave an address: what was cancelled, any refund, and that the spot's permit is revoked. Otherwise tell them yourself. Releasing an unpaid reservation emails nobody.
 
 ## How to undo it
 

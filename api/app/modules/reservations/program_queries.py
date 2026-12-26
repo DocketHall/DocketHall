@@ -88,7 +88,7 @@ def program_title(conn: Conn, program_id: int) -> str | None:
 def lock_program(conn: Conn, program_id: int, *, skip_locked: bool = False) -> Row | None:
     """The program, locked until the transaction ends. With `skip_locked`, None when another request has it locked."""
     return conn.execute(
-        "SELECT id, title, status, is_public, registration_deadline, capacity, fee_amount, schedule_summary, start_date "
+        "SELECT id, title, status, is_public, registration_deadline, capacity, fee_amount, schedule_summary, start_date, end_date "
         "FROM recreation_programs WHERE id = %s FOR UPDATE" + (" SKIP LOCKED" if skip_locked else ""),
         (program_id,),
     ).fetchone()
@@ -251,7 +251,7 @@ def confirm_by_token(conn: Conn, program_id: int, token_hash: str, *, days_to_pa
         "updated_at = now() FROM recreation_programs p "
         "WHERE p.id = r.program_id AND r.program_id = %s AND r.confirm_token_hash = %s AND r.confirm_token_hash <> '' "
         "AND r.status IN ('confirmed', 'waitlisted') "
-        "RETURNING r.id, r.registration_number, r.status, r.payment_status, r.hold_expires_at, p.title",
+        "RETURNING r.id, r.registration_number, r.status, r.fee_amount, r.payment_status, r.hold_expires_at, p.title",
         (days_to_pay, program_id, token_hash),
     ).fetchone()
 
@@ -260,7 +260,7 @@ def registration_by_number(conn: Conn, number: str) -> Row | None:
     return conn.execute(
         "SELECT r.id, r.registration_number, r.program_id, r.status, r.fee_amount, "
         "r.payment_status, r.created_at, r.updated_at, "
-        "p.title, p.schedule_summary, p.start_date, r.hold_expires_at "
+        "p.title, p.schedule_summary, p.start_date, p.status AS program_status, r.hold_expires_at "
         "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
         "WHERE UPPER(r.registration_number) = UPPER(%s)",
         (number,),
@@ -268,6 +268,15 @@ def registration_by_number(conn: Conn, number: str) -> Row | None:
 
 
 # ------------------------------------------------------------------ what staff see and change
+
+
+def active_registrants(conn: Conn, program_id: int) -> list[Row]:
+    """Those with a place or a turn on the waitlist who gave an email address."""
+    return conn.execute(
+        "SELECT registration_number, contact_email, payment_status FROM program_registrations "
+        "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') AND contact_email <> '' ORDER BY id",  # harmless: the mailer drops ""
+        (program_id,),
+    ).fetchall()
 
 
 def registrations_of_program(conn: Conn, program_id: int, limit: int, offset: int) -> list[Row]:

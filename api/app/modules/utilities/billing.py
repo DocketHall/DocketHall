@@ -319,7 +319,7 @@ def late_fee_rule(conn: Conn) -> LateFeeRule:
 
 def apply_utility_late_fees(request: Request, *, send_emails: bool, dry_run: bool = False, user: dict) -> dict:
     """Charge the city's late fee on overdue utility bills. The emails are saved with the fees."""
-    deferred_emails: list[tuple[str, str, str]] = []
+    deferred_emails: list[late_fees.LateFeeEmail] = []
     preview: dict | None = {} if dry_run else None
     with pool.connection() as conn, conn.transaction():
         mode = row_to_settings(queries.billing_settings(conn)).get("late_fee_mode", "percent")

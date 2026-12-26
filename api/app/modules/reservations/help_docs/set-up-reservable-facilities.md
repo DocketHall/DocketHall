@@ -38,7 +38,7 @@ Nobody can rent a facility while the city uses it. A calendar event is at a faci
 
 ## How to undo it
 
-Select **Hide** to stop new requests, and **Enable** to restore. **Delete**, in the ⋯ menu, also deletes the facility's reservations, and is refused if any is paid.
+To change the name, description, capacity or rules, select **Edit** in the ⋯ menu, then **Save Facility**. Fees are changed in the table. Select **Hide** to stop new requests, and **Enable** to restore. **Delete**, in the ⋯ menu, also deletes the facility's reservations, and is refused if any is paid.
 
 ## If something goes wrong
 

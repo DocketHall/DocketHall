@@ -50,7 +50,7 @@ export default function ProgramEditorForm({
         </div>
         <label className="check-label">
           <input type="checkbox" checked={!!form.is_public} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_public: checked })); }} />
-          Visible on public calendar &amp; recreation portal
+          Visible on the recreation portal
         </label>
         <FormError error={saveErr} fields={{ title: 'programsmanagetab-program-title', category: 'programsmanagetab-category', age_group: 'programsmanagetab-age-group', location: 'programsmanagetab-location', instructor: 'programsmanagetab-instructor', schedule_summary: 'programsmanagetab-schedule-summary', start_date: 'programsmanagetab-start-date', end_date: 'programsmanagetab-end-date', registration_deadline: 'programsmanagetab-registration-deadline', capacity: 'programsmanagetab-capacity', fee_amount: 'programsmanagetab-fee-amount', status: 'programsmanagetab-status', description: 'programsmanagetab-description' }} />
         <div className="actions">

@@ -60,9 +60,10 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
 
   // A clash that staff can still approve is shown once more, at the moment of approving.
   async function approve() {
-    if (r.city_conflict && !(await confirmAction({
+    const warning = [r.city_conflict, r.holiday_note].filter(Boolean).join(' ');
+    if (warning && !(await confirmAction({
       title: `Approve reservation ${r.reservation_number}?`,
-      message: r.city_conflict,
+      message: warning,
       confirmLabel: 'Approve Reservation',
       cancelLabel: 'Go Back',
     }))) return;
@@ -78,6 +79,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         {r.notes && <div className="muted small-text">Note: {r.notes}</div>}
         {r.staff_notes && <div className="small-text text-link">Staff: {r.staff_notes}</div>}
         {r.city_conflict && <div className="small-text strong text-error">{r.city_conflict}</div>}
+        {r.holiday_note && <div className="small-text strong">{r.holiday_note}</div>}
       </td>
       <td>
         <div>{formatDateOnly(r.event_date)}</div>
@@ -115,7 +117,8 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         </select>
       </td>
       <td>
-        <StatusBadge status={r.status} label={r.status === 'unconfirmed' ? 'Waiting for email confirmation' : undefined} />
+        <StatusBadge status={r.status} label={r.status === 'unconfirmed' ? 'Waiting for email confirmation' : undefined}
+          style={r.status === 'unconfirmed' ? { whiteSpace: 'normal' } : undefined} />
       </td>
       <td>
         <div className="actions">

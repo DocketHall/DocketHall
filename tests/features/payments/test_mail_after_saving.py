@@ -84,5 +84,6 @@ def test_the_daily_late_fees_and_reminders(admin_client, mail):
     sql("INSERT INTO billing_automation_settings (id, auto_late_fees_enabled, send_emails) VALUES (1, TRUE, TRUE) "
         "ON CONFLICT (id) DO UPDATE SET auto_late_fees_enabled = TRUE, send_emails = TRUE")
     done = run_daily_late_fees_and_delinquency()
-    assert (done["late_fee_emails"], done["delinquency_notices"]) == (1, 1)
-    assert waiting() == 2 and mail == []
+    # The late fee notice counts as the overdue notice, so one bill does not get both.
+    assert (done["late_fee_emails"], done["delinquency_notices"]) == (1, 0)
+    assert waiting() == 1 and mail == []

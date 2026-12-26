@@ -19,8 +19,10 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from ...audit import record_audit
+from ...civic_time import parse_clock
 from ...dates import parse_date
 from ...db import pool
+from ...field_errors import field_error
 from ...offers import FacilityRentals
 from ...registry import find_offer
 from ...rows import Conn, Row
@@ -52,6 +54,13 @@ def _known_category(typed: str) -> str:
     return typed if typed in EVENT_CATEGORIES else "Community Event"
 
 
+def _check_times(start: str, end: str) -> None:
+    """Refuse an end before the start, except for an evening that runs past midnight."""
+    first, last = parse_clock(start), parse_clock(end)
+    if first and last and last < first and not (first >= (18, 0) and last <= (6, 0)):
+        raise field_error("The event ends before it starts.", "end_time")
+
+
 def list_events(limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
         return [_event_dict(r) for r in queries.all_events(conn, limit, offset)]
@@ -68,6 +77,7 @@ def create_event(body: CalendarEventIn, username: str) -> dict:
     values = {name: text.strip() for name, text in body.model_dump(include=_TEXTS).items()}
     if not values["title"]:
         raise HTTPException(status_code=400, detail="Event title is required")
+    _check_times(values["start_time"], values["end_time"])
     values |= {
         "event_date": parse_date(body.event_date, _BAD_DATE),
         "category": _known_category(values["category"]),
@@ -102,6 +112,8 @@ def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict
         row = queries.update_event(conn, event_id, changes)
         if not row:
             raise HTTPException(status_code=404, detail="Event not found")
+        if {"start_time", "end_time"} & changes.keys():
+            _check_times(row["start_time"], row["end_time"])  # raising rolls the change back
         record_audit(username, "calendar.event_updated", "calendar_events", event_id, f"Updated event '{row['title']}'", conn=conn)
         warning = rental_warning(conn, row)
     return {**_event_dict(row), "rental_warning": warning}

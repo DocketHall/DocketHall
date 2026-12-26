@@ -114,6 +114,8 @@ def _lock_open_program(conn: Conn, program_id: int) -> Row:
         raise HTTPException(status_code=404, detail="Program not found")
     if program["status"] != "open":
         raise HTTPException(status_code=400, detail=f"Registration is currently {program['status']} for this program")
+    if program["end_date"] and program["end_date"] < city_today(conn):
+        raise HTTPException(status_code=400, detail="This program has ended")
     if program["registration_deadline"] and program["registration_deadline"] < city_today(conn):
         raise HTTPException(status_code=400, detail="Registration deadline has passed")
     return program
@@ -233,7 +235,9 @@ def confirm(program_id: int, token: str) -> dict:
     """
     token_hash = hash_token(token)
     with pool.connection() as conn, conn.transaction():
-        queries.lock_program(conn, program_id)
+        program = queries.lock_program(conn, program_id)
+        if program and program["status"] == "cancelled":
+            raise HTTPException(status_code=400, detail="This program was cancelled")
         if queries.has_kept_another_place(conn, program_id, token_hash):
             raise HTTPException(status_code=409, detail=_ALREADY_REGISTERED)
         row = queries.confirm_by_token(conn, program_id, token_hash, days_to_pay=HOLD_DAYS)
@@ -242,6 +246,7 @@ def confirm(program_id: int, token: str) -> dict:
     return {
         "id": row["id"], "registration_number": row["registration_number"], "program_id": program_id,
         "status": row["status"], "program_title": row["title"], "hold_expires_at": hold_until(row),
+        "fee_amount": row["fee_amount"], "payment_status": row["payment_status"],
     }
 
 
@@ -252,11 +257,14 @@ def look_up(number: str) -> dict:
         row = queries.registration_by_number(conn, number.strip())
     if not row:
         raise HTTPException(status_code=404, detail="Registration not found")
+    cancelled = row["program_status"] == "cancelled"
     return {
         "id": row["id"],
         "registration_number": row["registration_number"],
         "program_id": row["program_id"],
-        "status": row["status"],
+        # Nobody has a place in a cancelled program. The roster keeps who had one, for refunds or reopening.
+        "status": "cancelled" if cancelled else row["status"],
+        "program_cancelled": cancelled,
         "fee_amount": row["fee_amount"] or "$0.00",
         "payment_status": row["payment_status"] or "unpaid",
         "created_at": row["created_at"].isoformat(),
@@ -264,5 +272,5 @@ def look_up(number: str) -> dict:
         "program_title": row["title"],
         "schedule_summary": row["schedule_summary"],
         "start_date": row["start_date"].isoformat(),
-        "hold_expires_at": hold_until(row),
+        "hold_expires_at": None if cancelled else hold_until(row),
     }

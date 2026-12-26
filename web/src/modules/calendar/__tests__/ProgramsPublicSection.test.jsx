@@ -115,6 +115,21 @@ describe('ProgramsPublicSection', () => {
     }
   });
 
+  it('offers payment after a place is confirmed by email, and opens no form for another', async () => {
+    const before = window.location.href;
+    window.history.replaceState(null, '', '/reserve/program-7?program=7&confirm_registration=abc');
+    try {
+      serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply(DONE, 201) });
+      render(<ProgramsPublicSection stripeEnabled programId={7} />);
+      expect(screen.queryByRole('textbox', { name: 'Participant Name' })).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirm My Spot' }));
+      expect(await screen.findByRole('button', { name: 'Pay Registration Fee ($25.00)' })).toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'Participant Name' })).not.toBeInTheDocument();
+    } finally {
+      window.history.replaceState(null, '', before);
+    }
+  });
+
   it('takes a phone number instead of an email address, and asks for one of them', async () => {
     const calls = serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply(DONE, 201) });
     render(<ProgramsPublicSection />);

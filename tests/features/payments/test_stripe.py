@@ -220,6 +220,7 @@ def test_payer_confirmation_records_a_payment_that_cannot_be_credited(admin_clie
         res = anon_client.post("/api/payments/verify-session", json={"session_id": session_id})
         assert res.status_code == 200, res.text
         assert (res.json()["paid"], res.json()["credited"]) == (True, False)
+        assert res.json()["reference"] == bill["reference_number"]
     assert len(_held(admin_client, session_id)) == 1
 
 
@@ -604,3 +605,13 @@ class StripeTests(unittest.TestCase):
                     paid_amount_cents=2500,
                 )
             self.assertEqual(ctx.exception.status_code, 400)
+
+
+def test_nothing_is_named_for_a_payment_that_was_not_made(admin_client, anon_client, stripe_on, monkeypatch):
+    bill = _create_bill(admin_client)
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *_a, **_k: {
+        "payment_status": "unpaid", "currency": "usd", "amount_total": 10000,
+        "metadata": {"tenant_slug": "default", "item_type": "bill", "item_id": str(bill["id"])},
+    })
+    res = anon_client.post("/api/payments/verify-session", json={"session_id": f"cs_test_{uuid.uuid4().hex}"})
+    assert (res.json()["paid"], res.json()["reference"]) == (False, "")

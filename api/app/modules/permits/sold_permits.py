@@ -109,6 +109,8 @@ def revoke_sold_permit(
             "VALUES (%s, 'refund', %s, %s, %s, %s, %s, 'paid', now())",
             (permit_id, f"{source} refund", refund_cents, method, reference, actor),
         )
+        # A spot's whole price comes back, so the permit no longer counts as paid.
+        conn.execute("UPDATE permits SET payment_status = 'refunded' WHERE id = %s", (permit_id,))
     conn.execute(
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
         "VALUES (%s, 'Revoked', %s, %s)",

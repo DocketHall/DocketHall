@@ -197,6 +197,8 @@ export interface Notice {
   created_at: string;
   updated_at: string;
   deadline_at: string | null;
+  /** Public list only. */
+  deadline_passed?: boolean;
   expires_at: string | null;
   publish_at: string;
   is_pinned: boolean;

@@ -71,7 +71,8 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
   /** Show an order as the server last described it. The server counts the time, so a wrong clock here does no harm. */
   const showOrder = useCallback((o: PublicSpotOrder) => setOrder({ ...o, endsAt: Date.now() + o.hold_seconds_left * 1000 }), []);
 
-  useStoredOrder({ paymentChecks, loadPeriods, showOrder, setProblem, setNotice });
+  const dropOrder = useCallback(() => setOrder(null), []);
+  useStoredOrder({ paymentChecks, loadPeriods, showOrder, dropOrder, setProblem, setNotice });
   const { layout, layoutError, loadLayout } = useSpotLayout(periodId, mapId, setPicked);
   const { lookAgain, run, hold, release, extend, sendDetails, payNow, payLater, reserveAnother } = useSpotOrderActions({
     order, setOrder, showOrder, periods, periodId, setPeriodId, picked, setPicked, buyer, draft, setDraft, emptyDraft: EMPTY_DRAFT,

@@ -104,6 +104,7 @@ export interface Reservation {
   contact_verified: boolean;
   /** The staff list names the meeting or event that this request or booking collides with. */
   city_conflict?: string;
+  holiday_note?: string;
 }
 
 /** The body of a change to a reservation. The server takes only the values that `Reservation` lists. */
@@ -160,6 +161,7 @@ type PaymentStatus = 'unpaid' | 'paid' | 'waived';
 
 /** A registration as the public is told of it: just made, confirmed or looked up. */
 export interface PublicRegistration {
+  program_cancelled?: boolean;
   id: number;
   registration_number: string;
   program_id: number;

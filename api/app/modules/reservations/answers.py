@@ -89,7 +89,7 @@ class PublicProgramOut(PublicAnswer):
 
 
 class ProgramRegistrationOut(PublicAnswer):
-    """A new registration. Confirming from an emailed link answers only the fields without a default."""
+    """A new registration. Confirming from an emailed link answers the fields without a default, and the fee and whether it is paid."""
 
     id: int
     registration_number: str
@@ -115,6 +115,7 @@ class RegistrationLookupOut(PublicAnswer):
     registration_number: str
     program_id: int
     status: str
+    program_cancelled: bool
     fee_amount: str
     payment_status: str
     created_at: str | None
