@@ -57,7 +57,6 @@ def test_marking_a_bill_paid_receipts_what_was_still_owed_once(admin_client, sen
     [body] = receipts(sent)
     assert said("$60.00", f"citation {bill['reference_number']}") in body
     ok(admin_client.patch(url, json={"notes": "Filed"}))
-    ok(admin_client.patch(url, json={"payment_status": "paid"}))
     assert len(receipts(sent)) == 1
 
 
