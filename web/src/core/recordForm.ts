@@ -115,6 +115,8 @@ const sameEdit = (a: unknown, b: unknown) => (Array.isArray(a) || Array.isArray(
  */
 export function useRecordEdits(recordId: string | number, saved: FieldValues, { within = '' }: { within?: string } = {}) {
   const [store, setStore] = useState<Record<string, FieldValues>>({});
+  // What each edited field held when it was first edited, so a save can tell that someone else changed it since.
+  const [bases, setBases] = useState<Record<string, FieldValues>>({});
   const edits = store[recordId] || NO_EDITS;
   const changed = changedFields(edits, saved, sameEdit);
   const dirty = Object.keys(changed).length > 0 || Object.keys(store).some((id) => id !== String(recordId));
@@ -126,25 +128,36 @@ export function useRecordEdits(recordId: string | number, saved: FieldValues, { 
     return Object.keys(next).length ? { ...others, [recordId]: next } : others;
   });
 
+  const rebase = (next: FieldValues) => setBases((prev) => ({ ...prev, [recordId]: { ...prev[recordId], ...next } }));
+
   return {
     values: { ...saved, ...edits },
     /** Only the fields that differ from the saved record. */
     changed,
+    /** What each changed field held when the person began to change it. */
+    basedOn: Object.fromEntries(Object.keys(changed).map((name) => [name, (bases[recordId] || NO_EDITS)[name] ?? saved[name]])),
     /** Ids of all records with unsaved edits. */
     dirtyIds: Object.keys(store),
-    setValues: (patch: FieldValues) => update((next) => {
-      for (const [name, value] of Object.entries(patch)) {
-        if (sameEdit(value, saved[name])) delete next[name];
-        else next[name] = value;
-      }
-      return next;
-    }),
+    setValues: (patch: FieldValues) => {
+      rebase(Object.fromEntries(Object.keys(patch).filter((name) => !(name in edits)).map((name) => [name, saved[name]])));
+      update((next) => {
+        for (const [name, value] of Object.entries(patch)) {
+          if (sameEdit(value, saved[name])) delete next[name];
+          else next[name] = value;
+        }
+        return next;
+      });
+    },
     /** Forget edits that were saved, keeping anything typed while the request was running. */
-    markSaved: (submitted: Record<string, JsonAnswer>) => update((next) => {
-      for (const [name, value] of Object.entries(submitted)) {
-        if (sameEdit(next[name], value)) delete next[name];
-      }
-      return next;
-    }),
+    markSaved: (submitted: Record<string, JsonAnswer>) => {
+      // What was typed while the request ran now changes what was just saved.
+      rebase(submitted);
+      update((next) => {
+        for (const [name, value] of Object.entries(submitted)) {
+          if (sameEdit(next[name], value)) delete next[name];
+        }
+        return next;
+      });
+    },
   };
 }

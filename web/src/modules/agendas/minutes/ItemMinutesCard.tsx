@@ -17,7 +17,7 @@
 
 import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { itemMinutes, rollCallRows, trimmed, voteChange } from '../rollCall.js';
+import { itemChanges, itemMinutes, rollCallRows, voteChange } from '../rollCall.js';
 import { useRecordEdits } from '../../../core/recordForm.js';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -35,7 +35,7 @@ interface ItemMinutesCardProps {
 export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }: ItemMinutesCardProps) {
   const saved = itemMinutes(item);
   const edits = useRecordEdits(item.id, saved);
-  const { changed, setValues, markSaved } = edits;
+  const { changed, basedOn, setValues, markSaved } = edits;
   const values = edits.values as typeof saved;
   const [addedMembers, setAddedMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState('');
@@ -64,7 +64,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
     try {
       const updated = await api(`/api/agendas/${agendaId}/items/${item.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(trimmed(changed)),
+        body: JSON.stringify(itemChanges(changed, basedOn)),
       });
       onSaved?.(updated);
       markSaved(changed);

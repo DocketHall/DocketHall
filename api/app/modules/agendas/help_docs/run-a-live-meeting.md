@@ -46,6 +46,7 @@ Select the item, change what is wrong and save again. Select **Live Board On** t
 
 ## If something goes wrong
 
+- "Someone else saved this item after you opened it": two people were recording the same item. Reload the page, check what is saved, and record your change again.
 - "A motion passes only with more ayes than nays": check the votes, or record another result, such as Failed. If your rules need more than a simple majority, the app does not check that for you.
 - "The person who made the motion cannot also second it": change **Motion By** or **Second By**.
 - "Unsaved changes": save before you leave the page, or the entries are lost.

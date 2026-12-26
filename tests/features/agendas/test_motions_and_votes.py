@@ -16,7 +16,7 @@
 """What can be recorded as a motion, a second and a result."""
 import pytest
 
-from tests.support.agendas import make_agenda
+from tests.support.agendas import get_agenda, make_agenda
 
 
 def roll(*votes):
@@ -106,3 +106,35 @@ def test_an_item_is_changed_only_through_its_own_agenda(admin_client):
     agenda, other = make_agenda(admin_client, "Paving"), make_agenda(admin_client, "Budget")
     res = admin_client.patch(f"/api/agendas/{other['id']}/items/{agenda['items'][0]['id']}", json={"minutes_action": "Tabled"})
     assert res.status_code == 404, res.text
+
+
+@pytest.mark.parametrize(("field", "theirs", "mine"), [
+    ("minutes_action", "Passed", "Tabled"),
+    ("minutes_motion_by", "Lee", "Patel"),
+    ("minutes_second_by", "Lee", "Patel"),
+    ("minutes_vote", "5-0", "3-2"),
+    ("minutes_notes", "Theirs.", "Mine."),
+    ("ordinance_number", "Ord 1", "Ord 2"),
+    ("minutes_roll_call", [{"member": "Lee", "vote": "aye"}], [{"member": "Patel", "vote": "aye"}]),
+])
+def test_a_second_recorder_does_not_erase_what_the_first_saved(admin_client, field, theirs, mine):
+    agenda = make_agenda(admin_client, "Paving")
+    url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"
+    blank = [] if field == "minutes_roll_call" else ""
+    assert admin_client.patch(url, json={field: theirs, "based_on": {field: blank}}).status_code == 200
+    res = admin_client.patch(url, json={field: mine, "based_on": {field: blank}})
+    assert res.status_code == 409, res.text
+    assert "Someone else saved this item" in res.json()["detail"]
+    assert get_agenda(admin_client, agenda["id"])["items"][0][field] == theirs
+    # The same entry twice loses nothing, and after a reload the change goes through.
+    assert admin_client.patch(url, json={field: theirs, "based_on": {field: blank}}).status_code == 200
+    assert admin_client.patch(url, json={field: mine, "based_on": {field: theirs}}).status_code == 200
+
+
+def test_the_order_of_a_roll_call_is_not_a_change_to_it(admin_client):
+    agenda = make_agenda(admin_client, "Paving")
+    url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"
+    votes = [{"member": "Lee", "vote": "aye"}, {"member": "Patel", "vote": "aye"}]
+    assert admin_client.patch(url, json={"minutes_roll_call": votes}).status_code == 200
+    res = admin_client.patch(url, json={"minutes_roll_call": votes[:1], "based_on": {"minutes_roll_call": votes[::-1]}})
+    assert res.status_code == 200, res.text

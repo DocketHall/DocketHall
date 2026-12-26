@@ -20,7 +20,7 @@ import { api } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useRecordEdits } from '../../../core/recordForm.js';
 import { useToast } from '../../../core/toast.jsx';
-import { itemMinutes, trimmed } from '../rollCall.js';
+import { itemChanges, itemMinutes } from '../rollCall.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
 
@@ -37,7 +37,7 @@ export default function useItemRecord({ agenda, items, idx, setIdx, onAgendaUpda
   const item = items[idx] || null;
   const saved = itemMinutes(item);
   const edits = useRecordEdits(item?.id ?? 'none', saved);
-  const { changed, dirtyIds, setValues, markSaved } = edits;
+  const { changed, basedOn, dirtyIds, setValues, markSaved } = edits;
   // recordForm.js keeps edits by name, so their types are those of the saved record.
   const values = edits.values as typeof saved;
   const [saving, setSaving] = useState(false);
@@ -62,7 +62,7 @@ export default function useItemRecord({ agenda, items, idx, setIdx, onAgendaUpda
     try {
       const updated = await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(trimmed(changed)),
+        body: JSON.stringify(itemChanges(changed, basedOn)),
       });
       onAgendaUpdated?.(updated);
       markSaved(changed);
