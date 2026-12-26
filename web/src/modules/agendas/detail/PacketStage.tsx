@@ -18,15 +18,18 @@
 import React from 'react';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
 import AgendaContentsTab from '../AgendaContentsTab.jsx';
+import { isAgendaFinalized } from '../backlog/agendaRules.js';
+import SchedulePublishing from './SchedulePublishing.jsx';
 import type { UserPayload } from '../../../core/types.js';
-import type { Agenda } from '../types.js';
+import type { Agenda, UpdateAgenda } from '../types.js';
 
 interface PacketStageProps {
   agenda: Agenda;
   me?: UserPayload | null;
+  setAgenda: UpdateAgenda;
 }
 
-export default function PacketStage({ agenda, me = null }: PacketStageProps) {
+export default function PacketStage({ agenda, me = null, setAgenda }: PacketStageProps) {
   return (
     <>
       <div className="card gap-below">
@@ -45,6 +48,7 @@ export default function PacketStage({ agenda, me = null }: PacketStageProps) {
           </div>
         </div>
       </div>
+      {!isAgendaFinalized(agenda) && <SchedulePublishing agenda={agenda} setAgenda={setAgenda} />}
       <AgendaContentsTab agenda={agenda} />
     </>
   );

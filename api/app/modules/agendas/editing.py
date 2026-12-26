@@ -35,7 +35,7 @@ from .helpers import (
     load_preferences, log_agenda_event, media_row, media_text_problem, require_image_descriptions, validate_media,
 )
 from .models import AgendaPatch
-from .publishing import finalize_agenda, named_finalized, notify_agenda_finalized
+from .publishing import finalize_agenda, named_finalized, notify_agenda_finalized, require_meeting_date
 from .services import loaded_agenda, rental_warning, require_configured_body
 
 
@@ -243,6 +243,8 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict, request: Request)
         schedule = _schedule_changes(conn, agenda_id, body)
         before = _Details(prev["title"], prev["body"], prev["meeting_date"], prev["meeting_time"])
         details = _new_details(before, body)
+        if schedule.get("scheduled_publish_at"):
+            require_meeting_date(details.meeting_date)
         if minutes_locked and details != before:
             # These details are printed at the top of the approved minutes.
             raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")

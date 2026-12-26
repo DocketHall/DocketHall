@@ -361,7 +361,7 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
         "       media_url, media_type, minutes_status, amended_at, "
         "       uploaded_packet_key, uploaded_packet_name, "
         "       uploaded_minutes_key, uploaded_minutes_name, live_item_id, live_board_active, "
-        "       media_transcript, media_captions_name, media_captions_confirmed "
+        "       media_transcript, media_captions_name, media_captions_confirmed, scheduled_publish_at "
         "FROM agendas WHERE id = %s",
         (agenda_id,),
     ).fetchone()
@@ -478,6 +478,7 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
         "uploaded_minutes_name": row["uploaded_minutes_name"] or "",
         "live_item_id": row["live_item_id"],
         "live_board_active": bool(row["live_board_active"]),
+        "scheduled_publish_at": row["scheduled_publish_at"].isoformat() if row["scheduled_publish_at"] else None,
         "items": items,
         "activity_log": [
             {
