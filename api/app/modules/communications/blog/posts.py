@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, UTC
 
-from fastapi import HTTPException, Request, Response
+from fastapi import HTTPException, Response
 from psycopg.types.json import Jsonb
 
 from . import queries
@@ -55,7 +55,7 @@ def _check_dates(conn: Conn, publish_at: datetime | None, expires_at: date | Non
         raise field_error("The stop date is before the post is published.", "expires_at")
 
 
-def add_post(body: PostIn, user: dict, *, request: Request | None = None) -> dict:
+def add_post(body: PostIn, user: dict) -> dict:
     """Add a blog post, and announce it if it is out now."""
     require_not_demo_mode("Creating blog posts")
     title = body.title.strip()
@@ -89,7 +89,7 @@ def add_post(body: PostIn, user: dict, *, request: Request | None = None) -> dic
         values["include_in_rss"] = post_included_in_rss(_rss_policy(conn, body.category_id), body.include_in_rss)
         values["slug"] = queries.unique_slug(conn, "blog_posts", body.slug or title, "post")
         post = row_to_post(queries.post(conn, queries.insert_post(conn, values)))
-        announce(conn, post, send_subscribers=body.notify_subscribers, request=request, not_to=user.get("email", ""))
+        announce(conn, post, send_subscribers=body.notify_subscribers, not_to=user.get("email", ""))
     record_audit(user["username"], "blog.post_create", "blog_posts", str(post["id"]), f"Created blog post '{title}' ({post['computed_status']})")
     return post
 
@@ -120,7 +120,7 @@ def _rss_changes(policy: str, body: PostPatch) -> dict:
     return {"include_in_rss": post_included_in_rss(policy, bool(body.include_in_rss))}
 
 
-def edit_post(post_id: int, body: PostPatch, user: dict, *, request: Request | None = None) -> dict:
+def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
     """Change a blog post, and announce it when it first comes out."""
     require_not_demo_mode("Updating blog posts")
     if body.title is not None and not body.title.strip():
@@ -151,7 +151,7 @@ def edit_post(post_id: int, body: PostPatch, user: dict, *, request: Request | N
             queries.set_pending_announcement(conn, post_id, pending)
             post["notify_on_publish"] = pending == "subscribers"
         if post["is_published"] and (not prev["is_published"] or was_pending or body.notify_subscribers):
-            announce(conn, post, send_subscribers=send_subscribers, request=request, not_to=user.get("email", ""))
+            announce(conn, post, send_subscribers=send_subscribers, not_to=user.get("email", ""))
     record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
     return post
 

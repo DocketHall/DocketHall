@@ -85,9 +85,9 @@ def confirm_reservation_page(token: str = Query(..., min_length=8, max_length=12
 @router.post(
     "/reservations/public/confirm", response_class=HTMLResponse, dependencies=[Depends(require_public_card_enabled("reservations"))]
 )
-def confirm_reservation(request: Request, token: str = Query(..., min_length=8, max_length=128)):
+def confirm_reservation(token: str = Query(..., min_length=8, max_length=128)):
     try:
-        res = reservation_requests.confirm(token, request)
+        res = reservation_requests.confirm(token)
     except HTTPException as exc:
         return email_link_page("Request Not Sent", f"{exc.detail}.", status_code=exc.status_code)
     if not res:
@@ -156,11 +156,10 @@ def list_reservations(
 def update_reservation(
     res_id: int,
     body: ReservationPatch,
-    request: Request,
     user: dict = Depends(require_permission("calendar.manage")),
 ):
     # audit-exempt: reservations.edit_reservation calls record_audit()
-    return reservations.edit_reservation(res_id, body, user, request=request)
+    return reservations.edit_reservation(res_id, body, user)
 
 
 @router.delete("/reservations/{res_id}")

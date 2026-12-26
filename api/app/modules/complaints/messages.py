@@ -16,7 +16,7 @@
 """Messages between staff and the person who complained, and notes staff keep to themselves."""
 from __future__ import annotations
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ... import mail
@@ -75,7 +75,7 @@ def complaint_link(row: Row) -> str:
     return f"/#complaints/{row['complaint_number']}"
 
 
-def _tell_complainant(conn: Conn, row: Row, text: str, request: Request) -> None:
+def _tell_complainant(conn: Conn, row: Row, text: str) -> None:
     email = (row["complainant_email"] or "").strip()
     if not email and row["complainant_user_id"]:
         email = queries.account_email(conn, row["complainant_user_id"])
@@ -88,23 +88,21 @@ def _tell_complainant(conn: Conn, row: Row, text: str, request: Request) -> None
             f"[DocketHall] Update on Complaint {row['complaint_number']}",
             f"City staff posted an update regarding complaint {row['complaint_number']}:\n\n{text}\n\nTo reply, {reply}.",
             link_path=complaint_link(row),
-            request=request,
             conn=conn,
         )
 
 
-def _tell_staff(conn: Conn, row: Row, text: str, request: Request) -> None:
+def _tell_staff(conn: Conn, row: Row, text: str) -> None:
     send_notification_email(
         "complaints_submitted",
         f"[DocketHall] Resident Reply on Complaint {row['complaint_number']}",
         f"The complainant posted a reply on complaint {row['complaint_number']}:\n\n{text}",
         link_path=f"/app#complaints-manage/{row['id']}",
-        request=request,
         conn=conn,
     )
 
 
-def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict, request: Request) -> dict:
+def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict) -> dict:
     text = body.body.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Message text is required")
@@ -126,16 +124,16 @@ def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict, reques
         )
         if not is_mgr:
             case = _resident_case(conn, row, user)
-            _tell_staff(conn, row, text, request)
+            _tell_staff(conn, row, text)
             return case
         case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
         if not internal and user["id"] != row["complainant_user_id"]:
-            _tell_complainant(conn, row, text, request)
+            _tell_complainant(conn, row, text)
         return case
 
 
 def confirm_receipt(
-    conn: Conn, email: str, subject: str, body: str, link_path: str, request: Request | None, *, purpose: str
+    conn: Conn, email: str, subject: str, body: str, link_path: str, *, purpose: str
 ) -> bool:
     """Send the number of what was just sent in to the address given with it.
 
@@ -146,6 +144,6 @@ def confirm_receipt(
         return False
     if not check_public_confirm_email_rate_limit(email, purpose):
         return True
-    mail.send_direct_email([email], subject, body, link_path=link_path, request=request, conn=conn)
+    mail.send_direct_email([email], subject, body, link_path=link_path, conn=conn)
     return False
 

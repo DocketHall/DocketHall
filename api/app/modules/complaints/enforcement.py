@@ -40,12 +40,11 @@ _MAX_FILES_PER_VISITOR = 60
 def issue_notice_of_violation(
     complaint_id: int,
     body: NoticeOfViolationIn,
-    request: Request,
     user: dict = Depends(require_permission("complaints.manage")),
 ):
     """Issue a Section 618.040 Notice of Violation (compliance deadline <= 60 days)."""
     # audit-exempt: issue_notice calls record_audit()
-    return violation_notices.issue_notice(complaint_id, body, user, request)
+    return violation_notices.issue_notice(complaint_id, body, user)
 
 
 @router.post("/{complaint_id}/documents")
@@ -125,12 +124,11 @@ def delete_complaint_document(
 def post_complaint_message(
     complaint_id: int,
     body: ComplaintMessageIn,
-    request: Request,
     user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
 ):
     """Post a two-way message on a complaint (or internal staff note)."""
     # audit-exempt: logged in complaint_activity_log
-    return messages.post_message(complaint_id, body, user, request)
+    return messages.post_message(complaint_id, body, user)
 
 
 @router.delete("/{complaint_id}")

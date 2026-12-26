@@ -16,7 +16,7 @@
 """What the routes for council proposals share: which agendas take them, their locks, their files and their emails."""
 import uuid
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from ...mail import send_direct_email
@@ -75,12 +75,12 @@ def require_open_for_files(sub: Row) -> None:
 
 
 def email_submitter(
-    conn: Conn, submitted_by: int | None, subject: str, body: str, *, link_path: str, request: Request | None
+    conn: Conn, submitted_by: int | None, subject: str, body: str, *, link_path: str
 ) -> None:
     """Tell the person who made a proposal, if their account still exists and has an address."""
     row = conn.execute("SELECT email FROM users WHERE id = %s", (submitted_by,)).fetchone()
     if row and (row["email"] or "").strip():
-        send_direct_email([row["email"]], subject, body, link_path=link_path, request=request, conn=conn)
+        send_direct_email([row["email"]], subject, body, link_path=link_path, conn=conn)
 
 
 def copy_submission_doc_object(src_key: str, prefix: str, filename: str) -> str:

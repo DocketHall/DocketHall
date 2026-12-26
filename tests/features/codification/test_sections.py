@@ -628,7 +628,6 @@ class SectionsTests(unittest.TestCase):
         self.assertEqual(ctx_img.exception.status_code, 404)
 
     def test_codification_mutations_enforce_demo_mode(self):
-        req = MagicMock()
         user = {"username": "demo"}
         with patch("app.auth.config.is_demo_mode", return_value=True):
             with self.assertRaises(HTTPException) as c1:
@@ -638,10 +637,10 @@ class SectionsTests(unittest.TestCase):
                 codif_routes.update_chapter(1, codif_routes.ChapterPatch(title="General"), user)
             self.assertEqual(c2.exception.status_code, 403)
             with self.assertRaises(HTTPException) as c3:
-                codif_routes.create_section(codif_routes.SectionIn(chapter_id=1, section_number="1.01", title="Sec"), req, user)
+                codif_routes.create_section(codif_routes.SectionIn(chapter_id=1, section_number="1.01", title="Sec"), user)
             self.assertEqual(c3.exception.status_code, 403)
             with self.assertRaises(HTTPException) as c4:
-                codif_routes.update_section(1, codif_routes.SectionPatch(title="Sec"), req, user)
+                codif_routes.update_section(1, codif_routes.SectionPatch(title="Sec"), user)
             self.assertEqual(c4.exception.status_code, 403)
 
     def test_upsert_section_tree_depth_node_limit_and_parent_cycle_check(self):

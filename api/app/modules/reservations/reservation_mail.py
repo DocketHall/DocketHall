@@ -19,7 +19,6 @@
 """
 from __future__ import annotations
 
-from fastapi import Request
 
 from ... import stripe_api
 from ...mail import send_direct_email, send_notification_email
@@ -41,7 +40,7 @@ def reservation_when(res: dict) -> str:
     return f"{in_words(res['event_date'])} (Full Day / 24hrs)"
 
 
-def ask_to_confirm(res: dict, link: str, request: Request, *, conn: Conn) -> bool:
+def ask_to_confirm(res: dict, link: str, *, conn: Conn) -> bool:
     """Send the link that proves the address. False when no message could be sent."""
     return bool(send_direct_email(
         [res["requester_email"]],
@@ -50,12 +49,11 @@ def ask_to_confirm(res: dict, link: str, request: Request, *, conn: Conn) -> boo
         f"To send the request to city staff, open this link and press Confirm: {link}\n\n"
         f"The date is not held until you confirm. The link expires in {CONFIRM_LINK_HOURS} hours. "
         "If you did not ask for this, ignore this email.",
-        request=request,
         conn=conn,
     ))
 
 
-def tell_staff(res: dict, request: Request, *, conn: Conn) -> None:
+def tell_staff(res: dict, *, conn: Conn) -> None:
     unverified = "" if res["contact_verified"] else (
         "\nThe requester's contact details have not been verified, so this request does not hold the date."
     )
@@ -65,19 +63,17 @@ def tell_staff(res: dict, request: Request, *, conn: Conn) -> None:
         f"{res['requester_name']} requested to reserve {res['facility_name']} on {reservation_when(res)} "
         f"(Fee: {res['fee_amount']}).{unverified}",
         link_path="/app#calendar-manage",
-        request=request,
         conn=conn,
     )
 
 
-def say_received(res: dict, request: Request, *, conn: Conn) -> None:
+def say_received(res: dict, *, conn: Conn) -> None:
     send_direct_email(
         [res["requester_email"]],
         f"[DocketHall] Reservation Request Received: {res['reservation_number']}",
         f"We received your request ({res['reservation_number']}) to reserve {res['facility_name']} on {reservation_when(res)} "
         f"(Fee: {res['fee_amount']}). City staff will review and confirm your reservation.",
         link_path=facility_path(res["facility_id"], res["facility_name"]),
-        request=request,
         conn=conn,
     )
 
@@ -118,7 +114,7 @@ _WHAT_HAPPENED = {
 PAYMENT_WORDS = {"unpaid": "not paid yet", "paid": "paid", "waived": "nothing to pay"}
 
 
-def tell_new_status(res: dict, request: Request | None, *, conn: Conn) -> None:
+def tell_new_status(res: dict, *, conn: Conn) -> None:
     send_direct_email(
         [res["requester_email"]],
         f"[DocketHall] Reservation {res['reservation_number']} {res['status'].title()}",
@@ -133,6 +129,5 @@ def tell_new_status(res: dict, request: Request | None, *, conn: Conn) -> None:
         )
         + _how_to_pay(conn, res),
         link_path=facility_path(res["facility_id"], res["facility_name"]),
-        request=request,
         conn=conn,
     )

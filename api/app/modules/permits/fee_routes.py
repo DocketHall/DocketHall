@@ -221,10 +221,10 @@ def _announce_entry(
         conn=conn,
     )
     if entry.entry_type == "fee":
-        _ask_for_payment(conn, permit, request)
+        _ask_for_payment(conn, permit)
 
 
-def _ask_for_payment(conn: Conn, permit: dict, request: Request | None) -> None:
+def _ask_for_payment(conn: Conn, permit: dict) -> None:
     """Email the applicant what is now owed, when a new charge leaves a balance the city can take."""
     cents = permit["fee_summary"]["balance_due_cents"]
     if cents <= 0:  # harmless: the payment context is not payable without a balance, so nothing is sent either way
@@ -232,7 +232,7 @@ def _ask_for_payment(conn: Conn, permit: dict, request: Request | None) -> None:
     applicant_email = resolve_applicant_email(conn, permit)
     pay_ctx = build_payment_context(conn, permit)
     send_permit_payment_request(
-        applicant_email, permit, pay_ctx, request=request, balance_due_text=f"${cents / 100:,.2f}", conn=conn,
+        applicant_email, permit, pay_ctx, balance_due_text=f"${cents / 100:,.2f}", conn=conn,
     )
 
 
@@ -583,5 +583,5 @@ def calculate_permit_fees(
             request=request,
             conn=conn,
         )
-        _ask_for_payment(conn, updated, request)
+        _ask_for_payment(conn, updated)
     return updated

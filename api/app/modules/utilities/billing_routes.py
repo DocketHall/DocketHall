@@ -21,7 +21,7 @@ Each checks the request and the permission, and records the change. The rules ar
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
 from ...audit import record_audit
@@ -51,19 +51,19 @@ def list_utility_batches(_: dict = Depends(require_utilities_staff)):
 
 
 @batches_router.post("/batches/{batch_id}/email")
-def email_utility_batch(batch_id: str, request: Request, user: dict = Depends(require_utilities_staff)):
+def email_utility_batch(batch_id: str, user: dict = Depends(require_utilities_staff)):
     """Email the customers of a batch that staff have checked."""
     # audit-exempt: billing.release_statements calls record_audit()
     require_not_demo_mode("Emailing utility statements")
-    return billing.release_statements(batch_id.strip(), None, user["username"], request)
+    return billing.release_statements(batch_id.strip(), None, user["username"])
 
 
 @batches_router.post("/bills/{bill_id}/email")
-def email_utility_bill(bill_id: int, request: Request, user: dict = Depends(require_utilities_staff)):
+def email_utility_bill(bill_id: int, user: dict = Depends(require_utilities_staff)):
     """Email the customer of one statement that staff have checked."""
     # audit-exempt: billing.release_statements calls record_audit()
     require_not_demo_mode("Emailing utility statements")
-    return billing.release_statements("", bill_id, user["username"], request)
+    return billing.release_statements("", bill_id, user["username"])
 
 
 @batches_router.get("/batches/{batch_id}/statements.pdf")
@@ -89,7 +89,6 @@ def download_utility_batch_pdf(
 
 @late_fees_router.post("/apply-late-fees")
 def apply_utility_late_fees(
-    request: Request,
     send_emails: bool = True,
     dry_run: bool = False,
     user: dict = Depends(require_utilities_staff),
@@ -98,4 +97,4 @@ def apply_utility_late_fees(
     # audit-exempt: apply_late_fees_impl calls record_audit()
     if send_emails and not dry_run:
         require_not_demo_mode("Sending utility late fee emails")
-    return billing.apply_utility_late_fees(request, send_emails=send_emails, dry_run=dry_run, user=user)
+    return billing.apply_utility_late_fees(send_emails=send_emails, dry_run=dry_run, user=user)

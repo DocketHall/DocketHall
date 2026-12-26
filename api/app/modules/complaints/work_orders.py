@@ -138,7 +138,6 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
                 f"[DocketHall] New 311 Request: {wo['work_order_number']}",
                 f"Category: {wo['category']}\nLocation: {wo['location']}{pin}\nDescription: {wo['description']}",
                 link_path="/app#complaints-manage/work_orders",
-                request=request,
                 conn=conn,
             )
         number = wo["work_order_number"]
@@ -150,7 +149,6 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
             "To check on it, enter that number under Track 311 Work Order # on the city's website. "
             "We email you when work starts, when it is done, or if it is cancelled.",
             "/#complaints",
-            request,
             purpose="service_request",
         )
     if held:

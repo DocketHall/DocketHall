@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reminder email to contractors and to the agents of compliance programs."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
 from ... import rate_limit, tenancy
@@ -33,7 +33,6 @@ router = APIRouter()
 
 @router.post("/contractors/send-reminders")
 def send_contractor_renewal_reminders(
-    request: Request,
     user: dict = Depends(require_licensing_staff),
 ):
     """Send renewal reminder emails to contractors whose license, insurance or bond is expired or expires within 30 days, or who have no insurance on record.
@@ -78,7 +77,6 @@ def send_contractor_renewal_reminders(
             f"- Insurance Expiration: {in_words(c['insurance_expires_at']) or '—'}\n\n"
             "Please submit updated documentation to City Hall to maintain permit eligibility.",
             link_path="/app/my-account/contractor",
-            request=request,
         )
         if queued:
             sent.append(email)
@@ -90,7 +88,6 @@ def send_contractor_renewal_reminders(
 
 @router.post("/compliance-programs/send-reminders")
 def send_compliance_program_reminders(
-    request: Request,
     user: dict = Depends(require_licensing_staff),
 ):
     """Remind agents of inspections, and of reinspections after a failed one, that are overdue or due within 30 days."""
@@ -132,7 +129,6 @@ def send_compliance_program_reminders(
             f"is {'overdue' if days < 0 else 'due soon'} (Due Date: {in_words(p['next_inspection_date']) or 'not set'}).\n\n"
             f"Please contact City Hall to schedule your {kind}.",
             link_path="/directory",
-            request=request,
         )
         if queued:
             sent.append(email)

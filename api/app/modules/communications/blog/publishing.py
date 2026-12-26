@@ -18,7 +18,6 @@ from __future__ import annotations
 
 from datetime import datetime, UTC
 
-from fastapi import Request
 
 from . import queries
 from .helpers import row_to_post
@@ -31,7 +30,7 @@ from ....rows import Conn
 from ....subscriptions import notify_topic_subscribers
 
 
-def announce(conn: Conn, post: dict, *, send_subscribers: bool, request: Request | None, not_to: str = "") -> None:
+def announce(conn: Conn, post: dict, *, send_subscribers: bool, not_to: str = "") -> None:
     """Does nothing while the public cannot read the post. `not_to` is the address of whoever publishes it."""
     if post["computed_status"] != "published" or not post["category_is_public"]:
         return
@@ -42,7 +41,6 @@ def announce(conn: Conn, post: dict, *, send_subscribers: bool, request: Request
         f"[DocketHall] New Blog Post: {post['title']}",
         f"A blog article was published in {post['category_name']}: {post['title']}\n\n{summary_text}",
         link_path=link_path,
-        request=request,
         conn=conn,
         not_to=not_to,
     )
@@ -52,12 +50,11 @@ def announce(conn: Conn, post: dict, *, send_subscribers: bool, request: Request
             f"[DocketHall] {post['category_name']}: {post['title']}",
             f"{post['title']}\n\n{summary_text}",
             link_path=link_path,
-            request=request,
             conn=conn,
         )
 
 
-def run_scheduled_publishing(request: Request | None = None) -> int:
+def run_scheduled_publishing() -> int:
     """Announce scheduled posts whose publish time has arrived.
 
     Each post is claimed (its pending flag cleared) before anything is sent, so overlapping
@@ -72,5 +69,5 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
         ]
         for post, pending in due:
             record_audit("system", "blog.scheduled_publish", "blog_posts", str(post["id"]), f"Scheduled blog post '{post['title']}' went live", conn=conn)
-            announce(conn, post, send_subscribers=pending == "subscribers", request=request)
+            announce(conn, post, send_subscribers=pending == "subscribers")
     return len(due)

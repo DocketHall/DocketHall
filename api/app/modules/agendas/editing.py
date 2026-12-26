@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import NamedTuple
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ...audit import record_audit
 from ...db import pool
@@ -213,11 +213,11 @@ def _record_amendment(conn: Conn, agenda_id: int, amended: str, username: str) -
     )
 
 
-def _move(conn: Conn, agenda_id: int, prev_status: str, change: _CategoryChange, user: dict, request: Request) -> dict:
+def _move(conn: Conn, agenda_id: int, prev_status: str, change: _CategoryChange, user: dict) -> dict:
     """Publish the agenda or log its new category, and return it as it now is."""
     if change.finalizes:
         agenda, _ = finalize_agenda(conn, agenda_id, user, status=change.status)
-        notify_agenda_finalized(agenda, user, request, conn=conn)
+        notify_agenda_finalized(agenda, user, conn=conn)
         return agenda
     if change.status is not None and change.status != prev_status:
         action = f"moved to {change.status}" if change.status else f"removed from {prev_status}"
@@ -225,7 +225,7 @@ def _move(conn: Conn, agenda_id: int, prev_status: str, change: _CategoryChange,
     return loaded_agenda(conn, agenda_id)
 
 
-def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict, request: Request) -> EditedAgenda:
+def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
     """Save what was sent and leave the rest. Publishing and its messages are saved in the same transaction."""
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_agenda(conn, agenda_id)
@@ -258,7 +258,7 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict, request: Request)
             _require_public_recording_ready(conn, agenda_id, recording, scheduling=bool(schedule))
         if amended:
             _record_amendment(conn, agenda_id, amended, user["username"])
-        agenda = _move(conn, agenda_id, prev["status"], category, user, request)
+        agenda = _move(conn, agenda_id, prev["status"], category, user)
         rescheduled = (details.meeting_date, details.meeting_time) != (before.meeting_date, before.meeting_time)
         warning = rental_warning(conn, details.meeting_date, details.meeting_time) if rescheduled else ""
         agenda = {**agenda, "rental_warning": warning}

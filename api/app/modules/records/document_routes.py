@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Addresses for contracts, resolutions and other documents, for residents and staff."""
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ...auth.config import require_not_demo_mode
@@ -82,11 +82,10 @@ def list_records(
 @router.post("", status_code=201)
 def create_record(
     body: RecordCreateIn,
-    request: Request,
     user: dict = Depends(require_permission("records.manage")),
 ):
     # audit-exempt: documents.add_record calls record_audit()
-    return documents.add_record(body, user, request=request)
+    return documents.add_record(body, user)
 
 
 @router.patch("/{doc_id}")

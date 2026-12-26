@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -79,7 +79,7 @@ def _move_case_on(conn: Conn, complaint_id: int, outcome: str, visit_date: str, 
         queries.return_to_reinspection(conn, complaint_id)
 
 
-def add_visit(complaint_id: int, body: ReinspectionIn, user: dict, request: Request) -> dict:
+def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
     """Record a visit, or a later deadline, and move the case on."""
     outcome = body.outcome.strip().lower()
     if outcome not in VALID_REINSPECTION_OUTCOMES:
@@ -111,7 +111,7 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict, request: Requ
         )
         row = queries.case_row(conn, complaint_id)
         if row and row["status"] != dates["status"]:
-            tell_of_status(conn, row, request)
+            tell_of_status(conn, row)
         return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
 
 

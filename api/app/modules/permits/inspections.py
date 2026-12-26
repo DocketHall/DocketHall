@@ -324,7 +324,6 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     checklist, notes,
                 ),
                 link_path=f"/app#my-permits/{permit_id}",
-                request=request,
                 conn=conn,
             )
     return updated
@@ -430,7 +429,6 @@ def edit_inspection(
                 f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + row['result'].title() + ')'} — Permit {permit['permit_number']}",
                 notice,
                 link_path=f"/app#my-permits/{permit_id}",
-                request=request,
                 conn=conn,
             )
     return updated

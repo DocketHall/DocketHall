@@ -16,7 +16,7 @@
 """Changing a permit's status: the gates, expiry and automatic issue."""
 from datetime import date, timedelta
 import logging
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 from typing import Any
 
 from ...audit import record_audit
@@ -305,7 +305,7 @@ def _describe_status_change(
     }
 
 
-def notify_permit_status_change(change: dict, *, request: Request | None = None, payment_text: str = "", conn: Conn | None = None) -> None:
+def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: Conn | None = None) -> None:
     """Send the webhook and applicant email for a committed `apply_permit_status_change` result."""
     if not change.get("changed"):
         return
@@ -334,7 +334,6 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
             f"[DocketHall] Permit {change['permit_number']}: {headline}",
             "\n\n".join(paragraphs),
             link_path=f"/app#my-permits/{change['id']}",
-            request=request,
             conn=conn,
         )
 

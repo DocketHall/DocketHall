@@ -23,7 +23,7 @@ from __future__ import annotations
 from datetime import datetime
 from urllib.parse import urlsplit
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
 from ...audit import record_audit
@@ -191,7 +191,7 @@ def remove_chapter(chapter_id: int) -> Row:
 # ------------------------------------------------------------------ sections
 
 
-def add_section(body: SectionIn, user: dict, *, request: Request | None = None) -> dict:
+def add_section(body: SectionIn, user: dict) -> dict:
     """Add a section to the City Code, and tell subscribers if residents can see it."""
     require_not_demo_mode("Creating code sections")
     sec_num = body.section_number.strip()
@@ -222,7 +222,7 @@ def add_section(body: SectionIn, user: dict, *, request: Request | None = None) 
             "change_summary": "Section created", "new_body": values["body"], "edited_by": user["username"],
         })
         if section_publicly_visible(conn, row["id"]):
-            announce_section_update({"section_number": sec_num, "title": title, "announce": "added"}, request, conn=conn)
+            announce_section_update({"section_number": sec_num, "title": title, "announce": "added"}, conn=conn)
     record_audit(user["username"], "codification.section_created", "code_sections", row["id"], f"Created section {sec_num}: {title}")
     return {"id": row["id"], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": values["node_type"],
             "is_published": body.is_published, "updated_at": row["updated_at"].isoformat(),
@@ -314,7 +314,7 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
     return out
 
 
-def announce_section_update(section: dict, request: Request | None = None, *, conn: Conn | None = None) -> None:
+def announce_section_update(section: dict, *, conn: Conn | None = None) -> None:
     """Tell City Code subscribers about an edit residents can see. Call after the edit has committed."""
     if not section.get("announce"):
         return
@@ -326,7 +326,6 @@ def announce_section_update(section: dict, request: Request | None = None, *, co
         f"Municipal Code Section {section['section_number']} ({section['title']}) "
         f"{'has been published' if added else 'was updated'}.",
         link_path="/#codification",
-        request=request,
         conn=conn,
     )
 
@@ -354,14 +353,14 @@ def announce_published_sections(conn: Conn, section_ids: set[int]) -> None:
     )
 
 
-def edit_section(section_id: int, body: SectionPatch, user: dict, *, request: Request | None = None) -> dict:
+def edit_section(section_id: int, body: SectionPatch, user: dict) -> dict:
     """Save an edit to a code section, tell subscribers, and record it."""
     require_not_demo_mode("Updating code sections")
     changes = body.model_dump(include=body.model_fields_set)
     try:
         with pool.connection() as conn, conn.transaction():
             section = apply_section_update(conn, section_id, changes, user)
-            announce_section_update(section, request, conn=conn)
+            announce_section_update(section, conn=conn)
     except UniqueViolation:
         raise HTTPException(status_code=409, detail="Section number already exists in this chapter") from None
     if section["changed_fields"]:

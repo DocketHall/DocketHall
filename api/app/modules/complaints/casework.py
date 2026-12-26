@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from ... import mail
 from ...audit import record_audit
@@ -185,7 +185,7 @@ def _what_changed(prev: Row, row: Row, *, status_changed: bool, hearing_requeste
     return "; ".join(parts)
 
 
-def tell_of_status(conn: Conn, row: Row, request: Request | None) -> None:
+def tell_of_status(conn: Conn, row: Row) -> None:
     """Email the person who complained, if they gave an address, what the case's status is now."""
     if not row["complainant_email"]:
         return
@@ -195,7 +195,6 @@ def tell_of_status(conn: Conn, row: Row, request: Request | None) -> None:
         f"[DocketHall] Code Complaint {row['complaint_number']}: {headline}",
         text,
         link_path=complaint_link(row),
-        request=request,
         conn=conn,
     )
 
@@ -203,10 +202,7 @@ def tell_of_status(conn: Conn, row: Row, request: Request | None) -> None:
 def edit_complaint(
     complaint_id: int,
     body: ComplaintPatchIn,
-    user: dict,
-    *,
-    request: Request | None = None,
-) -> dict:
+    user: dict) -> dict:
     """Change a case, keep its history and citation bill in step, and tell the complainant of a new status."""
     changes = _status_changes(body.status)
     changes += [(field, getattr(body, field).strip()) for field in _TEXTS if getattr(body, field) is not None]
@@ -245,7 +241,7 @@ def edit_complaint(
         )
         result = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
         if status_changed:
-            tell_of_status(conn, row, request)
+            tell_of_status(conn, row)
     return result
 
 

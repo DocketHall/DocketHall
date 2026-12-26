@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Telling people about a notice when it is published, and publishing scheduled ones on time."""
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from . import queries
 from ....audit import record_audit
@@ -44,14 +44,13 @@ def require_confirmed(conn: Conn, confirmed: int) -> None:
         )
 
 
-def announce(conn: Conn, notice: Row, article: str, request: Request | None, *, not_to: str = "") -> None:
+def announce(conn: Conn, notice: Row, article: str, *, not_to: str = "") -> None:
     """`article` is what the message says before the kind of notice, such as "A new". `not_to` is the publisher's address."""
     send_notification_email(
         "notices_published",
         f"[DocketHall] {notice['title']}",
         f"{article} {notice['category'].replace('_', ' ')} was published: {notice['title']}\n\n{notice['summary'] or ''}",
         link_path=f"/#notices/{notice['id']}",
-        request=request,
         conn=conn,
         not_to=not_to,
     )
@@ -61,12 +60,11 @@ def announce(conn: Conn, notice: Row, article: str, request: Request | None, *, 
             f"[DocketHall] {notice['title']}",
             f"{notice['title']}\n\n{notice['summary'] or ''}".strip(),
             link_path=f"/#notices/{notice['id']}",
-            request=request,
             conn=conn,
         )
 
 
-def run_scheduled_publishing(request: Request | None = None) -> int:
+def run_scheduled_publishing() -> int:
     """Publish draft notices whose explicit scheduled_publish_at timestamp has arrived."""
     if is_demo_mode() or not is_module_enabled("communications"):
         return 0
@@ -74,5 +72,5 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
         published = queries.publish_due_notices(conn)
         for r in published:
             record_audit("system", "notice.scheduled_publish", "city_notices", str(r["id"]), f"[{r['category']}] {r['title']}", conn=conn)
-            announce(conn, r, "A scheduled", request)
+            announce(conn, r, "A scheduled")
     return len(published)

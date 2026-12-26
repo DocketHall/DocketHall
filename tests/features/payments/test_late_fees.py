@@ -234,7 +234,6 @@ class LateFeesTests(unittest.TestCase):
 
         with patch.object(utility_billing, "pool", fake_pool):
             out = utility_billing.apply_utility_late_fees(
-                request=MagicMock(),
                 send_emails=False,
                 user={"username": "util_clerk"},
             )
@@ -323,7 +322,7 @@ class LateFeesTests(unittest.TestCase):
             patch("app.payments.late_fees.apply_late_fees_impl", side_effect=_fake_apply_impl),
             patch.object(mail, "send_direct_email", side_effect=_fake_send) as mock_send,
         ):
-            res = utility_billing.apply_utility_late_fees(MagicMock(), send_emails=True, user={"username": "staff"})
+            res = utility_billing.apply_utility_late_fees(send_emails=True, user={"username": "staff"})
         self.assertEqual(res["applied"], 1)
         mock_send.assert_called_once()
 

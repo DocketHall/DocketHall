@@ -277,7 +277,7 @@ def get_sla_alerts(user: dict = Depends(_require_sla_viewer)):
         return evaluate_sla_alerts(conn, allowed_rules=allowed_rules)
 
 
-def run_sla_escalation_digest(request: Request | None = None) -> dict:
+def run_sla_escalation_digest() -> dict:
     if is_demo_mode():
         return {"sent": False, "recipient_count": 0, "overdue_count": 0, "warning_count": 0, "emailed_rules": [], "summary": []}
     with pool.connection() as conn:
@@ -312,7 +312,6 @@ def run_sla_escalation_digest(request: Request | None = None) -> dict:
                 f"[DocketHall SLA Escalation] {rule['label']} ({len(overdue)} overdue)",
                 f"{line}\n\n" + "\n".join(detail_lines),
                 link_path="/app#sla-rules",
-                request=request,
             )
             if queued:
                 emailed_rules.append(rk)
@@ -324,7 +323,6 @@ def run_sla_escalation_digest(request: Request | None = None) -> dict:
             f"[DocketHall] Daily SLA & Overdue Escalation Digest ({res['summary']['overdue']} overdue)",
             "Cross-module SLA & deadline summary:\n\n" + "\n".join(summary_lines),
             link_path="/app#sla-rules",
-            request=request,
         )
 
     return {
@@ -339,7 +337,6 @@ def run_sla_escalation_digest(request: Request | None = None) -> dict:
 
 @router.post("/run-digest")
 def trigger_sla_digest(
-    request: Request,
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Running SLA escalation digest")
@@ -352,7 +349,7 @@ def trigger_sla_digest(
                 status_code=429,
                 detail="SLA escalation digest was recently sent. Please wait a few minutes before retrying.",
             )
-    res = run_sla_escalation_digest(request=request)
+    res = run_sla_escalation_digest()
     record_audit(
         user["username"],
         "sla.run_digest",

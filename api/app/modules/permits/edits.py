@@ -322,9 +322,9 @@ def send_permit_update_notices(
     pay_ctx = build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
     if status_change:
         owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
-        notify_permit_status_change(status_change, request=request, payment_text=owed, conn=conn)
+        notify_permit_status_change(status_change, payment_text=owed, conn=conn)
     if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
-        send_permit_payment_request(applicant_email, result, pay_ctx, request=request, conn=conn)
+        send_permit_payment_request(applicant_email, result, pay_ctx, conn=conn)
     if email_changes:
         action_summary = f"Status: {(body.status or '').replace('_', ' ')}" if status_changed else "Details Updated"
         notify_permit_staff(

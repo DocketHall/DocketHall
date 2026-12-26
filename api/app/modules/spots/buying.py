@@ -420,7 +420,7 @@ def _period_to_pay_later(conn: Conn, order: Row) -> Row:
     return period
 
 
-def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str, request: Request) -> bool:
+def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str) -> bool:
     """Email the link that keeps the spots. False when the city sends no mail."""
     email = order["buyer_email"]
     if not link_base or not get_smtp_config(conn):
@@ -444,7 +444,6 @@ def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str, request
         f"To keep the spots, open this link and press Keep My Spots: {link_base}{confirm_link(token)}\n\n"
         f"The link works for up to {CONFIRM_LINK_MINUTES} minutes, unless you ask for more time on the reservation page. After that the spots go back on sale. "
         "If you did not ask for this, ignore this email.",
-        request=request,
         conn=conn,
         expires_in=timedelta(minutes=CONFIRM_LINK_MINUTES),
     ))
@@ -465,8 +464,8 @@ def promise_to_pay(number: str, request: Request) -> dict:
         order = _find_held(conn, number)
         period = _period_to_pay_later(conn, order)
         if _is_own_address(user, order["buyer_email"]):
-            return _keep_until_paid(conn, order, period, request, confirmed=True)
-        if _ask_to_confirm(conn, order, period, link_base, request):
+            return _keep_until_paid(conn, order, period, confirmed=True)
+        if _ask_to_confirm(conn, order, period, link_base):
             return _order_dict(conn, number)
         spots = len(bookings_for_order(conn, order["id"]))
         if client_key and queries.count_client_spots(conn, client_key, promised_only=True) + spots > MAX_UNCONFIRMED_PROMISES_PER_CLIENT:
@@ -474,7 +473,7 @@ def promise_to_pay(number: str, request: Request) -> dict:
                 status_code=429,
                 detail="Many spots are already kept for later payment from your internet connection. Pay now, sign in with a confirmed email address, or contact city hall.",
             )
-        return _keep_until_paid(conn, order, period, request, confirmed=False)
+        return _keep_until_paid(conn, order, period, confirmed=False)
 
 
 def find_unconfirmed(token: str) -> dict | None:
@@ -484,7 +483,7 @@ def find_unconfirmed(token: str) -> dict | None:
         return _order_dict(conn, row["order_number"]) if row else None
 
 
-def confirm(token: str, request: Request) -> dict | None:
+def confirm(token: str) -> dict | None:
     """Keep the spots of the order an emailed link was sent for. None when the link no longer works."""
     token_hash = _hash_token(token)
     with pool.connection() as conn, conn.transaction():
@@ -493,10 +492,10 @@ def confirm(token: str, request: Request) -> dict | None:
         # Paid, released or sent a newer link meanwhile.
         if not order or order["status"] != "held" or order["confirm_token_hash"] != token_hash:
             return None
-        return _keep_until_paid(conn, order, _period_to_pay_later(conn, order), request, confirmed=True)
+        return _keep_until_paid(conn, order, _period_to_pay_later(conn, order), confirmed=True)
 
 
-def _keep_until_paid(conn: Conn, order: Row, period: Row, request: Request, *, confirmed: bool) -> dict:
+def _keep_until_paid(conn: Conn, order: Row, period: Row, *, confirmed: bool) -> dict:
     tz = city_timezone(conn)
     # The whole of the last day counts, but never past the end of the period.
     due = datetime.combine(city_today(conn) + timedelta(days=period["pay_later_days"]), time(23, 59), tzinfo=tz)
@@ -504,12 +503,12 @@ def _keep_until_paid(conn: Conn, order: Row, period: Row, request: Request, *, c
     queries.await_payment(conn, order["id"], due, client_key="" if confirmed else order["client_key"])
     result = _order_dict(conn, order["order_number"])
     due_day = long_date(due.astimezone(tz))
-    _send_payment_reminder(conn, result, order["buyer_email"], period, due_day, request, confirmed=confirmed)
+    _send_payment_reminder(conn, result, order["buyer_email"], period, due_day, confirmed=confirmed)
     return result
 
 
 def _send_payment_reminder(
-    conn: Conn, order: dict, email: str, period: Row, due_day: str, request: Request, *, confirmed: bool
+    conn: Conn, order: dict, email: str, period: Row, due_day: str, *, confirmed: bool
 ) -> None:
     """Tell staff to expect a payment, and the buyer when it is due."""
     spots = ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in order["bookings"])
@@ -519,7 +518,6 @@ def _send_payment_reminder(
         f"[DocketHall] Spot reservation awaiting payment: {order['order_number']}",
         f"{spots}\n{owed} is due by {due_day}.",
         link_path="/app#spots",
-        request=request,
         conn=conn,
     )
     if email and (confirmed or check_public_confirm_email_rate_limit(email, "spot")):
@@ -535,6 +533,5 @@ def _send_payment_reminder(
             )
             + f"{period['pay_later_instructions']}\n\nReference number: {order['order_number']}",
             link_path=f"/reserve/{period_link_name(period['link_name'], period['name'])}",
-            request=request,
             conn=conn,
         )

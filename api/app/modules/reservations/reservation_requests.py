@@ -198,17 +198,17 @@ def request_reservation(body: PublicReservationIn, request: Request) -> dict:
         asked = {**contact, "event_title": body.event_title.strip(), "notes": body.notes.strip()}
         res = _save(conn, facility, slot, asked, sender, token)
         if token:
-            if ask_to_confirm(res, f"{sender.link_base}{confirm_link(token)}", request, conn=conn):
+            if ask_to_confirm(res, f"{sender.link_base}{confirm_link(token)}", conn=conn):
                 return {**res, "needs_email_confirmation": True}
             # Email was switched off meanwhile: hand the request to staff as unverified instead of losing it.
             handed_over = queries.stop_waiting_for_link(conn, res["id"])
             res = reservation_dict(handed_over) if handed_over else res
-        tell_staff(res, request, conn=conn)
+        tell_staff(res, conn=conn)
         held = False
         if sender.known and email:
             held = not check_public_confirm_email_rate_limit(email, "reservation")
             if not held:
-                say_received(res, request, conn=conn)
+                say_received(res, conn=conn)
     return {**res, "needs_email_confirmation": False, **({"receipt_held_back": True} if held else {})}
 
 
@@ -219,7 +219,7 @@ def find_unconfirmed(token: str) -> dict | None:
     return reservation_dict(row) if row else None
 
 
-def confirm(token: str, request: Request) -> dict | None:
+def confirm(token: str) -> dict | None:
     """Pass the request on to staff, holding the date. None when the link no longer works."""
     token_hash = _hash_token(token)
     with pool.connection() as conn, conn.transaction():
@@ -235,6 +235,6 @@ def confirm(token: str, request: Request) -> dict | None:
             waiting["end_time"], waiting["requester_email"], waiting["requester_phone"],
         )
         res = reservation_dict(require_row(queries.confirm_request(conn, waiting["id"])))
-        tell_staff(res, request, conn=conn)
-        say_received(res, request, conn=conn)
+        tell_staff(res, conn=conn)
+        say_received(res, conn=conn)
     return res

@@ -194,10 +194,10 @@ def confirm_order_page(token: str = Query(..., min_length=8, max_length=128)):
 
 
 @router.post("/public/confirm", response_class=HTMLResponse, dependencies=_PUBLIC)
-def confirm_order(request: Request, token: str = Query(..., min_length=8, max_length=128)):
+def confirm_order(token: str = Query(..., min_length=8, max_length=128)):
     require_not_demo_mode("Online reservations")
     try:
-        order = buying.confirm(token, request)
+        order = buying.confirm(token)
     except HTTPException as exc:
         return email_link_page("Spots Not Reserved", f"{exc.detail}.", status_code=exc.status_code)
     if not order:

@@ -19,7 +19,7 @@ The rules are in ``casework``, ``reinspections`` and ``violation_notices``.
 """
 import re
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
 from ...auth.config import require_not_demo_mode
@@ -37,11 +37,10 @@ router = APIRouter()
 def update_complaint(
     complaint_id: int,
     body: ComplaintPatchIn,
-    request: Request,
     user: dict = Depends(require_permission("complaints.manage")),
 ):
     # audit-exempt: edit_complaint calls record_audit()
-    return edit_complaint(complaint_id, body, user, request=request)
+    return edit_complaint(complaint_id, body, user)
 
 
 @router.get("/reinspections/queue")
@@ -57,11 +56,10 @@ def list_reinspection_queue(
 def add_reinspection(
     complaint_id: int,
     body: ReinspectionIn,
-    request: Request,
     user: dict = Depends(require_permission("complaints.manage")),
 ):
     # audit-exempt: add_visit calls record_audit()
-    return reinspections.add_visit(complaint_id, body, user, request)
+    return reinspections.add_visit(complaint_id, body, user)
 
 
 @router.delete("/{complaint_id}/reinspections/{reinsp_id}")

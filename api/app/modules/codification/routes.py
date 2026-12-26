@@ -136,15 +136,15 @@ def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("cod
 
 
 @router.post("/sections", status_code=201)
-def create_section(body: SectionIn, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+def create_section(body: SectionIn, user: dict = Depends(require_permission("codification.manage"))):
     # audit-exempt: add_section calls record_audit()
-    return add_section(body, user, request=request)
+    return add_section(body, user)
 
 
 @router.patch("/sections/{section_id}")
-def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+def update_section(section_id: int, body: SectionPatch, user: dict = Depends(require_permission("codification.manage"))):
     # audit-exempt: edit_section calls record_audit()
-    return edit_section(section_id, body, user, request=request)
+    return edit_section(section_id, body, user)
 
 
 @router.delete("/sections/{section_id}")

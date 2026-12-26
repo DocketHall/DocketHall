@@ -270,7 +270,7 @@ class DemoModeTests(unittest.TestCase):
         with patch("app.auth.config.is_demo_mode", return_value=True):
             async_calls = [
                 backlog.upload_backlog_document(1, fake_file, "Doc", demo_user),
-                submission_documents.upload_council_submission_document(1, fake_file, "Doc", demo_user),
+                submission_documents.upload_council_submission_document(1, "Doc", demo_user),
                 item_documents.upload_document(1, 1, fake_file, "Doc", demo_user),
                 permit_documents.upload_permit_document(1, fake_req, fake_file, "Other", "Doc", None, 1, demo_user),
                 permit_surveys.upload_historical_survey(1, fake_file, "boundary", "", "", "", demo_user),
@@ -325,7 +325,6 @@ class DemoModeTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as c4:
                 ic.self_register_contractor(
                     ic.ContractorSelfRegisterIn(license_number="LIC-1", business_name="Acme"),
-                    MagicMock(),
                     user,
                 )
             self.assertEqual(c4.exception.status_code, 403)

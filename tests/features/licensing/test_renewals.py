@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from fastapi import HTTPException
@@ -64,5 +64,5 @@ class RenewalsTests(unittest.TestCase):
         for fn in (send_contractor_renewal_reminders, send_compliance_program_reminders):
             with patch("app.modules.permits.reminder_routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
                 with self.assertRaises(HTTPException) as ctx:
-                    fn(MagicMock(), {"username": "admin", "role": "admin"})
+                    fn({"username": "admin", "role": "admin"})
                 self.assertEqual(ctx.exception.status_code, 403)

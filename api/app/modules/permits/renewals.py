@@ -17,7 +17,7 @@
 import json
 import re
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, Request, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from datetime import timedelta
 
@@ -63,7 +63,6 @@ _RENEWABLE_PERMIT_STATUSES = frozenset({"approved", "issued", "closed", "expired
 @permit_router.post("/{permit_id}/renew", status_code=201)
 def renew_permit(
     permit_id: int,
-    request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     """Clone an existing permit or annual license into a fresh renewal application."""
@@ -182,7 +181,6 @@ def renew_permit(
                 r_dept,
                 result,
                 user["username"],
-                request=request,
                 conn=conn,
             )
         send_notification_email(
@@ -190,7 +188,6 @@ def renew_permit(
             f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
             f"Renewal {final_num} ({t_row['name']} — {u_row['name']}) was submitted by {user['username']}.",
             link_path=f"/app#permits-review/{new_id}",
-            request=request,
             conn=conn,
             not_to=(user.get("email", ""), *(address for address, _ in initial_reviewer_emails)),
         )
@@ -205,7 +202,6 @@ def renew_permit(
                 f"[DocketHall] Renewal Application Received: {final_num}",
                 email_body,
                 link_path=f"/app#my-permits/{new_id}",
-                request=request,
                 conn=conn,
             )
     return result
@@ -374,7 +370,6 @@ def run_recurring_renewals(
     default_contractor_fee: str = "100.00",
     send_emails: bool = True,
     actor_username: str = "system",
-    request: Request | None = None,
 ) -> dict:
     if not is_module_enabled("permits") or is_demo_mode():
         return {
@@ -448,7 +443,7 @@ def run_recurring_renewals(
                     + (f"\n\n{pay_note}" if pay_note else ""),
                 ))
         for recipient, subject, body_txt in pending_emails:
-            if send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", request=request, conn=conn):
+            if send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", conn=conn):
                 emailed += 1
 
     return {
@@ -483,7 +478,6 @@ def list_upcoming_renewals(
 @router.post("/renewals/generate")
 def generate_recurring_renewals(
     body: RenewalsGenerateIn,
-    request: Request,
     user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Generating recurring renewals")
@@ -494,7 +488,6 @@ def generate_recurring_renewals(
         default_contractor_fee=body.default_contractor_fee,
         send_emails=body.send_emails,
         actor_username=user["username"],
-        request=request,
     )
     record_audit(
         user["username"],

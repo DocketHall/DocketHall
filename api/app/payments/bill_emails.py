@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Telling a customer that a bill has been issued to them."""
-from fastapi import Request
 
 from .. import mail
 from ..dates import shown_date
@@ -59,7 +58,6 @@ def email_new_bill(
     amount_cents: int,
     description: str,
     due_date: str,
-    request: Request | None = None,
 ) -> bool:
     """Queue the notice of a new bill. Nothing is sent without an address or with nothing to pay."""
     if not email or amount_cents <= 0:
@@ -79,6 +77,5 @@ def email_new_bill(
         f"[DocketHall] New {_SUBJECTS[bill_type]} — {reference_number}",
         "\n\n".join(paragraphs),
         link_path=pay_link(reference_number),
-        request=request,
         conn=conn,
     ))

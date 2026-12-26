@@ -70,7 +70,6 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             f"[DocketHall] Citation Contested: {ref}",
             f"Citation {ref} was contested online.\nReason: {reason}\nReply to: {contact}",
             link_path="/app#citations-manage",
-            request=request,
             conn=conn,
         )
         held = bool(body.contact_email) and not check_public_confirm_email_rate_limit(body.contact_email, "citation_contest")
@@ -81,7 +80,6 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
                 f"Hello,\n\nThe city received your contest of citation {ref}. "
                 "You do not need to send it again. We email you when the city has decided it.",
                 link_path=f"/pay?ref={quote(ref, safe='')}",
-                request=request,
                 conn=conn,
             )
     return row_to_bill(row, include_private=False) | ({"receipt_held_back": True} if held else {})

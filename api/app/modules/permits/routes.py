@@ -333,7 +333,6 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
 def review_as_built(
     permit_id: int,
     body: AsBuiltReviewIn,
-    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn, conn.transaction():
@@ -386,7 +385,6 @@ def review_as_built(
                 f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
                 told + (f"\n\nNotes from the city:\n{notes_txt}" if notes_txt else ""),
                 link_path=f"/app#my-permits/{permit_id}",
-                request=request,
                 conn=conn,
             )
     return updated

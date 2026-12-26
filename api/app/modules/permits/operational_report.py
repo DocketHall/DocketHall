@@ -19,7 +19,7 @@ from datetime import date
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
 from ... import rate_limit, tenancy
@@ -170,7 +170,6 @@ def build_operational_report(conn: Conn, *, include_code_enforcement: bool = Tru
 
 
 def run_daily_compliance_digest(
-    request: Request | None = None,
     *,
     include_code_enforcement: bool = True,
 ) -> dict:
@@ -196,14 +195,12 @@ def run_daily_compliance_digest(
         "[DocketHall] Daily Municipal Compliance & Deadline Digest",
         "Daily operational summary of items needing attention:\n\n" + "\n".join(lines),
         link_path="/app#permits-reports",
-        request=request,
     )
     return {"sent": queued > 0, "items": len(lines), "summary": lines}
 
 
 @router.post("/reports/send-daily-digest")
 def trigger_daily_digest(
-    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Sending daily compliance digest")
@@ -217,6 +214,6 @@ def trigger_daily_digest(
                 detail="Daily compliance digest was recently sent. Please wait a few minutes before retrying.",
             )
     can_ce = has_permission(user, "complaints.manage")
-    res = run_daily_compliance_digest(request=request, include_code_enforcement=can_ce)
+    res = run_daily_compliance_digest(include_code_enforcement=can_ce)
     record_audit(user["username"], "permits.daily_digest", "permits", "digest", f"Sent={res['sent']}, items={res['items']}")
     return res

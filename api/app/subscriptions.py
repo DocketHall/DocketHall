@@ -138,7 +138,6 @@ def notify_topic_subscribers(
     body: str,
     *,
     link_path: str = "",
-    request: Request | None = None,  # noqa: ARG001 - callers still pass it; links no longer depend on it
     conn: Conn | None = None,
 ) -> None:
     """Queue email (and text) alerts to active public subscribers of a topic.

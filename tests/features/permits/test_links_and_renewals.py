@@ -166,7 +166,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             patch.object(wf, "check_permit_access"),
         ):
             with self.assertRaises(HTTPException) as ctx:
-                wf.renew_permit(10, MagicMock(), user)
+                wf.renew_permit(10, user)
             self.assertEqual(ctx.exception.status_code, 400)
             self.assertIn("terms", ctx.exception.detail[0]["msg"])
 
@@ -185,7 +185,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             patch.object(wf, "send_notification_email"),
             patch.object(wf, "send_direct_email"),
         ):
-            out = wf.renew_permit(10, MagicMock(), user)
+            out = wf.renew_permit(10, user)
         self.assertEqual(out["id"], 42)
         finalized.assert_called_once()
         review_email_mock.assert_called_once()

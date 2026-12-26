@@ -520,7 +520,6 @@ class RecordsAndNoticesTests(unittest.TestCase):
         self.assertEqual(out[0]["expiry_flag"], "")
 
     def test_records_write_endpoints_enforce_demo_mode(self):
-        req = MagicMock()
         user = {"username": "demo"}
         refuse = HTTPException(status_code=403, detail="demo")
         with (
@@ -528,7 +527,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
             patch.object(requests, "require_not_demo_mode", side_effect=refuse),
         ):
             with self.assertRaises(HTTPException) as c1:
-                document_routes.create_record(models.RecordCreateIn(title="T"), req, user)
+                document_routes.create_record(models.RecordCreateIn(title="T"), user)
             self.assertEqual(c1.exception.status_code, 403)
             with self.assertRaises(HTTPException) as c2:
                 document_routes.update_record(1, models.RecordPatchIn(title="T"), user)

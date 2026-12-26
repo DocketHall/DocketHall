@@ -117,7 +117,6 @@ def notify_permit_staff(
         subject,
         body_text,
         link_path=link,
-        request=request,
         conn=conn,
         not_to=actor_email,
     )
@@ -137,7 +136,6 @@ def notify_permit_staff(
             subject,
             body_text,
             link_path=link,
-            request=request,
             conn=conn,
         )
 
@@ -233,7 +231,6 @@ def send_permit_payment_request(
     permit: dict,
     pay_ctx: dict,
     *,
-    request: Request | None = None,
     balance_due_text: str = "",
     conn: Conn | None = None,
 ) -> None:
@@ -253,6 +250,5 @@ def send_permit_payment_request(
         f"[DocketHall] Payment Request for Permit {pnum}: {amt_label}",
         "\n\n".join(lines),
         link_path=f"/app#my-permits/{permit['id']}",
-        request=request,
         conn=conn,
     )

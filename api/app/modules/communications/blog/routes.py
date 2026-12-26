@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from . import categories, comments, pictures, posts
@@ -122,24 +122,22 @@ def list_posts(
 @router.post("/posts", status_code=201)
 def create_post(
     body: PostIn,
-    request: Request,
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Create a blog post in a category with tags, rich text, scheduling, RSS, and alerts."""
     # audit-exempt: add_post calls record_audit()
-    return add_post(body, user, request=request)
+    return add_post(body, user)
 
 
 @router.patch("/posts/{post_id}")
 def update_post(
     post_id: int,
     body: PostPatch,
-    request: Request,
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Update a blog post's content, category, schedule, RSS flag, or publish state."""
     # audit-exempt: edit_post calls record_audit()
-    return edit_post(post_id, body, user, request=request)
+    return edit_post(post_id, body, user)
 
 
 @router.delete("/posts/{post_id}")

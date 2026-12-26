@@ -19,7 +19,7 @@ Their attachments are in ``submission_documents``, and accepting or declining th
 """
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
@@ -157,7 +157,6 @@ def _require_coming_date(conn: Conn, day: date | None) -> None:
 @router.post("/council/submissions", status_code=201)
 def create_council_submission(
     body: CouncilSubmissionIn,
-    request: Request,
     user: dict = Depends(get_council_or_staff_user),
 ):
     """Submit a pending agenda item from a council member."""
@@ -196,7 +195,6 @@ def create_council_submission(
             f"[DocketHall] New Council Submission: {title}",
             f"{user['username']} submitted a proposed agenda item: {title}.",
             link_path="/app#council",
-            request=request,
             conn=conn,
             not_to=proposer_email,
         )
@@ -207,7 +205,6 @@ def create_council_submission(
                 f"Your proposed agenda item '{title}' has been submitted and is waiting for the clerk's review. "
                 "You do not need to do anything now. We will email you when it is decided.",
                 link_path="/app#council",
-                request=request,
                 conn=conn,
             )
     return {

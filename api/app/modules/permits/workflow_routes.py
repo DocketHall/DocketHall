@@ -84,7 +84,6 @@ def send_review_request_email(
     permit: dict,
     actor_username: str,
     message: str = "",
-    request: Request | None = None,
     *,
     conn: Conn | None = None,
 ) -> None:
@@ -103,7 +102,6 @@ def send_review_request_email(
         f"[DocketHall] Permit {pnum} — Review Requested",
         "\n".join(lines),
         link_path=f"/app#permits-review/{permit['id']}",
-        request=request,
         conn=conn,
     )
 
@@ -203,7 +201,6 @@ def _record_review_request(conn: Conn, permit_id: int, user: dict, who: str, mes
 def send_permit_for_review(
     permit_id: int,
     body: SendForReviewIn,
-    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Route a permit to one or more staff members for review, log an internal message, and email direct links."""
@@ -242,7 +239,6 @@ def send_permit_for_review(
                 updated,
                 user["username"],
                 message=msg,
-                request=request,
                 conn=conn,
             )
 
@@ -343,7 +339,6 @@ def add_workflow_step(
                 updated,
                 user["username"],
                 message=body.notes.strip(),
-                request=request,
                 conn=conn,
             )
     return updated
@@ -458,7 +453,7 @@ def _ask_for_revisions(conn: Conn, permit: dict, step_name: str, username: str, 
 
 
 def _send_revisions_email(
-    conn: Conn, address: str, permit: dict, step_name: str, message: str, request: Request
+    conn: Conn, address: str, permit: dict, step_name: str, message: str
 ) -> None:
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
     send_direct_email(
@@ -468,7 +463,6 @@ def _send_revisions_email(
         + (f"\n\nNotes from the city:\n{message}" if message else "")
         + "\n\nOpen the application under My Permits to correct it, add documents and send it back.",
         link_path=f"/app/my-permits/{permit['id']}",
-        request=request,
         conn=conn,
     )
 
@@ -529,11 +523,10 @@ def update_workflow_step(
                 updated,
                 user["username"],
                 message=reviewer.notes,
-                request=request,
                 conn=conn,
             )
         if applicant_email:
-            _send_revisions_email(conn, applicant_email, updated, row["step_name"], applicant_message, request)
+            _send_revisions_email(conn, applicant_email, updated, row["step_name"], applicant_message)
     return updated
 
 

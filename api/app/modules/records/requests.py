@@ -94,11 +94,11 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
                 link_path="/app#records-repo/foia",
                 conn=conn,
             )
-        held = _acknowledge(full, request, conn=conn)
+        held = _acknowledge(full, conn=conn)
     return {**full, "receipt_held_back": held}
 
 
-def _acknowledge(row: Row, request: Request, *, conn: Conn) -> bool:
+def _acknowledge(row: Row, *, conn: Conn) -> bool:
     """Send the requester the number of their request.
 
     Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
@@ -116,7 +116,6 @@ def _acknowledge(row: Row, request: Request, *, conn: Conn) -> bool:
             f"and a response is due by {in_words(row['due_date'])}.\n\n"
             "Keep this number: it is how you check on the request. We email you when it is answered.",
             link_path="/#records",
-            request=request,
             conn=conn,
         )
     return held
