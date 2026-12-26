@@ -430,7 +430,8 @@ def delete_submission_document(conn: Conn, submission_id: int, document_id: int)
 # ------------------------------------------------------------------ for other modules
 
 _PUBLIC_MEETINGS = (
-    "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time FROM agendas a "
+    "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, p.meeting_location FROM agendas a "
+    "JOIN agenda_preferences p ON p.id = 1 "
     f"WHERE {AGENDA_IS_FINALIZED} "
 )
 
