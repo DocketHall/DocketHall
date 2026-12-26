@@ -23,9 +23,10 @@ import type { BlogPost } from './types.js';
 import type { useBlogData } from './useBlogData.js';
 
 /** All posts with their filters and paging. */
-export default function BlogPostList({ data, startEditPost }: {
+export default function BlogPostList({ data, startEditPost, closeDeletedPost }: {
   data: ReturnType<typeof useBlogData>;
   startEditPost: (post: BlogPost) => void;
+  closeDeletedPost: (id: number) => void;
 }) {
   const {
     categories, posts, postsPg, postsError, catFilter, setCatFilter, statusFilter, setStatusFilter,
@@ -81,7 +82,7 @@ export default function BlogPostList({ data, startEditPost }: {
           </thead>
           <tbody>
                 {postsPg.pageItems.map((p: BlogPost) => (
-                  <BlogPostRow key={p.id} p={p} startEditPost={startEditPost} loadPosts={loadPosts} loadCategories={loadCategories} />
+                  <BlogPostRow key={p.id} p={p} startEditPost={startEditPost} closeDeletedPost={closeDeletedPost} loadPosts={loadPosts} loadCategories={loadCategories} />
                 ))}
                     </tbody>
                   </DataTable>

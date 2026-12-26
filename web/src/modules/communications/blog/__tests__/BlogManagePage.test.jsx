@@ -35,6 +35,7 @@ const post = {
 const comment = { id: 9, author_name: 'Pat', body: 'Nice', status: 'pending', post_title: 'Trail update', created_at: '2030-01-01T00:00:00Z' };
 let imageFails;
 let postsFail;
+let listed;
 const writes = () => mockApi.mock.calls.filter(([, o]) => o?.method);
 
 function show(props = {}) {
@@ -45,6 +46,7 @@ describe('BlogManagePage', () => {
   beforeEach(() => {
     imageFails = false;
     postsFail = false;
+    listed = [post];
     window.scrollTo = vi.fn();
     history.replaceState(null, '', '/app/blog-manage');
     mockApi.mockReset();
@@ -54,9 +56,10 @@ describe('BlogManagePage', () => {
         return post;
       }
       if (path === '/api/blog/categories') return [category];
+      if (path === '/api/blog/recipients') return { recipients: 3 };
       if (path.startsWith('/api/blog/posts')) {
         if (postsFail) throw new Error('Server unavailable');
-        return [post];
+        return listed;
       }
       if (path.startsWith('/api/blog/comments')) return { items: [comment], counts: { pending: 1 } };
       return {};
@@ -103,6 +106,7 @@ describe('BlogManagePage', () => {
     fireEvent.change(screen.getByLabelText(/Featured Cover Image/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
     fireEvent.click(screen.getByRole('radio', { name: 'Decorative (adds no information)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
     expect(await screen.findByText(/image was not uploaded: Image is too large/)).toBeInTheDocument();
     imageFails = false;
     const retry = await screen.findByRole('button', { name: 'Save Changes' });
@@ -115,6 +119,54 @@ describe('BlogManagePage', () => {
     expect(writes().filter(([p]) => p === '/api/blog/posts/5/image')).toHaveLength(2);
   });
 
+  it('asks before a new post emails subscribers, and keeps the form when staff go back', async () => {
+    show();
+    await screen.findByRole('button', { name: 'Edit post Trail update' });
+    fireEvent.click(screen.getByRole('button', { name: '+ New Post' }));
+    fireEvent.change(screen.getByLabelText('Post Title (required)'), { target: { value: 'Parade' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
+    expect(await screen.findByRole('dialog', { name: 'Email 3 subscribers?' })).toHaveTextContent('signed up for blog posts');
+    fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save & Publish Post' })).toBeEnabled());
+    expect(screen.getByLabelText('Post Title (required)')).toHaveValue('Parade');
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(screen.getByLabelText('Notify Blog Subscribers When Published'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks before the list publishes a draft', async () => {
+    listed = [{ ...post, is_published: false, computed_status: 'draft', category_allow_subscriptions: true, category_is_public: true }];
+    show();
+    fireEvent.click(await findRowAction('Publish post Trail update'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Go Back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(await findRowAction('Publish post Trail update'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+  });
+
+  it('closes the editor of a post that is deleted', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));
+    fireEvent.click(await findRowAction('Delete post Trail update'));
+    listed = [];
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByRole('button', { name: '+ New Post' })).toBeInTheDocument();
+    expect(location.pathname).toBe('/app/blog-manage');
+  });
+
+  it('says that a category needs a name', async () => {
+    show({ initialTab: 'categories' });
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Category' }));
+    fireEvent.change(screen.getByLabelText('Blog Category Name (required)'), { target: { value: '  ' } });
+    fireEvent.submit(screen.getByLabelText('Blog Category Name (required)').closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Type a name for the category.');
+    expect(writes()).toHaveLength(0);
+  });
+
   it('drops the message about one post when another is opened', async () => {
     imageFails = true;
     show();
@@ -124,6 +176,7 @@ describe('BlogManagePage', () => {
     fireEvent.change(screen.getByLabelText(/Featured Cover Image/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
     fireEvent.click(screen.getByRole('radio', { name: 'Decorative (adds no information)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
     await screen.findByText(/image was not uploaded/);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));
     expect(screen.queryByText(/image was not uploaded/)).not.toBeInTheDocument();

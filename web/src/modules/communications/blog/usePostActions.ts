@@ -22,9 +22,10 @@ import type { useBlogData } from './useBlogData.js';
 import type { usePostFormState } from './useBlogFormState.js';
 import { api } from '../../../core/api.js';
 import { changedFields } from '../../../core/formFields.js';
+import { confirmEmailing } from '../confirmEmailing.js';
 import { scrollBehavior } from '../../../core/a11y.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
-import { EMPTY_POST, postPayload, postToForm } from './blogFields.js';
+import { EMPTY_POST, postPayload, postToForm, startsEmailing } from './blogFields.js';
 
 interface PostActionsOptions {
   post: ReturnType<typeof usePostFormState>;
@@ -57,6 +58,8 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
     });
   };
 
+  const closeDeletedPost = (id: number) => { if (id === editPostId) resetPostForm(); };
+
   const handleSavePost = async (e: FormEvent) => {
     e.preventDefault();
     setPostError(null);
@@ -68,6 +71,8 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
     }
     setSaving(true);
     try {
+      const category = categories.find((c) => c.id === catId);
+      if (startsEmailing(postForm, category, editPostId ? editingPostObj : null) && (await confirmEmailing('blog')) === null) return;
       const payload = postPayload(postForm);
       let saved: BlogPost | undefined;
       if (editPostId) {
@@ -126,5 +131,5 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }, [setTab, openedItemRef, setPostError, setEditPostId, setEditingPostObj, setPostImageFile, setPostImageInputKey, setPostForm]);
 
-  return { resetPostForm, handleSavePost, startEditPost };
+  return { resetPostForm, closeDeletedPost, handleSavePost, startEditPost };
 }

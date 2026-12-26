@@ -24,7 +24,7 @@ To add a page:
 
 1. Open [**City Pages & Quick Links**](/app/pages-manage) and select **+ Add Page**.
 2. Enter **Page Title**, **Category**, **Short Summary** and **Page Content (Rich Custom Formatting)**.
-3. Leave **Published on Public Portal** checked, or clear it for a draft. Select **Publish Page**.
+3. Leave **Published on Public Portal** checked, or clear it for a draft. A page needs content before it can be published. Select **Publish Page**.
 
 To add a quick link:
 

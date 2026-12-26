@@ -136,6 +136,14 @@ export function postPayload(form: PostForm) {
   };
 }
 
+/** Whether saving emails the blog's subscribers, or sets it up for later, when that was not already so. */
+export function startsEmailing(form: PostForm, category: BlogCategory | undefined, original: BlogPost | null) {
+  const { is_published, notify_subscribers, publish_at } = postPayload(form);
+  if (!is_published || !notify_subscribers || !category?.allow_subscriptions || !category.is_public) return false;
+  if (!original?.is_published || !original.notify_on_publish) return true;
+  return publish_at !== postPayload(postToForm(original)).publish_at;
+}
+
 export function categoryToForm(c: BlogCategory): CategoryForm {
   return {
     name: c.name || '',

@@ -54,7 +54,7 @@ def test_notices(admin_client, word):
     _add(
         admin_client, "notices",
         {"title": "Out", "summary": word}, {"title": "Draft", "summary": word, "is_published": False},
-        {"title": "Over", "summary": word, "expires_at": past}, {"title": "In the text", "body": word}, {"title": "Other"},
+        {"title": "Over", "summary": word, "expires_at": past, "publish_at": f"{past}T12:00:00Z"}, {"title": "In the text", "body": word}, {"title": "Other"},
     )
     latest, mentioning = notice_queries.latest_notices, notice_queries.notices_mentioning
     assert _titles(_found(latest, public_only=True, search=word, limit=9)) == ["Out"]
@@ -87,7 +87,7 @@ def test_blog_posts(admin_client, word):
 def test_pages(admin_client, word):
     _add(
         admin_client, "pages",
-        {"title": "Out", "summary": word, "sort_order": 2, "is_public": True},
+        {"title": "Out", "summary": word, "body": "Text", "sort_order": 2, "is_public": True},
         {"title": "Draft", "summary": word, "sort_order": 1, "is_public": False},
         {"title": "In the text", "body": word, "sort_order": 3, "is_public": True},
     )

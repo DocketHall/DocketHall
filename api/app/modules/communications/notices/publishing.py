@@ -19,6 +19,7 @@ from fastapi import HTTPException
 from . import queries
 from ....audit import record_audit
 from ....auth.config import is_demo_mode
+from ....dates import long_date
 from ....db import pool
 from ....mail import send_notification_email
 from ....registry import is_module_enabled
@@ -44,6 +45,19 @@ def require_confirmed(conn: Conn, confirmed: int) -> None:
         )
 
 
+def _details(notice: Row) -> str:
+    """What the public page says about a notice, for people who read it in their email."""
+    deadline = notice["deadline_at"]
+    parts = (
+        notice["title"],
+        notice["summary"],
+        notice["body"],
+        f"Deadline: {long_date(deadline)}" if deadline else "",
+        f"Contact: {notice['contact_info']}" if notice["contact_info"] else "",
+    )
+    return "\n\n".join(part for part in parts if part)
+
+
 def announce(conn: Conn, notice: Row, article: str, *, not_to: str = "") -> None:
     """`article` is what the message says before the kind of notice, such as "A new". `not_to` is the publisher's address."""
     send_notification_email(
@@ -58,7 +72,7 @@ def announce(conn: Conn, notice: Row, article: str, *, not_to: str = "") -> None
         notify_topic_subscribers(
             _TOPIC,
             f"[DocketHall] {notice['title']}",
-            f"{notice['title']}\n\n{notice['summary'] or ''}".strip(),
+            _details(notice),
             link_path=f"/#notices/{notice['id']}",
             conn=conn,
         )

@@ -26,6 +26,7 @@ interface BlogCategoryListProps {
   categories: BlogCategory[];
   POLICY_LABELS: Record<string, string>;
   startEditCategory: (category: BlogCategory) => void;
+  closeDeletedCategory: (id: number) => void;
   loadCategories: () => unknown;
   loadPosts: () => unknown;
   loadComments: () => unknown;
@@ -35,6 +36,7 @@ export default function BlogCategoryList({
   categories,
   POLICY_LABELS,
   startEditCategory,
+  closeDeletedCategory,
   loadCategories,
   loadPosts,
   loadComments,
@@ -88,6 +90,7 @@ export default function BlogCategoryList({
                     onClick={async () => {
                       if (!(await confirmAction(`Delete category "${c.name}" and all of its posts and comments?`))) return;
                       await api(`/api/blog/categories/${c.id}`, { method: 'DELETE' });
+                      closeDeletedCategory(c.id);
                       await Promise.all([loadCategories(), loadPosts(), loadComments()]);
                     }}
                   >

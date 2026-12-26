@@ -22,7 +22,7 @@ import { officeWarning } from '../../../../core/warnPdf.js';
 import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import { editedFields } from '../../../../core/recordForm.js';
 import { holdFocus } from '../../../../core/holdFocus.js';
-import { confirmEmailing } from './confirmEmailing.js';
+import { confirmEmailing } from '../../confirmEmailing.js';
 import { EMPTY_FORM, noticeToForm, markDescriptionError } from './constants.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { useNoticesList } from './useNoticesList.js';
@@ -79,7 +79,7 @@ export function useNoticeEditing(state: Listed) {
   async function agreeToEmailing(): Promise<{ confirmed_recipients?: number } | null> {
     if (!form.is_published || !form.notify_subscribers || (editingId && baseForm.is_published)) return {};
     try {
-      const people = await confirmEmailing();
+      const people = await confirmEmailing('notices');
       return people === null ? null : { confirmed_recipients: people };
     } catch (err) {
       setSaveErr(err);

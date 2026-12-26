@@ -203,11 +203,14 @@ function questionOptions(opts: ConfirmOptions, msg: string) {
   const found = msg.match(/\b(permanently delete|delete|remove|restore|replace|disable)\b/i)?.[1] || '';
   const verb = found && found[0].toUpperCase() + found.slice(1).toLowerCase();
   // A short question makes the best heading: "Delete permit PRM-12?", then the consequence.
-  const question = msg.match(/^([^?]{1,110}\?)\s*([\s\S]*)$/);
-  const consequence = question?.[2] || (/^(permanently )?delete$/i.test(verb) ? 'This cannot be undone.' : '');
+  // A question mark inside quotes belongs to the name of what is deleted.
+  const asked = msg.match(/^((?:"[^"]*"|[^?"])+\?)\s*([\s\S]*)$/);
+  const question = asked && asked[1].length <= 111 ? asked : null;
+  const forGood = /^(permanently )?delete$/i.test(verb) ? 'This cannot be undone.' : '';
+  const consequence = question?.[2] || forGood;
   return {
     title: opts.title || question?.[1] || (verb ? `${verb}?` : 'Please confirm'),
-    message: opts.title || !question ? msg : consequence,
+    message: opts.title ? msg : (question ? consequence : `${msg} ${msg.endsWith('?') ? forGood : ''}`.trim()),
     confirmLabel: opts.confirmLabel || verb || 'Confirm',
     cancelLabel: opts.cancelLabel || 'Cancel',
     extraLabel: opts.extraLabel,

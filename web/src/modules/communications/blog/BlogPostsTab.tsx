@@ -48,7 +48,7 @@ export default function BlogPostsTab({ post, data, saving, showToast, actions }:
         />
       </CreatePanel>
 
-      <BlogPostList data={data} startEditPost={actions.startEditPost} />
+      <BlogPostList data={data} startEditPost={actions.startEditPost} closeDeletedPost={actions.closeDeletedPost} />
     </>
   );
 }

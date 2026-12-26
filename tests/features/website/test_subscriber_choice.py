@@ -166,3 +166,39 @@ def test_editing_a_published_post_emails_nobody(admin_client, sent):
     made = post(admin_client, is_published=True, notify_subscribers=False)
     ok(admin_client.patch(f"/api/blog/posts/{made['id']}", json={"lead_in": "Bring a chair"}))
     assert to(sent, reader) == []
+
+
+def test_the_email_about_a_notice_has_its_details(admin_client, sent):
+    reader = subscribe("notices")
+    made = notice(admin_client, title="Paving bids", category="bid", summary="Two streets", body="Bring a sealed offer.",
+                  deadline_at="2099-03-05", contact_info="Public Works", **AGREED)
+    [mail] = to(sent, reader)
+    assert mail["body"].startswith(
+        "Paving bids\n\nTwo streets\n\nBring a sealed offer.\n\nDeadline: 5 Mar 2099\n\nContact: Public Works\n\n"
+        f"View on the Public Portal: {SITE}/#notices/{made['id']}\n\n---\nUnsubscribe from "
+    )
+
+
+def test_the_email_about_a_notice_leaves_out_what_is_blank(admin_client, sent):
+    reader = subscribe("notices")
+    notice(admin_client, title="Water off", **AGREED)
+    assert to(sent, reader)[0]["body"].startswith("Water off\n\nView on")
+
+
+def test_the_email_about_a_post_has_its_text_without_formatting_marks(admin_client, sent):
+    reader = subscribe("blog")
+    body = (
+        "## Route\r\nStarts at **City Hall** at *noon*.\n\n---\n\n> Bring `water`\n\n- {color:#900}Free{/color}\n"
+        "![A map](/x.png)\n[Sign up](https://city.example/go) or [ask](/contact)"
+    )
+    post(admin_client, title="Parade", lead_in="Saturday", body=body, is_published=True)
+    assert to(sent, reader)[0]["body"].startswith(
+        "Parade\n\nSaturday\n\nRoute\nStarts at City Hall at noon.\n\nBring water\n\n- Free\n"
+        "A map\nSign up (https://city.example/go) or ask\n\nView on"
+    )
+
+
+def test_staff_see_how_many_people_a_post_emails(admin_client, sent):
+    subscribe("blog")
+    subscribe("notices")
+    assert ok(admin_client.get("/api/blog/recipients")) == {"recipients": 1}

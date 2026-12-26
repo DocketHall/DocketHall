@@ -114,6 +114,28 @@ describe('BlogPublicTab', () => {
     await waitFor(() => expect(calls().filter((c) => c.method === 'PATCH')).toHaveLength(2));
     expect(calls().filter((c) => c.method === 'PATCH')[1].body).toEqual({ is_published: true, publish_at: null });
   });
+
+  it('asks before a new post emails subscribers', async () => {
+    routes = (url) => {
+      if (url.startsWith('/api/blog/recipients')) return reply({ recipients: 3 });
+      if (url.startsWith('/api/blog/categories')) return reply([category]);
+      if (url.startsWith('/api/blog/posts')) return reply([]);
+      return reply({ categories: [category], posts: [], tags: [] });
+    };
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    render(<BlogPublicTab me={manager} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Live Edit: OFF' }));
+    fireEvent.click(await screen.findByRole('button', { name: /New Blog Post/ }));
+    fireEvent.change(screen.getByLabelText('Post Title *'), { target: { value: 'Parade' } });
+    fireEvent.submit(screen.getByLabelText('Post Title *').closest('form'));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(calls().filter((c) => c.method === 'POST')).toHaveLength(0);
+    confirm.mockReturnValue(true);
+    await waitFor(() => expect(screen.getByLabelText('Post Title *').closest('form').querySelector('[type=submit]')).toBeEnabled());
+    fireEvent.submit(screen.getByLabelText('Post Title *').closest('form'));
+    await waitFor(() => expect(calls().filter((c) => c.method === 'POST')).toHaveLength(1));
+  });
 });
 
 describe('focus', () => {

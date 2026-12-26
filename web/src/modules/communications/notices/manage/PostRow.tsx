@@ -22,7 +22,7 @@ import { holdFocus } from '../../../../core/holdFocus.js';
 import RowActions from '../../../../core/RowActions.jsx';
 import FileCheckNote from '../../../../core/FileCheckNote.jsx';
 import { isOfficeFile } from '../../../../core/fileProblems.js';
-import { confirmEmailing } from './confirmEmailing.js';
+import { confirmEmailing } from '../../confirmEmailing.js';
 import { CATEGORY_LABELS } from './constants.js';
 import type { Notice } from '../../types.js';
 
@@ -77,7 +77,7 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
             data-focus-key={`notice-publish-${n.id}`}
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              const confirmed = !n.is_published && n.notify_subscribers ? await confirmEmailing() : 0;
+              const confirmed = !n.is_published && n.notify_subscribers ? await confirmEmailing('notices') : 0;
               if (confirmed === null) return;
               await api(`/api/notices/${n.id}`, {
                 method: 'PATCH',

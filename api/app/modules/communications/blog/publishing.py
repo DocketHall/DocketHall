@@ -21,13 +21,22 @@ from datetime import datetime, UTC
 
 from . import queries
 from .helpers import row_to_post
+from .plain_text import plain_text
 from ....audit import record_audit
 from ....auth.config import is_demo_mode
 from ....db import pool
 from ....mail import send_notification_email
 from ....registry import is_public_card_enabled
 from ....rows import Conn
-from ....subscriptions import notify_topic_subscribers
+from ....subscriptions import count_recipients, notify_topic_subscribers
+
+_TOPIC = "blog"
+
+
+def recipients() -> int:
+    """How many subscribers would be told if a post were published now."""
+    with pool.connection() as conn:
+        return count_recipients(conn, _TOPIC)
 
 
 def announce(conn: Conn, post: dict, *, send_subscribers: bool, not_to: str = "") -> None:
@@ -46,9 +55,9 @@ def announce(conn: Conn, post: dict, *, send_subscribers: bool, not_to: str = ""
     )
     if send_subscribers and post["category_allow_subscriptions"]:
         notify_topic_subscribers(
-            "blog",
+            _TOPIC,
             f"[DocketHall] {post['category_name']}: {post['title']}",
-            f"{post['title']}\n\n{summary_text}",
+            "\n\n".join(part for part in (post["title"], post["lead_in"], plain_text(post["body"])) if part),
             link_path=link_path,
             conn=conn,
         )

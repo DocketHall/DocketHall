@@ -45,6 +45,7 @@ from .registry import get_all_registered_modules, get_enabled_module_ids, is_mod
 from .paging import cut_page
 from .subscriptions_models import SubscribeOut, TopicsOut
 from .rows import Row, Conn, returned_row
+from .site_settings.contact import city_hall
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
@@ -116,20 +117,32 @@ def _one_click_headers(base: str, token: str) -> dict[str, str]:
     }
 
 
-def _queue_subscriber_email(
-    conn: Conn, email: str, token: str, base: str, subject: str, body: str, *, label: str, module_id: str = ""
+def _how_to_stop(topic: str, base: str, token: str, office: str) -> str:
+    """The last line of every message to a subscriber. `office` is who to ask while there is no address to link to."""
+    about = "" if topic == "all" else f" from {_topic_label(topic)}"
+    if base:
+        return f"Unsubscribe{about}: {_unsubscribe_url(base, token)}"
+    return f"You signed up for these emails. To stop getting them{about}, contact {office}."
+
+
+def _queue_subscriber_emails(
+    conn: Conn, readers: list[Row], base: str, subject: str, text: str, *, topic: str, module_id: str
 ) -> None:
-    """One message per subscriber, so a failure is retried for that address alone."""
-    outbox.enqueue(
-        conn,
-        "email",
-        {"to": [email], "subject": subject, "body": body, "headers": _one_click_headers(base, token),
-         "subscription_token": token},
-        label=label,
-        recipient=email,
-        subject=subject,
-        module_id=module_id,
-    )
+    """One message for each subscriber, so a failure is retried for that address alone."""
+    office = "" if base else city_hall(conn)
+    for reader in readers:
+        email, token = reader["email"], reader["token"]
+        body = f"{text}\n\n---\n{_how_to_stop(topic, base, token, office)}"
+        outbox.enqueue(
+            conn,
+            "email",
+            {"to": [email], "subject": subject, "body": body, "headers": _one_click_headers(base, token),
+             "subscription_token": token},
+            label=f"subscription:{topic}",
+            recipient=email,
+            subject=subject,
+            module_id=module_id,
+        )
 
 
 def notify_topic_subscribers(
@@ -180,25 +193,15 @@ def _queue_topic(conn: Conn, topic: str, module_id: str, subject: str, body: str
         "SELECT email, token, phone, sms_enabled FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
         (topic,),
     ).fetchall()
-    label = f"subscription:{topic}"
     if smtp:
-        for db_row in rows:
-            email, token = db_row["email"], db_row["token"]
-            unsub_line = (
-                f"\n\nUnsubscribe from {_topic_label(topic)}: {_unsubscribe_url(base, token)}"
-                if base
-                else ""
-            )
-            _queue_subscriber_email(
-                conn, email, token, base, subject, f"{body}{view_line}{unsub_line}", label=label, module_id=module_id
-            )
+        _queue_subscriber_emails(conn, rows, base, subject, f"{body}{view_line}", topic=topic, module_id=module_id)
     phones = [r["phone"] for r in rows if r["sms_enabled"] and (r["phone"] or "").strip()]
     if phones and env_settings.sms_webhook_url.strip():
         outbox.enqueue(
             conn,
             "sms",
             {"phones": phones, "topic": topic, "subject": subject, "message": f"{subject}: {body[:160]}"},
-            label=label,
+            label=f"subscription:{topic}",
             recipient=f"{len(phones)} phone number(s)",
             subject=subject,
             module_id=module_id,
@@ -534,17 +537,9 @@ def _full_bulletin_link(link: str, base: str) -> str:
 
 
 def _queue_bulletin(rows: list[Row], subject: str, message: str, link: str, base: str, topic: str, module_id: str) -> None:
+    text = f"{message}\n\nMore details: {link}" if link else message
     with pool.connection() as conn, conn.transaction():
-        for r in rows:
-            em, tok = r["email"], r["token"]
-            parts = [message]
-            if link:
-                parts.append(f"More details: {link}")
-            if base:
-                parts.append(f"---\nUnsubscribe: {_unsubscribe_url(base, tok)}")
-            _queue_subscriber_email(
-                conn, em, tok, base, subject, "\n\n".join(parts), label=f"subscription:{topic}", module_id=module_id
-            )
+        _queue_subscriber_emails(conn, rows, base, subject, text, topic=topic, module_id=module_id)
 
 
 @router.post("/bulletin")

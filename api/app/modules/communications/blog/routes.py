@@ -25,7 +25,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from . import categories, comments, pictures, posts
+from . import categories, comments, pictures, posts, publishing
 from .helpers import CategoryIn, CategoryPatch, CommentModerateIn, PostIn, PostPatch
 from .posts import add_post, edit_post
 from .publishing import run_scheduled_publishing
@@ -36,6 +36,12 @@ from ....auth.sessions import require_permission
 __all__ = ["add_post", "edit_post", "router", "run_scheduled_publishing"]
 
 router = APIRouter()
+
+
+@router.get("/recipients")
+def count_blog_recipients(_: dict = Depends(require_permission("blog.manage"))):
+    """How many subscribers publishing a post would email, to show before staff confirm."""
+    return {"recipients": publishing.recipients()}
 
 
 @router.get("/categories")

@@ -25,7 +25,7 @@ Staff with the **Manage City News, Public Notices, Bids & Jobs** permission. The
 2. Enter **Title** and choose **Category**: **City News**, **Public Notice**, **Bid / RFP** or **Job Opening**.
 3. Fill in **Short Summary (shown on list cards)**, **Full Details** and **Contact / How to Apply or Submit**.
 4. To attach a file, upload it or enter a web address under **Attachment / PDF (URL or Upload)**. A picture also needs an **Image description**. Fix any accessibility warning about a PDF, Word or Excel file. For a Word or Excel file, the list of posts also shows an **Accessibility warning** that opens to say what is wrong.
-5. For bids and jobs, set **Deadline Date (Bids/Jobs)**. Set **Auto-Hide After Date** if the post should disappear.
+5. For bids and jobs, set **Deadline Date (Bids/Jobs)**. Set **Auto-Hide After Date** if the post should disappear. It cannot be before the day the post is published.
 6. Choose **Pin to top** if it should stay first.
 7. To email the people signed up for that alert, check **Email News, Notices & Bids Subscribers When Published**. It starts cleared.
 8. Leave **Published on Public Portal** checked, or clear it to save a draft. Select **Publish Post**.
