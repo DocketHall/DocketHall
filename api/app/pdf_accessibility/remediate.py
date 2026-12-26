@@ -296,42 +296,27 @@ async def remediate_uploaded_pdf(
     if len(data) > stored_files.MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
 
-    tenant_slug = get_current_tenant_slug() or "default"
-    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs for this organization. Please retry shortly.")
-    try:
-        if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
-        try:
-            base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-            remediated_bytes, before, after, actions = await run_in_threadpool(
-                remediate_pdf_bytes,
-                data,
-                title=title.strip(),
-                language=language,
-                run_ocr=run_ocr,
-                fallback_title=base_name,
+    with _ocr_slot("remediation"):
+        base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
+        remediated_bytes, before, after, actions = await run_in_threadpool(
+            remediate_pdf_bytes, data, title=title.strip(), language=language, run_ocr=run_ocr, fallback_title=base_name
+        )
+        named_after_file = f'Set document /Title to "{base_name}"'
+        if not title.strip() and named_after_file in actions:
+            actions[actions.index(named_after_file)] = (
+                f"{named_after_file}, the name of the file. If that does not say what the document is, type a title and run this again."
             )
-            named_after_file = f'Set document /Title to "{base_name}"'
-            if not title.strip() and named_after_file in actions:
-                actions[actions.index(named_after_file)] = (
-                    f"{named_after_file}, the name of the file. If that does not say what the document is, type a title and run this again."
-                )
-            return {
-                "filename": f"{base_name}_updated.pdf",
-                "changed": remediated_bytes != data,
-                "is_tagged": bool(after.get("is_tagged")),
-                "remediation_scope": "metadata_ocr_only",
-                "remaining_problems": _remaining(after),
-                "before": before,
-                "after": after,
-                "actions_taken": actions,
-                "pdf_base64": base64.b64encode(remediated_bytes).decode("ascii"),
-            }
-        finally:
-            _PDF_OCR_SEMAPHORE.release()
-    finally:
-        _TENANT_OCR_LIMITER.release(tenant_slug)
+        return {
+            "filename": f"{base_name}_updated.pdf",
+            "changed": remediated_bytes != data,
+            "is_tagged": bool(after.get("is_tagged")),
+            "remediation_scope": "metadata_ocr_only",
+            "remaining_problems": _remaining(after),
+            "before": before,
+            "after": after,
+            "actions_taken": actions,
+            "pdf_base64": base64.b64encode(remediated_bytes).decode("ascii"),
+        }
 
 
 @router.post("/accessible-html")
@@ -346,19 +331,9 @@ async def convert_uploaded_pdf_to_html(
     data = await file.read(stored_files.MAX_PDF_BYTES + 1)
     if len(data) > stored_files.MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
-    tenant_slug = get_current_tenant_slug() or "default"
-    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs for this organization. Please retry shortly.")
-    try:
-        if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
-        try:
-            base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-            return await run_in_threadpool(pdf_to_accessible_html, data, title=title, fallback_title=base_name)
-        finally:
-            _PDF_OCR_SEMAPHORE.release()
-    finally:
-        _TENANT_OCR_LIMITER.release(tenant_slug)
+    with _ocr_slot("conversion"):
+        base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
+        return await run_in_threadpool(pdf_to_accessible_html, data, title=title, fallback_title=base_name)
 
 
 @router.get("/audit")
