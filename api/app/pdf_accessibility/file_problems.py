@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """One check of one stored file, for the screens where staff read it."""
+from collections.abc import Callable
 import os
 
 from fastapi import HTTPException
@@ -24,19 +25,24 @@ from . import stored_files
 from .stored_audit import _OFFICE_EXTENSIONS, _OLD_OFFICE_EXTENSIONS, _check_slot
 
 
-def stored_file_problems(object_key: str, filename: str) -> dict[str, list[str]]:
-    """What is wrong with a stored file, for a warning beside it. Files of other types have nothing to check."""
+def file_problems(filename: str, read: Callable[[], bytes]) -> list[str]:
+    """What is wrong with a file, in plain words. ``read`` gives its content, and is called only for a type that is checked."""
     ext = os.path.splitext(filename.lower())[1]
     if ext in _OLD_OFFICE_EXTENSIONS:
-        return {"problems": [f"This is an old type of file ({ext}), which cannot be checked."]}
+        return [f"This is an old type of file ({ext}), which cannot be checked."]
     if ext != ".pdf" and ext not in _OFFICE_EXTENSIONS:
-        return {"problems": []}
+        return []
     with _check_slot():
-        raw = stored_files.read_bounded_storage_pdf(document_bucket(), object_key.lstrip("/"))
+        raw = read()
         try:
             report = pdf_check.check_any_file(raw, filename)
         except HTTPException as exc:
             if exc.status_code not in (400, 422):
                 raise
-            return {"problems": [str(exc.detail)]}
-    return {"problems": pdf_check.plain_problems(report)}
+            return [str(exc.detail)]
+    return pdf_check.plain_problems(report)
+
+
+def stored_file_problems(object_key: str, filename: str) -> dict[str, list[str]]:
+    """What is wrong with a stored file, for a warning beside it. Files of other types have nothing to check."""
+    return {"problems": file_problems(filename, lambda: stored_files.read_bounded_storage_pdf(document_bucket(), object_key.lstrip("/")))}

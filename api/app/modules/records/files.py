@@ -29,7 +29,7 @@ from ...env import settings as env_settings
 from ...pdf import check as pdf_check
 from ...pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
 from ...pdf_accessibility import companions as pdf_companions, exemptions
-from ...pdf_accessibility.file_problems import stored_file_problems
+from ...pdf_accessibility.file_problems import file_problems as problems_in, stored_file_problems
 from ...rows import Row
 from ...storage import (
     ALLOWED_RECORDS_DOCUMENT_EXTS,
@@ -205,6 +205,19 @@ def _replace_request_file(req_id: int, object_key: str, filename: str) -> tuple[
         if row["status"] != locked["status"] or first_file:
             email_requester(row, conn=conn)
         return row, locked["fulfillment_object_key"]
+
+
+def check_request_file(filename: str, raw: bytes) -> dict:
+    """What staff should know before this file answers a request: why it will be refused, or what some people could not read."""
+    try:
+        validate_document_upload(filename, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+    except HTTPException as exc:
+        if exc.status_code != 400:
+            raise
+        return {"refused": exc.detail, "problems": []}
+    if filename.lower().endswith(".zip"):
+        return {"refused": "", "problems": ["DocketHall cannot check the files inside a ZIP file."]}
+    return {"refused": "", "problems": problems_in(filename, lambda: raw)}
 
 
 def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict) -> dict:
