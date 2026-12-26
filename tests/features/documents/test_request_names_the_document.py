@@ -43,7 +43,7 @@ def test_a_stored_document_or_the_page_is_named(admin_client, anon_client, monke
             return told(sent)
 
         body = ask(source_type="record", source_id=fid)
-        assert "Document: " in body and "Water rates" in body and f"{SITE}/" in body.split("Document: ")[1]
+        assert "Document: " in body and "rates.pdf" in body and f"{SITE}/" in body.split("Document: ")[1]
         assert "watches" not in body
         assert f"Asked from this page of your site: {SITE}/records" in ask(document_url="/records")
         for elsewhere in ("//evil.example/x", "/a b", "https://evil.example/x"):

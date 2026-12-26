@@ -330,9 +330,11 @@ def cancel_signup(token: str = Query(..., min_length=8, max_length=128)):
     require_not_demo_mode("Cancelling a speaker sign-up")
     with pool.connection() as conn, conn.transaction():
         found = _signup(conn, token, lock=True)
-        if not found:
-            return _nothing_to_cancel()
-        conn.execute("UPDATE agenda_speakers SET status = 'cancelled', updated_at = now() WHERE id = %s", (found["id"],))
+        if found:
+            conn.execute("UPDATE agenda_speakers SET status = 'cancelled', updated_at = now() WHERE id = %s", (found["id"],))
+    # The page reads the city's name on its own connection, so it is built after this one is given back.
+    if not found:
+        return _nothing_to_cancel()
     return email_link_page("Sign-Up Cancelled", f"You are no longer signed up to speak at {found['title']}.")
 
 

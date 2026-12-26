@@ -35,7 +35,8 @@ def test_the_requester_is_told_where_the_file_is(admin_client, anon_client, sent
     if with_file:
         sql("UPDATE public_records_requests SET fulfillment_filename = 'packet.pdf' WHERE request_number = %s", number)
     sent.clear()
-    ok(admin_client.patch(f"/api/records/requests/{number}", json={"status": status}))
+    request_id = sql("SELECT id FROM public_records_requests WHERE request_number = %s", number)[0]
+    ok(admin_client.patch(f"/api/records/requests/{request_id}", json={"status": status}))
     (mail,) = to(sent, "noor@example.com")
     assert f"{SITE}/#records/{number}" in mail["body"]
     assert "_" not in mail["body"].split("now marked")[1].split(".")[0]

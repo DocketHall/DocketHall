@@ -95,8 +95,8 @@ def test_a_receipt_that_cannot_be_queued_does_not_undo_the_payment(admin_client,
     def broken(*_a, **_k):
         raise RuntimeError("no mail")
 
-    monkeypatch.setattr("app.mail.send_direct_email", broken)
     bill = make_bill(admin_client, payer_email="owner@example.com")
+    monkeypatch.setattr("app.mail.send_direct_email", broken)
     paid(anon_client, "bill", bill["id"], 10000)
     assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", bill["id"])[0] == "paid"
 
