@@ -276,3 +276,37 @@ def test_only_an_occupancy_certificate_also_says_completion(api_app, name, title
     permit = defaultdict(str, certificate_name=name, inspections=[])
     with pool.connection() as conn:
         assert f"<h1>{title}</h1>" in _certificate_html(conn, permit, passed=True)
+
+
+def final(client, permit, kind="Final Inspection"):
+    return client.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": kind, "scheduled_date": ""})
+
+
+def test_an_applicant_asks_for_a_final_inspection_once(admin_client, applicant_client, permit):
+    ok(final(applicant_client, permit), 201)
+    again = final(applicant_client, permit, "final inspection")
+    assert (again.status_code, "is already waiting" in again.json()["detail"]) == (409, True), again.text
+    assert sql("SELECT count(*) FROM permit_inspections")[0] == 1
+    ok(final(applicant_client, permit, "Electrical Final"), 201)  # another kind of final
+    ok(final(admin_client, permit), 201)  # staff decide for themselves
+
+
+@pytest.mark.parametrize(("result", "status"), [("passed", 409), ("failed", 201), ("partial", 201), ("cancelled", 201)])
+def test_a_final_inspection_is_asked_again_unless_it_passed(admin_client, applicant_client, permit, result, status):
+    made = ok(final(applicant_client, permit), 201)["inspections"][-1]
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": result}))
+    again = final(applicant_client, permit)
+    assert again.status_code == status, again.text
+    if status == 409:
+        assert "has already passed" in again.json()["detail"]
+
+
+def test_a_final_inspection_of_another_permit_does_not_hold_this_one(admin_client, applicant_client, permit):
+    other = permit_with_status(admin_client, applicant_client, "issued")
+    ok(final(applicant_client, other), 201)
+    ok(final(applicant_client, permit), 201)
+
+
+def test_other_inspections_may_be_asked_for_more_than_once(applicant_client, permit):
+    ok(final(applicant_client, permit, "Framing"), 201)
+    ok(final(applicant_client, permit, "Framing"), 201)

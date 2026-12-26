@@ -114,6 +114,20 @@ def _require_visit_day(conn: Conn, asked: str) -> None:
         )
 
 
+def _refuse_second_final(conn: Conn, permit_id: int, inspection_type: str, by_staff: bool) -> None:
+    """An applicant asks for a final inspection once: not while one is waiting, nor after it has passed."""
+    if by_staff or "final" not in inspection_type.lower():
+        return
+    row = conn.execute(
+        "SELECT result FROM permit_inspections WHERE permit_id = %s AND lower(inspection_type) = lower(%s) "
+        "AND result IN ('scheduled', 'passed') LIMIT 1",
+        (permit_id, inspection_type),
+    ).fetchone()
+    if row:
+        state = "has already passed" if row["result"] == "passed" else "is already waiting. To change its date, contact the city"
+        raise HTTPException(status_code=409, detail=f"The {inspection_type} for this permit {state}.")
+
+
 def _require_day_to_come(conn: Conn, asked: str) -> None:
     """A visit still to be made cannot be set for a day that has passed. One already made is recorded with its result."""
     day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
@@ -235,6 +249,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     status_code=429,
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
+        _refuse_second_final(conn, permit_id, body.inspection_type.strip(), is_mgr)
         _check_asked_day(conn, is_mgr, result, body.scheduled_date)
         _require_visit_made(conn, result, body.scheduled_date.strip())
         applicant_email = resolve_applicant_email(conn, permit)
