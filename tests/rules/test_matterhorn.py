@@ -2,6 +2,7 @@
 
 from collections import Counter
 import json
+import pathlib
 import re
 
 import pytest
@@ -43,7 +44,9 @@ def test_the_judge_is_asked_about_each_judged_condition_and_tested_on_it():
 
 
 def test_every_script_check_finds_its_planted_faults():
-    assert all(checks.prove().values())
+    # The release run proves this in the app's image, which is Debian. Other systems have fonts of their own.
+    in_the_app = "ID=debian" in pathlib.Path("/etc/os-release").read_text(encoding="utf-8").splitlines()
+    assert all(checks.prove(other_fonts=not in_the_app).values())
 
 
 def test_the_judge_sees_what_a_tag_says_and_what_is_outside_the_tags(tmp_path):

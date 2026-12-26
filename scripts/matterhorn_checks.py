@@ -389,8 +389,11 @@ def planted() -> dict[str, list[bytes]]:
     }
 
 
-def prove() -> dict[str, int]:
-    """How many planted faults each check was given. Raises when one was missed, or when a check objects to a sound file."""
+def prove(other_fonts: bool = False) -> dict[str, int]:
+    """How many planted faults each check was given. Raises when one was missed, or when a check objects to a sound file.
+
+    With ``other_fonts``, for a computer without the app's own fonts, their licenses are not looked for in the sound file.
+    """
     given = planted()
     every: dict[str, Callable[[File], Any]] = {**ABSENT, **CHECKS, **ONLY_WITH}
     if set(given) != set(every):
@@ -400,7 +403,7 @@ def prove() -> dict[str, int]:
         raise ValueError(f"These checks did not find the fault planted for them: {', '.join(missed)}")
     sound = File(exam._doc("Fees", "<h1>Fees</h1><p>Words</p><ol><li>One</li></ol><p>Clerk: <span data-tag='Form' title='Date'>&#160;</span></p>"
                            "<p>See the <a href='https://example.gov/f'>fee list</a>.</p>"))
-    wrong = [name for name, check in every.items() if check(sound)]
+    wrong = [name for name, check in every.items() if check(sound) and not (other_fonts and name == "font_licenses")]
     if wrong:
         raise ValueError(f"These checks object to a file without a fault: {', '.join(wrong)}")
     return {name: len(files) for name, files in given.items()}
