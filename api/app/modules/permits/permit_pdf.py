@@ -51,6 +51,7 @@ def _summary_rows(permit: dict, tz: ZoneInfo) -> list[tuple[str, str]]:
         ("Fee / Payment", f"{permit['fee_amount'] or 'TBD'} ({payment_text(permit)})"),
         ("Submitted", moment_text(permit["created_at"], tz) or "Not recorded"),
         ("Issued", moment_text(permit["issued_at"], tz) or "Not issued"),
+        ("Expires", day_text(permit["expires_at"]) or "No expiration date"),
         ("Closed", moment_text(permit["closed_at"], tz) or "Not closed"),
     ]
 

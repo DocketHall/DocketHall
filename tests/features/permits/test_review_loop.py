@@ -93,6 +93,29 @@ def test_applicant_corrects_adds_a_document_and_sends_back(admin_client, applica
     assert applicant_client.post(f"{url}/resubmit").status_code == 400
 
 
+@pytest.mark.parametrize("move", ["resubmit", "resume", "new_notes"])
+def test_an_answered_request_leaves_the_permit(admin_client, applicant_client, move):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    _ok(admin_client.patch(url, json={"status": "needs_info", "review_notes": "Please add plans."}))
+    if move == "resubmit":
+        _ok(applicant_client.post(f"{url}/resubmit"))
+    else:
+        notes = {"review_notes": "Plans received."} if move == "new_notes" else {}
+        _ok(admin_client.patch(url, json={"status": "under_review", **notes}))
+    after = _ok(admin_client.get(url))
+    assert after["review_notes"] == ("Plans received." if move == "new_notes" else "")
+    closed = [e["note"] for e in after["activity_log"] if e["action"] == "Change Request Closed"]
+    assert closed == ([] if move == "new_notes" else ["Please add plans."])
+
+
+def test_a_denial_keeps_what_was_asked_for(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    _ok(admin_client.patch(url, json={"status": "needs_info", "review_notes": "Please add plans."}))
+    assert _ok(admin_client.patch(url, json={"status": "denied"}))["review_notes"] == "Please add plans."
+
+
 def test_a_question_does_not_send_the_application_back(admin_client, applicant_client):
     permit = _apply(applicant_client, admin_client)
     url = f"/api/permits/{permit['id']}"
