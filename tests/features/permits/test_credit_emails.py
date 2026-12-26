@@ -67,6 +67,8 @@ def test_what_was_recorded_and_what_is_owed_now(admin_client, applicant, permit,
         assert part in mail["body"]
     assert ("Escrow" in mail["body"]) == kind.startswith("escrow")
 
+    if kind == "refund":  # a recorded refund cannot be changed
+        return
     url = f"/api/permits/{permit['id']}/fees/{entry}"
     ok(admin_client.patch(url, json={"notes": "Check 12"}))
     assert to(sent, applicant.user["email"]) == []
