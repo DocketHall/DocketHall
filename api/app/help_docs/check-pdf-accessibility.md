@@ -44,6 +44,7 @@ Automatic checks can find nothing in a file that a screen reader user still cann
    - A fix does not guess the document's language, and it does not make headings or bookmarks.
    - Text read from a scanned page can be wrong. Check names, amounts and dates.
    - A title that does not match the record can mean that the wrong file was attached.
+   - A message can say that a page has marks beside the text that OCR could not read, such as a number in a table. Compare that page with the original.
    - A scan that is sideways or upside down is not read. Turn it upright, then upload the file again.
    - OCR reads English and Spanish. Text in another language, and handwriting, can come out wrong.
    - A PDF with a digital signature or a password is not changed. Fix the original document instead.

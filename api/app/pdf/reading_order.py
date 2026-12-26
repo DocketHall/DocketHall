@@ -18,14 +18,21 @@ from __future__ import annotations
 
 
 def _rows_of(words: list[dict]) -> list[list[dict]]:
+    """Words side by side, each compared with the one before it, because a scan is seldom quite straight."""
     rows: list[list[dict]] = []
-    for word in sorted(words, key=lambda w: (w["y0"] + w["y1"], w["x0"])):
-        centre = (word["y0"] + word["y1"]) / 2
-        if rows and rows[-1][0]["y0"] <= centre <= rows[-1][0]["y1"]:
-            rows[-1].append(word)
-        else:
+    for word in sorted(words, key=lambda w: (w["x0"], w["y0"])):
+        best, least = None, 0.0
+        for row in rows:
+            last = row[-1]
+            apart = abs(word["y0"] + word["y1"] - last["y0"] - last["y1"]) / 2
+            near = max(word["y1"] - word["y0"], last["y1"] - last["y0"]) * 0.5
+            if apart <= near and (best is None or apart < least):
+                best, least = row, apart
+        if best is None:
             rows.append([word])
-    return [sorted(r, key=lambda w: w["x0"]) for r in rows]
+        else:
+            best.append(word)
+    return sorted(rows, key=lambda row: sum(w["y0"] + w["y1"] for w in row) / len(row))
 
 
 def _widest_gap(words: list[dict], lo: str, hi: str) -> tuple[float, float]:

@@ -36,6 +36,7 @@ from ..untrusted_text import storable_text
 from .check_report import format_page_list
 from .extraction import Extraction
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+from .ocr_second_look import look_again
 from .reading_order import layout_order
 from ..separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
 from .typesetting import normalize_pdf_text
@@ -225,17 +226,11 @@ def _parse_tsv(tsv: str) -> list[dict]:
     return words
 
 
-def _ocr_single_image(
-    png_path: str, timeout: int = 45, lang: str = "eng", words_out: list | None = None, found: set[str] | None = None
-) -> str:
-    """Run tesseract on one rendered page. The caller must already hold the document's OCR slot.
-    ``words_out``, when given, receives the recognised words with their pixel boxes in reading order. ``found``
-    receives "turned" for a page that is not upright, which then has no text, and "dropped" when many words were noise.
-    """
-    _erase_ruling_lines(png_path)
+def _run_tesseract(png_path: str, timeout: float, lang: str, layout: str) -> str:
+    """What tesseract says about an image, or nothing. ``layout`` is its page segmentation mode."""
     try:
         proc = subprocess.run(
-            ["tesseract", png_path, "stdout", "-l", lang, "--psm", "3", "tsv"],
+            ["tesseract", png_path, "stdout", "-l", lang, "--psm", layout, "tsv"],
             capture_output=True,
             text=True,
             timeout=max(1, int(timeout)),
@@ -244,9 +239,20 @@ def _ocr_single_image(
         )
     except subprocess.TimeoutExpired:
         return ""
-    if proc.returncode != 0:
-        return ""
-    out = proc.stdout or ""
+    return (proc.stdout or "") if proc.returncode == 0 else ""
+
+
+def _ocr_single_image(
+    png_path: str, timeout: int = 45, lang: str = "eng", words_out: list | None = None, found: set[str] | None = None
+) -> str:
+    """Run tesseract on one rendered page. The caller must already hold the document's OCR slot.
+    ``words_out``, when given, receives the recognised words with their pixel boxes in reading order. ``found``
+    receives "turned" for a page that is not upright, which then has no text, "dropped" when many words were noise,
+    and "marks" when something beside the words may be a word that was not read.
+    """
+    give_up_at = time.monotonic() + timeout
+    _erase_ruling_lines(png_path)
+    out = _run_tesseract(png_path, timeout, lang, "3")
     if not out.startswith("level\t"):
         return out
     read = _parse_tsv(out)
@@ -257,6 +263,15 @@ def _ocr_single_image(
         return ""
     if found is not None and len(read) - len(words) > len(read) * _MANY_WORDS_DROPPED:
         found.add("dropped")
+
+    def read_again(path: str) -> list[dict]:
+        seconds_left = give_up_at - time.monotonic()
+        return _parse_tsv(_run_tesseract(path, seconds_left, lang, "6")) if seconds_left > 1 else []
+
+    more, unread = look_again(png_path, words, read_again)
+    words += more
+    if found is not None and unread:
+        found.add("marks")
     lines = layout_order(words)
     if words_out is not None:
         words_out.extend(w for line in lines for w in line)
@@ -340,6 +355,7 @@ class _PageOcr:
         self.undrawn: list[int] = []
         self.turned: list[int] = []
         self.dropped: list[int] = []
+        self.marks: list[int] = []
 
     def task(self, item: tuple[int, str]) -> str:
 
@@ -384,6 +400,8 @@ class _PageOcr:
                 self.turned.append(p_idx + 1)
             if "dropped" in found:
                 self.dropped.append(p_idx + 1)
+            elif "marks" in found:
+                self.marks.append(p_idx + 1)
             if words:
                 self.keep_words(p_idx, words, scale)
             return text
@@ -433,6 +451,11 @@ def _apply_ocr_results(out: Extraction, flagged: list[tuple[int, str]], results:
         )
     if ocr.dropped:
         out.note(f"Some words on page(s) {format_page_list(ocr.dropped)} could not be read and were left out.")
+    if ocr.marks:
+        out.note(
+            f"Page(s) {format_page_list(ocr.marks)} have marks beside the text that may be words or numbers, and OCR could not "
+            "read them. Compare those pages with the original."
+        )
     doubtful = sorted({*out.low_confidence, *out.unsure_words})
     if doubtful:
         words = [storable_text(w) for page in sorted(out.unsure_words) for w in out.unsure_words[page]][:_WORDS_NAMED_IN_WARNING]

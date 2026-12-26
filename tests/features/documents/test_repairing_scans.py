@@ -16,6 +16,7 @@
 
 import base64
 import io
+import re
 import shutil
 
 import pymupdf
@@ -187,6 +188,39 @@ def test_a_file_with_a_scan_and_a_stamped_scan_is_told_about_both():
     assert text["status"] == "warn"
     assert "Page(s) 1 are pictures with text added by OCR, which can be wrong or leave words out." in text["detail"]
     assert "Page(s) 2 are almost all picture" in text["detail"] and "OCR adds none" in text["detail"]
+
+
+def ruled_table(rows: list[tuple[str, ...]]) -> Image.Image:
+    image = sheet((150, 150, ["Sample fee schedule"]))
+    draw = ImageDraw.Draw(image)
+    for r, row in enumerate(rows):
+        for c, cell in enumerate(row):
+            x, y = 150 + c * 450, 300 + r * 100
+            draw.rectangle((x, y, x + 450, y + 100), outline=0, width=3)
+            draw.text((x + 20, y + 25), cell, fill=0, font=ImageFont.load_default(size=40))
+    return image
+
+
+ROWS = [("Permit", "Fee", "Days"), ("Fence", "45.00", "10"), ("Deck", "120.00", "4"), ("Shed", "60.00", "12"), ("Sign", "35.00", "7")]
+
+
+@needs_tesseract
+@pytest.mark.parametrize("lean", [0, 0.7])
+def test_a_lone_digit_in_a_table_is_read_in_its_row(lean):
+    image = ruled_table(ROWS).rotate(lean, fillcolor=255, resample=Image.Resampling.BICUBIC)
+    [text], actions = repair(scan(image))
+    # What is left of a leaning rule can come out as a stray mark
+    assert re.findall(r"[a-z0-9.]+", text.lower()) == ["sample", "fee", "schedule", *(cell.lower() for row in ROWS for cell in row)]
+    assert not said(actions, "may be words or numbers")
+
+
+@needs_tesseract
+def test_a_cell_that_stays_unread_is_mentioned():
+    image = ruled_table([*ROWS[:4], ("Sign", "35.00", "")])
+    ImageDraw.Draw(image).ellipse((1070, 730, 1110, 764), fill=0)
+    [text], actions = repair(scan(image))
+    assert text.endswith("Sign 35.00")
+    assert said(actions, "Page(s) 1 have marks beside the text that may be words or numbers")
 
 
 def test_the_tool_says_when_a_title_is_only_the_file_name_and_when_nothing_changed(admin_client):
