@@ -24,6 +24,8 @@ import type { PermitCategory } from './usePermitCategory.js';
 
 export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
   const { permitType, setEditingUseId, setUseDraft, onReload } = vm;
+  // Only the escrow amount is asked for and collected: one written in the fee text alone is not.
+  const escrowOnlyInText = !u.escrow_cents && /\$[\d,.]+[^$;()]*\bescrow\b/i.test(u.fee_amount || '');
   return (
     <tr key={`u-${u.id}`}>
       <td>{u.name}</td>
@@ -33,6 +35,11 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
           Charged on submission: {upfrontFeeCents(permitType, u) == null ? 'nothing; staff set the fee' : formatMoney(upfrontFeeCents(permitType, u)! / 100)}
           {(u.escrow_cents ?? 0) > 0 && ` · Escrow: ${formatMoney(u.escrow_cents! / 100)}`}
         </div>
+        {escrowOnlyInText && (
+          <div className="help-text text-warn">
+            No escrow is collected: the fee text names one, but Refundable escrow is blank. Edit this item and enter the amount.
+          </div>
+        )}
       </td>
       <td>{u.gl_account_code ? <code>{u.gl_account_code}</code> : '—'}</td>
       <td className="muted">
