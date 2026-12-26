@@ -28,7 +28,7 @@ from ....rows import Conn, Row
 from ....slugs import slugify
 from .models import FormIn, FormPatch
 from .polls import poll_results
-from .questions import clean_fields, questions_on
+from .questions import clean_fields, questions_on, require_usable
 
 
 def _form_dict(r: Row, sub_count: int = 0, results: dict | None = None, include_staff: bool = False) -> dict:
@@ -107,11 +107,14 @@ def create(body: FormIn, username: str) -> dict:
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
     base_slug = slugify(body.slug or title, "form", 60)
+    fields = clean_fields(body.fields)
+    if body.is_public:
+        require_usable(fields)
     values = {
         "title": title,
         "form_kind": body.form_kind,
         "description": body.description.strip(),
-        "fields": json.dumps(clean_fields(body.fields)),
+        "fields": json.dumps(fields),
         "allow_anonymous": body.allow_anonymous,
         "show_poll_results": body.show_poll_results,
         "closes_at": parse_optional_date(body.closes_at),
@@ -160,6 +163,9 @@ def update(form_id: int, body: FormPatch) -> dict:
         row = queries.update_form(conn, {"id": form_id}, changes, queries.FORM_COLS)
         if not row:
             raise HTTPException(status_code=404, detail="Form not found")
+        # Checked as it would be saved; refusing here undoes the change.
+        if row["is_public"]:
+            require_usable(questions_on(row))
     return _form_dict(row, include_staff=True)
 
 
