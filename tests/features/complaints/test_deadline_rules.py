@@ -18,6 +18,7 @@
 from datetime import timedelta
 
 import pytest
+from app.dates import in_words
 
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
@@ -200,7 +201,7 @@ def test_the_digest_names_what_is_late(admin_client, monkeypatch):
     assert sent == [
         (
             "[DocketHall SLA Escalation] FOIA / Public Records Statutory Deadline (1 overdue)",
-            f"{line}\n\n  - [OVERDUE] PRR-1 — Minutes (Due {day(-2)}, -2d)\n  - [WARNING] PRR-2 — Budget (Due {day(2)}, 2d)",
+            f"{line}\n\n  - [OVERDUE] PRR-1 — Minutes (Due {in_words(day(-2))}, -2d)\n  - [WARNING] PRR-2 — Budget (Due {in_words(day(2))}, 2d)",
         ),
         (
             "[DocketHall] Daily SLA & Overdue Escalation Digest (2 overdue)",

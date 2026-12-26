@@ -58,7 +58,7 @@ def test_a_card_payment_is_receipted_once(admin_client, anon_client, stripe_on, 
     [(to, subject, text)] = receipts(mail)
     assert (to, subject) == ("owner@example.com", f"[DocketHall] Payment receipt: bill {bill['reference_number']}")
     opening = f"We received your card payment of $100.00 USD for bill {bill['reference_number']} on "
-    assert re.match(re.escape(opening) + r"[A-Z][a-z]+ \d{1,2}, \d{4}\.", text)
+    assert re.match(re.escape(opening) + r"\d{1,2} [A-Z][a-z]{2} \d{4}\.", text)
     assert "Keep this email as your receipt." in text
 
 
