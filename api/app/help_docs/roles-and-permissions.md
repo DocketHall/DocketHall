@@ -47,7 +47,7 @@ A blank cell means no.
 
 ## Positions
 
-When you add a person, choose their job under **Position** and DocketHall fills in the type and permissions. Choose **Custom** to set them yourself. Department heads and treasurers can propose agenda items. For anyone else who needs to, check the box to propose agenda items under **Customize**.
+When you add a person, choose their job under **Position** and DocketHall fills in the type and permissions. Choose **Custom** to set them yourself. The Code Enforcement Officer position can also see who filed a confidential complaint, to follow up with them; the public never sees it. Department heads and treasurers can propose agenda items. For anyone else who needs to, check the box to propose agenda items under **Customize**.
 
 ## Good to know
 
