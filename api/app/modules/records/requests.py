@@ -35,6 +35,7 @@ from ...storage import remove_storage_objects
 from .queries import change_request, delete_request_row, insert_request, lock_request, number_request
 from .documents import optional_iso_date
 from .models import FoiaRequestIn, FoiaRequestPatch
+from ...dates import in_words
 
 FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
 
@@ -105,7 +106,7 @@ def _acknowledge(row: Row, request: Request, *, conn: Conn) -> None:
             [email],
             f"[DocketHall] We received your public records request {row['request_number']}",
             f"Hello,\n\nThe city received your public records request. Its number is {row['request_number']}, "
-            f"and a response is due by {row['due_date']}.\n\n"
+            f"and a response is due by {in_words(row['due_date'])}.\n\n"
             "Keep this number: it is how you check on the request. We email you when it is answered.",
             link_path="/#records",
             request=request,

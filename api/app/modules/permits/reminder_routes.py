@@ -27,6 +27,7 @@ from .compliance_rows import row_to_comp_program
 from .contractors import _CONTRACTOR_COLS, row_to_contractor
 from .licensing_staff import require_licensing_staff
 from .queries import _COMP_COLS
+from ...dates import in_words
 
 router = APIRouter()
 
@@ -73,8 +74,8 @@ def send_contractor_renewal_reminders(
             f"Hello {c['contact_name'] or c['business_name']},\n\n"
             f"Our municipal licensing records show a missing, expired or soon to expire credential for {c['business_name']} ({c['license_number']}):\n"
             f"- Status: {issues_txt}\n"
-            f"- License Expiration: {c['license_expires_at'] or '—'}\n"
-            f"- Insurance Expiration: {c['insurance_expires_at'] or '—'}\n\n"
+            f"- License Expiration: {in_words(c['license_expires_at']) or '—'}\n"
+            f"- Insurance Expiration: {in_words(c['insurance_expires_at']) or '—'}\n\n"
             "Please submit updated documentation to City Hall to maintain permit eligibility.",
             link_path="/app/my-account/contractor",
             request=request,

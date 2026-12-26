@@ -33,6 +33,7 @@ from ...writes import NOW
 from . import packet_queue, queries
 from .helpers import load_preferences, log_agenda_event, require_image_descriptions, require_media_accessibility
 from .services import loaded_agenda
+from ...dates import in_words
 
 
 def named_finalized(status: str | None) -> bool:
@@ -88,7 +89,7 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
     send_notification_email(
         "agendas_finalized",
         f"[DocketHall] Agenda Finalized: {agenda['title']}",
-        f"Agenda '{agenda['title']}' ({agenda['body']}, {agenda['meeting_date']}) was finalized by {user['username']}.",
+        f"Agenda '{agenda['title']}' ({agenda['body']}, {in_words(agenda['meeting_date'])}) was finalized by {user['username']}.",
         link_path=f"/app#agendas/{agenda_id}",
         request=request,
         conn=conn,
@@ -96,7 +97,7 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
     notify_topic_subscribers(
         "agendas",
         f"[DocketHall] New Meeting Agenda Published: {agenda['title']}",
-        f"A finalized agenda for {agenda['body']} ({agenda['title']}, {agenda['meeting_date']}) has been published.",
+        f"A finalized agenda for {agenda['body']} ({agenda['title']}, {in_words(agenda['meeting_date'])}) has been published.",
         link_path="/#agendas",
         request=request,
         conn=conn,

@@ -18,6 +18,7 @@
 import pytest
 
 from app import rate_limit
+from app.dates import in_words
 from tests.support.mailbox import working_mail
 from tests.support.payments import ok
 
@@ -38,7 +39,7 @@ def test_the_requester_is_sent_the_number_and_nothing_they_typed(anon_client, ma
     [(to, subject, text)] = mail()
     number = made["request_number"]
     assert (to, subject) == ("pat@example.com", f"[DocketHall] We received your public records request {number}")
-    assert f"Its number is {number}, and a response is due by {made['due_date']}." in text
+    assert f"Its number is {number}, and a response is due by {in_words(made['due_date'])}." in text
     assert "Secret subject" not in text and "Pat," not in text and "https://city.example/#records" in text
 
 

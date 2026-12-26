@@ -39,6 +39,7 @@ from .bill_queries import (
 from .bill_access import refuse_new_bills_while_off
 from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, read_bill_amount, require_bill_type_permission
 from .schema import normalize_date
+from ..dates import in_words
 
 
 MAX_BILLS_CSV_ROWS = 5000
@@ -148,7 +149,7 @@ def _email_text(bill: _ImportRow, saved: _Saved) -> tuple[str, str]:
     subject = f"[DocketHall] New {bill.bill_type.title()} Statement — {reference_number}"
     body = (
         f"Hello {bill.payer_name or 'Resident'},\n\nA municipal statement ({reference_number}) for {format_cents(saved.amount_due_cents)} "
-        f"has been issued ({bill.description or bill.bill_type}). Due date: {bill.due_date or 'Upon receipt'}.\n\n"
+        f"has been issued ({bill.description or bill.bill_type}). Due date: {in_words(bill.due_date) or 'Upon receipt'}.\n\n"
         f"{lookup_hint(bill.bill_type, reference_number)}"
     )
     return subject, body
