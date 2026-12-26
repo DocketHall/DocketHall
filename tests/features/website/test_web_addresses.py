@@ -69,11 +69,13 @@ def test_new_seasons_in_other_scripts_do_not_share_a_page():
     ("path", "kind"), [("/api/forms", "form"), ("/api/pages", "page"), ("/api/docs", "guide"), ("/api/gallery/albums", None)]
 )
 def test_new_records_drop_accents(admin_client, path, kind):
-    res = admin_client.post(path, json={"title": "Fête at the Café!", "body": "Text"})
+    # A published form needs a question; the other kinds take no notice of it.
+    fields = [{"label": "Name"}]
+    res = admin_client.post(path, json={"title": "Fête at the Café!", "body": "Text", "fields": fields})
     assert ok(res, 201)["slug"] == "fete-at-the-cafe"
     if kind:
-        first = ok(admin_client.post(path, json={"title": "日本語", "body": "Text"}), 201)["slug"]
-        second = ok(admin_client.post(path, json={"title": "中文", "body": "Text"}), 201)["slug"]
+        first = ok(admin_client.post(path, json={"title": "日本語", "body": "Text", "fields": fields}), 201)["slug"]
+        second = ok(admin_client.post(path, json={"title": "中文", "body": "Text", "fields": fields}), 201)["slug"]
         assert first.startswith(f"{kind}-") and second.startswith(f"{kind}-") and first != second
 
 
