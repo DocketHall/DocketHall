@@ -106,7 +106,7 @@ export default function InspectionScheduling({ permit, isManager, busy, setBusy,
           {isManager && (
             <div className="field field-grow">
               <label htmlFor="permitinspectionstab-inspector">Inspector</label>
-              <input id="permitinspectionstab-inspector" placeholder="Inspector name" name="inspector" value={inspInspector} onChange={(e) => setInspInspector(e.target.value)} />
+              <input id="permitinspectionstab-inspector" list="permit-inspector-names" placeholder="Inspector username" name="inspector" value={inspInspector} onChange={(e) => setInspInspector(e.target.value)} />
             </div>
           )}
           <div className="field field-wide">

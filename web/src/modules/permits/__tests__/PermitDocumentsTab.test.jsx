@@ -71,6 +71,20 @@ describe('permit documents', () => {
     expect(screen.getByText(/uploads default to Round 3 \(v3\)/)).toBeInTheDocument();
   });
 
+  it('keeps files sent in one reply in the same round, starting with the first', async () => {
+    const after = { ...permit, status: 'needs_info', documents: [{ ...plan, revision_round: 1 }] };
+    await show({ [`POST ${DOCUMENTS}`]: after }, { ...permit, status: 'needs_info', documents: [] });
+    expect(screen.getByLabelText('Revision Round')).toHaveValue('1');
+    fireEvent.change(document.getElementById('ws-doc-file-42'), { target: { files: [new File(['x'], 'a.pdf')] } });
+    await message('1 document(s) uploaded');
+    expect(screen.getByLabelText('Revision Round')).toHaveValue('1');
+  });
+
+  it('names a file by the checklist entry it answers', async () => {
+    await show({}, { ...permit, documents: [{ ...plan, doc_category: 'Other', checklist_item: 'Site photo' }] });
+    expect(screen.getByRole('listitem')).toHaveTextContent('Site photo v2');
+  });
+
   it('marks a document superseded and restores it', async () => {
     let current = plan;
     await show({ [`PATCH ${DOCUMENTS}/5/supersede`]: () => { current = { ...current, is_superseded: !current.is_superseded }; return { ...permit, documents: [current] }; } });
