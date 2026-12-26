@@ -24,7 +24,7 @@ import pytest
 from app.db import pool
 from app.modules.citations.bills import bill_fine
 
-from tests.support.payments import make_bill, ok, sql, turn_off
+from tests.support.payments import make_bill, ok, post_bill, sql, turn_off
 
 
 def _uid() -> str:
@@ -52,9 +52,7 @@ def _citation(complaint: str) -> tuple[int, str, list]:
 
 def _create_bill(client, **over) -> dict:
     body = {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over}
-    res = client.post("/api/payments/bills", json=body)
-    assert res.status_code == 201, res.text
-    return res.json()
+    return post_bill(client, body)
 
 
 def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client):
@@ -69,7 +67,7 @@ def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client)
             "service_address": "100 Main St",
             "description": "Overnight street parking",
             "amount_due": "50.00",
-            "due_date": "2026-12-31",
+            "due_date": (date.today() + timedelta(days=30)).isoformat(),
         },
     )
     assert c1_res.status_code == 201, c1_res.text
@@ -125,7 +123,7 @@ def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client)
             "payer_name": "Sam Resident",
             "description": "Signage obscured",
             "amount_due": "40.00",
-            "due_date": "2026-12-31",
+            "due_date": (date.today() + timedelta(days=30)).isoformat(),
         },
     )
     assert c2_res.status_code == 201, c2_res.text
@@ -356,7 +354,7 @@ def test_a_fine_on_a_code_case_is_billed_to_the_person_named_on_it(admin_client)
 
 def test_a_long_decision_is_saved_whole_under_the_residents_reason(admin_client):
     citation = admin_client.post("/api/payments/bills", json={
-        "bill_type": "citation", "reference_number": "CIT-LONG-1", "payer_name": "Sam Roe", "amount_due": "50.00"}).json()
+        "bill_type": "citation", "reference_number": "CIT-LONG-1", "payer_name": "Sam Roe", "description": "Noise", "amount_due": "50.00"}).json()
     record = f"Resident: {'r' * 2000}\nDecision: ".ljust(5000, "d")
     url = f"/api/payments/bills/{citation['id']}"
     saved = admin_client.patch(url, json={"dispute_status": "upheld", "dispute_notes": record})

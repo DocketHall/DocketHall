@@ -36,6 +36,10 @@ BillStatus = Literal["unpaid", "paid", "waived"]
 BILL_AMOUNT_RE = re.compile(r"^\$?\s*\d[\d,]{0,14}(?:\.\d{1,2})?$")
 
 
+MAX_CITATION_CENTS = 100_000_000  # $1,000,000, the most a fine set on a code case may be too
+_TOO_MUCH = "A citation can be at most $1,000,000"
+
+
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _BAD_DATE = "Enter a valid date, such as 2026-12-31"
 _NO_AMOUNT = "Enter an amount above zero, such as $65.00"
@@ -207,3 +211,26 @@ def validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False)
         return read_bill_amount(raw, allow_zero=allow_zero)
     except ValueError as exc:
         raise field_error(str(exc), field_name) from exc
+
+
+def check_citation_amount(cents: int) -> None:
+    if cents > MAX_CITATION_CENTS:
+        raise field_error(_TOO_MUCH, "amount_due")
+
+
+def check_new_citation(values: dict, line_items: list[BillLineItemIn], today: date) -> None:
+    """What a citation entered by hand must say. ``values`` are those about to be saved."""
+    check_citation_amount(values["amount_due_cents"])
+    if not values["description"]:
+        raise field_error("Describe the violation", "description")
+    if not values["payer_name"] and not values["service_address"]:
+        raise field_error("Enter the payer's name or the property address", "payer_name", "service_address")
+    if values["due_date"] and date.fromisoformat(values["due_date"]) < today:
+        raise field_error("The due date cannot be in the past", "due_date")
+    amounts = [parse_fee_cents(item.amount) for item in line_items if item.amount]
+    if amounts and sum(amounts) != values["amount_due_cents"]:
+        raise field_error(
+            f"The line items add up to {format_cents(sum(amounts))}, not the total of "
+            f"{format_cents(values['amount_due_cents'])}",
+            "line_items",
+        )

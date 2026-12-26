@@ -26,6 +26,7 @@ from ...civic_time import city_today
 from ...field_errors import error_text
 from ...money import format_cents, read_cents
 from ...payments.bill_queries import insert_numbered_bill
+from ...payments.bill_fields import check_new_citation
 from ...payments.bills import BillIn, validate_optional_iso_date
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import require_screen_limits
@@ -51,7 +52,16 @@ def create_citation_tool(call: ToolCall) -> ToolResult:
     except HTTPException as exc:
         return {"ok": False, "error": error_text(exc)}, None
     require_screen_limits(BillIn, payer_name=pname, service_address=addr, description=desc)
-    year = city_today(conn).year
+    today = city_today(conn)
+    try:
+        check_new_citation(
+            {"amount_due_cents": read_cents(amt), "description": desc, "payer_name": pname,
+             "service_address": addr, "due_date": due},
+            [], today,
+        )
+    except HTTPException as exc:
+        return {"ok": False, "error": error_text(exc)}, None
+    year = today.year
     row = insert_numbered_bill(conn, {
         "reference_number": f"CIT-{year}-{secrets.token_hex(6).upper()}",
         "bill_type": "citation",

@@ -58,7 +58,7 @@ def test_a_fine_never_changes_a_bill_of_another_kind(admin_client):
 
 
 def test_a_million_dollar_citation_can_be_issued_and_paid_through_the_assistant(admin_client):
-    bill = done("create_citation", payer_name="Pat", amount_due="$1,000,000")["reference_number"]
+    bill = done("create_citation", payer_name="Pat", description="Parking", amount_due="$1,000,000")["reference_number"]
     assert done("record_bill_payment", reference_number=bill, amount_paid="1000000")["payment_status"] == "paid"
 
 

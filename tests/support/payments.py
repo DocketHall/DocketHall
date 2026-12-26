@@ -47,9 +47,27 @@ def sql(query, *params):
         return cur.fetchone() if cur.description else None
 
 
+def post_bill(client, body) -> dict:
+    """Add a bill as staff do, and check that it was added.
+
+    A citation needs a description, and cannot be entered already overdue: a past due date is set afterwards.
+    """
+    from app.civic_time import city_today
+
+    past = ""
+    if body.get("bill_type") == "citation":
+        body = {"description": "Parking", **body}
+        if body.get("due_date") and body["due_date"] < city_today().isoformat():
+            past = body.pop("due_date")
+    made = ok(client.post("/api/payments/bills", json=body), 201)
+    if past:
+        sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", past, made["id"])
+        made["due_date"] = past
+    return made
+
+
 def make_bill(admin, **over) -> dict:
-    body = {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over}
-    return ok(admin.post("/api/payments/bills", json=body), 201)
+    return post_bill(admin, {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over})
 
 
 def make_permit(admin, applicant, fee="$100.00", **over) -> dict:

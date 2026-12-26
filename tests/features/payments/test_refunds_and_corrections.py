@@ -27,13 +27,12 @@ from datetime import date, timedelta
 import pytest
 from app import stripe_api
 from app.db import pool
+from tests.support.payments import post_bill
 
 
 def _create_bill(client, **over) -> dict:
     body = {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over}
-    res = client.post("/api/payments/bills", json=body)
-    assert res.status_code == 201, res.text
-    return res.json()
+    return post_bill(client, body)
 
 def _transactions(client, bill_id: int) -> list[tuple[str, int]]:
     rows = client.get(f"/api/payments/bills/{bill_id}/transactions").json()

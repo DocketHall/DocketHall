@@ -120,7 +120,7 @@ def test_two_administrators_cannot_both_be_disabled_at_once(api_client, support_
 def test_nobody_sees_bills_for_an_email_they_have_not_confirmed(admin_client, role):
     user = make_user(role)
     ok(admin_client.post("/api/payments/bills", json={
-        "bill_type": "citation", "payer_name": "Pat Payer", "payer_email": user["email"], "amount_due": "$45.00"}), 201)
+        "bill_type": "citation", "payer_name": "Pat Payer", "payer_email": user["email"], "description": "Parking", "amount_due": "$45.00"}), 201)
     client = sign_in(user["username"])
     assert ok(client.get("/api/my-account/summary"))["bills"] == []
     sql("UPDATE users SET email_verified = TRUE WHERE id = %s", user["id"])

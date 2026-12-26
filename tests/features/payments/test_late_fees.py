@@ -37,6 +37,7 @@ from tests.support.paths import REPO
 from app.payments.bills import _BILL_COLS
 from app.modules.utilities.common import _SETTINGS_COLS
 from tests.support.rows import row
+from tests.support.payments import post_bill
 
 
 def _uid() -> str:
@@ -57,9 +58,7 @@ def _create_account(client, number: str, **over) -> dict:
 
 def _create_bill(client, **over) -> dict:
     body = {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over}
-    res = client.post("/api/payments/bills", json=body)
-    assert res.status_code == 201, res.text
-    return res.json()
+    return post_bill(client, body)
 
 def _days_ago(days: int) -> str:
     return (date.today() - timedelta(days=days)).isoformat()
