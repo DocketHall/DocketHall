@@ -120,6 +120,43 @@ def _load_print_mail_runtime(conn: Conn) -> tuple[bool, str, str, dict]:
     return bool(row["enabled"]), (cfg.get("vendor") or "lob").strip(), decrypt_secret((row["api_key"] or "").strip()), cfg
 
 
+def _mailmanapi_request(
+    api_url: str, api_key: str, to_addr: dict, from_addr: dict, pdf_bytes: bytes, reference_number: str, color: bool
+) -> urllib.request.Request:
+    """A First-Class letter for https://mailmanapi.com, which prints the addresses on a page of their own."""
+
+    def address(a: dict) -> dict:
+        return {
+            "name": a["name"],
+            "line1": a["address_line1"],
+            "city": a["address_city"],
+            "state": a["address_state"],
+            "zip": a["address_zip"],
+        }
+
+    letter = {
+        "product": "letter",
+        "service": "first_class",
+        "send": True,
+        "reference": reference_number,
+        "to": address(to_addr),
+        "from": address(from_addr),
+        "document": {"pdf_base64": base64.b64encode(pdf_bytes).decode("ascii")},
+        "options": {"color": color},
+    }
+    return urllib.request.Request(
+        api_url,
+        data=json.dumps(letter).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            # A statement tried again after a lost answer gets the letter it already has, not a second one.
+            "Idempotency-Key": f"statement-{reference_number}",
+        },
+        method="POST",
+    )
+
+
 def _send_letter_to_print_mail_api(
     vendor: str,
     api_key: str,
@@ -143,7 +180,11 @@ def _send_letter_to_print_mail_api(
         "address_country": "US",
     }
 
-    if vendor == "custom_webhook":
+    if vendor == "mailmanapi":
+        req = _mailmanapi_request(
+            api_url, api_key, to_addr, from_addr, pdf_bytes, reference_number, bool(cfg.get("color", False))
+        )
+    elif vendor == "custom_webhook":
         payload = json.dumps({
             "reference_number": reference_number,
             "description": description,
@@ -397,8 +438,24 @@ def _signature_parts(sig_hdr: str, ts: str) -> tuple[str, list[str]]:
     return ts, v1_sigs
 
 
+def _standard_signature_matches(secret: str, headers: Mapping[str, str], raw_body: bytes) -> bool:
+    """The same for a service that signs as https://www.standardwebhooks.com says, such as MailmanAPI."""
+    ts = (headers.get("webhook-timestamp") or "").strip()
+    try:
+        if abs(time.time() - int(ts)) > 300:  # harmless: a second more or less makes no difference
+            return False
+        key = base64.b64decode(secret.removeprefix("whsec_"), validate=True)
+    except ValueError:
+        return False
+    signed_payload = f"{headers.get('webhook-id') or ''}.{ts}.".encode() + raw_body
+    expected = "v1," + base64.b64encode(hmac.new(key, signed_payload, hashlib.sha256).digest()).decode("ascii")
+    return any(constant_time_equal(given, expected) for given in headers["webhook-signature"].split())
+
+
 def _signature_matches(secret: str, headers: Mapping[str, str], raw_body: bytes) -> bool:
     """Whether the body carries a recent signature made with the secret."""
+    if headers.get("webhook-signature"):
+        return _standard_signature_matches(secret, headers, raw_body)
     sig_hdr = (headers.get("Lob-Signature") or "").strip() or (headers.get("X-Webhook-Signature") or "").strip()
     if not sig_hdr:
         return False
@@ -452,21 +509,22 @@ def _mail_event(raw_body: bytes) -> tuple[str, str]:
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="Invalid webhook payload")
 
-    nested = payload.get("body")
+    nested = payload.get("body") or payload.get("data")
     body_obj = nested if isinstance(nested, dict) else payload
     job_id = str(body_obj.get("id") or payload.get("job_id") or "").strip()
     ev_type = str(
         (payload.get("event_type") or {}).get("id")
         if isinstance(payload.get("event_type"), dict)
-        else payload.get("status") or payload.get("event_type") or ""
+        else payload.get("status") or payload.get("event_type") or payload.get("type") or ""
     ).strip().lower()
     return job_id, ev_type
 
 
-# What an event says about the letter, by its name without "letter." and "certified.". These are Lob's event types
-# (https://github.com/lob/lob-openapi) and the plain words another service may send. Any other event says nothing
-# about where the letter is, so the statement keeps the status it has: that includes a proof being rendered, a view,
-# and everything about the return envelope, which is not the statement.
+# What an event says about the letter, by its name without "letter.", "certified." and "mail.". These are Lob's event
+# types (https://github.com/lob/lob-openapi), MailmanAPI's (https://mailmanapi.com/developers#webhooks) and the plain
+# words another service may send. Any other event says nothing about where the letter is, so the statement keeps the
+# status it has: that includes a proof being rendered, a view, and everything about the return envelope, which is not
+# the statement.
 _MAIL_STATUSES = {
     "mailed": "mailed",
     "in_transit": "in_transit",
@@ -487,7 +545,7 @@ _MAIL_STATUSES = {
 
 
 def _mail_status(ev_type: str) -> str | None:
-    return _MAIL_STATUSES.get(ev_type.removeprefix("letter.").removeprefix("certified."))
+    return _MAIL_STATUSES.get(ev_type.removeprefix("letter.").removeprefix("certified.").removeprefix("mail."))
 
 
 def _process_webhook(headers: Mapping[str, str], raw_body: bytes) -> dict:
@@ -504,6 +562,6 @@ def _process_webhook(headers: Mapping[str, str], raw_body: bytes) -> dict:
 
 @router.post("/mail-webhook", response_model=MailWebhookOut, response_model_exclude_unset=True)
 async def print_mail_webhook(request: Request):
-    """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob)."""
+    """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob, MailmanAPI)."""
     raw_body = await _read_webhook_body(request)
     return await run_in_threadpool(_process_webhook, request.headers, raw_body)

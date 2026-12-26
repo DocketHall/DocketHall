@@ -34,6 +34,7 @@ export default function MailVendorFields({ mail }: { mail: PrintMail }) {
           <select id="mail-vendor" value={vendor} onChange={(e) => changeVendor(e.target.value as MailVendor) /* the options below */}>
             <option value="lob">Lob Letters API</option>
             <option value="postgrid">PostGrid Letters API</option>
+            <option value="mailmanapi">MailmanAPI</option>
             <option value="custom_webhook">Custom Print-Mail Webhook</option>
           </select>
         </div>

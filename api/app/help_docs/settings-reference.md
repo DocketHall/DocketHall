@@ -51,7 +51,7 @@ Screen: [**Email & Integrations**](/app/integrations).
 | Enable Stripe online payments | Off | Turns Stripe on |
 | Mail Vendor | Lob Letters API | Who prints and mails utility bills |
 | API Endpoint URL, API Key, return address | Blank | Print and mail account |
-| Address Placement | Insert Blank Address Page (recommended) | Where the mailing address is printed |
+| Address Placement | Insert Blank Address Page (recommended) | Where the mailing address is printed. MailmanAPI always adds the page |
 | Enable automated Print & Mail dispatch for utility batches | Off | Sends batches to the vendor |
 | Print in color | Off | Color printing |
 | Delivery Webhook URL and Secret | Blank | Delivery status from the vendor |

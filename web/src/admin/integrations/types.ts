@@ -127,7 +127,7 @@ export interface PrintMailConfig {
   updated_at?: string | null;
 }
 
-export type MailVendor = 'lob' | 'postgrid' | 'custom_webhook';
+export type MailVendor = 'lob' | 'postgrid' | 'mailmanapi' | 'custom_webhook';
 
 /** `/api/payments/admin/stripe`. */
 export interface StripeConfig {

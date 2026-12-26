@@ -14,8 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """Mailing utility statements through a print service, and the delivery reports it sends back."""
 
+import base64
 import hashlib
 import hmac
+import io
 import json
 import time
 
@@ -237,3 +239,103 @@ def test_statements_go_only_to_the_chosen_service(admin_client, monkeypatch, ven
 def test_the_webhook_secret_is_shown_only_masked(admin_client, mail_on):
     seen = ok(admin_client.get(SETTINGS))
     assert seen["webhook_secret_masked"] and SECRET not in str(seen)
+
+
+MAILMANAPI_KEY = base64.b64encode(b"a signing key of 24 bytes").decode()
+
+
+@pytest.fixture()
+def asked(monkeypatch):
+    """Requests sent to the print service."""
+    from app import http_client
+
+    requests = []
+
+    def answer(_service, request):
+        requests.append(request)
+        return io.BytesIO(b'{"id": "mp_1", "state": "paid"}')
+
+    monkeypatch.setattr(http_client, "public_urlopen", answer)
+    return requests
+
+
+def test_a_citys_own_webhook_gets_the_statement_as_json(admin_client, mail_on, asked):
+    configure(vendor="custom_webhook", api_url="https://print.example.net/send")
+    batch = import_batch(admin_client)
+    assert ok(mail(admin_client, batch))["sent_count"] == 1
+    [request] = asked
+    assert (request.method, request.full_url) == ("POST", "https://print.example.net/send")
+    assert json.loads(request.data)["reference_number"] == batch["bills"][0]["reference_number"]
+
+
+@pytest.fixture()
+def mailmanapi_on(admin_client):
+    settings = {"enabled": True, "vendor": "mailmanapi", "api_key": "k", "webhook_secret": f"whsec_{MAILMANAPI_KEY}", **SENDER}
+    assert ok(admin_client.put(SETTINGS, json=settings))["api_url"] == "https://mailmanapi.com/v1/mail"
+
+
+def test_mailmanapi_gets_the_statement_as_a_first_class_letter(admin_client, mailmanapi_on, asked):
+    configure(color=True)
+    batch = import_batch(admin_client)
+    [bill] = batch["bills"]
+    assert ok(mail(admin_client, batch))["sent_count"] == 1
+    assert stored(bill) == ("mailed", "mp_1")
+    [request] = asked
+    assert (request.method, request.full_url) == ("POST", "https://mailmanapi.com/v1/mail")
+    assert request.get_header("Authorization") == "Bearer k"
+    assert request.get_header("Content-type") == "application/json"
+    assert request.get_header("Idempotency-key") == f"statement-{bill['reference_number']}"
+    letter = json.loads(request.data)
+    assert base64.b64decode(letter.pop("document")["pdf_base64"]).startswith(b"%PDF-")
+    assert set(letter.pop("to")) == {"name", "line1", "city", "state", "zip"}
+    assert letter == {
+        "product": "letter",
+        "service": "first_class",
+        "send": True,
+        "reference": bill["reference_number"],
+        "from": {"name": "Oakridge", "line1": "1 Hall St", "city": "Oakridge", "state": "MN", "zip": "55000"},
+        "options": {"color": True},
+    }
+
+
+def mailmanapi_report(client, event="mail.delivered", job="mp_1", key=MAILMANAPI_KEY, age=0, **changed):
+    raw = json.dumps({"id": "evt_1", "type": event, "data": {"id": job}}).encode()
+    ts = str(int(time.time()) - age)
+    signature = hmac.new(base64.b64decode(key), f"evt_1.{ts}.".encode() + raw, hashlib.sha256).digest()
+    headers = {"webhook-id": "evt_1", "webhook-timestamp": ts, "webhook-signature": f"v1,{base64.b64encode(signature).decode()}"}
+    return client.post(WEBHOOK, content=raw, headers={**headers, **changed})
+
+
+@pytest.mark.parametrize(("event", "status"), [("mail.in_transit", "in_transit"), ("mail.delivered", "delivered"), ("mail.returned", "returned")])
+def test_mailmanapi_reports_where_the_letter_is(admin_client, anon_client, mailmanapi_on, event, status):
+    [bill] = import_batch(admin_client)["bills"]
+    sql("UPDATE municipal_bills SET mail_status = 'mailed', mail_job_id = 'mp_1' WHERE id = %s", bill["id"])
+    assert ok(mailmanapi_report(anon_client, event)) == {"ok": True, "updated": True, "mail_status": status}
+    assert stored(bill)[0] == status
+
+
+def test_mailmanapi_events_before_the_letter_is_mailed_change_nothing(anon_client, mailmanapi_on):
+    assert ok(mailmanapi_report(anon_client, "mail.printed")) == {"ok": True, "ignored": True}
+
+
+def test_mailmanapi_may_send_two_signatures_while_its_secret_changes(anon_client, mailmanapi_on):
+    raw_ok = mailmanapi_report(anon_client)
+    good = raw_ok.request.headers["webhook-signature"]
+    assert mailmanapi_report(anon_client, **{"webhook-signature": f"v1,b2xk {good}"}).status_code == 200
+
+
+@pytest.mark.parametrize("bad", [
+    {"key": base64.b64encode(b"some other signing key 24").decode()},
+    {"age": 400},
+    {"age": -400},
+    {"webhook-id": "evt_2"},
+    {"webhook-timestamp": ""},
+    {"webhook-timestamp": "soon"},
+    {"webhook-signature": "v1,"},
+])
+def test_a_mailmanapi_report_that_is_not_signed_right_is_refused(anon_client, mailmanapi_on, bad):
+    assert mailmanapi_report(anon_client, **bad).status_code == 401
+
+
+def test_a_secret_that_is_not_mailmanapis_refuses_its_reports(anon_client, mail_on):
+    assert mailmanapi_report(anon_client).status_code == 401

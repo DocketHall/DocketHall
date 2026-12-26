@@ -25,6 +25,7 @@ import type { MailVendor, PrintMailConfig } from './types.js';
 const MAIL_API_URLS: Record<MailVendor, string> = {
   lob: 'https://api.lob.com/v1/letters',
   postgrid: 'https://api.postgrid.com/print-mail/v1/letters',
+  mailmanapi: 'https://mailmanapi.com/v1/mail',
   custom_webhook: '',
 };
 

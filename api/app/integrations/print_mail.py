@@ -53,6 +53,7 @@ class PrintMailConfigIn(BaseModel):
 _PRINT_VENDOR_DEFAULT_URLS = {
     "lob": "https://api.lob.com/v1/letters",
     "postgrid": "https://api.postgrid.com/print-mail/v1/letters",
+    "mailmanapi": "https://mailmanapi.com/v1/mail",
 }
 
 
@@ -130,6 +131,7 @@ def _print_mail_destination(cfg: dict) -> tuple[str, str, str, int | None]:
 _VENDOR_ALLOWED_HOSTS = {
     "lob": {"api.lob.com"},
     "postgrid": {"api.postgrid.com"},
+    "mailmanapi": {"mailmanapi.com"},
 }
 
 
@@ -158,9 +160,9 @@ def _apply_api_url(cfg: dict, api_url: str | None, vendor: str) -> None:
         if raw_api_url:
             raw_api_url = _checked_api_url(raw_api_url, vendor)
         cfg["api_url"] = raw_api_url or _PRINT_VENDOR_DEFAULT_URLS.get(vendor, "https://api.lob.com/v1/letters")
-    elif vendor in _VENDOR_ALLOWED_HOSTS and cfg.get("api_url"):
-        # A vendor changed without its address: the old one belongs to another company.
-        parsed_cur = urlparse(str(cfg["api_url"]).strip())
+    elif vendor in _VENDOR_ALLOWED_HOSTS:
+        # A vendor chosen without its address: none was saved yet, or the old one belongs to another company.
+        parsed_cur = urlparse(str(cfg.get("api_url") or "").strip())
         if (parsed_cur.hostname or "").strip().lower() not in _VENDOR_ALLOWED_HOSTS[vendor]:
             cfg["api_url"] = _PRINT_VENDOR_DEFAULT_URLS[vendor]
 
@@ -240,7 +242,7 @@ def update_print_mail_config(
 
     if body.vendor is not None:
         v = body.vendor.strip().lower()
-        cur_cfg["vendor"] = v if v in ("lob", "postgrid", "custom_webhook") else "lob"
+        cur_cfg["vendor"] = v if v in ("lob", "postgrid", "mailmanapi", "custom_webhook") else "lob"
     active_vendor = (cur_cfg.get("vendor") or "lob").strip().lower()
     _apply_api_url(cur_cfg, body.api_url, active_vendor)
     require_new_secret(
