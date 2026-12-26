@@ -737,6 +737,6 @@ def test_an_account_with_no_verified_address_is_shown_no_registrations(admin_cli
 
 
 def test_a_program_takes_registrations_through_its_deadline_day(admin_client, anon_client):
-    pid = program(admin_client, registration_deadline=city_today().isoformat())
-    [shown] = [p for p in ok(anon_client.get(f"{URL}/public")) if p["id"] == pid]
-    assert shown["status"] == "open"
+    last_day, no_limit = program(admin_client, registration_deadline=city_today().isoformat()), program(admin_client)
+    shown = {p["id"]: p["status"] for p in ok(anon_client.get(f"{URL}/public"))}
+    assert (shown[last_day], shown[no_limit]) == ("open", "open")
