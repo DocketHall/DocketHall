@@ -26,7 +26,7 @@ Have an email address you can open.
 4. Select **Subscribe**.
 5. Open the email we send, open its link within 48 hours, and confirm.
 
-To stop alerts, open the unsubscribe link in any alert email and confirm.
+To stop alerts, open the unsubscribe link at the end of any alert email and confirm. If the email has no link, it says who to contact.
 
 ## What happens next
 

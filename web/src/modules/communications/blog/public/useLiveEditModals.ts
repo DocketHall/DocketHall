@@ -19,6 +19,7 @@ import { useState, type FormEvent } from 'react';
 import type { UserPayload } from '../../../../core/types.js';
 import type { BlogCategory, BlogPost, CategoryModalForm, PostModalFields, PostModalForm } from '../types.js';
 import { changedFields } from '../../../../core/formFields.js';
+import { confirmEmailing } from '../../confirmEmailing.js';
 import { jsonReq } from './jsonReq.js';
 
 const postModalPayload = (form: PostModalFields) => ({
@@ -108,6 +109,10 @@ export function useLiveEditModals({
       } else if (!payload.is_published) {
         payload.notify_subscribers = false;
       }
+      const category = categories.find((c) => c.id === Number(postModal.category_id));
+      const emails = postModal.is_published && postModal.notify_subscribers && category?.allow_subscriptions !== false
+        && !(postModal.original?.is_published && postModal.original.notify_subscribers);
+      if (emails && (await confirmEmailing('blog')) === null) return;
       const saved = postModal.id
         ? await jsonReq(`/api/blog/posts/${postModal.id}`, { method: 'PATCH', body: JSON.stringify(payload) })
         : await jsonReq('/api/blog/posts', { method: 'POST', body: JSON.stringify(payload) });

@@ -46,6 +46,7 @@ PATCH /api/blog/categories/{category_id}
 DELETE /api/blog/categories/{category_id}
 POST /api/blog/categories/{category_id}/image
 DELETE /api/blog/categories/{category_id}/image
+GET /api/blog/recipients
 GET /api/blog/posts
 POST /api/blog/posts
 PATCH /api/blog/posts/{post_id}

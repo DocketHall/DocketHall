@@ -17,7 +17,7 @@
 
 from datetime import timedelta
 
-from tests.support.payments import ok
+from tests.support.payments import ok, sql
 
 
 def day(offset: int) -> str:
@@ -35,8 +35,9 @@ def test_the_staff_list_says_which_forms_have_closed(admin_client):
 
 
 def test_the_staff_list_says_which_notices_are_past_their_hide_date(admin_client, anon_client):
-    for title, hides in (("Yesterday", day(-1)), ("Today", day(0)), ("Never", None)):
+    for title, hides in (("Yesterday", day(0)), ("Today", day(0)), ("Never", None)):
         ok(admin_client.post("/api/notices", json={"title": title, "category": "news", "expires_at": hides}), 201)
+    sql("UPDATE city_notices SET expires_at = %s WHERE title = 'Yesterday'", day(-1))
     listed = {n["title"]: n["past_hide_date"] for n in ok(admin_client.get("/api/notices"))}
     assert [listed[t] for t in ("Yesterday", "Today", "Never")] == [True, False, False]
     assert all("past_hide_date" not in n for n in ok(anon_client.get("/api/notices/public")))
@@ -57,3 +58,44 @@ def test_a_bid_is_still_counted_as_open_on_its_hide_date(admin_client, anon_clie
     before = count()
     ok(admin_client.post("/api/notices", json={"title": "Plowing", "category": "bid", "expires_at": day(0)}), 201)
     assert count() == before + 1
+
+
+def refused(res, field="expires_at"):
+    assert res.status_code == 400 and res.json()["detail"][0]["loc"] == ["body", field], res.text
+
+
+def test_a_notice_cannot_be_hidden_before_it_is_published(admin_client):
+    url, yesterday, last_month = "/api/notices", day(-1), f"{day(-30)}T12:00:00Z"
+    refused(admin_client.post(url, json={"title": "Gone", "expires_at": yesterday}))
+    refused(admin_client.post(url, json={"title": "Later", "is_published": False, "publish_at": "2099-06-10T18:00:00Z", "expires_at": "2099-06-09"}))
+    ok(admin_client.post(url, json={"title": "Old", "publish_at": last_month, "expires_at": yesterday}), 201)
+    ok(admin_client.post(url, json={"title": "Today", "expires_at": day(0)}), 201)
+    draft = f"{url}/{ok(admin_client.post(url, json={'title': 'Draft', 'is_published': False, 'expires_at': yesterday}), 201)['id']}"
+    refused(admin_client.patch(draft, json={"is_published": True}))
+    assert ok(admin_client.get(draft))["is_published"] is False
+    refused(admin_client.patch(draft, json={"publish_at": "2099-06-10T18:00:00Z"}))
+    ok(admin_client.patch(draft, json={"title": "Still a draft", "expires_at": day(-2)}))
+    ok(admin_client.patch(draft, json={"is_published": True, "expires_at": day(0)}))
+    refused(admin_client.patch(draft, json={"expires_at": day(-400)}))
+
+
+def test_a_notice_that_ended_can_still_be_corrected(admin_client):
+    made = ok(admin_client.post("/api/notices", json={"title": "Old"}), 201)
+    sql("UPDATE city_notices SET expires_at = '2020-01-01'")
+    assert ok(admin_client.patch(f"/api/notices/{made['id']}", json={"title": "Older"}))["title"] == "Older"
+
+
+def test_a_page_is_not_published_without_content(admin_client):
+    url = "/api/pages"
+    refused(admin_client.post(url, json={"title": "Parks", "body": "  "}), "body")
+    page = f"{url}/{ok(admin_client.post(url, json={'title': 'Parks', 'is_public': False}), 201)['id']}"
+    refused(admin_client.patch(page, json={"is_public": True}), "body")
+    ok(admin_client.patch(page, json={"is_public": True, "body": "Open at dawn"}))
+    refused(admin_client.patch(page, json={"body": ""}), "body")
+    ok(admin_client.patch(page, json={"summary": "Hours"}))
+    assert [(p["is_public"], p["body"]) for p in ok(admin_client.get(url)) if p["title"] == "Parks"] == [(True, "Open at dawn")]
+
+
+def test_an_empty_page_from_before_can_still_be_renamed(admin_client):
+    sql("INSERT INTO city_pages (slug, title) VALUES ('old', 'Old')")
+    ok(admin_client.patch(f"/api/pages/{sql('SELECT id FROM city_pages WHERE slug = %s', 'old')[0]}", json={"title": "Older"}))

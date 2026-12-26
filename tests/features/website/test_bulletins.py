@@ -17,10 +17,11 @@
 
 import pytest
 
-from tests.support.payments import ok
+from tests.support.payments import ok, sql
 from tests.support.website import audits, outgoing_mail, staff_client, subscribe
 
 URL = "/api/subscriptions/bulletin"
+NOTICES = "News, Notices & Bids"
 
 
 def bulletin(topic="notices", **over):
@@ -44,6 +45,25 @@ def test_staff_write_only_to_followers_of_what_they_manage(admin_client, sent, t
         res = clerk.post(URL, json=bulletin(other))
         assert res.status_code == (200 if other == topic else 403), f"{other}: {res.text}"
     assert [m["to"] for m in sent if m["subject"] == "Update"] == [[readers[topic]]]  # not the new clerk's own mail
+
+
+def test_a_bulletin_says_how_to_stop_them(admin_client, sent, monkeypatch):
+    from app.env import settings
+
+    subscribe("notices")
+    sql("UPDATE site_settings SET office_phone = '555-0100'")
+    monkeypatch.setattr(settings, "app_base_url", "")
+    ok(admin_client.post(URL, json=bulletin(link_path="https://city.example/map")))
+    ok(admin_client.post(URL, json=bulletin("all")))
+    monkeypatch.setattr(settings, "app_base_url", "https://city.example")
+    ok(admin_client.post(URL, json=bulletin("all")))
+    ask = "You signed up for these emails. To stop getting them{}, contact City Hall (555-0100)."
+    link = f"https://city.example/api/subscriptions/unsubscribe?token={sql('SELECT token FROM public_subscriptions')[0]}"
+    assert [m["body"] for m in sent] == [
+        f"Hello\n\nMore details: https://city.example/map\n\n---\n{ask.format(f' from {NOTICES}')}",
+        f"Hello\n\n---\n{ask.format('')}",
+        f"Hello\n\n---\nUnsubscribe: {link}",
+    ]
 
 
 def test_administrators_may_write_to_everyone_once_each(admin_client, sent):

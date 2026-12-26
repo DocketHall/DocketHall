@@ -35,7 +35,7 @@ def test_every_word_is_found_in_any_order_and_across_fields(admin_client, anon_c
 
 
 def test_a_page_notice_and_form_result_opens_that_item(admin_client, anon_client):
-    page = ok(admin_client.post("/api/pages", json={"title": "Zebrafish page"}), 201)
+    page = ok(admin_client.post("/api/pages", json={"title": "Zebrafish page", "body": "Text"}), 201)
     notice = ok(admin_client.post("/api/notices", json={"title": "Zebrafish notice"}), 201)
     form = ok(admin_client.post("/api/forms", json={"title": "Zebrafish form", "fields": [{"label": "Note"}]}), 201)
     opened = {r["module_label"]: r["slug"] for r in search(anon_client, "zebrafish")}

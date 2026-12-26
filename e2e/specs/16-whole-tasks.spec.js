@@ -158,6 +158,7 @@ test.describe('Whole tasks by clicking', () => {
     await staff.getByLabel(/^Lead-In Summary/).fill('Trucks come on Monday');
     await staff.getByLabel(/^Full Post Content/).fill('Rake leaves to the curb by 7 AM.');
     await button(staff, 'Save & Publish Post').click();
+    await staff.getByRole('dialog', { name: /^Email \d+ subscribers?\?$/ }).getByRole('button', { name: /^Publish/ }).click();
     await expect(button(staff, `Edit post ${title}`)).toBeVisible();
 
     await resident.goto('/blog');

@@ -15,20 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { api } from '../../../../core/api.js';
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+
+const TOPICS = { notices: 'News, Notices & Bids', blog: 'blog posts' };
 
 /**
  * Tell staff how many people publishing a post emails, and ask them to confirm. Returns the number they agreed to,
- * which the server checks, or null when they go back.
+ * which the server checks for a notice, or null when they go back.
  */
-export async function confirmEmailing(): Promise<number | null> {
-  const { recipients } = await api<{ recipients: number }>('/api/notices/recipients');
+export async function confirmEmailing(of: 'notices' | 'blog'): Promise<number | null> {
+  const topic = TOPICS[of];
+  const { recipients } = await api<{ recipients: number }>(`/api/${of}/recipients`);
   const agreed = await confirmAction({
     title: recipients === 1 ? 'Email 1 subscriber?' : `Email ${recipients} subscribers?`,
     message: recipients
-      ? 'Publishing this post sends it to everyone signed up for News, Notices & Bids. A sent email cannot be recalled.'
-      : 'Publishing this post emails nobody now: no one is signed up for News, Notices & Bids, or outgoing email is off.',
+      ? `Publishing this post sends it to everyone signed up for ${topic}. A sent email cannot be recalled.`
+      : `Publishing this post emails nobody now: no one is signed up for ${topic}, or outgoing email is off.`,
     confirmLabel: recipients ? 'Publish and Email' : 'Publish',
     cancelLabel: 'Go Back',
   });

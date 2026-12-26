@@ -23,6 +23,7 @@ from .statement import fill_statement_tokens
 from . import queries
 from ....civic_time import city_today
 from ....db import pool
+from ....field_errors import field_error
 from ....paging import cut_pages
 from ....rows import Conn, Row
 from ....slugs import slugify
@@ -76,10 +77,16 @@ def _free_slug(conn: Conn, base: str) -> str:
     return slug
 
 
+def _empty_page() -> HTTPException:
+    return field_error("Write the page's content before you publish it, or save it unpublished.", "body")
+
+
 def add_page(body: PageIn, username: str) -> dict:
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Page title is required")
+    if body.is_public and not body.body.strip():
+        raise _empty_page()
     base_slug = slugify(body.slug or title, "page", 60)
     values = {
         "title": title,
@@ -109,6 +116,8 @@ def change_page(page_id: int, body: PagePatch, username: str) -> dict:
         row = queries.update_page(conn, page_id, changes, username, queries.PAGE_COLS)
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
+        if row["is_public"] and not row["body"] and {"is_public", "body"} & changes.keys():
+            raise _empty_page()  # rolls the change back
     return shown_page(row)
 
 

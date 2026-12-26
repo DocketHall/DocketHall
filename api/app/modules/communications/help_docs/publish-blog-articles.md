@@ -28,7 +28,7 @@ Staff with the **Manage Blog Categories, Posts & Comments** permission. The webs
 5. For a picture, choose a file under **Featured Cover Image**. Then choose **Describe this image** and write the description, or **Decorative (adds no information)**.
 6. Choose **Comment Setting Override** if this article needs different comment rules.
 7. **Notify Blog Subscribers When Published** is checked for a new article. Clear it if subscribers should not be emailed.
-8. Leave **Published on Public Portal** checked and select **Save & Publish Post**. To keep it private, clear the box and select **Save Draft**.
+8. Leave **Published on Public Portal** checked and select **Save & Publish Post**. If subscribers will be emailed, you are told how many there are: select **Publish and Email**, or **Go Back** to change something. To keep it private, clear the box and select **Save Draft**.
 
 ## What happens next
 

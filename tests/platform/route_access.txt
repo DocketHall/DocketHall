@@ -229,6 +229,7 @@ GET /api/blog/comments
 DELETE /api/blog/comments/{comment_id}
 PATCH /api/blog/comments/{comment_id}
 GET /api/blog/posts
+GET /api/blog/recipients
 POST /api/blog/posts
 DELETE /api/blog/posts/{post_id}
 PATCH /api/blog/posts/{post_id}

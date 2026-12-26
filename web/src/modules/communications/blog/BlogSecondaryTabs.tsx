@@ -224,6 +224,7 @@ export function BlogCategoriesTab({
             categories={categories}
             POLICY_LABELS={POLICY_LABELS}
             startEditCategory={startEditCategory}
+            closeDeletedCategory={(id) => { if (id === editCatId) resetCategoryForm(); }}
             loadCategories={loadCategories}
             loadPosts={loadPosts}
             loadComments={loadComments}

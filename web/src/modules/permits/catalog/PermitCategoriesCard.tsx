@@ -44,8 +44,11 @@ export default function PermitCategoriesCard({ vm }: { vm: CatalogAdmin }) {
         className="row ruled gap-below"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!newTypeName.trim()) return;
           setTypeError(null);
+          if (!newTypeName.trim()) {
+            setTypeError({ message: 'Type a name for the new category.', detail: [{ loc: ['name'], msg: 'Type a name for the new category.' }] });
+            return;
+          }
           try {
             await api('/api/permits/admin/types', {
               method: 'POST',

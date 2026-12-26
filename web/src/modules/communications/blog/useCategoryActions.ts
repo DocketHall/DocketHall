@@ -56,7 +56,10 @@ export function useCategoryActions({ category, data, setTab, openedItemRef, leav
   const handleSaveCategory = async (e: FormEvent) => {
     e.preventDefault();
     setCategoryError(null);
-    if (!catForm.name.trim()) return;
+    if (!catForm.name.trim()) {
+      setCategoryError({ message: 'Type a name for the category.', detail: [{ loc: ['name'], msg: 'Type a name for the category.' }] });
+      return;
+    }
     setSaving(true);
     try {
       const payload = categoryPayload(catForm);

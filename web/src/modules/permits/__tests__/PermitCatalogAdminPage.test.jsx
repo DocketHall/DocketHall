@@ -125,7 +125,7 @@ describe('permit categories', () => {
     serveCatalog({}, { 'POST /api/permits/admin/types': new Error('Permit type name is required') });
     await show();
     click('+ Add Category');
-    await act(async () => {});
+    expect(await screen.findByRole('alert')).toHaveTextContent('Type a name for the new category.');
     expect(callsTo('/api/permits/admin/types', 'POST')).toHaveLength(0);
     type('New Permit Category', 'Dock');
     click('+ Add Category');

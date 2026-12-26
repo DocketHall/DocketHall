@@ -18,17 +18,19 @@
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import RowActions from '../../../core/RowActions.jsx';
+import { confirmEmailing } from '../confirmEmailing.js';
 import { POLICY_LABELS, STATUS_BADGE } from './blogFields.js';
 import type { BlogPost } from './types.js';
 
 interface BlogPostRowProps {
   p: BlogPost;
   startEditPost: (post: BlogPost) => void;
+  closeDeletedPost: (id: number) => void;
   loadPosts: () => unknown;
   loadCategories: () => unknown;
 }
 
-export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategories }: BlogPostRowProps) {
+export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPosts, loadCategories }: BlogPostRowProps) {
   const st = STATUS_BADGE[p.computed_status] || STATUS_BADGE.draft;
   return (
     <tr>
@@ -85,6 +87,8 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
             className="btn sm"
             aria-label={`${p.is_published ? 'Unpublish' : 'Publish'} post ${p.title}`}
             onClick={async () => {
+              const emails = !p.is_published && p.category_allow_subscriptions && p.category_is_public;
+              if (emails && (await confirmEmailing('blog')) === null) return;
               await api(`/api/blog/posts/${p.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ is_published: !p.is_published }),
@@ -101,6 +105,7 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
             onClick={async () => {
               if (!(await confirmAction(`Delete post "${p.title}"?`))) return;
               await api(`/api/blog/posts/${p.id}`, { method: 'DELETE' });
+              closeDeletedPost(p.id);
               await Promise.all([loadPosts(), loadCategories()]);
             }}
           >

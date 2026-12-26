@@ -101,4 +101,15 @@ describe('ConfirmDialog', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
+
+  it.each([
+    ['Delete FAQ "When is pickup? And where?"?'],
+    [`Delete FAQ "${'Long question '.repeat(12)}"?`],
+  ])('says that deleting cannot be undone when the name is a question or long', async (question) => {
+    render(<ToastProvider><div /></ToastProvider>);
+    act(() => { confirmAction(question); });
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(question.replace(/\s+/g, ' '));
+    expect(dialog).toHaveTextContent('This cannot be undone.');
+  });
 });
