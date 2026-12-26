@@ -22,7 +22,13 @@ import { scrollBehavior } from '../../../../core/a11y.js';
 import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import RowActions from '../../../../core/RowActions.jsx';
 import type { RefObject } from 'react';
+import type { CityForm } from '../../types.js';
 import type { FormsVm, LoadSubmissions } from './useFormsEditor.js';
+
+function statusOf(frm: CityForm) {
+  if (!frm.is_public) return 'Hidden';
+  return frm.is_closed ? 'Closed' : 'Public';
+}
 
 interface FormsListProps {
   vm: FormsVm;
@@ -55,7 +61,7 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
               </td>
               <td><span className="badge neutral">{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</span></td>
               <td>{frm.submission_count || 0}</td>
-              <td><span className={`badge ${frm.is_public ? 'active' : 'disabled'}`}>{frm.is_public ? 'Public' : 'Hidden'}</span></td>
+              <td><span className={`badge ${frm.is_public && !frm.is_closed ? 'active' : 'disabled'}`}>{statusOf(frm)}</span></td>
               <td>
                 <RowActions label={`More actions for form ${frm.title}`}>
                   <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => loadSubmissions(frm)}>Responses</button>

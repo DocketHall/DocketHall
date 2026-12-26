@@ -35,6 +35,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
   useUnsavedChanges(Number(days || 0) !== Number(reminderDays ?? 0), { within: '/app/preferences-backup' });
   const [msg, setMsg] = useState('');
   const [missing, setMissing] = useState<string[]>([]);
+  const [reenter, setReenter] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -64,12 +65,13 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     if (!file) return;
     if (!(await confirmAction({
       title: 'Replace everything with this archive?',
-      message: 'All current data in every module is replaced: agendas, permits, complaints, records, billing, pages, settings, user accounts, and uploaded files. Anything added since the archive was made is lost, and everyone is signed out. Download a backup first if you may need the current data.',
+      message: 'All current data in every module is replaced: agendas, permits, complaints, records, billing, pages, settings, user accounts, and uploaded files. Anything added since the archive was made is lost, and everyone is signed out. Archives hold no passwords, keys or two-factor settings: this server keeps the ones it has where they still match, and the rest must be entered again. Download a backup first if you may need the current data.',
       confirmLabel: 'Replace everything',
       danger: true,
     }))) return;
     setFormError('restore', null);
     setMissing([]);
+    setReenter([]);
     setMsg('Restoring archive…');
     const release = holdSignInRedirect();
     try {
@@ -85,6 +87,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
       const totalRows = Object.values(data.row_counts || {}).reduce((a, b) => a + b, 0);
       setMsg(`Restored ${totalRows} database rows and ${data.restored_files || 0} files.`);
       setMissing(data.warnings || []);
+      setReenter(data.must_reenter || []);
       if (data.warnings?.length) showToast('Archive restored, but it was incomplete', 'error');
       else showToast('Archive restored', 'ok');
       await onRestored?.();
@@ -96,7 +99,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     }
   };
 
-  return { days, setDays, msg, missing, fileRef, passwordRef, handleReminderSave, handleRestore };
+  return { days, setDays, msg, missing, reenter, fileRef, passwordRef, handleReminderSave, handleRestore };
 }
 
 export type ArchiveForms = ReturnType<typeof useArchiveForms>;

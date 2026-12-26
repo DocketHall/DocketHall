@@ -53,6 +53,7 @@ from .bills import bill_ledger_route
 from .models import CheckoutOut, PaymentConfigOut, StripeSettingsOut, VerifySessionOut, WebhookOut
 from .bill_checkout import payable_kind
 from .reversals import is_for_this_city, record_reversals
+from ..dates import in_words
 
 
 logger = logging.getLogger(__name__)
@@ -350,7 +351,7 @@ def _email_receipt(item_type: str, item_id: int, cents: int, currency: str, paye
                 [item.email.strip() or payer_email.strip()],
                 f"[DocketHall] Payment receipt: {what}",
                 f"We received your card payment of ${cents / 100:,.2f} {currency.upper()} for {what} "
-                f"on {city_today(conn).isoformat()}.\n\nKeep this email as your receipt.",
+                f"on {in_words(city_today(conn))}.\n\nKeep this email as your receipt.",
                 conn=conn,
             )
     except Exception:

@@ -18,6 +18,7 @@
 import { PUBLIC_TABS } from '../../core/siteParts.js';
 import type { PublicTab } from '../../core/siteParts.js';
 import type { ModulePageInfo, PublicFeatures, ServiceCard } from '../types.js';
+import { hasModulePage } from './ModulePage.jsx';
 
 // The pages that belong to no module, by address, with their headings.
 const SHARED_PAGES: Record<string, string> = { pay: 'Pay Bills', transparency: 'Performance Dashboard', help: 'Help' };
@@ -41,6 +42,9 @@ export function isTabOn(tabId: string, enabledModules: string[] | null, features
   const tab = findTab(tabId);
   return Boolean(tab && Array.isArray(enabledModules) && isOn(tab, enabledModules, features));
 }
+
+/** Whether there is a page at this name. A module can be on and have none: its pages may go by other names. */
+export const isPageName = (tabId: string) => Boolean(findTab(tabId)) || Object.hasOwn(SHARED_PAGES, tabId) || hasModulePage(tabId);
 
 /** Whether the address of a page works. */
 export function isPublicTabAllowed(tabId: string, enabledList: string[] | null, publicFeatures: PublicFeatures = {}) {

@@ -56,7 +56,7 @@ def test_contacts_can_be_changed_by_name(contact):
     assert sql("SELECT phone, email, is_public FROM city_directory_entries WHERE id = %s", contact) == [("555-0100", "pat@example.com", True)]
     assert audited("directory.updated") == [(str(contact),)]
     assert "No fields" in refused("update_directory_entry", entry_id=contact)
-    assert "not found" in refused("update_directory_entry", name_match="Nobody", phone="1")
+    assert "not found" in refused("update_directory_entry", name_match="Nobody", phone="911")
 
 
 @pytest.mark.parametrize("email", ["not-an-email", "pat@example.com\r\nBcc: all@example.com"])
@@ -120,6 +120,7 @@ def test_branding_and_alert_reach_the_public_site(anon_client):
     done("update_urgent_alert", enabled=True, message="Boil water")
     shown = json.dumps(anon_client.get("/api/branding").json())
     assert "City of Oakridge" in shown and "Boil water" in shown
+    assert refused("update_urgent_alert", enabled=True, message=" ") == "An urgent alert needs a message"
     done("update_urgent_alert", enabled=False, message="Boil water")
     assert "Boil water" not in json.dumps(anon_client.get("/api/branding").json())
 

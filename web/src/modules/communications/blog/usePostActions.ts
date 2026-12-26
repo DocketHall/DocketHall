@@ -46,6 +46,7 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
 
   const resetPostForm = () => {
     leaveItemUrl('posts');
+    setPostError(null);
     setEditPostId(null);
     setEditingPostObj(null);
     setPostImageFile(null);
@@ -116,13 +117,14 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
       openedItemRef.current = `posts/${p.id}`;
       if (location.pathname !== target) pushAppUrl(target);
     }
+    setPostError(null);
     setEditPostId(p.id);
     setEditingPostObj(p);
     setPostImageFile(null);
     setPostImageInputKey((k) => k + 1);
     setPostForm(postToForm(p));
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
-  }, [setTab, openedItemRef, setEditPostId, setEditingPostObj, setPostImageFile, setPostImageInputKey, setPostForm]);
+  }, [setTab, openedItemRef, setPostError, setEditPostId, setEditingPostObj, setPostImageFile, setPostImageInputKey, setPostForm]);
 
   return { resetPostForm, handleSavePost, startEditPost };
 }

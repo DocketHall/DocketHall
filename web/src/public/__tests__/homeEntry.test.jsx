@@ -76,6 +76,12 @@ describe('public entry page', () => {
     expect(document.querySelector('footer a[href="/reserve"]')).not.toBeNull();
   });
 
+  it.each(['/reservations', '/services/reservations'])('says there is no page at %s, though the module has that name', async (address) => {
+    modules = () => jsonResponse({ enabled: ['reservations'], features: {} });
+    await openHome(address);
+    expect(await screen.findByRole('heading', { name: 'Page not found' }, { timeout: 5000 })).toBeInTheDocument();
+  });
+
   it('sends an older program confirmation link to the program page', async () => {
     modules = () => jsonResponse({ enabled: ['reservations'], features: {} });
     await openHome('/?program=4&confirm_registration=tok#calendar');

@@ -139,6 +139,8 @@ def update_urgent_alert_tool(call: ToolCall) -> ToolResult:
     enabled = bool(args.get("enabled", False))
     msg = str(args.get("message") or "").strip()
     require_screen_limits(GeneralPreferencesIn, alert_enabled=enabled, alert_message=msg)
+    if enabled and not msg:
+        return {"ok": False, "error": "An urgent alert needs a message"}, None
     save_preference_columns(conn, {"alert_enabled": enabled, "alert_message": msg if enabled else ""})
     return (
         {"ok": True, "urgent_alert_enabled": enabled, "message": msg},
@@ -464,6 +466,10 @@ def _notice_category(args: dict) -> Literal["news", "public_notice", "bid", "job
     return categories.get(raw, "public_notice")
 
 
+# The names the Notices screen uses for each category.
+_NOTICE_NAMES = {"news": "news post", "public_notice": "public notice", "bid": "bid / RFP", "job": "job posting"}
+
+
 def create_notice_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     title, summary = text_arg(args, "title"), text_arg(args, "summary")
     require_new_title("city_notices", title, "notice", "update_notice", has_slug=False)
@@ -479,7 +485,7 @@ def create_notice_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     return (
         {"ok": True, "notice_id": row["id"], "title": row["title"], "category": row["category"], "is_published": row["is_published"]},
-        {"summary": f"Created {row['category']} ({_state(row['is_published'])}): {row['title']}", "route": "/app/notices-manage"},
+        {"summary": f"Created {_NOTICE_NAMES[row['category']]} ({_state(row['is_published'])}): {row['title']}", "route": "/app/notices-manage"},
     )
 
 

@@ -19,6 +19,7 @@ import mimetypes
 import os
 import secrets
 import zipfile
+from datetime import datetime
 
 from fastapi import HTTPException
 from psycopg import IntegrityError, sql
@@ -29,10 +30,12 @@ from ..db import pool
 from ..migrations import TABLES_VERSION, version_of
 from ..registry import get_all_registered_modules, module_migrations
 from ..rows import Conn, Row
+from ..site_settings.queries import keep_latest_backup_time
 from ..storage import document_bucket, document_storage
 from ..tenancy import strip_tenant_prefix, tenant_object_key
 from ..webhooks import validate_target_url
 from . import encrypted, restore_checks
+from .kept_secrets import KeptSecrets
 from .s3_endpoint import resolve_s3_endpoint_target
 from .tables import _ACCOUNT_TABLES, get_export_tables
 
@@ -220,9 +223,14 @@ def _restore_table(
 
 def _restore_database(
     manifest: dict, tables: restore_checks.ArchivedTables, export_tables: list, has_users: bool
-) -> None:
-    """Replace the tables in one transaction, committed before any file is uploaded."""
+) -> list[str]:
+    """Replace the tables in one transaction, committed before any file is uploaded.
+
+    Returns the passwords, keys and two-factor settings that have to be entered again.
+    """
     with pool.connection() as conn:
+        kept = KeptSecrets(conn, manifest)
+        backed_up = conn.execute("SELECT last_backup_at FROM site_settings WHERE id = 1").fetchone()
         user_id_map: dict[int, int] = {}
         if not has_users:
             user_id_map = _map_archived_user_ids(
@@ -245,6 +253,7 @@ def _restore_database(
             rows = tables.rows(tname)
             if not rows:
                 continue
+            kept.fill(tname, rows)
             # A column added since the archive was made takes its default, except where a check must fill it.
             cols = [c for c in cols if c in _ALWAYS_WRITTEN or any(c in row for row in rows)]
             _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
@@ -257,6 +266,17 @@ def _restore_database(
             # Its tables are empty now, as in a new city.
             if module.add_defaults and version_of(module.id, TABLES_VERSION) not in made_with:
                 module.add_defaults(conn)
+        _keep_backup_date(conn, manifest, backed_up["last_backup_at"] if backed_up else None)
+        return kept.finish()
+
+
+def _keep_backup_date(conn: Conn, manifest: dict, before: datetime | None) -> None:
+    """The archive just restored is a backup, and was made before its own date was noted."""
+    try:
+        made = datetime.fromisoformat(str(manifest.get("exported_at")))
+    except ValueError:
+        made = None
+    keep_latest_backup_time(conn, before, made)
 
 
 def _restore_stored_files(zf: zipfile.ZipFile, file_keys_to_restore: list[tuple[str, str, int]]) -> int:
@@ -291,7 +311,7 @@ def restore_archive(tmp_path: str, user: dict) -> dict:
         # are not held across object-storage network I/O.
         tables.clear_broken_links()
         try:
-            _restore_database(manifest, tables, export_tables, has_users)
+            must_reenter = _restore_database(manifest, tables, export_tables, has_users)
         except IntegrityError as exc:
             raise HTTPException(
                 status_code=400,
@@ -305,6 +325,7 @@ def restore_archive(tmp_path: str, user: dict) -> dict:
         "includes_users": has_users,
         "row_counts": tables.row_counts,
         "restored_files": restored_files,
+        "must_reenter": must_reenter,
         # What the archive says it was made without.
         "warnings": [str(w) for w in manifest.get("warnings") or []],
     }

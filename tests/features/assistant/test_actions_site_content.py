@@ -18,8 +18,9 @@
 
 import pytest
 
+from app import ai_assistant
 from app.ai_assistant.catalog import find_tool
-from tests.support.assistant import done, refused, sql, while_uncommitted
+from tests.support.assistant import ADMIN, done, refused, sql, while_uncommitted
 
 
 def card_title(tool, args):
@@ -80,3 +81,11 @@ def test_a_summary_changes_only_when_one_is_sent(admin_client):
     assert sql(query, notice) == [("Next week",)]
     done("update_notice", notice_id=notice, summary="Next month")
     assert sql(query, notice) == [("Next month",)]
+
+
+@pytest.mark.parametrize(("category", "named"), [
+    ("news", "news post"), ("public notice", "public notice"), ("rfp", "bid / RFP"), ("job", "job posting"),
+])
+def test_the_notice_made_is_named_as_the_screen_names_it(admin_client, category, named):
+    _, action = ai_assistant.execute_tool("create_notice", {"title": "Paving", "category": category}, ADMIN)
+    assert action["summary"] == f"Created {named} (draft): Paving"

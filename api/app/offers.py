@@ -227,6 +227,8 @@ class PublicMeeting(NamedTuple):
     body: str
     meeting_date: date
     meeting_time: str
+    # The usual meeting place, "" while staff have not set one.
+    location: str = ""
 
 
 @dataclass(frozen=True)

@@ -106,6 +106,20 @@ def clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     return out
 
 
+def require_usable(questions: list[dict[str, Any]]) -> None:
+    """Refuse to publish a form that the public could not fill in."""
+    if not questions:
+        raise HTTPException(
+            status_code=400, detail="Add a question before publishing, or uncheck Published on Public Portal"
+        )
+    for question in questions:
+        if question.get("type") in _CHOICES and not question.get("options"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"'{question['label']}' has no options to choose from. Add an option, or remove the question",
+            )
+
+
 # ------------------------------------------------------------------ what people answer
 
 

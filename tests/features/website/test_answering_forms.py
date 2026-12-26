@@ -40,7 +40,7 @@ ANSWERS = {
 
 
 def make_form(admin, *fields, **over):
-    return ok(admin.post("/api/forms", json={"title": "Survey", "fields": list(fields), **over}), 201)["id"]
+    return ok(admin.post("/api/forms", json={"title": "Survey", "fields": list(fields) or [{"label": "Note"}], **over}), 201)["id"]
 
 
 def answer(client, form, answers=None, **sender):
@@ -150,7 +150,9 @@ def test_an_answer_of_the_wrong_kind_is_refused(admin_client, anon_client, key, 
 
 
 def test_only_the_listed_choices_are_taken(admin_client, anon_client):
-    form = make_form(admin_client, *FIELDS, {"key": "open", "label": "Open", "type": "select"})
+    # A choice without options can no longer be published, but forms saved before that still take any answer.
+    form = make_form(admin_client, *FIELDS, {"key": "open", "label": "Open", "type": "select"}, is_public=False)
+    sql("UPDATE city_forms SET is_public = TRUE WHERE id = %s", form)
     for key, label in (("color", "Color"), ("park", "Park")):
         refused(anon_client, form, {key: "Green"}, f"Invalid option for '{label}'", ["responses", key])
     ok(answer(anon_client, form, {"color": " Red ", "open": "Anything"}), 201)
@@ -325,7 +327,7 @@ def test_no_answer_is_kept_if_its_mail_cannot_be_saved(admin_client, anon_client
 
 
 def test_questions_are_tidied_when_a_form_is_saved(admin_client):
-    made = ok(admin_client.post("/api/forms", json={"title": " Survey ", "fields": [
+    made = ok(admin_client.post("/api/forms", json={"title": " Survey ", "is_public": False, "fields": [
         {"label": " First Name "}, {"key": "First-Name", "label": "Again", "type": "magic"}, {"label": ""},
         {"key": "first_name", "label": "Third", "type": "select", "options": " A \n\nB", "required": 1, "section": " S ", "help_text": " H "},
         {"key": "--", "label": "??", "type": "impervious_table", "rows": [" Roof ", ""]},
@@ -390,3 +392,28 @@ def test_a_sender_who_has_had_enough_confirmations_gets_no_more(admin_client, an
     ok(answer(anon_client, form, ANSWERS, submitter_name="Pat", submitter_email="pat@example.com"), 201)
     assert [to for to, _, _ in mail()] == ["desk@example.com"]
     rate_limit.rate_limiter.reset()
+
+
+@pytest.mark.parametrize(("fields", "message"), [
+    ([], "Add a question before publishing, or uncheck Published on Public Portal"),
+    ([{"label": "Pick", "type": "select", "required": True}], "'Pick' has no options to choose from. Add an option, or remove the question"),
+    ([{"label": "Note"}, {"label": "Which", "type": "radio", "options": ["  "]}],
+     "'Which' has no options to choose from. Add an option, or remove the question"),
+])
+@pytest.mark.parametrize("kind", ["form", "poll"])
+def test_a_form_nobody_could_fill_in_is_not_published(admin_client, fields, message, kind):
+    res = admin_client.post("/api/forms", json={"title": "Empty", "form_kind": kind, "fields": fields})
+    assert (res.status_code, res.json()["detail"]) == (400, message)
+    draft = ok(admin_client.post("/api/forms", json={"title": "Empty", "fields": fields, "is_public": False}), 201)["id"]
+    res = admin_client.patch(f"/api/forms/{draft}", json={"is_public": True, "title": "Changed"})
+    assert (res.status_code, res.json()["detail"]) == (400, message)
+    kept = next(f for f in ok(admin_client.get("/api/forms")) if f["id"] == draft)
+    assert (kept["is_public"], kept["title"]) == (False, "Empty")
+    ok(admin_client.patch(f"/api/forms/{draft}", json={"title": "Still a draft"}))
+
+
+def test_a_published_form_cannot_lose_all_its_questions(admin_client):
+    form = make_form(admin_client)
+    res = admin_client.patch(f"/api/forms/{form}", json={"fields": []})
+    assert res.status_code == 400
+    ok(admin_client.patch(f"/api/forms/{form}", json={"fields": [], "is_public": False}))

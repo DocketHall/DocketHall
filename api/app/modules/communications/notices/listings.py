@@ -62,8 +62,13 @@ def page_of(response: Response, category: str | None, search: str, limit: int, o
             conn, public_only=public_only, category=category if category in NOTICE_CATEGORIES else None,
             search=search, limit=limit + 1, offset=offset,
         )
-        today = city_today(conn) if public_only else None
-    return [shown_notice(r, public_only, today) for r in cut_page(response, rows, limit, offset)]
+        today = city_today(conn)
+    shown = [shown_notice(r, public_only, today if public_only else None) for r in cut_page(response, rows, limit, offset)]
+    if not public_only:
+        # A published notice stops showing after its hide date, so staff are told.
+        for notice in shown:
+            notice["past_hide_date"] = bool(notice["expires_at"]) and notice["expires_at"] < today.isoformat()
+    return shown
 
 
 def one_notice(notice_id: int) -> dict:

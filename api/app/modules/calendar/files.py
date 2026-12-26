@@ -47,13 +47,13 @@ def _find(conn: Conn, kind: EventKind, item_id: int) -> _Entry:
         meeting = published_meeting(conn, item_id)
         if not meeting:
             raise HTTPException(status_code=404, detail="Meeting not found")
-        return _Entry(meeting.title, meeting.meeting_date, meeting.meeting_time, "", "City Hall", meeting.body)
+        return _Entry(meeting.title, meeting.meeting_date, meeting.meeting_time, "", meeting.location, meeting.body)
     r = queries.public_event(conn, item_id)
     if not r:
         raise HTTPException(status_code=404, detail="Event not found")
     return _Entry(
         r["title"], r["event_date"], r["start_time"] or "", r["end_time"] or "",
-        r["location"] or "City Hall", r["description"] or "",
+        r["location"] or "", r["description"] or "",
     )
 
 
@@ -110,7 +110,7 @@ def event_file(kind: EventKind, item_id: int) -> str:
         f"DTSTAMP:{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}",
         *_period_lines(entry, zone),
         f"SUMMARY:{_escaped(entry.title)}",
-        f"LOCATION:{_escaped(entry.location)}",
+        *([f"LOCATION:{_escaped(entry.location)}"] if entry.location else []),
         f"DESCRIPTION:{_escaped(entry.description)}",
         "END:VEVENT",
         "END:VCALENDAR",

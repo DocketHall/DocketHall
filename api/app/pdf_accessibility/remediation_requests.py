@@ -262,8 +262,14 @@ def update_remediation_request(
             raise HTTPException(status_code=404, detail="Remediation request not found")
         result = _row_to_req(row, city_timezone(conn))
         result["result_emailed"] = False
-        if is_done and previous and previous["status"] != new_status and result["requester_email"]:
-            web_version = _web_version_path(conn, result["source_type"], result["source_id"])
+        newly_done = is_done and previous and previous["status"] != new_status
+        web_version = _web_version_path(conn, result["source_type"], result["source_id"]) if newly_done else ""
+        if newly_done and new_status == "fulfilled" and not web_version and not result["resolution_note"].strip():
+            raise HTTPException(  # undoes the change
+                status_code=400,
+                detail="There is no published web version to open. Say in the resolution note where to get the accessible copy.",
+            )
+        if newly_done and result["requester_email"]:
             result["result_emailed"] = send_result(conn, contact, result, web_version)
     record_audit(
         user["username"],

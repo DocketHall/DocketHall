@@ -29,6 +29,7 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
+from ..field_errors import field_error
 from ..money import format_cents, parse_fee_cents, read_cents
 from ..payable import BillKind, LateFeeRule
 from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
@@ -37,9 +38,20 @@ from .bill_kinds import GENERAL_KINDS, find_bill_kind
 from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
+from ..dates import in_words
 
 
 router = APIRouter()
+
+_MAX_FLAT_FEE_CENTS = 100_000_000  # $1,000,000, as for utility late fees
+
+
+def _flat_fee(raw: str) -> str:
+    """The flat late fee as "$10.00", or "" when left blank."""
+    clean = validate_bill_amount(raw, field_name="flat_fee", allow_zero=True)
+    if parse_fee_cents(clean) > _MAX_FLAT_FEE_CENTS:
+        raise field_error("A late fee cannot be more than $1,000,000", "flat_fee")
+    return clean
 
 class LateFeeIn(BaseModel):
     bill_type: BillType
@@ -93,7 +105,7 @@ def _bill_noun(row) -> str:
 def _late_fee_email(row, fee_cents: int, new_amt: str) -> LateFeeEmail:
     ref_num = row["reference_number"]
     subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
-    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {row['due_date']}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
+    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {in_words(row['due_date'])}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
     return row["payer_email"], subj, body_txt, row["id"]
 
 
@@ -221,7 +233,7 @@ def apply_late_fees(
         raise HTTPException(status_code=404, detail=f"{kind.label} late fees are turned off")
     if body.send_emails and not body.dry_run:
         require_not_demo_mode("Sending late fee emails")
-    clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
+    clean_flat = _flat_fee(body.flat_fee)
     flat_cents = parse_fee_cents(clean_flat)
     pct = max(0.0, float(body.percent_fee or 0.0))
     deferred_emails: list[LateFeeEmail] = []
@@ -276,7 +288,7 @@ def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
 @router.put("/automation-settings", response_model=BillingAutomationOut, response_model_exclude_unset=True)
 def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("billing.manage"))):
     require_not_demo_mode("Updating billing automation settings")
-    clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True) or "$0.00"
+    clean_flat = _flat_fee(body.flat_fee) or "$0.00"
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO billing_automation_settings "
@@ -383,7 +395,7 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
         queued = mail.send_direct_email(
             [r["payer_email"]],
             f"[DocketHall] Delinquency Notice — {ref_num}",
-            f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {r['due_date']}) has not been paid in full. "
+            f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {in_words(r['due_date'])}) has not been paid in full. "
             f"Current amount due: {format_cents(r['amount_due_cents'])}. Please remit payment promptly.",
             link_path=pay_link(ref_num),
             request=request,

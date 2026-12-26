@@ -33,7 +33,7 @@ interface ManualTabProps {
 }
 
 export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner, refreshAfterJob }: ManualTabProps) {
-  const { days, setDays, msg, missing, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
+  const { days, setDays, msg, missing, reenter, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
   const showToast = useToast();
   return (
   <div className="card">
@@ -89,6 +89,15 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
       </form>
     )}
     <LiveStatus id="backup-msg" className="ok-msg">{msg}</LiveStatus>
+    {reenter.length > 0 && (
+      <div className="error-msg gap-below" role="alert">
+        <strong>Set these up again.</strong> The archive does not hold them and this server had none to keep.
+        Services stay off until you do.
+        <ul>
+          {reenter.map((item) => <li key={item}>{item}</li>)}
+        </ul>
+      </div>
+    )}
     {missing.length > 0 && (
       <div className="error-msg gap-below" role="alert">
         <strong>This archive was made without some stored files.</strong> Records that use them now point to missing files.

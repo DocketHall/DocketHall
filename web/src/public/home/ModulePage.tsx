@@ -34,6 +34,9 @@ const PAGES = Object.fromEntries(
     .map(([path, load]) => [path.split('/').at(-2), lazy(load as () => Promise<{ default: ComponentType<ModulePageProps> }>)]),
 );
 
+/** Whether a module supplies a page of its own. */
+export const hasModulePage = (id: string) => Object.hasOwn(PAGES, id);
+
 /** A page that a module supplies. It is given the visitor, the rest of its address and the module's switches. */
 export default function ModulePage({ id, pages = PAGES, me, slug, onSelect, features, onRequireAuth }: ModulePageProps & {
   id: string;

@@ -51,8 +51,8 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
         <div>Posted {formatDate(n.publish_at)}</div>
       </td>
       <td>
-        <span className={`badge ${n.is_published ? 'active' : 'disabled'}`}>
-          {n.is_published ? 'Published' : 'Draft'}
+        <span className={`badge ${n.is_published && !n.past_hide_date ? 'active' : 'disabled'}`}>
+          {!n.is_published ? 'Draft' : n.past_hide_date ? 'Past Hide Date' : 'Published'}
         </span>
       </td>
       <td>

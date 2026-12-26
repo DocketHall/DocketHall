@@ -360,3 +360,14 @@ class LateFeesTests(unittest.TestCase):
 
         ok = GenerateBillIn(line_items_override=[{"label": "Water", "amount": "$25.00"}])
         self.assertEqual(ok.line_items_override[0].label, "Water")
+
+
+@pytest.mark.parametrize(("url", "body"), [
+    ("/api/payments/automation-settings", {}),
+    ("/api/payments/bills/apply-late-fees", {"bill_type": "citation", "dry_run": True}),
+])
+def test_a_flat_late_fee_has_an_upper_limit(admin_client, url, body):
+    send = admin_client.put if url.endswith("settings") else admin_client.post
+    res = send(url, json={**body, "flat_fee": "$1,000,000.01"})
+    assert res.status_code in (400, 422) and "cannot be more than $1,000,000" in res.text
+    assert send(url, json={**body, "flat_fee": "$1,000,000"}).status_code == 200

@@ -206,7 +206,8 @@ def public_figures(conn: Conn) -> list[dict]:
     """Counts for the public transparency page. They name nobody."""
     nt = returned_row(conn.execute(
         "SELECT COUNT(*) FROM city_notices WHERE is_published = TRUE AND publish_at <= now() AND category IN ('bid','bid_rfp','job') "
-        f"AND NOT category = ANY(%s) AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})",
+        f"AND NOT category = ANY(%s) AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
+        f"AND (deadline_at IS NULL OR deadline_at >= {CITY_TODAY_SQL})",
         (off_notice_categories(),),
     ))[0]
     return [{"label": "Open RFPs / Bids & Jobs", "value": int(nt), "tab": "notices"}]

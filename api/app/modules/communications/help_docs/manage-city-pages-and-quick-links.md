@@ -41,11 +41,11 @@ To start your legal and accessibility pages, select **Seed Legal & Accessibility
 
 ## How to undo it
 
-Edit the page or link and clear the published or visible box. **Delete**, in the row's ⋯ menu, removes it for good.
+Edit the page or link and clear the published or visible box. **Delete**, on its row, removes it for good.
 
 ## If something goes wrong
 
-- "Page slug already exists": another page has nearly the same title. Change yours.
+- Two pages have nearly the same title: the second is given a slightly different web address. Check the address before you share it.
 - "Quick link URL must start with http://, https://, or a relative / path": correct the address.
 - "Use an image stored on this site": only pictures from the Photo Gallery, the blog or the city's branding are shown in the text. Upload the picture to the gallery first.
 - "All legal & accessibility pages already exist": find and edit them in the list.

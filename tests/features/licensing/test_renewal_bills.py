@@ -76,5 +76,5 @@ def test_the_notice_names_the_day_the_fee_and_the_bill(admin_client, monkeypatch
     assert generate(admin_client, send_emails=True, default_contractor_fee="120")["emailed"] == 1
     (to, _, body), = mail
     assert to == ["oak@example.com"]
-    for part in ("due for renewal on 2028-07-10", "Renewal Fee: $120.00", f"REN-CTR-{contractor}-2028"):
+    for part in ("due for renewal on July 10, 2028", "Renewal Fee: $120.00", f"REN-CTR-{contractor}-2028"):
         assert part in body

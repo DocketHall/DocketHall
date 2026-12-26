@@ -48,6 +48,7 @@ from .schema import FINISHED_PERMIT_STATUSES
 from .workflow_routes import send_review_request_email
 from ...money import format_cents, parse_fee_cents
 from ...rows import Conn, returned_row
+from ...dates import in_words
 
 permit_router = APIRouter()
 router = APIRouter()
@@ -442,7 +443,7 @@ def run_recurring_renewals(
                     it["email"],
                     f"[DocketHall] Renewal Notice & Payment Link — {it['reference']}",
                     f"Hello {it['entity_name']},\n\n"
-                    f"Your {it['category_label']} ({it['reference']}) is due for renewal on {it['expires_at']}.\n"
+                    f"Your {it['category_label']} ({it['reference']}) is due for renewal on {in_words(it['expires_at'])}.\n"
                     f"- Description: {it['description']}\n"
                     f"- Renewal Fee: {amt}\n"
                     f"- Payment Reference #: {it['bill_reference']}\n\n"

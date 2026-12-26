@@ -22,7 +22,7 @@ from tests.support.payments import make_permit, ok, sql
 
 
 def _form_answers(admin):
-    form = ok(admin.post("/api/forms", json={"title": "Survey"}), 201)["id"]
+    form = ok(admin.post("/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
     sql("INSERT INTO city_form_submissions (form_id, submitter_name) SELECT %s, 'Pat' FROM generate_series(1, 10100)", form)
     return f"/api/forms/{form}/submissions.csv"
 

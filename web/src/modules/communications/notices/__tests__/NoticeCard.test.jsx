@@ -19,4 +19,11 @@ describe('NoticeCard', () => {
     show(fields);
     expect(screen.getByRole('link').textContent.replace(/\s+/g, ' ')).toBe(`${words} ↗ for Sewer bid (opens in new tab)`.replace('  ', ' '));
   });
+
+  it('offers only the web page once it has replaced the PDF', () => {
+    const n = { id: 3, title: 'Sewer bid', category: 'bid', publish_at: '2026-03-01T00:00:00Z', attachment_url: '/api/notices/public/3/attachment', attachment_filename: 'bid.pdf' };
+    render(<NoticeCard n={n} isOpen onToggle={() => {}} companionIds={new Set([3])} webOnly updatingIds={new Set()} response={{ forms: {}, sending: {}, sent: {}, errors: {} }} />);
+    expect(screen.queryByRole('link', { name: /View Attachment/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Web page/ })).toBeInTheDocument();
+  });
 });

@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
+from app.dates import in_words
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_reservation, ok, sql
 from tests.support.permits import sign_up
@@ -33,6 +34,12 @@ PUBLIC = f"{URL}/reservations/public"
 
 def day(days=30):
     return (date.today() + timedelta(days=days)).isoformat()
+
+
+def said(days=30):
+    """The day as an email or page words it."""
+    when = date.today() + timedelta(days=days)
+    return f"{when:%B} {when.day}, {when.year}"
 
 
 @pytest.fixture()
@@ -189,13 +196,13 @@ def test_the_mail_about_a_request_that_must_be_confirmed(anon_client, hall, mail
     ((to, subject, body),) = mail()
     number = made["reservation_number"]
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Confirm Your Reservation Request: {number}")
-    assert body.startswith(f"Someone used this address to ask to reserve Hall on {day()} (Full Day / 24hrs) (Fee: $100.00 + $50.00 deposit).\n\n")
+    assert body.startswith(f"Someone used this address to ask to reserve Hall on {said()} (Full Day / 24hrs) (Fee: $100.00 + $50.00 deposit).\n\n")
     link = body.split("press Confirm: ")[1].split()[0]
     assert link.startswith("https://city.example/api/calendar/reservations/public/confirm?token=")
 
     path = link.removeprefix("https://city.example")
     page = anon_client.get(path)
-    assert f"Send your request to reserve Hall on {day()} (Full Day / 24hrs)" in page.text
+    assert f"Send your request to reserve Hall on {said()} (Full Day / 24hrs)" in page.text
     done = anon_client.post(path)
     assert f"Your reservation number is {number}." in done.text
     _, (office, told, detail), (requester, received, _) = mail()
@@ -221,7 +228,7 @@ def test_the_office_is_told_when_nobody_checked_the_contact(anon_client, hall, m
     made = ok(ask(anon_client, hall, **hours), 201)
     ((to, _, body),) = mail()
     assert to == "office@example.com"
-    assert body.startswith(f"Pat requested to reserve Hall on {day()} (10:00–12:00) (Fee: {made['fee_amount']}).")
+    assert body.startswith(f"Pat requested to reserve Hall on {said()} (10:00–12:00) (Fee: {made['fee_amount']}).")
     assert "contact details have not been verified, so this request does not hold the date" in body
 
 
@@ -232,7 +239,7 @@ def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     ok(change(admin_client, made, payment_status="waived"))
     ((to, subject, body),) = mail()
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Reservation {made['number']} Approved")
-    assert f"Your reservation ({made['number']}) for Hall on {date.today()} (Full Day / 24hrs) has been marked 'approved'." in body
+    assert f"Your reservation ({made['number']}) for Hall on {said(0)} (Full Day / 24hrs) has been marked 'approved'." in body
     assert "Fee: $80.00 (unpaid)\nNote: Bring the key back" in body
     assert "To see whether you can pay online" in body
     assert "/reserve/facility-" in body
@@ -425,7 +432,7 @@ def test_the_status_email_of_an_hourly_rental_gives_the_hours(admin_client, hall
                   requester_email="pat@example.com"), 201)
     ok(change(admin_client, made, status="approved"))
     body = [b for _, subject, b in mail() if "Approved" in subject][0]
-    assert f"for Hall on {day()} (10:00–12:00) has been marked 'approved'." in body
+    assert f"for Hall on {in_words(day())} (10:00–12:00) has been marked 'approved'." in body
 
 
 def test_staff_are_told_when_a_rental_falls_on_a_federal_holiday(admin_client, hall):

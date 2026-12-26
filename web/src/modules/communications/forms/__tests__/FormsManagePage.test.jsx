@@ -52,6 +52,17 @@ describe('editing a saved form', () => {
     });
   });
 
+  it('calls a form past its closing date closed, not public', async () => {
+    mockApi.mockImplementation(async (path) => (path === '/api/forms'
+      ? [{ ...forms[0], is_closed: true }, forms[1], { ...forms[1], id: 3, title: 'Draft', is_public: false, is_closed: true }]
+      : []));
+    show();
+    const row = async (name) => (await screen.findByText(name)).closest('tr');
+    expect(await row('Survey')).toHaveTextContent('Closed');
+    expect(await row('Permit intake')).toHaveTextContent('Public');
+    expect(await row('Draft')).toHaveTextContent('Hidden');
+  });
+
   it('updates the right question after an earlier one is removed', async () => {
     show();
     fireEvent.click(await findRowAction('Edit form Survey'));
