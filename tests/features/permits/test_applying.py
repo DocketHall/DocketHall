@@ -318,15 +318,44 @@ def test_the_applicant_staff_and_first_reviewer_are_told(admin_client, api_app, 
     subject, body = sent[reviewer["email"]]
     assert subject == f"[DocketHall] Permit {number} — Review Requested"
     assert f"New permit {number} (1 Main St) was assigned to you (Planner) for review." in body
+    assert f"Permit {number} ({what}) was submitted by" in body
     subject, body = sent["desk@example.com"]
     assert subject == f"[DocketHall] New Permit Application {number}"
     assert f"Permit {number} ({what}) was submitted by {applicant.user['username']} for 1 Main St." in body
+    assert "No documents were attached." in body
     subject, body = sent[applicant.user["email"]]
     assert subject == f"[DocketHall] Permit Application Received: {number}"
     assert f"Your permit application {number} ({what}) for 1 Main St has been received and is waiting for review." in body
     for part in ("Fee Amount: $7.00", "escrow deposit of $900.00", "Still needed: Design Plans."):
         assert part in body
     assert "create an account" not in body
+
+
+def test_an_application_with_documents_is_one_message_to_each_member_of_staff(admin_client, api_app, mail):
+    reviewer, clerk, filing = (sign_up(api_app, "admin_staff").user for _ in range(3))
+    sql("UPDATE core_integrations SET config = %s::jsonb WHERE provider = 'email_routing'", json.dumps(dict.fromkeys(
+        ("permits_submitted", "permits_documents"), {"user_ids": [reviewer["id"], clerk["id"], filing["id"]]})))
+    chosen = choice(admin_client, workflow_template=[{"step_name": "Check", "department": "", "assigned_to": reviewer["username"]}])
+    applicant = sign_up(api_app)
+    draft = ok(applicant.post(URL, json=application(chosen, save_as_draft=True)), 201)
+    sql("DELETE FROM core_outbox")
+    for category, name in (("Site Plan", "site.pdf"), ("Plans", "deck.pdf")):
+        ok(attach(applicant, draft, category, name), 201)
+    assert mail() == {}  # nothing about files before the application they belong to
+    ok(applicant.post(f"{URL}/{draft['id']}/submit"))
+    staff_mail = rows("SELECT address, subject FROM core_outbox, unnest(string_to_array(recipient, ', ')) AS address "
+                      "WHERE kind = 'email' AND address <> %s", applicant.user["email"])
+    number = draft["permit_number"]
+    new, review = f"[DocketHall] New Permit Application {number}", f"[DocketHall] Permit {number} — Review Requested"
+    assert sorted(staff_mail) == sorted([[reviewer["email"], review], [clerk["email"], new], [filing["email"], new]])
+    bodies = [body for address, (_, body) in mail().items() if address != applicant.user["email"]]
+    assert len(bodies) == 2 and all("Documents:\n- Site Plan: site.pdf\n- Plans: deck.pdf" in body for body in bodies)
+    # A file added afterwards is news.
+    sql("DELETE FROM core_outbox")
+    ok(attach(applicant, draft, "Plans", "revised.pdf"), 201)
+    ((told, (subject, _)),) = mail().items()
+    assert subject == f"[DocketHall] Permit {number} — Document Uploaded"
+    assert set(told.split(", ")) == {reviewer["email"], clerk["email"], filing["email"]}
 
 
 def test_an_unproven_address_gets_no_mail(admin_client, applicant_client, mail):

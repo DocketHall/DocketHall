@@ -155,6 +155,7 @@ def self_register_contractor(
             link_path="/app#contractors",
             request=request,
             conn=conn,
+            not_to=user.get("email", ""),
         )
         if c["email"]:
             send_direct_email(
@@ -270,6 +271,7 @@ def update_my_contractor_profile(
                     link_path="/app#contractors",
                     request=request,
                     conn=conn,
+                    not_to=user.get("email", ""),
                 )
     return {"contractor": c}
 

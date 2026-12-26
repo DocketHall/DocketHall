@@ -17,7 +17,7 @@
 import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
-from tests.support.permits import PDF, attach, permit_with_status, stored_files
+from tests.support.permits import PDF, attach, catch_mail, permit_with_status, sign_up, stored_files
 
 
 def make_parcel(admin, parcel_id):
@@ -64,6 +64,17 @@ def test_an_as_built_drawing_asks_for_review_only_when_one_is_due(admin_client, 
     sql("UPDATE permit_types SET requires_as_built = TRUE WHERE id = %s", permit["permit_type_id"])
     sql("UPDATE permits SET as_built_status = %s WHERE id = %s", before, permit["id"])
     assert ok(attach(applicant_client, permit, "As-Built"), 201)["as_built_status"] == after
+
+
+def test_an_approver_is_not_asked_to_review_their_own_as_built_drawing(admin_client, applicant_client, api_app, monkeypatch):
+    uploading, other = (sign_up(api_app, "admin_staff", "permits.manage", title="City Engineer") for _ in range(2))
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    sql("UPDATE permit_types SET requires_as_built = TRUE, as_built_approver_role = 'city_engineer' WHERE id = %s", permit["permit_type_id"])
+    sql("UPDATE permits SET as_built_status = 'pending_submission' WHERE id = %s", permit["id"])
+    mail = catch_mail(monkeypatch)
+    ok(attach(uploading, permit, "As-Built"), 201)
+    (asked,) = [addresses for addresses, subject, _ in mail if "As-Built Drawing Submitted" in subject]
+    assert other.user["email"] in asked and uploading.user["email"] not in asked
 
 
 @pytest.mark.parametrize(("status", "confirmed", "filed"), [

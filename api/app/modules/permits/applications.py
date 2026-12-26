@@ -196,14 +196,20 @@ def send_submission_emails(
     *,
     conn: Conn | None = None,
 ) -> None:
+    """One message to each member of staff: the first reviewers', or else the one for new applications."""
     own = (user.get("email") or "").strip()
+    documents = "".join(f"\n- {d['doc_category']}: {d['filename']}" for d in result["documents"])
+    about = (
+        f"Permit {final_num} ({type_name} — {use_name}) was submitted by {user['username']} for {property_address}."
+        + (f"\n\nDocuments:{documents}" if documents else "\n\nNo documents were attached.")
+    )
     for r_email, r_dept in initial_reviewer_emails:
         if r_email.lower() == own.lower():
             continue
         send_direct_email(
             [r_email],
             f"[DocketHall] Permit {final_num} — Review Requested",
-            f"New permit {final_num} ({property_address}) was assigned to you ({r_dept}) for review.",
+            f"New permit {final_num} ({property_address}) was assigned to you ({r_dept}) for review.\n\n{about}",
             link_path=f"/app#permits-review/{permit_id}",
             request=request,
             conn=conn,
@@ -211,11 +217,11 @@ def send_submission_emails(
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] New Permit Application {final_num}",
-        f"Permit {final_num} ({type_name} — {use_name}) was submitted by {user['username']} for {property_address}.",
+        about,
         link_path=f"/app#permits-review/{permit_id}",
         request=request,
         conn=conn,
-        not_to=own,
+        not_to=(own, *(address for address, _ in initial_reviewer_emails)),
     )
     webhooks.dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"}, conn=conn)
     if applicant_email and applicant_notice_allowed(applicant_email):

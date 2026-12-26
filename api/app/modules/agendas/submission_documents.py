@@ -153,6 +153,7 @@ def _record_attachment(
             link_path="/app#agendas/queue",
             request=request,
             conn=conn,
+            not_to=user.get("email", ""),
         )
     return row
 

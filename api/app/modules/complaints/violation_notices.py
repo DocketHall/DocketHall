@@ -142,6 +142,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, reque
                 link_path=f"/app#complaints-manage/{complaint_id}",
                 request=request,
                 conn=conn,
+                not_to=user.get("email", ""),
             )
             tell_of_status(conn, row, request)
     return case

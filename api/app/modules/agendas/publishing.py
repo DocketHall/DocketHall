@@ -93,6 +93,7 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
         link_path=f"/app#agendas/{agenda_id}",
         request=request,
         conn=conn,
+        not_to=user.get("email", ""),
     )
     notify_topic_subscribers(
         "agendas",

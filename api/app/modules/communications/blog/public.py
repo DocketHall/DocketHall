@@ -286,6 +286,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
                     link_path="/app#blog-manage",
                     request=request,
                     conn=conn,
+                    not_to=(user or {}).get("email", ""),
                 )
             msg = "Thank you! Your comment has been submitted and is awaiting staff approval."
         else:

@@ -16,12 +16,14 @@
 
 """Renewing one permit: what the new application copies, what it locks and what the applicant is told."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql
-from tests.support.permits import catch_mail, permit_with_status
+from tests.support.permits import catch_mail, permit_with_status, sign_up
 from tests.support.waiting import blocked_sessions, wait_until
 
 
@@ -97,6 +99,17 @@ def test_the_applicant_is_told_the_fee_without_an_empty_payment_link(admin_clien
     body, = received(mail)
     assert "Fee Amount: $100.00" in body
     assert "Pay online" not in body
+
+
+def test_the_reviewer_of_a_renewal_gets_one_message(admin_client, applicant_client, api_app, monkeypatch):
+    reviewer, clerk = (sign_up(api_app, "admin_staff").user for _ in range(2))
+    ok(admin_client.put("/api/integrations/notifications/permits", json={"rules": {"permits_submitted": {"user_ids": [reviewer["id"], clerk["id"]]}}}))
+    permit = permit_with_status(admin_client, applicant_client, "approved")
+    sql("UPDATE permit_types SET workflow_template = %s::jsonb WHERE id = %s",
+        json.dumps([{"step_name": "Check", "department": "", "assigned_to": reviewer["username"]}]), permit["permit_type_id"])
+    sent = collect(monkeypatch)
+    ok(renew(admin_client, permit), 201)
+    assert [["Review Requested" in m["subject"] for m in to(sent, person["email"])] for person in (reviewer, clerk)] == [[True], [False]]
 
 
 def test_an_address_over_its_notice_limit_gets_no_more_mail(admin_client, applicant_client, monkeypatch):

@@ -31,8 +31,8 @@ from ....rows import Conn
 from ....subscriptions import notify_topic_subscribers
 
 
-def announce(conn: Conn, post: dict, *, send_subscribers: bool, request: Request | None) -> None:
-    """Does nothing while the public cannot read the post."""
+def announce(conn: Conn, post: dict, *, send_subscribers: bool, request: Request | None, not_to: str = "") -> None:
+    """Does nothing while the public cannot read the post. `not_to` is the address of whoever publishes it."""
     if post["computed_status"] != "published" or not post["category_is_public"]:
         return
     link_path = f"/#blog/{post['slug']}"
@@ -44,6 +44,7 @@ def announce(conn: Conn, post: dict, *, send_subscribers: bool, request: Request
         link_path=link_path,
         request=request,
         conn=conn,
+        not_to=not_to,
     )
     if send_subscribers and post["category_allow_subscriptions"]:
         notify_topic_subscribers(

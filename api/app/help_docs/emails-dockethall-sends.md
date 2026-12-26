@@ -20,7 +20,9 @@ The daily compliance summary is also not sent while nobody is chosen for it, and
 
 Staff notices go only to the people chosen for that notice. With no one chosen, no email is sent. There are three exceptions, so that nothing the public sends in goes unseen: **New Complaint Filed**, **New 311 / Public Works Order Submitted** and **Citation Contested / Hearing Requested** are emailed to everyone with permission for them while no user is ticked and no address is entered. Choose recipients where the table says, then select **Save Notification Routing**.
 
-Permit notices leave out the person whose own action they report.
+Staff notices leave out the person whose own action they report.
+
+A new permit application is one email for each person. It lists the documents that came with it. The first reviewer gets the message that asks for a review in its place. A document added later is a separate email.
 
 | Notice | Choose recipients on |
 | --- | --- |

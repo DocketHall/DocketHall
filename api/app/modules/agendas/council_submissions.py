@@ -198,6 +198,7 @@ def create_council_submission(
             link_path="/app#council",
             request=request,
             conn=conn,
+            not_to=proposer_email,
         )
         if proposer_email:
             send_direct_email(
