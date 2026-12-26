@@ -22,6 +22,7 @@ import { api, formatDate, formatTime12h, formatDateOnly } from '../../../core/ap
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
+import { useRentalWarning } from '../rentalWarning.js';
 import type { AgendaCategory, AgendaSummary } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 
@@ -36,6 +37,7 @@ interface PaginatedAgendaSectionProps {
 
 export default function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, onReloadAll, showToast }: PaginatedAgendaSectionProps) {
   const pg = usePagination(sec.rows, 25);
+  const warnOfRental = useRentalWarning();
   const [busy, setBusy] = useState(false);
   const runOnce = async (action: () => Promise<void>) => {
     if (busy) return;
@@ -101,6 +103,7 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
                               disabled: busy,
                               onClick: () => runOnce(async () => {
                                 const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
+                                warnOfRental(cloned);
                                 onNavigate(`#agendas/${cloned.id}`);
                               }),
                             },

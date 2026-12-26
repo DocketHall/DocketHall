@@ -36,7 +36,7 @@ from .helpers import (
 )
 from .models import AgendaPatch
 from .publishing import finalize_agenda, named_finalized, notify_agenda_finalized
-from .services import loaded_agenda, require_configured_body
+from .services import loaded_agenda, rental_warning, require_configured_body
 
 
 @dataclass(frozen=True)
@@ -257,6 +257,9 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict, request: Request)
         if amended:
             _record_amendment(conn, agenda_id, amended, user["username"])
         agenda = _move(conn, agenda_id, prev["status"], category, user, request)
+        rescheduled = (details.meeting_date, details.meeting_time) != (before.meeting_date, before.meeting_time)
+        warning = rental_warning(conn, details.meeting_date, details.meeting_time) if rescheduled else ""
+        agenda = {**agenda, "rental_warning": warning}
     minutes_changed = body.minutes_status is not None and body.minutes_status != prev["minutes_status"]
     return EditedAgenda(
         agenda,

@@ -185,7 +185,8 @@ class CalendarAndWaitlistTests(unittest.TestCase):
         ):
             data = routes.get_public_calendar(month="2026-12")
         self.assertEqual(data["items"], [])
-        self.assertFalse(any("FROM agendas" in q for q in executed_sql))
+        # Meetings still count towards the hours a hall is taken, which is read with the usual meeting place.
+        self.assertFalse(any("FROM agendas" in q and "agenda_preferences" not in q for q in executed_sql))
 
         def _boom(*args, **kwargs):
             raise AssertionError("DB must not be queried for disabled agendas in ICS export")

@@ -22,12 +22,12 @@ Choose a date no more than a year ahead. Have an email address or phone number.
 
 1. Go to [Reservations & Rentals](/reserve).
 2. Select the facility.
-3. Look at the calendar. Select a day marked Open, or type the **Event Date**. For hourly rentals, set **Rental Type**, **Start Time** and **End Time**.
+3. Look at the calendar. Days and hours that are rented, or in use by the city, show as taken. Select a day marked Open, or type the **Event Date**. For hourly rentals, set **Rental Type**, **Start Time** and **End Time**.
 4. Read the rules and price.
 5. Enter your name, and your email or phone. One of the two is needed.
 6. Select **Submit Reservation Request**.
 7. If we email you a link, open it within 24 hours and confirm. The date is not held until you do.
-8. Write down the reservation number.
+8. Write down the reservation number. It is shown above the button.
 
 ## What happens next
 
@@ -42,8 +42,7 @@ You cannot change or cancel a facility request online. Contact City Hall.
 ## If something goes wrong
 
 - "The city has your money, but your payment could not be applied": the card was charged, but what you were paying for could no longer take it, for example because it was cancelled meanwhile. Do not pay again. Contact City Hall.
-- A date "is already reserved": pick another date or time.
-- A date "is in use for a city meeting or event": pick another date or time.
+- A date "is already reserved" or "is in use for a city meeting or event": pick another date or time.
 - "You already have the maximum number of pending reservation requests": wait for staff to answer them.
 - "Too many pending reservation requests for this facility": sign in with a confirmed email address, or try later.
 - "Many facility requests from your internet connection are already waiting": sign in with a confirmed email address, try later, or contact City Hall.

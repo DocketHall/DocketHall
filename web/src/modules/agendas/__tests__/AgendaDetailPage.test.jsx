@@ -436,6 +436,14 @@ describe('running an agenda from its page', () => {
     });
   });
 
+  it('says when a rescheduled meeting takes a place that is rented', async () => {
+    routes[`PATCH ${PAGE}`] = ({ body }) => ({ ...agenda, ...JSON.parse(body), rental_warning: 'Hall is rented then (RES-7)' });
+    await open();
+    fill('Meeting Date (required)', '2099-02-01');
+    fireEvent.click(button('Save Details'));
+    expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
+  });
+
   describe('more actions', () => {
     const pick = (label, name) => {
       fireEvent.click(button('More Actions'));
@@ -443,10 +451,11 @@ describe('running an agenda from its page', () => {
     };
 
     it('clones the agenda once and opens the copy', async () => {
-      routes[`POST ${PAGE}/clone`] = { id: 11 };
+      routes[`POST ${PAGE}/clone`] = { id: 11, rental_warning: 'Hall is rented then (RES-7)' };
       await open();
       fireEvent.click(more('Clone Agenda'));
       await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/11'));
+      expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
       expect(apiCalls(mockApi, 'POST', `${PAGE}/clone`)).toHaveLength(1);
       expect(screen.queryByRole('region', { name: 'More agenda actions' })).not.toBeInTheDocument();
     });

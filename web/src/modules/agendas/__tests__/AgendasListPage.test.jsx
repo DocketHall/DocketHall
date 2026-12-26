@@ -235,9 +235,10 @@ describe('agenda actions', () => {
     fireEvent.click(button('Clone agenda June Meeting'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Agenda not found');
     expect(onNavigate).not.toHaveBeenCalled();
-    routes['POST /api/agendas/1/clone'] = { id: 9 };
+    routes['POST /api/agendas/1/clone'] = { id: 9, rental_warning: 'Hall is rented then (RES-7)' };
     fireEvent.click(button('Clone agenda June Meeting'));
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/9'));
+    expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
   });
 
   it('deletes an agenda only after confirmation and says where its items went', async () => {
@@ -288,6 +289,13 @@ describe('agenda actions', () => {
       expect(sentBodies(mockApi, 'POST', '/api/agendas')).toEqual([{
         title: 'Plat Hearing', body: 'Planning Board', meeting_date: '2090-09-01', meeting_time: '19:30', template_id: 5,
       }]);
+    });
+
+    it('says when the new meeting takes a place that is rented', async () => {
+      routes['POST /api/agendas'] = { id: 12, rental_warning: 'Hall is rented then (RES-7)' };
+      await start();
+      fireEvent.click(button('Create Agenda'));
+      expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
     });
 
     it('keeps a meeting time typed before the template was chosen', async () => {

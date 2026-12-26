@@ -39,6 +39,7 @@ To start from a past meeting, open the ⋯ menu next to it in the list and selec
 
 - The agenda stays private until you [publish it](publish-agenda.md).
 - The packet is put together from your items and files each time you open it.
+- The meeting is at the **Meeting Location** in the agenda preferences. If that facility is rented then, a message names the reservation when you create, copy or reschedule the meeting. The meeting is still saved. With no **Meeting Location**, the message names every rental that day.
 
 ## How to undo it
 
