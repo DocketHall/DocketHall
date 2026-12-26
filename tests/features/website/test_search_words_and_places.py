@@ -1,5 +1,8 @@
 """The public search finds what holds every word typed, parks and photo albums too, and opens the item itself."""
 
+import pytest
+
+from app.civic_time import city_today
 from tests.support.agendas import finalize, make_agenda
 from tests.support.payments import ok, sql
 
@@ -72,3 +75,72 @@ def test_an_agenda_is_found_by_words_of_one_item_in_any_order(admin_client, anon
     ok(admin_client.post(f"/api/agendas/{number}/items", json={"title": "Dock repairs", "description": "Replace the pontoon"}), 201)
     finalize(admin_client, number)
     assert found(anon_client, "pontoon dock") == {("Agenda", "June meeting")}
+
+
+def one(query, *params):
+    return sql(query + " RETURNING id", *params)[0]
+
+
+def add_post(title, public):
+    category = one("INSERT INTO blog_categories (slug, name) VALUES (%s, %s)", f"c-{title}", title)
+    one("INSERT INTO blog_posts (category_id, slug, title, is_published) VALUES (%s, %s, %s, %s)", category, title, title, public)
+
+
+# Each place a result can come from: its label, and how to add an entry that the public may or may not see.
+SOURCES = {
+    "City Info": lambda title, public: one(
+        "INSERT INTO city_pages (slug, title, is_public) VALUES (%s, %s, %s)", title, title, public),
+    "Quick Link": lambda title, public: one(
+        "INSERT INTO city_quick_links (label, url, is_public) VALUES (%s, '/x', %s)", title, public),
+    "Blog Post": add_post,
+    "Directory": lambda title, public: one(
+        "INSERT INTO city_directory_entries (name, is_public) VALUES (%s, %s)", title, public),
+    "FAQ": lambda title, public: one("INSERT INTO city_faqs (question, is_public) VALUES (%s, %s)", title, public),
+    "Community Resource": lambda title, public: one(
+        "INSERT INTO city_community_resources (name, is_public) VALUES (%s, %s)", title, public),
+    "Location": lambda title, public: one("INSERT INTO city_locations (name, is_public) VALUES (%s, %s)", title, public),
+    "Board / Commission": lambda title, public: one(
+        "INSERT INTO city_board_members (board_name, is_public) VALUES (%s, %s)", title, public),
+    "Calendar": lambda title, public: one(
+        "INSERT INTO calendar_events (title, event_date, is_public) VALUES (%s, '2031-05-01', %s)", title, public),
+    "Public Record": lambda title, public: one(
+        "INSERT INTO repository_documents (title, is_public) VALUES (%s, %s)", title, public),
+}
+
+
+@pytest.mark.parametrize("label", SOURCES)
+def test_only_public_entries_that_hold_the_word_are_found(anon_client, label):
+    SOURCES[label]("Marmot open", True)
+    SOURCES[label]("Marmot closed", False)
+    assert found(anon_client, "marmot") == {(label, "Marmot open")}
+    assert found(anon_client, "wombat") == set()
+
+
+def test_only_permits_that_can_be_applied_for_are_found(anon_client):
+    def kind(name, active):
+        return one("INSERT INTO permit_types (name, is_active) VALUES (%s, %s)", name, active)
+
+    def use(type_id, name, active):
+        one("INSERT INTO permit_uses (permit_type_id, name, is_active) VALUES (%s, %s, %s)", type_id, name, active)
+
+    fences = kind("Marmot fences", True)
+    use(fences, "Tall", True)
+    use(fences, "Short", False)
+    use(kind("Marmot sheds", False), "Any", True)
+    assert found(anon_client, "marmot") == {("Permit", "Marmot fences — Tall")}
+    assert found(anon_client, "wombat") == set()
+
+
+def test_an_album_is_found_only_by_its_own_photos_that_are_showing(anon_client):
+    def album(title):
+        return one("INSERT INTO photo_albums (slug, title, is_public) VALUES (%s, %s, TRUE)", title, title)
+
+    def photo(album_id, title, publish="now()", expires=None):
+        one("INSERT INTO photo_items (album_id, title, alt_text, object_key, is_published, publish_at, expires_at) "
+            f"VALUES (%s, %s, 'x', 'k', TRUE, {publish}, %s)", album_id, title, expires)
+
+    spring, autumn = album("Spring"), album("Autumn")
+    photo(spring, "Marmot waking", expires=city_today())  # still showing on its last day
+    photo(autumn, "Badger", publish="now()")
+    photo(autumn, "Marmot sleeping", publish="now() + interval '1 day'")
+    assert found(anon_client, "marmot") == {("Photo Album", "Spring")}
