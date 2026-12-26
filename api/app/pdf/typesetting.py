@@ -19,6 +19,7 @@ A packet of a few hundred pages takes about a gigabyte. In the web server's own 
 the whole site down. In a process of its own, running out of memory ends that one PDF.
 """
 
+from collections.abc import Callable, Iterator
 import contextlib
 import logging
 import os
@@ -27,6 +28,7 @@ import re
 import subprocess
 import sys
 import threading
+from typing import Any
 import unicodedata
 
 from fastapi import HTTPException
@@ -123,8 +125,17 @@ def _index_element_ids(pdf, elements: dict[int, dict]) -> None:
         )
 
 
+def _page_furniture(element, pdf) -> str:
+    """"Footer", "Header" or "Watermark", for an element that is in no part of the tag tree. See ``_build_tags``."""
+    while not hasattr(element, "furniture"):
+        if "P" not in element:
+            return ""
+        element = pdf.objects[int(element["P"].split()[0])]
+    return element.furniture
+
+
 def _mark_page_margins_as_decoration(pdf, elements: dict[int, dict]) -> None:
-    """Page numbers are marked as content but are in no part of the tag tree. Mark them as what they are."""
+    """Page numbers and the draft mark are marked as content but are in no part of the tag tree. Mark them as what they are."""
     # Pairs of a page number and the elements of its marked content, in order; then other pairs for links.
     numbers = pdf.objects[int(pdf.catalog["StructTreeRoot"].split()[0])]["ParentTree"]
     pairs = pdf.objects[int(numbers.split()[0])]["Nums"]
@@ -136,9 +147,12 @@ def _mark_page_margins_as_decoration(pdf, elements: dict[int, dict]) -> None:
         drawing = pdf.objects[int(page["Contents"].split()[0])].stream
         for at, item in enumerate(drawing):
             if isinstance(item, dict) and item.get("MCID") in loose:
-                owners[item.pop("MCID")] = "null"
+                number = item.pop("MCID")
                 drawing[at - 1] = "/Artifact"
                 item["Type"] = "/Pagination"
+                if kind := _page_furniture(pdf.objects[int(owners[number].split()[0])], pdf):
+                    item["Subtype"] = f"/{kind}"
+                owners[number] = "null"
 
 
 def _place_figure_boxes(pdf, elements: dict[int, dict]) -> None:
@@ -220,6 +234,58 @@ def _tag_contents_lists(pdf, elements: dict[int, dict]) -> None:
             _retag_as_contents(element, elements, pdf)
 
 
+_LABEL_RE = re.compile(r"\W*(?:[\w.]*\.)?(\d+|[A-Za-z]+)\b")
+_ROMAN_RE = re.compile(r"m*(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})", re.IGNORECASE)
+_MARKERS = {"upper-roman": "UpperRoman", "lower-roman": "LowerRoman", "upper-alpha": "UpperAlpha", "lower-alpha": "LowerAlpha"}
+
+
+def _list_numbering(ordered_list) -> str:
+    """How an <ol> without markers of its own is numbered, from the numbers typed in its items: PDF has five ways to say it."""
+    labels = [found[1] for item in ordered_list.findall("li") if (found := _LABEL_RE.match("".join(item.itertext()).strip()))]
+    if not labels or labels[0].isdigit():
+        return "Decimal"
+    # "i" begins a Roman list, unless the list goes on from "h" or is followed by "j". "c" and "d" alone are letters.
+    roman = all(_ROMAN_RE.fullmatch(label) for label in labels) and (labels[0].lower() == "i" or any(len(label) > 1 for label in labels))
+    return ("Upper" if labels[0].isupper() else "Lower") + ("Roman" if roman else "Alpha")
+
+
+_weasyprint_build_tags: Callable[..., Iterator[Any]]
+
+
+def _build_tags(box, parent, pdf, *rest):
+    """WeasyPrint's own maker of tags, and what it does not know. It calls this again for each box inside the box.
+
+    HTML has no element for some PDF tags, so ``data-tag`` names one: Form (a blank to fill in on paper, which ``title``
+    describes), Note, Reference, or Watermark, which is left out of the tags.
+    """
+    # Imported here: slow to load.
+    import pydyf
+    from weasyprint.formatting_structure.boxes import MarginBox
+
+    if isinstance(box, MarginBox):
+        for child in box.children:
+            for element in _build_tags(child, parent, pdf, *rest):
+                element.furniture = "Header" if "top" in box.at_keyword else "Footer"
+        return
+    source = box.element
+    named = source.get("data-tag") if source is not None else None
+    for element in _weasyprint_build_tags(box, parent, pdf, *rest):
+        if named == "Watermark":
+            element.furniture = named
+            continue
+        if named:
+            element["S"] = f"/{named}"
+        if named == "Form":
+            element["A"] = pydyf.Dictionary({"O": "/PrintField", "Role": "/tv", "Desc": pydyf.String(source.get("title", ""))})
+        elif named == "Note":
+            element["ID"] = pydyf.String(f"note-{element.number}")
+        elif element["S"] == "/L" and source is not None and source.tag == "ol":
+            marker = box.style["list_style_type"]
+            element["A"] = pydyf.Dictionary({
+                "O": "/List", "ListNumbering": f"/{_list_numbering(source) if marker == 'none' else _MARKERS.get(marker, 'Decimal')}"})
+        yield element
+
+
 def _finish_tags(_document, pdf) -> None:
     elements = _structure_objects(pdf)
     _add_header_scopes(elements)
@@ -232,7 +298,13 @@ def _finish_tags(_document, pdf) -> None:
 def _typeset(full_html: str) -> bytes:
     # Imported here: slow to load.
     from weasyprint import HTML
+    from weasyprint.pdf import tags
 
+    global _weasyprint_build_tags  # noqa: PLW0603 - WeasyPrint's own function, kept once when ours takes its place
+    build_tags = tags._build_box_tree
+    if build_tags is not _build_tags:
+        _weasyprint_build_tags = build_tags
+        tags._build_box_tree = _build_tags
     return HTML(string=full_html, url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(
         pdf_variant="pdf/ua-1", finisher=_finish_tags
     )
