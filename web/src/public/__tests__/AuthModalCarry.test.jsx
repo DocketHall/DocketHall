@@ -53,7 +53,7 @@ it('says that a used link was used before anyone types a password, and offers a 
   withResetLink(answer('This password reset link has already been used.'));
   expect(screen.queryByLabelText(/^New Password/)).toBeNull();
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This password reset link has already been used. Ask for a new one below.'));
-  expect(screen.getByLabelText(/^Username or Email Address/)).toHaveFocus();
+  await waitFor(() => expect(screen.getByLabelText(/^Username or Email Address/)).toHaveFocus());
   expect(screen.queryByLabelText(/^New Password/)).toBeNull();
   const [, sent] = globalThis.fetch.mock.calls.find(([path]) => path === '/api/password-reset/check');
   expect(JSON.parse(sent.body)).toEqual({ token: 'abc' });

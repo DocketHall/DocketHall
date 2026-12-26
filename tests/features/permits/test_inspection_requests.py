@@ -18,7 +18,7 @@
 import pytest
 
 from tests.support.clock import set_clock
-from tests.support.payments import ok, sql
+from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import pdf_text, permit_with_status
 
 # Wednesday the 11th of March 2026 in the city.
@@ -252,6 +252,22 @@ def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, 
     with pool.connection() as conn:
         found = account_inspections(AccountPage(conn=conn, user={"id": owner}, email="", limit=10, offset=0))
     assert {i["inspection_type"]: i["status"] for i in found} == {"Asked": "requested", "Seen": "failed", "Set": "scheduled"}
+
+
+def test_my_account_lists_only_the_persons_own_permits_and_visits(admin_client, applicant_client, permit):
+    from app.db import pool
+    from app.module_parts import AccountPage
+    from app.modules.permits.pages import account_inspections, account_permits
+
+    other = make_permit(admin_client, admin_client)
+    for one in (permit, other):
+        sql("INSERT INTO permit_inspections (permit_id, inspection_type) VALUES (%s, 'Framing')", one["id"])
+    owner = sql("SELECT applicant_user_id FROM permits WHERE id = %s", permit["id"])[0]
+    with pool.connection() as conn:
+        page = AccountPage(conn=conn, user={"id": owner}, email="", limit=100, offset=0)
+        permits, visits = account_permits(page), account_inspections(page)
+    assert permit["id"] in {p["id"] for p in permits} and other["id"] not in {p["id"] for p in permits}
+    assert permit["id"] in {v["permit_id"] for v in visits} and other["id"] not in {v["permit_id"] for v in visits}
 
 
 def test_upcoming_inspections_are_those_still_to_come(api_app, monkeypatch):
