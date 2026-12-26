@@ -17,6 +17,7 @@
 """A survey on file for a property goes away with the permit document it came from."""
 
 from tests.support.payments import make_permit, ok, sql, uid
+from tests.support.pdf_files import small_pdf
 
 
 def test_removing_a_survey_document_removes_it_from_the_property(admin_client, applicant_client):
@@ -27,7 +28,7 @@ def test_removing_a_survey_document_removes_it_from_the_property(admin_client, a
     for title in ("Wrong lot", "Right lot"):
         ok(applicant_client.post(
             f"/api/permits/{permit['id']}/documents", data={"doc_category": "Survey", "title": title},
-            files={"file": ("s.pdf", b"%PDF-1.4\n" + title.encode(), "application/pdf")}), 201)
+            files={"file": ("s.pdf", small_pdf(title), "application/pdf")}), 201)
 
     lookup = f"/api/permits/surveys/lookup?parcel_id={parcel_id}"
     assert ok(admin_client.get(lookup))["count"] == 2

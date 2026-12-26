@@ -25,6 +25,8 @@ from unittest.mock import MagicMock, patch
 
 from app.modules.agendas.helpers import validate_media
 from fastapi import HTTPException
+from tests.support.pdf_files import small_pdf
+from tests.support.website import picture
 
 
 class _FakeUpload:
@@ -97,26 +99,12 @@ class DocumentUploadsTests(unittest.TestCase):
     def test_validate_document_upload_allows_valid_types_and_rejects_spoofs(self) -> None:
         from app.storage import ALLOWED_PERMIT_DOCUMENT_EXTS, ALLOWED_RECORDS_DOCUMENT_EXTS, validate_document_upload
 
-        self.assertEqual(
-            validate_document_upload("site_plan.pdf", b"%PDF-1.7\n1 0 obj\n"),
-            "application/pdf",
-        )
-        self.assertEqual(
-            validate_document_upload("photo.png", b"\x89PNG\r\n\x1a\n\x00\x00"),
-            "image/png",
-        )
-        self.assertEqual(
-            validate_document_upload("photo.jpg", b"\xff\xd8\xff\xe0\x00\x10JFIF"),
-            "image/jpeg",
-        )
-        self.assertEqual(
-            validate_document_upload("anim.gif", b"GIF89a\x01\x00"),
-            "image/gif",
-        )
-        self.assertEqual(
-            validate_document_upload("photo.webp", b"RIFF\x24\x00\x00\x00WEBP"),
-            "image/webp",
-        )
+        self.assertEqual(validate_document_upload("site_plan.pdf", small_pdf()), "application/pdf")
+        for name, kind, media_type in (
+            ("photo.png", "PNG", "image/png"), ("photo.jpg", "JPEG", "image/jpeg"),
+            ("anim.gif", "GIF", "image/gif"), ("photo.webp", "WEBP", "image/webp"),
+        ):
+            self.assertEqual(validate_document_upload(name, picture(kind)), media_type)
         # The shortest start that can name a HEIC image.
         self.assertEqual(validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftypheic"), "image/heic")
         with self.assertRaises(HTTPException):
@@ -215,7 +203,7 @@ class DocumentUploadsTests(unittest.TestCase):
                     permit_docs.upload_permit_document(
                         permit_id=5,
                         request=MagicMock(),
-                        file=_FakeUpload("plan.pdf", b"%PDF-1.4\n%%EOF"),
+                        file=_FakeUpload("plan.pdf", small_pdf()),
                         doc_category="Plans",
                         title="Plans",
                         inspection_id=None,
@@ -283,7 +271,7 @@ class DocumentUploadsTests(unittest.TestCase):
                 asyncio.run(
                     request_routes.upload_foia_fulfillment_file(
                         req_id=3,
-                        file=_FakeUpload("resp.pdf", b"%PDF-1.4\n%%EOF"),
+                        file=_FakeUpload("resp.pdf", small_pdf()),
                         user={"username": "admin"},
                     )
                 )
@@ -315,7 +303,7 @@ class DocumentUploadsTests(unittest.TestCase):
                 asyncio.run(
                     notice_routes.upload_notice_attachment(
                         notice_id=9,
-                        file=_FakeUpload("notice.pdf", b"%PDF-1.4\n%%EOF"),
+                        file=_FakeUpload("notice.pdf", small_pdf()),
                         user={"username": "admin"},
                     )
                 )

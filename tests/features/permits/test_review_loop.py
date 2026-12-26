@@ -5,6 +5,7 @@ import uuid
 import pytest
 
 from tests.support.payments import sql
+from tests.support.pdf_files import small_pdf
 
 
 @pytest.fixture()
@@ -77,7 +78,7 @@ def test_applicant_corrects_adds_a_document_and_sends_back(admin_client, applica
     _ok(admin_client.patch(url, json={"parcel_verified": True}))
     _ask_for_changes(admin_client, permit)
 
-    upload = applicant_client.post(f"{url}/documents", data={"doc_category": "Site Plan"}, files={"file": ("plan.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")})
+    upload = applicant_client.post(f"{url}/documents", data={"doc_category": "Site Plan"}, files={"file": ("plan.pdf", small_pdf(), "application/pdf")})
     assert _ok(upload)["status"] == "needs_info"
     edited = _ok(applicant_client.patch(f"{url}/draft", json={"project_description": "Deck, 12 ft from the lake", "property_address": "9 New St"}))
     assert edited["status"] == "needs_info"

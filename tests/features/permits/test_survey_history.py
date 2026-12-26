@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import pytest
+from tests.support.pdf_files import small_pdf
 
 
 @pytest.mark.usefixtures("sample_city")
@@ -53,7 +54,7 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     unverified_up = applicant_client.post(
         f"/api/permits/{pid}/documents",
         data={"doc_category": "Land Survey / Photos", "title": "Unverified Draft Survey"},
-        files={"file": ("unverified.pdf", b"%PDF-1.4\nunverified", "application/pdf")},
+        files={"file": ("unverified.pdf", small_pdf("unverified"), "application/pdf")},
     )
     assert unverified_up.status_code == 201, unverified_up.text
     prof_before = admin_client.get("/api/permits/parcels/profile?parcel_id=PID-SURV-101")
@@ -74,7 +75,7 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     up = applicant_client.post(
         f"/api/permits/{pid}/documents",
         data={"doc_category": "Land Survey / Photos", "title": "2026 Boundary Survey"},
-        files={"file": ("survey.pdf", b"%PDF-1.4\nsurvey", "application/pdf")},
+        files={"file": ("survey.pdf", small_pdf("survey"), "application/pdf")},
     )
     assert up.status_code == 201, up.text
 
@@ -100,7 +101,7 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     hist = admin_client.post(
         f"/api/permits/parcels/{parcel_db_id}/surveys",
         data={"survey_type": "topographic", "survey_date": "2019-06-15", "surveyor_name": "Legacy Surveyors", "notes": "19-lot topo"},
-        files={"file": ("topo_2019.pdf", b"%PDF-1.4\ntopo", "application/pdf")},
+        files={"file": ("topo_2019.pdf", small_pdf("topo"), "application/pdf")},
     )
     assert hist.status_code == 201, hist.text
     assert hist.json()["survey_type"] == "topographic"

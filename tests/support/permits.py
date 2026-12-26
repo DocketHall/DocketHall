@@ -20,9 +20,10 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 from tests.support.payments import make_permit, ok, sql, uid
+from tests.support.pdf_files import small_pdf
 from tests.support.waiting import blocked_sessions, wait_until
 
-PDF = b"%PDF-1.4\n%%EOF"
+PDF = small_pdf()
 
 
 def sign_up(app, role="applicant", *permissions, title=""):

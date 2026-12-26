@@ -17,6 +17,7 @@
 from contextlib import contextmanager
 
 from tests.support.payments import sql
+from tests.support.pdf_files import small_pdf
 
 
 def test_a_parcel_deleted_during_the_upload_is_reported_as_missing(admin_client, monkeypatch):
@@ -32,6 +33,6 @@ def test_a_parcel_deleted_during_the_upload_is_reported_as_missing(admin_client,
             yield staged
 
     monkeypatch.setattr(surveys, "staged_object", deleted_meanwhile)
-    res = admin_client.post(f"/api/permits/parcels/{parcel}/surveys", files={"file": ("survey.pdf", b"%PDF-1.4\n%%EOF", "application/pdf")})
+    res = admin_client.post(f"/api/permits/parcels/{parcel}/surveys", files={"file": ("survey.pdf", small_pdf(), "application/pdf")})
     assert res.status_code == 404, res.text
     assert res.json()["detail"] == "Parcel not found"

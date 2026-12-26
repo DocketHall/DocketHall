@@ -24,12 +24,13 @@ from app import storage
 from tests.support.accounts import browser, make_user, sign_in
 from tests.support.backup import download_archive, restore
 from tests.support.payments import ok, sql
+from tests.support.pdf_files import small_pdf
 
 ADDRESSES = "/api/my-account/addresses"
 RESIDENCY = "/api/residency"
 HOME = {"label": "Home", "line1": "12 Oak Street", "city": "Oakridge", "state": "MN", "zip_code": "55000", "connection": "owner"}
 RULES = {"enabled": True, "connections": ["owner", "renter"], "must_live_there": True, "owner_years": 3, "renter_years": 1}
-PDF = ("bill.pdf", b"%PDF-1.4 a water bill", "application/pdf")
+PDF = ("bill.pdf", small_pdf("a water bill"), "application/pdf")
 
 
 @pytest.fixture()
@@ -523,7 +524,7 @@ def test_ten_requests_a_day_are_taken_and_no_more(resident):
 def test_a_file_of_exactly_the_largest_size_is_taken(resident):
     from app.residency_routes import MAX_PROOF_BYTES
 
-    file = ("bill.pdf", b"%PDF-1.4".ljust(MAX_PROOF_BYTES, b" "), "application/pdf")
+    file = ("bill.pdf", small_pdf(size=MAX_PROOF_BYTES), "application/pdf")
     ok(send(resident, add(resident), file=file), 201)
 
 

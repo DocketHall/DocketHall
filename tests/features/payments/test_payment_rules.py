@@ -29,6 +29,7 @@ from app.db import pool
 from app.modules.citations.bills import bill_fine
 from app import lookup_guard
 from tests.support.payments import post_bill
+from tests.support.pdf_files import small_pdf
 
 WEBHOOK_SECRET = "whsec_test_rules"
 
@@ -92,7 +93,7 @@ def _paid_draft(admin, client, catalog):
     assert admin.post(f"/api/permits/{draft['id']}/fees", json=payment).status_code == 201
     return draft
 
-PDF = b"%PDF-1.4\ntest"
+PDF = small_pdf()
 
 @pytest.fixture()
 def sent(monkeypatch):
