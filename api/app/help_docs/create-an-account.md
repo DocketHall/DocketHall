@@ -26,7 +26,7 @@ Have an email address that you can open.
 4. Enter your **Email Address**. You will sign in with it.
 5. Enter a password of at least 8 characters.
 6. Select **Create Account**.
-7. Open the email the city sends you. Open its link within 24 hours.
+7. [**My Account**](/app/my-account) says that a link was emailed to you. Open that email, then open its link within 24 hours.
 8. If you are asked, select **Sign in**. Then select **Confirm email address**.
 
 ## What happens next
@@ -42,7 +42,7 @@ You cannot delete your account yourself. Contact City Hall. Your saved addresses
 - "Username is already taken": you may already have an account. [Sign in](sign-in.md) or [reset your password](reset-your-password.md).
 - "Password is too common; choose a stronger password": pick a longer or less obvious one.
 - "Too many attempts. Please wait a minute.": wait, then try again.
-- No email arrives: check your spam folder. Then open [**My Account**](/app/my-account) and select **Verify Email** to send another.
+- No email arrives: check your spam folder. Then open [**My Account**](/app/my-account) and select **Send Another Link** (**Verify Email** if none has been sent). An earlier link still works until it is 24 hours old.
 
 ## Related
 

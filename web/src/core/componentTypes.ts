@@ -43,6 +43,8 @@ export interface AccountUser extends Omit<UserPayload, 'id' | 'email' | 'first_n
   last_name?: string | null;
   email?: string | null;
   email_verified?: boolean;
+  /** A verification link that still works was emailed to this address. */
+  verification_sent?: boolean;
   addresses?: SavedAddress[];
 }
 
