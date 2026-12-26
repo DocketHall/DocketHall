@@ -17,6 +17,7 @@ it. The rest of this page says what each part does.
 | `judging.js` | Puts new words before an AI judge with `web_judge_prompt.md`, and keeps the answers that count. `judges.json` says who judged. |
 | `exam.js` | Examples with known answers, mixed in with what the judge reads. |
 | `faults.js` | Small pages with one planted fault each. Every criterion a check covers needs at least one. |
+| `matterhorn/` | The conditions of the Matterhorn Protocol for the PDFs, and their results. See [`PDF_TESTING.md`](PDF_TESTING.md#the-matterhorn-protocol). |
 | `criteria.json` | The 55 criteria, and the ways each one `needs` to be tested: `page`, `judge` or `screen reader`. |
 
 ```bash

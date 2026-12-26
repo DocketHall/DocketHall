@@ -20,7 +20,7 @@ from typing import Any
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RECORD = "e2e/a11y/release_record.json"
 PAGES = "api/app/modules/communications/pages"
-GOOD = {"Passed", "Does not apply"}
+GOOD = {"Passed", "Does not apply", "No test"}  # the Matterhorn Protocol itself gives two conditions no test
 
 # What each part's results come from. A pattern's * also matches "/". A step that saves its own answers or recordings
 # adds that file to "evidence": the run changes it, so it is compared as it was when the results were published.
@@ -28,7 +28,7 @@ PARTS: dict[str, dict[str, Any]] = {
     "web": {
         "code": ["api/*", "web/*", "e2e/a11y/*", "e2e/specs/*wcag*", "e2e/fixtures/*", "e2e/package*.json", "e2e/playwright.config.js",
                  "e2e/voiceover/*", "scripts/generate_a11y_evidence.py"],
-        "not": ["e2e/a11y/pdf*", "e2e/voiceover/pdf/*", "e2e/voiceover/run-pdf-in-vm.sh"],
+        "not": ["e2e/a11y/pdf*", "e2e/a11y/matterhorn/*", "e2e/voiceover/pdf/*", "e2e/voiceover/run-pdf-in-vm.sh"],
         "evidence": ["e2e/a11y/answers.json", "e2e/a11y/judges.json", "e2e/voiceover/results.json"],
         "published": f"{PAGES}/accessibility_results.json",
         "criteria": "e2e/a11y/criteria.json",
@@ -37,7 +37,7 @@ PARTS: dict[str, dict[str, Any]] = {
         "code": ["api/*", "e2e/a11y/criteria.json", "e2e/a11y/pdf*", "e2e/a11y/checks.js", "e2e/package*.json", "e2e/voiceover/pdf/*", "e2e/voiceover/run-pdf-in-vm.sh",
                  "e2e/voiceover/speech.js", "scripts/*pdf*", "scripts/generate_a11y_evidence.py", "tests/support/*",
                  "tests/features/documents/test_every_kind_of_generated_pdf.py", "e2e/pdf-keys/*"],
-        "not": [],
+        "not": ["*matterhorn*"],
         "evidence": ["e2e/a11y/pdf*_answers.json", "e2e/voiceover/pdf/heard/*"],
         "published": f"{PAGES}/pdf_accessibility_results.json",
         "criteria": "e2e/a11y/pdf_criteria.json",
@@ -48,6 +48,14 @@ PARTS["voiceover"] = {
     "code": ["api/*", "web/*", "e2e/voiceover/*", "e2e/a11y/sample.sql"],
     "not": PARTS["web"]["not"], "evidence": ["e2e/voiceover/results.json"], "published": "", "criteria": "",
 }
+# The Matterhorn Protocol's conditions, for the same PDFs. A run and a check of the PDFs hold this part too.
+PARTS["matterhorn"] = {
+    "code": ["api/*", "e2e/a11y/criteria.json", "e2e/a11y/matterhorn/*", "e2e/a11y/pdf_criteria.json", "scripts/*matterhorn*", "scripts/make-pdf-samples.sh",
+             "scripts/*pdf_*.py", "scripts/pdf-in-docker.sh", "tests/support/*", "tests/features/documents/test_every_kind_of_generated_pdf.py"],
+    "not": [], "evidence": ["e2e/a11y/matterhorn/answers.json", "e2e/a11y/matterhorn/RESULTS.md"],
+    "published": "e2e/a11y/matterhorn/results.json", "criteria": "e2e/a11y/matterhorn/conditions.json",
+}
+WITH = {"web": ["voiceover"], "pdf": ["matterhorn"]}
 # Made by a run, or not part of what is tested
 NEVER = [RECORD, f"{PAGES}/*accessibility_results.json", "*/README.md", "*/RUNNING.md", "*/PDF_TESTING.md", "web/src/*.test.*", "web/src/test/*"]
 
@@ -58,7 +66,7 @@ def _match(name: str, patterns: Iterable[str]) -> bool:
 
 def is_code(name: str, part: str) -> bool:
     rule = PARTS[part]
-    everyones = [pattern for other in PARTS.values() for pattern in other["evidence"]]
+    everyones = [pattern for other in PARTS.values() for pattern in (*other["evidence"], other["published"])]
     return _match(name, rule["code"]) and not _match(name, [*rule["not"], *NEVER, *everyones])
 
 
@@ -135,7 +143,8 @@ def not_passed(root: pathlib.Path, part: str) -> list[str]:
 
 def out_of_date(root: pathlib.Path, part: str) -> list[str]:
     saved = load_record(root).get(part)
-    what = {"web": "The web results", "pdf": "The PDF results", "voiceover": "The VoiceOver run on the web pages"}[part]
+    what = {"web": "The web results", "pdf": "The PDF results", "voiceover": "The VoiceOver run on the web pages",
+            "matterhorn": "The Matterhorn results"}[part]
     if not saved:
         return [f"{what} have no record of a full run."] if part != "voiceover" else [f"{what} has no record."]
     problems = []
@@ -153,15 +162,15 @@ def check(root: pathlib.Path, parts: Iterable[str], uncommitted: bool = True) ->
     if dirty:
         problems.append(f"There are uncommitted changes: {', '.join(dirty[:5])}{f' and {len(dirty) - 5} more' if len(dirty) > 5 else ''}")
     for part in parts:
-        problems += [f"[{part}] {p}" for p in (*out_of_date(root, part), *(out_of_date(root, "voiceover") if part == "web" else []))]
-        problems += [f"[{part}] {p}" for p in not_passed(root, part)]
+        problems += [f"[{part}] {p}" for p in (*out_of_date(root, part), *(old for other in WITH.get(part, []) for old in out_of_date(root, other)))]
+        problems += [f"[{other}] {p}" for other in (part, *WITH.get(part, [])) if PARTS[other]["criteria"] for p in not_passed(root, other)]
     return problems
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=("check", "results", "code", "record", "current", "unclean"))
-    parser.add_argument("part", choices=("web", "pdf", "all", "voiceover"))
+    parser.add_argument("part", choices=("web", "pdf", "all", "voiceover", "matterhorn"))
     parser.add_argument("--date", default="")
     args = parser.parse_args()
     parts = ("web", "pdf") if args.part == "all" else (args.part,)
@@ -172,14 +181,15 @@ def main() -> int:
     elif args.command == "current":
         return 0 if is_current(ROOT, args.part) else 1
     elif args.command == "unclean":
-        print("\n".join(name for name in changed(ROOT) if any(is_code(name, part) for part in parts)))
+        print("\n".join(name for name in changed(ROOT) if any(is_code(name, part) for part in (*parts, *(other for one in parts for other in WITH.get(one, []))))))
     else:
         problems = check(ROOT, parts, uncommitted=args.command == "check")
         if problems:
             print("NOT READY TO RELEASE. Failing or out of date:")
             print("\n".join(f"  - {problem}" for problem in problems))
             return 1
-        print(f"Every WCAG criterion passed or does not apply ({' and '.join(parts)}), for the files as they are now.")
+        also = " So did every condition of the Matterhorn Protocol that has a test." if "pdf" in parts else ""
+        print(f"Every WCAG criterion passed or does not apply ({' and '.join(parts)}), for the files as they are now.{also}")
     return 0
 
 

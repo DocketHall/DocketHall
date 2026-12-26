@@ -32,6 +32,7 @@ scripts/wcag-run.sh all --check
 This reads the saved results only. It takes seconds, and needs git and Python 3.11 or newer. It ends with 0 only when:
 
 - every criterion passed or does not apply, for the web pages and for every kind of PDF;
+- so did every condition of the Matterhorn Protocol 1.1, for every kind of PDF (with `pdf` and `all`);
 - nothing under test has changed since the run that made the results, and nobody changed the answers after it;
 - there are no uncommitted changes.
 
@@ -60,6 +61,7 @@ These times were measured on 2026-12-25, unless they are called estimates.
 | `pdf-60-reflow-judge` | Under a minute for one sample; about 3 for all (estimate) | Answers for samples that did not change |
 | `pdf-70-keyboard` | About 45 minutes (estimate) | Nothing: every sample is tried |
 | `pdf-80-keyboard-mac` | About 10 minutes (estimate) | Nothing |
+| `pdf-85-matterhorn` | 1 minute, and about 10 more when every sample is judged (estimate) | The judge's answers for samples that did not change |
 | `pdf-90-publish` | 10 seconds | |
 
 A full run, with `--fresh`, takes about 6 and a half hours (estimate), most of it the recording of the PDFs. A run before a
@@ -78,7 +80,7 @@ Useful options, for any part:
 | `--fresh` | Uses no saved answer or recording. Give it again each time you go on with that run |
 
 The results are in `WCAG_RESULTS.md` and `PDF_WCAG_RESULTS.md` in `$WCAG_WORK/report`. The run also changes the results the
-site shows, the tables in `docs/ACCESSIBILITY_STATEMENT.md`, and the saved answers and recordings. Read them, commit
+site shows, `matterhorn/RESULTS.md`, the tables in `docs/ACCESSIBILITY_STATEMENT.md`, and the saved answers and recordings. Read them, commit
 them, and run `--check`.
 
 ## What you need
@@ -132,6 +134,7 @@ source scripts/wcag-lib.sh
 run node e2e/pdf-keys/run.js "$WCAG_WORK/samples"
 ```
 
+- Add `# code: <part>` when the step's results are a part of their own in `scripts/wcag_gate.py`, as `matterhorn` is.
 - `needs` may hold `docker`, `node`, `claude` and `vm`.
 - Start each command that does something with `run`, so that `--dry-run` only shows it.
 - End with an error when a criterion was not fully tested. The run then stops, and goes on from that step next time.

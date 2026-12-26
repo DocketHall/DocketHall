@@ -92,7 +92,8 @@ missing() { # step
   done
 }
 
-code_of() { gate code "${1%%-*}"; }
+# A step whose results are a part of their own in scripts/wcag_gate.py names it in "# code:".
+code_of() { local own; own="$(about "$1" code)"; gate code "${own:-${1%%-*}}"; }
 is_done() { [ "$(cat "$WCAG_WORK/done/$1" 2>/dev/null)" = "$(code_of "$1")" ]; }
 
 # --- What there is to do. Everything missing is said now, not after an hour.
