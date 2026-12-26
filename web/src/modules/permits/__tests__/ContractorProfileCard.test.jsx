@@ -96,7 +96,8 @@ it('does not send a bond that is not an amount', async () => {
   mockApi.mockReset();
   mockApi.mockResolvedValue({ contractor: { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900' } });
   render(<ContractorProfileCard />);
-  fireEvent.change(await screen.findByLabelText('Bond Amount'), { target: { value: 'abc' } });
+  await screen.findByDisplayValue('Oakridge Builders'); // what loaded would otherwise replace what is typed
+  fireEvent.change(screen.getByLabelText('Bond Amount'), { target: { value: 'abc' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
   expect(mockApi).toHaveBeenCalledTimes(1);
