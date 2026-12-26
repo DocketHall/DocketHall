@@ -160,3 +160,22 @@ def test_a_repair_that_would_pass_the_size_limit_changes_nothing(monkeypatch):
     with pytest.raises(HTTPException) as refused:
         remediate.remediate_pdf_bytes(titled(""), title="Agreement")
     assert refused.value.status_code == 413
+
+
+@pytest.mark.parametrize(("own", "used"), [("Water rate hearing", "Water rate hearing"), ("Microsoft Word - a.docx", "scan_0042.pdf"), ("", "scan_0042.pdf")])
+def test_a_record_known_only_by_its_file_name_keeps_the_title_in_the_pdf(admin_client, own, used):
+    """The name of a record's file is its only name in the list, and must not become the title of the PDF or of its web page."""
+    record = ok(admin_client.post("/api/records", json={"title": "Hearings"}), 201)["id"]
+    reason = {"override_reason": "Made-up test file"}
+    added = ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("scan_0042.pdf", titled(own), "application/pdf")}, data=reason), 201)
+    number = added["files"][0]["id"]
+    page = ok(admin_client.get(f"/api/pdf/audit/record/{number}/html"))
+    assert page["title"] == used and f"<h1>{used}</h1>" in page["html"]
+    ok(admin_client.post("/api/pdf/audit/remediate", json={"source_type": "record", "source_id": number}))
+    with pymupdf.open(stream=admin_client.get(f"/api/pdf/audit/record/{number}/file").content, filetype="pdf") as doc:
+        assert doc.metadata["title"] == used
+
+
+def test_a_title_typed_for_a_record_replaces_the_one_in_the_pdf():
+    assert remediate.pdf_to_accessible_html(titled("Water rate hearing"), title=" Hearing of March 3 ")["title"] == "Hearing of March 3"
+    assert remediate.pdf_to_accessible_html(titled(""))["title"] == "Accessible Document View"

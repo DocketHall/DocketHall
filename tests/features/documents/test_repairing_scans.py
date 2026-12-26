@@ -204,3 +204,14 @@ def test_the_tool_says_when_a_title_is_only_the_file_name_and_when_nothing_chang
     assert 'Set document /Title to "Fence agreement"' in typed["actions_taken"]
     assert not said(typed["actions_taken"], "the name of the file")
     assert fix(base64.b64decode(typed["pdf_base64"]))["changed"] is False
+
+
+@pytest.mark.parametrize("stamp", ["", "Received by the clerk, stamp 0042"])
+def test_a_web_version_of_a_scan_must_have_its_words_even_when_it_is_stamped(stamp):
+    """"An image was not converted" would let a reviewer call the whole page decoration."""
+    with pymupdf.open() as doc:
+        add_scan(doc, sheet((150, 200, NOTICE))).insert_text((300, 40), stamp)
+        raw = doc.tobytes()
+    assert remediate.source_gaps(raw) == [
+        {"id": "page-1", "message": "Page 1 is a picture. Check that all of its text and images are in the web version."}
+    ]

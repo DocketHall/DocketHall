@@ -39,7 +39,7 @@ from ..storage import StoredFileResponse, document_bucket, document_storage, ope
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from ..pdf import check as pdf_check
 from ..pdf.access import require_document_staff
-from ..pdf.check_report import format_page_list
+from ..pdf.check_report import format_page_list, is_placeholder_title
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..separate_process import PdfJobError, UnreadablePdfError, run_job
@@ -182,13 +182,22 @@ def remediate_pdf_bytes(
     return remediated_bytes, before, after, actions
 
 
-def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "", original: bytes | None = None) -> dict[str, Any]:
+def _titles_from(label: str) -> dict[str, str]:
+    """How a stored item's name is used. One that is only a file name must not replace the title that the PDF has."""
+    return {"fallback_title": label} if is_placeholder_title(label) else {"title": label}
+
+
+def pdf_to_accessible_html(
+    pdf_bytes: bytes, title: str = "", original: bytes | None = None, fallback_title: str = ""
+) -> dict[str, Any]:
     """Convert a PDF into a draft web version: from its tags when it has them, page text otherwise.
 
+    Without a ``title`` the page is called what the PDF calls itself, or ``fallback_title`` when that says nothing.
     ``original`` is the file before it was repaired. It is read instead, because a repaired scan carries hidden OCR
     text and no longer looks like a scan. The caller must hold the OCR slot.
     """
-    doc_lang = _described(pdf_bytes, "converted")["language"].strip()[:24]
+    about = _described(pdf_bytes, "converted")
+    doc_lang = about["language"].strip()[:24]
     source = original or pdf_bytes
     try:
         extracted = extract_pdf_document(source, enable_ocr=True, ocr_slot_held=True, language=doc_lang)
@@ -198,7 +207,8 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "", original: bytes | 
         raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
     unread_pages = extracted.get("unread_pages") or []
     pages = extracted.get("pages_text") or []
-    doc_title = (title or "").strip() or "Accessible Document View"
+    own_title = "" if is_placeholder_title(about["title"]) else about["title"]
+    doc_title = title.strip() or own_title or fallback_title.strip() or "Accessible Document View"
 
     structured_pages: list[dict[str, Any]] = []
     sections: list[str] = []
@@ -344,7 +354,7 @@ async def convert_uploaded_pdf_to_html(
             raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
         try:
             base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-            return await run_in_threadpool(pdf_to_accessible_html, data, title=title.strip() or base_name)
+            return await run_in_threadpool(pdf_to_accessible_html, data, title=title, fallback_title=base_name)
         finally:
             _PDF_OCR_SEMAPHORE.release()
     finally:
@@ -467,9 +477,9 @@ def remediate_stored_pdf(
 
         remediated_bytes, before, after, actions = remediate_pdf_bytes(
             raw,
-            title=body.title.strip() or target["default_title"],
             language=body.language,
             run_ocr=body.run_ocr,
+            **({"title": body.title.strip()} if body.title.strip() else _titles_from(target["default_title"])),
         )
 
     result = {
@@ -593,6 +603,6 @@ def stored_pdf_accessible_html(
     with _ocr_slot("conversion"):
         raw = stored_files.read_bounded_storage_pdf(document_bucket(), target["object_key"])
         original = original_bytes(source_type, source_id, hashlib.sha256(raw).hexdigest())
-        result = pdf_to_accessible_html(raw, title=target["default_title"], original=original)
+        result = pdf_to_accessible_html(raw, original=original, **_titles_from(target["default_title"]))
     remember_conversion(source_type, source_id, result)
     return result
