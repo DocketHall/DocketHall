@@ -307,6 +307,22 @@ veraPDF is itself tested on the PDF/UA-1 files of its own corpus, at a fixed com
 gets something new, such as a form field, "Does not apply" turns into "Not tested". Then give that condition a test in
 `conditions.json`; do not remove the script that found it.
 
+## Zoom in a viewer
+
+This asks whether every word of a page can be reached at 200% and 400% zoom, whole and sharp, in Chromium's PDF
+viewer and in Firefox:
+
+```bash
+e2e/pdf-keys/zoom.sh "$WORK" chromium samples zoom utility_statement:1 report_doli:1
+e2e/pdf-keys/zoom.sh "$WORK" firefox samples zoom utility_statement:1 report_doli:1
+```
+
+It scrolls over each page with the mouse wheel, lays each screenshot on the page as another program drew it, and
+fails a word that no screenshot shows whole, or that is blurred or covered. Four planted faults, made from the first
+page named, must fail: a page cut off, words covered, a blurred page, and a reader who cannot scroll sideways.
+Look at `$WORK/zoom/<viewer>/`: `results.json`, each view, and `words-seen.png` with a green box around each word that
+passed. The check runs by hand; it is not a step of the full test.
+
 ## 6. Publish the results and update the statement
 
 To see the results without saving them, run the command below without `--publish`; it writes

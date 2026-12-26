@@ -98,6 +98,31 @@ def test_spreadsheet_rows_are_not_cut_by_the_foot_of_a_page_and_tall_ones_keep_t
     assert sample_problems(long.Sample(pdf, rows)) == []
 
 
+@pytest.mark.parametrize("columns", [4, 20])
+@pytest.mark.parametrize(("name", "names"), [("Zone {}", True), ("{}", False)])
+def test_a_first_column_names_its_rows_in_every_part_on_every_page(columns, name, names):
+    from app.modules.agendas.agenda_pdf.doc_renderers import html_to_pdf_bytes, render_csv_body_html
+    from app.modules.codification.body_html import code_body_html
+    from app.pdf.ua import render_pdf_ua
+
+    tall = " ".join(f"Step {n} of the work." for n in range(1, 301))
+    head = ("Zone", *(f"Use {n}" for n in range(2, columns + 1)))
+    rows = [(name.format(n), tall if n == 40 else f"r{n}c2", *(f"r{n}c{c}" for c in range(3, columns + 1))) for n in range(1, 81)]
+    split = columns > 10
+    csv = "\n".join(",".join(row) for row in (head, *rows)).encode()
+    code = "\n".join(f"|{'|'.join(row)}|" for row in (head, ("---",) * columns, *rows))
+    printed = {
+        "csv": html_to_pdf_bytes(render_csv_body_html(csv), title="Uses"),
+        "code": render_pdf_ua("Uses", "".join(code_body_html(code))),
+    }
+    for kind, pdf in printed.items():
+        found = tables(pdf)
+        assert len(found) > (5 if split else 2), kind
+        assert {mark for table in found for mark in table.named} == {names or split}, kind
+        assert [row[0] for table in found for row in table.rows if not row[0]] == [], kind
+        assert sample_problems(long.Sample(pdf, rows, parts=3 if split else 1)) == [], kind
+
+
 def test_notes_with_a_typed_list_are_read_in_order_and_leave_the_list_they_belong_to():
     from app.modules.permits.printed import noted_list_html
     from app.pdf.lists import typed_html
