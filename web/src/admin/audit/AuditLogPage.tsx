@@ -26,7 +26,6 @@ import LoadError from '../../core/LoadError.jsx';
 // Categories whose stored name would not mean much to staff.
 const CATEGORY_LABELS: Partial<Record<string, string>> = {
   municipal_bills: 'Bills & Payments',
-  municipal_bill: 'Bills & Payments',
   ai_config: 'AI Settings',
   faq: 'Public FAQs',
   foia: 'FOIA Requests',

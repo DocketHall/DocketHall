@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { averageDays } from '../../core/averageDays.js';
 import type { FoiaSummary, PerformanceSummary } from './types.js';
 
 export default function TransparencySummary({ summary: s, foia }: { summary: Partial<PerformanceSummary>; foia: Partial<FoiaSummary> }) {
@@ -40,13 +41,13 @@ export default function TransparencySummary({ summary: s, foia }: { summary: Par
         <div className="box-pad surface field-sm">
           <div className="muted small-text">311 / Code Avg Resolution</div>
           <div className="text-accent stat-value-lg">
-            {s.complaints_avg_resolution_days != null ? `${s.complaints_avg_resolution_days} days` : '—'}
+            {averageDays(s.complaints_avg_resolution_days)}
           </div>
         </div>
         <div className="box-pad surface field-sm">
           <div className="muted small-text">Permit Avg Turnaround</div>
           <div className="text-accent stat-value-lg">
-            {s.permits_avg_turnaround_days != null ? `${s.permits_avg_turnaround_days} days` : '—'}
+            {averageDays(s.permits_avg_turnaround_days)}
           </div>
         </div>
         <div className="box-pad surface field-sm">
@@ -61,7 +62,7 @@ export default function TransparencySummary({ summary: s, foia }: { summary: Par
         <div className="box-pad surface field-sm">
           <div className="muted small-text">FOIA Avg Fulfillment</div>
           <div className="text-accent stat-value-lg">
-            {foia.avg_fulfillment_days != null ? `${foia.avg_fulfillment_days} days` : '—'}
+            {averageDays(foia.avg_fulfillment_days)}
           </div>
         </div>
       </div>
