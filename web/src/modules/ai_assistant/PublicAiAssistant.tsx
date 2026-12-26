@@ -83,7 +83,6 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }: AskFormProp
         onChange={(e) => setInput(e.target.value)}
         placeholder="Ask about city rules, upcoming meetings, permits, or events..."
         maxLength={2000}
-        readOnly={loading}
         className="grow small-text flush-top flush-bottom"
       />
       <BusyButton

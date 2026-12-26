@@ -110,6 +110,21 @@ describe('PublicAiAssistant answers', () => {
     expect(screen.getByTestId('public-ai-panel').querySelector('[aria-live]')).toBeNull();
   });
 
+  it('keeps what is typed while an answer is on its way', async () => {
+    stubFetch({
+      '/api/ai/public/status': { enabled: true, configured: true },
+      '/api/ai/public/command/stream': () => new Promise(() => {}),
+    });
+    render(<PublicAiAssistant embedded />);
+    const input = await screen.findByLabelText('Ask a question about city services');
+    fireEvent.change(input, { target: { value: 'Is City Hall open?' } });
+    fireEvent.submit(input.closest('form'));
+    expect(input).not.toHaveAttribute('readonly');
+    fireEvent.change(input, { target: { value: 'And on Friday?' } });
+    fireEvent.submit(input.closest('form'));
+    expect(input).toHaveValue('And on Friday?');
+  });
+
   it('scrolls to the question, so that a long answer is read from its start', async () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = function scrollIntoView(options) { scrolled(this.textContent, options.block); };
