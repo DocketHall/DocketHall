@@ -51,6 +51,7 @@ ALWAYS_OPEN = """
     GET /api/health
     POST /api/logout
     GET /api/modules/public
+    POST /api/password-reset/check
     POST /api/password-reset/confirm
     POST /api/password-reset/request
     POST /api/payments/checkout

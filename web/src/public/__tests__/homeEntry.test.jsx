@@ -124,7 +124,7 @@ describe('public entry page', () => {
     await openHome(`${link}reset-code-1234567`);
     expect(location.href).not.toContain('reset-code');
     const dialog = within(await screen.findByRole('dialog', { name: 'Choose a New Password' }));
-    fireEvent.change(dialog.getByLabelText(/^New Password/), { target: { value: 'Another-Long-Secret-7' } });
+    fireEvent.change(await dialog.findByLabelText(/^New Password/), { target: { value: 'Another-Long-Secret-7' } });
     fireEvent.change(dialog.getByLabelText(/^Confirm New Password/), { target: { value: 'Another-Long-Secret-7' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Save New Password' }));
     await dialog.findByText(/Password updated/);

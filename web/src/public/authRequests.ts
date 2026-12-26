@@ -18,7 +18,7 @@
 /* What the sign-in dialog sends to the server at each step, and what it does with the answer. */
 
 import { ApiError, clearClientSessionCaches, formatApiError } from '../core/api.js';
-import { publicRequest } from '../core/publicRequest.js';
+import { publicData, publicRequest } from '../core/publicRequest.js';
 import type { AuthMode } from './types.js';
 
 type Setter<T> = (value: T) => void;
@@ -40,6 +40,19 @@ export async function requestPasswordReset(identifier: string, { setError, setIn
     setError(new ApiError(formatApiError(data, 'Unable to request password reset.'), r.status, data?.detail));
   } else {
     setInfo(data.message || 'If an active account matches, a reset link has been sent.');
+  }
+}
+
+/**
+ * Why an emailed link no longer works, or "". Also "" when it could not be checked: the server checks the link again
+ * when a password is sent.
+ */
+export async function resetLinkProblem(token: string): Promise<string> {
+  try {
+    const answer = await publicData('/api/password-reset/check', {}, { method: 'POST', credentials: 'same-origin', json: { token } });
+    return answer?.problem || '';
+  } catch {
+    return '';
   }
 }
 

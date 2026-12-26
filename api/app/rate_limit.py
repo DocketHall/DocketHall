@@ -85,6 +85,8 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/login", 20, 60),
     ("POST", "/api/demo-login", 20, 60),
     ("POST", "/api/register", 10, 300),
+    # Before the rule it falls under: opening a link must not use up the few tries at choosing a password.
+    ("POST", "/api/password-reset/check", 20, 300),
     ("POST", "/api/password-reset", 5, 300),
     ("POST", "/api/email-verification/confirm", 10, 300),
     ("POST", "/api/change-password", 10, 300),

@@ -27,6 +27,8 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Choose your own password before you continue | Sign in to your workspace and replace the first or temporary password |
 | Current password is incorrect | Retype it, or reset it |
 | Invalid or expired password reset link | Request a new link |
+| This password reset link has already been used. | Request a new link, unless you used it yourself |
+| This password reset link has expired or no longer works. | Request a new link |
 | Invalid or expired email verification link | Ask for the verification email again |
 | Email address is already registered | Sign in, or reset the password |
 

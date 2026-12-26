@@ -44,6 +44,12 @@ class PasswordResetRequestOut(PublicAnswer):
     message: str
 
 
+class PasswordResetCheckOut(PublicAnswer):
+    """Whether a reset link still works, and nothing about the account it is for. ``problem`` is empty when it does."""
+
+    problem: str
+
+
 class PasswordResetConfirmOut(PublicAnswer):
     ok: bool
     username: str

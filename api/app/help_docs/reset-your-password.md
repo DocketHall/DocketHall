@@ -39,7 +39,8 @@ You cannot go back to the old password. You can change the new one again.
 ## If something goes wrong
 
 - No email arrives: check your spam folder. The screen gives the same answer whether or not an account matches, so also check the spelling. If it still does not come, contact City Hall.
-- "Invalid or expired password reset link": request a new link. Each one works once.
+- "This password reset link has already been used.": each link works once. If you did not use it yourself, request a new one on the same screen.
+- "This password reset link has expired or no longer works." or "Invalid or expired password reset link": request a new link. Only the newest one works, for 30 minutes.
 - "Passwords do not match.": type the same password in both boxes.
 
 ## Related

@@ -26,7 +26,7 @@ import { publicData } from '../core/publicRequest.js';
 import AuthFields from './AuthFields.jsx';
 import AuthStepLinks from './AuthStepLinks.jsx';
 import { DemoSignIn, MicrosoftSignIn } from './AuthOtherSignIns.jsx';
-import { confirmPasswordReset, requestPasswordReset, signInOrRegister } from './authRequests.js';
+import { confirmPasswordReset, requestPasswordReset, resetLinkProblem, signInOrRegister } from './authRequests.js';
 import type { ApiError } from '../core/api.js';
 import type { AuthMode } from './types.js';
 
@@ -64,6 +64,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   const [info, setInfo] = useState('');
   const [error, setError] = useState<string | ApiError>('');
   const [busy, setBusy] = useState(false);
+  const [checkingLink, setCheckingLink] = useState(Boolean(initialResetToken));
   const [needsCode, setNeedsCode] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [o365Enabled, setO365Enabled] = useState(false);
@@ -77,7 +78,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   // Each step replaces the fields, and often the link that led to it.
   useEffect(() => {
     if (open) formRef.current?.querySelector('input')?.focus();
-  }, [open, mode]);
+  }, [open, mode, checkingLink]);
 
   useEffect(() => {
     if (!open) return;
@@ -95,6 +96,19 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     }
     setError('');
     setInfo('');
+    setCheckingLink(Boolean(open && initialResetToken));
+    if (!open || !initialResetToken) return undefined;
+    let gone = false;
+    resetLinkProblem(initialResetToken).then((problem) => {
+      if (gone) return;
+      setCheckingLink(false);
+      if (!problem) return;
+      // Straight to where they can ask for another one.
+      setMode('forgot');
+      setResetToken('');
+      setError(`${problem} Ask for a new one below.`);
+    });
+    return () => { gone = true; };
   }, [initialRegister, initialResetToken, open]);
 
   if (!open) return null;
@@ -142,7 +156,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       {demoMode && mode === 'login' && (
         <DemoSignIn busy={busy} setBusy={setBusy} setError={setError} setInfo={setInfo} nextUrl={nextUrl} safeNext={safeNext} />
       )}
-      <form ref={formRef} onSubmit={handleSubmit}>
+      {checkingLink && mode === 'reset' ? <p role="status">Checking your link…</p> : <form ref={formRef} onSubmit={handleSubmit}>
         <AuthFields
           mode={mode}
           identifier={identifier}
@@ -185,7 +199,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
             {busy ? 'Please wait…' : SUBMIT_LABELS[mode]}
           </BusyButton>
         </div>
-      </form>
+      </form>}
       <div className="muted-small gap-above">
         Fields marked with * are required.
       </div>
