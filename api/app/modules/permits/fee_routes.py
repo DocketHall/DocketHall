@@ -208,9 +208,9 @@ def _announce_entry(
 def _ask_for_payment(conn: Conn, permit: dict, request: Request | None) -> None:
     """Email the applicant what is now owed, when a new charge leaves a balance the city can take."""
     cents = permit["fee_summary"]["balance_due_cents"]
-    applicant_email = resolve_applicant_email(conn, permit)
-    if cents <= 0 or not applicant_email:
+    if cents <= 0:
         return
+    applicant_email = resolve_applicant_email(conn, permit)
     pay_ctx = build_payment_context(conn, permit)
     send_permit_payment_request(
         applicant_email, permit, pay_ctx, request=request, balance_due_text=f"${cents / 100:,.2f}", conn=conn,

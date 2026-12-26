@@ -91,6 +91,13 @@ def test_a_visit_is_not_moved_to_a_day_that_has_passed(admin_client, permit, cha
     assert res.status_code == status, res.text
 
 
+def test_a_visit_already_past_is_saved_with_its_date_unchanged(admin_client, permit):
+    made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
+    sql("UPDATE permit_inspections SET scheduled_date = '2026-03-02'")
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}",
+                          json={"scheduled_date": "2026-03-02", "notes": "No one home"}))
+
+
 @pytest.mark.parametrize("key", ["public_hearing_date", "planning_commission_date", "council_hearing_date"])
 def test_a_hearing_is_not_set_for_a_day_that_has_passed(admin_client, permit, key):
     url = f"/api/permits/{permit['id']}"
@@ -104,6 +111,8 @@ def test_a_hearing_already_past_stays_on_file_and_gets_no_letters(admin_client, 
     data = {"public_hearing_date": "2026-03-12", "hearing_time": "18:30", "hearing_place": "Town Hall",
             "hearing_comments_to": "clerk@example.com", "abutting_owners": [{"name": "Alex"}]}
     ok(admin_client.patch(url, json={"planning_data": data}))
+    assert admin_client.get(f"{url}/neighbor-notices-pdf").status_code == 200
+    set_clock(monkeypatch, "2026-03-12T18:00:00+00:00")  # the day of the hearing
     assert admin_client.get(f"{url}/neighbor-notices-pdf").status_code == 200
     set_clock(monkeypatch, "2026-03-13T18:00:00+00:00")
     ok(admin_client.patch(url, json={"planning_data": {**data, "zoning_district": "R1"}}))

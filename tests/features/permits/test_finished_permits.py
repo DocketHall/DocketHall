@@ -133,3 +133,11 @@ def test_no_more_escrow_is_released_than_was_deposited(admin_client, applicant_c
     assert ok(admin_client.get(f"/api/permits/{permit['id']}"))["fee_summary"]["escrow_held_cents"] == 0
     ok(admin_client.delete(f"{url}/{release}"))
     ok(admin_client.delete(f"{url}/{deposit}"))
+
+
+def test_a_note_on_an_entry_is_saved_where_more_escrow_was_once_released(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    deposit = ok(entry(admin_client, permit, "escrow_deposit", 30), 201)["fee_entries"][-1]["id"]
+    ok(entry(admin_client, permit, "escrow_refund", 30), 201)
+    sql("UPDATE permit_fee_entries SET amount_cents = 100 WHERE id = %s", deposit)
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/fees/{deposit}", json={"notes": "Check 12"}))
