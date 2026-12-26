@@ -125,7 +125,8 @@ describe('the facility list', () => {
     const routes = await openPage([pavilion, hall]);
     routes[`PATCH ${FACILITIES}/4`] = () => { routes[FACILITIES] = [{ ...pavilion, is_active: false }, hall]; return {}; };
     press('Hide facility Oakridge Pavilion');
-    expect(await screen.findByRole('button', { name: 'Enable facility Oakridge Pavilion' })).toBeInTheDocument();
+    await waitFor(() => expect(within(row('Oakridge Pavilion')).getByText('Hidden')).toBeInTheDocument());
+    expect(rowAction('Enable facility Oakridge Pavilion')).toHaveTextContent('Enable');
     expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({ is_active: false });
     press('Enable facility Elm Hall');
     await waitFor(() => expect(sentBody('PATCH', `${FACILITIES}/5`)).toEqual({ is_active: true }));
