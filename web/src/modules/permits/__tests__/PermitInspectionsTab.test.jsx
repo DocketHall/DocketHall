@@ -224,3 +224,31 @@ describe('field photos', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('File type not allowed');
   });
 });
+
+describe('a visit that did not pass', () => {
+  const initial = (notes) => ({ ...permit, inspections: [{ ...framing, notes }] });
+
+  it.each([
+    ['', 'Studs too far apart'],
+    ['From the applicant: Gate is locked', 'Studs too far apart\nFrom the applicant: Gate is locked'],
+  ])('asks for the reason before saving, keeping the note %j', async (notes, saved) => {
+    await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, initial(notes));
+    type('Result of Framing', 'failed');
+    fireEvent.change(await screen.findByLabelText('Reason'), { target: { value: 'Studs too far apart' } });
+    await answer('Save and Email');
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ result: 'failed', notes: saved }]));
+  });
+
+  it('saves nothing when the question is cancelled', async () => {
+    await show({}, initial(''));
+    type('Result of Framing', 'partial');
+    await answer('Cancel');
+    expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([]);
+  });
+
+  it('does not ask when a reason is already recorded', async () => {
+    await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, initial('Studs too far apart'));
+    type('Result of Framing', 'failed');
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ result: 'failed' }]));
+  });
+});

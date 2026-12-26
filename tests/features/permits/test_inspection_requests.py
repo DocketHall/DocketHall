@@ -310,3 +310,19 @@ def test_a_final_inspection_of_another_permit_does_not_hold_this_one(admin_clien
 def test_other_inspections_may_be_asked_for_more_than_once(applicant_client, permit):
     ok(final(applicant_client, permit, "Framing"), 201)
     ok(final(applicant_client, permit, "Framing"), 201)
+
+
+@pytest.mark.parametrize(("notes", "explained"), [("Footing too shallow.", True), ("", False)])
+def test_a_failed_visit_gives_a_reason_or_where_to_ask_and_the_next_step(admin_client, permit, sent, notes, explained):
+    ok(ask(admin_client, permit, "2026-03-11", result="failed", notes=notes), 201)
+    body = sent[-1]
+    assert ("Corrections needed:\nFooting too shallow." in body) is explained
+    assert ("has not written down the reason. Contact the city" in body) is not explained
+    assert "What to do next: make the corrections, then ask for a new inspection of this permit under My Permits." in body
+
+
+def test_a_reason_added_to_the_applicants_note_is_sent_without_the_note(admin_client, applicant_client, permit, sent):
+    asked = ok(ask(applicant_client, permit, "", notes="Gate is locked"), 201)["inspections"][-1]
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{asked['id']}",
+                          json={"result": "failed", "checklist": [], "notes": "Too shallow.\nFrom the applicant: Gate is locked"}))
+    assert "Corrections needed:\nToo shallow.\n\n" in sent[-1] and "Gate is locked" not in sent[-1]

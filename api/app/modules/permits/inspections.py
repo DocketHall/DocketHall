@@ -186,13 +186,18 @@ def _change_notice(permit: dict, before: Row, row: Row, *, confirmed: bool) -> s
 
 
 def _corrections(result: str, checklist: list[dict], notes: str) -> str:
-    """What the applicant has to put right after a visit that did not pass: the failed items and the inspector's notes."""
+    """What the applicant has to put right after a visit that did not pass, and what to do next."""
     if result not in ("failed", "partial"):
         return ""
     lines = [f"- {c['item']}" + (f": {c['note']}" if c.get("note") else "") for c in checklist if c.get("status") == "fail"]
-    if notes and not notes.startswith(APPLICANT_NOTE):
-        lines.append(notes)
-    return "\n\nCorrections needed:\n" + "\n".join(lines) if lines else ""
+    # What the applicant wrote when asking for the visit is kept after the inspector's words, and is not sent back.
+    if own := notes.split(APPLICANT_NOTE)[0].strip():
+        lines.append(own)
+    reason = (
+        "Corrections needed:\n" + "\n".join(lines) if lines
+        else "The inspector has not written down the reason. Contact the city to ask what must be put right."
+    )
+    return f"\n\n{reason}\n\nWhat to do next: make the corrections, then ask for a new inspection of this permit under My Permits."
 
 
 def _check_asked_day(conn: Conn, by_staff: bool, result: str, day: str) -> None:

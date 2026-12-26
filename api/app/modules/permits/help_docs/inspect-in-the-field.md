@@ -33,7 +33,7 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 ## What happens next
 
 - The result appears on the permit, and staff who follow activity are told.
-- The applicant is emailed when an inspection is scheduled by staff and when its result or time changes. For a **Failed** or **Partial** result the email lists the items marked **Fail** and the field notes.
+- The applicant is emailed when an inspection is scheduled by staff and when its result or time changes. For a **Failed** or **Partial** result the email lists the items marked **Fail** and the field notes, and says to make the corrections and ask for a new inspection. When you choose **Failed** or **Partial** on the permit's **Inspections** tab and nothing is recorded yet, **What must be corrected?** asks for the reason before anything is saved or sent.
 - When a permit is denied, withdrawn or revoked, its scheduled inspections are cancelled and leave the list of visits. They stay on the permit's **Inspections** tab, and no separate email is sent about them. If the permit is reinstated, schedule them again.
 - When the latest inspection of every type has passed, an issued permit is ready to close.
 
