@@ -16,8 +16,11 @@
 
 """City equipment: its history, tags that must differ, and maintenance orders made at the same moment."""
 
+from datetime import timedelta
+
 import pytest
 
+from app.civic_time import city_today
 from tests.support.complaints import audits, during
 from tests.support.payments import ok, sql
 
@@ -76,7 +79,7 @@ def test_the_list_is_filtered_but_the_summary_counts_everything(admin_client):
                        ({"due_only": True}, [due])):
         listed = ok(admin_client.get(URL, params=asked))
         assert [a["id"] for a in listed["items"]] == ids, asked
-        assert listed["summary"] == {"total": 2, "operational": 1, "needs_attention": 1, "pm_due": 1}
+        assert listed["summary"] == {"total": 2, "operational": 1, "needs_attention": 1, "pm_due": 1, "pm_to_order": 1}
 
 
 def test_fields_left_out_of_a_change_are_kept_and_a_date_can_be_cleared(admin_client):
@@ -88,3 +91,25 @@ def test_fields_left_out_of_a_change_are_kept_and_a_date_can_be_cleared(admin_cl
                      "updated_at": after["updated_at"]}
     assert admin_client.patch(f"{URL}/999999", json={"name": "Lost"}).status_code == 404
     assert admin_client.patch(f"{URL}/{made['id']}", json={"installed_date": "soon"}).status_code == 400
+
+
+def test_an_order_already_made_is_not_counted_as_still_to_make(admin_client):
+    make_asset(admin_client, maintenance_interval_days=1, last_maintained_at="2020-01-01")
+
+    def counts():
+        summary = ok(admin_client.get(URL))["summary"]
+        return summary["pm_due"], summary["pm_to_order"]
+
+    assert counts() == (1, 1)
+    ok(admin_client.post(f"{URL}/generate-pm-orders"))
+    assert counts() == (1, 0)
+
+
+def test_maintenance_cannot_be_recorded_as_done_in_the_future(admin_client):
+    tomorrow = (city_today() + timedelta(days=1)).isoformat()
+    refused = admin_client.post(URL, json={"name": "Pump", "last_maintained_at": tomorrow})
+    assert refused.status_code == 400 and "future" in refused.text
+    assert sql("SELECT count(*) FROM municipal_assets") == (0,)
+    made = make_asset(admin_client, last_maintained_at=city_today().isoformat())["id"]
+    assert admin_client.patch(f"{URL}/{made}", json={"last_maintained_at": tomorrow}).status_code == 400
+    ok(admin_client.patch(f"{URL}/{made}", json={"last_maintained_at": city_today().isoformat()}))

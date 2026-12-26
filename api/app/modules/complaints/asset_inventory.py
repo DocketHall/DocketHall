@@ -26,6 +26,7 @@ from ...audit import record_audit
 from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...db import pool
+from ...field_errors import field_error
 from ...rows import Row
 from ...writes import NOW
 from . import work_order_queries as queries
@@ -44,6 +45,12 @@ def _compute_next_due(interval_days: int, last_maint: date | None, installed: da
 
 def _read_date(body: AssetIn | AssetPatch, field: str) -> date | None:
     return parse_optional_date(getattr(body, field), f"Invalid {field} (expected YYYY-MM-DD)")
+
+
+def _refuse_future_maintenance(done: date | None, today: date) -> None:
+    """The next date is worked out from this one, so a day still to come would hide maintenance that is due."""
+    if done and done > today:
+        raise field_error("Last Maintained cannot be a date in the future", "last_maintained_at")
 
 
 def _row_to_asset(r: Row, today: date) -> dict:
@@ -84,6 +91,8 @@ def list_assets(category: str, status: str, due_only: bool) -> dict:
         "operational": sum(1 for a in everything if a["status"] == "operational"),
         "needs_attention": sum(1 for a in everything if a["status"] in ("needs_maintenance", "out_of_service")),
         "pm_due": sum(1 for a in everything if a["is_pm_due"]),
+        # Those the button would make an order for: one with an unfinished order has it already.
+        "pm_to_order": sum(1 for a in everything if a["is_pm_due"] and not a["open_work_orders"]),
     }
     category, status = category.strip().lower(), status.strip().lower()
     items = [
@@ -101,6 +110,7 @@ def add_asset(body: AssetIn) -> dict:
         raise HTTPException(status_code=400, detail="Asset name is required")
     dates = {field: _read_date(body, field) for field in _DATES}
     today = city_today()
+    _refuse_future_maintenance(dates["last_maintained_at"], today)
     tag = body.asset_tag.strip()
     with pool.connection() as conn, conn.transaction():
         try:
@@ -140,6 +150,7 @@ def _asset_changes(body: AssetPatch) -> dict:
 def edit_asset(asset_id: int, body: AssetPatch, user: dict) -> dict:
     changes = _asset_changes(body)
     with pool.connection() as conn, conn.transaction():
+        _refuse_future_maintenance(changes.get("last_maintained_at"), city_today(conn))
         saved = queries.lock_maintenance(conn, asset_id)
         if not saved:
             raise HTTPException(status_code=404, detail="Asset not found")

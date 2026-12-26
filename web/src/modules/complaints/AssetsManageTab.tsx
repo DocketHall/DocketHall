@@ -201,10 +201,10 @@ export default function AssetsManageTab() {
           <BusyButton
             type="button"
             className="btn"
-            busy={generatingPm || !summary?.pm_due}
+            busy={generatingPm || !summary?.pm_to_order}
             onClick={generateDuePm}
           >
-            {generatingPm ? 'Generating…' : `Generate Due PM Work Orders (${summary?.pm_due ?? 0})`}
+            {generatingPm ? 'Generating…' : `Generate Due PM Work Orders (${summary?.pm_to_order ?? 0})`}
           </BusyButton>
         </div>
       )}
