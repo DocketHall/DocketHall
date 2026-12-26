@@ -35,6 +35,8 @@ export interface DirectoryUser extends UserPayload {
 /** `POST /api/users`: the only answer that holds the password. */
 export interface CreatedUser extends Omit<DirectoryUser, 'totp_enabled'> {
   generated_password: string;
+  /** Whether an email that lets them choose a password is on its way. */
+  invited: boolean;
 }
 
 /** `POST /api/users/{id}/reset-password`. */
@@ -91,4 +93,6 @@ export type TypePermissions = Record<string, string[]>;
 export interface TemporaryPassword {
   username: string;
   password: string;
+  /** For a new account: where the invitation went, or "" when none was sent. */
+  invitedAt?: string;
 }

@@ -19,7 +19,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import type { ActionItem, Failure } from './componentTypes.js';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
-import { resolveActionItems } from './actionItemsUtils.js';
+import { confirmResolving, resolveActionItems } from './actionItemsUtils.js';
 import ActionGavelPanel from './ActionGavelPanel.jsx';
 import { announce } from './announce.js';
 import { focusNextAfterRemoval } from './focusNext.js';
@@ -46,6 +46,9 @@ function GavelIcon({ active }: { active: boolean }) {
     </svg>
   );
 }
+
+/** Whether this is in a question the list itself asked, which leaves the list open behind it. */
+const inDialogOnTop = (el: Element) => Boolean(el.closest?.('[aria-modal="true"]'));
 
 export default function ActionGavel({ me, onNavigate }: { me?: object | null; onNavigate?: (route: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -97,12 +100,13 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
     if (!open) return undefined;
     popoverRef.current?.focus?.();
     const onPointerDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) { // a mouse event's target is a node
+      const at = e.target as Element; // what the mouse pressed
+      if (wrapRef.current && !wrapRef.current.contains(at) && !inDialogOnTop(at)) {
         setOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !inDialogOnTop(e.target as Element)) {
         setOpen(false);
         triggerRef.current?.focus?.();
       }
@@ -140,7 +144,8 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
   };
 
   const handleResolveOne = async (key: string, title: string, button: HTMLButtonElement) => {
-    const restoreFocus = focusNextAfterRemoval(button, '[data-resolve]', () => popoverRef.current);
+    if (!(await confirmResolving(title))) return;
+    const restoreFocus = focusNextAfterRemoval(button, '[data-resolve]', () => popoverRef.current ?? triggerRef.current);
     setBusyKey(key);
     try {
       await api('/api/notifications/resolve', {
@@ -183,7 +188,7 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
       className="anchor"
       onBlur={(e) => {
         // Close when focus moves elsewhere. A null target (a click on plain text) keeps it open.
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !inDialogOnTop(e.relatedTarget)) setOpen(false);
       }}
     >
       <button

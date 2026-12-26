@@ -21,7 +21,7 @@ import { api } from './api.js';
 import PageHeader from './PageHeader.jsx';
 import EmptyState from './EmptyState.jsx';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
-import { CATEGORY_LABELS, notifyActionItemsChanged, resolveActionItems } from './actionItemsUtils.js';
+import { CATEGORY_LABELS, notifyActionItemsChanged, confirmResolving, resolveActionItems } from './actionItemsUtils.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
@@ -105,6 +105,7 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
   };
 
   const handleResolveOne = async (key: string, title: string, button: HTMLButtonElement) => {
+    if (!(await confirmResolving(title))) return;
     const restoreFocus = focusNextAfterRemoval(button, '[data-resolve]', () => headingRef.current);
     setBusyKey(key);
     try {

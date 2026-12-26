@@ -46,11 +46,11 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
     setLoadError('');
     try {
       const [userList, routing] = await Promise.all([
-        api('/api/integrations/notification-users'),
+        api(`/api/integrations/notification-users?module_id=${moduleId}`),
         api(`/api/integrations/notifications/${moduleId}`),
       ]);
       setUsers(Array.isArray(userList) ? userList : []);
-      // Someone chosen earlier may since have been disabled. They are not listed, so drop them.
+      // Someone chosen earlier may since have been disabled or lost their access. They are not listed, so drop them.
       const activeIds = new Set((Array.isArray(userList) ? userList : []).map((u: NotificationUser) => u.id));
       const initial: Record<string, NotificationRule> = {};
       const loadedRules = routing?.rules || {};

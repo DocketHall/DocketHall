@@ -316,7 +316,7 @@ describe('staff actions', () => {
       await show(permit);
       click('Request Review');
       check(/^sam \(non_admin_staff\)/);
-      expect(screen.getByRole('alert')).toHaveTextContent('sam does not have Building & Zoning Permits (permits.manage) permission');
+      expect(screen.getByRole('alert')).toHaveTextContent('sam does not have the permission Review Permits & Manage Permit Catalog and');
     });
 
     it('keeps the message when it is refused', async () => {

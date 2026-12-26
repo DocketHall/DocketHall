@@ -323,7 +323,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
             "permits_activity",
             updated,
             happened,
-            f"Type: {body.inspection_type.strip()}" + (f" ({body.scheduled_date.strip()})" if body.scheduled_date.strip() else ""),
+            f"Type: {body.inspection_type.strip()}" + (f" ({in_words(body.scheduled_date.strip())})" if body.scheduled_date.strip() else ""),
             user["username"],
             request=request,
             conn=conn,

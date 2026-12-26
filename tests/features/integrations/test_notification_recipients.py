@@ -22,6 +22,7 @@ from tests.support.integrations import audits, staff
 from tests.support.payments import ok, sql
 
 ROUTING = "/api/integrations/notifications/permits"
+OFFERED = "/api/integrations/notification-users"
 TEST = "/api/integrations/email/test"
 BAD = ["not-an-address", "a@example.com, nope", "a@example.com;b@example.com", "a@example.com\nBcc: b@example.com",
        ", ".join(f"p{n}@example.com" for n in range(26))]
@@ -80,10 +81,10 @@ def test_checking_a_google_key_is_logged(admin_client, monkeypatch):
 def test_only_staff_can_be_chosen(admin_client, sent, role):
     from app.mail import send_notification_email
 
-    clerk, resident = staff(), staff(role=role)
+    clerk, resident = staff("permits.manage"), staff("permits.manage", role=role)
     deliver()
     sent.clear()  # the mail about their own accounts
-    offered = {u["id"] for u in ok(admin_client.get("/api/integrations/notification-users"))}
+    offered = {u["id"] for u in ok(admin_client.get(OFFERED, params={"module_id": "permits"}))}
     assert clerk.user_id in offered and resident.user_id not in offered
     assert route(admin_client, user_ids=[resident.user_id]).status_code == 400
     ok(route(admin_client, user_ids=[clerk.user_id]))
@@ -93,3 +94,39 @@ def test_only_staff_can_be_chosen(admin_client, sent, role):
     sql("UPDATE users SET role = %s WHERE id = %s", role, clerk.user_id)  # no longer on staff
     assert send_notification_email("permits_new", "New permit", "Text") == 0
     assert len(sent) == 1
+
+
+def test_only_staff_with_access_are_offered_and_no_more_than_their_names(admin_client):
+    permits, calendar = staff("permits.manage"), staff("calendar.manage")
+    offered = {u["id"]: u for u in ok(permits.get(OFFERED, params={"module_id": "permits"}))}
+    assert offered[permits.user_id] == {"id": permits.user_id, "username": permits.email.split("@")[0], "has_email": True}
+    assert calendar.user_id not in offered
+    assert any(u["username"] == "admin" for u in offered.values())
+    assert route(admin_client, user_ids=[calendar.user_id]).status_code == 400
+    # Who works in another part of the site is not for them to read.
+    assert permits.get(OFFERED, params={"module_id": "calendar"}).status_code == 403
+    assert permits.get(OFFERED, params={"module_id": "nothing"}).status_code == 404
+
+
+def test_someone_who_lost_their_access_is_dropped_at_the_next_save(admin_client):
+    stays, leaves = staff("permits.manage"), staff("permits.manage")
+    ok(route(admin_client, user_ids=[stays.user_id, leaves.user_id]))
+    sql("UPDATE users SET permissions = '[]' WHERE id = %s", leaves.user_id)
+    saved = ok(route(admin_client, user_ids=[stays.user_id, leaves.user_id]))
+    assert saved["rules"]["permits_new"]["user_ids"] == [stays.user_id]
+
+
+def test_the_deadline_digest_is_offered_to_those_who_see_deadlines(admin_client):
+    settings, records, calendar = staff("settings.manage"), staff("records.manage"), staff("calendar.manage")
+    offered = {u["id"] for u in ok(admin_client.get(OFFERED, params={"module_id": "sla"}))}
+    assert offered >= {settings.user_id, records.user_id} and calendar.user_id not in offered
+
+
+def test_a_permission_that_an_event_names_counts_as_access(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.integrations import notification_routing
+
+    alerts = SimpleNamespace(everyone_unless_chosen={"streets_hole": "streets.crew", "parks_tree": "parks.crew"}, deadlines=())
+    monkeypatch.setattr(notification_routing, "modules_shown", lambda: [SimpleNamespace(alerts=alerts)])
+    assert notification_routing._working_permissions("streets") == {"streets.manage", "streets.crew"}

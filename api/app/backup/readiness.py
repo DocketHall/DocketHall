@@ -45,6 +45,7 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
         default_pw = bool(admin_row and admin_row[0])
         smtp_configured = load_email_state(conn)["configured"]
         policy, _secret = load_backup_policy(conn)
+        offsite_failing = bool(policy.get("enabled") and policy.get("last_offsite_error"))
         backup_configured = bool(policy.get("enabled") or load_backup_status(conn)["reminder_days"] > 0)
 
         def _count(table: str) -> int:
@@ -80,8 +81,9 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
             {
                 "id": "backup",
                 "label": "Backup Reminder or Offsite S3 Schedule Set",
-                "done": backup_configured,
-                "route": "/app/preferences-backup",
+                "done": backup_configured and not offsite_failing,
+                "problem": "The last offsite backup failed." if offsite_failing else "",
+                "route": "/app/preferences-backup/offsite" if offsite_failing else "/app/preferences-backup",
             },
             {
                 "id": "content",

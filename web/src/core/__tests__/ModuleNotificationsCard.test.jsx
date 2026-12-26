@@ -36,7 +36,7 @@ describe('ModuleNotificationsCard', () => {
 
   it('says truly who is emailed while nobody is chosen', async () => {
     const rule = { gavel_enabled: true, email_enabled: true, user_ids: [], extra_emails: '' };
-    serve({ '/api/integrations/notifications/permits': { rules: { permits_new: rule, incoming: rule } }, '/api/integrations/notification-users': [] });
+    serve({ '/api/integrations/notifications/permits': { rules: { permits_new: rule, incoming: rule } }, '/api/integrations/notification-users?module_id=permits': [] });
     render(<ModuleNotificationsCard moduleId="permits" title="Alerts" events={[...events, { key: 'incoming', label: 'Sent in', everyone: true }]} />);
     expect(await screen.findByText('Gavel only (no one chosen for email)')).toBeInTheDocument();
     expect(screen.getByText('Gavel + Email')).toBeInTheDocument();
@@ -47,5 +47,15 @@ describe('ModuleNotificationsCard', () => {
     render(<ModuleNotificationsCard moduleId="permits" title="Alerts" events={events} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Down');
     expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
+  });
+
+  it('marks who has no email address', async () => {
+    serve({
+      '/api/integrations/notifications/permits': { rules: {} },
+      '/api/integrations/notification-users?module_id=permits': [{ id: 1, username: 'pat', has_email: true }, { id: 2, username: 'kim', has_email: false }],
+    });
+    render(<ModuleNotificationsCard moduleId="permits" title="Alerts" events={events} />);
+    expect(await screen.findByRole('checkbox', { name: 'pat' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'kim (no email — gavel only)' })).toBeInTheDocument();
   });
 });

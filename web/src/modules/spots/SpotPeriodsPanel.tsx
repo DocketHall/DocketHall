@@ -30,6 +30,7 @@ import RowActions from '../../core/RowActions.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import type { FormEvent, InputHTMLAttributes } from 'react';
 import type { StaffSpotMap, StaffSpotPeriod } from './types.js';
+import { span, wallTime } from './saleDates.js';
 
 type InputOptions = InputHTMLAttributes<HTMLInputElement> & { hint?: string };
 
@@ -183,9 +184,9 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
                 {periods.map((p) => (
                   <tr key={p.id}>
                     <td><strong>{p.name}</strong></td>
-                    <td>{p.sales_open_at.replace('T', ' ')}</td>
-                    <td>{p.sales_close_at ? p.sales_close_at.replace('T', ' ') : 'When it ends'}</td>
-                    <td>{p.starts_at.slice(0, 10)} to {p.ends_at.slice(0, 10)}</td>
+                    <td>{wallTime(p.sales_open_at)}</td>
+                    <td>{p.sales_close_at ? wallTime(p.sales_close_at) : 'When it ends'}</td>
+                    <td>{span(p)}</td>
                     <td>{formatCents(p.price_cents)}</td>
                     <td>{!p.is_active ? 'Off' : p.on_sale ? 'On sale' : p.sales_closed ? 'Sales closed' : 'Not open yet'}</td>
                     <td>

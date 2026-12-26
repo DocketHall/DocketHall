@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { fieldNameFromLoc, formatApiError, plainValidationMessage } from './http.js';
+import { URL_PUSHED_EVENT } from './router.js';
 
 const FOCUS_DELAY = 150;  // ms
 
@@ -64,13 +65,27 @@ function visibleLabel(el: HTMLElement | null) {
  * with the field's visible label and is that control's description. An error whose `message`
  * the caller wrote shows that message; one that names no field marks nothing.
  *
+ * The message goes once it is out of date: when every blamed control was changed (or anything was, if none
+ * is blamed), at the next attempt, and when somebody opens another tab or page. A plain string goes only
+ * for the last reason, since the same string set again would not be seen as a new answer.
+ *
  * `error` is an ApiError, Error or string; `fields` maps API field names to element ids.
  */
 export default function FormError({ error, fields }: { error?: unknown; fields?: Record<string, string> }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
   const thrown = error as Thrown; // whatever was caught: every property is checked before use
-  const message = typeof error === 'string' ? error : thrown?.message || '';
+  const [outdated, setOutdated] = useState<unknown>(null);
+  // The same words may be the answer to a later attempt too.
+  if (!error && outdated) setOutdated(null);
+  const hidden = Boolean(error) && outdated === error;
+  const message = hidden ? '' : typeof error === 'string' ? error : thrown?.message || '';
+  useEffect(() => {
+    if (!hidden) return undefined;
+    const again = () => setOutdated((was: unknown) => (typeof was === 'string' ? null : was));
+    document.addEventListener('submit', again, true);
+    return () => document.removeEventListener('submit', again, true);
+  }, [hidden]);
   const fieldsRef = useRef(fields);
   const focusRef = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => { fieldsRef.current = fields; });
@@ -107,15 +122,37 @@ export default function FormError({ error, fields }: { error?: unknown; fields?:
       marked.push([el, before]);
     });
     focusRef.current = marked[0]?.[0] || box;
-    return () => {
-      for (const prefix of prefixes) prefix.textContent = '';
-      for (const [el, before] of marked) {
-        el.removeAttribute('aria-invalid');
-        if (before) el.setAttribute('aria-describedby', before);
-        else el.removeAttribute('aria-describedby');
-      }
+    const unmark = ([el, before]: [HTMLElement, string]) => {
+      el.removeAttribute('aria-invalid');
+      if (before) el.setAttribute('aria-describedby', before);
+      else el.removeAttribute('aria-describedby');
     };
-  }, [error, id]);
+    const stillWrong = new Set(marked);
+    const plain = typeof error === 'string';
+    // While typing, not on leaving the field: a press on Save would then move Save away from the pointer.
+    const onInput = (e: Event) => {
+      for (const field of stillWrong) {
+        if (field[0] !== e.target) continue;
+        unmark(field);
+        stillWrong.delete(field);
+      }
+      if (!stillWrong.size && !plain) setOutdated(error);
+    };
+    const onAttempt = () => { if (!plain) setOutdated(error); };
+    const onLeave = () => setOutdated(error);
+    form.addEventListener('input', onInput);
+    form.addEventListener('submit', onAttempt);
+    window.addEventListener(URL_PUSHED_EVENT, onLeave);
+    window.addEventListener('popstate', onLeave);
+    return () => {
+      form.removeEventListener('input', onInput);
+      form.removeEventListener('submit', onAttempt);
+      window.removeEventListener(URL_PUSHED_EVENT, onLeave);
+      window.removeEventListener('popstate', onLeave);
+      for (const prefix of prefixes) prefix.textContent = '';
+      marked.forEach(unmark);
+    };
+  }, [error, id, hidden]);
   useEffect(() => {
     if (!error || !ref.current) return undefined;
     // When the message and the focus come together, VoiceOver sometimes drops the message.

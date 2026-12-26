@@ -17,7 +17,7 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api.js';
 import { pushUrl } from '../router.js';
 import { ToastProvider, useToast } from '../toast.jsx';
@@ -71,21 +71,41 @@ describe('an error message', () => {
         <button type="button" onClick={() => showToast('Request failed', 'error')}>Fail</button>
         <button type="button" onClick={() => showToast('Saved', 'ok')}>Succeed</button>
         <button type="button" onClick={() => { showToast('One file refused', 'error'); showToast('One file saved', 'ok'); }}>Partly</button>
+        <button type="button" onClick={() => showToast('Working on it')}>Answer</button>
+        <button type="button" onClick={() => showToast('Uploaded, but hard to read', 'warning')}>Warn</button>
+        <button type="button" role="tab" aria-selected="false">Next tab</button>
+        <form onSubmit={(e) => e.preventDefault()}><button type="submit">Try again</button></form>
         <button type="button" onClick={() => pushUrl('/app/elsewhere')}>Leave</button>
         <button type="button" onClick={() => { showToast('Saved, but not sent', 'error'); pushUrl('/app/record'); }}>Fail and open</button>
       </div>
     );
   }
-  const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+  const press = (name) => fireEvent.click(screen.getByText(name));
   const start = () => render(<ToastProvider><Harness /></ToastProvider>);
   afterEach(() => window.history.replaceState(null, '', '/'));
 
-  it.each(['Succeed', 'Leave'])('goes once a later action is done: %s', (next) => {
+  it.each(['Succeed', 'Leave', 'Answer', 'Next tab', 'Try again'])('goes once a later action is done: %s', (next) => {
     start();
     press('Fail');
     expect(screen.getByRole('alert')).toHaveTextContent('Request failed');
     press(next);
     expect(screen.queryByText('Request failed')).not.toBeInTheDocument();
+  });
+
+  it('is not how a warning about something that worked looks, and the warning stays too', () => {
+    vi.useFakeTimers();
+    try {
+      start();
+      press('Warn');
+      act(() => { vi.advanceTimersByTime(60_000); });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      const warning = screen.getByText('Uploaded, but hard to read').closest('.toast');
+      expect(warning).toHaveClass('warning');
+      press('Succeed');
+      expect(warning).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('goes when the browser goes back', () => {

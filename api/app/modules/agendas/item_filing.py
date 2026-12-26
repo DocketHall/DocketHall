@@ -69,7 +69,7 @@ def _why_not_adopted(minutes_action: str | None, roll_call: list | None, minutes
 
 def _code_adoption_for(user: dict) -> CodeAdoption:
     if not has_permission(user, "codification.manage"):
-        raise HTTPException(status_code=403, detail="Insufficient permissions: codification.manage required")
+        raise HTTPException(status_code=403, detail=registry.needs_permission("codification.manage"))
     city_code = registry.find_offer(CodeAdoption)
     if not city_code:
         raise HTTPException(status_code=404, detail='Module "codification" is disabled')
@@ -192,7 +192,7 @@ def archive_agenda_item_to_records(
     """Archive an agenda item (contract, resolution, etc.) and its attached files into Public Records."""
     require_not_demo_mode("Archiving agenda item to records")
     if not has_permission(user, "records.manage"):
-        raise HTTPException(status_code=403, detail="Insufficient permissions: records.manage required")
+        raise HTTPException(status_code=403, detail=registry.needs_permission("records.manage"))
     records = registry.find_offer(RecordsArchive)
     if not records:
         raise HTTPException(status_code=404, detail='Module "records" is disabled')

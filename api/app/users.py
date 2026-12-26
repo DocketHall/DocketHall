@@ -16,6 +16,7 @@
 """Admin user management endpoints."""
 import re
 import secrets
+from datetime import timedelta
 from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -32,6 +33,7 @@ from .auth.sessions import (
     require_admin_recent_reauth,
 )
 from .auth.passwords import hash_password
+from .auth import session_queries
 from .auth.session_queries import drop_verification_tokens
 from .auth.platform_support import is_reserved_platform_username
 from .auth.config import require_not_demo_mode
@@ -203,6 +205,29 @@ def _insert_user(conn: Conn, body: CreateUserIn, username: str, email: str, perm
     ))
 
 
+INVITATION_TTL = timedelta(days=3)
+
+
+def _invitation(conn: Conn, user: Row, base_url: str) -> tuple[list[str], str, str]:
+    """The message that lets someone choose a password for the account an administrator made for them.
+
+    Its link is a password reset link that works longer. Using it also confirms their email address.
+    """
+    token = session_queries.new_reset_token(conn, user["id"], user["email"], INVITATION_TTL)
+    first_name = user["first_name"]
+    return (
+        [user["email"]],
+        "[DocketHall] Your new account",
+        (
+            f"Hello{' ' + first_name if first_name else ''},\n\n"
+            f"The city made a DocketHall account for you. Your username is {user['username']}.\n"
+            f"Open this link within {INVITATION_TTL.days} days to choose a password:\n{base_url}/#reset={token}\n\n"
+            "If the link no longer works, choose “Forgot password?” on the sign-in page.\n"
+            "If you did not expect this, you can safely ignore this email."
+        ),
+    )
+
+
 @router.post("", status_code=201)
 def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Creating user accounts")
@@ -211,7 +236,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
     password = generate_password()
 
     base_url = email_base_url() if clean_email else ""
-    pending_verify_email: tuple[list[str], str, str] | None = None
+    invited = False
     try:
         with pool.connection() as conn, conn.transaction():
             if clean_email:
@@ -222,15 +247,15 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
                 if dup:
                     raise HTTPException(status_code=409, detail="Email address is already registered")
             row = _insert_user(conn, body, username, clean_email, clean_perms, password)
-            if clean_email and base_url:
-                pending_verify_email = issue_email_verification_token(conn, row["id"], username, clean_email, base_url)
-            if pending_verify_email:
-                mail.send_direct_email(*pending_verify_email, conn=conn)
+            if base_url:
+                invitation = _invitation(conn, row, base_url)
+                invited = bool(mail.send_direct_email(*invitation, conn=conn, expires_in=INVITATION_TTL))
     except UniqueViolation as exc:
         raise _name_conflict(exc) from exc
 
     user = _row_to_user(row)
     user["generated_password"] = password
+    user["invited"] = invited
     record_audit(admin["username"], "user.created", "users", user["id"], f"Created user '{username}' (role={body.role})")
     return user
 

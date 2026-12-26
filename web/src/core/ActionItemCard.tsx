@@ -19,7 +19,7 @@
 
 import React from 'react';
 import type { ActionItem } from './componentTypes.js';
-import { readableDates } from './api.js';
+import { formatDate, readableDates } from './api.js';
 import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
 import BusyButton from './BusyButton.jsx';
 
@@ -60,7 +60,7 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
           )}
         </div>
         {it.created_at && (
-          <span className="muted small-text" title={it.created_at}>
+          <span className="muted small-text" title={formatDate(it.created_at)}>
             {formatRelativeTime(it.created_at)}
           </span>
         )}

@@ -16,76 +16,14 @@
  */
 
 import React from 'react';
-import type { Navigate, NavItem, OpenSubmenus, Setter } from '../componentTypes.js';
 import ServiceIcon from '../ServiceIcon.jsx';
 import NavLink from './NavLink.jsx';
-import { ADVANCED_SECTIONS } from './constants.js';
-
-interface AdminAccess {
-  isAdmin?: boolean;
-  canManageSettings?: boolean;
-  canCheckPdfs?: boolean;
-  canVerifyAddresses?: boolean;
-  canManageBilling?: boolean;
-}
-
-type AdminItem = NavItem;
-
-interface AdminGroupData {
-  id: string;
-  label: string;
-  items: AdminItem[];
-}
-
-interface AdminMenuProps extends AdminAccess {
-  menuFilter: string;
-  uiMode: string;
-  activeSection: string;
-  openSubmenus: OpenSubmenus;
-  setOpenSubmenus: Setter<OpenSubmenus>;
-  navigate: Navigate;
-}
-
-/** The entries whose switch is on. */
-const present = (items: (AdminItem | false | undefined)[]) => items.filter(Boolean) as AdminItem[]; // Boolean drops the rest
-
-function adminGroups({ isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, canManageBilling }: AdminAccess): AdminGroupData[] {
-  const adminGroups = [
-    {
-      id: 'admin-site-access',
-      label: 'Site & Access',
-      items: present([
-        canManageSettings && { section: 'preferences-general', label: 'General & Branding' },
-        isAdmin && { section: 'users', label: 'Manage Users' },
-        (canVerifyAddresses || canManageSettings) && { section: 'resident-addresses', label: 'Resident Addresses' },
-        isAdmin && { section: 'modules', label: 'Manage Modules' },
-        isAdmin && { section: 'integrations', label: 'Email & Integrations' },
-      ]),
-    },
-    {
-      id: 'admin-compliance-system',
-      label: 'Compliance & System',
-      items: present([
-        canCheckPdfs && { section: 'pdf-accessibility', label: 'PDF Accessibility' },
-        canManageSettings && { section: 'sla-rules', label: 'SLA & Escalations' },
-        canManageBilling && { section: 'automatic-late-fees', label: 'Automatic Late Fees' },
-        isAdmin && { section: 'audit', label: 'Audit Log' },
-        canManageSettings && { section: 'preferences-backup', label: 'Backup & Restore' },
-      ]),
-    },
-  ];
-  return adminGroups;
-}
+import { adminGroups, shownAdminItems } from './menuMatches.js';
+import type { AdminGroupData, AdminMenuProps } from './menuMatches.js';
 
 function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus, setOpenSubmenus, navigate }: AdminMenuProps & { grp: AdminGroupData; idx: number }) {
-  const q = menuFilter.trim().toLowerCase();
-  const modeItems = (uiMode === 'simple' && !q)
-    ? grp.items.filter(it => !ADVANCED_SECTIONS.has(it.section) || it.section === activeSection)
-    : grp.items;
-  let visibleItems = modeItems;
-  if (q && !(grp.label.toLowerCase().includes(q) || 'administration'.includes(q))) {
-    visibleItems = modeItems.filter(it => it.label.toLowerCase().includes(q));
-  }
+  const q = menuFilter.trim();
+  const visibleItems = shownAdminItems(grp, { menuFilter, uiMode, activeSection });
   if (visibleItems.length === 0) return null;
   const grpActive = grp.items.some(it => it.section === activeSection);
   const grpOpen = q ? true : (openSubmenus[grp.id] !== undefined ? !!openSubmenus[grp.id] : grpActive);

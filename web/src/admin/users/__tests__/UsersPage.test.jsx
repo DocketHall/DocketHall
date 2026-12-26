@@ -403,6 +403,7 @@ describe('temporary passwords', () => {
     choose(pat.username, 'Reset Password');
     const banner = (await screen.findByText('Tmp#4821abcd')).closest('[role="status"]');
     expect(mockConfirm.mock.calls[0][0].message).toMatch(/current password stops working/);
+    expect(banner).not.toHaveTextContent(/invitation|No email/);
     expect(banner).toHaveTextContent(`Temporary password for ${pat.username}: Tmp#4821abcd (shown once)`);
     fireEvent.click(within(banner).getByRole('button', { name: 'Copy' }));
     expect(await within(banner).findByRole('button', { name: 'Copied' })).toBeInTheDocument();
@@ -445,10 +446,11 @@ describe('the Add User form', () => {
       const { permissions, ...body } = JSON.parse(opts.body);
       const user = person({ ...body, id: 6, username: body.email, permissions, email_verified: false });
       routes['/api/users'] = [adminRow, user];
-      return { ...user, generated_password: 'New#7733wxyz' };
+      return { ...user, generated_password: 'New#7733wxyz', invited: true };
     };
     fill();
     expect(await screen.findByText('New#7733wxyz')).toBeInTheDocument();
+    expect(screen.getByText(/An invitation was emailed to max@oakridge.example/)).toBeInTheDocument();
     expect(sentBody('POST', '/api/users')).toEqual({
       email: 'max@oakridge.example', first_name: 'Max', last_name: 'Ng', title: 'Planning', role: 'admin_staff',
       permissions: ['permits.review', 'records.manage'],
@@ -464,9 +466,10 @@ describe('the Add User form', () => {
 
   it('does not blame the form when the new user was made but the list did not load', async () => {
     const routes = await openUsers([adminRow]);
-    routes['POST /api/users'] = () => { routes['/api/users'] = new Error('List offline'); return { ...pat, generated_password: 'New#7733wxyz' }; };
+    routes['POST /api/users'] = () => { routes['/api/users'] = new Error('List offline'); return { ...pat, generated_password: 'New#7733wxyz', invited: false }; };
     fill();
     expect(await screen.findByText('New#7733wxyz')).toBeInTheDocument();
+    expect(screen.getByText(/No email was sent. Give them the username and this password yourself/)).toBeInTheDocument();
     expect(await screen.findByText(/Could not load users: List offline/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

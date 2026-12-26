@@ -66,7 +66,7 @@ function MissingPermission({ staffUsers, sendUserIds }: Chosen) {
       <strong>Missing Permit Permission:</strong>{' '}
       {missingPermUsers.map((u) => u.username).join(', ')}{' '}
       {missingPermUsers.length === 1 ? 'does' : 'do'} not have{' '}
-      <strong>Building &amp; Zoning Permits (permits.manage)</strong> permission and will not be able to open or update this permit until an admin grants it in{' '}
+      the permission <strong>Review Permits &amp; Manage Permit Catalog</strong> and will not be able to open or update this permit until an admin grants it in{' '}
       <a href="/app/users">Users</a>.
     </div>
   );

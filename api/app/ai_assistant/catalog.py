@@ -24,6 +24,7 @@ from ..registry import (
     get_all_registered_modules,
     is_feature_enabled,
     is_module_enabled,
+    permission_label,
 )
 from ..tool_helpers import section_is_open
 from .providers import load_external_search_urls
@@ -84,13 +85,13 @@ def _lacks_permission(tool: AssistantTool, user: dict) -> str | None:
     if tool.admin_only and user.get("role") != "admin":
         return "Administrator access is required for this action."
     if tool.permissions and not any(has_permission(user, p) for p in tool.permissions):
-        return f"Insufficient permissions for '{tool.name}' (requires one of: {', '.join(tool.permissions)})."
+        return f"Insufficient permissions for '{tool.name}' (requires one of: {'; '.join(map(permission_label, tool.permissions))})."
     if tool.also_needs:
         module_id, permission = tool.also_needs
         if not is_module_enabled(module_id):
             return f"The '{module_id}' module is currently disabled."
         if not has_permission(user, permission):
-            return f"Insufficient permissions for '{tool.name}' (requires one of: {permission})."
+            return f"Insufficient permissions for '{tool.name}' (requires: {permission_label(permission)})."
     return None
 
 

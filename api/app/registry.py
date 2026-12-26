@@ -419,6 +419,17 @@ def all_permissions_catalog() -> list[dict]:
     return perms
 
 
+def permission_label(key: str) -> str:
+    """A permission as the users screen names it, for a message that says what somebody lacks."""
+    named = (*SHARED_PERMISSIONS, *(p for m in get_all_registered_modules() for p in m.permissions))
+    return next((p["label"] for p in named if p["key"] == key), key)
+
+
+def needs_permission(key: str) -> str:
+    """The answer to somebody whose account may not do this."""
+    return f"Your account does not have the permission “{permission_label(key)}”. An administrator can add it."
+
+
 def get_module_backup_tables() -> list[BackupTable]:
     tables: list[BackupTable] = []
     for mod in get_all_registered_modules():

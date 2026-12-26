@@ -21,6 +21,7 @@ from psycopg.types.json import Jsonb
 
 from tests.support.accounts import make_user, sign_in, user_field, while_changing
 from tests.support.payments import ok, sql
+from tests.support.platform import browser
 
 
 def new_account(admin, **fields):
@@ -33,6 +34,33 @@ def edit(admin, user, **fields):
 
 def test_a_new_account_has_not_confirmed_its_email(admin_client):
     assert ok(new_account(admin_client), 201)["email_verified"] is False
+
+
+def test_a_new_account_is_invited_to_choose_a_password(admin_client, sent_emails, monkeypatch):
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    made = ok(new_account(admin_client, first_name="Kim"), 201)
+    [(to, _, body)] = sent_emails
+    assert made["invited"] is True and to == ["new.clerk@example.com"]
+    assert body.startswith("Hello Kim,") and "Your username is new.clerk." in body and "within 3 days" in body
+    token = body.split("https://city.example/#reset=")[1].split()[0]
+    sql("UPDATE password_reset_tokens SET expires_at = expires_at - interval '71 hours'")
+    ok(browser().post("/api/password-reset/confirm", json={"token": token, "new_password": "Quiet-Harbor-2026"}))
+    client = browser()
+    ok(client.post("/api/login", json={"username": "new.clerk", "password": "Quiet-Harbor-2026"}))
+    me = ok(client.get("/api/me"))
+    assert me["must_change_password"] is False and user_field(made["id"], "email_verified") is True
+
+
+@pytest.mark.parametrize(("address", "email"), [("", "new.clerk@example.com"), ("https://city.example", "")])
+def test_a_new_account_that_cannot_be_invited_says_so(admin_client, sent_emails, monkeypatch, address, email):
+    monkeypatch.setenv("APP_BASE_URL", address)
+    assert ok(new_account(admin_client, email=email), 201)["invited"] is False
+    assert sent_emails == []
+
+
+def test_no_invitation_is_claimed_while_email_is_off(admin_client, monkeypatch):
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    assert ok(new_account(admin_client), 201)["invited"] is False
 
 
 def test_changing_an_email_means_confirming_it_again(admin_client):

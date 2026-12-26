@@ -151,11 +151,14 @@ describe('the operational summary', () => {
     expect(onNavigate).toHaveBeenCalledWith(target);
   });
 
-  it('says when the digest had items but reached nobody', async () => {
-    serve({ [`POST ${REPORTS}/send-daily-digest`]: { sent: false, items: 2 } });
+  it.each([
+    [true, 'The digest was not sent, because nobody is chosen to get permit emails. Choose them under Permit Preferences, Email Notifications.'],
+    [false, 'The digest was not sent, because outgoing email is not set up.'],
+  ])('says why a digest with items reached nobody (email set up: %s)', async (configured, reason) => {
+    serve({ '/api/notifications/mail-status': { configured }, [`POST ${REPORTS}/send-daily-digest`]: { sent: false, items: 2 } });
     await show();
     fireEvent.click(screen.getByRole('button', { name: 'Send Daily Digest Now' }));
-    await message('The digest was not sent. Check that outgoing email is set up and that permit notices have recipients.');
+    await message(reason);
   });
 
   it('shows code case figures that could not be counted as unavailable', async () => {

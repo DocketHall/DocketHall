@@ -391,10 +391,7 @@ export interface NotificationEvent {
 export interface NotificationUser {
   id: number;
   username: string;
-  role: string;
-  /** "" when the account has none */
-  email: string;
-  title: string;
+  has_email: boolean;
 }
 
 /** A question of a custom form, as the form's builder saved it. */

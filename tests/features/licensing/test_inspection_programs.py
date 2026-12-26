@@ -194,7 +194,7 @@ def test_an_older_inspection_does_not_replace_a_later_result(admin_client):
     made = program(admin_client)
     inspect(admin_client, made, "failed", "2029-06-02")
     res = admin_client.post(f"{URL}/{made['id']}/record-inspection", json={"result": "passed", "inspected_date": "2029-06-01"})
-    assert res.status_code in (400, 422) and "An inspection on 2029-06-02 is already recorded" in res.text, res.text
+    assert res.status_code in (400, 422) and "An inspection on 2 Jun 2029 is already recorded" in res.text, res.text
     listed, = ok(admin_client.get(URL))
     assert (listed["status"], listed["last_result"], listed["last_inspected_date"]) == ("non_compliant", "failed", "2029-06-02")
     assert inspect(admin_client, made, "passed", "2029-06-02")["status"] == "active"

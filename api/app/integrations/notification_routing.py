@@ -22,11 +22,12 @@ from pydantic import BaseModel, Field
 
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..auth.roles import has_permission
+from ..auth.roles import effective_permissions, has_permission
 from ..auth.sessions import require_permission
 from ..db import pool
 from ..mail import load_notification_routing
 from ..registry import modules_shown
+from ..rows import Conn, Row
 from .email_lists import parse_and_validate_email_list
 
 
@@ -60,20 +61,35 @@ class ModuleNotificationsIn(BaseModel):
     rules: dict[str, NotificationRuleIn] = Field(default_factory=dict, max_length=100)
 
 
-@router.get("/notification-users")
-def list_notification_users(
-    _: dict = Depends(_require_alert_manager),
-):
-    """Return active staff/admin users for gavel and email notification routing."""
-    with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, username, role, email, title FROM users "
-            "WHERE is_active = TRUE AND role NOT IN ('applicant', 'read_only') ORDER BY username"
-        ).fetchall()
+def _working_permissions(group: str) -> set[str]:
+    """The permissions for the work that a group of events is about. Whoever has one can open what an alert links to."""
+    if group in _SHARED_ALERT_GROUPS:
+        return {"settings.manage", *(rule.permission for m in modules_shown() for rule in m.alerts.deadlines)}
+    return {f"{group}.manage", *(
+        permission for m in modules_shown() for event, permission in m.alerts.everyone_unless_chosen.items()
+        if event.startswith(f"{group}_")
+    )}
+
+
+def _staff_who_may_be_told(conn: Conn, group: str) -> list[Row]:
+    needed = _working_permissions(group)
+    rows = conn.execute(
+        "SELECT id, username, role, permissions, email <> '' AS has_email FROM users "
+        "WHERE is_active = TRUE AND role NOT IN ('applicant', 'read_only') ORDER BY username"
+    ).fetchall()
     return [
-        {"id": r["id"], "username": r["username"], "role": r["role"], "email": r["email"] or "", "title": r["title"] or ""}
-        for r in rows
+        r for r in rows
+        if any(has_permission({"permissions": effective_permissions(r["role"], r["permissions"])}, p) for p in needed)
     ]
+
+
+@router.get("/notification-users")
+def list_notification_users(module_id: str, user: dict = Depends(_require_alert_manager)):
+    """The active staff who can be chosen for a group of events, without their addresses."""
+    _require_module_pref_access(module_id, user)
+    with pool.connection() as conn:
+        rows = _staff_who_may_be_told(conn, module_id)
+    return [{"id": r["id"], "username": r["username"], "has_email": r["has_email"]} for r in rows]
 
 
 def _require_module_pref_access(module_id: str, user: dict) -> None:
@@ -139,16 +155,12 @@ def update_module_notifications(
             for uid in (r.get("user_ids") or [])
         }
         if all_uids:
-            valid_rows = conn.execute(
-                "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
-                (all_uids,),
-            ).fetchall()
-            valid_uids = {r[0] for r in valid_rows}
-            # Someone selected earlier may since have been disabled: drop them quietly.
+            valid_uids = {r["id"] for r in _staff_who_may_be_told(conn, module_id)}
+            # Someone selected earlier may since have been disabled or lost their access: drop them quietly.
             if set(all_uids) - valid_uids - already_saved:
                 raise HTTPException(
                     status_code=400,
-                    detail="Notification recipients must be active staff or administrator accounts",
+                    detail="Notification recipients must be active staff with access to this part of the site",
                 )
             for r in validated_rules.values():
                 r["user_ids"] = [uid for uid in r["user_ids"] if uid in valid_uids]

@@ -21,7 +21,7 @@ from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
 from ..auth import roles as auth_roles
 from ..pdf.ua import esc
-from ..registry import find_stored_pdf_kind, get_all_registered_modules, stored_pdf_kinds
+from ..registry import find_stored_pdf_kind, get_all_registered_modules, needs_permission, stored_pdf_kinds
 from ..rows import Conn, returned_row
 from ..site_settings.queries import load_site_settings
 
@@ -43,7 +43,7 @@ def require_source_permission(user: dict, source_type: str) -> None:
     if not found:
         raise HTTPException(status_code=400, detail="Unsupported PDF source type")
     if not auth_roles.has_permission(user, found[1].permission):
-        raise HTTPException(status_code=403, detail=f"Permission '{found[1].permission}' is required for {st} documents")
+        raise HTTPException(status_code=403, detail=needs_permission(found[1].permission))
     if found[1].check_only:
         raise HTTPException(status_code=400, detail="This private file is only checked. It cannot be changed or published here.")
 

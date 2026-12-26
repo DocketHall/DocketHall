@@ -35,7 +35,7 @@ describe('Word, Excel and PowerPoint files that are hard to read', () => {
     stubFetch({ '/api/pdf/check': { compliant: false, problems: [PROBLEM] } });
     const showToast = vi.fn();
     await warnPdf(new File(['x'], 'plan.docx'), showToast);
-    expect(showToast).toHaveBeenCalledWith(`Accessibility warning for "plan.docx": ${PROBLEM}`, 'error');
+    expect(showToast).toHaveBeenCalledWith(`Accessibility warning for "plan.docx": ${PROBLEM}`, 'warning');
   });
 
   it('keeps the warning beside the file of a record', async () => {

@@ -15,10 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { api } from './api.js';
+import { api, readableDates } from './api.js';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { ACTION_LABELS } from './siteParts.js';
 
 const RESOLVE_BATCH = 100;
+
+/** Ask first: a resolved item cannot be put back on the list. */
+export const confirmResolving = (title: string) => confirmAction({
+  title: 'Resolve this action item?',
+  message: `“${readableDates(title)}” leaves your list and cannot be put back there. The record itself does not change.`,
+  confirmLabel: 'Resolve',
+});
 
 /** Resolve many action items; the API accepts a limited number per request. */
 export async function resolveActionItems(keys: string[]) {
@@ -30,7 +38,7 @@ export async function resolveActionItems(keys: string[]) {
   }
 }
 
-export const CATEGORY_LABELS: Record<string, string> = { accessibility: 'Accessibility', backup: 'Backup', mail: 'Email', ...ACTION_LABELS };
+export const CATEGORY_LABELS: Record<string, string> = { accessibility: 'Accessibility', backup: 'Backup', billing: 'Billing', residency: 'Resident Addresses', mail: 'Email', ...ACTION_LABELS };
 
 export function formatRelativeTime(iso: string | null | undefined) {
   if (!iso) return '';

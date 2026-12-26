@@ -23,6 +23,7 @@ from fastapi import HTTPException
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...civic_time import city_today
+from ...dates import in_words
 from ...db import pool
 from ...field_errors import field_error
 from ...rows import Conn
@@ -65,7 +66,7 @@ def _check_extension(new_deadline: str, today: str, nov_deadline: str, reinspect
     if not current:
         raise HTTPException(status_code=400, detail="This case has no deadline or reinspection date to extend")
     if parsed < today or parsed <= current:
-        raise HTTPException(status_code=400, detail=f"The new deadline must be after the current one ({current})")
+        raise HTTPException(status_code=400, detail=f"The new deadline must be after the current one ({in_words(current)})")
     return parsed
 
 
@@ -88,7 +89,7 @@ def _move_case_on(conn: Conn, complaint_id: int, outcome: str, visit_date: str, 
     elif outcome == "extended":
         queries.extend_dates(conn, complaint_id, visit_date)
     elif outcome == "in_compliance" and resolve:
-        queries.close_as_compliant(conn, complaint_id, f"Found in compliance at the reinspection on {visit_date}.")
+        queries.close_as_compliant(conn, complaint_id, f"Found in compliance at the reinspection on {in_words(visit_date)}.")
     elif outcome == "non_compliant":
         queries.return_to_reinspection(conn, complaint_id)
 
@@ -115,14 +116,14 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
         )
         _move_case_on(conn, complaint_id, outcome, visit_date, resolve=body.resolve_if_compliant)
         queries.add_activity(
-            conn, complaint_id, "reinspection", user["username"], f"Reinspection ({visit_date}): {outcome.replace('_', ' ')}"
+            conn, complaint_id, "reinspection", user["username"], f"Reinspection ({in_words(visit_date)}): {outcome.replace('_', ' ')}"
         )
         record_audit(
             user["username"],
             "complaint.reinspection_added",
             "complaints",
             str(complaint_id),
-            f"Added reinspection ({outcome}) on {visit_date}",
+            f"Added reinspection ({outcome}) on {in_words(visit_date)}",
             conn=conn,
         )
         row = queries.case_row(conn, complaint_id)

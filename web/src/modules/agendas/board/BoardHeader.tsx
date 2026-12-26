@@ -19,6 +19,7 @@ import React from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ReactNode } from 'react';
 import type { LiveBoard } from '../types.js';
+import { formatDateOnly } from '../../../core/format.js';
 
 interface BoardHeaderProps {
   title: ReactNode;
@@ -50,7 +51,7 @@ export default function BoardHeader({ title, board, paused, setPaused, loadBoard
         {title}
         {(board?.meeting_date || board?.meeting_time) && (
           <div className="muted small-text">
-            {[board.meeting_date, board.meeting_time].filter(Boolean).join(' · ')}
+            {[formatDateOnly(board.meeting_date), board.meeting_time].filter(Boolean).join(' · ')}
           </div>
         )}
       </div>

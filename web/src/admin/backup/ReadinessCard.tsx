@@ -41,12 +41,14 @@ export default function ReadinessCard({ readiness, readinessErr }: ReadinessCard
           {(readiness.checks || []).map((chk) => (
             <div key={chk.id} className="between panel gap-sm box-pad-sm">
               <div className="icon-row">
-                <span className={`badge ${chk.done ? 'active' : 'draft'}`}>{chk.done ? 'Done' : 'Pending'}</span>
-                <strong>{chk.label}</strong>
+                <span className={`badge ${chk.done ? 'active' : chk.problem ? 'disabled' : 'draft'}`}>
+                  {chk.done ? 'Done' : chk.problem ? 'Failing' : 'Pending'}
+                </span>
+                <span><strong>{chk.label}</strong>{chk.problem && <><br />{chk.problem}</>}</span>
               </div>
               {!chk.done && safeHttpUrl(chk.route) && (
-                <a className="btn sm" aria-label={`Configure ${chk.label}`} href={safeHttpUrl(chk.route)}>
-                  Configure <span aria-hidden="true">&rarr;</span>
+                <a className="btn sm" aria-label={`${chk.problem ? 'Fix' : 'Configure'} ${chk.label}`} href={safeHttpUrl(chk.route)}>
+                  {chk.problem ? 'Fix' : 'Configure'} <span aria-hidden="true">&rarr;</span>
                 </a>
               )}
             </div>

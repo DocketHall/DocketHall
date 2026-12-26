@@ -549,7 +549,7 @@ describe('portal settings', () => {
 
 describe('email notifications', () => {
   it('offers a rule for each permit event', async () => {
-    serveCatalog({}, { '/api/integrations/notification-users': [], '/api/integrations/notifications/permits': { rules: {} } });
+    serveCatalog({}, { '/api/integrations/notification-users?module_id=permits': [], '/api/integrations/notifications/permits': { rules: {} } });
     await show();
     fireEvent.click(screen.getByRole('tab', { name: 'Email Notifications' }));
     expect(await screen.findByRole('group', { name: 'New Permit Application Submitted' })).toBeInTheDocument();

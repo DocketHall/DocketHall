@@ -21,6 +21,7 @@ import type { HeaderTool, Navigate, ShellBranding } from '../componentTypes.js';
 import type { ShowToast } from '../toast.jsx';
 import type { UserPayload } from '../types.js';
 import { signOutWithFieldWork } from '../fieldWork.js';
+import ErrorBoundary from '../ErrorBoundary.jsx';
 import CivicAppLauncher from '../CivicAppLauncher.jsx';
 import AccountMenu from '../AccountMenu.jsx';
 import ActionGavel from '../ActionGavel.jsx';
@@ -79,7 +80,9 @@ export default function ShellHeader({
             <span>{mobileNavOpen ? 'Close' : 'Menu'}</span>
           </button>
         )}
-        {headerTools.map((tool) => <Suspense key={tool.id} fallback={null}><tool.Tool onNavigate={navigate} currentRoute={hash} /></Suspense>)}
+        {headerTools.map((tool) => (
+          <ErrorBoundary key={tool.id} fallback={null}><Suspense fallback={null}><tool.Tool onNavigate={navigate} currentRoute={hash} /></Suspense></ErrorBoundary>
+        ))}
         <ActionGavel me={me} onNavigate={navigate} />
         <CivicAppLauncher me={me} />
         {me && (

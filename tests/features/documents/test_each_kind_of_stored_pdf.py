@@ -140,11 +140,14 @@ def test_a_repair_replaces_the_file_and_records_it(admin_client, documents, kind
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_each_kind_needs_its_own_permission(documents, kind):
+    from app.registry import needs_permission
+
     path = f"/api/pdf/companions/{kind}/{documents[kind]}"
     assert clerk(MANAGE[kind]).get(path).status_code == 404  # allowed, and nothing is saved yet
     other = clerk(next(p for p in MANAGE.values() if p != MANAGE[kind])).get(path)
     assert other.status_code == 403
-    assert other.json()["detail"] == f"Permission '{MANAGE[kind]}' is required for {kind} documents"
+    assert other.json()["detail"] == needs_permission(MANAGE[kind])
+    assert MANAGE[kind] not in other.json()["detail"]
     assert clerk("gallery.manage").get(path).json()["detail"] == "Insufficient permissions"
 
 

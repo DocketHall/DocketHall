@@ -24,6 +24,7 @@ import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { mailIsSetUp } from '../../core/mailStatus.js';
 import { useLoad } from '../../core/useLoad.js';
 import { validationError } from '../../core/http.js';
 import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
@@ -134,7 +135,9 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
       if (res.sent) {
         toast(`Escalation digest queued for ${res.recipient_count} recipient(s) (${res.overdue_count} overdue, ${res.warning_count} approaching)`);
       } else if (res.overdue_count || res.warning_count) {
-        toast('No email was sent. Set up outgoing email, then add an escalation email to an auto-escalate rule or choose digest recipients under SLA Rules.', 'error');
+        toast(await mailIsSetUp() === false
+          ? 'No email was sent, because outgoing email is not set up.'
+          : 'No email was sent, because nobody is chosen to get the digest. Choose digest recipients under SLA Rules, or add an escalation email to a rule that escalates automatically.', 'error');
       } else {
         toast('No active SLA alerts to escalate');
       }

@@ -36,5 +36,7 @@ def test_a_permit_goes_to_the_agenda_only_with_agenda_access(
     if take_away:
         take_away(monkeypatch, "agendas")
     before = sql("SELECT count(*) FROM agenda_items")[0]
-    ok(push(planner, permit), status)
+    answer = push(planner, permit)
+    ok(answer, status)
+    assert status != 403 or answer.json()["detail"].count("Manage Agendas, Backlog & Agenda Preferences") == 1
     assert sql("SELECT count(*) FROM agenda_items")[0] - before == int(status == 200)

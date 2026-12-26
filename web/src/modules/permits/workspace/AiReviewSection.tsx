@@ -18,6 +18,7 @@
 
 import React, { Suspense } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
+import ErrorBoundary, { PartMissing } from '../../../core/ErrorBoundary.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import { formatDate } from '../../../core/api.js';
 import type { AiReview, AiState, CheckType } from './usePermitData.js';
@@ -74,9 +75,11 @@ function Report({ rev }: { rev: AiReview }) {
           {formatDate(rev.created_at)} · by {rev.created_by || 'staff'}{rev.model ? ` · ${rev.model}` : ''}
         </span>
       </div>
-      <Suspense fallback={<LoadingSkeleton variant="table" label="Loading report…" />}>
-        <MarkdownMessage text={rev.report} />
-      </Suspense>
+      <ErrorBoundary fallback={<PartMissing />}>
+        <Suspense fallback={<LoadingSkeleton variant="table" label="Loading report…" />}>
+          <MarkdownMessage text={rev.report} />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

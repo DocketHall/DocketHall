@@ -23,7 +23,7 @@ from psycopg import sql
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
-from ...dates import add_months, in_words, parse_optional_date
+from ...dates import add_months, in_words, long_date, parse_optional_date
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_direct_email
@@ -222,7 +222,7 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
         latest = cur["last_inspected_date"]
         if latest and insp_d < latest:
             raise field_error(
-                f"An inspection on {latest.isoformat()} is already recorded, so one dated before it cannot replace its result.",
+                f"An inspection on {long_date(latest)} is already recorded, so one dated before it cannot replace its result.",
                 "inspected_date",
             )
         cycle_months = cur["cycle_months"] or 12

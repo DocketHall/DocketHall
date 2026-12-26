@@ -23,6 +23,7 @@ import { findAdminPage } from './admin/routes.js';
 import CoreShell from './core/CoreShell.jsx';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { watchRequiredFields } from './core/emptyRequiredFields.js';
+import { watchForUpdates } from './core/siteUpdated.js';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -30,6 +31,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+watchForUpdates();
 watchRequiredFields();
 
 createRoot(document.getElementById('root')!).render(

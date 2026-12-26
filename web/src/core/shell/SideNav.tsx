@@ -22,6 +22,7 @@ import ServiceIcon from '../ServiceIcon.jsx';
 import AdminMenu from './AdminMenu.jsx';
 import MenuModeSwitch from './MenuModeSwitch.jsx';
 import ModuleMenu from './ModuleMenu.jsx';
+import { adminGroups, shownAdminItems, shownItems } from './menuMatches.js';
 import NavLink from './NavLink.jsx';
 import ViewTabs from './ViewTabs.jsx';
 
@@ -83,6 +84,13 @@ function MenuTools(props: SideNavProps) {
   );
 }
 
+/** Whether the filter leaves none of the entries. Help is always there and is not one of them. */
+function nothingFound(props: SideNavProps) {
+  if (!props.menuFilter.trim() || props.moduleMenus.some((mod) => shownItems(mod, { ...props, mod }))) return false;
+  const admin = props.effectiveNavView === 'staff' && props.hasAdminMenu ? adminGroups(props) : [];
+  return !admin.some((grp) => shownAdminItems(grp, props).length);
+}
+
 export default function SideNav(props: SideNavProps) {
   const { navRef, mobileNavOpen, mobileNavTop, hasStaffView, hasMemberView, effectiveNavView, activeSection, hash, navigate, moduleMenus, hasAdminMenu } = props;
   return (
@@ -111,6 +119,9 @@ export default function SideNav(props: SideNavProps) {
       {moduleMenus.map(mod => <ModuleMenu key={mod.id} {...props} mod={mod} />)}
 
       {effectiveNavView === 'staff' && hasAdminMenu && <AdminMenu {...props} />}
+      <p className="muted small-text flush" role="status">
+        {nothingFound(props) && `Nothing in the menu matches “${props.menuFilter.trim()}”.`}
+      </p>
 
       <NavLink section="help" active={activeSection === 'help'} navigate={navigate}>
         <ServiceIcon id="help" size={15} />

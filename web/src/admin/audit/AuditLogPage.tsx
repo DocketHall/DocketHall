@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { api, formatDate } from '../../core/api.js';
+import { api, formatDate, readableDates } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -175,7 +175,7 @@ export default function AuditLogPage() {
                   <td data-label="Actor"><strong>{ev.actor_username || 'system'}</strong></td>
                   <td data-label="Category"><span className="badge neutral">{categoryLabel(ev.target_type)}</span></td>
                   <td data-label="Action" className="nowrap">{formatStatusLabel(ev.action.replace(/\./g, ' '))}</td>
-                  <td data-label="Summary">{ev.summary || ev.target_id || '—'}</td>
+                  <td data-label="Summary">{readableDates(ev.summary) || ev.target_id || '—'}</td>
                 </tr>
               ))}
             </tbody>

@@ -16,27 +16,13 @@
  */
 
 import React from 'react';
-import type { ActiveNavMeta, Features, ModuleMenuData, Navigate, NavItem, OpenSubmenus, Setter } from '../componentTypes.js';
+import type { NavItem } from '../componentTypes.js';
 import ServiceIcon from '../ServiceIcon.jsx';
 import { isFeatureOn } from '../features.js';
 import NavLink from './NavLink.jsx';
+import { shownItems } from './menuMatches.js';
+import type { ModuleMenuProps } from './menuMatches.js';
 import { findNavItem } from './routes.js';
-
-interface ModuleMenuProps {
-  mod: ModuleMenuData;
-  hash: string;
-  activeSection: string;
-  navigate: Navigate;
-  badges: Record<string, number>;
-  features: Features;
-  menuFilter: string;
-  effectiveNavView: string;
-  uiMode: string;
-  activeNavMeta?: ActiveNavMeta | null;
-  frontendMods: Record<string, { advancedSections?: string[] }>;
-  openSubmenus: OpenSubmenus;
-  setOpenSubmenus: Setter<OpenSubmenus>;
-}
 
 function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features }: ModuleMenuProps & { it: NavItem }) {
   const cleanHash = hash.split('?')[0];
@@ -50,22 +36,6 @@ function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features 
       )}
     </NavLink>
   );
-}
-
-/** The entries of a module that pass the Simple/Full setting and the menu filter. */
-function shownItems(mod: ModuleMenuData, { menuFilter, effectiveNavView, uiMode, activeNavMeta, frontendMods }: ModuleMenuProps) {
-  const q = menuFilter.trim().toLowerCase();
-  const advanced = new Set(Object.values(frontendMods).flatMap(m => m.advancedSections || []));
-  const modeItems = (effectiveNavView === 'staff' && uiMode === 'simple' && !q)
-    ? mod.items.filter(it => !advanced.has(it.section) || it.section === activeNavMeta?.section)
-    : mod.items;
-  if (modeItems.length === 0) return null;
-  const modMatches = !q || mod.name.toLowerCase().includes(q);
-  const visibleItems = q
-    ? (modMatches ? modeItems : modeItems.filter(it => it.label.toLowerCase().includes(q)))
-    : modeItems;
-  if (visibleItems.length === 0) return null;
-  return { q, modeItems, visibleItems };
 }
 
 /** One module: a single link when it has one page, otherwise a group that opens. */

@@ -93,7 +93,7 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
       setNewPerms([]);
       setPosition('');
       setCustomOpen(false);
-      onCreated({ username: created.username, password: created.generated_password });
+      onCreated({ username: created.username, password: created.generated_password, invitedAt: created.invited ? created.email : '' });
       await loadUsers().catch(() => {}); // the directory says so itself
     } catch (error) {
       setErr(error);

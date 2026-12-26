@@ -17,6 +17,7 @@
 
 import React, { Suspense, lazy } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
+import ErrorBoundary, { PartMissing } from '../../core/ErrorBoundary.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import ModalHeader from '../../core/ModalHeader.jsx';
@@ -116,16 +117,18 @@ export default function HomeTextDialog({ editor, branding }: { editor: HomeTextE
             />
           </div>
           <div className="gap-below">
-            <Suspense fallback={<LoadingSkeleton variant="table" label="Loading editor…" />}>
-              <RichTextEditor
-                id="home-edit-intro"
-                label="Custom Page Text (supports headings, bold, text colors, lists, callouts, and links)"
-                rows={7}
-                placeholder="Add custom announcements, City Hall welcome text, office hours, or helpful links..."
-                value={homeIntroDraft}
-                onChange={setHomeIntroDraft}
-              />
-            </Suspense>
+            <ErrorBoundary fallback={<PartMissing />}>
+              <Suspense fallback={<LoadingSkeleton variant="table" label="Loading editor…" />}>
+                <RichTextEditor
+                  id="home-edit-intro"
+                  label="Custom Page Text (supports headings, bold, text colors, lists, callouts, and links)"
+                  rows={7}
+                  placeholder="Add custom announcements, City Hall welcome text, office hours, or helpful links..."
+                  value={homeIntroDraft}
+                  onChange={setHomeIntroDraft}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </div>
           <HomeBlogSettings editor={editor} />
           {homeEditErr && <div className="error-msg gap-below" role="alert">{homeEditErr}</div>}

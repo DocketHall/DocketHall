@@ -345,6 +345,8 @@ describe('agenda actions', () => {
       const select = screen.getByLabelText(target);
       expect(select).toHaveValue('2');
       expect(within(select).getAllByRole('option').map((o) => o.value)).toEqual(['1', '2', '__new__']);
+      expect(within(select).getByRole('option', { name: /July Meeting/ })).toHaveTextContent('(1 Jul 2090)');
+      expect(screen.getByText(/^Some future agenda/)).toHaveTextContent('1 Jul 2090');
     });
 
     it('offers the next meeting first when none was requested', async () => {

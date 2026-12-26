@@ -45,7 +45,7 @@ function requestedText(sub: Submission) {
   if (sub.target_agenda_title) {
     return sub.target_agenda_date ? `${sub.target_agenda_title} (${formatDateOnly(sub.target_agenda_date)})` : sub.target_agenda_title;
   }
-  const wishes = [sub.target_date, sub.target_note].filter(Boolean);
+  const wishes = [formatDateOnly(sub.target_date), sub.target_note].filter(Boolean);
   return wishes.length ? `Some future agenda · ${wishes.join(' · ')}` : 'Some future agenda';
 }
 
@@ -133,7 +133,7 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
           <>
             <select aria-label={`Assign agenda for ${sub.title}`} className="min-lg" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
-                <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}</option>
+                <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${formatDateOnly(a.meeting_date)})` : ''}</option>
               ))}
               <option value="__new__">+ Create new council agenda…</option>
             </select>

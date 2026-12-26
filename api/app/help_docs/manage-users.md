@@ -27,11 +27,11 @@ An administrator.
 4. Choose their job under **Position**, and read the list of what they will be able to do. Code Enforcement Officer is the only position that can see who filed a complaint. To give that to someone else, check **View Confidential Complainant Identity & Private Data** for them.
 5. To change that, open **Customize**, then choose the **User Type** and any **Additional Module Permissions**.
 6. Select **Create User**.
-7. Copy the temporary password. It is shown only once. Give it to the person in a safe way.
+7. Read the message at the top. It says whether an invitation was emailed. If none was, copy the temporary password, which is shown only once, and give it to the person in a safe way.
 
 ## What happens next
 
-If email is set up, the person gets a message to verify their address. When they first sign in with the temporary password, DocketHall shows **Choose Your Own Password**. They cannot do anything else until they have. Someone who signs in with Microsoft 365 instead is not asked, and the temporary password stops working.
+If email is set up and the account has an email address, the person gets an invitation with a link to choose their password. The link works for 3 days and also confirms their address. After that they can use **Forgot password?** on the sign-in page. If they sign in with the temporary password instead, DocketHall shows **Choose Your Own Password**. They cannot do anything else until they have. Someone who signs in with Microsoft 365 instead is not asked, and the temporary password stops working.
 
 Under each name the list shows the last sign-in. Creating an account on the public website counts as one.
 
@@ -41,7 +41,7 @@ The Actions menu in each row offers these:
 
 - **Reset Password**: signs the person out and shows a new temporary password once. They choose their own at the next sign-in.
 - **Disable**: signs the person out at once and blocks sign-in. **Enable** reverses it.
-- **Send Verification Email**: sends the message again.
+- **Send Verification Email**: asks the person to confirm their email address.
 
 The **Two-Factor Sign-In** tab turns on a second sign-in code for your own administrator account. You need an authenticator app.
 
