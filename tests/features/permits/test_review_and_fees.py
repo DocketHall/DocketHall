@@ -24,6 +24,7 @@ import uuid
 from datetime import date, timedelta
 
 import pytest
+from tests.support.pdf_files import small_pdf
 
 
 def _catalog(admin, *, fee="", **type_fields):
@@ -334,7 +335,7 @@ def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db, monkeypa
     up = admin_client.post(
         f"/api/permits/parcels/{parcel['id']}/surveys",
         data={"survey_type": "boundary"},
-        files={"file": ("survey.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")},
+        files={"file": ("survey.pdf", small_pdf(), "application/pdf")},
     )
     assert up.status_code == 201, up.text
     key = db("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel["id"],))[0][0]

@@ -25,6 +25,7 @@ from datetime import date, timedelta
 
 from app.db import pool
 from tests.support.accounts import choose_own_password
+from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
 
 
@@ -149,7 +150,7 @@ def test_contractor_self_service_registration_and_coi_update(admin_client, appli
     # 6. Upload COI via self-service endpoint
     coi = applicant_client.post(
         "/api/permits/contractors/mine/coi",
-        files={"file": ("coi-2029.pdf", b"%PDF-1.4 mock coi", "application/pdf")},
+        files={"file": ("coi-2029.pdf", small_pdf("mock coi"), "application/pdf")},
     )
     assert coi.status_code == 201, coi.text
     assert coi.json()["contractor"]["coi_on_file"] is True

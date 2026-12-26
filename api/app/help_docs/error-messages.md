@@ -22,7 +22,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Password is too common; choose a stronger password | Choose a less common password |
 | Password must not match username | Choose a different password |
 | New password must differ from current password | Choose a new one |
-| Choose your own password before you continue | Sign in to your workspace and replace the first password |
+| Choose your own password before you continue | Sign in to your workspace and replace the first or temporary password |
 | Current password is incorrect | Retype it, or reset it |
 | Invalid or expired password reset link | Request a new link |
 | Invalid or expired email verification link | Ask for the verification email again |
@@ -64,6 +64,8 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Uploaded file exceeds 50 MB limit | Make the file smaller or split it |
 | File is too large | Make the file smaller |
 | Image dimensions exceed maximum allowed size | Reduce the picture's width and height |
+| This PDF is damaged and cannot be opened | Save or export the PDF again, then add the new copy |
+| This picture is damaged or too large to open | Save the picture again, or take a new, smaller photo |
 
 ## Administrator messages
 

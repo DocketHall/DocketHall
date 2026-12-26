@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
+from tests.support.pdf_files import small_pdf
 
 
 
@@ -73,7 +74,7 @@ class ApplicantUploadTests(unittest.TestCase):
             p = dict(base_permit, status=terminal_status)
             fake_file = MagicMock()
             fake_file.filename = "plan.pdf"
-            fake_file.read = AsyncMock(return_value=b"%PDF-1.4 test")
+            fake_file.read = AsyncMock(return_value=small_pdf("test"))
             with (
                 patch.object(pdocs, "require_not_demo_mode"),
                 patch.object(pdocs, "pool", fake_pool),
@@ -100,7 +101,7 @@ class ApplicantUploadTests(unittest.TestCase):
         fake_pool.connection.return_value = conn_approved
         fake_file = MagicMock()
         fake_file.filename = "asbuilt.pdf"
-        fake_file.read = AsyncMock(return_value=b"%PDF-1.4 asbuilt")
+        fake_file.read = AsyncMock(return_value=small_pdf("asbuilt"))
         email_mock = MagicMock()
 
         with (
@@ -135,7 +136,7 @@ class ApplicantUploadTests(unittest.TestCase):
         fake_pool.connection.return_value = conn_pending
         fake_file2 = MagicMock()
         fake_file2.filename = "asbuilt2.pdf"
-        fake_file2.read = AsyncMock(return_value=b"%PDF-1.4 asbuilt2")
+        fake_file2.read = AsyncMock(return_value=small_pdf("asbuilt2"))
         with (
             patch.object(pdocs, "require_not_demo_mode"),
             patch.object(pdocs, "pool", fake_pool),

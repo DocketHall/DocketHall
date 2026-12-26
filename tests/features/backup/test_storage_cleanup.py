@@ -21,6 +21,7 @@ import io
 
 from app.storage import document_bucket, document_storage
 from PIL import Image
+from tests.support.pdf_files import small_pdf
 
 
 def _make_png_bytes() -> bytes:
@@ -134,7 +135,7 @@ def test_contractor_delete_cleans_documents(admin_client):
     up = admin_client.post(
         f"/api/permits/contractors/{cid}/documents",
         data={"doc_category": "coi"},
-        files={"file": ("coi.pdf", b"%PDF-1.4\n%test\n", "application/pdf")},
+        files={"file": ("coi.pdf", small_pdf("test"), "application/pdf")},
     )
     assert up.status_code in (200, 201), up.text
 

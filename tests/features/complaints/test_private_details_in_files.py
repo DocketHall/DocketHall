@@ -170,7 +170,7 @@ def test_a_photo_inside_a_document_stays_the_right_way_up(anon_client, complaint
 @pytest.mark.parametrize(("raw", "name", "advice"), [
     (b"\x00\x00\x00\x18ftypheic" + b"\x00" * 16, "IMG_1.HEIC", "as a JPEG"),
     (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 16, "note.doc", "as a PDF, .docx or .xlsx"),
-    (b"%PDF-1.7 broken", "letter.pdf", "photo or screenshot"),
+    (b"%PDF-1.7 broken", "letter.pdf", "damaged and cannot be opened"),
     (b"PK\x03\x04 broken", "note.docx", "photo or screenshot"),
     (pdf(password="open sesame"), "letter.pdf", "without the password"),
 ], ids=["iphone photo", "old word file", "damaged pdf", "damaged word file", "locked pdf"])

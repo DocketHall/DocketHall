@@ -8,6 +8,7 @@ from app import background, residency_routes, storage
 from app.storage import document_bucket, document_storage, staged_object
 from tests.support.backup import store
 from tests.support.payments import ok, sql, uid
+from tests.support.pdf_files import small_pdf
 from tests.support.website import picture
 
 ADDRESSES = "/api/my-account/addresses"
@@ -128,7 +129,7 @@ def test_the_resident_is_not_told_that_proof_is_gone_while_it_is_still_stored(ad
     sql("UPDATE users SET email = 'pat@example.com' WHERE username = 'admin'")
     home = ok(admin_client.post(ADDRESSES, json=HOME), 201)["addresses"][-1]["id"]
     ok(admin_client.post(f"{ADDRESSES}/{home}/verification", data={"proof_kind": "utility_bill", "lives_there": "true"},
-                         files={"file": ("bill.pdf", b"%PDF-1.4 a water bill", "application/pdf")}), 201)
+                         files={"file": ("bill.pdf", small_pdf("a water bill"), "application/pdf")}), 201)
     request_id, key = sql("SELECT id, proof_file_key FROM address_verifications")
 
     ok(admin_client.post(f"{RESIDENCY}/requests/{request_id}/{decision}", json=body))

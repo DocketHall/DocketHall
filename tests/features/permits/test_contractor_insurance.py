@@ -21,6 +21,7 @@ from datetime import date, timedelta
 
 import pytest
 from app.modules.permits.contractors import row_to_contractor
+from tests.support.pdf_files import small_pdf
 
 _TODAY = date(2026, 6, 15)
 
@@ -68,7 +69,7 @@ def test_contractor_registration_coi_upload_link_and_download(admin_client, appl
 
     up = admin_client.post(
         f"/api/permits/contractors/{cid}/documents",
-        files={"file": ("north_shore_coi_v1.pdf", b"%PDF-1.4\nCOI1", "application/pdf")},
+        files={"file": ("north_shore_coi_v1.pdf", small_pdf("COI1"), "application/pdf")},
     )
     assert up.status_code == 201, up.text
     assert up.json()["coi_on_file"] is True
@@ -78,7 +79,7 @@ def test_contractor_registration_coi_upload_link_and_download(admin_client, appl
     # Uploading a replacement COI supersedes v1 while preserving version history
     up2 = admin_client.post(
         f"/api/permits/contractors/{cid}/documents",
-        files={"file": ("north_shore_coi_v2.pdf", b"%PDF-1.4\nCOI2", "application/pdf")},
+        files={"file": ("north_shore_coi_v2.pdf", small_pdf("COI2"), "application/pdf")},
         data={"supersede_existing": "true"},
     )
     assert up2.status_code == 201, up2.text

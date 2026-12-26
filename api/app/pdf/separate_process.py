@@ -110,6 +110,14 @@ def run_job(
     return storable(answer["result"]), made
 
 
+def opens_as_pdf(data: bytes) -> bool:
+    """Whether a PDF that somebody sent can be opened. Raises ``PdfJobError`` when that could not be found out."""
+    try:
+        return run_job(WORKER, "readable", data, seconds=_COUNT_SECONDS)[0]
+    except UnreadablePdfError:
+        return False
+
+
 def _count_batch(batch: list[bytes]) -> list[int | None]:
     try:
         return run_job(WORKER, "page_counts", b"".join(batch), seconds=_COUNT_SECONDS, sizes=[len(pdf) for pdf in batch])[0]

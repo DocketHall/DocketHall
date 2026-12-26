@@ -1,8 +1,9 @@
 """The documents a permit asks for, and checking each off as it arrives."""
 
 import uuid
+from tests.support.pdf_files import small_pdf
 
-PDF = ("plan.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")
+PDF = ("plan.pdf", small_pdf(), "application/pdf")
 
 
 def _use(admin, **fields):

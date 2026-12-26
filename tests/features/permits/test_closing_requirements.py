@@ -16,6 +16,7 @@
 """What must be settled before a permit closes: the balance and the as-built survey."""
 
 from __future__ import annotations
+from tests.support.pdf_files import small_pdf
 
 
 
@@ -164,7 +165,7 @@ def test_as_built_requirement_and_signoff_workflow(admin_client, applicant_clien
     up = applicant_client.post(
         f"/api/permits/{pid}/documents",
         data={"doc_category": "As-Built", "title": "Final As-Built Survey"},
-        files={"file": ("as_built.pdf", b"%PDF-1.4\nasbuilt", "application/pdf")},
+        files={"file": ("as_built.pdf", small_pdf("asbuilt"), "application/pdf")},
     )
     assert up.status_code == 201, up.text
     assert up.json()["as_built_status"] == "under_review"

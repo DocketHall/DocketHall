@@ -27,6 +27,7 @@ import pytest
 
 from app import stripe_api
 from tests.support.assistant import sql
+from tests.support.pdf_files import small_pdf
 
 
 def _setup(admin_client, **period_overrides):
@@ -106,7 +107,7 @@ def _details(client, order, *, file=True, color="red", accepted=True):
     return client.post(
         f"/api/calendar/spots/public/orders/{order['order_number']}/details",
         data={"payload": json.dumps(payload)},
-        files={"file": ("proof.pdf", b"%PDF-1.4 proof", "application/pdf")} if file else None,
+        files={"file": ("proof.pdf", small_pdf("proof"), "application/pdf")} if file else None,
     )
 
 def _pay(client, order, amount=None, session_id=None):
@@ -201,7 +202,7 @@ def test_hold_pay_and_permit_that_expires_with_the_season(admin_client, anon_cli
     assert permit["status"] == "issued"
     assert str(permit["expires_at"]).startswith("2031-10-31")
     proof = admin_client.get(f"/api/calendar/spots/orders/{saved['id']}/attachment")
-    assert proof.status_code == 200 and proof.content == b"%PDF-1.4 proof"
+    assert proof.status_code == 200 and proof.content == small_pdf("proof")
     public = anon_client.get(f"/api/calendar/spots/public/periods/{period_id}/maps/{map_id}").text
     assert "Pat Doe" not in public
 
@@ -498,7 +499,7 @@ def test_buyer_without_an_account_can_attach_a_large_file(admin_client, anon_cli
         return anon_client.post(
             f"/api/calendar/spots/public/orders/{order['order_number']}/details",
             data={"payload": json.dumps(payload)},
-            files={"file": ("proof.pdf", b"%PDF-1.4 " + b"x" * size, "application/pdf")},
+            files={"file": ("proof.pdf", small_pdf(size=size), "application/pdf")},
         )
 
     assert send(5 * 1024 * 1024).status_code == 200

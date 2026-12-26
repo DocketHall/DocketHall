@@ -23,6 +23,7 @@ import uuid
 from datetime import date, timedelta
 
 from app.civic_time import city_today, is_business_day
+from tests.support.pdf_files import small_pdf
 
 
 def _working_day(day: date) -> str:
@@ -583,7 +584,7 @@ def test_foia_public_records_full_lifecycle(admin_client, anon_client):
     assert upd.status_code == 200
     assert upd.json()["status"] == "in_review"
 
-    sample_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    sample_pdf = small_pdf()
     up_file = admin_client.post(
         f"/api/records/requests/{rid}/fulfillment-file",
         files={"file": ("paving_bids.pdf", sample_pdf, "application/pdf")},

@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 from psycopg.errors import CheckViolation
+from tests.support.pdf_files import small_pdf
 
 
 @pytest.fixture()
@@ -114,7 +115,7 @@ def test_missing_documents_are_listed_until_they_are_added(admin_client, applica
     assert permit["missing_documents"] == ["Design Plans", "Land Survey / Photos"]
     updated = _ok(applicant_client.post(
         f"/api/permits/{permit['id']}/documents", data={"doc_category": "Design Plans"},
-        files={"file": ("plans.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")},
+        files={"file": ("plans.pdf", small_pdf(), "application/pdf")},
     ))
     assert updated["missing_documents"] == ["Land Survey / Photos"]
 
