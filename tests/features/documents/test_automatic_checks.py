@@ -163,7 +163,7 @@ def test_marked_content_that_the_tag_tree_does_not_refer_to_is_not_tagged():
 
 def test_a_page_number_outside_the_tag_tree_does_no_harm():
     """Earlier versions of the app made such files, and cities have them on record."""
-    footer = b"/Artifact\n<</Type /Pagination>>"
+    footer = b"/Artifact\n<</Type /Pagination/Subtype /Footer>>"
     assert result(rewritten(tagged(), footer, b"/Span\n<</MCID 77>>"), "tag_content")[0] == "pass"
 
 
