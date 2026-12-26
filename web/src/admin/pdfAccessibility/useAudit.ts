@@ -38,8 +38,11 @@ function addSummaries(prev: ShownTotals | null, next: ShownTotals): ShownTotals 
   return out;
 }
 
-/** The stored PDFs that match the filters, and the totals for those checked so far. */
-export function useAudit(setWarnings: (warnings: string[]) => void, allowed: boolean) {
+/**
+ * The stored PDFs that match the filters, and the totals for those checked so far. Every file is checked again, and the
+ * server does that for few people at a time, so it waits until the list is `shown`.
+ */
+export function useAudit(setWarnings: (warnings: string[]) => void, allowed: boolean, shown: boolean) {
   const [moduleFilter, setModuleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [triageFilter, setTriageFilter] = useState('all');
@@ -75,12 +78,20 @@ export function useAudit(setWarnings: (warnings: string[]) => void, allowed: boo
     }
   }, [moduleFilter, statusFilter, triageFilter, setWarnings, allowed]);
 
+  const loadedWithRef = useRef<typeof loadAudit | null>(null);
   useEffect(() => {
+    if (!shown || loadedWithRef.current === loadAudit) return;
+    loadedWithRef.current = loadAudit;
     loadAudit();
-  }, [loadAudit]);
+  }, [shown, loadAudit]);
+
+  /** After a change elsewhere: only a list that was opened can be out of date. */
+  const reloadIfOpened = async () => {
+    if (loadedWithRef.current) await loadAudit();
+  };
 
   return {
     moduleFilter, setModuleFilter, statusFilter, setStatusFilter, triageFilter, setTriageFilter,
-    loadingAudit, auditErr, auditSummary, auditItems, complianceDate, loadAudit,
+    loadingAudit, auditErr, auditSummary, auditItems, complianceDate, loadAudit, reloadIfOpened,
   };
 }
