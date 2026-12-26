@@ -54,3 +54,10 @@ def test_a_facility_is_listed_with_its_deposit_and_rules(admin_client):
     )
     [hall] = done("list_facilities", PUBLIC)["facilities"]
     assert (hall["daily_fee"], hall["deposit_amount"], hall["rules"]) == ("$80.00", "$100.00", "No glitter")
+
+
+def test_a_diagram_with_no_spots_yet_shows_the_season_price(admin_client):
+    _setup(admin_client)
+    sql("DELETE FROM spots")
+    sql("DELETE FROM spot_groups")
+    assert rentals()[0]["price_per_spot"] == "$40.00"

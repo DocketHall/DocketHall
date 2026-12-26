@@ -16,7 +16,7 @@
 """The public search's synonyms, word matching and order."""
 import pytest
 
-from app.search_words import ORDINARY, has_every_word, identity, ranked, relevance, variants
+from app.search_words import ORDINARY, each_word, has_every_word, identity, ranked, relevance, variants
 
 
 def test_a_word_is_also_looked_for_by_its_synonyms():
@@ -82,3 +82,12 @@ def test_the_same_hit_found_twice_is_one():
     assert identity(hit("A", slug="x")) != identity(hit("A", slug="y"))
     assert identity(hit("A", href="x")) != identity(hit("A", href="y"))
     assert identity(hit("A", id=4)) != identity({**hit("A", id=4), "module_id": "agendas"})
+
+
+@pytest.mark.parametrize("typed,patterns", [
+    ("kayak racks", ["%kayak%", "%rack%"]),
+    ("Gas  BUS PERMITS", ["%Gas%", "%BUS%", "%PERMIT%"]),
+    ("hall", ["%hall%"]),
+])
+def test_each_word_typed_is_looked_for_on_its_own(typed, patterns):
+    assert each_word(f"%{typed}%") == patterns
