@@ -112,6 +112,13 @@ describe('council submissions', () => {
     }];
   };
 
+  it.each([['pending', 0], ['accepted', 1]])('calls a file approved only once its proposal is decided (%s)', async (status, badges) => {
+    withFile({ status });
+    render(<ToastProvider><CouncilPage /></ToastProvider>);
+    await screen.findByRole('link', { name: /map\.pdf/ });
+    expect(screen.queryAllByText('approved')).toHaveLength(badges);
+  });
+
   it('opens a file, and removes one from a proposal that waits', async () => {
     withFile({ status: 'pending' });
     render(<ToastProvider><CouncilPage /></ToastProvider>);

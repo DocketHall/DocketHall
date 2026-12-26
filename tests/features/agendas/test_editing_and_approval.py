@@ -347,14 +347,14 @@ def test_council_targets_follow_configured_categories(admin_client):
 
 def test_editing_a_submission_changes_only_sent_fields(admin_client):
     agenda_id = make_agenda(admin_client)["id"]
-    sub_id = submit(admin_client, description="Background", target_agenda_id=agenda_id, target_date="2027-03-01")
+    sub_id = submit(admin_client, description="Background", target_agenda_id=agenda_id, target_date="2090-03-01")
     finalize(admin_client, agenda_id)
     url = f"/api/agendas/council/submissions/{sub_id}"
     res = admin_client.patch(url, json={"title": "Renamed"})
     assert res.status_code == 200, res.text
     row = next(s for s in admin_client.get("/api/agendas/council/submissions").json() if s["id"] == sub_id)
     assert (row["title"], row["description"], row["target_agenda_id"], row["target_date"]) == (
-        "Renamed", "Background", agenda_id, "2027-03-01",
+        "Renamed", "Background", agenda_id, "2090-03-01",
     )
     assert admin_client.patch(url, json={"target_date": None}).json()["target_date"] is None
     assert admin_client.patch(url, json={"title": " "}).status_code == 400

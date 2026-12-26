@@ -44,6 +44,7 @@ While it is waiting, use **Edit** to change it or **Delete**, in its ⋯ menu, t
 
 ## If something goes wrong
 
+- "The requested meeting date has passed": choose today or a later day, or leave the date empty.
 - "Pending council submission limit reached": wait for staff to act on your earlier proposals.
 - "Only pending submissions can be edited": it has been decided.
 - "The item was saved, but these attachments were not uploaded": save again to retry, or remove those files.
