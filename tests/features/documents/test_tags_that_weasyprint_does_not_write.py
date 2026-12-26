@@ -140,7 +140,7 @@ def test_the_line_that_names_a_table_or_picture_is_its_caption(tmp_path):  # 13-
     assert tags(attachment("CSV", b""), "Caption") == []
 
 
-@pytest.mark.parametrize(("title", "expected"), [("Note", "Note — Lake rules"), ("Exhibit A", "Exhibit A — Lake rules"), ("Staff report", "Staff report")])
+@pytest.mark.parametrize(("title", "expected"), [("Note", "Note — Lake rules"), ("Exhibit A", "Exhibit A — Lake rules"), ("Staff report", "Staff report — Lake rules"), ("Report on fees", "Report on fees")])
 def test_a_title_that_says_little_names_the_agenda_item_too(title, expected):  # 06-004
     assert PdfReader(io.BytesIO(attachment("CSV", b"Fee,Amount\nPermit,5\n", title))).metadata.title == expected
 
@@ -148,3 +148,20 @@ def test_a_title_that_says_little_names_the_agenda_item_too(title, expected):  #
 def test_the_words_beside_a_code_to_scan_are_a_paragraph():  # 01-006
     pdf = render_pdf_ua("Permit", qr_verification_html("Permit 7", "https://example.gov/v", alt="Code to scan"))
     assert len(tags(pdf, "P")) == 1
+
+
+def test_a_numbered_list_starts_where_a_bulleted_one_does():  # 04-001: a deeper place looks like a list inside a list
+    import pymupdf
+
+    from app.modules.agendas.agenda_pdf.doc_renderers import html_to_pdf_bytes
+
+    with pymupdf.open(stream=html_to_pdf_bytes(typed_html("- One\n(a) Two"), title="Steps")) as pdf:
+        lines = {line["spans"][0]["text"].strip()[:3]: line["bbox"][0] for block in pdf[0].get_text("dict")["blocks"] for line in block["lines"]}
+    assert abs(lines["•"] - lines["(a)"]) < 2
+
+
+def test_a_statement_without_an_address_has_no_empty_paragraph():  # 01-006
+    from app.payments.bill_pdfs import _utility_statement_section_html
+
+    pdf = render_pdf_ua("Statement", _utility_statement_section_html({"amount_due": "$5.00"}))
+    assert all(tag.get("/K") for tag in tags(pdf, "P"))
