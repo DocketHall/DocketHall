@@ -12,7 +12,7 @@ Keep an inventory of city equipment and create maintenance work orders when they
 
 ## Who can do this
 
-Staff with the **Investigate Complaints, Work Orders, Assets & Issue Notices** permission.
+Staff with the **Manage 311 Work Orders & Assets** permission. Deleting an asset also takes the **Permanently Delete Complaints, Work Orders & Assets** permission.
 
 ## Before you start
 

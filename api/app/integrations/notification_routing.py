@@ -38,13 +38,17 @@ router = APIRouter()
 _SHARED_ALERT_GROUPS = ("sla",)
 
 
-def _alert_groups() -> set[str]:
-    return {*_SHARED_ALERT_GROUPS, *(group for m in modules_shown() for group in m.alerts.groups)}
+def _alert_groups() -> dict[str, str]:
+    """Each group of events, with the permission to choose who is told."""
+    return {
+        **{group: f"{group}.manage" for group in _SHARED_ALERT_GROUPS},
+        **{g: m.alerts.chosen_with.get(g, f"{g}.manage") for m in modules_shown() for g in m.alerts.groups},
+    }
 
 
 def _require_alert_manager(request: Request) -> dict:
     """Someone who may choose who is told about at least one group of events."""
-    return require_permission("settings.manage", *(f"{group}.manage" for group in _alert_groups()))(request)
+    return require_permission("settings.manage", *_alert_groups().values())(request)
 
 
 _MAX_NOTIFICATION_USER_IDS = 50
@@ -93,9 +97,10 @@ def list_notification_users(module_id: str = Query(max_length=64), user: dict = 
 
 
 def _require_module_pref_access(module_id: str, user: dict) -> None:
-    if module_id not in _alert_groups():
+    needed = _alert_groups().get(module_id)
+    if needed is None:
         raise HTTPException(status_code=404, detail="Unknown notification module")
-    if not (has_permission(user, "settings.manage") or has_permission(user, f"{module_id}.manage")):
+    if not (has_permission(user, "settings.manage") or has_permission(user, needed)):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 

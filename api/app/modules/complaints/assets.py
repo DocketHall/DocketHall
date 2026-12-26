@@ -31,13 +31,13 @@ def list_assets(
     category: str = Query("", max_length=100),
     status: str = Query("", max_length=32),
     due_only: bool = Query(False),
-    _: dict = Depends(require_permission("complaints.manage")),
+    _: dict = Depends(require_permission("complaints.work_orders")),
 ):
     return asset_inventory.list_assets(category, status, due_only)
 
 
 @router.post("/assets", status_code=201)
-def create_asset(body: AssetIn, user: dict = Depends(require_permission("complaints.manage"))):
+def create_asset(body: AssetIn, user: dict = Depends(require_permission("complaints.work_orders"))):
     asset = asset_inventory.add_asset(body)
     record_audit(user["username"], "complaints.asset_create", "municipal_assets", str(asset["id"]), f"Created asset {asset['asset_tag']} ({asset['name']})")
     return asset
@@ -47,14 +47,14 @@ def create_asset(body: AssetIn, user: dict = Depends(require_permission("complai
 def update_asset(
     asset_id: int,
     body: AssetPatch,
-    user: dict = Depends(require_permission("complaints.manage")),
+    user: dict = Depends(require_permission("complaints.work_orders")),
 ):
     # audit-exempt: edit_asset calls record_audit()
     return asset_inventory.edit_asset(asset_id, body, user)
 
 
-@router.delete("/assets/{asset_id}")
-def delete_asset(asset_id: int, user: dict = Depends(require_permission("complaints.manage"))):
+@router.delete("/assets/{asset_id}", dependencies=[Depends(require_permission("complaints.delete"))])
+def delete_asset(asset_id: int, user: dict = Depends(require_permission("complaints.work_orders"))):
     # audit-exempt: asset_inventory.delete_asset calls record_audit()
     require_not_demo_mode("Deleting municipal assets")
     asset_inventory.delete_asset(asset_id, user)
@@ -62,7 +62,7 @@ def delete_asset(asset_id: int, user: dict = Depends(require_permission("complai
 
 
 @router.post("/assets/generate-pm-orders")
-def generate_due_pm_work_orders(user: dict = Depends(require_permission("complaints.manage"))):
+def generate_due_pm_work_orders(user: dict = Depends(require_permission("complaints.work_orders"))):
     """Create preventive-maintenance work orders for all assets with maintenance due today or earlier."""
     # audit-exempt: order_due_maintenance calls record_audit()
     created = asset_inventory.order_due_maintenance(user)

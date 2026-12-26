@@ -329,7 +329,7 @@ const makeCase = (over = {}) => ({
 });
 const other = makeCase({ id: 42, complaint_number: 'COM-2026-0042', subject_property_address: '30 Oak Ave', status: 'resolved' });
 const stats = { total: 9, open_count: 4, overdue_nov_count: 2, avg_resolution_days: 6.5 };
-const officer = { username: 'sam', first_name: 'Sam', last_name: 'Reed', role: 'non_admin_staff', permissions: ['complaints.manage', 'complaints.view_private'] };
+const officer = { username: 'sam', first_name: 'Sam', last_name: 'Reed', role: 'non_admin_staff', permissions: ['complaints.manage', 'complaints.work_orders', 'complaints.delete', 'complaints.view_private'] };
 const BASE = '/api/complaints';
 const CASE = `${BASE}/41`;
 
@@ -398,6 +398,27 @@ describe('staff work on complaints', () => {
     it('says when nobody gave a name', async () => {
       await openCase({ is_anonymous: true, complainant_name: '', complainant_email: '', complainant_phone: '', complainant_address: '' });
       expect(screen.getByText('Filed anonymously')).toBeInTheDocument();
+    });
+  });
+
+  describe('what each permission offers', () => {
+    const may = (...permissions) => ({ me: { ...officer, permissions } });
+    const order = { id: 8, work_order_number: 'WO-2026-0008', category: 'Streets', location: 'Elm St', status: 'open' };
+
+    it('hides deleting and new work orders from staff who only investigate', async () => {
+      const visit = { id: 3, inspect_date: '2026-04-02', outcome: 'passed', inspector: 'Sam', notes: '' };
+      const file = { id: 4, filename: 'photo.jpg', doc_category: 'evidence', size_bytes: 10 };
+      await openCase({ reinspections: [visit], documents: [file] }, {}, may('complaints.manage'));
+      expect(screen.getByText('photo.jpg')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^(Delete|Remove reinspection)/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Create Work Order' })).not.toBeInTheDocument();
+    });
+
+    it('shows a crew leader the work orders without asking for complaints', async () => {
+      await openPage([], { [`${BASE}/work-orders`]: [order] }, { ...may('complaints.work_orders'), initialTab: 'work_orders' });
+      expect(await screen.findByText('WO-2026-0008')).toBeInTheDocument();
+      expect(apiCalls(mockApi, 'GET', BASE)).toHaveLength(0);
+      expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
     });
   });
 
@@ -840,7 +861,7 @@ describe('switched-off work orders', () => {
   it('falls back to the queue without asking for work orders', async () => {
     render(
       <FeaturesContext.Provider value={{ complaints: { work_orders: false } }}>
-        <ComplaintsManagePage me={{ role: 'admin', permissions: ['complaints.manage'] }} initialTab="work_orders" />
+        <ComplaintsManagePage me={{ role: 'admin', permissions: ['complaints.manage', 'complaints.work_orders'] }} initialTab="work_orders" />
       </FeaturesContext.Provider>,
     );
     expect(await screen.findByRole('tab', { name: /Complaint Queue/ })).toHaveAttribute('aria-selected', 'true');

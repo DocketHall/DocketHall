@@ -109,7 +109,7 @@ def update_complaint_document(
     return documents.set_visibility(complaint_id, doc_id, body.is_confidential, user)
 
 
-@router.delete("/{complaint_id}/documents/{doc_id}")
+@router.delete("/{complaint_id}/documents/{doc_id}", dependencies=[Depends(require_permission("complaints.delete"))])
 def delete_complaint_document(
     complaint_id: int,
     doc_id: int,
@@ -131,7 +131,7 @@ def post_complaint_message(
     return messages.post_message(complaint_id, body, user)
 
 
-@router.delete("/{complaint_id}")
+@router.delete("/{complaint_id}", dependencies=[Depends(require_permission("complaints.delete"))])
 def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting complaints")
     number = casework.delete_case(complaint_id, user)

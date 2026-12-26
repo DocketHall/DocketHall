@@ -73,7 +73,7 @@ TOOLS: list[AssistantTool] = [
         name="create_work_order",
         description="Create a 311 / Public Works work order (e.g. pothole, streetlight, snowplow, tree, water leak).",
         action=rest_action("create_work_order", handlers.create_work_order_tool),
-        permissions=("complaints.manage",),
+        permissions=("complaints.work_orders",),
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -93,7 +93,7 @@ TOOLS: list[AssistantTool] = [
         name="list_work_orders",
         description="List or search 311 / Public Works work orders.",
         handler=handlers.list_work_orders_tool,
-        permissions=("complaints.manage",),
+        permissions=("complaints.work_orders",),
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -128,7 +128,7 @@ TOOLS: list[AssistantTool] = [
         name="update_work_order",
         description="Update a 311 / Public Works work order (status, priority, assigned_crew, completion_notes).",
         action=rest_action("update_work_order", handlers.update_work_order_tool),
-        permissions=("complaints.manage",),
+        permissions=("complaints.work_orders",),
         parameters={
             "type": "OBJECT",
             "properties": {

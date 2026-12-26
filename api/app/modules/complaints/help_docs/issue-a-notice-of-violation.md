@@ -12,7 +12,7 @@ Record a formal notice with a deadline, print it, follow up, and note any fine o
 
 ## Who can do this
 
-Staff with the **Investigate Complaints, Work Orders, Assets & Issue Notices** permission. **Notices of Violation & Hearings** must be turned on.
+Staff with the **Investigate Complaints & Issue Notices** permission. **Notices of Violation & Hearings** must be turned on.
 
 ## Before you start
 

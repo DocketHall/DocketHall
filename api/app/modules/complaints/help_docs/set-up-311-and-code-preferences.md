@@ -12,7 +12,7 @@ Set the citations, the longest compliance period, the hearing terms, the ordinan
 
 ## Who can do this
 
-Staff with the **Investigate Complaints, Work Orders, Assets & Issue Notices** permission.
+Staff with the **Change 311 Settings & Who Gets 311 Alerts** permission.
 
 ## Before you start
 
@@ -26,7 +26,7 @@ Get the wording of your local citations, your compliance period and your hearing
 4. Enter **Who Hears Appeals of a Notice**, **Days to Ask for a Hearing** and **How to Ask for a Hearing (printed on the notice)**. If you leave the last one blank, the notice says to contact the city.
 5. Under **Ordinance / Category Presets (one per line)**, list your categories.
 6. Select **Save Complaint Settings**.
-7. Under **Complaint Email Notifications**, choose who hears about **New Complaint Filed**, **New 311 / Public Works Order Submitted** and **Notice of Violation Issued**, pick in-app, email or both, and save. While nobody is chosen for new complaints or new 311 requests, everyone who manages them is emailed.
+7. Under **Complaint Email Notifications**, choose who hears about **New Complaint Filed**, **New 311 / Public Works Order Submitted** and **Notice of Violation Issued**, pick in-app, email or both, and save. While nobody is chosen for new complaints or new 311 requests, everyone whose permissions include that work is emailed.
 
 ## What happens next
 

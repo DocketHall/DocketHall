@@ -62,7 +62,7 @@ def add_reinspection(
     return reinspections.add_visit(complaint_id, body, user)
 
 
-@router.delete("/{complaint_id}/reinspections/{reinsp_id}")
+@router.delete("/{complaint_id}/reinspections/{reinsp_id}", dependencies=[Depends(require_permission("complaints.delete"))])
 def delete_reinspection(
     complaint_id: int,
     reinsp_id: int,

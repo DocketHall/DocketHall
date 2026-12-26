@@ -49,7 +49,8 @@ export default function AssetInventory({
   workOrdersOn: boolean;
   createWoForAsset: (asset: Asset) => void;
   startEdit: (asset: Asset) => void;
-  deleteAsset: (asset: Asset) => void;
+  /** null for staff who may not delete. */
+  deleteAsset: ((asset: Asset) => void) | null;
 }) {
   return (
     <div className="card">
@@ -127,7 +128,7 @@ export default function AssetInventory({
                         </button>
                       )}
                       <button type="button" className="btn sm" aria-label={`Edit asset ${a.asset_tag}`} data-focus-key={`asset-edit-${a.id}`} onClick={() => startEdit(a)}>Edit</button>
-                      <button type="button" className="btn sm danger" aria-label={`Delete asset ${a.asset_tag}`} data-focus-group="asset-delete" onClick={() => deleteAsset(a)}>Delete</button>
+                      {deleteAsset && <button type="button" className="btn sm danger" aria-label={`Delete asset ${a.asset_tag}`} data-focus-group="asset-delete" onClick={() => deleteAsset(a)}>Delete</button>}
                     </RowActions>
                   </td>
                 </tr>

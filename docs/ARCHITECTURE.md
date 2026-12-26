@@ -96,7 +96,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | A list on a resident's My Account page | `account.items`. For a design of its own, `account.lists`, each with its totals, drawn by `web/src/modules/<name>/account.jsx` |
 | Something to do when a person verifies their email address | `account.email_verified`, in the same transaction |
 | A topic people can sign up to be emailed about | `alerts.topics` |
-| A choice of who is emailed about an event | `alerts.groups`; name the events `<group>_<event>` |
+| A choice of who is emailed about an event | `alerts.groups`; name the events `<group>_<event>`. Choosing takes `<group>.manage`, or the permission in `alerts.chosen_with` |
 | Events for outbound webhooks | `alerts.webhooks` |
 | Messages that are not sent once the module is off | `alerts.own_events` |
 | Items under the staff bell | `alerts.bell`, and `actionLabels` in `site.jsx` |

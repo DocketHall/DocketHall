@@ -177,7 +177,7 @@ _DEMO_ACCOUNTS: dict[str, tuple[str, str, str, list[str]]] = {
         "demo_inspector",
         "read_only",
         "inspector@millbrook.example",
-        ["permits.manage", "complaints.manage", "complaints.log", "licensing.manage"],
+        ["permits.manage", "complaints.manage", "complaints.work_orders", "complaints.log", "licensing.manage"],
     ),
     "council": (
         "demo_council",

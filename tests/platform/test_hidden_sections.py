@@ -219,5 +219,6 @@ def test_complaint_settings_of_a_hidden_section_are_only_for_staff(admin_client,
     url = "/api/complaints/settings"
     assert anon_client.get(url).status_code == 200
     hide("complaints")
-    clerk = sign_up("non_admin_staff", "complaints.manage")
-    assert [c.get(url).status_code for c in (anon_client, applicant_client, clerk, admin_client)] == [404, 404, 200, 200]
+    clerk, chooser = sign_up("non_admin_staff", "complaints.manage"), sign_up("non_admin_staff", "complaints.settings")
+    clients = (anon_client, applicant_client, clerk, chooser, admin_client)
+    assert [c.get(url).status_code for c in clients] == [404, 404, 200, 200, 200]

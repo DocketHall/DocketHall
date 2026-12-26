@@ -516,8 +516,9 @@ class Alerts:
     # Topics people can sign up to hear about by email.
     topics: tuple[AlertTopic, ...] = ()
     # Groups of events for which staff choose who is told. Events are named ``<group>_<event>``, and the choice needs
-    # the permission ``<group>.manage``.
+    # the permission ``<group>.manage``, or the one in ``chosen_with``.
     groups: tuple[str, ...] = ()
+    chosen_with: dict[str, str] = field(default_factory=dict)
     # Events that other systems can be told of, by name, with the label on the webhook screen.
     webhooks: dict[str, str] = field(default_factory=dict)
     # How the names of its emails and webhook events start. Those still waiting are not sent once the module is off.

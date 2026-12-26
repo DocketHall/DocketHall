@@ -54,7 +54,7 @@ const assetToForm = (a: Asset) => (Object.fromEntries(
   Object.entries(EMPTY_ASSET).map(([key, empty]) => [key, a[key as keyof AssetForm] || empty]),
 ) as AssetForm);
 
-export default function AssetsManageTab() {
+export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
   const workOrdersOn = useFeature('complaints', 'work_orders');
   const showToast = useToast();
   const [summary, setSummary] = useState<AssetSummaryData | null>(null);
@@ -235,7 +235,7 @@ export default function AssetsManageTab() {
         workOrdersOn={workOrdersOn}
         createWoForAsset={createWoForAsset}
         startEdit={startEdit}
-        deleteAsset={deleteAsset}
+        deleteAsset={canDelete ? deleteAsset : null}
       />
     </div>
   );

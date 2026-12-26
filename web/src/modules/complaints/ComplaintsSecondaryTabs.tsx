@@ -45,11 +45,12 @@ interface ListState {
   reload: () => void;
 }
 
-export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast }: {
+export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete, showToast }: {
   list: ListState;
   woList: WorkOrder[];
   setWoList: Dispatch<SetStateAction<WorkOrder[]>>;
   setEditingWo: (editing: EditingWorkOrder) => void;
+  canDelete: boolean;
   showToast: ShowToast;
 }) {
   const [search, setSearch] = useState('');
@@ -155,22 +156,24 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                         >
                           Edit
                         </button>
-                        <button
-                          type="button"
-                          className="btn sm danger"
-                          aria-label={`Delete work order ${wo.work_order_number}`}
-                          data-focus-group="work-order"
-                          onClick={async (e) => {
-                            const restore = holdFocus(e.currentTarget);
-                            if (!(await confirmAction(`Delete work order ${wo.work_order_number}?`))) return;
-                            await api(`/api/complaints/work-orders/${wo.id}`, { method: 'DELETE' });
-                            setWoList((prev) => prev.filter((x) => x.id !== wo.id));
-                            showToast('Work order deleted', 'ok');
-                            restore();
-                          }}
-                        >
-                          Delete
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="btn sm danger"
+                            aria-label={`Delete work order ${wo.work_order_number}`}
+                            data-focus-group="work-order"
+                            onClick={async (e) => {
+                              const restore = holdFocus(e.currentTarget);
+                              if (!(await confirmAction(`Delete work order ${wo.work_order_number}?`))) return;
+                              await api(`/api/complaints/work-orders/${wo.id}`, { method: 'DELETE' });
+                              setWoList((prev) => prev.filter((x) => x.id !== wo.id));
+                              showToast('Work order deleted', 'ok');
+                              restore();
+                            }}
+                          >
+                            Delete
+                          </button>
+                        )}
                       </RowActions>
                     </td>
                   </tr>
