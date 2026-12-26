@@ -44,7 +44,7 @@ from ...tenancy import tenant_object_key
 from . import permit_pdf, queries, surveys
 from .file_downloads import send_private_file
 from .loading import check_permit_access, get_permit_or_404
-from .notices import notify_permit_staff
+from .notices import notify_permit_staff, own_address
 from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
 from .surveys import find_or_create_parcel_for_permit
 from .workflow import as_built_approver_filter
@@ -204,9 +204,13 @@ def _submit_as_built(conn: Conn, permit: dict, doc: _Upload, username: str) -> l
 
 
 def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: list[str], user: dict, request: Request) -> None:
-    if approver_emails:
+    if updated["status"] == "draft":
+        return  # the city has not received a draft yet; the message about the application lists its documents
+    own = own_address(conn, user["username"]).lower()
+    approvers = [address for address in approver_emails if address.lower() != own]
+    if approvers:
         send_direct_email(
-            approver_emails,
+            approvers,
             f"[DocketHall] As-Built Drawing Submitted — Permit {updated['permit_number']}",
             f"An As-Built drawing ({doc.filename}) was uploaded for permit {updated['permit_number']} ({updated['property_address']}) and is ready for review.",
             link_path=f"/app#permits-review/{doc.permit_id}",

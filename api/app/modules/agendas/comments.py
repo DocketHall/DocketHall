@@ -162,6 +162,7 @@ def submit_public_comment(
                 link_path=f"/app#agendas/{agenda_id}",
                 request=request,
                 conn=conn,
+                not_to=user.get("email", ""),
             )
     record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row['id']}")
     return {

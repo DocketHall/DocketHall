@@ -127,6 +127,7 @@ def create_complaint_row(
                 link_path=f"/app#complaints-manage/{cid}",
                 request=request,
                 conn=conn,
+                not_to=(user or {}).get("email", ""),
             )
         held = confirm_receipt(
             conn,

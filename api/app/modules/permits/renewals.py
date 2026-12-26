@@ -192,6 +192,7 @@ def renew_permit(
             link_path=f"/app#permits-review/{new_id}",
             request=request,
             conn=conn,
+            not_to=(user.get("email", ""), *(address for address, _ in initial_reviewer_emails)),
         )
         if applicant_email and applicant_notice_allowed(applicant_email):
             email_body = (

@@ -173,19 +173,20 @@ def send_notification_email(
     link_path: str = "",
     request: Request | None = None,  # noqa: ARG001 - callers still pass it; links no longer depend on it
     conn: Conn | None = None,
-    not_to: str = "",
+    not_to: str | tuple[str, ...] = "",
 ) -> int:
     """Queue an email notification routed per-module/event to selected users & emails.
 
     With ``conn`` the message is saved in the caller's transaction and any error is raised.
     Without it, this is best effort. Returns how many recipients it was queued for
-    (0 when email is off or nobody is selected). ``not_to`` is an address left out, for the person
-    whose own action this reports.
+    (0 when email is off or nobody is selected). ``not_to`` is one or more addresses left out: the person
+    whose own action this reports, and anyone who gets another message about it.
     """
     body = _with_link(body, link_path)
+    left_out = {address.strip().lower() for address in ((not_to,) if isinstance(not_to, str) else not_to)}
 
     def queue(on: Conn) -> int:
-        to = [e for e in resolve_event_recipients(on, event_key) if e.lower() != not_to.strip().lower()]
+        to = [e for e in resolve_event_recipients(on, event_key) if e.lower() not in left_out]
         return _queue_email(on, to, subject, body, label=event_key)
 
     if conn is not None:

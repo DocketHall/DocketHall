@@ -89,7 +89,7 @@ def add_post(body: PostIn, user: dict, *, request: Request | None = None) -> dic
         values["include_in_rss"] = post_included_in_rss(_rss_policy(conn, body.category_id), body.include_in_rss)
         values["slug"] = queries.unique_slug(conn, "blog_posts", body.slug or title, "post")
         post = row_to_post(queries.post(conn, queries.insert_post(conn, values)))
-        announce(conn, post, send_subscribers=body.notify_subscribers, request=request)
+        announce(conn, post, send_subscribers=body.notify_subscribers, request=request, not_to=user.get("email", ""))
     record_audit(user["username"], "blog.post_create", "blog_posts", str(post["id"]), f"Created blog post '{title}' ({post['computed_status']})")
     return post
 
@@ -151,7 +151,7 @@ def edit_post(post_id: int, body: PostPatch, user: dict, *, request: Request | N
             queries.set_pending_announcement(conn, post_id, pending)
             post["notify_on_publish"] = pending == "subscribers"
         if post["is_published"] and (not prev["is_published"] or was_pending or body.notify_subscribers):
-            announce(conn, post, send_subscribers=send_subscribers, request=request)
+            announce(conn, post, send_subscribers=send_subscribers, request=request, not_to=user.get("email", ""))
     record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
     return post
 

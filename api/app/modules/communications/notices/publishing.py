@@ -44,8 +44,8 @@ def require_confirmed(conn: Conn, confirmed: int) -> None:
         )
 
 
-def announce(conn: Conn, notice: Row, article: str, request: Request | None) -> None:
-    """`article` is what the message says before the kind of notice, such as "A new"."""
+def announce(conn: Conn, notice: Row, article: str, request: Request | None, *, not_to: str = "") -> None:
+    """`article` is what the message says before the kind of notice, such as "A new". `not_to` is the publisher's address."""
     send_notification_email(
         "notices_published",
         f"[DocketHall] {notice['title']}",
@@ -53,6 +53,7 @@ def announce(conn: Conn, notice: Row, article: str, request: Request | None) -> 
         link_path=f"/#notices/{notice['id']}",
         request=request,
         conn=conn,
+        not_to=not_to,
     )
     if notice["notify_subscribers"]:
         notify_topic_subscribers(
