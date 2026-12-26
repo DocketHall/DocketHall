@@ -16,6 +16,7 @@
 
 import pytest
 
+from app.modules.agendas import submission_rules
 from tests.support.agendas import get_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
@@ -79,3 +80,18 @@ def test_a_second_accept_makes_no_second_agenda(admin_client, proposal):
 def test_a_member_cannot_accept_a_proposal(member, proposal):
     assert accept(member, proposal, new_agenda_title="Mine").status_code == 403
     assert sql("SELECT count(*) FROM agendas")[0] == 0
+
+
+@pytest.mark.parametrize(("date", "when"), [("2031-06-03", "June 3, 2031"), (None, "date to be set")])
+def test_the_author_is_told_which_meeting_and_given_a_page_they_can_open(admin_client, proposal, monkeypatch, date, when):
+    sent = []
+    monkeypatch.setattr(
+        submission_rules, "send_direct_email", lambda to, subject, body, **kw: sent.append((body, kw["link_path"]))
+    )
+    sql("UPDATE users SET email = 'member@example.com' WHERE id = (SELECT submitted_by FROM council_submissions WHERE id = %s)", proposal)
+    sql("UPDATE council_submissions SET target_date = NULL WHERE id = %s", proposal)
+    fields = {"new_agenda_date": date} if date else {}
+    ok(accept(admin_client, proposal, new_agenda_title="June meeting", **fields))
+    body, link = sent[0]
+    assert f"onto the agenda for June meeting (City Council, {when})." in body
+    assert link == "/app#council"

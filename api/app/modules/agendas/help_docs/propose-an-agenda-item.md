@@ -33,7 +33,7 @@ Have a title, and any background and files.
 
 - Your proposal appears under **My Submissions** as waiting for staff review.
 - Staff are told, and you get a confirmation email if your account has an address and the city has email set up.
-- Staff accept it onto an agenda or decline it. You are emailed either way. They may pick a different meeting from the one you asked for.
+- Staff accept it onto an agenda or decline it. You are emailed either way. An acceptance email names the meeting. They may pick a different meeting from the one you asked for.
 - If they decline it, their reason, when they give one, is in the email and under **My Submissions**.
 - You can still add files after staff accept it. Staff approve or decline each one, and you are emailed. If they give a reason for declining a file, it is in the email and beside the file.
 - Submitting does not guarantee a place on an agenda.
