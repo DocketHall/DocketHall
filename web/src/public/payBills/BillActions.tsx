@@ -35,7 +35,7 @@ export interface BillActionsShared {
 
 /** The PDF, payment and contest controls of one bill. `verify` is the detail that opens it again. */
 export default function BillActions({
-  bill: b, verify, me, canContest, paymentsEnabled, externalPaymentUrl, payingId, onPay, onContest,
+  bill: b, verify, canContest, paymentsEnabled, externalPaymentUrl, payingId, onPay, onContest,
 }: BillActionsShared & { bill: PublicBill; verify: string }) {
   const proofQuery = verify ? `?verify=${encodeURIComponent(verify)}` : '';
   return (
