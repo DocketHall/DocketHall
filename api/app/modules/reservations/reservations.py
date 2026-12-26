@@ -22,7 +22,7 @@ from fastapi import HTTPException, Request
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...civic_time import city_today
+from ...civic_time import city_today, is_federal_holiday
 from ...db import pool
 from ...field_errors import field_error
 from ...money import require_fee
@@ -89,7 +89,20 @@ def list_reservations(status: str, limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
         rows = queries.list_reservations(conn, "" if status == "all" else status, limit, offset)
         today = city_today(conn)
-        return [{**reservation_dict(r), "city_conflict": _city_overlap(conn, r, today)} for r in rows]
+        return [{**reservation_dict(r), **_warnings(conn, r, today)} for r in rows]
+
+
+def _warnings(conn: Conn, row: Row, today: date) -> dict:
+    """What staff should know before they approve."""
+    return {"city_conflict": _city_overlap(conn, row, today), "holiday_note": _holiday_note(row, today)}
+
+
+def _holiday_note(row: Row, today: date) -> str:
+    """Staff may still approve: a city may well rent on a holiday, though its offices are closed."""
+    day = row["event_date"]
+    if row["status"] not in ("unconfirmed", "pending", "approved") or day < today or not is_federal_holiday(day):
+        return ""
+    return "That day is a federal holiday, when city offices may be closed."
 
 
 def _city_overlap(conn: Conn, row: Row, today: date) -> str:
@@ -166,7 +179,7 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict, *, request
         if body.status and body.status != before["status"] and updated["requester_email"]:
             tell_new_status(updated, request, conn=conn)
         if approving:
-            updated["city_conflict"] = _city_overlap(conn, saved, city_today(conn))
+            updated |= _warnings(conn, saved, city_today(conn))
     record_audit(
         user["username"],
         "calendar.reservation_update",

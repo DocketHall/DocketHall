@@ -426,3 +426,18 @@ def test_the_status_email_of_an_hourly_rental_gives_the_hours(admin_client, hall
     ok(change(admin_client, made, status="approved"))
     body = [b for _, subject, b in mail() if "Approved" in subject][0]
     assert f"for Hall on {day()} (10:00–12:00) has been marked 'approved'." in body
+
+
+def test_staff_are_told_when_a_rental_falls_on_a_federal_holiday(admin_client, hall):
+    note = "That day is a federal holiday, when city offices may be closed."
+    year = date.today().year + 1
+    holiday, plain = make_reservation(status="pending"), make_reservation(status="pending")
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", date(year, 12, 25), holiday["id"])
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", date(year, 8, 12), plain["id"])
+    told = {r["id"]: r["holiday_note"] for r in ok(admin_client.get(f"{URL}/reservations"))}
+    assert told == {holiday["id"]: note, plain["id"]: ""}
+    assert ok(change(admin_client, holiday, status="approved"))["holiday_note"] == note
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", date(2020, 12, 25), holiday["id"])
+    assert {r["holiday_note"] for r in ok(admin_client.get(f"{URL}/reservations"))} == {""}
+    sql("UPDATE facility_reservations SET event_date = %s, status = 'cancelled' WHERE id = %s", date(year, 12, 25), holiday["id"])
+    assert {r["holiday_note"] for r in ok(admin_client.get(f"{URL}/reservations"))} == {""}
