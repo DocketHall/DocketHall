@@ -42,7 +42,7 @@ A position is a suggested user type plus extra permissions. The list is in
 | Treasurer or Finance | Non-Administrative Staff | utilities, citations, view records, propose items |
 | Utility Billing Clerk | Non-Administrative Staff | utilities |
 | Building Inspector | Non-Administrative Staff | permits, complaints, licensing |
-| Code Enforcement Officer | Non-Administrative Staff | complaints, citations |
+| Code Enforcement Officer | Non-Administrative Staff | complaints, who complained, citations |
 | Public Works | Non-Administrative Staff | complaints |
 | Communications | Non-Administrative Staff | notices, pages, blog, photos, calendar |
 | Mayor or Council Member | Council Member | none |
