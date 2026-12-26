@@ -693,3 +693,22 @@ def test_dates_saved_before_they_were_checked_do_not_stop_other_changes(admin_cl
     pid = program(admin_client)
     sql("UPDATE recreation_programs SET end_date = '2099-01-01' WHERE id = %s", pid)
     ok(admin_client.patch(f"{URL}/{pid}", json={"title": "Swimming"}))
+
+
+def test_my_account_lists_the_registrations_of_its_address(admin_client, api_app):
+    parent = sign_up(api_app)
+    pid = program(admin_client, capacity=5)
+    mine = ok(join(parent, pid, email=parent.user["email"], phone=""), 201)
+    ok(join(admin_client, pid, name="Other", email="other@example.com"), 201)
+
+    def listed():
+        lists = ok(parent.get("/api/my-account/summary"))["module_lists"]
+        return [i for m in lists if m["id"] == "reservations" for i in m["items"]]
+
+    [item] = listed()
+    assert (item["title"], item["status"]) == ("Swim", "confirmed")
+    assert item["detail"] == f"Sam. Registration {mine['registration_number']}. Fee $25.00 not paid."
+    assert item["href"] == f"/reserve/program-{pid}-swim"
+    ok(admin_client.patch(f"{URL}/{pid}", json={"status": "cancelled"}))
+    [item] = listed()
+    assert (item["status"], item["href"], item["detail"]) == ("cancelled", "", f"Sam. Registration {mine['registration_number']}.")

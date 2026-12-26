@@ -98,7 +98,7 @@ MODULE = CivicModule(
         },
     ],
     public=PublicSite(cards=(PublicCard("reservations", "/reserve"),), search=search.search, search_tier=SERVICE),
-    account=Account(lists=(AccountList("reservations", pages.account_reservations, pages.reservation_totals),)),
+    account=Account(lists=(AccountList("reservations", pages.account_reservations, pages.reservation_totals),), items=pages.account_registrations),
     alerts=Alerts(
         webhooks={"program.registered": "Parks & Rec Program Registration"},
         own_events=("calendar_reservation_", "program."),
