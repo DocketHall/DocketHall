@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What people keep on their own account to save typing: a phone number, how to reach them, and their addresses.
+"""What people keep on their own account to save typing: a phone number and their addresses.
 
 Nobody checks it unless the person asks (residency.py). It fills in forms, and must never decide which bills, permits or other records
 someone may see. Only the person it belongs to is sent it; the staff user screens leave it out.
@@ -70,10 +70,9 @@ def address_row(conn: Conn, user_id: int, address_id: int) -> Row | None:
 
 def contact_details(conn: Conn, user_id: int) -> dict:
     """For the person themselves only. Empty for platform support, which has no account in the city."""
-    row = conn.execute("SELECT phone, preferred_contact FROM users WHERE id = %s", (user_id,)).fetchone()
+    row = conn.execute("SELECT phone FROM users WHERE id = %s", (user_id,)).fetchone()
     return {
         "phone": row["phone"] if row else "",
-        "preferred_contact": row["preferred_contact"] if row else "",
         "addresses": addresses_of(conn, user_id),
     }
 

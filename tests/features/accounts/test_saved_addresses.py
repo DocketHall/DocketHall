@@ -130,13 +130,13 @@ def test_signing_in_is_needed(anon_client):
 
 
 def test_the_details_are_sent_to_nobody_else(resident, neighbor, admin_client):
-    ok(resident.put(PROFILE, json={"phone": "651-555-0142", "preferred_contact": "text"}))
+    ok(resident.put(PROFILE, json={"phone": "651-555-0142"}))
     add(resident)
     user_id = resident.user["id"]
     listed = next(u for u in ok(admin_client.get("/api/users")) if u["id"] == user_id)
     edited = ok(admin_client.patch(f"/api/users/{user_id}", json={"title": "Resident"}))
     for user in (listed, edited):
-        assert not {"phone", "preferred_contact", "addresses"} & user.keys()
+        assert not {"phone", "addresses"} & user.keys()
     seen = [
         admin_client.get("/api/users"), admin_client.get("/api/audit"),
         *(client.get(path) for client in (neighbor, admin_client) for path in ("/api/me", "/api/my-account/summary")),
@@ -155,27 +155,22 @@ def test_a_saved_address_does_not_open_the_bills_for_it(resident, admin_client):
     assert after["counts"] == before["counts"]
 
 
-def test_phone_and_preferred_contact_are_saved(resident):
+def test_a_phone_number_is_saved(resident):
     assert ok(resident.get("/api/me"))["phone"] == ""
-    sent = {"phone": " 651-555-0142 x3 ", "preferred_contact": "phone"}
-    changed = ok(resident.put(PROFILE, json=sent))
-    assert (changed["phone"], changed["preferred_contact"]) == ("651-555-0142 x3", "phone")
-    me = ok(resident.get("/api/me"))
-    assert (me["phone"], me["preferred_contact"]) == ("651-555-0142 x3", "phone")
+    assert ok(resident.put(PROFILE, json={"phone": " 651-555-0142 x3 "}))["phone"] == "651-555-0142 x3"
     ok(resident.put(PROFILE, json={"first_name": "Pat"}))
     assert ok(resident.get("/api/me"))["phone"] == "651-555-0142 x3"
 
 
 def test_a_phone_number_that_cannot_be_called_is_refused(resident):
     assert blamed(resident.put(PROFILE, json={"phone": "call me"})) == ["phone"]
-    assert blamed(resident.put(PROFILE, json={"preferred_contact": "fax"})) == ["preferred_contact"]
 
 
-def test_a_call_or_text_needs_a_number(resident):
-    assert blamed(resident.put(PROFILE, json={"preferred_contact": "text"})) == ["phone"]
-    ok(resident.put(PROFILE, json={"phone": "651-555-0142", "preferred_contact": "text"}))
-    assert blamed(resident.put(PROFILE, json={"phone": ""})) == ["phone"]
-    ok(resident.put(PROFILE, json={"phone": "", "preferred_contact": "email"}))
+def test_a_way_to_be_reached_saved_earlier_is_not_shown_and_does_not_hold_the_number(resident):
+    ok(resident.put(PROFILE, json={"phone": "651-555-0142"}))
+    sql("UPDATE users SET preferred_contact = 'text' WHERE id = %s", resident.user["id"])
+    assert "preferred_contact" not in ok(resident.get("/api/me"))
+    assert ok(resident.put(PROFILE, json={"phone": ""}))["phone"] == ""
 
 
 def test_signing_up_asks_for_a_name(anon_client):
@@ -237,7 +232,7 @@ def test_cities_that_share_a_server_keep_their_addresses_apart(resident, monkeyp
 
 
 def test_a_full_backup_brings_the_details_back(resident, admin_client):
-    ok(resident.put(PROFILE, json={"phone": "651-555-0142", "preferred_contact": "text"}))
+    ok(resident.put(PROFILE, json={"phone": "651-555-0142"}))
     add(resident, is_mailing=True)
     before = saved(resident)
     archive = download_archive(admin_client)
@@ -276,7 +271,7 @@ def test_a_backup_from_before_there_were_addresses_can_be_restored(resident, adm
     assert "user_addresses" not in json.loads(parts["manifest.json"])["table_checksums"]
     assert restore(admin_client, out.getvalue()).status_code == 200
     me = ok(sign_in(resident.user["username"]).get("/api/me"))
-    assert (me["phone"], me["preferred_contact"], me["addresses"]) == ("", "", [])
+    assert (me["phone"], me["addresses"]) == ("", [])
 
 
 def test_two_addresses_saved_at_once_leave_one_mailing_address(resident):

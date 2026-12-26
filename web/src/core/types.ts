@@ -64,7 +64,6 @@ export interface UserPayload {
   first_name?: string;
   last_name?: string;
   phone?: string;
-  preferred_contact?: '' | 'email' | 'phone' | 'text';
   email_verified?: boolean;
   addresses?: SavedAddress[];
   must_change_password?: boolean;
@@ -79,7 +78,6 @@ export interface MePayload extends UserPayload {
   first_name: string;
   last_name: string;
   phone: string;
-  preferred_contact: '' | 'email' | 'phone' | 'text';
   addresses: SavedAddress[];
   is_default_password: boolean;
   must_change_password: boolean;

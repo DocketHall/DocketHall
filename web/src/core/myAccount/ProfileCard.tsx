@@ -37,7 +37,7 @@ export default function ProfileCard({ account, actions }: ProfileCardProps) {
   const field = (name: string) => ({
     name,
     value: profile[name],
-    onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
       const { value } = e.target;
       setProfile((p) => ({ ...p, [name]: value }));
     },
@@ -62,14 +62,6 @@ export default function ProfileCard({ account, actions }: ProfileCardProps) {
             <input {...field('phone')} type="tel" autoComplete="tel" maxLength={40} />
           </Field>
         </div>
-        <Field label="Best way to reach you" hint="Only you see this for now. It does not change the emails the city already sends you.">
-          <select {...field('preferred_contact')}>
-            <option value="">No preference</option>
-            <option value="email">Email</option>
-            <option value="phone">Phone call</option>
-            <option value="text">Text message</option>
-          </select>
-        </Field>
         <FormError error={profileError} />
         <div className="form-actions">
           <BusyButton type="submit" className="btn primary" busy={savingProfile}>

@@ -24,7 +24,7 @@ import type { FieldValues } from '../formFields.js';
 import type { SavedAddress } from '../types.js';
 import type { AccountData } from './types.js';
 
-const NO_PROFILE = { first_name: '', last_name: '', email: '', phone: '', preferred_contact: '' };
+const NO_PROFILE = { first_name: '', last_name: '', email: '', phone: '' };
 
 /** The account's activity, and the profile fields it fills in. */
 export function useAccountSummary() {
