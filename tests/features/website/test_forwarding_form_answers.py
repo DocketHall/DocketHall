@@ -80,6 +80,14 @@ def test_answers_over_the_limit_wait_and_are_sent_together(admin_client, anon_cl
     assert "First" not in together[2]
 
 
+def test_an_answer_forwarded_at_once_is_the_one_just_given(admin_client, anon_client, mail):
+    form = make_form(admin_client)
+    for note in ("First", "Second"):
+        ok(anon_client.post(f"/api/forms/public/{form}/submit", json={"submitter_name": "Pat", "responses": {"note": note}}), 201)
+    first, second = (body for _, _, body in mail)
+    assert "- Note: First" in first and "- Note: Second" in second and "First" not in second
+
+
 def test_a_flood_makes_one_message_in_ten_minutes(admin_client, mail):
     form, other = make_form(admin_client), make_form(admin_client)
     answers_waiting(form, 150)
