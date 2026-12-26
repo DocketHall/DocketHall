@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
@@ -25,9 +25,10 @@ import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { useViewFocus } from '../../core/useViewFocus.js';
+import { focusElement, useViewFocus } from '../../core/useViewFocus.js';
 import { usePdfUpload } from '../../core/usePdfUpload.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
+import { agendaReturn } from './agendaReturn.js';
 import MySubmissions from './council/MySubmissions.jsx';
 import ProposalAttachments from './council/ProposalAttachments.jsx';
 import ProposalFields from './council/ProposalFields.jsx';
@@ -41,9 +42,11 @@ import type { FormMessage, Submission, SubmissionDoc, TargetAgenda, UploadCheck 
 interface CouncilPageProps {
   me?: UserPayload | null;
   onNavigate?: (hash: string) => void;
+  /** Opened from the staff's Submission Backlog, which it leads back to. */
+  staffView?: boolean;
 }
 
-export default function CouncilPage({ me = null, onNavigate }: CouncilPageProps) {
+export default function CouncilPage({ me = null, onNavigate, staffView = false }: CouncilPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [targets, setTargets] = useState<TargetAgenda[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -58,7 +61,15 @@ export default function CouncilPage({ me = null, onNavigate }: CouncilPageProps)
   const { uploadFile, overrideDialog } = usePdfUpload(me);
   const warnStored = (check: UploadCheck | null | undefined, file: File) => warnUploadCheck(check, file, showToast);
   const formHeadingRef = useViewFocus(editingId);
-  usePageTitle(editing ? `Edit proposal: ${editing.title}` : '');
+  usePageTitle(editing ? `Edit proposal: ${editing.title}` : staffView ? 'Propose Agenda Item' : '');
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  // The shell sees one section in the backlog and this form, so it does not move focus between them.
+  useEffect(() => {
+    if (!staffView) return undefined;
+    focusElement(titleRef.current);
+    return () => { agendaReturn.id = 0; };
+  }, [staffView]);
 
   const loadData = useCallback(async () => {
     const [tgts, subs] = await Promise.all([
@@ -180,9 +191,14 @@ export default function CouncilPage({ me = null, onNavigate }: CouncilPageProps)
   return (
     <section id="section-council">
       <div className="between wraps-head">
-        <h1 className="flush">Propose Agenda Item</h1>
+        <h1 ref={titleRef} className="flush">Propose Agenda Item</h1>
         <div className="actions">
-          {onNavigate && (
+          {onNavigate && staffView && (
+            <button type="button" className="btn sm" onClick={() => onNavigate('#agendas/queue')}>
+              &larr; Back to Proposals
+            </button>
+          )}
+          {onNavigate && !staffView && (
             <button type="button" className="btn sm" onClick={() => onNavigate('#finalized-agendas')}>
               View Finalized Agendas &rarr;
             </button>

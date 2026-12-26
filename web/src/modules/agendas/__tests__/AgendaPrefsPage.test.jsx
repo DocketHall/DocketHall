@@ -196,6 +196,22 @@ describe('changing agenda settings', () => {
     }]);
   });
 
+  it.each([
+    ['Add governing body (e.g. Finance Committee)', 'Add Body', 'town council', 'Type the name of the body first.', '"Town Council" is already on the list.'],
+    ['Add section (e.g. Executive Session)', 'Add Section', 'New Business', 'Type the name of the section first.', '"New Business" is already on the list.'],
+    ['Add category (e.g. Archived Agendas)', 'Add Category', 'Finalized Agendas', 'Type the name of the category first.', '"Finalized Agendas" is already on the list.'],
+  ])('says why a name was not added: %s', async (box, add, taken, blank, duplicate) => {
+    await open('structure', 'Save Preferences');
+    fireEvent.click(button(add));
+    expect(screen.getByRole('alert')).toHaveTextContent(blank);
+    expect(screen.getByLabelText(box)).toHaveAccessibleDescription(blank);
+    fill(box, taken);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByLabelText(box), { key: 'Enter' });
+    expect(screen.getByRole('alert')).toHaveTextContent(duplicate);
+    expect(screen.getByLabelText(box)).toHaveValue(taken);
+  });
+
   it('does not offer to remove the last body or category', async () => {
     table[PREFS] = { ...saved, bodies: ['Town Council'], categories: [saved.categories[0]] };
     await open('structure', 'Save Preferences');

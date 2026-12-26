@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { holdFocus } from '../../../core/holdFocus.js';
+import AddName from './AddName.jsx';
 import type usePrefsForm from './usePrefsForm.js';
 
 interface CategoriesEditorProps {
@@ -30,7 +31,7 @@ export default function CategoriesEditor({ prefs }: CategoriesEditorProps) {
     <>
       <h2 className="panel-title">Agenda Categories</h2>
       <p className="muted flush-top gap-below-sm">
-        Categories shown in Manage Agendas. Moving an agenda into a category marked &ldquo;Final&rdquo; finalizes and publishes it: its items can no longer be changed, and only an administrator can move it out again.
+        Categories shown in Manage Agendas. Moving an agenda into a category marked &ldquo;Final&rdquo; finalizes and publishes it: items can no longer be added or removed, a change to an item&rsquo;s wording marks the agenda Amended, and only an administrator can move it out again.
       </p>
       <div className="stack-md gap-below">
         {categories.map((cat, idx) => (
@@ -62,47 +63,25 @@ export default function CategoriesEditor({ prefs }: CategoriesEditorProps) {
           </div>
         ))}
       </div>
-      <div className="row inline-row gap-below">
-        <div className="field field-lg">
-          <label className="labelled-field">
-            <span>Add category</span>
-            <input aria-label="Add category (e.g. Archived Agendas)"
-              placeholder="Add category (e.g. Archived Agendas)"
-              value={newCatName}
-              onChange={(e) => setNewCatName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  const v = newCatName.trim();
-                  if (v && !categories.some(c => c.name === v)) {
-                    setCategories(prev => [...prev, { name: v, warn_on_leave: newCatWarn }]);
-                  }
-                  setNewCatName('');
-                  setNewCatWarn(false);
-                }
-              }}
-            />
-          </label>
-        </div>
+      <AddName
+        kind="category"
+        label="Add category"
+        hint="Add category (e.g. Archived Agendas)"
+        buttonLabel="Add Category"
+        value={newCatName}
+        onChange={setNewCatName}
+        names={categories.map((c) => c.name)}
+        onAdd={(name) => {
+          setCategories(prev => [...prev, { name, warn_on_leave: newCatWarn }]);
+          setNewCatWarn(false);
+        }}
+        className="row inline-row gap-below"
+      >
         <label className="check-option">
           <input type="checkbox" aria-label="Final: new category" className="fit-width" checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
           <span>Final</span>
         </label>
-        <button
-          type="button"
-          className="btn sm"
-          onClick={() => {
-            const v = newCatName.trim();
-            if (v && !categories.some(c => c.name === v)) {
-              setCategories(prev => [...prev, { name: v, warn_on_leave: newCatWarn }]);
-            }
-            setNewCatName('');
-            setNewCatWarn(false);
-          }}
-        >
-          Add Category
-        </button>
-      </div>
+      </AddName>
     </>
   );
 }

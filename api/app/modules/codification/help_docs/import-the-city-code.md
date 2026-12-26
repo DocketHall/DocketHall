@@ -23,7 +23,7 @@ Staff with permission to manage the city code.
 
 1. Open [**City Code Editor**](/app/codification-admin) and select **Bulk Import & Codify Studio**.
 2. Choose a **Target Chapter**, or leave it on automatic detection.
-3. Leave **Publish immediately** unchecked so you can review first. Check **OCR fallback** for scanned pages.
+3. Leave **Publish immediately** and **Overwrite existing** unchecked, as they are at first, so you can review before anything changes. Check **OCR fallback** for scanned pages.
 4. For files, stay on **Upload PDFs / Folder / .zip**. Use **Select PDF / .zip Files** or **Select Folder**, then **Analyze & Preview Tree**.
 5. For a website, select **Crawl Website / Bulk URLs**, enter the address and select **Scan Webpage for PDFs**. Choose the links, then select **Analyze Selected**.
 6. In the preview, correct section numbers and titles. Use **Flatten into 1 Doc** or **Remove** where the split is wrong.

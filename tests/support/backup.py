@@ -72,7 +72,12 @@ def make_chapter(admin, **fields) -> int:
 
 def make_section(admin, chapter=None, number="1-1", **fields) -> int:
     body = {"chapter_id": chapter or make_chapter(admin), "section_number": number, "title": "Setbacks", "is_published": True, **fields}
-    return ok(admin.post("/api/codification/sections", json=body), 201)["id"]
+    # Staff cannot publish a section with nothing to read, but a city may have some from before.
+    empty = body["is_published"] and not (body.get("body") or body.get("source_pdf_url"))
+    section = ok(admin.post("/api/codification/sections", json={**body, "is_published": body["is_published"] and not empty}), 201)["id"]
+    if empty:
+        sql("UPDATE code_sections SET is_published = TRUE WHERE id = %s", section)
+    return section
 
 
 def attach_pdf(section, data=b"%PDF-1.4 a stored file") -> str:

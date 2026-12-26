@@ -17,9 +17,10 @@
 
 import SectionPdfLink from './SectionPdfLink.jsx';
 import React from 'react';
-import { formatDate, formatDateOnly } from '../../../core/api.js';
+import { formatDate } from '../../../core/api.js';
 import { StructuredCodeBody } from '../codeHelpers.jsx';
 import SectionChildren, { type SectionChildrenProps } from './SectionChildren.jsx';
+import EffectiveDate from './EffectiveDate.jsx';
 import SectionHeader from './SectionHeader.jsx';
 import type { OpenSection, PageHeadingProps, TreeSection } from '../types.js';
 
@@ -28,7 +29,7 @@ function SectionMeta({ section: activeSection }: { section: TreeSection }) {
   return (
     <div className="cluster muted small-text gap-below">
       {activeSection.ordinance_ref && <span>Ordinance: <strong>{activeSection.ordinance_ref}</strong></span>}
-      {activeSection.effective_date && <span>Effective: <strong>{formatDateOnly(activeSection.effective_date)}</strong></span>}
+      {activeSection.effective_date && <EffectiveDate date={activeSection.effective_date} />}
       {activeSection.updated_at && <span>Updated: {formatDate(activeSection.updated_at)}</span>}
     </div>
   );

@@ -187,6 +187,14 @@ describe('adopting an ordinance into the code', () => {
     await waitFor(() => expect(onCodified).toHaveBeenCalledWith(agenda));
   });
 
+  it('says when the text shows before it takes effect', async () => {
+    await open();
+    fill('Effective Date', '2099-01-01');
+    expect(screen.getByText(/marked as not in effect until/)).toBeInTheDocument();
+    fill('Effective Date', '2020-01-01');
+    expect(screen.queryByText(/marked as not in effect until/)).not.toBeInTheDocument();
+  });
+
   it('shows why an item that did not pass is refused and keeps the text', async () => {
     const onCodified = await open();
     fill('Adopted Code Text', 'New text');

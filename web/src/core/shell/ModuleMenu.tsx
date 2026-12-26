@@ -20,6 +20,7 @@ import type { ActiveNavMeta, Features, ModuleMenuData, Navigate, NavItem, OpenSu
 import ServiceIcon from '../ServiceIcon.jsx';
 import { isFeatureOn } from '../features.js';
 import NavLink from './NavLink.jsx';
+import { findNavItem } from './routes.js';
 
 interface ModuleMenuProps {
   mod: ModuleMenuData;
@@ -39,7 +40,7 @@ interface ModuleMenuProps {
 
 function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features }: ModuleMenuProps & { it: NavItem }) {
   const cleanHash = hash.split('?')[0];
-  const isItemActive = cleanHash === it.section || (activeSection === it.section && !mod.items.some((other) => other.section === cleanHash));
+  const isItemActive = findNavItem([mod], cleanHash, activeSection)?.item === it;
   return (
     <NavLink section={it.section} active={isItemActive} navigate={navigate}>
       {<ServiceIcon id={it.icon || it.section} size={13} />}
@@ -92,7 +93,7 @@ export default function ModuleMenu(props: ModuleMenuProps) {
     );
   }
 
-  const hasActiveChild = mod.items.some(it => it.section === cleanHash || it.section === activeSection);
+  const hasActiveChild = findNavItem([mod], cleanHash, activeSection) !== null;
   const isOpen = q ? true : (openSubmenus[mod.id] !== undefined ? !!openSubmenus[mod.id] : hasActiveChild);
   return (
     <div className="nav-group">

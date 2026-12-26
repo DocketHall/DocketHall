@@ -58,7 +58,7 @@ def test_pages_come_before_the_code_and_meetings(admin_client, anon_client):
     chapter = ok(admin_client.post("/api/codification/chapters", json={
         "code_prefix": "9", "title": "Land", "is_published": True}), 201)["id"]
     ok(admin_client.post("/api/codification/sections", json={
-        "chapter_id": chapter, "section_number": "9.1", "title": "Zoning districts", "is_published": True}), 201)
+        "chapter_id": chapter, "section_number": "9.1", "title": "Zoning districts", "body": "Text", "is_published": True}), 201)
     ok(admin_client.post("/api/calendar/events", json={"title": "Zoning open house", "event_date": "2031-01-02"}), 201)
     ok(admin_client.post("/api/notices", json={"title": "Zoning notice", "category": "bid"}), 201)
     page(admin_client, "Zoning help")

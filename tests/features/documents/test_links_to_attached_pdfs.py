@@ -165,7 +165,8 @@ def test_without_a_city_address_both_paths_are_printed_and_nothing_is_linked(adm
 # ------------------------------------------------------------------ the City Code
 def section(admin, chapter, number, title, parent=None, published=True, raw=None):
     made = ok(admin.post("/api/codification/sections", json={
-        "chapter_id": chapter, "parent_id": parent, "section_number": number, "title": title, "is_published": published}), 201)["id"]
+        "chapter_id": chapter, "parent_id": parent, "section_number": number, "title": title}), 201)["id"]
+    sql("UPDATE code_sections SET is_published = %s WHERE id = %s", published, made)
     if raw:
         key = f"code/{uid()}.pdf"
         document_storage().put_object(document_bucket(), key, io.BytesIO(raw), length=len(raw), content_type="application/pdf")

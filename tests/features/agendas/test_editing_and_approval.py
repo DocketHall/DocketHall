@@ -29,7 +29,7 @@ import pytest
 
 from tests.support.accounts import choose_own_password
 from tests.support.rows import row
-from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
+from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.paths import REPO
 
 
@@ -137,8 +137,8 @@ def test_finalize_service_matches_rest(admin_client, notices):
     with pool.connection() as conn, conn.transaction():
         agenda, changed = finalize_agenda(conn, agenda_id, user)
         assert notices == []
-    assert changed and agenda["status"] == "Finalized Agendas"
-    notify_agenda_finalized(agenda, user)
+        assert changed and agenda["status"] == "Finalized Agendas"
+        notify_agenda_finalized(agenda, user, conn=conn)
     assert notices == ["agendas", "agenda.finalized"]
     with pool.connection() as conn:
         assert finalize_agenda(conn, agenda_id, user)[1] is False
@@ -254,7 +254,7 @@ def test_live_board_hides_votes_until_broadcast_or_approved(admin_client, anon_c
     assert shown["active_item"]["tally"]["aye"] == 2
 
     admin_client.patch(f"/api/agendas/{agenda_id}/live-board", json={"live_board_active": False})
-    patch_agenda(admin_client, agenda_id, minutes_status="approved")
+    patch_agenda(admin_client, agenda_id, meeting_date=HELD, minutes_status="approved")
     assert board()["active_item"]["minutes_vote"] == "2-0"
 
 
@@ -410,7 +410,7 @@ def test_codifying_does_not_change_approved_minutes(admin_client, chapter_id):
     record_outcome(
         admin_client, agenda["id"], agenda["items"][0]["id"], minutes_roll_call=[{"member": "A", "vote": "aye"}]
     )
-    patch_agenda(admin_client, agenda["id"], minutes_status="approved")
+    patch_agenda(admin_client, agenda["id"], meeting_date=HELD, minutes_status="approved")
     recorded = get_agenda(admin_client, agenda["id"])["items"][0]
     assert adopt(admin_client, agenda, chapter_id, body="Signs.").status_code == 200
     item = get_agenda(admin_client, agenda["id"])["items"][0]

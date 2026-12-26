@@ -204,6 +204,7 @@ MODULE = CivicModule(
         groups=("agendas",),
         webhooks={"agenda.finalized": "Agenda Finalized / Published"},
         own_events=("agendas_", "agenda."),
+        everyone_unless_chosen={"agendas_council_submission": "agendas.manage"},
         bell=BellItems(
             pages.action_items,
             keys=("agenda-proposal-", "agenda-comment-", "agenda-speaker-", "agenda-packet-"),

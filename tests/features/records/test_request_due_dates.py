@@ -15,6 +15,8 @@
 
 """The date by which a public records request must be answered."""
 
+from zoneinfo import ZoneInfo
+
 import pytest
 
 from tests.support.payments import ok, sql
@@ -39,3 +41,26 @@ def test_something_that_is_not_a_date_is_refused(admin_client, request_number, d
 def test_a_new_date_is_saved(admin_client, request_number):
     ok(admin_client.patch(f"/api/records/requests/{request_number}", json={"due_date": " 2099-03-01 "}))
     assert saved() == "2099-03-01"
+
+
+@pytest.mark.parametrize(("date", "accepted"), [("2026-03-01", False), ("2026-03-02", True)])
+def test_a_due_date_is_not_before_the_day_the_request_came_in(admin_client, request_number, monkeypatch, date, accepted):
+    monkeypatch.setattr("app.modules.records.requests.city_timezone", lambda conn: ZoneInfo("America/Chicago"))
+    # Already the 3rd in London, but late on the 2nd in the city.
+    sql("UPDATE public_records_requests SET created_at = '2026-03-03T03:00:00Z'")
+    res = admin_client.patch(f"/api/records/requests/{request_number}", json={"due_date": date})
+    if accepted:
+        ok(res)
+        assert saved() == date
+        return
+    assert res.status_code == 400
+    (problem,) = res.json()["detail"]
+    assert problem["loc"][-1] == "due_date" and "2 Mar 2026" in problem["msg"]
+    assert saved() == "2099-01-31"
+
+
+def test_an_early_due_date_saved_before_does_not_stop_other_changes(admin_client, request_number):
+    sql("UPDATE public_records_requests SET due_date = '2020-01-01'")
+    ok(admin_client.patch(f"/api/records/requests/{request_number}", json={"due_date": "2020-01-01", "assigned_to": "Lee"}))
+    ok(admin_client.patch(f"/api/records/requests/{request_number}", json={"due_date": ""}))
+    assert saved() == ""

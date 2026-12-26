@@ -97,6 +97,26 @@ describe('City Code section editor', () => {
     });
   });
 
+  it('lets staff save without emailing subscribers, and emails them once while they keep correcting', async () => {
+    routes.push(['PATCH', '/sections/7', () => jsonResponse({ ...SECTION, subscribers_emailed: true, updated_at: 'second' })]);
+    renderEditor();
+    const email = () => screen.getByRole('checkbox', { name: 'Email City Code subscribers about this change' });
+    const save = async (body, times) => {
+      fireEvent.change(screen.getByLabelText('Codified Text'), { target: { value: body } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+      await waitFor(() => expect(callsTo('PATCH', '/sections/7')).toHaveLength(times));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save Section' })).toBeEnabled());
+      return JSON.parse(callsTo('PATCH', '/sections/7')[times - 1].body);
+    };
+    expect(email()).toBeChecked();
+    expect(await save('Amended.', 1)).not.toHaveProperty('notify_subscribers');
+    expect(email()).not.toBeChecked();
+    expect(await save('Amended again.', 2)).toMatchObject({ notify_subscribers: false });
+    // A draft emails nobody, so there is nothing to choose.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Published in Public City Code' }));
+    expect(screen.queryByRole('checkbox', { name: /Email City Code subscribers/ })).not.toBeInTheDocument();
+  });
+
   it('keeps the typed text and offers a reload when someone else saved first', async () => {
     routes.push(['PATCH', '/sections/7', () => jsonResponse({ detail: 'Someone else changed this section after you opened it. Reload it.' }, 409)]);
     const { onReload } = renderEditor();

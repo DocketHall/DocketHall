@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { holdFocus } from '../../../core/holdFocus.js';
+import AddName from './AddName.jsx';
 import type usePrefsForm from './usePrefsForm.js';
 
 interface BodiesEditorProps {
@@ -50,37 +51,16 @@ export default function BodiesEditor({ prefs }: BodiesEditorProps) {
           </span>
         ))}
       </div>
-      <div className="row gap-below">
-        <div className="field field-lg">
-          <label className="labelled-field">
-            <span>Add governing body</span>
-            <input aria-label="Add governing body (e.g. Finance Committee)"
-              placeholder="Add governing body (e.g. Finance Committee)"
-              value={newBody}
-              onChange={(e) => setNewBody(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  const v = newBody.trim();
-                  if (v && !bodies.includes(v)) setBodies(prev => [...prev, v]);
-                  setNewBody('');
-                }
-              }}
-            />
-          </label>
-        </div>
-        <button
-          type="button"
-          className="btn sm"
-          onClick={() => {
-            const v = newBody.trim();
-            if (v && !bodies.includes(v)) setBodies(prev => [...prev, v]);
-            setNewBody('');
-          }}
-        >
-          Add Body
-        </button>
-      </div>
+      <AddName
+        kind="body"
+        label="Add governing body"
+        hint="Add governing body (e.g. Finance Committee)"
+        buttonLabel="Add Body"
+        value={newBody}
+        onChange={setNewBody}
+        names={bodies}
+        onAdd={(name) => setBodies(prev => [...prev, name])}
+      />
     </>
   );
 }

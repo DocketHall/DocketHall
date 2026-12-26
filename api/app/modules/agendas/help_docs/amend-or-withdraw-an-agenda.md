@@ -40,7 +40,7 @@ To withdraw the agenda for a cancelled meeting (administrator):
 ## What happens next
 
 - A correction made while the agenda is public marks it **Amended**. The **Status Log** records changes. Subscribers are not emailed about a correction.
-- Withdrawing removes the agenda from the public list. Emails already sent are not recalled.
+- Withdrawing removes the agenda from the public list. Subscribers are emailed that it was withdrawn, unless the meeting's day has passed. The email does not say that the meeting is cancelled. Emails already sent are not recalled.
 - Finalizing again publishes it again and sends the publication emails again. The **Amended** mark from earlier changes is cleared, so say in the title or a notice what changed.
 
 ## How to undo it

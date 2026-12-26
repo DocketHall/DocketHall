@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """The words of the generated minutes."""
 
-from tests.support.agendas import make_agenda, patch_agenda
+from tests.support.agendas import HELD, make_agenda, patch_agenda
 from tests.support.payments import ok
 from tests.support.permits import pdf_text
 
@@ -38,7 +38,7 @@ def test_the_minutes_print_who_came_and_what_was_decided(admin_client):
         assert part in draft, part
     assert draft.count("NewBusiness") == 1
     assert "(PENDINGAPPROVAL)" in draft and "Attestation" not in draft
-    patch_agenda(admin_client, meeting["id"], minutes_status="approved")
+    patch_agenda(admin_client, meeting["id"], meeting_date=HELD, minutes_status="approved")
     final = pdf_text(admin_client.get(f"{url}/minutes.pdf").content)
     assert "MEETINGMINUTES(APPROVED)" in final and "PENDING" not in final
     assert "Approvedpublicminutesfor" in final and f"(MeetingID#{meeting['id']})" in final

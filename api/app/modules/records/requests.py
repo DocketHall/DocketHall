@@ -23,13 +23,14 @@ from fastapi import HTTPException, Request
 from ... import mail
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...civic_time import city_today
+from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...field_errors import field_error
 from ...money import require_plain_amount
 from ...public_limits import may_email_staff
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
+from ...site_settings.contact import city_hall
 from ...sla import get_sla_target_days
 from ...storage import remove_storage_objects
 from .queries import change_request, delete_request_row, insert_request, lock_request, number_request
@@ -121,25 +122,43 @@ def _acknowledge(row: Row, *, conn: Conn) -> bool:
     return held
 
 
-# status: (headline, what happened, what to do next when no file is waiting)
+# status: (headline, what happened, what to contact City Hall for when no file is waiting)
 _ANSWERS = {
-    "ready": ("Ready", "The city has finished your public records request", "Contact City Hall to ask how to get the records."),
-    "fulfilled": ("Answered", "The city has answered your public records request", "Contact City Hall if something is missing."),
-    "denied": ("Denied", "The city has denied your public records request", "Contact City Hall if you have questions about this decision."),
+    "ready": ("Ready", "The city has finished your public records request", "to ask how to get the records"),
+    "fulfilled": ("Answered", "The city has answered your public records request", "if something is missing"),
+    "denied": ("Denied", "The city has denied your public records request", "if you have questions about this decision"),
 }
+
+
+def _next_step(conn: Conn, row: Row, reason_to_ask: str) -> str:
+    """What the requester does now. Without the site's address the message has no link, so it names none."""
+    if not (row["fulfillment_filename"] and row["status"] in ("ready", "fulfilled")):
+        return f"Contact {city_hall(conn)} {reason_to_ask}."
+    if mail.email_base_url():
+        return "A file is waiting for you. Open the link below and select Download."
+    return (
+        f"A file is waiting for you. Look up request {row['request_number']} under Public Records on the city's website, "
+        f"or contact {city_hall(conn)} to get it."
+    )
+
+
+def _explanation(row: Row) -> str:
+    """What staff wrote to the requester. A denial without a reason says that there is none."""
+    if row["response_notes"].strip():
+        return f"The city's reason: {row['response_notes']}" if row["status"] == "denied" else row["response_notes"]
+    return "The city did not write down a reason. You can ask for one." if row["status"] == "denied" else ""
 
 
 def email_requester(row: Row, *, conn: Conn) -> None:
     """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
     if not row["requester_email"] or "@" not in row["requester_email"]:
         return
-    headline, happened, without_file = _ANSWERS[row["status"]]
-    has_file = row["fulfillment_filename"] and row["status"] in ("ready", "fulfilled")
+    headline, happened, reason_to_ask = _ANSWERS[row["status"]]
     parts = (
         f"Hello{' ' + row['requester_name'] if row['requester_name'] else ''},",
         f"{happened} ({row['request_number']}: {row['subject']}).",
-        row["response_notes"] or "",
-        "A file is waiting for you. Open the link below and select Download." if has_file else without_file,
+        _explanation(row),
+        _next_step(conn, row, reason_to_ask),
     )
     mail.send_direct_email(
         [row["requester_email"]],
@@ -158,6 +177,13 @@ def _require_answer(row: Row) -> None:
             "such as no matching records or records handed over another way.",
             "response_notes",
         )
+
+
+def _require_due_after_received(conn: Conn, due_date: str, locked: Row) -> None:
+    """Refuse a new due date before the day the request came in. One saved earlier does not stop other changes."""
+    received = locked["created_at"].astimezone(city_timezone(conn)).date()
+    if due_date and due_date != locked["due_date"] and due_date < received.isoformat():
+        raise field_error(f"The request came in on {in_words(received)}. Choose that day or a later one.", "due_date")
 
 
 def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
@@ -180,6 +206,8 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
         locked = lock_request(conn, req_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Records request not found")
+        if due_date is not None:
+            _require_due_after_received(conn, due_date, locked)
         prev_status = (locked["status"] or "").strip().lower()
         row = change_request(conn, req_id, {name: value for name, value in changes.items() if value is not None})
         if norm_status is not None or body.response_notes is not None:

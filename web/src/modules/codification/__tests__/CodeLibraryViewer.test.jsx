@@ -63,6 +63,21 @@ describe('public City Code reader', () => {
     await sectionHeading('101');
   });
 
+  it.each([
+    ['one section', '/code?sec=102'],
+    ['the whole chapter', '/code?ch=1XX'],
+  ])('marks text that is not in effect yet (%s)', async (_view, url) => {
+    const [first, second] = chapters[0].sections;
+    Object.assign(first, { effective_date: '2020-01-02' });
+    Object.assign(second, { effective_date: '2099-01-02' });
+    window.history.replaceState(null, '', url);
+    render(<CodeLibraryViewer standalone />);
+    expect(await screen.findByText('Not in effect yet.')).toBeInTheDocument();
+    expect(screen.getAllByText('Not in effect yet.')).toHaveLength(1);
+    delete first.effective_date;
+    delete second.effective_date;
+  });
+
   it('moves focus to the heading of an opened section', async () => {
     window.history.replaceState(null, '', '/code?sec=101');
     render(<CodeLibraryViewer standalone />);

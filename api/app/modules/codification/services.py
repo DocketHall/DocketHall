@@ -29,6 +29,7 @@ from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
+from ...field_errors import field_error
 from ...rows import Conn, Row
 from ...storage import remove_storage_objects
 from ...subscriptions import notify_topic_subscribers
@@ -73,6 +74,12 @@ def require_printable(body: str) -> str:
     if problem := table_problem(body):
         raise HTTPException(status_code=400, detail=problem)
     return body
+
+
+def require_text_to_publish(conn: Conn, section_id: int) -> None:
+    """Refuse a published section that would show residents nothing: no text, no PDF and nothing under it."""
+    if queries.sections_without_text(conn, [section_id]):
+        raise field_error("Add the section's text or its PDF before you publish it.", "body")
 
 
 def norm_node_type(val: str | None) -> str:
@@ -221,6 +228,8 @@ def add_section(body: SectionIn, user: dict) -> dict:
             "section_id": row["id"], "ordinance_number": values["ordinance_ref"], "effective_date": values["effective_date"],
             "change_summary": "Section created", "new_body": values["body"], "edited_by": user["username"],
         })
+        if body.is_published:
+            require_text_to_publish(conn, row["id"])
         if section_publicly_visible(conn, row["id"]):
             announce_section_update({"section_number": sec_num, "title": title, "announce": "added"}, conn=conn)
     record_audit(user["username"], "codification.section_created", "code_sections", row["id"], f"Created section {sec_num}: {title}")
@@ -290,6 +299,9 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
     if updates:
         queries.update_section(conn, section_id, updates)
         new = queries.section(conn, section_id) or cur
+    # A section that was published empty before this rule can still get a new title or number.
+    if new["is_published"] and any(key in updates for key in ("is_published", "body", "source_pdf_url", "node_type")):
+        require_text_to_publish(conn, section_id)
     summary = str(changes.get("change_summary") or "").strip()
     text_changed = any(k in updates for k in _SECTION_TEXT_FIELDS)
     published_change = ("Published" if new["is_published"] else "Unpublished") if "is_published" in updates else ""
@@ -360,7 +372,9 @@ def edit_section(section_id: int, body: SectionPatch, user: dict) -> dict:
     try:
         with pool.connection() as conn, conn.transaction():
             section = apply_section_update(conn, section_id, changes, user)
-            announce_section_update(section, conn=conn)
+            emailed = bool(section["announce"]) and body.notify_subscribers
+            if emailed:
+                announce_section_update(section, conn=conn)
     except UniqueViolation:
         raise HTTPException(status_code=409, detail="Section number already exists in this chapter") from None
     if section["changed_fields"]:
@@ -370,6 +384,7 @@ def edit_section(section_id: int, body: SectionPatch, user: dict) -> dict:
         )
     result = {k: v for k, v in section.items() if k != "announce"}
     result["warnings"] = image_alt_warnings(result.get("body"))
+    result["subscribers_emailed"] = emailed
     return result
 
 

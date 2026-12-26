@@ -258,7 +258,7 @@ def matching_requests(conn: Conn, *, status: str, words: str, limit: int, offset
 
 def lock_request(conn: Conn, req_id: int) -> Row | None:
     return conn.execute(
-        "SELECT fulfillment_object_key, status FROM public_records_requests WHERE id = %s FOR UPDATE", (req_id,)
+        "SELECT fulfillment_object_key, status, due_date, created_at FROM public_records_requests WHERE id = %s FOR UPDATE", (req_id,)
     ).fetchone()
 
 

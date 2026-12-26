@@ -30,9 +30,11 @@ export function getWorkspaceRoute() {
   return (location.hash || '').replace(/^#/, '');
 }
 
-/** The menu item a route belongs to: its own entry first, then its section's. */
+/** The menu item a route belongs to: its own entry first, then the entry of the address above it, then its section's. */
 export function findNavItem(menus: ModuleMenu[], route: string, section: string | null | undefined) {
-  for (const target of [route, section]) {
+  const parts = route.split('/');
+  const above = parts.slice(1).map((_, i) => parts.slice(0, -1 - i).join('/'));
+  for (const target of [route, ...above, section]) {
     for (const mod of menus) {
       const item = mod.items.find((it) => it.section === target);
       if (item) return { mod, item };
