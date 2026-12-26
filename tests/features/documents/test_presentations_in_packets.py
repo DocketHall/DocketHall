@@ -53,7 +53,7 @@ def drawn(chart_xml, description=""):
 
 
 def rows(html):
-    return [re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row) for row in re.findall(r"<tr>(.*?)</tr>", html)]
+    return [re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row) for row in re.findall(r"<tr[^>]*>(.*?)</tr>", html)]
 
 
 def test_slides_come_in_the_order_of_the_presentation_without_deleted_ones():
