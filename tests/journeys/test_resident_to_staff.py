@@ -335,7 +335,8 @@ def test_agenda_amend_and_contractor_compliance_workflows(admin_client):
     rec = admin_client.post(
         f"/api/permits/compliance-programs/{prog_id}/record-inspection",
         json={
-            "inspected_date": date.today().isoformat(),
+            # Yesterday: the city's day can be one behind the test machine's.
+            "inspected_date": (date.today() - timedelta(days=1)).isoformat(),
             "inspector": "Certified Tester #44",
             "result": "passed",
             "notes": "Annual backflow test passed.",
