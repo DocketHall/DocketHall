@@ -18,6 +18,7 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
 import { rollCallRows } from './rollCall.js';
+import { isAgendaFinalized } from './backlog/agendaRules.js';
 import { announce } from '../../core/announce.js';
 import CurrentItemCard from './live/CurrentItemCard.jsx';
 import MeetingControls from './live/MeetingControls.jsx';
@@ -92,6 +93,8 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
         setIdx={setIdx}
         working={working}
         broadcasting={broadcasting}
+        calledToOrder={/called to order/i.test(agenda.minutes_notes || '')}
+        finalized={isAgendaFinalized(agenda)}
         boardErr={boardErr}
         stampMeetingEvent={stampMeetingEvent}
         toggleBroadcast={toggleBroadcast}
