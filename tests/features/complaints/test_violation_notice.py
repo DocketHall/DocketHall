@@ -206,6 +206,19 @@ def test_the_official_is_printed_by_name_and_title_and_not_by_sign_in_name(admin
     assert f"Issuing Official {shown}" in printed(admin_client, case)
 
 
+def test_each_official_gets_the_name_on_their_own_account(admin_client):
+    from app.db import pool
+    from app.modules.complaints.violation_notices import _official
+
+    accounts = {}
+    for username, first in (("first.officer", "Dana"), ("second.officer", "Sam")):
+        accounts[first] = sql("INSERT INTO users (username, password_hash, role, first_name, last_name) "
+                                "VALUES (%s, 'x', 'non_admin_staff', %s, 'Reed') RETURNING id", username, first)[0]
+    with pool.connection() as conn:
+        for (first, user_id), username in zip(accounts.items(), ("first.officer", "second.officer"), strict=True):
+            assert _official(conn, username, {"id": user_id, "username": username}) == f"{first} Reed"
+
+
 @pytest.mark.parametrize("typed", ["admin", "officer@example.com"])
 def test_an_email_address_or_a_nameless_account_is_no_official(admin_client, case, typed):
     sql("UPDATE users SET first_name = '', last_name = '' WHERE username = 'admin'")
