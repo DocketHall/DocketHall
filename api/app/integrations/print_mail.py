@@ -158,9 +158,9 @@ def _apply_api_url(cfg: dict, api_url: str | None, vendor: str) -> None:
         if raw_api_url:
             raw_api_url = _checked_api_url(raw_api_url, vendor)
         cfg["api_url"] = raw_api_url or _PRINT_VENDOR_DEFAULT_URLS.get(vendor, "https://api.lob.com/v1/letters")
-    elif vendor in _VENDOR_ALLOWED_HOSTS and cfg.get("api_url"):
-        # A vendor changed without its address: the old one belongs to another company.
-        parsed_cur = urlparse(str(cfg["api_url"]).strip())
+    elif vendor in _VENDOR_ALLOWED_HOSTS:
+        # A vendor chosen without its address: none was saved, or the saved one belongs to another company.
+        parsed_cur = urlparse(str(cfg.get("api_url") or "").strip())
         if (parsed_cur.hostname or "").strip().lower() not in _VENDOR_ALLOWED_HOSTS[vendor]:
             cfg["api_url"] = _PRINT_VENDOR_DEFAULT_URLS[vendor]
 

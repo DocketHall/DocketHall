@@ -16,6 +16,7 @@
 
 import hashlib
 import hmac
+import io
 import json
 import time
 
@@ -237,3 +238,35 @@ def test_statements_go_only_to_the_chosen_service(admin_client, monkeypatch, ven
 def test_the_webhook_secret_is_shown_only_masked(admin_client, mail_on):
     seen = ok(admin_client.get(SETTINGS))
     assert seen["webhook_secret_masked"] and SECRET not in str(seen)
+
+
+@pytest.mark.parametrize(("line2", "sent"), [
+    ("Apt 4", "Apt 4"),
+    ("PO Box 12345", "PO Box 12345"),
+    ("", None),
+    ("Oakridge, MN 55000", None),
+    ("Oakridge MN 55000-1234", None),
+])
+def test_the_second_address_line_is_mailed_unless_it_is_the_city_line(admin_client, mail_on, monkeypatch, line2, sent):
+    from app import http_client
+
+    requests = []
+
+    def answer(_service, request):
+        requests.append(request)
+        return io.BytesIO(b'{"id": "ltr_1"}')
+
+    monkeypatch.setattr(http_client, "public_urlopen", answer)
+    batch = import_batch(admin_client, mailing_address_line2=line2, mailing_city="Oakridge", mailing_state="MN", mailing_zip="55000")
+    assert ok(mail(admin_client, batch))["sent_count"] == 1
+    [request] = requests
+    field = b'name="to[address_line2]"\\r\\n\\r\\n'
+    if sent is None:
+        assert field not in request.data
+    else:
+        assert field + sent.encode() + b"\\r\\n" in request.data
+
+
+def test_a_vendor_saved_without_its_address_gets_its_own(admin_client):
+    saved = ok(admin_client.put(SETTINGS, json={"vendor": "postgrid", "api_key": "k"}))
+    assert saved["api_url"] == "https://api.postgrid.com/print-mail/v1/letters"
