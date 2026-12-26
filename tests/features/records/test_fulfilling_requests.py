@@ -74,3 +74,47 @@ def test_a_first_file_added_after_the_answer_is_emailed_once(admin_client, monke
         ok(admin_client.post(f"{url}/fulfillment-file", files={"file": ("wells.txt", b"Safe to drink", "text/plain")}))
 
     assert ["A file is waiting for you" in body for body in sent] == [True] * told
+
+
+def test_a_file_is_refused_before_sending_only_when_the_upload_would_refuse_it(admin_client, monkeypatch):
+    from app.modules.records import request_routes
+
+    url = new_request(admin_client)
+    check = "/api/records/requests/fulfillment-file/check"
+    damaged = "This PDF is damaged and cannot be opened. Save or export it again, then add the new copy."
+    for name, raw, reason in (
+        ("a.pdf", b"%PDF-1.7\nnot really", damaged),
+        ("a.docx", b"not a document", "File is not a valid DOCX"),
+        ("a.pptx", b"PK\x03\x04", "Unsupported document file type"),
+        ("a.txt", b"", "File empty or too large"),
+        ("a.txt", b"x" * 11, "File empty or too large"),
+        ("a.txt", b"x" * 10, ""),
+    ):
+        with monkeypatch.context() as limit:
+            if name == "a.txt":
+                limit.setattr(request_routes, "MAX_REPO_FILE_BYTES", 10)
+            assert ok(admin_client.post(check, files={"file": (name, raw)})) == {"refused": reason, "problems": []}
+            sent = admin_client.post(f"{url}/fulfillment-file", files={"file": (name, raw)})
+        assert (sent.status_code, sent.json().get("detail", "")) == (400 if reason else 200, reason)
+
+
+def test_staff_are_told_what_some_people_could_not_read(admin_client, monkeypatch):
+    from fastapi import HTTPException
+
+    from app.modules.records import files
+    from tests.support.pdf_files import small_pdf
+
+    def told(name, raw):
+        return ok(admin_client.post("/api/records/requests/fulfillment-file/check", files={"file": (name, raw)}))
+
+    assert told("A.ZIP", b"PK\x05\x06") == {"refused": "", "problems": ["DocketHall cannot check the files inside a ZIP file."]}
+    assert told("a.doc", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")["problems"] == ["This is an old type of file (.doc), which cannot be checked."]
+    untagged = told("a.pdf", small_pdf())
+    assert untagged["refused"] == "" and untagged["problems"]
+
+    def busy(*_args, **_kwargs):
+        raise HTTPException(status_code=503, detail="Busy")
+
+    monkeypatch.setattr(files, "validate_document_upload", busy)
+    res = admin_client.post("/api/records/requests/fulfillment-file/check", files={"file": ("a.pdf", small_pdf())})
+    assert res.status_code == 503  # not a reason to refuse the file

@@ -27,6 +27,7 @@ Staff with permission to manage documents. Records requests must be turned on.
 4. Select **Edit**. Fill in **Assigned To**, **Due Date**, **Fee Estimate** and **Response Notes**, then select **Save Details**. The fee is one amount, such as $25.00, or Free. The requester can read the fee and notes.
 5. To send files, select **Upload Packet** and choose one file. If there are several, put them in one .zip file.
    - DocketHall checks a PDF, Word, Excel or PowerPoint file first. If some people could not read it, or it cannot be checked, you are told why. Select **Go Back** to correct the file, or **Send Anyway**.
+   - A damaged file, or one of a type that is not accepted, is not sent. You are told why, so that you can save it again or choose another.
 6. Set **Status** to **Ready for Pickup**, **Fulfilled** or **Denied / Exempt**. Write your **Response Notes** first, because they go in the email and show when the requester looks up the request. If you deny a request with no notes, you are asked to confirm.
    - A request cannot be marked **Fulfilled** with neither a file nor notes. If there is no file to send, say why in **Response Notes**, such as that there are no matching records or that you handed them over another way.
 

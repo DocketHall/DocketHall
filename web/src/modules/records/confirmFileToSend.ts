@@ -15,25 +15,35 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { api } from './api.js';
-import { confirmAction } from './ConfirmDialog.jsx';
-import { isCheckedFile } from './fileProblems.js';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 
-async function problemsIn(file: File): Promise<string[]> {
-  if (!isCheckedFile(file.name)) return /\.zip$/i.test(file.name) ? ['DocketHall cannot check the files inside a ZIP file.'] : [];
-  if (/\.(doc|xls|ppt)$/i.test(file.name)) return ['This is an old type of file, which cannot be checked.'];
+interface FileCheck {
+  /** Why the upload will be refused, or "". */
+  refused: string;
+  problems: string[];
+}
+
+async function check(file: File): Promise<FileCheck> {
   const fd = new FormData();
   fd.append('file', file);
   try {
-    return (await api('/api/pdf/check', { method: 'POST', body: fd })).problems || [];
+    return await api<FileCheck>('/api/records/requests/fulfillment-file/check', { method: 'POST', body: fd });
   } catch (err) {
-    return [`It could not be checked. ${(err as Error).message}`];
+    return { refused: '', problems: [`It could not be checked. ${(err as Error).message}`] };
   }
 }
 
-/** Show what is wrong with a file before it goes to a person. True when there is nothing, or staff send it anyway. */
-export async function confirmFileToSend(file: File) {
-  const problems = await problemsIn(file);
+/**
+ * Show what is wrong with a file before it goes to a person. True when there is nothing, or staff send it anyway.
+ * Sending anyway is not offered for a file the server will not take: `onRefused` is told why.
+ */
+export async function confirmFileToSend(file: File, onRefused: (reason: string) => void) {
+  const { refused, problems } = await check(file);
+  if (refused) {
+    onRefused(`${file.name} was not sent. ${refused}`);
+    return false;
+  }
   if (!problems.length) return true;
   return confirmAction({
     title: 'Send a file that some people cannot read?',

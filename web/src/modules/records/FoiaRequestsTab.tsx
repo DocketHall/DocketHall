@@ -27,7 +27,7 @@ import LoadError from '../../core/LoadError.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
-import { confirmFileToSend } from '../../core/confirmFileToSend.js';
+import { confirmFileToSend } from './confirmFileToSend.js';
 import type { useToast } from '../../core/toast.jsx';
 import type { useRecordLists } from './useRecordLists.js';
 import type { EditingFoia, FoiaRequest, Thrown } from './types.js';
@@ -116,7 +116,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                               const input = e.target;
                               const f = input.files?.[0];
                               if (!f) return;
-                              if (!(await confirmFileToSend(f))) {
+                              if (!(await confirmFileToSend(f, (reason) => showToast(reason, 'error')))) {
                                 input.value = '';
                                 return;
                               }

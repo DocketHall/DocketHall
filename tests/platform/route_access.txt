@@ -456,6 +456,7 @@ DELETE /api/records/requests/{req_id}
 PATCH /api/records/requests/{req_id}
 GET /api/records/requests/{req_id}/fulfillment-file
 POST /api/records/requests/{req_id}/fulfillment-file
+POST /api/records/requests/fulfillment-file/check
 DELETE /api/records/{doc_id}
 PATCH /api/records/{doc_id}
 POST /api/records/{doc_id}/files
