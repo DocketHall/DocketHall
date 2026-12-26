@@ -65,3 +65,8 @@ def test_a_proposed_booking_takes_the_exact_name_of_an_existing_facility():
 def test_a_booking_can_be_proposed_with_the_facility_it_needs():
     args = {"facility_name": "Shelter"}
     assert name_facility(args, [{"tool": "create_facility", "args": {"name": "Shelter"}}]) == args
+
+
+def test_the_assistant_books_no_hours_too_short_to_rent():
+    assert refused("create_facility_reservation", facility_name="Lodge", event_date="2099-06-01",
+                   start_time="10:00", end_time="10:29") == "An hourly rental is at least 30 minutes"

@@ -40,7 +40,7 @@ from ...rows import Conn, Row, require_row
 from . import queries
 from .models import PublicReservationIn
 from .reservation_mail import CONFIRM_LINK_HOURS, ask_to_confirm, say_received, tell_staff
-from .reservation_rules import compute_reservation_fee, parse_hhmm_minutes, require_slot_available
+from .reservation_rules import compute_reservation_fee, parse_hhmm_minutes, require_bookable_hours, require_slot_available
 from .reservations import reservation_dict
 
 CONFIRM_ADDRESS = "/api/calendar/reservations/public/confirm"
@@ -112,6 +112,7 @@ def _read_slot(body: PublicReservationIn) -> _Slot:
     end = parse_hhmm_minutes(end_time, "End time")
     if end <= start:
         raise field_error("End time must be after start time", "end_time")
+    require_bookable_hours(day, start, end)
     return _Slot(day, body.rental_mode, _hhmm(start), _hhmm(end), start, end)
 
 

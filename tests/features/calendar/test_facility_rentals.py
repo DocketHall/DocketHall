@@ -17,7 +17,7 @@
 """Reserving a facility: what is refused, what it costs, who is told, and what staff do with a request."""
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -406,3 +406,15 @@ def test_a_paid_fee_keeps_the_amount_that_was_received(admin_client, hall):
     assert kept["fee_amount"] == made["fee_amount"]
     ok(change(admin_client, made, payment_status="unpaid"))
     assert ok(change(admin_client, made, fee_amount="$900.00"))["fee_amount"] == "$900.00"
+
+
+def test_hours_already_begun_today_and_very_short_ones_are_refused(admin_client, anon_client, hall, monkeypatch):
+    today = date.today()
+    monkeypatch.setattr("app.modules.reservations.reservation_rules.city_now",
+                        lambda *_: datetime(today.year, today.month, today.day, 12, 0))
+    monkeypatch.setattr("app.modules.reservations.reservation_requests.city_today", lambda *_: today)
+    hours = lambda start, end, on=0: {"event_date": day(on), "rental_mode": "hourly", "start_time": start, "end_time": end}  # noqa: E731
+    assert refusal(ask(anon_client, hall, **hours("11:59", "14:00"))) == (400, "That time has already passed today")
+    assert refusal(ask(anon_client, hall, **hours("15:00", "15:29"))) == (400, "An hourly rental is at least 30 minutes")
+    ok(ask(anon_client, hall, **hours("12:00", "12:30")), 201)
+    ok(ask(anon_client, hall, **hours("02:00", "03:00", on=1)), 201)
