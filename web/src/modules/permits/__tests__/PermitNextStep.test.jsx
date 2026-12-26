@@ -77,6 +77,11 @@ it('shows an applicant what to change and sends the application back', async () 
   const onUpdated = vi.fn();
   render(<ApplicantChangesPanel permit={{ id: 5, status: 'needs_info', review_notes: 'Add a site plan' }} onUpdated={onUpdated} onOpenDocuments={vi.fn()} />);
   expect(screen.getByText('Add a site plan')).toBeInTheDocument();
+  expect(screen.getByText(/Before you send it back, change an answer, add a document, or send the city a message/)).toBeInTheDocument();
+  mockApi.mockRejectedValueOnce(new Error('Nothing has changed since the city asked for changes.'));
+  fireEvent.click(screen.getByRole('button', { name: 'Send Back to City' }));
+  expect(await screen.findByText('Nothing has changed since the city asked for changes.')).toBeInTheDocument();
+  expect(onUpdated).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Send Back to City' }));
   await waitFor(() => expect(onUpdated).toHaveBeenCalled());
   expect(mockApi).toHaveBeenCalledWith('/api/permits/5/resubmit', { method: 'POST' });

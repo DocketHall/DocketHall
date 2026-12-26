@@ -390,6 +390,21 @@ _CORRECTABLE_FIELDS = (
 )
 
 
+def refuse_unchanged_resubmission(conn: Conn, permit: dict, user: dict) -> None:
+    """An application goes back to the city only once its applicant has answered what the city asked."""
+    if queries.answered_since_sent_back(conn, permit["id"], user["username"]):
+        return
+    needed = [n for n in (permit["review_notes"].strip(), ", ".join(permit["missing_documents"])) if n]
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            "Nothing has changed since the city asked for changes."
+            + (f" Still needed: {'; '.join(needed)}" if needed else "")
+            + "\nEdit the application, add a document, or send the city a message. Then send it back."
+        ),
+    )
+
+
 def record_application_corrections(conn: Conn, before: dict, after: dict, username: str) -> None:
     """Log what changed in a submitted application, so reviewers can see what differs from what they read."""
     def shown(value) -> str:

@@ -83,6 +83,7 @@ def test_permit_configurable_workflow_and_revision_loop(admin_client, applicant_
     assert p2["workflow_steps"][1]["status"] == "revisions_required"
 
     # Applicant sends it back -> permit moves back to under_review and step 2 resumes in_progress
+    applicant_client.post(f"/api/permits/{pid}/messages", json={"body": "Drainage goes to the street"})
     sent = applicant_client.post(f"/api/permits/{pid}/resubmit")
     assert sent.status_code == 200, sent.text
     p3 = sent.json()

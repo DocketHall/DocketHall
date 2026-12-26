@@ -39,6 +39,7 @@ from .models import PermitCreateIn, PermitDraftPatchIn
 from .applications import (
     change_draft_prerequisite,
     record_application_corrections,
+    refuse_unchanged_resubmission,
     send_submission_emails,
     apply_for_permit,
     finalize_permit_submission,
@@ -253,6 +254,8 @@ def resubmit_corrected_permit(
         if t_row:
             validate_submission_fields(t_row, cur)
             require_reply_contact(cur, user)
+        if not is_mgr:
+            refuse_unchanged_resubmission(conn, cur, user)
         reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(

@@ -24,7 +24,8 @@ Read the city's note and gather any new files.
 2. Read the message under "The city needs changes before it can continue."
 3. To fix your answers, select **Edit Application**. The page shows **What the city asked for** above your answers, and counts the files already attached. Make your changes. Then select **Send Back to City**, or **Save for Later** to finish another time.
 4. To add files only, select **Add Documents**. Choose the type of document, then select **+ Upload Document**.
-5. If you only added files, select **Send Back to City** at the top of the permit.
+5. If the city's request needs no change, send a message on the permit that says why.
+6. If you did not send it back from the application form, select **Send Back to City** at the top of the permit.
 
 ## What happens next
 
@@ -37,6 +38,7 @@ You cannot take back a resubmission. Send the city a message if you made a mista
 ## If something goes wrong
 
 - "The city has not asked for changes to this application": it may already be back in review. Check its status.
+- "Nothing has changed since the city asked for changes": the message lists what is still needed. Change an answer, add a document, or send the city a message. Then send it back.
 - "Not uploaded:" followed by file names: try those files again, or save them in another format.
 
 ## Related

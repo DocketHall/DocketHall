@@ -99,6 +99,7 @@ def test_an_answered_request_leaves_the_permit(admin_client, applicant_client, m
     url = f"/api/permits/{permit['id']}"
     _ok(admin_client.patch(url, json={"status": "needs_info", "review_notes": "Please add plans."}))
     if move == "resubmit":
+        _ok(applicant_client.patch(f"{url}/draft", json={"project_description": "With plans"}))
         _ok(applicant_client.post(f"{url}/resubmit"))
     else:
         notes = {"review_notes": "Plans received."} if move == "new_notes" else {}
@@ -134,6 +135,57 @@ def test_a_denial_says_why(admin_client, applicant_client):
     refused = admin_client.patch(url, json={"status": "denied"})
     assert refused.status_code in (400, 422) and "reason for the denial" in refused.text, refused.text
     assert _ok(admin_client.patch(url, json={"status": "denied", "review_notes": "Too close to the lake."}))["status"] == "denied"
+
+
+def _add_photo(client, url):
+    return client.post(f"{url}/documents", data={"doc_category": "Other"}, files={"file": ("photo.pdf", small_pdf(), "application/pdf")})
+
+
+@pytest.mark.parametrize("asked", ["on a step", "by status"])
+def test_an_unchanged_application_is_not_sent_back(admin_client, applicant_client, asked):
+    permit = _apply(applicant_client, admin_client, project_description="Deck")
+    sql("UPDATE permit_uses SET requires_plans = TRUE WHERE id = %s", permit["permit_use_id"])
+    url = f"/api/permits/{permit['id']}"
+    # What was sent before the city asked is not an answer.
+    _ok(_add_photo(applicant_client, url))
+    _ok(applicant_client.post(f"{url}/messages", json={"body": "Here it is"}))
+
+    def ask():
+        if asked == "on a step":
+            _ask_for_changes(admin_client, permit, "Show the setback.")
+        else:
+            _ok(admin_client.patch(url, json={"status": "needs_info", "review_notes": "Show the setback."}))
+
+    def refused():
+        res = applicant_client.post(f"{url}/resubmit")
+        assert res.status_code == 409, res.text
+        return res.json()["detail"]
+
+    ask()
+    _ok(applicant_client.patch(f"{url}/draft", json={"project_description": "Deck"}))  # saved, with the same answer
+    _ok(admin_client.post(f"{url}/messages", json={"body": "Any news?"}))  # the city's words answer nothing
+    [missing] = _ok(applicant_client.get(url))["missing_documents"]
+    assert refused() == (
+        f"Nothing has changed since the city asked for changes. Still needed: Show the setback.; {missing}\n"
+        "Edit the application, add a document, or send the city a message. Then send it back.")
+    assert _ok(admin_client.get(url))["status"] == "needs_info"
+    _ok(_add_photo(applicant_client, url))
+    assert _ok(applicant_client.post(f"{url}/resubmit"))["status"] == "under_review"
+    ask()
+    refused()  # each request needs its own answer
+
+
+def test_a_request_without_words_names_nothing_still_needed(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    _ask_for_changes(admin_client, permit, "")
+    res = applicant_client.post(f"/api/permits/{permit['id']}/resubmit")
+    assert res.status_code == 409 and "Still needed" not in res.json()["detail"]
+
+
+def test_staff_may_send_an_application_back_to_review_as_it_is(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client)
+    _ask_for_changes(admin_client, permit)
+    assert _ok(admin_client.post(f"/api/permits/{permit['id']}/resubmit"))["status"] == "under_review"
 
 
 def test_a_question_does_not_send_the_application_back(admin_client, applicant_client):
@@ -228,6 +280,9 @@ def test_sending_one_permit_back_leaves_another_permits_request(admin_client, ap
     for permit, notes in ((waiting, "Add a site plan."), (answered, "Show the setback.")):
         _ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "needs_info", "review_notes": notes}))
 
+    # A change to one permit does not answer for the other.
+    _ok(applicant_client.patch(f"/api/permits/{answered['id']}/draft", json={"project_description": "10 ft setback"}))
+    assert applicant_client.post(f"/api/permits/{waiting['id']}/resubmit").status_code == 409
     _ok(applicant_client.post(f"/api/permits/{answered['id']}/resubmit"))
 
     assert _ok(admin_client.get(f"/api/permits/{waiting['id']}"))["review_notes"] == "Add a site plan."

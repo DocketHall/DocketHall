@@ -73,6 +73,7 @@ export default function ApplicantChangesPanel<P = PermitRecord>({ permit, onUpda
         </BusyButton>
       </div>
       <p className="muted subtitle">
+        Before you send it back, change an answer, add a document, or send the city a message on this permit.
         Review does not continue until you send it back.
       </p>
     </section>
