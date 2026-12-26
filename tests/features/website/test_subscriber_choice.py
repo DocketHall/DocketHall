@@ -43,7 +43,7 @@ def test_publishing_a_notice(admin_client, anon_client, sent, choice):
     assert len(mail) == int(wanted)
     if wanted:
         assert f"{SITE}/#notices/{made['id']}" in mail[0]["body"]
-    public = ok(anon_client.get(f"{NOTICES}/public/{made['id']}"))
+    public = next(n for n in ok(anon_client.get(f"{NOTICES}/public")) if n["id"] == made["id"])
     assert "notify_subscribers" not in public
 
 
@@ -76,7 +76,7 @@ def test_publishing_a_draft_post(admin_client, sent, choice):
     reader = subscribe("blog")
     made = post(admin_client, is_published=False, **choice)
     ok(admin_client.patch(f"/api/blog/posts/{made['id']}", json={"is_published": True}))
-    assert len(to(sent, reader)) == int(not choice)
+    assert len(to(sent, reader)) == 1  # a draft keeps no choice: publishing it without saying tells subscribers
 
 
 def test_editing_a_published_post_emails_nobody(admin_client, sent):

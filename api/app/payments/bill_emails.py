@@ -43,11 +43,11 @@ def email_new_bill(
         f"has been issued ({description or bill_type}). Due date: {shown_date(due_date) or 'Upon receipt'}.\n\n"
         f"{lookup_hint(bill_type, reference_number)}"
     )
-    return mail.send_direct_email(
+    return bool(mail.send_direct_email(
         [email],
         f"[DocketHall] New {bill_type.title()} Statement — {reference_number}",
         body,
         link_path=pay_link(reference_number),
         request=request,
         conn=conn,
-    ) > 0
+    ))
