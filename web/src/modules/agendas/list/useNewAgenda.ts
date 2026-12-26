@@ -25,6 +25,8 @@ export default function useNewAgenda(onNavigate: (hash: string) => void) {
   const [body, setBody] = useState('');
   const [meetingDate, setMeetingDate] = useState('');
   const [meetingTime, setMeetingTime] = useState('');
+  // A time the person typed is theirs: choosing a template leaves it alone.
+  const [timeTyped, setTimeTyped] = useState(false);
   const [templateId, setTemplateId] = useState('');
   const [formErr, setFormErr] = useState<Error | null>(null);
   const [creating, setCreating] = useState(false);
@@ -58,7 +60,7 @@ export default function useNewAgenda(onNavigate: (hash: string) => void) {
   };
 
   return {
-    title, setTitle, body, setBody, meetingDate, setMeetingDate, meetingTime, setMeetingTime,
+    title, setTitle, body, setBody, meetingDate, setMeetingDate, meetingTime, setMeetingTime, timeTyped, setTimeTyped,
     templateId, setTemplateId, formErr, creating, handleCreate,
   };
 }

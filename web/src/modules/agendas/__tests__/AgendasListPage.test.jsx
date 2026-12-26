@@ -290,6 +290,23 @@ describe('agenda actions', () => {
       }]);
     });
 
+    it('keeps a meeting time typed before the template was chosen', async () => {
+      routes['POST /api/agendas'] = { id: 12 };
+      await start();
+      fill('Meeting Time', '17:15');
+      fill('Start From Template', '5');
+      expect(screen.getByLabelText('Meeting Time')).toHaveValue('17:15');
+      expect(screen.getByLabelText('Governing Body (required)')).toHaveValue('Planning Board');
+    });
+
+    it('lets the template set the time again once a typed one is cleared', async () => {
+      await start();
+      fill('Meeting Time', '17:15');
+      fill('Meeting Time', '');
+      fill('Start From Template', '5');
+      expect(screen.getByLabelText('Meeting Time')).toHaveValue('19:30');
+    });
+
     it('keeps what was typed when the server refuses', async () => {
       routes['POST /api/agendas'] = new ApiError('Body must be one of the configured agenda bodies', 400);
       await start();

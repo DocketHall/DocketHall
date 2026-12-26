@@ -31,7 +31,7 @@ interface NewAgendaCardProps {
 
 export default function NewAgendaCard({ form, bodies, templates, onNavigate }: NewAgendaCardProps) {
   const {
-    title, setTitle, body, setBody, meetingDate, setMeetingDate, meetingTime, setMeetingTime,
+    title, setTitle, body, setBody, meetingDate, setMeetingDate, meetingTime, setMeetingTime, timeTyped, setTimeTyped,
     templateId, setTemplateId, formErr, creating, handleCreate,
   } = form;
   return (
@@ -60,7 +60,7 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }: N
           </div>
           <div className="field">
             <label htmlFor="agenda-time">Meeting Time</label>
-            <input id="agenda-time" type="time" value={meetingTime} onChange={(e) => setMeetingTime(e.target.value)} />
+            <input id="agenda-time" type="time" value={meetingTime} onChange={(e) => { setMeetingTime(e.target.value); setTimeTyped(e.target.value !== ''); }} />
           </div>
           <div className="field field-md">
             <label htmlFor="agenda-template">Start From Template</label>
@@ -73,7 +73,7 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }: N
                 const tpl = templates.find(t => String(t.id) === id);
                 if (tpl) {
                   if (tpl.body && bodies.includes(tpl.body)) setBody(tpl.body);
-                  if (tpl.meeting_time) setMeetingTime(prev => toTimeInputValue(tpl.meeting_time) || prev);
+                  if (tpl.meeting_time && !timeTyped) setMeetingTime(prev => toTimeInputValue(tpl.meeting_time) || prev);
                 }
               }}
             >
