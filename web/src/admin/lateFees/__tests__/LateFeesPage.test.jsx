@@ -27,6 +27,7 @@ const URL = '/api/payments/automation-settings';
 const SAVED = { auto_late_fees_enabled: false, grace_days: 5, flat_fee: '$1,015.00', percent_fee: 0, delinquency_notice_days: 15, send_emails: true };
 let saved;
 let next;
+let refusal;
 const button = (name) => screen.getByRole('button', { name });
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const sent = (method) => mockApi.mock.calls.filter(([, o]) => o?.method === method).map(([, o]) => JSON.parse(o.body));
@@ -38,8 +39,10 @@ const show = async () => {
 beforeEach(() => {
   saved = SAVED;
   next = { applied: 0, fee_total_cents: 0, emails: 0 };
+  refusal = null;
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, options) => {
+    if (options?.method === 'PUT' && refusal) throw refusal;
     if (options?.method === 'PUT') return { ...JSON.parse(options.body), flat_fee: '$15.00' };
     return path === `${URL}/preview` ? next : saved;
   });
@@ -105,7 +108,7 @@ it.each([[['Utility'], 1], [[], 0]])('names the bills that follow a rule of thei
 
 it('keeps what was typed when saving is refused', async () => {
   await show();
-  mockApi.mockRejectedValueOnce(new Error('Enter an amount'));
+  refusal = new Error('Enter an amount'); // only for saving: the page also asks whether mail works, at a time of its own
   type(/^Late Fee \(\$\)/, 'ten');
   fireEvent.click(button('Save Late Fees'));
   expect(await screen.findByText('Enter an amount')).toBeInTheDocument();
