@@ -120,6 +120,7 @@ def test_branding_and_alert_reach_the_public_site(anon_client):
     done("update_urgent_alert", enabled=True, message="Boil water")
     shown = json.dumps(anon_client.get("/api/branding").json())
     assert "City of Oakridge" in shown and "Boil water" in shown
+    assert refused("update_urgent_alert", enabled=True, message=" ") == "An urgent alert needs a message"
     done("update_urgent_alert", enabled=False, message="Boil water")
     assert "Boil water" not in json.dumps(anon_client.get("/api/branding").json())
 

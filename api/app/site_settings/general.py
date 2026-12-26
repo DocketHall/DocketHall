@@ -160,11 +160,26 @@ def _general_preference_updates(body: GeneralPreferencesIn) -> dict:
     return out
 
 
+ALERT_NEEDS_MESSAGE = "Write an alert message, or uncheck Show urgent alert banner on Public Portal"
+
+
+def _refuse_blanks(conn: Conn, updates: dict) -> None:
+    """Refuse a change that would silently show nothing, or rename the site."""
+    saved = load_site_settings(conn)
+    if updates.get("city_title") == "" and saved["city_title"].strip():
+        raise HTTPException(status_code=400, detail="Enter a City Title. Without one the site is called DocketHall")
+    if {"alert_enabled", "alert_message"} & updates.keys():
+        after = {**saved, **updates}
+        if after["alert_enabled"] and not after["alert_message"].strip():
+            raise HTTPException(status_code=400, detail=ALERT_NEEDS_MESSAGE)
+
+
 def update_general_preferences(body: GeneralPreferencesIn, user: dict):
     """Change only the settings that were sent, so one form never resets another's (such as an active alert)."""
     require_not_demo_mode("Updating site branding and general preferences")
     updates = _general_preference_updates(body)
     with pool.connection() as conn:
+        _refuse_blanks(conn, updates)
         save_preference_columns(conn, updates)
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:

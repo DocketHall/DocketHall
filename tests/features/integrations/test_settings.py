@@ -246,3 +246,23 @@ def test_email_that_cannot_be_saved_is_not_counted_as_queued(smtp, api_client, m
 
     monkeypatch.setattr("app.outbox.enqueue", cannot_save)
     assert mail.send_direct_email(["a@example.com"], "Hi", "Body") == 0
+
+
+def test_a_city_title_once_set_is_not_emptied(admin_client):
+    _ok(admin_client.put("/api/branding", json={"city_title": ""}))
+    _ok(admin_client.put("/api/branding", json={"city_title": "Testville"}))
+    res = admin_client.put("/api/branding", json={"city_title": "  "})
+    assert (res.status_code, res.json()["detail"]) == (400, "Enter a City Title. Without one the site is called DocketHall")
+    assert _general(admin_client)["city_title"] == "Testville"
+
+
+def test_an_alert_banner_needs_something_to_say(admin_client):
+    message = "Write an alert message, or uncheck Show urgent alert banner on Public Portal"
+    for body in ({"alert_enabled": True}, {"alert_enabled": True, "alert_message": " "}):
+        res = admin_client.put("/api/branding", json=body)
+        assert (res.status_code, res.json()["detail"]) == (400, message), body
+    _ok(admin_client.put("/api/branding", json={"alert_message": "Boil water"}))
+    _ok(admin_client.put("/api/branding", json={"alert_enabled": True}))
+    res = admin_client.put("/api/branding", json={"alert_message": ""})
+    assert (res.status_code, res.json()["detail"]) == (400, message)
+    _ok(admin_client.put("/api/branding", json={"alert_enabled": False, "alert_message": ""}))
