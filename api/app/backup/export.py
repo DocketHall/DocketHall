@@ -19,7 +19,6 @@ import hashlib
 import json
 import logging
 import os
-import re
 import tempfile
 import zipfile
 from datetime import date, datetime, UTC
@@ -36,6 +35,7 @@ from ..storage import document_bucket, document_storage
 from ..tenancy import get_current_tenant_slug, tenant_object_key
 from .. import storage
 from . import zip_reading
+from .kept_secrets import SECRET_KEY_RE, note_left_out
 from .spool import SPOOL_PREFIX, spool_dir
 from .tables import _ACCOUNT_TABLES, BACKUP_FORMAT, get_export_tables
 
@@ -43,15 +43,13 @@ from .tables import _ACCOUNT_TABLES, BACKUP_FORMAT, get_export_tables
 logger = logging.getLogger(__name__)
 
 
-_SECRET_CONFIG_KEY_RE = re.compile(r"(secret|password|passwd|token|api_key|apikey|private_key|access_key)", re.IGNORECASE)
-
 
 def _strip_secret_config_keys(obj):
     """Recursively blank out secret-like keys inside integration JSONB configs before export."""
     if isinstance(obj, dict):
         out = {}
         for k, v in obj.items():
-            if _SECRET_CONFIG_KEY_RE.search(str(k)):
+            if SECRET_KEY_RE.search(str(k)):
                 out[k] = "" if isinstance(v, str) or v is None else _strip_secret_config_keys(v)
             else:
                 out[k] = _strip_secret_config_keys(v)
@@ -130,7 +128,8 @@ def _sanitize_export_row(tname: str, row: dict) -> dict:
 
 
 def _write_table_json(
-    zf: zipfile.ZipFile, conn: Conn, tname: str, cols: list[str], object_keys: list[str], keep_rows: bool
+    zf: zipfile.ZipFile, conn: Conn, tname: str, cols: list[str], object_keys: list[str], keep_rows: bool,
+    left_out: dict,
 ) -> tuple[int, str, list[dict]]:
     """Stream one table into the archive. Returns (count, SHA-256, the rows kept for the readable copies).
 
@@ -149,6 +148,7 @@ def _write_table_json(
         hasher.update(b"[")
         first = True
         for raw_row in _iter_table_rows(conn, tname, cols):
+            note_left_out(left_out, tname, raw_row)
             row = _sanitize_export_row(tname, raw_row)
             encoded = json.dumps(row, indent=2).encode("utf-8")
             chunk = (b"\n" if first else b",\n") + encoded
@@ -178,6 +178,7 @@ def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
         "table_checksums": {},
         "readable": {t: [] for t in readable},
         "object_keys": [],
+        "secrets_left_out": {"integrations": {}, "two_factor": []},
     }
     with pool.connection() as conn, conn.transaction():
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -188,7 +189,7 @@ def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
             if tname in _ACCOUNT_TABLES and not include_users:
                 continue
             count, checksum, rows = _write_table_json(
-                zf, conn, tname, cols, out["object_keys"], tname in readable
+                zf, conn, tname, cols, out["object_keys"], tname in readable, out["secrets_left_out"]
             )
             if rows:
                 out["readable"][tname] = rows
@@ -298,6 +299,8 @@ def _write_readme(zf: zipfile.ZipFile, include_users: bool) -> None:
         "- files/         Uploaded document attachments and logo from object storage.\n"
         "- manifest.json  Archive metadata and SHA-256 file checksums.\n"
         + cred_notice
+        + "\nPasswords, keys and two-factor settings are left out. A restore keeps those the server already has\n"
+        "where the settings match, and lists the others to enter again.\n"
         + "\nTo restore onto a fresh DocketHall instance:\n"
         "Sign in as admin -> Manage Users -> Backup & Restore -> upload this .zip.\n",
     )
@@ -326,6 +329,8 @@ def build_backup_zip(include_users: bool, exported_by: str) -> str:
                 "includes_users": include_users,
                 # Lets a restore without users give each record back to the right account.
                 "user_names": tables["user_names"],
+                # Names only, so that a restore can say what has to be entered again.
+                "secrets_left_out": tables["secrets_left_out"],
                 "row_counts": tables["row_counts"],
                 "table_checksums": tables["table_checksums"],
                 "file_checksums": file_checksums,

@@ -34,6 +34,14 @@ An administrator. On managed hosting, the provider looks after some of this.
 
 A restore of a full archive replaces all data, including accounts and files, and signs everyone out. Sign in with an account from the backup.
 
+Backups hold no passwords for outside services, no service keys and no two-factor settings. A restore keeps the ones the server already has, as long as the account, address and other connection settings in the backup are the same as the server's. An account keeps its two-factor sign-in when its username and email match.
+
+Anything the restore could not keep is listed on the screen under **Set these up again.** On a new server, that is all of them:
+
+1. Sign in, open [**Email & Integrations**](/app/integrations), and enter each password or key again. A service stays off until you do; check that it is turned on.
+2. For offsite backups, enter the storage keys and **Archive Password** on the **Scheduled Offsite (S3)** tab.
+3. Ask each administrator listed to turn on two-factor sign-in again, on the **Two-Factor Sign-In** tab under [**Manage Users**](/app/users). Until then they sign in with their password alone.
+
 If the archive was made without some stored files, the screen says so after the restore and lists them. Keep the old system and its backups until you have those files.
 
 Encrypted snapshots end in `.zip.enc`. Keep the archive password in a password manager, not only on this server: without it nobody can open them. To restore one, choose the file and enter the password under **Archive Password (if encrypted)**. After you change the password, older snapshots still need the old one. **Download Full Archive (.zip)** is never encrypted.
