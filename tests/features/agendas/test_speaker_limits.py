@@ -31,3 +31,25 @@ def test_speaker_requests_are_limited(anon_client, monkeypatch, method, allowed)
         rate_limiter.reset()
     assert 429 not in codes[:-1]
     assert codes[-1] == 429
+
+
+def test_a_person_signs_up_once_for_an_item(admin_client, anon_client):
+    from tests.support.agendas import COMING, finalize, make_agenda
+
+    agenda = make_agenda(admin_client, "Paving", "Parks", meeting_date=COMING)
+    paving, parks = (item["id"] for item in agenda["items"])
+    finalize(admin_client, agenda["id"])
+    url = f"/api/agendas/public/{agenda['id']}/speakers"
+
+    def sign_up(item=paving, name="Pat Doe", **contact):
+        return anon_client.post(url, json={"speaker_name": name, "agenda_item_id": item, **contact}).status_code
+
+    assert sign_up(email="pat@example.com") == 201
+    assert sign_up(name="pat DOE", email="PAT@example.com") == 409
+    assert sign_up(phone="555-0100") == 201  # a namesake with another way to be reached
+    assert sign_up(phone="555-0100") == 409
+    assert sign_up(email="other@example.com") == 201
+    assert sign_up(name="Sam Roe", email="pat@example.com") == 201
+    assert sign_up(item=parks, email="pat@example.com") == 201
+    assert sign_up(item=None, email="pat@example.com") == 201
+    assert sign_up(item=None, email="pat@example.com") == 409

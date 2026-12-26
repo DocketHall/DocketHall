@@ -35,6 +35,7 @@ You cannot remove your sign-up or comment yourself. Contact the City Clerk.
 
 ## If something goes wrong
 
+- "You are already signed up to speak on this.": your earlier sign-up is in the queue. Contact the clerk to change it.
 - "Written comments for this meeting are closed": contact the City Clerk.
 - "This meeting is over, so speaker sign-up is closed.": the meeting day has passed.
 - "Too many people have signed up from this connection.": ask the clerk to add you.
