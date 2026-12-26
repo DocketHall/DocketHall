@@ -152,8 +152,9 @@ def test_the_side_stays_with_the_property_when_the_customer_changes(admin_client
 def test_an_import_changes_the_side_only_when_the_file_says_so(both_sets):
     made = make_account(both_sets, "W-1", outside_city=True)
     columns = "account_number,customer_name,total_consumption,previous_balance,outside_city"
-    data = importing(both_sets, "W-1,Pat,3000,0,", "W-1,Pat,3000,0,No", "W-1,Pat,3000,0,", "W-9,New,3000,0,yes", "W-8,New,3000,0,",
-                     "W-7,Bad,3000,0,maybe", columns=columns)
+    # The previous balance is left blank: typing less than the account owes is refused.
+    data = importing(both_sets, "W-1,Pat,3000,,", "W-1,Pat,3000,,No", "W-1,Pat,3000,,", "W-9,New,3000,,yes", "W-8,New,3000,,",
+                     "W-7,Bad,3000,,maybe", columns=columns)
     assert [lines(b) for b in data["bills"]] == [OUTSIDE_LINES, INSIDE_LINES, INSIDE_LINES, OUTSIDE_LINES, INSIDE_LINES]
     assert [(e["row"], e["error"]) for e in data["errors"]] == [(7, "Invalid outside_city; expected yes, no or blank")]
     assert account(made["id"])["outside_city"] is False

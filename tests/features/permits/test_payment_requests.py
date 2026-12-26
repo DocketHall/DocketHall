@@ -146,7 +146,7 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
         sent.clear()
         paid_upd = admin_client.post(
             f"/api/permits/{pid}/fees",
-            json={"entry_type": "payment", "description": "Check", "amount_dollars": 200.0},
+            json={"entry_type": "payment", "description": "Check", "amount_dollars": 200.0, "allow_overpayment": True},
         )
         assert paid_upd.status_code == 201, paid_upd.text
         assert paid_upd.json()["payment_status"] == "paid"
