@@ -71,6 +71,44 @@ def refuse_blank_names(license_number: str | None, business_name: str | None) ->
         raise HTTPException(status_code=400, detail="License number and business name are required")
 
 
+def _approval_refusal(license_expires: date | None, was: str, becomes: str, today: date) -> str:
+    """Why a registration may not become active, or "". One that already is active may still be corrected."""
+    if becomes != "active" or was == "active" or license_expires is None or license_expires >= today:
+        return ""
+    return (
+        f"This license expired on {long_date(license_expires)}, so the registration cannot be approved. "
+        "Enter the expiration date of the renewed license first."
+    )
+
+
+def refuse_approving_expired_license(
+    conn: Conn, license_expires: date | None, *, was: str = "", becomes: str
+) -> None:
+    refusal = _approval_refusal(license_expires, was, becomes, city_today(conn))
+    if refusal:
+        raise field_error(refusal, "license_expires_at")
+
+
+def approval_email(contractor: dict) -> tuple[str, str]:
+    """The subject and text that tell a contractor of the approval.
+
+    It says that permits can be issued only when nothing on record would hold one back.
+    """
+    who = f"{contractor['business_name']} (license {contractor['license_number']})"
+    if contractor["compliant"]:
+        return (
+            "[DocketHall] Your contractor registration is approved",
+            f"The city approved the contractor registration for {who}. "
+            "You can now be chosen as the contractor on permit applications.",
+        )
+    issues = "\n".join(f"- {issue}" for issue in contractor["compliance_issues"])
+    return (
+        "[DocketHall] Your contractor registration still needs something",
+        f"The city reviewed the contractor registration for {who}, but permits cannot be issued to you yet:\n{issues}\n\n"
+        "Open your registration to correct the dates or upload a current certificate. City staff will then review it again.",
+    )
+
+
 def contractor_update_summary(contractor_id: int, was: str, became: str) -> str:
     """What the audit log says about a changed registration."""
     summary = f"Updated contractor #{contractor_id}"

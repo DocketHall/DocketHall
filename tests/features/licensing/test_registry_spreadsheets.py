@@ -75,6 +75,22 @@ def test_a_contractor_row_needs_a_known_status(admin_client):
     assert sql("SELECT array_agg(license_number || ' ' || status) FROM contractor_licenses")[0] == ["L-1 suspended"]
 
 
+def test_a_spreadsheet_does_not_approve_an_expired_license(admin_client):
+    header = "license_number,business_name,status,license_expires_at"
+    first = send(admin_client, "contractors/import-csv", header,
+                 "L-1,Ash,pending,2020-01-01", "L-2,Birch,,2020-01-01", "L-3,Cedar,active,2020-01-01", "L-4,Dogwood,active,2099-01-01")
+    assert (first["imported"], first["skipped"]) == (2, 2)
+    assert [e.split(": ")[0] for e in first["errors"]] == ["Row 3", "Row 4"] and "January 1, 2020" in first["errors"][0]
+    # The date already stored counts, and so does a new one in the file.
+    assert send(admin_client, "contractors/import-csv", header, "L-1,Ash,active,")["skipped"] == 1
+    assert send(admin_client, "contractors/import-csv", header, "L-1,Ash and Sons,,")["imported"] == 1
+    assert send(admin_client, "contractors/import-csv", header, "L-1,Ash,active,2099-01-01")["imported"] == 1
+    # One that is active stays so when its license runs out.
+    assert send(admin_client, "contractors/import-csv", header, "L-4,Dogwood,active,2020-01-01")["imported"] == 1
+    assert sql("SELECT array_agg(license_number || ' ' || status ORDER BY license_number) FROM contractor_licenses")[0] == [
+        "L-1 active", "L-4 active"]
+
+
 def test_importing_one_contractor_again_leaves_the_others(admin_client):
     header = "license_number,business_name"
     send(admin_client, "contractors/import-csv", header, "L-1,Ash", "L-2,Birch")

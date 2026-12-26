@@ -41,6 +41,14 @@ def test_one_field_can_be_changed_by_id_or_license_number(admin_client, by):
     assert sql("SELECT array_agg(phone ORDER BY id) FROM contractor_licenses")[0] == ["555-0111", ""]
 
 
+def test_an_expired_license_is_not_approved(admin_client):
+    contractor = make_contractor(admin_client, status="pending")
+    sql("UPDATE contractor_licenses SET license_expires_at = '2020-01-01' WHERE id = %s", contractor["id"])
+    answer, action = act(TOOL, {"contractor_id": contractor["id"], "status": "active"}, ADMIN)
+    assert (answer["ok"], action) == (False, None) and "expired on January 1, 2020" in answer["error"]
+    assert sql("SELECT status FROM contractor_licenses WHERE id = %s", contractor["id"]) == ("pending",)
+
+
 def test_without_the_permits_module_the_tool_says_what_is_missing(monkeypatch):
     from app.modules.licensing import handlers
 
