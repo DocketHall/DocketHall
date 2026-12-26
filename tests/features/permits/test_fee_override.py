@@ -229,7 +229,8 @@ def test_a_new_calculation_keeps_waived_fees_and_entries_that_are_not_fees(admin
     pid = _priced_permit(admin_client)
     [base] = _entries(admin_client, pid, "fee")
     ok(admin_client.patch(f"/api/permits/{pid}/fees/{base['id']}", json={"status": "waived"}))
-    _add_entry(admin_client, pid, "payment", 10, description="Calculated Permit Fee (paid at the counter)")
+    _add_entry(admin_client, pid, "payment", 10, description="Calculated Permit Fee (paid at the counter)",
+               allow_overpayment=True)
     _calculate(admin_client, pid)
     assert base["id"] in [e["id"] for e in _entries(admin_client, pid, "fee")]
     assert [p["amount_cents"] for p in _entries(admin_client, pid, "payment")] == [1000]

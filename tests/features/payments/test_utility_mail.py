@@ -184,5 +184,5 @@ class UtilityMailTests(unittest.TestCase):
             patch.object(utility_mailing, "_send_letter_to_print_mail_api", side_effect=_fake_http),
             patch.object(utility_mailing, "record_audit"),
         ):
-            res = utility_mailing.mail_utility_batch("batch-1", user={"username": "staff"})
+            res = utility_mailing.mail_utility_batch("batch-1", request=None, user={"username": "staff"})
         self.assertEqual(res["sent_count"], 1)
