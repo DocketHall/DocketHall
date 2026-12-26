@@ -29,11 +29,12 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...email_addresses import validate_optional_email
+from ...field_errors import error_text
 from ...db import pool
 from ...money import parse_fee_cents
 from ...rows import Conn, require_row, returned_row
 from . import queries
-from .contractors import contractor_update_summary
+from .contractors import contractor_update_summary, refuse_approving_expired_license
 from .models import (
     CONTRACTOR_STATUSES,
 )
@@ -179,6 +180,12 @@ def _save_contractor_row(
         sql.SQL("SELECT id, {} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s) FOR UPDATE").format(columns),
         (lic,),
     ).fetchone()
+    refuse_approving_expired_license(
+        conn,
+        lic_exp or (existing["license_expires_at"] if existing else None),
+        was=existing["status"] if existing else "",
+        becomes=st or (existing["status"] if existing else "active"),
+    )
     if not existing:
         made = returned_row(conn.execute(
             "INSERT INTO contractor_licenses "
@@ -283,7 +290,12 @@ def import_contractors_csv(
                 skipped += 1
                 errors.append(f"Row {idx}: {exc}")
                 continue
-            _save_contractor_row(conn, r, lic, biz, st, clean_email, lic_exp, ins_exp, user["username"])
+            try:
+                _save_contractor_row(conn, r, lic, biz, st, clean_email, lic_exp, ins_exp, user["username"])
+            except HTTPException as exc:
+                skipped += 1
+                errors.append(f"Row {idx}: {error_text(exc)}")
+                continue
             imported += 1
     record_audit(user["username"], "permits.contractors_import_csv", "contractor_licenses", "csv_import", f"Imported {imported} contractor(s), skipped {skipped}")
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}

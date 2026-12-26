@@ -57,7 +57,7 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Public speaker sign-up | The person, with a link to cancel |
 | Agenda finalized, City Code changed, public record published | Confirmed subscribers |
 | Notice or blog post published, while its email box is ticked | Confirmed subscribers |
-| Contractor registration received or approved | The contractor |
+| Contractor registration received, or approved. The second says what is missing when permits still cannot be issued | The contractor |
 | Bulletin sent | Confirmed subscribers |
 | Permit received, status changed, revisions required, inspection, message, payment request, renewal, As-Built decision | The applicant |
 | Review requested | The reviewer |

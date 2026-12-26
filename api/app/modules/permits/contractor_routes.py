@@ -35,9 +35,11 @@ from ...storage import remove_storage_objects
 from . import contractor_document_routes, contractor_self_routes, queries
 from .contractors import (
     _CONTRACTOR_COLS,
+    approval_email,
     attach_contractor_documents,
     check_contractor_compliance,
     contractor_update_summary,
+    refuse_approving_expired_license,
     refuse_blank_names,
     row_to_contractor,
 )
@@ -174,6 +176,7 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
     bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD")
 
     with pool.connection() as conn:
+        refuse_approving_expired_license(conn, lic_exp, becomes=status)
         exists = conn.execute(
             "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
             (lic,),
@@ -233,6 +236,7 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
         lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD") if body.license_expires_at is not None else cur["license_expires_at"]
         ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur["insurance_expires_at"]
         bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur["bond_expires_at"]
+        refuse_approving_expired_license(conn, lic_exp, was=cur["status"], becomes=new_status or cur["status"])
         try:
             row = returned_row(conn.execute(
                 "UPDATE contractor_licenses SET "
@@ -278,16 +282,12 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="Contractor license number already exists") from None
         follow_contractor_status(conn, contractor_id, new_status or cur["status"], actor=user["username"])
+        contractor = row_to_contractor(row, city_today(conn))
         if cur["status"] == "pending" and row["status"] == "active" and row["email"]:
-            send_direct_email(
-                [row["email"]],
-                "[DocketHall] Your contractor registration is approved",
-                f"The city approved the contractor registration for {row['business_name']} (license {row['license_number']}).",
-                link_path="/app/my-account/contractor",
-                conn=conn,
-            )
+            subject, text = approval_email(contractor)
+            send_direct_email([row["email"]], subject, text, link_path="/app/my-account/contractor", conn=conn)
         record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), contractor_update_summary(contractor_id, cur["status"], row["status"]), conn=conn)
-    return row_to_contractor(row, city_today())
+    return contractor
 
 
 @router.patch("/contractors/{contractor_id}")

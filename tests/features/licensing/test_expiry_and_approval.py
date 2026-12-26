@@ -31,6 +31,7 @@ def check(client, contractor):
 
 @pytest.mark.parametrize("paper", PAPERS)
 def test_a_paper_is_good_through_its_last_day_in_the_city(admin_client, monkeypatch, paper):
+    set_clock(monkeypatch, "2026-06-01T18:00:00+00:00")
     contractor = make_contractor(admin_client, **{paper: "2026-07-10"})
     for moment, soon, issues in (
         ("2026-06-10T04:59:59+00:00", False, []),  # 31 days ahead
@@ -118,6 +119,52 @@ def test_a_new_registration_counts_once_staff_approve_it(admin_client, applicant
     ok(admin_client.patch(f"{URL}/{mine['id']}", json={"status": "suspended"}))
     assert (check(admin_client, mine)["compliant"], offered()) == (False, [])
     assert admin_client.patch(f"{URL}/{mine['id']}", json={"status": "fine"}).status_code == 400
+
+
+def pending(admin, **over):
+    return make_contractor(admin, status="pending", email="oak@example.com", **over)
+
+
+def refusal(res):
+    assert res.status_code == 400, res.text
+    (error,) = res.json()["detail"]
+    assert error["loc"] == ["body", "license_expires_at"]
+    return error["msg"]
+
+
+def test_an_expired_license_cannot_be_approved(admin_client, monkeypatch):
+    set_clock(monkeypatch, "2026-07-11T18:00:00+00:00")
+    contractor = pending(admin_client, license_expires_at="2026-07-10")
+    url = f"{URL}/{contractor['id']}"
+    mail = catch_mail(monkeypatch)
+    said = refusal(admin_client.patch(url, json={"status": "active"}))
+    assert said.startswith("This license expired on July 10, 2026, so the registration cannot be approved.")
+    assert sql("SELECT status FROM contractor_licenses WHERE id = %s", contractor["id"]) == ("pending",) and mail == []
+    ok(admin_client.patch(url, json={"notes": "Called"}))  # other changes are still saved
+    # Good through its last day, which may be entered with the approval.
+    assert ok(admin_client.patch(url, json={"status": "active", "license_expires_at": "2026-07-11"}))["status"] == "active"
+    set_clock(monkeypatch, "2026-07-12T18:00:00+00:00")
+    ok(admin_client.patch(url, json={"notes": "Expired since"}))  # already active, so this approves nothing
+    ok(admin_client.patch(url, json={"status": "suspended"}))
+    refusal(admin_client.patch(url, json={"status": "active"}))
+
+
+def test_a_contractor_is_not_added_as_active_with_an_expired_license(admin_client):
+    body = {"license_number": "LIC-1", "business_name": "Oakridge Builders", "license_expires_at": "2020-01-01"}
+    refusal(admin_client.post(URL, json=body))
+    assert ok(admin_client.post(URL, json={**body, "status": "expired"}), 201)["status"] == "expired"
+
+
+def test_the_approval_email_agrees_with_what_holds_a_permit(admin_client, monkeypatch):
+    mail = catch_mail(monkeypatch)
+    for papers in ({}, {"insurance_expires_at": ""}):
+        contractor = pending(admin_client, **papers)
+        ok(admin_client.patch(f"{URL}/{contractor['id']}", json={"status": "active"}))
+    (_, approved, may_work), (_, held, why) = mail
+    assert approved == "[DocketHall] Your contractor registration is approved"
+    assert "You can now be chosen as the contractor on permit applications." in may_work
+    assert "approved" not in held + why
+    assert "permits cannot be issued to you yet:\n- No liability insurance on record\n" in why
 
 
 def test_contractors_cannot_approve_themselves(applicant_client):

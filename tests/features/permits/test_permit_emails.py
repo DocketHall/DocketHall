@@ -127,7 +127,7 @@ def test_a_contractor_hears_of_their_registration(admin_client, api_app, sent, r
     else:
         row = ok(admin_client.post("/api/permits/contractors", json={**body, "email": contractor.user["email"], "status": starts}), 201)["id"]
     sent.clear()
-    ok(admin_client.patch(f"/api/permits/contractors/{row}", json={"status": "active"}))
+    ok(admin_client.patch(f"/api/permits/contractors/{row}", json={"status": "active", "insurance_expires_at": "2099-01-01"}))
     assert [m["subject"] for m in to(sent, contractor.user["email"])] == (
         ["[DocketHall] Your contractor registration is approved"] if starts == "pending" else [])
 
