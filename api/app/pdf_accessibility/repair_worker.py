@@ -40,7 +40,7 @@ from ..pdf.check_tags import (
     redraw,
     table_needs_headers,
 )
-from ..pdf.check_worker import image_only_pages, recognised_pages
+from ..pdf.check_worker import barely_typed_pages, image_only_pages, recognised_pages
 from ..pdf.document_worker import serve
 
 logger = logging.getLogger("pdf_repair_worker")
@@ -56,7 +56,10 @@ def describe(data: bytes) -> tuple[dict[str, Any], bytes]:
     reader = PdfReader(io.BytesIO(data))
     if reader.is_encrypted:
         return {"encrypted": True, "pages": 0, "language": ""}, b""
-    about = {"encrypted": False, "pages": len(reader.pages), "language": str(reader.root_object.get("/Lang") or "")}
+    about = {
+        "encrypted": False, "pages": len(reader.pages), "language": str(reader.root_object.get("/Lang") or ""),
+        "title": _info_text(reader.metadata or {}, "/Title"),
+    }
     if _is_signed(reader):
         about["signed"] = True
     return about, b""
@@ -344,6 +347,8 @@ def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:
     tagged = tagged and bool(structure["content_refs"])
     # A picture stays one after a repair hid recognised text behind it
     pictures = {*image_only_pages(pdf_bytes)[0], *recognised_pages(pdf_bytes)}
+    if not tagged:
+        pictures.update(barely_typed_pages(pdf_bytes))  # a scan with a typed stamp: its words are in the picture
     found = [
         (f"page-{number}", f"Page {number} is a picture. Check that all of its text and images are in the web version.")
         for number in sorted(pictures)

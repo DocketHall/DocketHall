@@ -737,6 +737,37 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.queryByText(/This PDF is untagged/)).not.toBeInTheDocument();
     });
 
+    it('says what is wrong with the file, and offers a tagged export only for a file without tags', async () => {
+      const stamp = { id: 'text', status: 'warn', label: 'Text', detail: 'Page(s) 1 are almost all picture.' };
+      await openUpload({ [CHECK]: { compliant: false, summary: 'Non-Compliant', problems: ['It is locked with a password.'], checks: [] } });
+      await pick();
+      expect(screen.getByText('It is locked with a password.')).toBeInTheDocument();
+      expect(screen.queryByText(/tagged export/)).not.toBeInTheDocument();
+      answers[CHECK] = { compliant: true, summary: 'Needs Attention', is_tagged: true, problems: [], checks: [stamp] };
+      await pick();
+      expect(screen.getByText('Page(s) 1 are almost all picture.')).toBeInTheDocument();
+      expect(screen.queryByText(/found no problems/)).not.toBeInTheDocument();
+    });
+
+    it('says at once why a file could not be checked, until another is chosen', async () => {
+      await openUpload({ [CHECK]: refuse('PDF exceeds 50 MB limit', 413) });
+      await pick();
+      expect(screen.getByRole('alert')).toHaveTextContent('PDF exceeds 50 MB limit');
+      answers[CHECK] = { compliant: true, summary: 'Needs human review', is_tagged: true };
+      await pick();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByText(/found no problems/)).toBeInTheDocument();
+    });
+
+    it('does not offer an updated file when nothing was changed', async () => {
+      await openUpload({ 'POST /api/pdf/remediate': { changed: false, is_tagged: true, remaining_problems: [], actions_taken: [], before: { summary: 'Needs human review' }, after: { summary: 'Needs human review', checks: [] } } });
+      await pick();
+      press('Fix Metadata / OCR Only');
+      expect(await screen.findByText(/Nothing in this file was changed, so/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Download Updated PDF' })).not.toBeInTheDocument();
+      expect(mockToast).toHaveBeenCalledWith('Nothing in this file was changed. It still needs human review.', 'info');
+    });
+
     it('converts it to a web page, or shows why not', async () => {
       const CONVERT = '/api/pdf/accessible-html';
       await openUpload({ [`POST ${CONVERT}`]: refuse('PDF exceeds 50 MB limit', 413) });
@@ -772,7 +803,7 @@ describe('PDF accessibility staff actions', () => {
       press('Fix Metadata / OCR Only');
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Too many concurrent PDF remediation jobs'));
       answers[`POST ${FIX}`] = {
-        filename: 'fees_updated.pdf', is_tagged: false, remediation_scope: 'metadata_ocr_only', remaining_problems: ['Not tagged'], actions_taken: ['Set the title'], pdf_base64: btoa('%PDF new'),
+        filename: 'fees_updated.pdf', changed: true, is_tagged: false, remediation_scope: 'metadata_ocr_only', remaining_problems: ['Not tagged'], actions_taken: ['Set the title'], pdf_base64: btoa('%PDF new'),
         before: { summary: 'Non-Compliant' }, after: { summary: 'Needs Attention', checks: [{ id: 'tags', label: 'Tags', status: 'fail', detail: 'No structure' }] },
       };
       press('Fix Metadata / OCR Only');
@@ -801,6 +832,20 @@ describe('PDF accessibility staff actions', () => {
       // Request 6 is done, so only request 5 offers actions, and each button says which request it is.
       expect(screen.getAllByRole('button', { name: /^(Start|Mark Fulfilled|Decline) request/ }).map((b) => b.textContent))
         .toEqual(['Start request 5', 'Mark Fulfilled request 5', 'Decline request 5']);
+    });
+
+    it('leaves the stored files unchecked until their tab is opened, then checks them once', async () => {
+      await openRequests({ [`GET ${LIST}`]: { items: [ask()] }, [`PATCH ${LIST}/5`]: { result_emailed: false } });
+      press('Start request 5');
+      expect(await screen.findByText(/^Request #5 is now/)).toBeInTheDocument();
+      await settle();
+      expect(requests('GET', AUDIT)).toHaveLength(0);
+      fireEvent.click(screen.getByRole('tab', { name: 'Stored Files' }));
+      expect(await screen.findByRole('region', { name: 'PDF accessibility audit results' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: /^Accessibility Requests/ }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Stored Files' }));
+      await settle();
+      expect(requests('GET', AUDIT)).toHaveLength(1);
     });
 
     it('sends the answer with the note, and keeps the note when refused', async () => {

@@ -14,6 +14,7 @@
 
 """What repairing a scan says and writes: mixed, turned, columned, other-language and locked files."""
 
+import base64
 import io
 import shutil
 
@@ -170,3 +171,47 @@ def test_a_file_with_too_many_pages_is_refused():
     with pytest.raises(HTTPException) as refused:
         remediate.remediate_pdf_bytes(raw)
     assert refused.value.status_code == 413 and "500 pages" in refused.value.detail
+
+
+@needs_tesseract
+def test_a_file_with_a_scan_and_a_stamped_scan_is_told_about_both():
+    """OCR leaves a page with a typed stamp alone, so its words stay unreadable, and the message says so."""
+    with pymupdf.open() as doc:
+        add_scan(doc, sheet((150, 200, NOTICE)))
+        add_scan(doc, sheet((150, 200, NOTICE))).insert_text((300, 40), "Received by the clerk, stamp 0042")
+        raw = doc.tobytes()
+    out, _, after, _ = remediate.remediate_pdf_bytes(raw, title="Sample")
+    with pymupdf.open(stream=out, filetype="pdf") as doc:
+        assert "Alder Street" in doc[0].get_text() and "Alder Street" not in doc[1].get_text()
+    [text] = [c for c in after["checks"] if c["id"] == "text"]
+    assert text["status"] == "warn"
+    assert "Page(s) 1 are pictures with text added by OCR, which can be wrong or leave words out." in text["detail"]
+    assert "Page(s) 2 are almost all picture" in text["detail"] and "OCR adds none" in text["detail"]
+
+
+def test_the_tool_says_when_a_title_is_only_the_file_name_and_when_nothing_changed(admin_client):
+    def fix(raw: bytes, **data):
+        res = admin_client.post("/api/pdf/remediate", files={"file": ("scan-0042.pdf", raw, "application/pdf")}, data=data)
+        assert res.status_code == 200, res.text
+        return res.json()
+
+    with pymupdf.open() as doc:
+        doc.new_page().insert_text((60, 80), "A made-up agreement about a fence.")
+        raw = doc.tobytes()
+    named = fix(raw)
+    assert named["changed"] and said(named["actions_taken"], 'to "scan-0042", the name of the file. If that does not say')
+    typed = fix(raw, title="Fence agreement")
+    assert 'Set document /Title to "Fence agreement"' in typed["actions_taken"]
+    assert not said(typed["actions_taken"], "the name of the file")
+    assert fix(base64.b64decode(typed["pdf_base64"]))["changed"] is False
+
+
+@pytest.mark.parametrize("stamp", ["", "Received by the clerk, stamp 0042"])
+def test_a_web_version_of_a_scan_must_have_its_words_even_when_it_is_stamped(stamp):
+    """"An image was not converted" would let a reviewer call the whole page decoration."""
+    with pymupdf.open() as doc:
+        add_scan(doc, sheet((150, 200, NOTICE))).insert_text((300, 40), stamp)
+        raw = doc.tobytes()
+    assert remediate.source_gaps(raw) == [
+        {"id": "page-1", "message": "Page 1 is a picture. Check that all of its text and images are in the web version."}
+    ]

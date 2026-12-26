@@ -160,7 +160,8 @@ def _encrypted_report(filename: str, opens_without_password: bool) -> dict[str, 
     detail = (
         "This PDF is locked against some changes, so it was not checked. A screen reader may still read it. "
         "Save a copy without the lock and check that." if opens_without_password else
-        "PDF is encrypted/password-protected and cannot be inspected or read reliably by screen readers."
+        "This PDF is locked with a password, so it was not checked, and nobody can read it without the password. "
+        "Save a copy without a password and check that."
     )
     return with_strict_result({
         "filename": filename or "document.pdf", "page_count": 0, "compliant": False,
@@ -246,10 +247,14 @@ def _text_check(pdf_bytes: bytes, page_count: int) -> dict[str, str]:
     if not with_text:
         return check_result("text", label, "fail", "No selectable text found on any page.")
     if recognised or stamped:
-        return check_result("text", label, "warn", f"Page(s) {format_page_list(recognised)} are pictures with text added by OCR, "
-                      "which can be wrong. Compare names, amounts and dates with the picture." if recognised else
-                      f"Page(s) {format_page_list(stamped)} are almost all picture, with very little text. "
-                      "If a page is a scan, a screen reader cannot read its words.")
+        found = []
+        if recognised:
+            found.append(f"Page(s) {format_page_list(recognised)} are pictures with text added by OCR, "
+                         "which can be wrong or leave words out. Compare names, amounts and dates with the picture.")
+        if stamped:
+            found.append(f"Page(s) {format_page_list(stamped)} are almost all picture, with very little text. "
+                         "If a page is a scan, a screen reader cannot read its words. OCR adds none, because the page has some text already.")
+        return check_result("text", label, "warn", " ".join(found))
     return check_result("text", label, "pass", "Checked the one page; it is not an image without text." if page_count == 1 else f"Checked all {page_count} pages; none is an image without text.")
 
 

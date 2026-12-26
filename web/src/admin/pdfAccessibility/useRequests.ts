@@ -36,7 +36,7 @@ function linkNote({ web_version_url: url }: RemediationRequest) {
 }
 
 /** Residents' requests for accessible versions. */
-export function useRequests({ loadAudit, showToast }: { loadAudit: () => Promise<void>; showToast: ShowToast }) {
+export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () => Promise<void>; showToast: ShowToast }) {
   const [requests, setRequests] = useState<RemediationRequest[]>([]);
   const [requestsErr, setRequestsErr] = useState('');
   const [loadingReqs, setLoadingReqs] = useState(false);
@@ -83,7 +83,7 @@ export function useRequests({ loadAudit, showToast }: { loadAudit: () => Promise
       // The pressed button is removed with the status change, so keep focus nearby
       requestsHeadingRef.current?.focus();
       await loadRequests();
-      await loadAudit();
+      await reloadIfOpened();
     } catch (err) {
       showToast((err as Error).message || 'The request could not be updated', 'error');
     }
