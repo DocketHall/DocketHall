@@ -75,7 +75,7 @@ describe('SpotsPublicSection', () => {
   it('says when sales closed and sells nothing', async () => {
     mockFetch({ on_sale: false, sales_closed: true, sales_close_at: '2031-06-30T17:00' });
     render(<SpotsPublicSection stripeEnabled />);
-    expect(await screen.findByText(/Sales closed June 30, 2031/)).toBeInTheDocument();
+    expect(await screen.findByText(/Sales closed 30 Jun 2031/)).toBeInTheDocument();
     expect(screen.queryByText(/Sales open/)).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeDisabled());
   });
@@ -95,7 +95,7 @@ describe('paying later', () => {
       json: () => Promise.resolve(url.includes('/orders/') ? order : url.endsWith('/public') ? { periods: [later] } : layout),
     })));
     render(<SpotsPublicSection stripeEnabled={false} />);
-    expect(await screen.findByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pay \$40\.00 by 8 Mar 2031/)).toBeInTheDocument();
     expect(screen.getByText('Use the drop box.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Pay \$40\.00 Online/ })).toHaveAttribute('href', order.payment_url);
     expect(screen.getByText(/the amount is \$40\.00 and the reference number is SPT-2\./)).toHaveTextContent('enter your own name and address');
@@ -132,7 +132,7 @@ describe('confirming an email address before paying later', () => {
     // More than once: the page may start to listen a moment after it shows the text.
     await waitFor(() => {
       fireEvent.focus(window);
-      expect(screen.getByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
+      expect(screen.getByText(/Pay \$40\.00 by 8 Mar 2031/)).toBeInTheDocument();
     });
   });
 
@@ -288,7 +288,7 @@ describe('reserving spots, step by step', () => {
     const details = sent.find(([, url]) => url.endsWith('/details'))[2];
     expect(JSON.parse(details.get('payload')).answers).toEqual({ 1: { boat: 'Heron' }, 2: { boat: 'Heron', color: 'Blue' } });
     expect(screen.getByText('Harbor, spot 1 ($40.00)')).toBeInTheDocument();
-    expect(screen.getByText('2031 season: April 1, 2031 to October 31, 2031')).toBeInTheDocument();
+    expect(screen.getByText('2031 season: 1 Apr 2031 to 31 Oct 2031')).toBeInTheDocument();
     expect(screen.getByText('$80.00')).toBeInTheDocument();
     press('Change my details');
     await focused('Your details');

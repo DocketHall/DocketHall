@@ -37,7 +37,7 @@ def test_a_paper_is_good_through_its_last_day_in_the_city(admin_client, monkeypa
         ("2026-06-10T04:59:59+00:00", False, []),  # 31 days ahead
         ("2026-06-10T05:00:00+00:00", True, []),
         ("2026-07-11T04:59:59+00:00", True, []),
-        ("2026-07-11T05:00:00+00:00", False, [f"{PAPERS[paper]} on July 10, 2026"]),
+        ("2026-07-11T05:00:00+00:00", False, [f"{PAPERS[paper]} on 10 Jul 2026"]),
     ):
         set_clock(monkeypatch, moment)
         found = check(admin_client, contractor)
@@ -55,7 +55,7 @@ def test_a_permit_is_not_issued_to_a_contractor_whose_insurance_ended(admin_clie
     ok(issue(permits[0]))
     set_clock(monkeypatch, "2026-07-11T18:00:00+00:00")
     res = issue(permits[1])
-    assert res.status_code == 400 and "Liability insurance expired on July 10, 2026" in res.json()["detail"]
+    assert res.status_code == 400 and "Liability insurance expired on 10 Jul 2026" in res.json()["detail"]
     assert sql("SELECT status FROM permits WHERE id = %s", permits[1]["id"])[0] != "issued"
     unexplained = issue(permits[1], override_compliance=True)
     assert unexplained.status_code == 400 and unexplained.json()["detail"][0]["loc"] == ["body", "override_reason"]
@@ -138,7 +138,7 @@ def test_an_expired_license_cannot_be_approved(admin_client, monkeypatch):
     url = f"{URL}/{contractor['id']}"
     mail = catch_mail(monkeypatch)
     said = refusal(admin_client.patch(url, json={"status": "active"}))
-    assert said.startswith("This license expired on July 10, 2026, so the registration cannot be approved.")
+    assert said.startswith("This license expired on 10 Jul 2026, so the registration cannot be approved.")
     assert sql("SELECT status FROM contractor_licenses WHERE id = %s", contractor["id"]) == ("pending",) and mail == []
     ok(admin_client.patch(url, json={"notes": "Called"}))  # other changes are still saved
     # Good through its last day, which may be entered with the approval.
@@ -194,6 +194,6 @@ def test_reminders_go_to_those_whose_papers_end_within_30_days(admin_client, mon
     mail = catch_mail(monkeypatch)
     done = ok(admin_client.post(f"{URL}/send-reminders"))
     assert (done["sent_count"], done["skipped_count"]) == (4, 1)
-    assert {to: "expired on July 9, 2026" in body for (to,), _, body in mail} == {
+    assert {to: "expired on 9 Jul 2026" in body for (to,), _, body in mail} == {
         "ended@example.com": True, "today@example.com": False, "soon@example.com": False, "none@example.com": False}
     assert [to for (to,), _, body in mail if "No liability insurance on record" in body] == ["none@example.com"]

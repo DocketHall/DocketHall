@@ -28,6 +28,8 @@ from defusedxml import ElementTree as ET
 from openpyxl import load_workbook
 from PIL import Image as PILImage
 
+from ....civic_time import clock_in_words
+from ....dates import in_words, shown_date
 from ....pdf.check_office import slide_parts
 from ....pdf.lists import typed_html
 from ....pdf.typesetting import typeset
@@ -144,17 +146,6 @@ def escape_html(text: str) -> str:
 
 def esc_multiline(text: str) -> str:
     return "<br/>".join(escape_html(line) for line in text.splitlines())
-
-
-def _format_time(val: str | None) -> str:
-    s = (val or "").strip()
-    if len(s) == 5 and s[2] == ":" and s[:2].isdigit() and s[3:].isdigit():
-        hh, mm = int(s[:2]), int(s[3:])
-        if 0 <= hh <= 23 and 0 <= mm <= 59:
-            ampm = "AM" if hh < 12 else "PM"
-            h12 = hh % 12 or 12
-            return f"{h12}:{mm:02d} {ampm}"
-    return s
 
 
 DRAFT_MINUTES = "DRAFT MEETING MINUTES (PENDING APPROVAL)"
@@ -280,14 +271,14 @@ def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> s
     parts.append(f'<h1>{escape_html(agenda["title"])}</h1>')
     meta_parts = []
     if agenda.get("meeting_date"):
-        meta_parts.append(f"<strong>Date:</strong> {escape_html(agenda['meeting_date'])}")
-    mtime = _format_time(agenda.get("meeting_time") or prefs.get("meeting_time"))
+        meta_parts.append(f"<strong>Date:</strong> {escape_html(in_words(agenda['meeting_date']))}")
+    mtime = clock_in_words(agenda.get("meeting_time") or prefs.get("meeting_time") or "")
     if mtime:
         meta_parts.append(f"<strong>Time:</strong> {escape_html(mtime)}")
     if prefs.get("meeting_location"):
         meta_parts.append(f"<strong>Location:</strong> {escape_html(prefs['meeting_location'])}")
     if agenda.get("finalized_at"):
-        meta_parts.append(f"<strong>Finalized:</strong> {escape_html(agenda.get('finalized_date') or agenda['finalized_at'][:10])}")
+        meta_parts.append(f"<strong>Finalized:</strong> {escape_html(shown_date(agenda.get('finalized_date') or agenda['finalized_at']))}")
     parts.append(f'<p class="meta">{divider().join(meta_parts) if meta_parts else "Agenda Packet"}</p>')
     if prefs.get("other_notes"):
         parts.append(typed_html(prefs["other_notes"], cls="notes"))

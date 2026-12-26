@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../test/fetch.js';
-import { api, formatApiError, formatDate, formatDateOnly, formatMoney, todayIso } from '../api.js';
+import { api, formatApiError, formatDate, formatDateOnly, formatLocalDate, formatMoney, formatTime, todayIso } from '../api.js';
 
 describe('core/api helpers', () => {
   beforeEach(() => {
@@ -72,11 +72,20 @@ describe('formatApiError', () => {
 
 describe('formatDateOnly', () => {
   it('shows the same calendar day in every time zone', () => {
-    const expected = 'Dec 21, 2026';
+    const expected = '21 Dec 2026';
     expect(formatDateOnly('2026-12-21')).toBe(expected);
     expect(formatDate('2026-12-21')).toBe(expected);
     expect(formatDateOnly('')).toBe('');
     expect(formatDateOnly('TBD')).toBe('TBD');
+  });
+
+  it('is followed by a 24-hour clock for a moment', () => {
+    expect(formatDate(new Date(2027, 0, 6, 18, 0).toISOString())).toBe('6 Jan 2027, 18:00');
+    expect(formatLocalDate(new Date(2027, 8, 30, 0, 5).toISOString())).toBe('30 Sep 2027');
+  });
+
+  it('shows times however they were typed', () => {
+    expect(['6:30 PM', '12:05 AM', '18:00', 'Noon', '', null].map(formatTime)).toEqual(['18:30', '00:05', '18:00', 'Noon', '', '']);
   });
 });
 

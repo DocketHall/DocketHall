@@ -16,6 +16,7 @@
 """Action items about agendas for the notification bell."""
 from __future__ import annotations
 
+from ...dates import in_words
 from ...notification_items import snippet
 from ...rows import Cursor
 from .packet_queue import MAX_ATTEMPTS
@@ -36,7 +37,7 @@ def council_proposal_items(cur: Cursor) -> list[dict]:
     for r in cur.fetchall():
         sid, stitle, sub_user = r["id"], r["title"], r["submitted_username"]
         target_date, created_at = r["target_date"], r["created_at"]
-        date_txt = f" · target {target_date}" if target_date else ""
+        date_txt = f" · target {in_words(target_date)}" if target_date else ""
         items.append({
             "key": f"agenda-proposal-{sid}",
             "category": "agendas",

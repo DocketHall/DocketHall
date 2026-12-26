@@ -107,7 +107,7 @@ def test_backlog_items_and_minutes_go_before_the_adjournment(admin_client):
 
 
 @pytest.mark.parametrize(("name", "said"), [
-    ("Earlier", "Earlier (January 9, 2031)"),
+    ("Earlier", "Earlier (9 Jan 2031)"),
     ("Earlier — 2031-01-09", "Earlier — 2031-01-09"),
     ("Earlier, January 9, 2031", "Earlier, January 9, 2031"),
 ])

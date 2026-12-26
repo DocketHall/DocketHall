@@ -16,6 +16,7 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
+from ...dates import in_words
 from ...module_parts import AssistantTool, PublicSection, RecordToChange
 from . import handlers
 
@@ -37,7 +38,7 @@ TOOLS: list[AssistantTool] = [
             },
             "required": ["title", "event_date"],
         },
-        title=lambda a: f"Create calendar event '{a.get('title', '')}' on {a.get('event_date', '')}",
+        title=lambda a: f"Create calendar event '{a.get('title', '')}' on {in_words(a.get('event_date'))}",
         publishes="is_public",
     ),
     AssistantTool(

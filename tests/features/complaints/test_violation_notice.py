@@ -48,7 +48,7 @@ def printed(client, case) -> str:
     return " ".join(" ".join(p.extract_text() for p in PdfReader(io.BytesIO(res.content)).pages).split())
 
 
-@pytest.mark.parametrize(("happened", "shown"), [("2026-01-05T14:30", "January 5, 2026 at 2:30 PM"), ("2026-01-05", "January 5, 2026")])
+@pytest.mark.parametrize(("happened", "shown"), [("2026-01-05T14:30", "5 Jan 2026, 14:30"), ("2026-01-05", "5 Jan 2026")])
 def test_the_notice_says_when_the_violation_happened(admin_client, case, happened, shown):
     assert ok(issue(admin_client, case, happened))["nov_violation_datetime"] == happened
     assert f"Date of Violation {shown}" in printed(admin_client, case)
@@ -74,7 +74,7 @@ def test_a_notice_printed_again_keeps_the_day_it_was_issued(admin_client, case):
     ok(issue(admin_client, case, "2026-01-05"))
     # An evening in the city, which is already the next day in UTC.
     sql("UPDATE complaints SET nov_issued_at = %s", datetime.fromisoformat("2026-02-11T03:00:00+00:00"))
-    assert "Date Issued: February 10, 2026" in printed(admin_client, case)
+    assert "Date Issued: 10 Feb 2026" in printed(admin_client, case)
 
 
 def test_a_notice_cannot_be_printed_before_it_is_issued(admin_client, case):
@@ -122,7 +122,7 @@ def test_the_last_day_to_ask_for_a_hearing_is_counted_in_the_city(admin_client, 
     # An evening in the city, which is already the next day in UTC.
     sql("UPDATE complaints SET nov_issued_at = %s", datetime.fromisoformat("2026-02-11T03:00:00+00:00"))
     text = printed(admin_client, case)
-    assert "before the City Council within 10 days of this Notice. The last day to ask is February 20, 2026." in text
+    assert "before the City Council within 10 days of this Notice. The last day to ask is 20 Feb 2026." in text
     assert "To ask for a hearing, contact the city." in text
 
 

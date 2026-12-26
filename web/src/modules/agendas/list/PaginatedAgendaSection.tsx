@@ -18,7 +18,7 @@
 import React, { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
-import { api, formatDate, formatTime12h, formatDateOnly } from '../../../core/api.js';
+import { api, formatDate, formatTime, formatDateOnly } from '../../../core/api.js';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
@@ -76,7 +76,7 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
                     </td>
                     <td>{a.body || '—'}</td>
                     <td>{formatDateOnly(a.meeting_date, '—')}</td>
-                    <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
+                    <td>{a.meeting_time ? formatTime(a.meeting_time) : '—'}</td>
                     <td>{a.item_count}</td>
                     <td className="muted">{formatDate(a.updated_at)}</td>
                     <td>

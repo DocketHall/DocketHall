@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Drafting minutes and sending them for approval."""
+from datetime import date
 import hashlib
 import io
 import re
@@ -24,7 +25,7 @@ from pydantic import BaseModel, Field
 from ...audit import record_audit
 from ...auth.sessions import db_user_id
 from ...auth.config import require_not_demo_mode
-from ...dates import in_words
+from ...dates import long_date, saved_date
 from ...db import pool
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
@@ -51,12 +52,17 @@ _GENERATED_DRAFT_RE = re.compile(
 )
 
 
+def _is_in_title(day: date, title: str) -> bool:
+    """Whether staff typed the date in the title: as stored, as shown on the site, or as "January 5, 2027"."""
+    return any(written in title for written in (str(day), long_date(day), f"{day:%B} {day.day}, {day.year}"))
+
+
 def _date_for(agenda: dict) -> str:
     """The date to put after a meeting's title, unless the title already gives it."""
-    date = agenda.get("meeting_date")
-    if not date or any(written in agenda["title"] for written in (str(date), in_words(date))):
+    day = saved_date(str(agenda.get("meeting_date") or ""))
+    if not day or _is_in_title(day, agenda["title"]):
         return ""
-    return f" ({in_words(date)})"
+    return f" ({long_date(day)})"
 
 
 def _notes_outside_draft(notes: str) -> str:

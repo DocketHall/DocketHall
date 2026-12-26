@@ -16,6 +16,7 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
+from ...dates import in_words
 from ...module_parts import AssistantTool, PublicSection
 from ...tool_helpers import rest_action
 from . import handlers
@@ -23,7 +24,7 @@ from . import handlers
 
 def _create_facility_reservation_title(a: dict) -> str:
     t_range = f" ({a['start_time']} - {a['end_time']})" if a.get("start_time") or a.get("end_time") else ""
-    return f"Create reservation request for '{a.get('facility_name', '')}' on {a.get('event_date', '')}{t_range}"
+    return f"Create reservation request for '{a.get('facility_name', '')}' on {in_words(a.get('event_date'))}{t_range}"
 
 
 TOOLS: list[AssistantTool] = [

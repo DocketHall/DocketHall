@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from ...dates import long_date
 from ...civic_time import city_timezone
 from ...module_parts import AccountItem, AccountPage
 from . import queries
@@ -25,11 +26,11 @@ from .links import period_link_name
 
 
 def _day(value: datetime) -> str:
-    return f"{value:%B} {value.day}, {value.year}"
+    return long_date(value)
 
 
 def _time(value: datetime) -> str:
-    return f"{value:%I:%M %p}".lstrip("0")
+    return f"{value:%H:%M}"
 
 
 def account_items(page: AccountPage) -> list[AccountItem]:

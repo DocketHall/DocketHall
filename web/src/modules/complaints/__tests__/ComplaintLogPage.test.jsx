@@ -46,8 +46,8 @@ describe('ComplaintLogPage', () => {
   });
 
   it.each([
-    ['2026-01-05T14:30', /^Date of Violation: Jan 5, 2026 at 2:30 PM$/],
-    ['2026-01-05', /^Date of Violation: Jan 5, 2026$/],
+    ['2026-01-05T14:30', /^Date of Violation: 5 Jan 2026, 14:30$/],
+    ['2026-01-05', /^Date of Violation: 5 Jan 2026$/],
     ['', null],
   ])('shows when the violation happened: "%s"', async (happened, shown) => {
     routes['GET /api/complaints/public-log'] = () => reply({

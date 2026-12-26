@@ -17,7 +17,7 @@
 
 import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
-import { formatTime12h } from '../../../core/format.js';
+import { formatTime } from '../../../core/format.js';
 import type { PlanningData } from '../detailTypes.js';
 
 /** What the applicant sees of the planning case. */
@@ -28,7 +28,7 @@ export default function PlanningFacts({ plan }: { plan: PlanningData }) {
       <div><strong>Application Complete Date:</strong> {formatDateOnly(plan.complete_date, '—')}</div>
       <div><strong>Planning Commission Date:</strong> {formatDateOnly(plan.planning_commission_date, '—')}</div>
       <div><strong>Public Hearing Date:</strong> {formatDateOnly(plan.public_hearing_date, '—')}</div>
-      {plan.hearing_time && <div><strong>Hearing Time:</strong> {formatTime12h(plan.hearing_time)}</div>}
+      {plan.hearing_time && <div><strong>Hearing Time:</strong> {formatTime(plan.hearing_time)}</div>}
       {plan.hearing_place && <div><strong>Hearing Place:</strong> {plan.hearing_place}</div>}
       <div><strong>City Council Date:</strong> {formatDateOnly(plan.council_hearing_date, '—')}</div>
       {plan.conditions_of_approval && (

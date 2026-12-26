@@ -19,32 +19,32 @@ from __future__ import annotations
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
+from ...dates import date_and_time, long_date
 from ...pdf.lists import has_typed_list, typed_html
 from ...pdf.ua import esc_lines
 
 
 def day_text(value: str | date | None) -> str:
-    """December 24, 2026, for a day or for text that holds one. Other text is returned as it is; nothing gives ""."""
+    """24 Dec 2026, for a day or for text that holds one. Other text is returned as it is; nothing gives ""."""
     if not value:
         return ""
     try:
         day = date.fromisoformat(value) if isinstance(value, str) else value
     except ValueError:
         return str(value)
-    return f"{day:%B} {day.day}, {day.year}"
+    return long_date(day)
 
 
 def clock_text(value: time) -> str:
-    """6:30 PM"""
-    return f"{value.hour % 12 or 12}:{value:%M %p}"
+    """18:30"""
+    return f"{value:%H:%M}"
 
 
 def moment_text(value: str | None, zone: ZoneInfo) -> str:
-    """December 24, 2026 at 1:23 PM in the city, for an ISO timestamp. Nothing gives ""."""
+    """24 Dec 2026, 13:23 in the city, for an ISO timestamp. Nothing gives ""."""
     if not value:
         return ""
-    local = datetime.fromisoformat(value).astimezone(zone)
-    return f"{day_text(local.date())} at {clock_text(local.time())}"
+    return date_and_time(datetime.fromisoformat(value).astimezone(zone))
 
 
 def local_day_text(value: str | None, zone: ZoneInfo) -> str:

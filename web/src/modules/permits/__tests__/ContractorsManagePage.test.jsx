@@ -88,9 +88,9 @@ describe('the contractor directory', () => {
     const ok = await rowOf('Oakridge Builders');
     expect(ok).toHaveTextContent('GC-100');
     expect(ok).toHaveTextContent('Pat · 555-0100 · pat@example.com');
-    expect(ok).toHaveTextContent('License Exp: Mar 31, 2031');
-    expect(ok).toHaveTextContent('COI Exp: Apr 30, 2031 (Shield Mutual)');
-    expect(ok).toHaveTextContent('Bond Exp: May 31, 2031 ($50,000)');
+    expect(ok).toHaveTextContent('License Exp: 31 Mar 2031');
+    expect(ok).toHaveTextContent('COI Exp: 30 Apr 2031 (Shield Mutual)');
+    expect(ok).toHaveTextContent('Bond Exp: 31 May 2031 ($50,000)');
     expect(ok).toHaveTextContent('Compliant (Expiring Soon)');
     const blocked = await rowOf('Sam Electric');
     expect(blocked).toHaveTextContent("BlockedThe registration is suspended; License expired on 2020-01-31");

@@ -17,7 +17,7 @@
 
 import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
-import { formatDateOnly, formatTime12h } from '../../core/api.js';
+import { formatDateOnly, formatTime } from '../../core/api.js';
 import { hasPayableFee } from '../../core/money.js';
 import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 import type { AccountReservation } from './types.js';
@@ -56,7 +56,7 @@ export default function AccountCard({ user, items: reservations }: { user: { ema
                   <td>{r.event_title || '—'}</td>
                   <td>
                     {formatDateOnly(r.event_date)}
-                    {r.rental_mode === 'hourly' && r.start_time ? ` (${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)})` : ' (Full Day)'}
+                    {r.rental_mode === 'hourly' && r.start_time ? ` (${formatTime(r.start_time)}–${formatTime(r.end_time)})` : ' (Full Day)'}
                   </td>
                   <td>
                     {statusBadge(r.status)}

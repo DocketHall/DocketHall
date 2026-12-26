@@ -22,7 +22,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 
-from ..dates import long_date
+from ..dates import in_words, long_date
 from ..db import pool
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from ..rows import Conn
@@ -104,7 +104,7 @@ def _entries(conn: Conn, only: tuple[str, int] | None) -> list[dict[str, Any]]:
 def _line(item: dict[str, Any]) -> str:
     title = html.escape(item["title"])
     ask = request_link(item["title"], item["request_url"], item["source_type"], item["source_id"])
-    dated = f' ({html.escape(item["document_date"])})' if item["document_date"] else ""
+    dated = f' ({html.escape(in_words(item["document_date"]))})' if item["document_date"] else ""
     return (
         f'<li><a href="{html.escape(item["url"], quote=True)}">{title}</a>{dated}. {_UNUSABLE} '
         f'<a href="{html.escape(ask, quote=True)}">Request an accessible version of {title}</a></li>'

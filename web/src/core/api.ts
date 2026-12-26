@@ -24,7 +24,7 @@ export {
   ApiError, api, apiFetch, formatApiError, holdSignInRedirect, setAfterWrite, setReauthHandler,
 } from './http.js';
 export {
-  categoryBadgeClass, formatDate, formatDateOnly, formatLocalDate, formatSize, formatTime12h, readableDates,
+  categoryBadgeClass, formatDate, formatDateOnly, formatLocalDate, formatSize, formatTime, readableDates,
   todayIso, toTimeInputValue,
 } from './format.js';
 export { formatMoney } from './money.js';

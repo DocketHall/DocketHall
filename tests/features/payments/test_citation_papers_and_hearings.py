@@ -151,7 +151,7 @@ def test_a_citation_paper_says_who_what_when_and_how_to_pay_or_contest(admin_cli
     text = paper(admin_client, made)
     today: date = city_today()
     for words in (
-        f"DateIssued{today:%m/%d/%Y}", "IssuedToPatPayer", "DueDate02/03/2031", "ViolationParkedovernightonElmStreet",
+        f"DateIssued{today.day}{today:%b%Y}", "IssuedToPatPayer", "DueDate3Feb2031", "ViolationParkedovernightonElmStreet",
         "HowtoPay", f"Topayonline,goto{SITE}/citations", made["reference_number"],
         "CityHall(1TownSqOakridge,651-555-0100)", "HowtoContest", "thenselectContest",
     ):

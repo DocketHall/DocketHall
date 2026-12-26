@@ -37,7 +37,7 @@ describe('the accessibility test results under the statement', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
   it('lists every criterion with its result in words', async () => {
-    open({ '/api/pages/public': { pages: [{ ...page, shows_test_results: true }], quick_links: [] }, [RESULTS]: { tested_on: 'December 24, 2026', criteria } });
+    open({ '/api/pages/public': { pages: [{ ...page, shows_test_results: true }], quick_links: [] }, [RESULTS]: { tested_on: '24 Dec 2026', criteria } });
     const table = await screen.findByRole('table', { name: 'Test Results for Each WCAG Criterion' });
     const rows = within(table).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent.trim()));
     expect(rows).toEqual([
@@ -49,10 +49,10 @@ describe('the accessibility test results under the statement', () => {
 
   it('lists the results for PDF files in a table of their own', async () => {
     const pdf = {
-      tested_on: 'December 24, 2026', kinds: ['Agenda packets', 'Bill receipts'],
+      tested_on: '24 Dec 2026', kinds: ['Agenda packets', 'Bill receipts'],
       criteria: [{ id: '3.1.1', title: 'Language of Page', level: 'A', new_in_2_2: false, result: 'Not tested', note: 'Still needed: a check by a person.' }],
     };
-    open({ '/api/pages/public': { pages: [{ ...page, shows_test_results: true }], quick_links: [] }, [RESULTS]: { tested_on: 'December 24, 2026', criteria, pdf } });
+    open({ '/api/pages/public': { pages: [{ ...page, shows_test_results: true }], quick_links: [] }, [RESULTS]: { tested_on: '24 Dec 2026', criteria, pdf } });
     const table = await screen.findByRole('table', { name: 'Test Results for the PDF Files This Software Makes' });
     const cells = within(within(table).getAllByRole('row')[1]).getAllByRole('cell').map((c) => c.textContent.trim());
     expect(cells).toEqual(['3.1.1 Language of Page', 'A', 'Not tested', 'Still needed: a check by a person.']);
@@ -70,7 +70,7 @@ describe('the accessibility test results under the statement', () => {
     const routes = { '/api/pages/public': { pages: [{ ...page, shows_test_results: true }], quick_links: [] }, [RESULTS]: () => reply({ detail: 'Busy' }, 503) };
     open(routes);
     expect(await screen.findByText(/test results could not be loaded: Busy/)).toBeInTheDocument();
-    routes[RESULTS] = { tested_on: 'December 24, 2026', criteria };
+    routes[RESULTS] = { tested_on: '24 Dec 2026', criteria };
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('cell', { name: '1.1.1 Non-text Content' })).toBeInTheDocument();
   });

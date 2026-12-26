@@ -35,7 +35,7 @@ def test_a_bill_entered_by_staff(admin_client, sent, kind, called):
     ref = bill["reference_number"]
     assert mail["subject"] == f"[DocketHall] New {called} — {ref}"
     assert "Hello Pat Payer,\n\n" in mail["body"] and "\\n" not in mail["body"]
-    assert "$100.00" in mail["body"] and "Due date: March 5, 2099." in mail["body"]
+    assert "$100.00" in mail["body"] and "Due date: 5 Mar 2099." in mail["body"]
     assert SITE in mail["body"] and ref in mail["body"]
     assert "Or contact City Hall to pay." in mail["body"]
     assert ("To contest it" in mail["body"]) == (kind == "citation")
@@ -123,7 +123,7 @@ def test_a_generated_statement_waits_and_says_what_is_left_to_pay(admin_client, 
     ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "5"}))
     ok(admin_client.post(f"/api/utilities/bills/{bill['id']}/email"))
     (mail,) = [m for m in to(sent, "lee@example.com") if "New Utility Bill" in m["subject"]]
-    assert "Amount due: $15.00." in mail["body"] and "Due date: March 5, 2099." in mail["body"]
+    assert "Amount due: $15.00." in mail["body"] and "Due date: 5 Mar 2099." in mail["body"]
     audited = tuple(sql("SELECT target_type, target_id FROM core_audit_log WHERE action = 'utilities.release_statements'"))
     assert audited == ("municipal_bills", str(bill["id"]))
 

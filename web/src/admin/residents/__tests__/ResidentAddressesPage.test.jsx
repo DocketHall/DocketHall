@@ -50,9 +50,9 @@ beforeEach(() => {
 
 it('shows the days that the server worked out for the city', async () => {
   show('requests');
-  expect(await screen.findByText(/^Asked Jan 10, 2030/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Asked 10 Jan 2030/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('tab', { name: 'Verified' }));
-  expect(await screen.findByText(/seen by clerk on Jan 11, 2030/)).toBeInTheDocument();
+  expect(await screen.findByText(/seen by clerk on 11 Jan 2030/)).toBeInTheDocument();
 });
 
 it('approves an address with the proof that staff saw', async () => {

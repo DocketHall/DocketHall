@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Response
 
+from ....dates import date_and_time
 from . import queries
 from ....civic_time import city_timezone
 from ....csv_utils import safe_csv_writer
@@ -105,9 +106,8 @@ def _printed(answer: Any) -> str:
 
 
 def _in_words(when: datetime, zone: ZoneInfo) -> str:
-    """January 5, 2026 at 2:30 PM, by the clocks in the city."""
-    local = when.astimezone(zone)
-    return f"{local:%B} {local.day}, {local.year} at {local.hour % 12 or 12}:{local:%M %p}"
+    """The moment by the clocks in the city."""
+    return date_and_time(when.astimezone(zone))
 
 
 def as_pdf(sub_id: int) -> tuple[bytes, str]:

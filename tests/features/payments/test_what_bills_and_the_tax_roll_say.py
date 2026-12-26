@@ -37,7 +37,7 @@ def test_a_receipt_lists_each_charge_the_total_and_what_was_paid(admin_client):
     ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "34.25"}))
     text = paper(admin_client, bill)
     assert f"Reference#{bill['reference_number']}TypeCITATIONStatusPARTIAL" in text
-    assert "12ElmSt" in text and "DueDate02/03/2030" in text
+    assert "12ElmSt" in text and "DueDate3Feb2030" in text
     assert "Fine$900.00Courtfee$334.50TotalBilled$1,234.50AmountPaid$34.25" in text
 
 
@@ -57,9 +57,9 @@ def test_a_statement_shows_the_old_balance_the_charges_and_the_price_of_paying_l
         "account_id": made["id"], "due_date": "2030-02-03", "payments": 2, "line_items_override": [
             {"label": "WATER", "amount": "$60.10"}, {"label": "SEWER", "amount": "$40.01"}]}), 201)
     text = paper(admin_client, bill)
-    for part in ("OakridgeWater", "WaterCustomer", f"AccountNumber{made['account_number']}", "DueDate02/03/2030",
+    for part in ("OakridgeWater", "WaterCustomer", f"AccountNumber{made['account_number']}", "DueDate3Feb2030",
                  "PreviousBalance$12.34Payments$2.00", "WATER$60.10SEWER$40.01TotalDue$110.45",
-                 "paidafterDueDateof02/03/2030", "$125.45", "PAYABLETO:CITYOFOAKRIDGE"):
+                 "paidafterDueDateof3Feb2030", "$125.45", "PAYABLETO:CITYOFOAKRIDGE"):
         assert part.upper() in text.upper(), part
 
 

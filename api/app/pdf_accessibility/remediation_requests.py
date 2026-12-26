@@ -23,6 +23,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
+from ..dates import long_date
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from ..rows import Conn, Cursor, Row, returned_row
 from ..audit import record_audit
@@ -175,7 +176,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
                 due,
             ),
         ))
-        due_text = f"{due:%A, %B} {due.day}, {due.year}"
+        due_text = f"{due:%A}, {long_date(due)}"
         days_text = f"{sla_days} business day{'' if sla_days == 1 else 's'}"
         answer_by = f"{due_text} ({days_text}, not counting federal holidays)"
         emailed = bool(email) and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY and send_receipt(conn, email, contact, row["id"], answer_by)
@@ -302,7 +303,7 @@ def remediation_request_items(cur: Cursor) -> list[dict]:
         due_at, req_status, created_at = r["due_at"], r["status"], r["created_at"]
         is_overdue = bool(due_at and due_at < datetime.now(UTC))
         who = f" from {req_name}" if (req_name or "").strip() else ""
-        due_txt = f" (due {due_at.astimezone(tz).date().isoformat()})" if due_at else ""
+        due_txt = f" (due {long_date(due_at.astimezone(tz))})" if due_at else ""
         items.append({
             "key": f"pdf-req-{req_id}",
             "category": "accessibility",

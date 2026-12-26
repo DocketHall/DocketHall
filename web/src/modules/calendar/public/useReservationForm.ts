@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { formatDateOnly, formatTime12h } from '../../../core/api.js';
+import { formatDateOnly, formatTime } from '../../../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { hasPayableFee } from '../../../core/money.js';
 import { rentalPrice } from './rentalPrice.js';
@@ -35,7 +35,7 @@ function takenText(name: string, day: string, slots: BookedSlot[], mode: string,
     return `${name} is held on ${date} for a request that staff have not answered yet. Please choose another date.`;
   }
   if (whole) return `${name} is taken all day on ${date}. Please choose another date.`;
-  const hours = slots.map((b) => `${formatTime12h(b.start_time)}–${formatTime12h(b.end_time)}`).join(', ');
+  const hours = slots.map((b) => `${formatTime(b.start_time)}–${formatTime(b.end_time)}`).join(', ');
   if (mode === 'hourly') return `${name} is taken ${hours} on ${date}. Choose other hours or another date.`;
   if (hasHourly) return `${name} is taken ${hours} on ${date}, so not for the full day. Set Rental Type to Hourly for other hours, or choose another date.`;
   return `${name} is taken for part of ${date}. Please choose another date.`;

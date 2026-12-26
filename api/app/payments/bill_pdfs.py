@@ -15,11 +15,12 @@
 
 """Bill receipts and utility statements as PDFs."""
 import re
-from datetime import date, datetime
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
 from fastapi.responses import Response
 
+from ..dates import dates_in, in_words
 from .. import mail
 from ..auth.sessions import current_user
 from ..civic_time import city_timezone
@@ -45,19 +46,6 @@ from ..pdf_accessibility.status import other_format_html
 from ..pdf.file_names import named_for_title
 
 router = APIRouter()
-
-
-def _display_date(value: str) -> str:
-    """Show a stored YYYY-MM-DD date the way statements print dates (MM/DD/YYYY)."""
-    try:
-        return date.fromisoformat(str(value or "")).strftime("%m/%d/%Y")
-    except ValueError:
-        return str(value or "")
-
-
-def _display_dates_in(text: str) -> str:
-    """Every stored date within a line of text, such as a service period, printed like the others."""
-    return re.sub(r"\b\d{4}-\d{2}-\d{2}\b", lambda found: _display_date(found[0]), str(text or ""))
 
 
 def _pay_online_html(bill: dict, pay_page: str) -> str:
@@ -115,13 +103,13 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
     )
     details = [
         (k, v) for k, v in (
-            ("Billing Date", _display_date(meta.get("billing_date") or "")),
-            ("Due Date", _display_date(bill.get("due_date") or meta.get("due_date") or "")),
+            ("Billing Date", in_words(meta.get("billing_date") or "")),
+            ("Due Date", in_words(bill.get("due_date") or meta.get("due_date") or "")),
             ("Account Number", bill.get("account_number") or meta.get("account_number") or ""),
             ("Reference Number", bill.get("reference_number") or ""),
             ("Billing Cycle", str(meta.get("billing_cycle") or "")),
             ("Service Address", bill.get("service_address") or meta.get("service_address") or ""),
-            ("Service Period", _display_dates_in(meta.get("service_period") or "")),
+            ("Service Period", dates_in(meta.get("service_period") or "")),
             ("Rates Applied", meta.get("rates_applied") or ""),
         ) if v
     ]
@@ -137,8 +125,8 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         m_rows = [
             [
                 m_row.get("meter_id") or "",
-                _display_date(m_row.get("prev_date") or ""),
-                _display_date(m_row.get("cur_date") or ""),
+                in_words(m_row.get("prev_date") or ""),
+                in_words(m_row.get("cur_date") or ""),
                 m_row.get("prev_read_display") or m_row.get("prev_read") or "",
                 m_row.get("cur_read_display") or m_row.get("cur_read") or "",
                 m_row.get("consumption_display") or m_row.get("consumption") or "",
@@ -157,7 +145,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
     c_rows = [[str(it.get("label") or "Charge"), str(it.get("amount") or "")] for it in items]
     c_rows.append(["Total Due", str(bill.get("amount_due") or "$0.00")])
     after_due = ""
-    due_str = _display_date(bill.get("due_date") or meta.get("due_date") or "")
+    due_str = in_words(bill.get("due_date") or meta.get("due_date") or "")
     if due_str and meta.get("after_due_date_amount"):  # without a due date, a bill is never late
         penalty = meta.get("late_fee_label") or f"{meta.get('late_penalty_pct') or 5}% late payment penalty"
         after_due = (
@@ -173,7 +161,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         f"<strong>{label}:</strong> {esc(value)}" for label, value in (
             ("Customer", cust_name),
             ("Account #", bill.get("account_number") or ""),
-            ("Due Date", _display_date(bill.get("due_date") or "")),
+            ("Due Date", in_words(bill.get("due_date") or "")),
             ("Total Due", bill.get("amount_due") or "$0.00"),
         ) if value
     ]
@@ -230,11 +218,11 @@ def render_utility_batch_pdf(bills: list[dict], other_format: str = "", pay_page
 def _statement_period(bill: dict) -> str:
     meta = bill.get("statement_meta") or {}
     if meta.get("service_period"):
-        return _display_dates_in(meta["service_period"])
+        return dates_in(meta["service_period"])
     if meta.get("billing_date"):
-        return f"billed {_display_date(meta['billing_date'])}"
+        return f"billed {in_words(meta['billing_date'])}"
     due = bill.get("due_date") or meta.get("due_date")
-    return f"due {_display_date(due)}" if due else ""
+    return f"due {in_words(due)}" if due else ""
 
 
 def _statements_title(bills: list[dict]) -> str:
@@ -256,7 +244,7 @@ def _issued_on(conn: Conn, bill: dict) -> str:
     """The city's date on which the bill was made."""
     if not bill.get("created_at"):
         return ""
-    return _display_date(datetime.fromisoformat(bill["created_at"]).astimezone(city_timezone(conn)).date().isoformat())
+    return in_words(datetime.fromisoformat(bill["created_at"]).astimezone(city_timezone(conn)).date().isoformat())
 
 
 def _citation_instructions_html(conn: Conn, bill: dict) -> str:
@@ -304,7 +292,7 @@ def render_bill_pdf(
     if bill.get("service_address"):
         details.append(("Service / Property Address", bill["service_address"]))
     if bill.get("due_date"):
-        details.append(("Due Date", _display_date(bill["due_date"])))
+        details.append(("Due Date", in_words(bill["due_date"])))
     if bill.get("dispute_status"):
         details.append(("Dispute / Hearing Status", bill["dispute_status"].upper()))
 

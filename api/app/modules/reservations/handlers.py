@@ -22,6 +22,7 @@ from typing import cast
 
 from fastapi import HTTPException
 
+from ...dates import long_date
 from ...email_addresses import validate_optional_email
 from ...civic_time import city_today
 from ...db import pool
@@ -227,7 +228,7 @@ def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
     rnum = queries.number_reservation(conn, rid, year)["reservation_number"]
     return (
         {"ok": True, "reservation_id": rid, "reservation_number": rnum, "facility_name": fac["name"], "event_date": ev_date.isoformat(), "status": "pending"},
-        {"tool": name, "summary": f"Created reservation request {rnum} for {fac['name']} on {ev_date.isoformat()}", "route": "/app/calendar-manage"},
+        {"tool": name, "summary": f"Created reservation request {rnum} for {fac['name']} on {long_date(ev_date)}", "route": "/app/calendar-manage"},
     )
 
 

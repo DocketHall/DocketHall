@@ -129,7 +129,7 @@ def send_compliance_program_reminders(
             f"[DocketHall] {p['program_type']} {kind.capitalize()} Due — {p['property_address']}",
             f"Hello {p['local_agent_name'] or p['owner_name'] or 'Property Representative'},\n\n"
             f"This is a reminder that your {p['program_type']} compliance {kind} for {p['property_address']} "
-            f"is {'overdue' if days < 0 else 'due soon'} (Due Date: {p['next_inspection_date'] or 'TBD'}).\n\n"
+            f"is {'overdue' if days < 0 else 'due soon'} (Due Date: {in_words(p['next_inspection_date']) or 'not set'}).\n\n"
             f"Please contact City Hall to schedule your {kind}.",
             link_path="/directory",
             request=request,

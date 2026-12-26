@@ -58,9 +58,9 @@ describe('the statutory review clock', () => {
   };
 
   it.each([
-    ['time left', { started: true, statutory_days: 60, deadline_date: '2026-05-01', days_remaining: 20, urgency: 'ok' }, '60-Day Rule · Due May 1, 2026 · 20 day(s) remaining'],
-    ['a missed deadline', { started: true, statutory_days: 120, deadline_date: '2026-05-01', days_remaining: -4, urgency: 'overdue' }, '120-Day Rule · Due May 1, 2026 · OVERDUE by 4 day(s)'],
-    ['a decided case', { started: true, statutory_days: 60, deadline_date: '2026-05-01', days_remaining: -4, urgency: 'completed' }, 'Due May 1, 2026 · Decision Completed'],
+    ['time left', { started: true, statutory_days: 60, deadline_date: '2026-05-01', days_remaining: 20, urgency: 'ok' }, '60-Day Rule · Due 1 May 2026 · 20 day(s) remaining'],
+    ['a missed deadline', { started: true, statutory_days: 120, deadline_date: '2026-05-01', days_remaining: -4, urgency: 'overdue' }, '120-Day Rule · Due 1 May 2026 · OVERDUE by 4 day(s)'],
+    ['a decided case', { started: true, statutory_days: 60, deadline_date: '2026-05-01', days_remaining: -4, urgency: 'completed' }, 'Due 1 May 2026 · Decision Completed'],
   ])('shows %s', (_, value, text) => {
     expect(clock(value, true)).toHaveTextContent(text);
   });
@@ -114,10 +114,10 @@ describe('planning case details', () => {
   it('is read-only for people who do not manage permits', () => {
     show(permit, false);
     expect(screen.getByText('Zoning District:').parentElement).toHaveTextContent('Zoning District: R-1');
-    expect(screen.getByText('Application Complete Date:').parentElement).toHaveTextContent('Mar 2, 2026');
-    expect(screen.getByText('Planning Commission Date:').parentElement).toHaveTextContent('Apr 1, 2026');
-    expect(screen.getByText('Public Hearing Date:').parentElement).toHaveTextContent('Apr 8, 2026');
-    expect(screen.getByText('City Council Date:').parentElement).toHaveTextContent('Apr 20, 2026');
+    expect(screen.getByText('Application Complete Date:').parentElement).toHaveTextContent('2 Mar 2026');
+    expect(screen.getByText('Planning Commission Date:').parentElement).toHaveTextContent('1 Apr 2026');
+    expect(screen.getByText('Public Hearing Date:').parentElement).toHaveTextContent('8 Apr 2026');
+    expect(screen.getByText('City Council Date:').parentElement).toHaveTextContent('20 Apr 2026');
     expect(screen.getByText('Plant a hedge')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();

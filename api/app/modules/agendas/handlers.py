@@ -21,6 +21,8 @@ from datetime import date
 
 from fastapi import HTTPException
 
+from ...civic_time import clock_in_words
+from ...dates import long_date
 from ... import audit, db, registry, storage
 from ...auth import config as auth_config, roles as auth_roles
 from ...auth.roles import has_permission
@@ -100,7 +102,7 @@ def create_agenda_tool(call: ToolCall) -> ToolResult:
     route = f"/app/agendas/{ag_id}"
     return (
         {"ok": True, "agenda_id": ag_id, "title": row["title"], "body": row["body"], "meeting_date": row["meeting_date"].isoformat(), "meeting_time": row["meeting_time"], "status": row["status"], "rental_warning": rental_warning(conn, mdate, mtime)},
-        {"tool": name, "summary": f"Created agenda #{ag_id}: {row['title']} ({row['body']}, {row['meeting_date'].isoformat()} at {row['meeting_time']})", "route": route},
+        {"tool": name, "summary": f"Created agenda #{ag_id}: {row['title']} ({row['body']}, {long_date(row['meeting_date'])}, {clock_in_words(row['meeting_time'])})", "route": route},
     )
 
 

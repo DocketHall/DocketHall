@@ -34,7 +34,7 @@ describe('what the contractor picker says about a certificate of insurance', () 
 
   it('shows the expiry date to those who are sent it', async () => {
     expect(await pickContractor({ id: 7, coi_on_file: false, insurance_expires_at: '2027-03-05' }))
-      .toBe('Verified Active (COI Exp: Mar 5, 2027)');
+      .toBe('Verified Active (COI Exp: 5 Mar 2027)');
   });
 });
 

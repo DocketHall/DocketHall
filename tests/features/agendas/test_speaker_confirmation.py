@@ -52,7 +52,7 @@ def status():
 def test_the_email_has_a_link_that_cancels(anon_client, agenda, sent):
     made = sign_up(anon_client, agenda, organization="Buy cheap watches", topic_note="http://spam.example")
     (mail,) = to(sent, "robin@example.com")
-    assert agenda["title"] in mail["body"] and "March 1, 2027" in mail["body"]
+    assert agenda["title"] in mail["body"] and "1 Mar 2027" in mail["body"]
     for typed in ("Robin", "watches", "spam.example"):
         assert typed not in mail["subject"] + mail["body"]
     link = re.search(rf"{SITE}({CANCEL}\?token=\S+)", mail["body"]).group(1)

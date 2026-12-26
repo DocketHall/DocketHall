@@ -29,6 +29,7 @@ import uuid
 from fastapi import HTTPException, Request
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
+from ...dates import long_date
 from ... import residency, stripe_api
 from ...auth.sessions import current_user
 from ...civic_time import city_timezone, city_today
@@ -502,7 +503,7 @@ def _keep_until_paid(conn: Conn, order: Row, period: Row, request: Request, *, c
     due = min(due, period["ends_at"])
     queries.await_payment(conn, order["id"], due, client_key="" if confirmed else order["client_key"])
     result = _order_dict(conn, order["order_number"])
-    due_day = due.astimezone(tz).strftime("%B %d, %Y")
+    due_day = long_date(due.astimezone(tz))
     _send_payment_reminder(conn, result, order["buyer_email"], period, due_day, request, confirmed=confirmed)
     return result
 

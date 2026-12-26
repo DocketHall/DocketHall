@@ -157,7 +157,7 @@ def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client,
     [item] = requests(admin_client)
     assert (item["key"], item["badge"], item["route"]) == (
         f"permit-inspection-{number}", "Inspection Request", f"#permits-review/{permit['id']}")
-    assert item["detail"] == "Framing for March 16, 2026 — not confirmed yet."
+    assert item["detail"] == "Framing for 16 Mar 2026 — not confirmed yet."
     assert requests(applicant_client) == []
 
     url = f"/api/permits/{permit['id']}/inspections/{number}"
@@ -166,7 +166,7 @@ def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client,
     assert (len(requests(admin_client)), sent) == (1, [])  # naming an inspector confirms nothing
     ok(admin_client.patch(url, json={"confirm": True}))
     assert requests(admin_client) == []
-    assert len(sent) == 1 and "is confirmed for March 16, 2026" in sent[0]
+    assert len(sent) == 1 and "is confirmed for 16 Mar 2026" in sent[0]
     # Another inspector, or a note, changes nothing the applicant is waiting for.
     sent.clear()
     ok(admin_client.patch(url, json={"inspector": "Sam", "notes": "Ladder"}))
@@ -237,7 +237,7 @@ def test_a_change_to_an_unconfirmed_visit_says_staff_have_not_confirmed_it():
     before = {"result": "scheduled", "scheduled_date": "2026-03-13", "requested_window": ""}
     after = {**before, "scheduled_date": "2026-03-16", "inspection_type": "Framing", "awaiting_confirmation": True}
     notice = _change_notice({"permit_number": "P-1", "property_address": "1 Elm St"}, before, after, confirmed=False)
-    assert notice.endswith("is now asked for March 16, 2026. City staff have not confirmed it yet. We will email you when they do.")
+    assert notice.endswith("is now asked for 16 Mar 2026. City staff have not confirmed it yet. We will email you when they do.")
 
 
 def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, applicant_client, permit):

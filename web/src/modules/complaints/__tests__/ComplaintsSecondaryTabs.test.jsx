@@ -125,7 +125,7 @@ describe('WorkOrdersTab: where and who', () => {
     expect(screen.getByRole('link', { name: 'Open Map for WO-5 (opens in new tab)' })).toHaveAttribute('href', 'https://www.openstreetmap.org/?mlat=45.1&mlon=-92.9#map=18/45.1/-92.9');
     expect(screen.getByRole('link', { name: 'pat@example.com' })).toHaveAttribute('href', 'mailto:pat@example.com');
     expect(screen.getByText(/Reported by Pat Doe/)).toBeInTheDocument();
-    expect(screen.getByText(/Received May 1, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Received 1 May 2026/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open Map for WO-6/ })).not.toBeInTheDocument();
   });
 

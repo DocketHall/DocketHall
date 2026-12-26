@@ -16,6 +16,7 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
+from ...dates import in_words
 from ...module_parts import AssistantTool
 from ...tool_helpers import rest_action
 from . import handlers
@@ -89,7 +90,7 @@ TOOLS: list[AssistantTool] = [
         },
         features=("inspections",),
         open_in_demo=True,
-        title=lambda a: f"Schedule {a.get('inspection_type', 'inspection')} for permit {a.get('permit_number', '')} on {a.get('scheduled_date', '')}",
+        title=lambda a: f"Schedule {a.get('inspection_type', 'inspection')} for permit {a.get('permit_number', '')} on {in_words(a.get('scheduled_date'))}",
         defaults={"inspection_type": "Site Inspection"},
     ),
     AssistantTool(

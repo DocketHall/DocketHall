@@ -45,7 +45,7 @@ def test_a_rack_receipt_says_the_amount_and_season(admin_client, anon_client, se
     sent.clear()
     ok(admin_client.post(f"/api/calendar/spots/orders/{order_id}/payment", json={"payment_ref": "3001"}))
     receipt = next(m for m in to(sent, "rio@example.com") if "Payment received" in m["subject"])
-    season = "(April 1, 2031 to October 31, 2031)"
+    season = "(1 Apr 2031 to 31 Oct 2031)"
     assert "Amount paid: $40.00" in receipt["body"] and season in receipt["body"]
 
     # The confirmation that follows an online payment says the same.

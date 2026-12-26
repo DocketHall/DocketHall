@@ -19,6 +19,7 @@ import re
 from collections.abc import Callable
 
 
+from ....dates import in_words
 from ....env import settings as env_settings
 from ....pdf.lists import has_typed_list, typed_html
 from ....separate_process import page_counts
@@ -506,9 +507,9 @@ def render_legislative_document_pdf(
 
     meta_bits = []
     if meeting_date.strip():
-        meta_bits.append(f"Meeting Date: {escape_html(meeting_date.strip())}")
+        meta_bits.append(f"Meeting Date: {escape_html(in_words(meeting_date.strip()))}")
     if effective_date.strip():
-        meta_bits.append(f"Effective Date: {escape_html(effective_date.strip())}")
+        meta_bits.append(f"Effective Date: {escape_html(in_words(effective_date.strip()))}")
     meta_html = (
         f'<p style="color:#475569;font-size:9.5pt;margin:4pt 0 14pt;">{divider().join(meta_bits)}</p>'
         if meta_bits

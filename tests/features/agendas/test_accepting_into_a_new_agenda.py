@@ -82,7 +82,7 @@ def test_a_member_cannot_accept_a_proposal(member, proposal):
     assert sql("SELECT count(*) FROM agendas")[0] == 0
 
 
-@pytest.mark.parametrize(("date", "when"), [("2031-06-03", "June 3, 2031"), (None, "date to be set")])
+@pytest.mark.parametrize(("date", "when"), [("2031-06-03", "3 Jun 2031"), (None, "date to be set")])
 def test_the_author_is_told_which_meeting_and_given_a_page_they_can_open(admin_client, proposal, monkeypatch, date, when):
     sent = []
     monkeypatch.setattr(

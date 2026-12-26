@@ -15,15 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/**
- * Format an ISO timestamp for local display.
- */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "6 Jan 2027", by the clock of this browser. The server writes dates the same way (dates.py). */
+export function shortDay(d: Date): string {
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** "18:00", by the clock of this browser. */
+export function shortTime(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Format an ISO timestamp for local display, such as "6 Jan 2027, 18:00". */
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return 'Never';
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return formatDateOnly(iso);
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
-  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return `${shortDay(d)}, ${shortTime(d)}`;
 }
 
 /**
@@ -36,7 +46,7 @@ export function formatLocalDate(iso: string | null | undefined, empty = ''): str
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return formatDateOnly(s);
   const d = new Date(s);
   if (Number.isNaN(d.getTime())) return s;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return shortDay(d);
 }
 
 /**
@@ -49,8 +59,7 @@ export function formatDateOnly(value: string | null | undefined, empty = ''): st
   if (!s) return empty;
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/);
   if (!m) return s;
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-    .toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return shortDay(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
 }
 
 export function todayIso() {
@@ -70,16 +79,9 @@ export function toTimeInputValue(str: string | null | undefined) {
   return `${String(h).padStart(2, '0')}:${m[2]}`;
 }
 
-/**
- * Format 24-hour `HH:MM` time as 12-hour `h:MM AM/PM`.
- */
-export function formatTime12h(str: string | null | undefined): string {
-  const s = (str || '').trim();
-  const m = s.match(/^(\d{2}):(\d{2})$/);
-  if (!m) return s;
-  const h24 = parseInt(m[1], 10);
-  const h12 = h24 % 12 || 12;
-  return `${h12}:${m[2]} ${h24 < 12 ? 'AM' : 'PM'}`;
+/** A stored time as people read it, "18:00". Text that is not a time is returned unchanged. */
+export function formatTime(str: string | null | undefined): string {
+  return toTimeInputValue(str) || (str || '').trim();
 }
 
 /**
@@ -100,7 +102,7 @@ export function categoryBadgeClass(
     : 'badge neutral';
 }
 
-/** Rewrites 2027-01-10 inside a sentence from the server as "Jan 10, 2027". */
+/** Rewrites 2027-01-10 inside a sentence from the server as "10 Jan 2027". */
 export function readableDates(text: unknown) {
   return String(text ?? '').replace(/(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])/g, (d) => formatDateOnly(d));
 }

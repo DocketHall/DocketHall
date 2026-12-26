@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatDateOnly, formatTime12h } from '../../../core/api.js';
+import { formatDateOnly, formatTime } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import MonthGrid from './MonthGrid.jsx';
 import { kindLabel } from './labels.js';
@@ -45,7 +45,7 @@ function DayDetails({ calendar }: { calendar: Calendar }) {
       {evDate && evDate.startsWith(month) && (
         <section aria-labelledby="cal-day-heading" className="gap-above-sm">
           <h2 id="cal-day-heading" className="panel-title">
-            {new Date(`${evDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+            {new Date(`${evDate}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}, {formatDateOnly(evDate)}
           </h2>
           {(itemsByDay[evDate] || []).length === 0 ? (
             <p className="muted flush">Nothing is scheduled on this day.</p>
@@ -55,8 +55,8 @@ function DayDetails({ calendar }: { calendar: Calendar }) {
                 <li key={it.uid}>
                   <strong>{kindLabel(it)}:</strong> {it.title}
                   {it.category ? ` — ${it.category}` : ''}
-                  {it.start_time ? `, ${formatTime12h(it.start_time)}` : ''}
-                  {it.end_time ? ` to ${formatTime12h(it.end_time)}` : ''}
+                  {it.start_time ? `, ${formatTime(it.start_time)}` : ''}
+                  {it.end_time ? ` to ${formatTime(it.end_time)}` : ''}
                   {it.location ? `, at ${it.location}` : ''}
                   {it.kind === 'event' && it.description && <div className="muted small-text">{it.description}</div>}
                 </li>
@@ -86,8 +86,8 @@ function MonthEvents({ items }: { items?: CalendarItem[] }) {
                   <div key={it.uid} className="between surface box-pad-sm">
                     <div>
                       <strong>{formatDateOnly(it.event_date)}</strong>
-                      {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''}
-                      {it.end_time ? ` to ${formatTime12h(it.end_time)}` : ''} — {it.title}
+                      {it.start_time ? ` · ${formatTime(it.start_time)}` : ''}
+                      {it.end_time ? ` to ${formatTime(it.end_time)}` : ''} — {it.title}
                       {it.location && <div className="muted small-text">{it.location}</div>}
                       {it.kind === 'event' && it.description && <div className="muted small-text">{it.description}</div>}
                     </div>

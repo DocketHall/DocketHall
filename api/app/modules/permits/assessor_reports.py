@@ -25,7 +25,7 @@ from psycopg import sql
 from ...auth.sessions import require_permission
 from ...civic_time import city_timezone
 from ...csv_utils import safe_csv_writer
-from ...dates import parse_optional_date
+from ...dates import in_words, parse_optional_date, shown_date
 from ...db import pool
 from ...money import parse_estimate_dollars
 from ...pdf.file_names import named_for_title
@@ -40,7 +40,7 @@ def _assessor_period_label(start_date: date | None, end_date: date | None) -> st
         return "All Dates"
     if start_date and end_date and start_date.year == end_date.year:
         return str(start_date.year)
-    return f"{start_date or 'Start'} to {end_date or 'Present'}"
+    return f"{in_words(start_date) or 'Start'} to {in_words(end_date) or 'Present'}"
 
 
 def _build_assessor_rows(
@@ -201,22 +201,22 @@ def export_assessor_report_pdf(
     total_val = round(sum(r["project_value"] for r in rows), 2)
     period_label = _assessor_period_label(sd, ed)
     subtitle = (
-        f"Filter: {date_field} date ({start_date or 'start'} to {end_date or 'present'}) · "
+        f"Filter: {date_field} date ({in_words(start_date) or 'start'} to {in_words(end_date) or 'present'}) · "
         f"Status: {status} · Total Permits: {len(rows)} · Total Project Value: ${total_val:,.2f}"
     )
     pdf_rows = [
         [
             r["permit_number"],
-            fmt_mdy(r["file_date"]),
+            shown_date(r["file_date"]),
             r["status"],
-            fmt_mdy(r["closed_date"]),
+            shown_date(r["closed_date"]),
             r["permit_type"],
-            fmt_mdy(r["permit_date"]),
+            shown_date(r["permit_date"]),
             r["owner_name"],
             r["owner_address"],
             f"${r['project_value']:,.2f}",
             r["project_description"],
-            fmt_mdy(r["assessment_final_date"]),
+            shown_date(r["assessment_final_date"]),
         ]
         for r in rows
     ]

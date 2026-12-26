@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException, Request
 
+from ...dates import date_and_time, in_words, long_date
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...civic_time import city_now, city_timezone, city_today
@@ -124,7 +125,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, reque
             _check_case(row)  # refusing here undoes the notice just recorded
             queries.add_activity(
                 conn, complaint_id, "notice_of_violation", user["username"],
-                f"Notice of Violation issued by {official}; compliance deadline {deadline} ({hearing_days}-day public hearing request window).",
+                f"Notice of Violation issued by {official}; compliance deadline {in_words(deadline)} ({hearing_days}-day public hearing request window).",
             )
             record_audit(
                 user["username"],
@@ -138,7 +139,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, reque
             send_notification_email(
                 "complaints_escalated",
                 f"[DocketHall] Notice of Violation Issued: {case['complaint_number']}",
-                f"A Notice of Violation was issued for complaint {case['complaint_number']} by {official}. Compliance deadline: {deadline}.",
+                f"A Notice of Violation was issued for complaint {case['complaint_number']} by {official}. Compliance deadline: {in_words(deadline)}.",
                 link_path=f"/app#complaints-manage/{complaint_id}",
                 request=request,
                 conn=conn,
@@ -149,13 +150,12 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, reque
 
 
 def _in_words(saved: str) -> str:
-    """January 5, 2026 at 2:30 PM, for a saved date with or without a time. Text that is no date stays as it is."""
+    """5 Jan 2026, 14:30, for a saved date with or without a time. Text that is no date stays as it is."""
     try:
         when = datetime.fromisoformat(saved)
     except ValueError:
         return saved
-    day = f"{when:%B} {when.day}, {when.year}"
-    return f"{day} at {when.hour % 12 or 12}:{when:%M %p}" if "T" in saved else day
+    return date_and_time(when) if "T" in saved else long_date(when)
 
 
 def _hearing_text(issued: date, days: int, settings: dict) -> str:
